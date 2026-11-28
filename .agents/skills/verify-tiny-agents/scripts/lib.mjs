@@ -35,17 +35,17 @@ const FIXED_NOW = process.env.TA_VERIFY_FIXED_NOW;
 /** A unique suffix per drive: the instance DB outlives a single journey. Pinned on a frozen run. */
 export const stamp = FIXED_NOW ? "fixed" : Date.now().toString(36);
 
-async function launch() {
+async function launch(args) {
   const headless = process.env.TA_VERIFY_HEADED !== "1";
   const explicit = process.env.TA_VERIFY_CHROMIUM;
-  if (explicit) return chromium.launch({ headless, executablePath: explicit });
+  if (explicit) return chromium.launch({ headless, args, executablePath: explicit });
   try {
-    return await chromium.launch({ headless });
+    return await chromium.launch({ headless, args });
   } catch (error) {
     // Containers that pre-install one Chromium for a different Playwright.
     const fallback = "/opt/pw-browsers/chromium";
     if (/Executable doesn't exist/.test(String(error)) && existsSync(fallback)) {
-      return chromium.launch({ headless, executablePath: fallback });
+      return chromium.launch({ headless, args, executablePath: fallback });
     }
     throw error;
   }
@@ -132,9 +132,14 @@ export const adminKey = process.env.TA_VERIFY_ADMIN_KEY;
  * `requires`: launch options the journey needs, e.g. ["sandbox"], or
  * `env:NAME` for a variable the journey itself reads (real provider
  * credentials). Without them the journey records itself as unreachable
- * (exit 3) instead of failing.
+ * (exit 3) instead of failing. `chromiumArgs` are extra browser flags, such as
+ * a fake microphone.
  */
-export async function journey(feature, fn, { signIn = true, requires = [] } = {}) {
+export async function journey(
+  feature,
+  fn,
+  { signIn = true, requires = [], chromiumArgs = [] } = {},
+) {
   if (!BASE || !EVIDENCE) {
     console.error(
       "Run journeys through `ta-verify drive` (TA_VERIFY_URL / TA_VERIFY_EVIDENCE unset).",
@@ -164,7 +169,7 @@ export async function journey(feature, fn, { signIn = true, requires = [] } = {}
     process.exit(3);
   }
   const steps = [];
-  const browser = await launch();
+  const browser = await launch(chromiumArgs);
   const context = await browser.newContext({
     baseURL: BASE,
     viewport: { width: 1280, height: 860 },

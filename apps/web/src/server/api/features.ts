@@ -13,6 +13,7 @@ import memoriesRoutes from "./memories/memories.routes";
 import tracesRoutes from "./traces/traces.routes";
 import liveRoutes from "./live/live.routes";
 import terminalRoutes from "./terminal/terminal.routes";
+import dictationRoutes from "./dictation/dictation.routes";
 import uploadsRoutes from "./uploads/uploads.routes";
 import skillsRoutes from "./skills/skills.routes";
 import connectionsRoutes, { publicConnectionsRouter } from "./connections/connections.routes";
@@ -56,6 +57,7 @@ export const FEATURES: readonly Feature[] = [
   { name: "traces", routes: tracesRoutes },
   { name: "live", routes: liveRoutes },
   { name: "terminal", routes: terminalRoutes },
+  { name: "dictation", routes: dictationRoutes },
   { name: "uploads", routes: uploadsRoutes },
   { name: "tasks", routes: tasksRoutes },
   { name: "artifacts", routes: artifactsRoutes, open: artifactFrameRouter },

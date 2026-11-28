@@ -31,6 +31,7 @@ import type { DerivedKey } from "./crypto/secret-box";
 import type { ImageProcessor } from "@tiny-agents/agent";
 import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
+import type { DictationEngine, DictationModelLoad } from "./api/dictation/dictation.engine";
 
 export interface App {
   runtime: AgentRuntime | undefined;
@@ -53,6 +54,8 @@ export interface App {
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
   claudeWorker?: { connection: SandboxConnection; locator: ClaudeWorkerLocator };
   terminalService?: TerminalService;
+  dictationEngine?: DictationEngine;
+  dictationModel?: DictationModelLoad;
   ownerWaits: WaitTracker;
   botMessagingStores: WeakMap<AgentRuntime, BotMessagingStore>;
   turnBudgets: WeakMap<object, TurnBudget>;

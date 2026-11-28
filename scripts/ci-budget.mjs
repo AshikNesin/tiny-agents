@@ -21,6 +21,7 @@ export const RUN_BUDGETS = {
 export const COLD_RUN_BUDGETS = {
   lint: 20,
   typecheck: 20,
+  server: 90,
 };
 
 export function verdict(phase, seconds, budget) {

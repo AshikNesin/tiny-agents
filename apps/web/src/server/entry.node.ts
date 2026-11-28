@@ -50,6 +50,7 @@ import { attachBrowserVnc } from "./api/live/browser.vnc";
 import { attachComputerVnc } from "./api/live/computer.vnc";
 import { closeSandboxConnections } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
+import { attachDictationWs } from "./api/dictation/dictation.ws";
 import { startCode } from "./api/code/code.boot";
 import { isAssetRequest } from "./static-assets";
 import { processChannel, startUpdates, SUPERVISED_ENV } from "./api/system/updates.service";
@@ -269,6 +270,7 @@ async function main(): Promise<void> {
   let browserVnc!: ReturnType<typeof attachBrowserVnc>;
   let computerVnc!: ReturnType<typeof attachComputerVnc>;
   let terminalWs!: ReturnType<typeof attachTerminalWs>;
+  let dictationWs!: ReturnType<typeof attachDictationWs>;
   add({
     name: "http server",
     needs: ["agent runtime", "settled conversations", "code"],
@@ -277,6 +279,7 @@ async function main(): Promise<void> {
       browserVnc = attachBrowserVnc(server);
       computerVnc = attachComputerVnc(server);
       terminalWs = attachTerminalWs(server);
+      dictationWs = attachDictationWs(server);
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, "0.0.0.0", resolve);
@@ -293,6 +296,7 @@ async function main(): Promise<void> {
       browserVnc.close();
       computerVnc.close();
       terminalWs.close();
+      dictationWs.close();
       await closed;
     },
   });
