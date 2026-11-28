@@ -50,6 +50,7 @@ What ships in the box and how to use or extend it.
 | [`features/chat-attachments.md`](./features/chat-attachments.md)             | tiny-agents: attachments, vision, bots reading files                                  |
 | [`features/chats.md`](./features/chats.md)                                   | tiny-agents: the chat page: sidebar by need, keys, folded replies, Edit and Run again |
 | [`features/message-steering.md`](./features/message-steering.md)             | tiny-agents: steering a running reply; queued follow-ups                              |
+| [`features/dictation.md`](./features/dictation.md)                           | tiny-agents: voice input in the composers, Parakeet on the server CPU                 |
 | [`features/memory.md`](./features/memory.md)                                 | tiny-agents: per-bot long-term memory, capture off the reply path                     |
 | [`features/traces.md`](./features/traces.md)                                 | tiny-agents: every LLM call with tokens, cost and timing, read-only                   |
 | [`features/questions.md`](./features/questions.md)                           | tiny-agents: bots ask the owner clarifying questions                                  |

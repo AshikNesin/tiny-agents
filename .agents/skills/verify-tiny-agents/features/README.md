@@ -82,6 +82,7 @@ Work
 Sandbox and code
 
 - [Terminal](./terminal.md) [`--sandbox`]: tabs, typing, re-attach, keys panel, full screen, close.
+- [Dictation](./dictation.md) [`TA_VERIFY_SPEECH_WAV`]: voice input in the composer, live words, stop.
 - [Computer](./computer.md) [`--sandbox`]: desktop, VNC live view, control, Apps menu, reset.
 - [Browser](./browser.md) [`--sandbox`]: `/browser` page and the chat panel from `/browse N`, desktop and phone.
 - [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: the Code workspace: status-grouped list, moving by key, a streamed turn, steer, queue, stop, the Changes and Pull request panes, the key list.

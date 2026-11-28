@@ -78,6 +78,7 @@ import {
 } from "./MentionAutocomplete";
 import { SearchSelect, type SearchSelectOption } from "@groot/ui/search-select";
 import { ComposerSendIcon } from "./composer-send-icon";
+import { DictationButton, useDictation } from "./DictationButton";
 
 const ACCEPTED_FILES =
   "image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.json,.csv,.yaml,.yml,.xml,.html,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,.tar,.gz,.tgz,.bz2,.7z,.rar,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.tsv,.log,.ts,.tsx,.js,.jsx,.mjs,.cjs,.py,.go,.rs,.java,.kt,.rb,.php,.sh,.sql,.toml,.ini,.cfg,.diff,.patch,.css,.c,.h,.cpp,.swift";
@@ -238,6 +239,9 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const [stopRequested, setStopRequested] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(textareaRef, (spoken) =>
+    stored.update((current) => editText(current, spoken)),
+  );
   const pendingCaret = useRef<number | null>(null);
   const mentionFromMenu = useRef(false);
   const mentionRef = useRef<MentionAutocompleteHandle>(null);
@@ -292,7 +296,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
 
   const modelKnown = model !== undefined;
   const enabled = canAnswer && modelKnown;
-  const canSend = enabled && draftCanSend(draft);
+  const canSend = enabled && draftCanSend(draft) && !dictation.active;
   const showStop = busy && !canSend;
   const stopping = stopRequested && busy;
 
@@ -572,6 +576,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             placeholder={`Message ${bot.name}`}
             rows={1}
             disabled={!enabled}
+            readOnly={dictation.active}
             className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[2.75rem] w-full resize-none overflow-y-auto bg-transparent px-2 pt-1.5 text-base leading-7 outline-none disabled:opacity-50 md:text-sm md:leading-6"
           />
           <div className="flex min-w-0 items-center gap-1">
@@ -629,6 +634,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
               )}
               {yolo !== undefined && <YoloChip on={yolo} onChange={onYoloChange} />}
             </div>
+            <DictationButton dictation={dictation} disabled={!enabled} />
             {busy && !showStop && (
               <Button
                 variant="ghost"

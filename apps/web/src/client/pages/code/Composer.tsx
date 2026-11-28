@@ -50,6 +50,7 @@ import {
   type Staging,
 } from "../../lib/staged-uploads";
 import { ComposerSendIcon } from "../../components/composer-send-icon";
+import { DictationButton, useDictation } from "../../components/DictationButton";
 import { ComposerChip } from "../../components/ComposerChip";
 import { slashEntries, toolPickLabel, type SlashKind } from "../../lib/slash-menu";
 
@@ -141,6 +142,7 @@ export function Composer({
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>();
   const [dragging, setDragging] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(area, (spoken) => editDraft(() => spoken));
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -235,7 +237,7 @@ export function Composer({
     if (canUpload) void stageUploads(files, staging);
   };
 
-  const canSend = draftCanSend(draft) && !sending;
+  const canSend = draftCanSend(draft) && !sending && !dictation.active;
 
   const send = async (queue: boolean) => {
     if (!canSend) return;
@@ -473,6 +475,7 @@ export function Composer({
             ref={area}
             autoFocus={autoFocus}
             value={text}
+            readOnly={dictation.active}
             rows={1}
             placeholder={
               next.ghost && !text
@@ -597,6 +600,7 @@ export function Composer({
           <div className="@container flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
             {controls}
           </div>
+          <DictationButton dictation={dictation} />
           {working && !showStop && canQueue && steers && (
             <Button
               variant="ghost"
