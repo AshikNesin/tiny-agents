@@ -18,6 +18,9 @@ API key, and no audio leaves the server.
 4. Stop sends a `finish` text frame; the server flushes the stream, sends
    `done` with the final text and closes. A session stops at ten minutes.
 
+The Android app does the same from `feature/chat/Dictation.kt`: `AudioRecord`
+captures 16 kHz PCM16 and streams it to the same socket after `ready`.
+
 The composer is read-only and Send is disabled while voice input runs. The
 wire events are `DictationServerEvent` in `apps/web/src/shared/api/dictation.ts`.
 
