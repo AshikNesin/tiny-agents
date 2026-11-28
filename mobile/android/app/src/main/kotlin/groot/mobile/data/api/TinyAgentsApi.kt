@@ -269,6 +269,8 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun terminalTicket(name: String): String = client.postObject("/terminal/sessions/${enc(name)}/ticket").string("path")
 
+    suspend fun dictationTicket(): String = client.postObject("/dictation/ticket").string("path")
+
     suspend fun routines(): List<Routine> = list(client.get("/routines")).mapObjects(Routine::from)
 
     suspend fun createRoutine(botId: String, name: String, prompt: String, schedule: Schedule): Routine =

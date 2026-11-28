@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+### Minor Changes
+
+- **Voice input** in the chat and Code composers: tap the mic, talk, and your words appear in the message as you speak.
+  Tap again to stop. It's English only, and your Tiny Agents server transcribes it, so no audio goes anywhere else.
+
 ## 0.19.0
 
 ### Minor Changes
