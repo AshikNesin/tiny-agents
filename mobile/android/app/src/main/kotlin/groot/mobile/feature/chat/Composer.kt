@@ -71,11 +71,12 @@ fun Composer(
     var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
     val value = if (field.text == draft) field else TextFieldValue(draft, TextRange(draft.length))
     var dismissedAt by remember { mutableStateOf<Int?>(null) }
+    var dictating by remember { mutableStateOf(false) }
     val token = if (onInsertMention != null && value.selection.collapsed) activeMentionToken(value.text, value.selection.start) else null
     val matches = token?.takeIf { it.start != dismissedAt }?.let { mentionMatches(mentionCandidates, it.query).take(MAX_MENTIONS) }.orEmpty()
     val skillQuery = if (skills.isNotEmpty() && value.selection.collapsed) activeSkillQuery(value.text, value.selection.start) else null
     val skillMatches = skillQuery?.takeIf { dismissedAt != SKILL_DISMISSED }?.let { q -> skills.filter { it.name.startsWith(q) }.take(MAX_MENTIONS) }.orEmpty()
-    val canSend = enabled && (draft.isNotBlank() || staged.any { it.ref != null }) && staged.none { it.uploading }
+    val canSend = enabled && !dictating && (draft.isNotBlank() || staged.any { it.ref != null }) && staged.none { it.uploading }
     val showStop = busy && draft.isBlank() && staged.isEmpty()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.sm)) {
         for (entry in held) HeldRow(entry, onWithdraw)
@@ -134,6 +135,7 @@ fun Composer(
                         }
                     },
                 )
+                DictationButton(draft, onDraftChange, enabled, onActiveChange = { dictating = it })
                 if (busy && canSend) {
                     IconBtn(AppIcons.Queue, "Queue for after this reply", onClick = { onSend("followUp") }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

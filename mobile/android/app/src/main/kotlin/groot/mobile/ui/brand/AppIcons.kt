@@ -46,6 +46,7 @@ object AppIcons {
     val Plus by lazy { icon("plus", "M5 12h14", "M12 5v14") }
     val ArrowUp by lazy { icon("arrow-up", "M12 19V5", "M5 12l7-7 7 7") }
     val ArrowLeft by lazy { icon("arrow-left", "M19 12H5", "M12 19l-7-7 7-7") }
+    val Mic by lazy { icon("mic", rect(9f, 2f, 6f, 12f, 3f), "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3") }
     val Stop by lazy { icon("stop", fills = listOf(rect(6f, 6f, 12f, 12f, 2.5f))) }
     val Paperclip by lazy {
         icon("paperclip", "M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48")
