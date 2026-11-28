@@ -6,6 +6,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { dictationApi } from "../lib/dictation-api";
 import { readDictationEvent, spliceTranscript, toPcm16 } from "../lib/dictation";
 import { Spinner } from "./ui/spinner";
+import { socketUrl } from "../lib/socket-url";
 
 type DictationState = "idle" | "starting" | "recording" | "finishing";
 
@@ -31,11 +32,6 @@ function micMessage(error: unknown): string {
     return "Allow microphone access to use voice input";
   }
   return error instanceof Error ? error.message : "Could not start the microphone";
-}
-
-function socketUrl(path: string): string {
-  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${window.location.host}${path}`;
 }
 
 export function useDictation(

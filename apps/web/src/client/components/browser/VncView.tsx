@@ -14,6 +14,7 @@ import { createRfb, type RfbClient } from "../../lib/novnc";
 import { reconnectingSocket } from "../../lib/reconnecting-socket";
 import { remoteWindowSize } from "../../lib/remote-window";
 import type { VncTicket } from "../../../shared/api/live";
+import { socketUrl } from "../../lib/socket-url";
 
 export type VncState = "connecting" | "live" | "reconnecting";
 
@@ -41,11 +42,6 @@ const PASTE_SETTLE_MS = 80;
 
 function resizeFailedSoFitRetries(): boolean {
   return false;
-}
-
-function socketUrl(path: string): string {
-  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${window.location.host}${path}`;
 }
 
 function sendStrokes(rfb: RfbClient, strokes: KeyStroke[]): void {
