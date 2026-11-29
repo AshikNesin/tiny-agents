@@ -46,7 +46,10 @@ export function useNextMessage(
   const answer = useResource(
     ["code", "next-message", threadId, agent, asked?.typed ?? null],
     () =>
-      codeApi.suggest(threadId!, { ...turn!, ...(asked!.typed ? { typed: asked!.typed } : {}) }),
+      codeApi.suggest({
+        params: { id: threadId! },
+        body: { ...turn!, ...(asked!.typed ? { typed: asked!.typed } : {}) },
+      }),
     "No suggestion.",
     { enabled: live },
   );

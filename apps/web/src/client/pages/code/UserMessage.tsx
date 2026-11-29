@@ -5,7 +5,7 @@ import { GitBranch, GitPullRequest, MessageSquare, Wrench } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { USER_PILL } from "../../components/ui/transcript-parts";
-import { codeApi, type AssetRef } from "../../lib/code/api";
+import { assetUrl, type AssetRef } from "../../lib/code/api";
 import { parseReviewMessage, type SentComment } from "../../lib/code/comments";
 import {
   parseAutofixRequest,
@@ -24,7 +24,7 @@ export function Attachments({ assets, instanceId }: { assets: AssetRef[]; instan
       {files.map((a) => (
         <a
           key={a.ref}
-          href={codeApi.assetUrl(instanceId, a.ref)}
+          href={assetUrl(instanceId, a.ref)}
           target="_blank"
           rel="noreferrer"
           className={cn(

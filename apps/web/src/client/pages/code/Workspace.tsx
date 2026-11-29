@@ -164,7 +164,7 @@ export function CodeWorkspace() {
   const listedRow = rows.find((r) => r.id === threadId);
   const unlisted = useResource(
     ["code", "thread", threadId],
-    async () => (await codeApi.get(threadId!)).thread,
+    async () => (await codeApi.get({ params: { id: threadId! } })).thread,
     "Could not open this thread.",
     { enabled: Boolean(threadId) && threads !== null && !listedRow },
   );

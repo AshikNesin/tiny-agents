@@ -27,7 +27,7 @@ import { Spinner } from "../../components/ui/spinner";
 import { useNextMessage, type LastTurn } from "./use-next-message";
 import { Kbd } from "../../components/keys";
 import { errorMessage } from "../../lib/errors";
-import { codeApi, type HarnessInfo, type Skill } from "../../lib/code/api";
+import { codeApi, uploadFile, type HarnessInfo, type Skill } from "../../lib/code/api";
 import { RESOURCE_QUERY, wait } from "../../queries/resource";
 import {
   canSend as draftCanSend,
@@ -166,7 +166,8 @@ export function Composer({
 
   const skillsQuery = useQuery({
     queryKey: ["code", "skills", harness.id, cwd, threadId],
-    queryFn: () => codeApi.skills(harness.id, cwd!, threadId),
+    queryFn: () =>
+      codeApi.skills({ params: { instance: harness.id }, query: { cwd: cwd!, threadId } }),
     enabled: Boolean(cwd) && canSkills && (skillsWanted || token?.kind === "/"),
     ...RESOURCE_QUERY,
   });
@@ -178,7 +179,7 @@ export function Composer({
 
   const toolsQuery = useQuery({
     queryKey: ["code", "tools", harness.id],
-    queryFn: () => codeApi.tools(harness.id),
+    queryFn: () => codeApi.tools({ params: { instance: harness.id } }),
     enabled: token?.kind === "/" || selectedTools.length > 0,
     ...RESOURCE_QUERY,
   });
@@ -190,7 +191,7 @@ export function Composer({
     queryFn: async ({ signal }) => {
       await wait(120, signal);
       return codeApi
-        .findFiles(harness.id, cwd!, fileQuery!)
+        .findFiles({ params: { instance: harness.id }, query: { dir: cwd!, q: fileQuery! } })
         .then((matches) =>
           matches.slice(0, 12).map((m) => ({ value: m.path, label: m.path, dir: m.isDir })),
         )
@@ -227,7 +228,7 @@ export function Composer({
     stagedRef.current = attachments;
   }, [attachments]);
   const staging: Staging<string> = {
-    upload: (file) => codeApi.upload(harness.id, file),
+    upload: (file) => uploadFile(harness.id, file),
     current: () => stagedRef.current,
     update: setAttachments,
     notify: (message) => toast.error(message),

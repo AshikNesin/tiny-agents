@@ -146,11 +146,13 @@ export function NewThread({
     try {
       await draft.submit(async () => {
         const { threadId } = await codeApi.create({
-          projectId: project.id,
-          instanceId: harness.id,
-          message,
-          ...(model !== DEFAULT ? { model } : {}),
-          ...(permission ? { permissionMode: permission } : {}),
+          body: {
+            projectId: project.id,
+            instanceId: harness.id,
+            message,
+            ...(model !== DEFAULT ? { model } : {}),
+            ...(permission ? { permissionMode: permission } : {}),
+          },
         });
         rememberProject(project.id);
         navigate(threadPath(threadId));

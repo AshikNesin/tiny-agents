@@ -1,12 +1,12 @@
 import { parseJson } from "@tiny-agents/std";
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
+import { codeGitHubPages, codeWebhook } from "../../../shared/api/code";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { env } from "@groot/core/env";
 import { logger } from "@groot/core/logger";
 import { and, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
 import { verifyWebhook } from "@tiny-agents/github";
 import { codePrEvents, codeProjects, codePullRequests, db, type CodePullRow } from "../../db";
@@ -80,7 +80,7 @@ export function setFlowCookie(c: AppContext, binding: string): void {
 const stateSchema = z.string().min(20).max(100);
 
 for (const kind of ["callback", "installed"] as const) {
-  router.get(`/code/github/${kind}`, async (c) => {
+  router.on(codeGitHubPages[kind], async (c) => {
     c.header("Cache-Control", "no-store");
     c.header("Referrer-Policy", "no-referrer");
     const binding = getCookie(c, FLOW_COOKIE);
@@ -106,14 +106,16 @@ for (const kind of ["callback", "installed"] as const) {
   });
 }
 
-router.post(
-  "/code/github/webhook",
+router.on(
+  codeWebhook,
   "public",
-  routeBodyLimit(10 * 1024 * 1024, {
-    onError: () => {
-      throw Boom.entityTooLarge("Webhook payloads are limited to 10 MB");
-    },
-  }),
+  [
+    routeBodyLimit(10 * 1024 * 1024, {
+      onError: () => {
+        throw Boom.entityTooLarge("Webhook payloads are limited to 10 MB");
+      },
+    }),
+  ],
   async (c) => {
     const secret = await webhookSecret();
     if (!secret) throw Boom.notFound("No GitHub App is set up.");
@@ -137,9 +139,9 @@ router.post(
       .values({ deliveryId: delivery, event, pullId: pulls[0]?.id ?? null })
       .onConflictDoNothing()
       .returning({ id: codePrEvents.deliveryId });
-    if (fresh.length === 0) return ok(c, { duplicate: true, looked: 0 });
+    if (fresh.length === 0) return reply(c, { duplicate: true, looked: 0 });
     for (const pull of pulls) await armReconcile(pull.id, HINT_DELAY_MS);
-    return ok(c, { duplicate: false, looked: pulls.length });
+    return reply(c, { duplicate: false, looked: pulls.length });
   },
 );
 

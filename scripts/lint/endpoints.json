@@ -29,33 +29,14 @@
       "apps/web/src/client/lib/connections-api.ts"
     ],
     "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"],
-    "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"]
+    "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],
+    "code": [
+      "apps/web/src/server/api/code/code.routes.ts",
+      "apps/web/src/server/api/code/code.webhook.ts",
+      "apps/web/src/client/lib/code/api.ts"
+    ]
   },
   "unconverted": {
-    "apps/web/src/client/lib/code/api.ts": {
-      "apiClient.get<{ harnesses: HarnessInfo[] }>(`${base}/status`)": 1,
-      "apiClient.get<ThreadSummary[]>(`${base}/threads`)": 1,
-      "apiClient.get<ThreadSnapshot>(thread(id))": 1,
-      "apiClient.post(`${thread(id)}/seen`)": 1,
-      "apiClient.post<{ threadId: string }>(`${base}/threads`)": 1,
-      "apiClient.post<{ status: \"accepted\" | \"queued\" }>(`${thread(id)}/messages`)": 1,
-      "apiClient.post(`${thread(id)}/interrupt`)": 1,
-      "apiClient.post(`${thread(id)}/requests/${encodeURIComponent(requestId)}`)": 1,
-      "apiClient.post(`${thread(id)}/recover`)": 1,
-      "apiClient.post(`${thread(id)}/queued/${encodeURIComponent(queuedId)}/${action}`)": 1,
-      "apiClient.post(`${thread(id)}/jobs/${encodeURIComponent(jobId)}/kill`)": 1,
-      "apiClient.post<ThreadSettings>(`${thread(id)}/settings`)": 1,
-      "apiClient.post<{ moved: string[] }>(`${thread(id)}/archive`)": 1,
-      "apiClient.delete(thread(id))": 1,
-      "apiClient.post<{ suggestion: string | null }>(`${thread(id)}/suggest`)": 1,
-      "apiClient.post<{ filesRestored: boolean; replaced: string }>(`${thread(id)}/rewind`)": 1,
-      "apiClient.post(`${thread(id)}/rewind/undo`)": 1,
-      "apiClient.post(`${thread(id)}/rename`)": 1,
-      "apiClient.get<ModelOption[]>(`${harness(instanceId)}/models`)": 1,
-      "apiClient.get<Skill[]>(`${harness(instanceId)}/skills`)": 1,
-      "apiClient.get<ToolChoice[]>(`${harness(instanceId)}/tools`)": 1,
-      "apiClient.get<FileMatch[]>(`${harness(instanceId)}/find-files`)": 1
-    },
     "apps/web/src/client/lib/code/projects.ts": {
       "apiClient.get<GitHubStatus>(`${base}/github`)": 1,
       "apiClient.put<GitHubStatus>(`${base}/github`)": 1,
@@ -179,37 +160,9 @@
       "POST \"/code/reviews/:review/archive\"": 1
     },
     "apps/web/src/server/api/code/code.routes.ts": {
-      "GET \"/code/status\"": 1,
       "GET \"/code/events\"": 1,
-      "GET \"/code/threads\"": 1,
-      "POST \"/code/threads\"": 1,
-      "GET \"/code/threads/:id\"": 1,
       "GET \"/code/threads/:id/events\"": 1,
-      "GET \"/code/threads/:id/changes\"": 1,
-      "POST \"/code/threads/:id/seen\"": 1,
-      "POST \"/code/threads/:id/messages\"": 1,
-      "POST \"/code/threads/:id/interrupt\"": 1,
-      "POST \"/code/threads/:id/requests/:rid\"": 1,
-      "POST \"/code/threads/:id/recover\"": 1,
-      "POST \"/code/threads/:id/queued/:qid/:action\"": 1,
-      "POST \"/code/threads/:id/jobs/:job/kill\"": 1,
-      "POST \"/code/threads/:id/settings\"": 1,
-      "POST \"/code/threads/:id/suggest\"": 1,
-      "POST \"/code/threads/:id/archive\"": 1,
-      "DELETE \"/code/threads/:id\"": 1,
-      "POST \"/code/threads/:id/rewind\"": 1,
-      "POST \"/code/threads/:id/rewind/undo\"": 1,
-      "POST \"/code/threads/:id/rename\"": 1,
-      "GET \"/code/harnesses/:instance/models\"": 1,
-      "GET \"/code/harnesses/:instance/skills\"": 1,
-      "GET \"/code/harnesses/:instance/tools\"": 1,
-      "GET \"/code/harnesses/:instance/find-files\"": 1,
-      "POST \"/code/uploads/:instance\"": 1,
-      "GET \"/code/harnesses/:instance/asset\"": 1
-    },
-    "apps/web/src/server/api/code/code.webhook.ts": {
-      "GET `/code/github/${kind}`": 1,
-      "POST \"/code/github/webhook\"": 1
+      "GET \"/code/threads/:id/changes\"": 1
     }
   }
 }

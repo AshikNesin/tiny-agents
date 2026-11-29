@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeSse } from "../sse";
 import {
   codeApi,
+  codeStreams,
   type BackgroundJob,
   type CodeThreadEvent,
   type QueuedMessage,
@@ -133,7 +134,7 @@ export function useCodeThread(id: string): ThreadState {
   const reload = useCallback(async () => {
     const forId = id;
     try {
-      const snapshot = await codeApi.get(forId);
+      const snapshot = await codeApi.get({ params: { id: forId } });
       if (current.current !== forId) return;
       setData(fromSnapshot(snapshot));
       setError(null);
@@ -148,7 +149,7 @@ export function useCodeThread(id: string): ThreadState {
     setData(EMPTY);
     setLoaded(false);
     setError(null);
-    const connection = subscribeSse(codeApi.threadEventsPath(id), (raw) => {
+    const connection = subscribeSse(codeStreams.threadEvents(id), (raw) => {
       const event = raw as CodeThreadEvent | { type: "error"; message: string };
       if (event.type === "error") {
         setError(event.message);

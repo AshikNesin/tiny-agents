@@ -1,6 +1,22 @@
+import type {
+  Capabilities,
+  FileMatch,
+  InstanceStatus,
+  ModelOption,
+  PermissionMode,
+  RecoveryAction,
+  RequestAnswer,
+  Skill,
+  SlashCommand,
+  ThreadSettings,
+  ThreadSnapshot,
+  ThreadSummary,
+  ToolChoice,
+} from "@tiny-agents/code/contracts";
 import type { MergeMethod, PullSnapshot } from "@tiny-agents/github";
 import type { AutofixStatus } from "../machines/autofix";
 import type { AutofixPassStatus } from "../machines/autofix-pass";
+import { endpoint, page } from "./endpoint";
 
 export type { MergeMethod };
 
@@ -309,3 +325,121 @@ export interface EditorSshTarget {
   port: number | null;
   keyFile: string | null;
 }
+
+export interface HarnessInfo {
+  id: string;
+  kind: string;
+  label: string;
+  status: InstanceStatus;
+  capabilities: Capabilities;
+  commands: SlashCommand[];
+  ssh: EditorSshTarget;
+}
+
+export interface ThreadCreateBody {
+  projectId: string;
+  message: string;
+  instanceId?: string;
+  branch?: string;
+  model?: string;
+  effort?: string;
+  permissionMode?: PermissionMode;
+  attachments?: string[];
+  tools?: string[];
+}
+
+export interface ThreadSendBody {
+  message: string;
+  queue?: boolean;
+  skills?: string[];
+  tools?: string[];
+  attachments?: string[];
+  withReview?: boolean;
+}
+
+export interface SuggestBody {
+  user: string;
+  agent: string;
+  typed?: string;
+}
+
+export interface RewindBody {
+  at: string;
+  turn: number;
+  turns: number;
+  text: string;
+}
+
+export interface ThreadSettingsBody {
+  model?: string | null;
+  effort?: string | null;
+  permissionMode?: PermissionMode | null;
+}
+
+export const codeEndpoints = {
+  status: endpoint<{ harnesses: HarnessInfo[] }>()("get", "/code/status"),
+  list: endpoint<ThreadSummary[], undefined, { view?: "active" | "archived" }>()(
+    "get",
+    "/code/threads",
+  ),
+  create: endpoint<{ threadId: string }, ThreadCreateBody>()("post", "/code/threads"),
+  get: endpoint<ThreadSnapshot>()("get", "/code/threads/:id"),
+  markSeen: endpoint<{ seen: number }, { cursor: number }>()("post", "/code/threads/:id/seen"),
+  send: endpoint<{ status: "accepted" | "queued" }, ThreadSendBody>()(
+    "post",
+    "/code/threads/:id/messages",
+  ),
+  interrupt: endpoint<{ stopped: true }>()("post", "/code/threads/:id/interrupt"),
+  respond: endpoint<{ answered: true }, RequestAnswer>()("post", "/code/threads/:id/requests/:rid"),
+  recover: endpoint<{ ok: true }, { action: RecoveryAction }>()(
+    "post",
+    "/code/threads/:id/recover",
+  ),
+  queued: endpoint<{ ok: true }>()("post", "/code/threads/:id/queued/:qid/:action"),
+  killJob: endpoint<{ ok: true }>()("post", "/code/threads/:id/jobs/:job/kill"),
+  settings: endpoint<ThreadSettings, ThreadSettingsBody>()("post", "/code/threads/:id/settings"),
+  suggest: endpoint<{ suggestion: string | null }, SuggestBody>()(
+    "post",
+    "/code/threads/:id/suggest",
+  ),
+  archive: endpoint<{ moved: string[] }, { archived: boolean }>()(
+    "post",
+    "/code/threads/:id/archive",
+  ),
+  remove: endpoint<{ deleted: true }>()("delete", "/code/threads/:id"),
+  rewind: endpoint<{ filesRestored: boolean; replaced: string }, RewindBody>()(
+    "post",
+    "/code/threads/:id/rewind",
+  ),
+  undoRewind: endpoint<{ undone: true }, { replaced: string }>()(
+    "post",
+    "/code/threads/:id/rewind/undo",
+  ),
+  rename: endpoint<{ title: string }, { title: string }>()("post", "/code/threads/:id/rename"),
+  models: endpoint<ModelOption[]>()("get", "/code/harnesses/:instance/models"),
+  skills: endpoint<Skill[], undefined, { cwd: string; threadId?: string }>()(
+    "get",
+    "/code/harnesses/:instance/skills",
+  ),
+  tools: endpoint<ToolChoice[]>()("get", "/code/harnesses/:instance/tools"),
+  findFiles: endpoint<FileMatch[], undefined, { dir: string; q: string; content?: "only" }>()(
+    "get",
+    "/code/harnesses/:instance/find-files",
+  ),
+  upload: endpoint<{ ref: string }, Blob, { filename: string }>()(
+    "post",
+    "/code/uploads/:instance",
+  ),
+};
+
+export const codeAsset = page("/code/harnesses/:instance/asset");
+
+export const codeGitHubPages = {
+  callback: page("/code/github/callback"),
+  installed: page("/code/github/installed"),
+};
+
+export const codeWebhook = endpoint<{ duplicate: boolean; looked: number }>()(
+  "post",
+  "/code/github/webhook",
+);

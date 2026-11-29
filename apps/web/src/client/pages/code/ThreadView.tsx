@@ -65,7 +65,8 @@ function useMarkSeen(id: string, cursor: number) {
   const patchList = useCodeStore((s) => s.patch);
   const client = useQueryClient();
   const { mutate: markSeen } = useMutation({
-    mutationFn: (seen: { id: string; cursor: number }) => codeApi.markSeen(seen.id, seen.cursor),
+    mutationFn: (seen: { id: string; cursor: number }) =>
+      codeApi.markSeen({ params: { id: seen.id }, body: { cursor: seen.cursor } }),
     onSuccess: (_done, seen) => client.invalidateQueries({ queryKey: ["code", "thread", seen.id] }),
     ...RESOURCE_MUTATION,
   });
@@ -212,7 +213,9 @@ function Running({
               aria-label="Kill job"
               title="Kill job"
               className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
-              onClick={() => void run("kill the job", () => codeApi.killJob(id, job.id))}
+              onClick={() =>
+                void run("kill the job", () => codeApi.killJob({ params: { id, job: job.id } }))
+              }
             >
               <X className="size-3" />
             </button>
@@ -233,7 +236,9 @@ function Running({
             aria-label="Stop subagent"
             title="Stop subagent"
             className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
-            onClick={() => void run("stop the subagent", () => codeApi.interrupt(child.id))}
+            onClick={() =>
+              void run("stop the subagent", () => codeApi.interrupt({ params: { id: child.id } }))
+            }
           >
             <Square className="size-3" />
           </button>
@@ -277,7 +282,7 @@ function Queued({
                 title="Edit (takes it back into the composer)"
                 onClick={() =>
                   void run("take it back", async () => {
-                    await codeApi.queued(id, q.id, "cancel");
+                    await codeApi.queued({ params: { id, qid: q.id, action: "cancel" } });
                     onEdit(q.text);
                   })
                 }
@@ -289,7 +294,11 @@ function Queued({
                 variant="ghost"
                 aria-label="Send now"
                 title="Send now (interrupts the turn)"
-                onClick={() => void run("send it now", () => codeApi.queued(id, q.id, "send"))}
+                onClick={() =>
+                  void run("send it now", () =>
+                    codeApi.queued({ params: { id, qid: q.id, action: "send" } }),
+                  )
+                }
               >
                 <Send />
               </Button>
@@ -297,7 +306,11 @@ function Queued({
                 size="icon-xs"
                 variant="ghost"
                 aria-label="Cancel queued message"
-                onClick={() => void run("cancel it", () => codeApi.queued(id, q.id, "cancel"))}
+                onClick={() =>
+                  void run("cancel it", () =>
+                    codeApi.queued({ params: { id, qid: q.id, action: "cancel" } }),
+                  )
+                }
               >
                 <X />
               </Button>
@@ -381,11 +394,9 @@ export function ThreadView({
     async (startId: string, text: string) => {
       const turn = starts.findIndex((start) => start.id === startId);
       if (turn < 0) return;
-      const result = await codeApi.rewind(id, {
-        at: starts[turn]!.at,
-        turn,
-        turns: starts.length,
-        text,
+      const result = await codeApi.rewind({
+        params: { id },
+        body: { at: starts[turn]!.at, turn, turns: starts.length, text },
       });
       setEditing(null);
       onReplaced?.();
@@ -398,7 +409,7 @@ export function ThreadView({
             label: "Undo",
             onClick: () =>
               void codeApi
-                .undoRewind(id, result.replaced)
+                .undoRewind({ params: { id }, body: { replaced: result.replaced } })
                 .then(() => onReplaced?.())
                 .catch((error: unknown) => toast.error(errorMessage(error, "Could not undo."))),
           },
@@ -427,9 +438,10 @@ export function ThreadView({
   const actions: TranscriptActions = useMemo(
     () => ({
       recovery: caps.turns.recovery,
-      recover: (action) => void run(action, () => codeApi.recover(id, action)),
+      recover: (action) =>
+        void run(action, () => codeApi.recover({ params: { id }, body: { action } })),
       respond: async (requestId, answer) => {
-        await codeApi.respond(id, requestId, answer);
+        await codeApi.respond({ params: { id, rid: requestId }, body: answer });
       },
       ...(canRewind
         ? { rewind: { turns: new Set(starts.map((start) => start.id)), edit, retry } }
@@ -448,7 +460,7 @@ export function ThreadView({
   const title = row?.title ?? id;
 
   const stop = useCallback(
-    () => void run(`stop ${harness.label}`, () => codeApi.interrupt(id)),
+    () => void run(`stop ${harness.label}`, () => codeApi.interrupt({ params: { id } })),
     [run, harness.label, id],
   );
   const reload = state.reload;
@@ -469,7 +481,7 @@ export function ThreadView({
   const compact = useCallback(
     () =>
       void run("compact", async () => {
-        await codeApi.send(id, "/compact", { queue: working });
+        await codeApi.send({ params: { id }, body: { message: "/compact", queue: working } });
         toast.success("Compacting the context");
       }),
     [run, id, working],
@@ -555,7 +567,7 @@ export function ThreadView({
     null) as PermissionMode | null;
   const changeSetting = (change: Partial<ThreadSettings>, note = "Takes effect on the next turn") =>
     void run("change the settings", async () => {
-      state.setSettings(await codeApi.settings(id, change));
+      state.setSettings(await codeApi.settings({ params: { id }, body: change }));
       toast.success(note);
     });
   const canResume =
@@ -713,7 +725,7 @@ export function ThreadView({
                 onSend={async (message, options) => {
                   if (editing) return rewind(editing, message);
                   const withReview = comments.length > 0;
-                  await codeApi.send(id, message, { ...options, withReview });
+                  await codeApi.send({ params: { id }, body: { message, ...options, withReview } });
                   if (withReview) commentsSent(id);
                 }}
               />

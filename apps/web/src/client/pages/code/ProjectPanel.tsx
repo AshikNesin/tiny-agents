@@ -230,7 +230,7 @@ function Archived({ projectId, onThread }: { projectId: string; onThread(id: str
 function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id: string): void }) {
   const archived = useResource(
     ["code", "threads", "archived"],
-    () => codeApi.list("archived"),
+    () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
   const data =
@@ -252,7 +252,7 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
   const listed = rows.find((row) => row.id === id);
   const unlisted = useResource(
     ["code", "thread", id],
-    async () => (await codeApi.get(id)).thread,
+    async () => (await codeApi.get({ params: { id } })).thread,
     "Could not open this thread.",
     { enabled: threads !== null && !listed },
   );
