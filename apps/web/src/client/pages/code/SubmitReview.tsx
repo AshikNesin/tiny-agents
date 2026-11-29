@@ -15,9 +15,10 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { threadPath } from "../../lib/code/api";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { githubCommentsKey, useCommentStore, type ThreadCommenting } from "../../lib/code/comments";
-import type { PullReviewView, ReviewDraft, ReviewVerdict } from "../../../shared/api/code";
+import type { ReviewDraft } from "../../../shared/api/code";
+import type { PullReviewView, ReviewVerdict } from "../../../shared/api/reviews";
 
 const VERDICTS: Array<{ value: ReviewVerdict; label: string }> = [
   { value: "COMMENT", label: "Comment" },

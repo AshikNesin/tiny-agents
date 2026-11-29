@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { useResource } from "../../queries/resource";
-import type { ReviewInboxSettings } from "../../../shared/api/code";
+import type { ReviewInboxSettings } from "../../../shared/api/reviews";
 import { INBOX_SETTINGS_KEY } from "./ReviewList";
 import { SettingsGroup, SettingsRow, SwitchRow, TextField, list } from "./SettingsRows";
 

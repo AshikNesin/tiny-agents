@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { SubmitReviewButton } from "@/pages/code/SubmitReview";
 import type { ThreadCommenting } from "@/lib/code/comments";
-import type { PullReviewView, ReviewVerdict } from "../../../apps/web/src/shared/api/code";
+import type { PullReviewView, ReviewVerdict } from "../../../apps/web/src/shared/api/reviews";
 
 const REVIEW: PullReviewView = {
   id: "rv1",

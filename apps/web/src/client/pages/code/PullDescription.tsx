@@ -6,8 +6,8 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
-import { pullsApi } from "../../lib/code/projects";
-import type { ThreadPullsView } from "../../../shared/api/code";
+import { pullsApi } from "../../lib/pulls-api";
+import type { ThreadPullsView } from "../../../shared/api/pulls";
 
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 

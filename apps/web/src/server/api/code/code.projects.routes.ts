@@ -1,20 +1,23 @@
-import { decideFinding, startAgentReview } from "./code.findings";
 import { createHash } from "node:crypto";
 import type { Context } from "hono";
-import { reply, routes } from "../routes";
 import { z } from "zod";
 import type { AppEnv } from "@groot/core/types";
 import { env } from "@groot/core/env";
 import { Boom } from "@groot/core/errors";
 import { parseBody } from "@groot/core/utils/controller.utils";
+import { reply, routes } from "../routes";
 import type { CodeCheckpoint } from "../../db";
 import {
   githubEndpoints as G,
   projectEndpoints as P,
-  pullEndpoints as PR,
-  reviewEndpoints as R,
   type CheckpointView,
 } from "../../../shared/api/code";
+import {
+  reviewComments,
+  reviewIdOfKey,
+  reviewWorktree,
+  terminalIn,
+} from "../reviews/reviews.service";
 import {
   codeGitHub,
   disconnectGitHubApp,
@@ -28,35 +31,9 @@ import { openProjectChat } from "./code.chat";
 import { threadReview } from "./code.review";
 import { checkpointRange, checkpointsOf, revertTo } from "./code.checkpoints";
 import { codeHub } from "./code.hub";
-import { checkLog } from "./code.checks";
 import { saying } from "./code.workspace";
 import { cleanBranchPrefix } from "./code.branches";
-import {
-  archiveReview,
-  askReview,
-  discardReviewChanges,
-  getReview,
-  listReviews,
-  openReview,
-  pushReview,
-  reviewComments,
-  replyToReviewThread,
-  resolveReviewThread,
-  reviewTerminal,
-  reviewIdOfKey,
-  reviewThreads,
-  reviewWorktree,
-  sendCommentsToThread,
-  submitReview,
-  suggestReviewChanges,
-  terminalIn,
-} from "./code.reviews";
-import {
-  reviewInbox,
-  inboxSettings,
-  inboxSettingsChange,
-  saveInboxSettings,
-} from "./code.reviews.inbox";
+import { threadParam } from "./code.threads";
 import {
   createProject,
   deleteProject,
@@ -65,20 +42,6 @@ import {
   projectView,
   updateProject,
 } from "./code.projects";
-import {
-  editPull,
-  linkPull,
-  manualPass,
-  mergePull,
-  armYoloMerge,
-  cancelYoloMerge,
-  setPullDraft,
-  publish,
-  pushBase,
-  setAutofix,
-  threadPulls,
-  unlinkPull,
-} from "./code.pulls";
 
 const router = routes();
 
@@ -96,17 +59,6 @@ function safePath(raw: string | undefined): string {
   }
   return path;
 }
-
-const threadParam = (raw: string | undefined) => {
-  let id: string;
-  try {
-    id = decodeURIComponent(raw ?? "");
-  } catch {
-    throw Boom.badRequest("Invalid thread");
-  }
-  if (!id || id.length > 300) throw Boom.badRequest("Invalid thread");
-  return id;
-};
 
 router.on(G.status, async (c) => reply(c, await githubStatus()));
 
@@ -227,67 +179,6 @@ router.on(P.remove, "signedIn", async (c) => {
   return reply(c, { deleted: true });
 });
 
-router.on(PR.pulls, async (c) => {
-  const fresh = c.req.query("fresh") !== "false";
-  return reply(c, await threadPulls(threadParam(c.req.param("id")), fresh));
-});
-
-router.on(PR.checkLog, async (c) => {
-  const job = Number(c.req.param("job"));
-  if (!Number.isSafeInteger(job) || job < 1) throw Boom.badRequest("Not a job id.");
-  return reply(c, await checkLog(threadParam(c.req.param("id")), job));
-});
-
-router.on(PR.publish, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const body = await parseBody(
-    c,
-    z.object({
-      title: z.string().trim().max(250).optional(),
-      body: z.string().max(60_000).optional(),
-      commit: z.boolean().optional(),
-    }),
-  );
-  await publish(id, body);
-  return reply(c, await threadPulls(id, false), 201);
-});
-
-router.on(PR.pushBase, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  await pushBase(id);
-  return reply(c, await threadPulls(id, false));
-});
-
-router.on(PR.link, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const { number } = await parseBody(c, z.object({ number: z.number().int().min(1) }));
-  await linkPull(id, number);
-  return reply(c, await threadPulls(id), 201);
-});
-
-router.on(PR.unlink, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  await unlinkPull(id);
-  return reply(c, await threadPulls(id, false));
-});
-
-router.on(PR.autofix, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const { enabled } = await parseBody(c, z.object({ enabled: z.boolean() }));
-  await setAutofix(id, enabled);
-  return reply(c, await threadPulls(id, false));
-});
-
-const workflowName = z.enum(["fix_ci", "address_comments", "resolve_conflicts"]);
-
-router.on(PR.runWorkflow, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const name = workflowName.safeParse(c.req.param("name"));
-  if (!name.success) throw Boom.notFound("No such workflow");
-  const result = await manualPass(id, name.data);
-  return reply(c, { ...result, view: await threadPulls(id, false) });
-});
-
 const checkpointView = (row: CodeCheckpoint): CheckpointView => ({
   id: row.id,
   seq: row.seq,
@@ -305,54 +196,6 @@ router.on(P.revert, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const before = await revertTo(id, c.req.param("cp"));
   return reply(c, { reverted: true, undo: before ? checkpointView(before) : null });
-});
-
-router.on(PR.editPull, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const change = await parseBody(
-    c,
-    z
-      .object({
-        title: z.string().trim().min(1).max(256).optional(),
-        body: z.string().max(65_536).optional(),
-      })
-      .refine((v) => v.title !== undefined || v.body !== undefined, "Nothing to change."),
-  );
-  await editPull(id, change);
-  return reply(c, await threadPulls(id, false));
-});
-
-router.on(PR.merge, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const { method } = await parseBody(
-    c,
-    z.object({ method: z.enum(["merge", "squash", "rebase"]).optional() }),
-  );
-  await mergePull(id, method);
-  return reply(c, await threadPulls(id, false));
-});
-
-router.on(PR.yoloMerge, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const { method } = await parseBody(
-    c,
-    z.object({ method: z.enum(["merge", "squash", "rebase"]) }),
-  );
-  await armYoloMerge(id, method);
-  return reply(c, await threadPulls(id, false));
-});
-
-router.on(PR.callOffYoloMerge, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  await cancelYoloMerge(id);
-  return reply(c, await threadPulls(id, false));
-});
-
-router.on(PR.setDraft, "signedIn", async (c) => {
-  const id = threadParam(c.req.param("id"));
-  const { draft } = await parseBody(c, z.object({ draft: z.boolean() }));
-  await setPullDraft(id, draft);
-  return reply(c, await threadPulls(id, false));
 });
 
 async function reviewRange(threadId: string, scope = "base") {
@@ -509,114 +352,6 @@ router.on(P.sendDrafts, "signedIn", async (c) => {
     return target.instance.send(target.nativeId, { message: review });
   });
   return reply(c, { sent, status: result.status });
-});
-
-router.on(R.list, async (c) => reply(c, await listReviews()));
-
-router.on(R.open, "signedIn", async (c) => {
-  const { pr } = await parseBody(c, z.object({ pr: z.string().trim().min(1).max(500) }));
-  return reply(c, await openReview(pr), 201);
-});
-
-const inboxQuery = z.object({
-  days: z.coerce.number().int().min(1).max(365).optional(),
-  repo: z.string().trim().min(1).max(200).optional(),
-  drafts: z.enum(["hide"]).optional(),
-});
-
-router.on(R.inbox, async (c) => {
-  const query = inboxQuery.safeParse(c.req.query());
-  if (!query.success) throw Boom.badRequest("Cannot read that filter.");
-  return reply(c, await reviewInbox(query.data));
-});
-
-router.on(R.settings, async (c) => reply(c, await inboxSettings()));
-
-router.on(R.saveSettings, "signedIn", async (c) => {
-  const change = await parseBody(c, inboxSettingsChange);
-  return reply(c, await saveInboxSettings(change));
-});
-
-router.on(R.get, async (c) => reply(c, await getReview(c.req.param("review"))));
-
-router.on(R.ask, "signedIn", async (c) => {
-  const { message, model } = await parseBody(
-    c,
-    z.object({
-      message: z.string().trim().min(1).max(100_000),
-      model: z.string().trim().min(1).max(200).optional(),
-    }),
-  );
-  return reply(c, await askReview(c.req.param("review"), message, model));
-});
-
-router.on(R.agentReview, "signedIn", async (c) =>
-  reply(c, await startAgentReview(c.req.param("review"))),
-);
-
-router.on(R.decideFinding, "signedIn", async (c) => {
-  const decision = await parseBody(
-    c,
-    z.union([
-      z.object({ action: z.literal("add"), body: z.string().max(10_000).optional() }),
-      z.object({ action: z.literal("dismiss") }),
-    ]),
-  );
-  return reply(c, await decideFinding(c.req.param("review"), c.req.param("finding"), decision));
-});
-
-router.on(R.toThread, "signedIn", async (c) =>
-  reply(c, await sendCommentsToThread(c.req.param("review"))),
-);
-
-router.on(R.submit, "signedIn", async (c) => {
-  const body = await parseBody(
-    c,
-    z.object({
-      event: z.enum(["COMMENT", "APPROVE", "REQUEST_CHANGES"]),
-      body: z.string().max(65_000).optional(),
-    }),
-  );
-  return reply(c, await submitReview(c.req.param("review"), body));
-});
-
-router.on(R.threads, async (c) => reply(c, await reviewThreads(c.req.param("review"))));
-
-router.on(R.reply, "signedIn", async (c) => {
-  const { body } = await parseBody(c, z.object({ body: z.string().trim().min(1).max(65_000) }));
-  await replyToReviewThread(c.req.param("review"), c.req.param("thread"), body);
-  return reply(c, { replied: true });
-});
-
-router.on(R.resolve, "signedIn", async (c) => {
-  await resolveReviewThread(c.req.param("review"), c.req.param("thread"));
-  return reply(c, { resolved: true });
-});
-
-router.on(R.push, "signedIn", async (c) => {
-  const { message } = await parseBody(
-    c,
-    z.object({ message: z.string().trim().min(1).max(10_000) }),
-  );
-  return reply(c, await pushReview(c.req.param("review"), message));
-});
-
-router.on(R.discard, "signedIn", async (c) => {
-  await discardReviewChanges(c.req.param("review"));
-  return reply(c, { discarded: true });
-});
-
-router.on(R.suggest, "signedIn", async (c) =>
-  reply(c, await suggestReviewChanges(c.req.param("review"))),
-);
-
-router.on(R.terminal, "signedIn", async (c) =>
-  reply(c, await reviewTerminal(c.req.param("review")), 201),
-);
-
-router.on(R.archive, "signedIn", async (c) => {
-  await archiveReview(c.req.param("review"));
-  return reply(c, { archived: true });
 });
 
 export default router.hono;

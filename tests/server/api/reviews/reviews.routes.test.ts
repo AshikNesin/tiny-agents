@@ -13,18 +13,20 @@ import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.w
 import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
 import type { TerminalService } from "../../../../packages/sandbox/src/terminal/terminal";
 import type {
-  InboxPullView,
-  ReviewInboxSettings,
   ProjectView,
-  PullReviewView,
-  PullThreadsView,
   ReviewDraft,
   ReviewFile,
   ReviewFileDiff,
 } from "../../../../apps/web/src/shared/api/code";
-import { fakeHarness, type FakeHarness } from "../fake-harness";
-import { bareRepo, localExec, sh, type LocalExec } from "./local-exec";
-import { fakeGitHub, type FakeGitHub } from "./fake-github";
+import type {
+  InboxPullView,
+  ReviewInboxSettings,
+  PullReviewView,
+  PullThreadsView,
+} from "../../../../apps/web/src/shared/api/reviews";
+import { fakeHarness, type FakeHarness } from "../../code/fake-harness";
+import { bareRepo, localExec, sh, type LocalExec } from "../../code/projects/local-exec";
+import { fakeGitHub, type FakeGitHub } from "../../code/projects/fake-github";
 
 const token = await authToken("code-reviews@example.com");
 const app = createTestApp();
@@ -425,7 +427,7 @@ describe("reviewing a Code thread's own PR", () => {
     const { threadId, head } = await threadPull();
     const review = await open();
     const { archiveCodeThread } =
-      await import("../../../../apps/web/src/server/api/code/code.pulls.reconcile");
+      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
 
     await archiveCodeThread(threadId, true);
 

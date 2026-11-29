@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RESOURCE_QUERY } from "../../queries/resource";
 import { errorMessage } from "../errors";
-import { pullsApi } from "./projects";
-import type { ThreadPullsView } from "../../../shared/api/code";
+import { pullsApi } from "../pulls-api";
+import type { ThreadPullsView } from "../../../shared/api/pulls";
 
 const LIVE_MS = 15_000;
 

@@ -1,6 +1,6 @@
 import { PageKeys, useKeyCommands, type KeyCommand } from "../../components/keys";
 import { ReviewFindings, openFindings } from "./ReviewFindings";
-import type { FindingView, ReviewVerdict } from "../../../shared/api/code";
+import type { FindingView, ReviewVerdict } from "../../../shared/api/reviews";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -29,7 +29,7 @@ import {
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { type HarnessInfo, type ThreadSummary } from "../../lib/code/api";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { useResource } from "../../queries/resource";
 import {
   githubCommentsKey,
@@ -38,7 +38,7 @@ import {
   useThreadComments,
 } from "../../lib/code/comments";
 import { harnessOf } from "../../store/code";
-import type { PullReviewView } from "../../../shared/api/code";
+import type { PullReviewView } from "../../../shared/api/reviews";
 import { ThreadView } from "./ThreadView";
 import { DEFAULT, ModelPicker, useHarnessModels } from "./controls";
 import { PendingComments } from "./PendingComments";

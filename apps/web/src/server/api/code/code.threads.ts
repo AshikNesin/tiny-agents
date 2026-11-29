@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { createId } from "@groot/core/utils/id.utils";
+import { Boom } from "@groot/core/errors";
 import {
   parseThreadId,
   threadIdOf,
@@ -35,6 +36,17 @@ export function threadRef(id: string): ThreadRef | undefined {
     .where(eq(codeThreads.id, id))
     .get();
   return row ?? parseThreadId(id);
+}
+
+export function threadParam(raw: string | undefined): string {
+  let id: string;
+  try {
+    id = decodeURIComponent(raw ?? "");
+  } catch {
+    throw Boom.badRequest("Invalid thread");
+  }
+  if (!id || id.length > 300) throw Boom.badRequest("Invalid thread");
+  return id;
 }
 
 export function threadKey(instanceId: string, nativeId: string): string {

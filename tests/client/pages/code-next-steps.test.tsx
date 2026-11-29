@@ -2,7 +2,7 @@ import React from "react";
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { NextSteps } from "@/pages/code/NextSteps";
-import type { ThreadPullsView } from "../../../apps/web/src/shared/api/code";
+import type { ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 

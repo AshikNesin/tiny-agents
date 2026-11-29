@@ -14,10 +14,10 @@ import {
 import { useConfirm } from "@groot/ui/primitives";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { threadPath } from "../../lib/code/api";
 import { githubCommentsKey, sayCommentsDidNotLoad, useCommentStore } from "../../lib/code/comments";
-import type { PullReviewView } from "../../../shared/api/code";
+import type { PullReviewView } from "../../../shared/api/reviews";
 
 const count = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
 

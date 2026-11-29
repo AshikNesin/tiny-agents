@@ -1,4 +1,4 @@
-import type { ThreadPullsView } from "../../../shared/api/code";
+import type { ThreadPullsView } from "../../../shared/api/pulls";
 
 export type PullStage =
   | { kind: "none" }

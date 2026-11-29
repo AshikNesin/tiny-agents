@@ -45,7 +45,7 @@ import { setChatTitler } from "./api/bots/chats.title";
 import { setCodeBranchNamer } from "./api/code/code.naming";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { scheduleMemoryTidy, setMemoryTidier } from "./api/memories/memories.tidy";
-import { scheduleReviewPrune } from "./api/code/code.reviews.prune";
+import { scheduleReviewPrune } from "./api/reviews/reviews.prune";
 import { attachBrowserVnc } from "./api/live/browser.vnc";
 import { attachComputerVnc } from "./api/live/computer.vnc";
 import { closeSandboxConnections } from "./api/sandbox/sandbox-host";

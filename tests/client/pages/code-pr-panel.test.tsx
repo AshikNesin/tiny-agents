@@ -2,12 +2,12 @@ import React from "react";
 import { act, fireEvent, render as renderBare, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { PullPanel } from "@/pages/code/PullPanel";
+import type { ReviewFile } from "../../../apps/web/src/shared/api/code";
 import type {
   CheckLogView,
   MergeMethod,
-  ReviewFile,
   ThreadPullsView,
-} from "../../../apps/web/src/shared/api/code";
+} from "../../../apps/web/src/shared/api/pulls";
 import { notifyManager } from "@tanstack/react-query";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

@@ -15,7 +15,7 @@ import type {
   PullReviewView,
   PullThreadsView,
   PullThreadView,
-} from "../../../apps/web/src/shared/api/code";
+} from "../../../apps/web/src/shared/api/reviews";
 import { diffRoot } from "../diff-dom";
 import { AppQueryProvider } from "../query-provider";
 

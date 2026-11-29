@@ -359,7 +359,7 @@ The **Pull request** tab (`PullPanel.tsx`, `PullChecks.tsx`,
 
 An open PR for the thread's branch, or for the branch its worktree has
 checked out, links on its own when a turn ends or the tab opens
-(`linkByBranch` in `code.pulls.ts`). **Link an existing PR**, in the tab's
+(`linkByBranch` in `pulls.service.ts`). **Link an existing PR**, in the tab's
 menu, is for a PR from some other branch.
 
 **Next steps.** When a turn ends, the thread shows the same states as
@@ -383,7 +383,7 @@ Commit and push or Merge on an open PR, Push main, and Archive.
   GitHub can merge the branch, and squash-merges (or the repository's only
   method). Threads opened while it waits are resolved too. It looks every
   30 seconds, and the tab says what it waits for; **Call off** stops it.
-  `armYoloMerge` and `yoloStep` in `code.pulls.ts`, the waiting rule in
+  `armYoloMerge` and `yoloStep` in `pulls.service.ts`, the waiting rule in
   `code.yolo.ts`.
 - The **Auto-fix** and **Draft** switches, the pass history, the
   description (**Edit** saves it to GitHub), **Review** (opens a PR review
@@ -482,7 +482,7 @@ the review to the PR's latest commit. **Close review** removes the review's
 own worktree (never a thread's).
 
 **Daily prune.** Once a day the app removes the review worktrees of other
-people's PRs that sat idle (`code.reviews.prune.ts` owns the schedule and
+people's PRs that sat idle (`reviews.prune.ts` owns the schedule and
 the idle time). It keeps your own
 PRs, PRs a Code thread opened, a thread's worktree, and a checkout with
 uncommitted changes or local commits. A pruned review stays in the list;
@@ -496,7 +496,7 @@ column with **Edit** and **Viewed**. Select line numbers to comment.
 
 **The agent's review (`r`).** **Review with the agent** asks a thread of
 the project's default harness, in the review's worktree, to read the change
-and report (`code.findings.ts`, `shared/review-report.ts`). It does not
+and report (`reviews.findings.ts`, `shared/review-report.ts`). It does not
 change files. When its turn ends the column shows:
 
 - a **brief**: what the change does, what the agent ran, what to read
@@ -696,17 +696,12 @@ points to the thread for the rest.
   - `code.runs.ts`: runs (`code_runs`), one per turn the owner, a workflow
     or a bot started.
   - `code.rewind.ts`: edit and retry a turn, and Undo.
-  - `code.findings.ts`: the agent's review of a PR and its findings.
   - `code.bots.ts`: the bots' `CodeStore`.
   - `code.store.ts`: the tables.
   - `code.projects.ts`, `code.workspace.ts`: projects, and git on the
     sandbox (worktrees, base-branch diffs, the push rules).
   - `code.github.ts`: the GitHub client and git credential, from Settings.
-  - `code.pulls.ts`, `code.pulls.store.ts`: PR links, Publish, the
-    reconcile chain (`code-pr-reconcile`) and the PR tab.
   - `code.autofix.ts` (the pure `decide`), `code.passes.ts` (a pass).
-  - `code.checks.ts`: a check's log excerpt for the PR tab (`GET
-    /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
   - `code.checkpoints.ts`: per-turn checkpoints and revert.
   - `code.review.ts`: line comments, viewed marks and file saves for the
     Changes pane and a PR review.
@@ -714,11 +709,24 @@ points to the thread for the rest.
     is open, one poll per directory reads its change stamp and
     `GET /code/threads/:id/changes` pushes a version when it moves.
   - `code.webhook.ts`: the GitHub App's signed webhook (public).
-  - `code.reviews.ts`: PR reviews (open, the assistant's first question,
-    pending GitHub comments, submit, the PR's conversations, close), with `/code/reviews` routes in `code.projects.routes.ts`.
-  - `code.projects.routes.ts`: `/api/v1/code/{projects,github,reviews}` and
-    a thread's `pr`, `publish`, `review`, `files`, `terminal` and
-    `workflows` routes. `rewind` is in `code.routes.ts`.
+  - `code.projects.routes.ts`: `/api/v1/code/{projects,github}` and a
+    thread's `checkpoints`, `review`, `files` and `terminal` routes.
+    `rewind` is in `code.routes.ts`.
+- **Pulls:** `apps/web/src/server/api/pulls/`, its own feature:
+  - `pulls.routes.ts`: a thread's `pr`, `publish`, `push-base` and
+    `workflows` routes.
+  - `pulls.service.ts`, `pulls.store.ts`, `pulls.view.ts`: PR links,
+    Publish, YOLO Merge and the PR tab.
+  - `pulls.reconcile.ts`: the reconcile chain (`code-pr-reconcile`).
+  - `pulls.checks.ts`: a check's log excerpt for the PR tab (`GET
+    /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
+- **Reviews:** `apps/web/src/server/api/reviews/`, its own feature:
+  - `reviews.routes.ts`: `/api/v1/code/reviews`.
+  - `reviews.service.ts`: PR reviews (open, the assistant's first question,
+    pending GitHub comments, submit, the PR's conversations, close).
+  - `reviews.findings.ts`: the agent's review of a PR and its findings.
+  - `reviews.inbox.ts`: the review list; `reviews.prune.ts`: frees idle
+    review checkouts.
 - **Tables:**
   - `code_threads`: every thread, under its own id, with its project,
     branch, worktree, harness address and how far you have read it.

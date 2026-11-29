@@ -1,11 +1,11 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { codeFindings, codeReviews, db, type CodeFindingRow } from "../../db";
-import type { FindingView } from "../../../shared/api/code";
+import type { FindingView } from "../../../shared/api/reviews";
 import { parseReviewReport, reviewRequest } from "../../../shared/review-report";
-import type { CodeHub } from "./code.hub";
-import { getProject, withWorkflowInstructions } from "./code.projects";
-import { askReview, reviewComments } from "./code.reviews";
+import type { CodeHub } from "../code/code.hub";
+import { getProject, withWorkflowInstructions } from "../code/code.projects";
+import { askReview, reviewComments } from "./reviews.service";
 
 const view = (row: CodeFindingRow): FindingView => ({
   id: row.id,

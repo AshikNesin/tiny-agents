@@ -13,15 +13,20 @@ import {
   nextLookMs,
   stalledChecks,
   type AutofixSettings,
-} from "./code.autofix";
+} from "../code/code.autofix";
 import { cancelPendingJob } from "../pending-jobs";
-import { codeGitHub } from "./code.github";
-import { codeHub } from "./code.hub";
-import { threadKey } from "./code.threads";
-import { reportPull, type PullReportKind } from "./code.report";
-import { finishPass, startPass, timeOutPass } from "./code.passes";
-import { yoloWaiting } from "./code.yolo";
-import { onProjectThreadArchived, projectSettings, projectThread, repoOf } from "./code.projects";
+import { codeGitHub } from "../code/code.github";
+import { codeHub } from "../code/code.hub";
+import { threadKey } from "../code/code.threads";
+import { reportPull, type PullReportKind } from "../code/code.report";
+import { finishPass, startPass, timeOutPass } from "../code/code.passes";
+import { yoloWaiting } from "../code/code.yolo";
+import {
+  onProjectThreadArchived,
+  projectSettings,
+  projectThread,
+  repoOf,
+} from "../code/code.projects";
 import {
   appCommentIds,
   cacheSnapshot,
@@ -35,7 +40,7 @@ import {
   runningPass,
   setPendingJob,
   updatePull,
-} from "./code.pulls.store";
+} from "./pulls.store";
 
 export const RECONCILE_JOB = "code-pr-reconcile";
 
@@ -358,7 +363,7 @@ export async function armReconcile(
   return hub ? hub.serial(`code-pr-arm:${pullId}`, work) : work();
 }
 
-export function registerCodeJobs(): void {
+export function registerPullJobs(): void {
   registerJobHandler<{ pullId: string }>(RECONCILE_JOB, async (job) => {
     const next = await reconcileNow(job.data.pullId);
     if (next === null) {

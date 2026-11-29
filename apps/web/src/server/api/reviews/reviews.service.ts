@@ -24,26 +24,25 @@ import {
   TerminalUnreachableError,
   TmuxMissingError,
 } from "@tiny-agents/sandbox/terminal";
+import type { ReviewDraft, ReviewTerminal } from "../../../shared/api/code";
 import type {
   PullReviewView,
   PullThreadsView,
   PushedReview,
-  ReviewDraft,
-  ReviewTerminal,
   ReviewVerdict,
   SuggestedChanges,
-} from "../../../shared/api/code";
+} from "../../../shared/api/reviews";
 import { getTerminalService } from "../terminal/terminal.instance";
 import { reviewCard } from "../../../shared/code-messages";
-import { codeGitHub } from "./code.github";
-import { codeHub } from "./code.hub";
-import { archiveCodeThread } from "./code.pulls.reconcile";
+import { codeGitHub } from "../code/code.github";
+import { codeHub } from "../code/code.hub";
+import { archiveCodeThread } from "../pulls/pulls.reconcile";
 import { app } from "../../app-root";
-import { applyTitle } from "./code.naming";
-import { projectModel, repoOf } from "./code.projects";
-import { threadReview, type DraftInput } from "./code.review";
-import { follow } from "./code.store";
-import { saying, type Workspace } from "./code.workspace";
+import { applyTitle } from "../code/code.naming";
+import { projectModel, repoOf } from "../code/code.projects";
+import { threadReview, type DraftInput } from "../code/code.review";
+import { follow } from "../code/code.store";
+import { saying, type Workspace } from "../code/code.workspace";
 
 const KEY_PREFIX = "review:";
 

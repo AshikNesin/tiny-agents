@@ -13,12 +13,12 @@ import { useBotsStore } from "@/store/bots";
 import { useUiStore } from "@/store/ui";
 import { sidebarCommand } from "@/components/shell/sidebar-command";
 import type { HarnessInfo } from "@/lib/code/api";
+import type { ProjectView } from "../../../../apps/web/src/shared/api/code";
 import type {
   InboxPullView,
-  ProjectView,
   PullReviewView,
   ReviewInboxSettings,
-} from "../../../../apps/web/src/shared/api/code";
+} from "../../../../apps/web/src/shared/api/reviews";
 import { fakeApi } from "../../fakes/api";
 import { AppQueryProvider } from "../../query-provider";
 import { signedInAs } from "../../fakes/viewer";

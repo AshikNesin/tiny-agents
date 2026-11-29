@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import { Badge, Button, Textarea } from "@groot/ui";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { useRefreshOn, useResource } from "../../queries/resource";
-import type { PullReviewView, PullThreadView } from "../../../shared/api/code";
+import type { PullReviewView, PullThreadView } from "../../../shared/api/reviews";
 import { CommentBody, CommentByline } from "./PullComments";
 import type { LineNote } from "./UnifiedDiff";
 

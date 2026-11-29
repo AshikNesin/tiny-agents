@@ -24,10 +24,10 @@ import {
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { pullsApi } from "../../lib/code/projects";
+import { pullsApi } from "../../lib/pulls-api";
 import { usePullActions, useThreadPulls } from "../../lib/code/use-thread-pulls";
 import { pullStage } from "../../lib/code/pull-stage";
-import type { PullView } from "../../../shared/api/code";
+import type { PullView } from "../../../shared/api/pulls";
 import type { StatusLabels } from "../../../shared/machines/status-label";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { ActivePull } from "./ActivePull";

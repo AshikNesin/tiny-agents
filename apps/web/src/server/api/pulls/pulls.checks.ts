@@ -1,10 +1,10 @@
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { GitHubError } from "@tiny-agents/github";
-import type { CheckLogView } from "../../../shared/api/code";
-import { codeGitHub } from "./code.github";
-import { projectThread, repoOf } from "./code.projects";
-import { cachedSnapshot, openPullOf } from "./code.pulls.store";
+import type { CheckLogView } from "../../../shared/api/pulls";
+import { codeGitHub } from "../code/code.github";
+import { projectThread, repoOf } from "../code/code.projects";
+import { cachedSnapshot, openPullOf } from "./pulls.store";
 
 const LOG_CHARS = 64_000;
 const BEFORE = 8;

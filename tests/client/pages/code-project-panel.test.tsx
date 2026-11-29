@@ -10,12 +10,12 @@ import { useUiStore } from "@/store/ui";
 import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
 import type { Bot, BotListEntry, CapabilityList } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
+import type { ProjectView } from "../../../apps/web/src/shared/api/code";
 import type {
   InboxPullView,
-  ProjectView,
   PullReviewView,
   ReviewInboxSettings,
-} from "../../../apps/web/src/shared/api/code";
+} from "../../../apps/web/src/shared/api/reviews";
 import type { MemoryList } from "../../../apps/web/src/shared/api/memories";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

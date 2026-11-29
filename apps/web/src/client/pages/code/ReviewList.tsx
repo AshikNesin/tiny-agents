@@ -6,9 +6,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewPath, reviewsApi } from "../../lib/code/projects";
+import { reviewPath } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { RESOURCE_MUTATION, useResource } from "../../queries/resource";
-import type { InboxPullView, PullReviewView } from "../../../shared/api/code";
+import type { InboxPullView, PullReviewView } from "../../../shared/api/reviews";
 
 const REVIEWS_KEY = ["code", "reviews", "list"];
 const INBOX_KEY = ["code", "reviews", "inbox"];

@@ -3,7 +3,7 @@ import { ChevronDown, FileDiff as FileDiffIcon } from "lucide-react";
 import { EmptyState } from "@groot/ui";
 import { SearchSelect } from "@groot/ui/search-select";
 import type { ThreadCommenting } from "../../lib/code/comments";
-import type { PullReviewView } from "../../../shared/api/code";
+import type { PullReviewView } from "../../../shared/api/reviews";
 import type { FileConversations } from "./PullThreads";
 import { DiffWorkspace } from "./DiffWorkspace";
 import type { DiffView } from "./use-diff-view";

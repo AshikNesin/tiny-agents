@@ -22,13 +22,15 @@ import modelsRoutes from "./models/models.routes";
 import codeRoutes from "./code/code.routes";
 import codeProjectRoutes from "./code/code.projects.routes";
 import codeWebhookRoutes from "./code/code.webhook";
-import { registerCodeJobs } from "./code/code.pulls.reconcile";
+import pullsRoutes from "./pulls/pulls.routes";
+import { registerPullJobs } from "./pulls/pulls.reconcile";
+import reviewsRoutes from "./reviews/reviews.routes";
 import peopleRoutes from "./people/people.routes";
 import updatesRoutes from "./system/updates.routes";
 import pushRoutes from "./notifications/push.routes";
 import { registerRoutineJobs } from "./routines/routines.jobs";
 import { registerMemoryTidyJob } from "./memories/memories.tidy";
-import { registerReviewPruneJob } from "./code/code.reviews.prune";
+import { registerReviewPruneJob } from "./reviews/reviews.prune";
 import { kitRoutes, type Routes } from "./routes";
 import {
   AUTH_ACCESS,
@@ -69,8 +71,10 @@ export const FEATURES: readonly Feature[] = [
   },
   { name: "skills", routes: skillsRoutes },
   { name: "connections", routes: connectionsRoutes, open: publicConnectionsRouter.hono },
-  { name: "code", routes: codeRoutes, open: codeWebhookRoutes, jobs: registerCodeJobs },
-  { name: "code projects", routes: codeProjectRoutes, jobs: registerReviewPruneJob },
+  { name: "code", routes: codeRoutes, open: codeWebhookRoutes },
+  { name: "code projects", routes: codeProjectRoutes },
+  { name: "pulls", routes: pullsRoutes, jobs: registerPullJobs },
+  { name: "reviews", routes: reviewsRoutes, jobs: registerReviewPruneJob },
   { name: "models", routes: modelsRoutes },
   { name: "updates", routes: updatesRoutes },
   { name: "vault", routes: vaultRoutes },

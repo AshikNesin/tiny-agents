@@ -21,14 +21,16 @@ import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type {
   CheckpointView,
-  InboxPullView,
   ProjectView,
-  PullReviewView,
   ReviewFile,
-  ReviewInboxSettings,
   ReviewTerminal,
-  ThreadPullsView,
 } from "../../../apps/web/src/shared/api/code";
+import type { ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
+import type {
+  InboxPullView,
+  PullReviewView,
+  ReviewInboxSettings,
+} from "../../../apps/web/src/shared/api/reviews";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";

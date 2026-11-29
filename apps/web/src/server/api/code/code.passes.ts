@@ -23,7 +23,7 @@ import {
   moveLoop,
   recordAppComment,
   updatePull,
-} from "./code.pulls.store";
+} from "../pulls/pulls.store";
 import { startRun } from "./code.runs";
 import { workflowOf } from "../../../shared/code-status";
 import { matchesGlob, WorkspaceError } from "./code.workspace";
