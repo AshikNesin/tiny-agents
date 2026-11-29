@@ -36,51 +36,57 @@ export const useModelSettings = (loadModels: () => Promise<unknown>) =>
   );
 
 export function useModelMutations() {
-  const create = useSecretMutation((input: AccountCreateBody) => modelsApi.create(input));
+  const create = useSecretMutation((input: AccountCreateBody) => modelsApi.create({ body: input }));
   const updateConnection = useSecretMutation((vars: { id: string; input: AccountConnectionBody }) =>
-    modelsApi.updateConnection(vars.id, vars.input),
+    modelsApi.updateConnection({ params: { id: vars.id }, body: vars.input }),
   );
   const patch = useMutation({
     mutationFn: (vars: { account: Account; input: AccountPatchBody }) =>
-      modelsApi.patch(vars.account, vars.input),
+      modelsApi.patch({
+        params: { id: vars.account.id },
+        body: vars.input,
+        headers: { "If-Match": String(vars.account.version) },
+      }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
     mutationFn: (vars: { id: string; moveTo: string | undefined }) =>
-      modelsApi.remove(vars.id, vars.moveTo),
+      modelsApi.remove({ params: { id: vars.id }, query: { moveTo: vars.moveTo } }),
     ...RESOURCE_MUTATION,
   });
   const addModel = useMutation({
     mutationFn: (vars: { accountId: string; input: ModelAddBody }) =>
-      modelsApi.addModel(vars.accountId, vars.input),
+      modelsApi.addModel({ params: { id: vars.accountId }, body: vars.input }),
     ...RESOURCE_MUTATION,
   });
   const patchModel = useMutation({
     mutationFn: (vars: { id: string; input: ModelPatchBody }) =>
-      modelsApi.patchModel(vars.id, vars.input),
+      modelsApi.patchModel({ params: { id: vars.id }, body: vars.input }),
     ...RESOURCE_MUTATION,
   });
   const removeModel = useMutation({
     mutationFn: (vars: { id: string; moveTo: string | undefined }) =>
-      modelsApi.removeModel(vars.id, vars.moveTo),
+      modelsApi.removeModel({ params: { id: vars.id }, query: { moveTo: vars.moveTo } }),
     ...RESOURCE_MUTATION,
   });
   const setRoles = useMutation({
-    mutationFn: (input: RolesBody) => modelsApi.setRoles(input),
+    mutationFn: (input: RolesBody) => modelsApi.setRoles({ body: input }),
     ...RESOURCE_MUTATION,
   });
   return { create, updateConnection, patch, remove, addModel, patchModel, removeModel, setRoles };
 }
 
 export function useModelDiscovery() {
-  const discover = useSecretMutation((connection: ModelEndpoint) => modelsApi.discover(connection));
-  const test = useSecretMutation((input: ModelTestBody) => modelsApi.test(input));
+  const discover = useSecretMutation((connection: ModelEndpoint) =>
+    modelsApi.discover({ body: connection }),
+  );
+  const test = useSecretMutation((input: ModelTestBody) => modelsApi.test({ body: input }));
   const available = useMutation({
-    mutationFn: (accountId: string) => modelsApi.available(accountId),
+    mutationFn: (accountId: string) => modelsApi.available({ params: { id: accountId } }),
     ...RESOURCE_MUTATION,
   });
   const refresh = useMutation({
-    mutationFn: (accountId: string) => modelsApi.refresh(accountId),
+    mutationFn: (accountId: string) => modelsApi.refresh({ params: { id: accountId } }),
     ...RESOURCE_MUTATION,
   });
   return { discover, test, available, refresh };

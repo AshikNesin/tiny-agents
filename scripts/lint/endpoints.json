@@ -13,7 +13,8 @@
       "apps/web/src/client/lib/push-api.ts"
     ],
     "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"],
-    "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"]
+    "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"],
+    "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -170,15 +171,6 @@
     },
     "apps/web/src/client/lib/dictation-api.ts": {
       "apiClient.post<DictationTicket>(\"/dictation/ticket\")": 1
-    },
-    "apps/web/src/client/lib/models-api.ts": {
-      "apiClient.get<AccountList>(\"/models/providers\")": 1,
-      "apiClient.post<DiscoveredModels>(\"/models/discover\")": 1,
-      "apiClient.get<DiscoveredModels>(`/models/providers/${id}/available`)": 1,
-      "apiClient.post<AccountRefresh>(`/models/providers/${id}/refresh`)": 1,
-      "apiClient.post<AccountModel>(`/models/providers/${accountId}/models`)": 1,
-      "apiClient.post<ModelTestResult>(\"/models/test\")": 1,
-      "apiClient.get<RolesResponse>(\"/models/roles\")": 1
     },
     "apps/web/src/client/lib/skills-api.ts": {
       "apiClient.get<Skill[]>(\"/skills\")": 1,
@@ -361,22 +353,6 @@
     },
     "apps/web/src/server/api/live/live.router.ts": {
       "GET `/${surface.name}`": 1
-    },
-    "apps/web/src/server/api/models/models.routes.ts": {
-      "GET \"/models/providers\"": 1,
-      "POST \"/models/discover\"": 1,
-      "POST \"/models/providers\"": 1,
-      "PATCH \"/models/providers/:id\"": 1,
-      "PUT \"/models/providers/:id/connection\"": 1,
-      "GET \"/models/providers/:id/available\"": 1,
-      "POST \"/models/providers/:id/refresh\"": 1,
-      "DELETE \"/models/providers/:id\"": 1,
-      "POST \"/models/providers/:id/models\"": 1,
-      "POST \"/models/test\"": 1,
-      "GET \"/models/roles\"": 1,
-      "PUT \"/models/roles\"": 1,
-      "PATCH \"/models/:id\"": 1,
-      "DELETE \"/models/:id\"": 1
     },
     "apps/web/src/server/api/skills/skills.routes.ts": {
       "GET \"/skills\"": 1,

@@ -52,27 +52,10 @@ async function confirmWithPasskey() {
   setStepUp(await apiClient.post<StepUpToken>("/vault/step-up", { passkey: response }));
 }
 
-function requestWithStepUp<T>(
-  method: "post" | "put" | "patch" | "delete",
-  url: string,
-  data: unknown,
-  token: string,
-): Promise<T> {
-  return apiClient.request<T>(method, url, {
-    body: data,
-    headers: { "X-Vault-Step-Up": token },
-    emptyOk: true,
-  });
-}
-
-export async function stepped<T>(
-  method: "post" | "put" | "patch" | "delete",
-  url: string,
-  data?: unknown,
-): Promise<T> {
+async function withStepUp<T>(call: (headers: Record<string, string>) => Promise<T>): Promise<T> {
   if (!hasStepUp()) throw new StepUpRequiredError();
   try {
-    return await requestWithStepUp<T>(method, url, data, stepUp!.token);
+    return await call({ "X-Vault-Step-Up": stepUp!.token });
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
       setStepUp(undefined);
@@ -80,6 +63,22 @@ export async function stepped<T>(
     }
     throw error;
   }
+}
+
+export function stepped<T>(
+  method: "post" | "put" | "patch" | "delete",
+  url: string,
+  data?: unknown,
+): Promise<T> {
+  return withStepUp((headers) =>
+    apiClient.request<T>(method, url, { body: data, headers, emptyOk: true }),
+  );
+}
+
+export function steppedCall<I extends object, R>(
+  call: (input: I) => Promise<R>,
+): (input: I) => Promise<R> {
+  return (input) => withStepUp((headers) => call({ ...input, headers }));
 }
 
 export const vaultApi = {
