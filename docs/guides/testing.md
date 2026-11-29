@@ -95,8 +95,12 @@ of leak through the real setup and checks that each one fails.
 The client suite works the same way. Its `client` project runs with
 `isolate: false`, so a worker keeps one jsdom window and the loaded modules
 from file to file. `tests/client/setup.ts` undoes what a test leaves in the
-document, and `tests/client/shared-setup.ts`, which only that project loads,
-resets what a test leaves in an app module, such as a vault step-up token. A file that calls `vi.mock`, `vi.doMock` or `vi.resetModules`, or
+document. `tests/client/shared-setup.ts`, which only that project loads,
+puts every Zustand store under `apps/web/src/client/store` and
+`packages/shell/src/store` back to its initial state after each test and
+forgets a vault step-up token. The project also sets `unstubGlobals` and
+`unstubEnvs`, so a `vi.stubGlobal` (a stubbed `requestAnimationFrame`, say)
+ends with its test. A file that calls `vi.mock`, `vi.doMock` or `vi.resetModules`, or
 fakes timers, runs in `client:isolated`, which gives each file its own worker
 and window. `vite.config.ts` finds those files by reading them
 (`tests/isolated-suites.ts`). Fake timers count because jsdom starts its

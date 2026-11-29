@@ -280,6 +280,8 @@ export default defineConfig({
           include: ["../../tests/client/**/*.test.{ts,tsx}"],
           exclude: CLIENT_ISOLATED_SUITES,
           isolate: false,
+          unstubGlobals: true,
+          unstubEnvs: true,
           setupFiles: [path.resolve(rootDir, "tests/client/shared-setup.ts")],
         },
       },
