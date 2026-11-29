@@ -70,7 +70,7 @@ function androidProblems() {
   const code = Number(property(versions, "VERSION_CODE"));
   if (!(code > mainCode)) {
     problems.push(
-      `This branch changes ${ANDROID_DIR}, and ${VERSIONS} VERSION_CODE is ${code}, ${code === mainCode ? "the same as" : "below"} ${ref}'s ${mainCode}. Run pnpm mobile:bump <minor|patch> "what changed": it sets VERSION_CODE past ${ref}'s, VERSION_NAME, ${MOBILE_PACKAGE} and a mobile/CHANGELOG.md entry in one step.`,
+      `This branch changes ${ANDROID_DIR}, and ${VERSIONS} VERSION_CODE is ${code}, ${code === mainCode ? "the same as" : "below"} ${ref}'s ${mainCode}. Set it to ${mainCode + 1}: run pnpm mobile:bump <minor|patch> "what changed", which sets it with VERSION_NAME, ${MOBILE_PACKAGE} and a mobile/CHANGELOG.md entry in one step.`,
     );
   }
   return problems;
