@@ -24,15 +24,20 @@ export function showLivePanel(kind: "browser" | "computer"): void {
 function httpOwnerActions(botId: string): OwnerActions {
   return {
     decideApproval: (taskId, decision, options = {}) =>
-      botsApi.decideApproval(
-        botId,
-        taskId,
-        decision,
-        options.alwaysAllow,
-        options.grant,
-        options.everyBot,
-      ),
-    answerQuestions: (taskId, answers) => botsApi.answerQuestions(botId, taskId, answers),
+      botsApi.decideApproval({
+        params: { id: botId, taskId },
+        body: {
+          decision,
+          ...(options.alwaysAllow ? { alwaysAllow: options.alwaysAllow } : {}),
+          ...(options.grant ? { grant: options.grant } : {}),
+          ...(options.everyBot ? { everyBot: options.everyBot } : {}),
+        },
+      }),
+    answerQuestions: (taskId, answers) =>
+      botsApi.answerQuestions({
+        params: { id: botId, taskId },
+        body: answers ? { answers } : { dismissed: true },
+      }),
     handBackComputer: () =>
       computerBotApi.driver({ params: { id: botId }, body: { driver: "agent" } }),
   };

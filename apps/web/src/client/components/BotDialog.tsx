@@ -95,7 +95,9 @@ export function BotDialog({
     setSaving(true);
     try {
       const payload = draftPayload(draft);
-      const saved = bot ? await botsApi.update(bot.id, payload) : await botsApi.create(payload);
+      const saved = bot
+        ? await botsApi.update({ params: { id: bot.id }, body: payload })
+        : await botsApi.create({ body: payload });
       onSaved(saved);
       onOpenChange(false);
       if (bot) toast.success("Bot updated");
@@ -116,7 +118,7 @@ export function BotDialog({
     if (!bot) return;
     setDeleting(true);
     try {
-      await botsApi.remove(bot.id);
+      await botsApi.remove({ params: { id: bot.id } });
       setConfirmingDelete(false);
       onOpenChange(false);
       onDeleted?.(bot);

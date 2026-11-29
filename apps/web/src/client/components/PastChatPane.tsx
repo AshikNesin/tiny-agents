@@ -56,7 +56,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
   const continueChat = async () => {
     setBusy(true);
     try {
-      adoptBot(await botsApi.continuePastChat(bot.id, chatId));
+      adoptBot(await botsApi.continuePastChat({ params: { id: bot.id, chatId } }));
       navigate(`/chats/${bot.id}`, { replace: true });
       toast.success("Chat continued. The one you left is in Chat history.");
     } catch (error) {
@@ -74,7 +74,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
     });
     if (!ok) return;
     try {
-      await botsApi.deletePastChat(bot.id, chatId);
+      await botsApi.deletePastChat({ params: { id: bot.id, chatId } });
       navigate(`/chats/${bot.id}`, { replace: true });
       toast.success("Chat deleted");
     } catch (error) {

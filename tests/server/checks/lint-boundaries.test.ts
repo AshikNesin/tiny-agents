@@ -892,10 +892,15 @@ const FIXTURES: Record<string, Fixture> = {
       'type R = { on(e: unknown, h: () => void): void };\nexport function mount(router: R, list: unknown, handle: () => void, seen: Map<string, number>, url: URL) {\n  router.on(list, handle);\n  seen.delete("/routines");\n  return url.searchParams.get("limit") ?? seen.get("today");\n}\n',
     rules: [],
   },
-  "apps/web/src/server/api/bots/r26-unconverted-pass.routes.ts": {
+  "apps/web/src/server/api/ws/r26-unconverted-pass.routes.ts": {
     source:
       'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/bots/today", handle);\n}\n',
     rules: [],
+  },
+  "apps/web/src/server/api/bots/r26-listed-pass.ts": {
+    source:
+      'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/events", handle);\n  router.get("/bots/today", handle);\n}\n',
+    rules: ["R26"],
   },
   "tests/server/r21-elsewhere-pass.test.ts": {
     source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',

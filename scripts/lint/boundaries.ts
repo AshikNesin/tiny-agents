@@ -23,6 +23,23 @@ type BoundaryRule = {
     }
 );
 
+function endpointScopes(): { scope: string; allow: string[] }[] {
+  const { converted, unconverted } = readEndpoints() as {
+    converted: Record<string, string[]>;
+    unconverted: Record<string, Record<string, number>>;
+  };
+  const inScope = (scope: string, file: string) =>
+    scope.endsWith("/**") ? file.startsWith(scope.slice(0, -2)) : file === scope;
+  return Object.values(converted)
+    .flat()
+    .map((scope) => ({
+      scope,
+      allow: Object.entries(unconverted)
+        .filter(([file]) => inScope(scope, file))
+        .flatMap(([, sites]) => Object.keys(sites)),
+    }));
+}
+
 const R2_ALLOWED = ["async_hooks", "buffer"];
 const bareBuiltins = [
   ...new Set(builtinModules.filter((m) => !m.startsWith("node:")).map((m) => m.split("/")[0])),
@@ -466,15 +483,14 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     except: ["apps/web/src/server/env.ts"],
     enabled: true,
   },
-  ...Object.values((readEndpoints() as { converted: Record<string, string[]> }).converted)
-    .flat()
-    .map((scope): BoundaryRule => ({
-      id: "R26",
-      kind: "plugin",
-      scope,
-      rule: "repo/no-hand-written-endpoint",
-      enabled: true,
-    })),
+  ...endpointScopes().map(({ scope, allow }): BoundaryRule => ({
+    id: "R26",
+    kind: "plugin",
+    scope,
+    rule: "repo/no-hand-written-endpoint",
+    ...(allow.length && { options: { allow } }),
+    enabled: true,
+  })),
   {
     id: "R21",
     kind: "plugin",

@@ -8,6 +8,7 @@ import {
 } from "../../../apps/web/src/client/store/chats";
 import { chatView } from "../../../apps/web/src/client/lib/chat-session";
 import type { BotStreamEvent, ChatPage } from "../../../apps/web/src/client/lib/chat-types";
+import type { SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 
 const SUBMISSION: OwnerSubmission = {
   body: "ok",
@@ -21,7 +22,7 @@ function harness(responses: Array<() => Promise<unknown>> = []) {
   const onlineListeners = new Set<() => void>();
   const errors: string[] = [];
   const streams = new Map<string, Parameters<ChatPorts["stream"]>[1]>();
-  const send = vi.fn((..._args: unknown[]) => {
+  const send = vi.fn((_botId: string, _body: SendMessageBody) => {
     const next = responses.shift();
     if (!next) throw new Error("unexpected send");
     return next();
@@ -91,7 +92,33 @@ describe("chat sessions: owner send", () => {
     h.chats.open("b1", null);
     await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("sent");
     expect(outbox(h)).toEqual(["req-1:sending"]);
-    expect(h.send).toHaveBeenCalledWith("b1", "req-1", "ok", [], [], "steer", []);
+    expect(h.send).toHaveBeenCalledWith("b1", {
+      requestId: "req-1",
+      text: "ok",
+      whenBusy: "steer",
+    });
+  });
+
+  it("sends mentions, attachments and tools only when there are some", async () => {
+    const h = harness([accepted]);
+    h.chats.open("b1", null);
+    await h.chats.send("b1", {
+      body: "@Ada hi",
+      attachments: [
+        { uploadId: "u1", kind: "image", name: "a.png", mimeType: "image/png", size: 1 },
+      ],
+      mentions: ["b2"],
+      tools: ["web"],
+      whenBusy: "followUp",
+    });
+    expect(h.send).toHaveBeenCalledWith("b1", {
+      requestId: "req-1",
+      text: "@Ada hi",
+      mentions: ["b2"],
+      attachments: ["u1"],
+      tools: ["web"],
+      whenBusy: "followUp",
+    });
   });
 
   it("resends an offline send with the same request id once back online (no duplicate)", async () => {
@@ -106,7 +133,7 @@ describe("chat sessions: owner send", () => {
     h.goOnline();
     expect(outbox(h)).toEqual(["req-1:sending"]);
     await expect(outcome).resolves.toBe("sent");
-    expect(h.send.mock.calls.map((call) => call[1])).toEqual(["req-1", "req-1"]);
+    expect(h.send.mock.calls.map((call) => call[1].requestId)).toEqual(["req-1", "req-1"]);
     expect(h.errors).toEqual([]);
   });
 
@@ -125,7 +152,7 @@ describe("chat sessions: owner send", () => {
     await vi.waitFor(() => expect(outbox(h)).toEqual(["req-1:offline"]));
     h.goOnline();
     await expect(outcome).resolves.toBe("sent");
-    expect(new Set(h.send.mock.calls.map((call) => call[1]))).toEqual(new Set(["req-1"]));
+    expect(new Set(h.send.mock.calls.map((call) => call[1].requestId))).toEqual(new Set(["req-1"]));
   });
 
   it("withdraws the Echo and restores the draft when the server refuses", async () => {

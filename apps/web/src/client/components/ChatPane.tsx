@@ -81,7 +81,7 @@ function ChatPaneBody({
   const canReset = owner && (messages.length > 0 || chat.outbox.length > 0);
   const newChat = async () => {
     try {
-      adoptBot(await botsApi.reset(bot.id));
+      adoptBot(await botsApi.reset({ params: { id: bot.id } }));
     } catch (error) {
       toast.error(errorMessage(error, "Failed to start a new chat"));
     }
@@ -112,7 +112,8 @@ function ChatPaneBody({
 
   const [editing, setEditing] = useState<LastTurn | null>(null);
   const turn = owner && !busy ? lastTurn(messages) : null;
-  const rewindTo = async (at: string) => adoptBot(await botsApi.rewind(bot.id, at));
+  const rewindTo = async (at: string) =>
+    adoptBot(await botsApi.rewind({ params: { id: bot.id }, body: { at } }));
 
   const send = async (submission: OwnerSubmission) => {
     scroller.scrollToEnd({ behavior: "auto" });
@@ -267,7 +268,7 @@ function ChatPaneBody({
   const changeModel = async (modelId: string) => {
     if (modelId === bot.modelId) return;
     try {
-      adoptBot(await botsApi.update(bot.id, { modelId }));
+      adoptBot(await botsApi.update({ params: { id: bot.id }, body: { modelId } }));
     } catch (error) {
       toast.error(errorMessage(error, "Could not switch the model"));
     }

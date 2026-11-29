@@ -127,7 +127,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
       const pinned = current.pinnedAt === null;
       patchBot(botId, { pinnedAt: pinned ? new Date().toISOString() : null });
       try {
-        const updated = await botsApi.pin(botId, pinned);
+        const updated = await botsApi.pin({ params: { id: botId }, body: { pinned } });
         patchBot(botId, { pinnedAt: updated.pinnedAt });
       } catch (error) {
         patchBot(botId, { pinnedAt: current.pinnedAt });
@@ -141,13 +141,13 @@ export const useBotsStore = create<BotsState>((set, get) => {
 
     markRead: (botId) => {
       patchBot(botId, { unread: false });
-      void botsApi.read(botId).catch(unreadReturnsOnTheNextLoad);
+      void botsApi.read({ params: { id: botId } }).catch(unreadReturnsOnTheNextLoad);
     },
 
     loadBot: async (botId, { fresh = false } = {}) => {
       const cached = get().fullBots[botId];
       if (cached && !fresh) return cached;
-      const bot = await botsApi.get(botId);
+      const bot = await botsApi.get({ params: { id: botId } });
       storeRow(bot);
       return bot;
     },

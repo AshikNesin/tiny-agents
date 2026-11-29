@@ -19,7 +19,10 @@ export function useSaveToolPermissions() {
     const previous = client.getQueryData<ToolPermissionsData>(TOOL_PERMISSIONS_KEY);
     client.setQueryData<ToolPermissionsData>(TOOL_PERMISSIONS_KEY, { permissions });
     try {
-      client.setQueryData(TOOL_PERMISSIONS_KEY, await botsApi.setToolPermissions(permissions));
+      client.setQueryData(
+        TOOL_PERMISSIONS_KEY,
+        await botsApi.setToolPermissions({ body: { permissions } }),
+      );
     } catch (error) {
       client.setQueryData(TOOL_PERMISSIONS_KEY, previous);
       throw error;
