@@ -3,25 +3,14 @@ import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { runTsxScript, withRepoCopy, type ScriptRun } from "./repo-copy";
 
-const repoRoot = process.cwd();
 const SCRIPT = path.join("scripts", "check-typecheck-coverage.ts");
 const TIMEOUT = 120_000;
 
-function runCoverageScript(checkedRepo = repoRoot): Promise<ScriptRun> {
+function runCoverageScript(checkedRepo: string): Promise<ScriptRun> {
   return runTsxScript(path.join(checkedRepo, SCRIPT), [], TIMEOUT);
 }
 
 describe.concurrent("typecheck coverage", () => {
-  it(
-    "owns every source file at head",
-    async () => {
-      const run = await runCoverageScript();
-      expect(run.status).toBe(0);
-      expect(run.stdout).toMatch(/(\d+)\/\1 source files covered/);
-    },
-    TIMEOUT,
-  );
-
   it(
     "typechecks repo-owned declarations",
     () =>

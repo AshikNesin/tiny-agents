@@ -7,7 +7,7 @@
  * lock. The surfaces' own tests cover how they wire these in.
  */
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { toast } from "sonner";
 import {
   LOCKED_KEYS,
@@ -23,7 +23,8 @@ import {
   useFullScreen,
 } from "@/lib/live-view";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+const toastError = vi.spyOn(toast, "error");
+afterAll(() => toastError.mockRestore());
 
 describe("connectionOf", () => {
   it("reads a closed view before the first status, and while closed", () => {
@@ -166,7 +167,6 @@ describe("useFullScreen", () => {
   afterEach(() => {
     Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
     Reflect.deleteProperty(navigator, "keyboard");
-    vi.mocked(toast.error).mockClear();
   });
 
   function setup(options?: { fallback?: "css" }) {
@@ -207,7 +207,7 @@ describe("useFullScreen", () => {
   it("says so where the Fullscreen API is missing", () => {
     const { hook } = setup();
     act(() => hook.result.current.toggleFullscreen());
-    expect(toast.error).toHaveBeenCalledWith("Full screen is not available in this browser.");
+    expect(toastError).toHaveBeenCalledWith("Full screen is not available in this browser.");
     expect(hook.result.current.fullscreen).toBe(false);
   });
 
@@ -217,6 +217,6 @@ describe("useFullScreen", () => {
     expect(hook.result.current.fullscreen).toBe(true);
     act(() => hook.result.current.toggleFullscreen());
     expect(hook.result.current.fullscreen).toBe(false);
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

@@ -14,7 +14,7 @@ import React from "react";
 import { act, render as renderPlain, screen, waitFor } from "@testing-library/react";
 import { AppQueryProvider } from "../query-provider";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { BotDialog } from "@/components/BotDialog";
 import type {
   Bot,
@@ -30,8 +30,6 @@ import { markup, outline } from "../dom-outline";
 import { ApiFailure, fakeApi } from "../fakes/api";
 
 const render = (ui: React.ReactElement) => renderPlain(ui, { wrapper: AppQueryProvider });
-
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const tool = (name: string, label: string, extra: object = {}) => ({
   name,

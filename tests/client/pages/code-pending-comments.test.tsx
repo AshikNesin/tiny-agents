@@ -1,15 +1,11 @@
 import React from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { PendingComments } from "@/pages/code/PendingComments";
 import { useCommentStore } from "@/lib/code/comments";
 import type { ReviewDraft } from "../../../apps/web/src/shared/api/code";
 import { fakeApi } from "../fakes/api";
-
-vi.mock("sonner", () => ({
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
-}));
 
 const thread = "/code/threads/shelley%3Ac1";
 const drafts: ReviewDraft[] = [

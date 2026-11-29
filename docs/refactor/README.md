@@ -31,6 +31,7 @@ and `pnpm build` green.
 | 25    | A test password committed past a skipped local secret scan  | done   |
 | 21    | An Android wire parser that drifts from the server          | done   |
 | 20    | A router file that holds five features                      | done   |
+| 24    | A test loop slow enough that agents skip it                 | done   |
 
 ## groot
 
@@ -50,11 +51,6 @@ started from (`522fc04`), so they predate it: `browser-panel` on mobile,
 `tool-permission-toggle`, and `yolo`.
 
 ## Debt left on purpose
-
-- The client test budget in `scripts/ci-budget.mjs` is raised from 60s to 75s.
-  On main the two client shards took 51s and 55s, and the first slice-14 run
-  took 66s with no client change, so runner noise alone failed it. Slice 24
-  speeds the suite up and lowers the budget again.
 
 - Server interval timers are unchanged. Each is tied to a connection or an
   injected clock, and `tests/server/fixtures/file-isolation.ts` already fails

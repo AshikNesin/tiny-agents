@@ -19,6 +19,7 @@ pnpm test           # server tests, single run
 pnpm test:watch     # server tests, watch mode
 pnpm test:client    # client tests (jsdom)
 pnpm test:all       # both
+pnpm test:repo-typecheck  # the checker tests that copy the repo and run tsc
 pnpm test:e2e       # Playwright (starts the dev server itself)
 ```
 
@@ -90,6 +91,31 @@ The rules that follow:
 
 `tests/server/checks/file-isolation.test.ts` runs a probe file for each kind
 of leak through the real setup and checks that each one fails.
+
+The client suite works the same way. Its `client` project runs with
+`isolate: false`, so a worker keeps one jsdom window and the loaded modules
+from file to file. `tests/client/setup.ts` undoes what a test leaves in the
+document, and `tests/client/shared-setup.ts`, which only that project loads,
+resets what a test leaves in an app module, such as a vault step-up token. A file that calls `vi.mock`, `vi.doMock` or `vi.resetModules`, or
+fakes timers, runs in `client:isolated`, which gives each file its own worker
+and window. `vite.config.ts` finds those files by reading them
+(`tests/isolated-suites.ts`). Fake timers count because jsdom starts its
+animation-frame loop with whatever `setInterval` is global: a frame requested
+under fake timers stops `requestAnimationFrame`, and so every Motion
+animation, for each later file in that worker. To check a third-party call,
+spy on it (`vi.spyOn(toast, "error")`, restored in `afterAll`) instead of
+mocking its module, and the file stays in the shared project.
+
+### The checker tests
+
+`tests/server/checks/kit-exports.test.ts` and
+`tests/server/checks/typecheck-coverage.test.ts` copy the repo, break it and
+run the checker scripts on the copy, a full tsc each time. They are the
+`server:repo-typecheck` project, which `pnpm test` leaves out. Run
+`pnpm test:repo-typecheck` after changing `scripts/`, a tsconfig, a package
+manifest or `tests/kit-consumers/`. Whether the repo passes the checkers at
+head is the `Typecheck coverage` and `Kit export guard` gates in
+`scripts/gates.mjs`, which `pnpm verify:static` runs.
 
 ## Helpers (`tests/server/helpers.ts`)
 
@@ -353,6 +379,12 @@ Every other event, the merge queue included, runs every test, so the full suite
 runs on the exact commit a branch lands as. What selection cannot see, the
 queue catches: a script a test runs as a subprocess, a worker entry started
 from a string, a file read at runtime.
+
+The checker tests take their own selection,
+`node scripts/test-selection.mjs repo-typecheck`: on a pull request they run in
+full when a changed file matches its `REPO_TYPECHECK_INPUTS`, the files whose
+change can change what they check, and otherwise only as the import graph
+reaches them.
 
 `tests/sequencer.ts` splits each suite across shards by the file times in
 `tests/durations.json` (`files`), so the shards finish together. Run

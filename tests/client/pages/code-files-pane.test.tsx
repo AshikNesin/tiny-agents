@@ -7,8 +7,6 @@ import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import { FilesPane } from "@/pages/code/FilesPane";
 import { AppQueryProvider } from "../query-provider";
 
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
-
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
 

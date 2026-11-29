@@ -20,10 +20,6 @@ const render = (ui: Parameters<typeof renderBare>[0]) =>
 type Snapshot = NonNullable<NonNullable<ThreadPullsView["active"]>["snapshot"]>;
 type CheckState = Snapshot["checks"][number]["state"];
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), message: vi.fn() }),
-}));
-
 let checkState: CheckState = "pending";
 let failReads = false;
 let reads = 0;

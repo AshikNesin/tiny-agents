@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { boundaryOverrides } from "./scripts/lint/boundaries";
+import { MODULE_MOCK_OR_FAKE_TIMERS, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,10 @@ function getSentryRelease() {
     return undefined;
   }
 }
+
+const CLIENT_ISOLATED_SUITES = suitesMatching("tests/client", MODULE_MOCK_OR_FAKE_TIMERS).map(
+  (file) => `../../${file}`,
+);
 
 const release = getSentryRelease();
 const authToken = process.env.SENTRY_AUTH_TOKEN;
@@ -264,10 +269,24 @@ export default defineConfig({
 
   test: {
     sequence: { shuffle: true, sequencer: DurationSequencer },
-    include: ["../../tests/client/**/*.test.{ts,tsx}"],
-    exclude: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     setupFiles: ["../../tests/client/setup.ts"],
     alias: aliases,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "client",
+          include: ["../../tests/client/**/*.test.{ts,tsx}"],
+          exclude: CLIENT_ISOLATED_SUITES,
+          isolate: false,
+          setupFiles: [path.resolve(rootDir, "tests/client/shared-setup.ts")],
+        },
+      },
+      {
+        extends: true,
+        test: { name: "client:isolated", include: CLIENT_ISOLATED_SUITES },
+      },
+    ],
   },
 });

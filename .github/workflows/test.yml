@@ -133,5 +133,9 @@ jobs:
       - run: node scripts/ci-budget.mjs run server
       - run: pnpm test:client --shard=${{ matrix.part }}/2 ${{ steps.select.outputs.args }}
       - run: node scripts/ci-budget.mjs run client
-      - run: pnpm test --project server:repo-typecheck --shard=${{ matrix.part }}/2 ${{ steps.select.outputs.args }}
+      # The tsc-heavy checker tests run in full on a pull request only when
+      # what they check can change (REPO_TYPECHECK_INPUTS).
+      - id: select-repo-typecheck
+        run: echo "args=$(node scripts/test-selection.mjs repo-typecheck)" >> "$GITHUB_OUTPUT"
+      - run: pnpm test:repo-typecheck --shard=${{ matrix.part }}/2 ${{ steps.select-repo-typecheck.outputs.args }}
       - run: node scripts/ci-budget.mjs run repo-typecheck
