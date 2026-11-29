@@ -21,6 +21,7 @@ and `pnpm build` green.
 | 12    | A source file that grows past the size limit                | done   |
 | 13    | Prose rules for what a type or lint now enforces            | done   |
 | 14    | An env value read with the quotes its env file put round it | done   |
+| 15    | A closed phone drawer that still takes keyboard focus       | done   |
 
 ## groot
 
@@ -43,7 +44,7 @@ started from (`522fc04`), so they predate it: `browser-panel` on mobile,
 
 - The client test budget in `scripts/ci-budget.mjs` is raised from 60s to 75s.
   On main the two client shards took 51s and 55s, and the first slice-14 run
-  took 66s with no client change, so runner noise alone failed it. Slice 22
+  took 66s with no client change, so runner noise alone failed it. Slice 24
   speeds the suite up and lowers the budget again.
 
 - Server interval timers are unchanged. Each is tied to a connection or an

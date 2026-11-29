@@ -29,6 +29,7 @@ import { BrandMark } from "./BrandMark";
 import { ProjectsSection } from "./ProjectsSection";
 import { ActiveSection } from "./ActiveSection";
 import { openFeedback } from "../../lib/feedback";
+import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 
 const SIDEBAR_ROW =
   "flex h-9 w-full items-center gap-2 rounded-xl px-1.5 text-left text-sm outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring [&>svg]:text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0";
@@ -91,6 +92,7 @@ export function AppSidebar() {
   const bots = useMemo(() => chatBots(allBots, owner), [allBots, owner]);
   const collapsed = useUiStore((s) => s.collapsed);
   const mobileOpen = useUiStore((s) => s.mobileOpen);
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const toggleCommandPalette = useCommandPaletteStore((s) => s.toggle);
   const user = useAuthStore((s) => s.user);
@@ -133,6 +135,7 @@ export function AppSidebar() {
       )}
       <aside
         aria-label="Sidebar"
+        inert={!desktop && !mobileOpen}
         className={cn(
           "group/sidebar sidebar-surface text-sidebar-foreground border-sidebar-border fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r-[0.5px] transition-transform duration-200 ease-out",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
