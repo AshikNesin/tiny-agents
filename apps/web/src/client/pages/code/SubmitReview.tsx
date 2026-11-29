@@ -60,7 +60,10 @@ function SubmitReview({
   const submit = async () => {
     setBusy("submit");
     try {
-      const { url } = await reviewsApi.submit(review.id, { event: verdict, body: body.trim() });
+      const { url } = await reviewsApi.submit({
+        params: { review: review.id },
+        body: { event: verdict, body: body.trim() },
+      });
       done();
       toast.success("Review submitted on GitHub.", {
         action: { label: "View", onClick: () => window.open(url, "_blank", "noreferrer") },
@@ -76,7 +79,9 @@ function SubmitReview({
     if (!review.codingThreadId) return;
     setBusy("thread");
     try {
-      const { threadId, sent: count } = await reviewsApi.toThread(review.id);
+      const { threadId, sent: count } = await reviewsApi.toThread({
+        params: { review: review.id },
+      });
       done();
       toast.success(
         `Sent ${count === 1 ? "1 comment" : `${count} comments`} to the coding thread.`,

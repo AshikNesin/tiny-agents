@@ -10,7 +10,7 @@ import { SearchSelect } from "@groot/ui/search-select";
 import { Spinner } from "../../components/ui/spinner";
 import { Switch } from "@groot/ui/switch";
 import { errorMessage } from "../../lib/errors";
-import { projectsApi, useProjects } from "../../lib/code/projects";
+import { githubApi, projectsApi, useProjects } from "../../lib/code/projects";
 import { useBotsStore } from "../../store/bots";
 import { useCodeStore } from "../../store/code";
 import { RESOURCE_QUERY } from "../../queries/resource";
@@ -164,7 +164,7 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
   useEffect(() => setRepo(prefill), [viaApp, prefill]);
   const appRepoQuery = useQuery({
     queryKey: ["code", "github", "app-repositories", prefill],
-    queryFn: () => projectsApi.appRepositories(),
+    queryFn: () => githubApi.appRepositories(),
     enabled: viaApp,
     ...RESOURCE_QUERY,
   });
@@ -176,7 +176,9 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
   }, [appRepoQuery.error]);
   const openChat = async (projectId: string) => {
     try {
-      useBotsStore.getState().adoptBot(await projectsApi.openChat(projectId));
+      useBotsStore
+        .getState()
+        .adoptBot(await projectsApi.openChat({ params: { project: projectId } }));
     } catch (e) {
       toast.error(errorMessage(e, "Could not make the project's chat."));
     }
@@ -185,9 +187,11 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
     setBusy(true);
     try {
       const created = await projectsApi.create({
-        repo: repo.trim(),
-        defaultInstanceId: instanceId || undefined,
-        ...(viaApp ? { transport: "app" as const } : {}),
+        body: {
+          repo: repo.trim(),
+          defaultInstanceId: instanceId || undefined,
+          ...(viaApp ? { transport: "app" as const } : {}),
+        },
       });
       setRepo("");
       onChange();

@@ -8,6 +8,8 @@ import { useSteadyKey } from "../../lib/code/use-live-changes";
 import type { ReviewFile } from "../../../shared/api/code";
 import { treeOrder } from "./workspace-file";
 
+const scoped = (scope: string) => (scope === "base" ? {} : { scope });
+
 export function useReviewFiles(
   threadId: string,
   scope: string,
@@ -20,7 +22,8 @@ export function useReviewFiles(
   const filesKey = ["code", "review-files", threadId, scope];
   const listed = useResource(
     filesKey,
-    async () => treeOrder(await projectsApi.reviewFiles(threadId, scope)),
+    async () =>
+      treeOrder(await projectsApi.reviewFiles({ params: { id: threadId }, query: scoped(scope) })),
     "Could not read the changes.",
     { placeholderData: keepPreviousData },
   );
@@ -37,7 +40,8 @@ export function useReviewFiles(
     client.setQueryData<ReviewFile[]>(filesKey, update);
 
   const read = useCallback(
-    (path: string) => projectsApi.reviewFile(threadId, path, scope),
+    (path: string) =>
+      projectsApi.reviewFile({ params: { id: threadId }, query: { path, ...scoped(scope) } }),
     [threadId, scope],
   );
 
@@ -54,13 +58,18 @@ export function useReviewFiles(
       onRefresh: refresh,
       onViewed: (file: ReviewFile, viewed: boolean) => {
         setFiles((list) => list?.map((f) => (f.path === file.path ? { ...f, viewed } : f)));
-        projectsApi.setViewed(threadId, file.path, file.hash, viewed).catch((e: unknown) => {
-          toast.error(errorMessage(e, "Could not save that."));
-          refresh();
-        });
+        projectsApi
+          .setViewed({
+            params: { id: threadId },
+            body: { path: file.path, hash: file.hash, viewed },
+          })
+          .catch((e: unknown) => {
+            toast.error(errorMessage(e, "Could not save that."));
+            refresh();
+          });
       },
       onSave: async (path: string, original: string, content: string) => {
-        await projectsApi.editFile(threadId, { path, original, content });
+        await projectsApi.editFile({ params: { id: threadId }, body: { path, original, content } });
         refresh();
         toast.success(saved);
       },

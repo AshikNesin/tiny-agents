@@ -6,7 +6,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
-import { projectsApi } from "../../lib/code/projects";
+import { pullsApi } from "../../lib/code/projects";
 import type { ThreadPullsView } from "../../../shared/api/code";
 
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
@@ -29,7 +29,7 @@ export function Description({
     if (draft === null) return;
     setSaving(true);
     try {
-      onSaved(await projectsApi.editPull(threadId, { body: draft }));
+      onSaved(await pullsApi.editPull({ params: { id: threadId }, body: { body: draft } }));
       setDraft(null);
     } catch (e) {
       toast.error(errorMessage(e, "Could not save the description."));

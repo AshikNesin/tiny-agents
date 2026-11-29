@@ -66,7 +66,7 @@ export function PullReview({
   const reviewKey = ["code", "reviews", "detail", reviewId];
   const loaded = useResource(
     reviewKey,
-    () => reviewsApi.get(reviewId),
+    () => reviewsApi.get({ params: { review: reviewId } }),
     "Could not open the review.",
     { refetchInterval: (query) => (query.state.data?.reviewing ? REVIEWING_POLL_MS : false) },
   );
@@ -122,7 +122,7 @@ export function PullReview({
     if (!review || review.reviewing) return;
     setDeciding(true);
     void reviewsApi
-      .agentReview(review.id)
+      .agentReview({ params: { review: review.id } })
       .then(() => refreshReview())
       .catch((e: unknown) => toast.error(errorMessage(e, "Could not start the review.")))
       .finally(() => setDeciding(false));
@@ -132,7 +132,7 @@ export function PullReview({
       if (!review || !finding) return;
       setDeciding(true);
       void reviewsApi
-        .decideFinding(review.id, finding.id, { action })
+        .decideFinding({ params: { review: review.id, finding: finding.id }, body: { action } })
         .then(async () => {
           await Promise.all([refreshReview(), loadComments(githubCommentsKey(review.id))]);
           if (action === "add") toast.success("Added to your review. It is not posted yet.");
@@ -217,7 +217,7 @@ export function PullReview({
     if (!review) return;
     setUpdating(true);
     try {
-      const next = await reviewsApi.open(review.url);
+      const next = await reviewsApi.open({ body: { pr: review.url } });
       setReview(next);
       setReload((n) => n + 1);
       if (next.headSha !== review.headSha) toast.success("Moved to the PR's latest commit.");
@@ -231,7 +231,7 @@ export function PullReview({
   const close = async () => {
     if (!review) return;
     try {
-      await reviewsApi.archive(review.id);
+      await reviewsApi.archive({ params: { review: review.id } });
       navigate("/code");
     } catch (e) {
       toast.error(errorMessage(e, "Could not close the review."));
@@ -563,9 +563,9 @@ function AskFirst({
       if (!question.trim() || asking) return;
       setAsking(true);
       try {
-        const { threadId } = await reviewsApi.ask(review.id, {
-          message: question.trim(),
-          ...(model !== DEFAULT ? { model } : {}),
+        const { threadId } = await reviewsApi.ask({
+          params: { review: review.id },
+          body: { message: question.trim(), ...(model !== DEFAULT ? { model } : {}) },
         });
         sent(review.key);
         onStarted(threadId);

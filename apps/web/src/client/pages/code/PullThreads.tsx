@@ -188,7 +188,7 @@ export function usePullConversations(
   const id = review?.id;
   const threads = useResource(
     ["code", "reviews", "threads", id],
-    () => reviewsApi.threads(id!),
+    () => reviewsApi.threads({ params: { review: id! } }),
     "",
     { enabled: Boolean(id) },
   );
@@ -209,11 +209,14 @@ export function usePullConversations(
         key={thread.id}
         thread={thread}
         onReply={async (body) => {
-          await reviewsApi.reply(review.id, thread.id, body);
+          await reviewsApi.reply({
+            params: { review: review.id, thread: thread.id },
+            body: { body },
+          });
           await read();
         }}
         onResolve={async () => {
-          await reviewsApi.resolve(review.id, thread.id);
+          await reviewsApi.resolve({ params: { review: review.id, thread: thread.id } });
           await read();
         }}
       />

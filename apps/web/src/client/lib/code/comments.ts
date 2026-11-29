@@ -15,9 +15,11 @@ function draftsOf(key: string) {
   const id = github ? `review:${key.slice(GITHUB.length)}` : key;
   const target = github ? "github" : undefined;
   return {
-    list: () => projectsApi.drafts(id, target),
-    add: (body: ReviewDraftBody) => projectsApi.addDraft(id, body, target),
-    remove: (draftId: string) => projectsApi.removeDraft(id, draftId, target),
+    list: () => projectsApi.drafts({ params: { id }, query: { target } }),
+    add: (body: ReviewDraftBody) =>
+      projectsApi.addDraft({ params: { id }, body, query: { target } }),
+    remove: (draftId: string) =>
+      projectsApi.removeDraft({ params: { id, draft: draftId }, query: { target } }),
   };
 }
 

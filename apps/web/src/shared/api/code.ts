@@ -16,6 +16,7 @@ import type {
 import type { MergeMethod, PullSnapshot } from "@tiny-agents/github";
 import type { AutofixStatus } from "../machines/autofix";
 import type { AutofixPassStatus } from "../machines/autofix-pass";
+import type { Bot } from "./bots";
 import { endpoint, page } from "./endpoint";
 
 export type { MergeMethod };
@@ -443,3 +444,160 @@ export const codeWebhook = endpoint<{ duplicate: boolean; looked: number }>()(
   "post",
   "/code/github/webhook",
 );
+
+export interface AppRepository {
+  fullName: string;
+  installationId: number;
+  private: boolean;
+}
+
+export const githubEndpoints = {
+  status: endpoint<GitHubStatus>()("get", "/code/github"),
+  setToken: endpoint<GitHubStatus, { token: string | null }>()("put", "/code/github"),
+  createApp: endpoint<
+    { url: string; manifest: object; webhooks: boolean },
+    { organization?: string }
+  >()("post", "/code/github/app/manifest"),
+  installApp: endpoint<{ url: string }>()("post", "/code/github/app/install"),
+  appRepositories: endpoint<AppRepository[]>()("get", "/code/github/app/repositories"),
+  disconnectApp: endpoint<GitHubStatus>()("delete", "/code/github/app"),
+};
+
+export interface ReviewScopeQuery {
+  scope?: string;
+}
+
+export interface CommentTargetQuery {
+  target?: "github";
+}
+
+export const projectEndpoints = {
+  list: endpoint<ProjectView[]>()("get", "/code/projects"),
+  create: endpoint<ProjectView, ProjectCreateBody>()("post", "/code/projects"),
+  update: endpoint<ProjectView, ProjectUpdateBody>()("patch", "/code/projects/:project"),
+  openChat: endpoint<Bot>()("post", "/code/projects/:project/chat"),
+  remove: endpoint<{ deleted: true }>()("delete", "/code/projects/:project"),
+  checkpoints: endpoint<CheckpointView[]>()("get", "/code/threads/:id/checkpoints"),
+  revert: endpoint<{ reverted: true; undo: CheckpointView | null }>()(
+    "post",
+    "/code/threads/:id/checkpoints/:cp/revert",
+  ),
+  reviewFiles: endpoint<ReviewFile[], undefined, ReviewScopeQuery>()(
+    "get",
+    "/code/threads/:id/review/files",
+  ),
+  reviewFile: endpoint<ReviewFileDiff, undefined, ReviewScopeQuery & { path: string }>()(
+    "get",
+    "/code/threads/:id/review/file",
+  ),
+  editFile: endpoint<{ saved: true }, EditReviewFileBody>()("put", "/code/threads/:id/review/file"),
+  files: endpoint<string[]>()("get", "/code/threads/:id/files"),
+  fileContent: endpoint<WorktreeFile, undefined, { path: string }>()(
+    "get",
+    "/code/threads/:id/files/content",
+  ),
+  searchFiles: endpoint<FileHit[], undefined, { q: string }>()(
+    "get",
+    "/code/threads/:id/files/search",
+  ),
+  terminal: endpoint<ReviewTerminal>()("post", "/code/threads/:id/terminal"),
+  setViewed: endpoint<{ viewed: boolean }, { path: string; hash: string; viewed: boolean }>()(
+    "post",
+    "/code/threads/:id/review/viewed",
+  ),
+  drafts: endpoint<ReviewDraft[], undefined, CommentTargetQuery>()(
+    "get",
+    "/code/threads/:id/review/drafts",
+  ),
+  addDraft: endpoint<ReviewDraft, ReviewDraftBody, CommentTargetQuery>()(
+    "post",
+    "/code/threads/:id/review/drafts",
+  ),
+  removeDraft: endpoint<{ deleted: true }, undefined, CommentTargetQuery>()(
+    "delete",
+    "/code/threads/:id/review/drafts/:draft",
+  ),
+  sendDrafts: endpoint<{ sent: number; status: "accepted" | "queued" }>()(
+    "post",
+    "/code/threads/:id/review/send",
+  ),
+};
+
+export interface PublishBody {
+  title?: string;
+  body?: string;
+  commit?: boolean;
+}
+
+export interface WorkflowStarted {
+  started: boolean;
+  reason?: string;
+  view: ThreadPullsView;
+}
+
+export const pullEndpoints = {
+  pulls: endpoint<ThreadPullsView, undefined, { fresh?: "false" }>()("get", "/code/threads/:id/pr"),
+  checkLog: endpoint<CheckLogView>()("get", "/code/threads/:id/pr/checks/:job/log"),
+  publish: endpoint<ThreadPullsView, PublishBody>()("post", "/code/threads/:id/publish"),
+  pushBase: endpoint<ThreadPullsView>()("post", "/code/threads/:id/push-base"),
+  link: endpoint<ThreadPullsView, { number: number }>()("post", "/code/threads/:id/pr/link"),
+  unlink: endpoint<ThreadPullsView>()("post", "/code/threads/:id/pr/unlink"),
+  autofix: endpoint<ThreadPullsView, { enabled: boolean }>()(
+    "post",
+    "/code/threads/:id/pr/autofix",
+  ),
+  runWorkflow: endpoint<WorkflowStarted>()("post", "/code/threads/:id/workflows/:name"),
+  editPull: endpoint<ThreadPullsView, { title?: string; body?: string }>()(
+    "patch",
+    "/code/threads/:id/pr",
+  ),
+  merge: endpoint<ThreadPullsView, { method?: MergeMethod }>()(
+    "post",
+    "/code/threads/:id/pr/merge",
+  ),
+  yoloMerge: endpoint<ThreadPullsView, { method: MergeMethod }>()(
+    "post",
+    "/code/threads/:id/pr/yolo",
+  ),
+  callOffYoloMerge: endpoint<ThreadPullsView>()("delete", "/code/threads/:id/pr/yolo"),
+  setDraft: endpoint<ThreadPullsView, { draft: boolean }>()("post", "/code/threads/:id/pr/draft"),
+};
+
+export type FindingDecision = { action: "add"; body?: string } | { action: "dismiss" };
+
+export const reviewEndpoints = {
+  list: endpoint<PullReviewView[]>()("get", "/code/reviews"),
+  open: endpoint<PullReviewView, { pr: string }>()("post", "/code/reviews"),
+  inbox: endpoint<InboxPullView[], undefined, InboxQuery>()("get", "/code/reviews/inbox"),
+  settings: endpoint<ReviewInboxSettings>()("get", "/code/reviews/settings"),
+  saveSettings: endpoint<ReviewInboxSettings, Partial<ReviewInboxSettings>>()(
+    "put",
+    "/code/reviews/settings",
+  ),
+  get: endpoint<PullReviewView>()("get", "/code/reviews/:review"),
+  ask: endpoint<{ threadId: string }, AskReviewBody>()("post", "/code/reviews/:review/ask"),
+  agentReview: endpoint<{ threadId: string }>()("post", "/code/reviews/:review/agent-review"),
+  decideFinding: endpoint<FindingView[], FindingDecision>()(
+    "post",
+    "/code/reviews/:review/findings/:finding",
+  ),
+  toThread: endpoint<{ threadId: string; sent: number }>()(
+    "post",
+    "/code/reviews/:review/comments/to-thread",
+  ),
+  submit: endpoint<{ url: string; comments: number }, SubmitReviewBody>()(
+    "post",
+    "/code/reviews/:review/submit",
+  ),
+  threads: endpoint<PullThreadsView>()("get", "/code/reviews/:review/threads"),
+  reply: endpoint<{ replied: true }, { body: string }>()(
+    "post",
+    "/code/reviews/:review/threads/:thread/reply",
+  ),
+  resolve: endpoint<{ resolved: true }>()("post", "/code/reviews/:review/threads/:thread/resolve"),
+  push: endpoint<PushedReview, { message: string }>()("post", "/code/reviews/:review/push"),
+  discard: endpoint<{ discarded: true }>()("post", "/code/reviews/:review/discard"),
+  suggest: endpoint<SuggestedChanges>()("post", "/code/reviews/:review/suggestions"),
+  terminal: endpoint<ReviewTerminal>()("post", "/code/reviews/:review/terminal"),
+  archive: endpoint<{ archived: true }>()("post", "/code/reviews/:review/archive"),
+};

@@ -39,7 +39,10 @@ function PushDialog({
   const push = async () => {
     setBusy(true);
     try {
-      const { sha, branch } = await reviewsApi.push(review.id, message.trim());
+      const { sha, branch } = await reviewsApi.push({
+        params: { review: review.id },
+        body: { message: message.trim() },
+      });
       setMessage("");
       onOpenChange(false);
       toast.success(`Pushed ${sha.slice(0, 7)} to ${branch}.`);
@@ -108,7 +111,7 @@ export function YourChangesActions({
   const suggest = async () => {
     setBusy("suggest");
     try {
-      const { added, skipped } = await reviewsApi.suggest(review.id);
+      const { added, skipped } = await reviewsApi.suggest({ params: { review: review.id } });
       await load(githubCommentsKey(review.id)).catch(sayCommentsDidNotLoad);
       toast.success(
         `${count(added, "suggestion")} added to your review.` +
@@ -132,7 +135,7 @@ export function YourChangesActions({
     if (!ok) return;
     setBusy("discard");
     try {
-      await reviewsApi.discard(review.id);
+      await reviewsApi.discard({ params: { review: review.id } });
       onChanged();
     } catch (e) {
       toast.error(errorMessage(e, "Could not discard them."));
@@ -207,7 +210,7 @@ export function useOpenInTerminal(review: PullReviewView) {
   const open = async () => {
     setOpening(true);
     try {
-      const { name } = await reviewsApi.terminal(review.id);
+      const { name } = await reviewsApi.terminal({ params: { review: review.id } });
       navigate(`/terminal?tab=${encodeURIComponent(name)}`);
     } catch (e) {
       toast.error(errorMessage(e, "Could not open a terminal on the sandbox."));

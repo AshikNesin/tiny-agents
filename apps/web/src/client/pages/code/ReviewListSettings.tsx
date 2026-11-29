@@ -26,7 +26,7 @@ export function ReviewListSettings() {
   }
   const save = async (change: Partial<ReviewInboxSettings>) => {
     try {
-      client.setQueryData(INBOX_SETTINGS_KEY, await reviewsApi.saveSettings(change));
+      client.setQueryData(INBOX_SETTINGS_KEY, await reviewsApi.saveSettings({ body: change }));
       void client.invalidateQueries({ queryKey: ["code", "reviews", "inbox"] });
     } catch (e) {
       toast.error(errorMessage(e, "Could not save the review list settings."));

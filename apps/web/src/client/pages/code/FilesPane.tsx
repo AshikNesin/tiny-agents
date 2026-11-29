@@ -255,23 +255,23 @@ export function FilesPane({
 
   const files = useResource(
     ["code", "files", threadId, refreshKey],
-    () => projectsApi.files(threadId),
+    () => projectsApi.files({ params: { id: threadId } }),
     "Could not list the files.",
   );
   const changed = useResource(
     ["code", "files", threadId, "changed", refreshKey],
-    () => projectsApi.reviewFiles(threadId),
+    () => projectsApi.reviewFiles({ params: { id: threadId } }),
     "Could not read what changed.",
   );
   const hits = useResource(
     ["code", "files", threadId, "search", searched],
-    () => projectsApi.searchFiles(threadId, searched),
+    () => projectsApi.searchFiles({ params: { id: threadId }, query: { q: searched } }),
     "Could not search.",
     { enabled: searched.length >= 2 },
   );
   const file = useResource(
     ["code", "files", threadId, "content", open],
-    () => projectsApi.fileContent(threadId, open!),
+    () => projectsApi.fileContent({ params: { id: threadId }, query: { path: open! } }),
     "Could not open the file.",
     { enabled: open !== null },
   );
@@ -413,10 +413,9 @@ export function FilesPane({
               content={file.data.content}
               onCancel={() => setOpen(null)}
               onSave={async (next) => {
-                await projectsApi.editFile(threadId, {
-                  path: open,
-                  original: file.data!.content!,
-                  content: next,
+                await projectsApi.editFile({
+                  params: { id: threadId },
+                  body: { path: open, original: file.data!.content!, content: next },
                 });
                 toast.success(`Saved ${open}`);
                 await file.refresh();

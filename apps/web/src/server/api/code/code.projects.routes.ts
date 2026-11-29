@@ -1,32 +1,19 @@
 import { decideFinding, startAgentReview } from "./code.findings";
 import { createHash } from "node:crypto";
 import type { Context } from "hono";
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { z } from "zod";
 import type { AppEnv } from "@groot/core/types";
 import { env } from "@groot/core/env";
 import { Boom } from "@groot/core/errors";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import type { CodeCheckpoint } from "../../db";
-import type {
-  CheckLogView,
-  CheckpointView,
-  GitHubStatus,
-  ProjectView,
-  InboxPullView,
-  ReviewInboxSettings,
-  PullReviewView,
-  PullThreadsView,
-  PushedReview,
-  ReviewTerminal,
-  WorktreeFile,
-  FindingView,
-  FileHit,
-  SuggestedChanges,
-  ReviewDraft,
-  ReviewFile,
-  ThreadPullsView,
+import {
+  githubEndpoints as G,
+  projectEndpoints as P,
+  pullEndpoints as PR,
+  reviewEndpoints as R,
+  type CheckpointView,
 } from "../../../shared/api/code";
 import {
   codeGitHub,
@@ -121,18 +108,18 @@ const threadParam = (raw: string | undefined) => {
   return id;
 };
 
-router.get("/code/github", async (c) => ok<GitHubStatus>(c, await githubStatus()));
+router.on(G.status, async (c) => reply(c, await githubStatus()));
 
-router.put("/code/github", "signedIn", async (c) => {
+router.on(G.setToken, "signedIn", async (c) => {
   const { token } = await parseBody(
     c,
     z.object({ token: z.string().trim().min(10).max(400).nullable() }),
   );
   await setGitHubToken(token);
-  return ok<GitHubStatus>(c, await githubStatus());
+  return reply(c, await githubStatus());
 });
 
-router.post("/code/github/app/manifest", "signedIn", async (c) => {
+router.on(G.createApp, "signedIn", async (c) => {
   const { organization } = await parseBody(
     c,
     z.object({
@@ -145,27 +132,23 @@ router.post("/code/github/app/manifest", "signedIn", async (c) => {
   );
   const flow = await startManifest(env.ORIGIN, organization);
   setFlowCookie(c, flow.binding);
-  return ok(c, { url: flow.url, manifest: flow.manifest, webhooks: flow.webhooks });
+  return reply(c, { url: flow.url, manifest: flow.manifest, webhooks: flow.webhooks });
 });
 
-router.post("/code/github/app/install", "signedIn", async (c) => {
+router.on(G.installApp, "signedIn", async (c) => {
   const flow = await startInstall();
   setFlowCookie(c, flow.binding);
-  return ok(c, { url: flow.url });
+  return reply(c, { url: flow.url });
 });
 
-router.get("/code/github/app/repositories", async (c) =>
-  ok(c, await codeGitHub().appRepositories()),
-);
+router.on(G.appRepositories, async (c) => reply(c, await codeGitHub().appRepositories()));
 
-router.delete("/code/github/app", "stepUp", async (c) => {
+router.on(G.disconnectApp, "stepUp", async (c) => {
   await disconnectGitHubApp();
-  return ok<GitHubStatus>(c, await githubStatus());
+  return reply(c, await githubStatus());
 });
 
-router.get("/code/projects", async (c) =>
-  ok<ProjectView[]>(c, (await listProjects()).map(projectView)),
-);
+router.on(P.list, async (c) => reply(c, (await listProjects()).map(projectView)));
 
 const createSchema = z.object({
   repo: z.string().trim().min(3).max(300),
@@ -176,9 +159,9 @@ const createSchema = z.object({
   defaultModel: z.string().trim().max(200).optional(),
 });
 
-router.post("/code/projects", "signedIn", async (c) => {
+router.on(P.create, "signedIn", async (c) => {
   const body = await parseBody(c, createSchema);
-  return ok<ProjectView>(c, projectView(await createProject(body)), 201);
+  return reply(c, projectView(await createProject(body)), 201);
 });
 
 const scriptsSchema = z.strictObject({
@@ -230,32 +213,32 @@ const updateSchema = z.strictObject({
     .optional(),
 });
 
-router.patch("/code/projects/:project", "signedIn", async (c) => {
+router.on(P.update, "signedIn", async (c) => {
   const change = await parseBody(c, updateSchema);
-  return ok<ProjectView>(c, projectView(await updateProject(c.req.param("project"), change)));
+  return reply(c, projectView(await updateProject(c.req.param("project"), change)));
 });
 
-router.post("/code/projects/:project/chat", "signedIn", async (c) =>
-  ok(c, await openProjectChat(c.req.param("project"))),
+router.on(P.openChat, "signedIn", async (c) =>
+  reply(c, await openProjectChat(c.req.param("project"))),
 );
 
-router.delete("/code/projects/:project", "signedIn", async (c) => {
+router.on(P.remove, "signedIn", async (c) => {
   await deleteProject(c.req.param("project"));
-  return ok(c, { deleted: true });
+  return reply(c, { deleted: true });
 });
 
-router.get("/code/threads/:id/pr", async (c) => {
+router.on(PR.pulls, async (c) => {
   const fresh = c.req.query("fresh") !== "false";
-  return ok<ThreadPullsView>(c, await threadPulls(threadParam(c.req.param("id")), fresh));
+  return reply(c, await threadPulls(threadParam(c.req.param("id")), fresh));
 });
 
-router.get("/code/threads/:id/pr/checks/:job/log", async (c) => {
+router.on(PR.checkLog, async (c) => {
   const job = Number(c.req.param("job"));
   if (!Number.isSafeInteger(job) || job < 1) throw Boom.badRequest("Not a job id.");
-  return ok<CheckLogView>(c, await checkLog(threadParam(c.req.param("id")), job));
+  return reply(c, await checkLog(threadParam(c.req.param("id")), job));
 });
 
-router.post("/code/threads/:id/publish", "signedIn", async (c) => {
+router.on(PR.publish, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const body = await parseBody(
     c,
@@ -266,43 +249,43 @@ router.post("/code/threads/:id/publish", "signedIn", async (c) => {
     }),
   );
   await publish(id, body);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false), 201);
+  return reply(c, await threadPulls(id, false), 201);
 });
 
-router.post("/code/threads/:id/push-base", "signedIn", async (c) => {
+router.on(PR.pushBase, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   await pushBase(id);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
-router.post("/code/threads/:id/pr/link", "signedIn", async (c) => {
+router.on(PR.link, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { number } = await parseBody(c, z.object({ number: z.number().int().min(1) }));
   await linkPull(id, number);
-  return ok<ThreadPullsView>(c, await threadPulls(id), 201);
+  return reply(c, await threadPulls(id), 201);
 });
 
-router.post("/code/threads/:id/pr/unlink", "signedIn", async (c) => {
+router.on(PR.unlink, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   await unlinkPull(id);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
-router.post("/code/threads/:id/pr/autofix", "signedIn", async (c) => {
+router.on(PR.autofix, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { enabled } = await parseBody(c, z.object({ enabled: z.boolean() }));
   await setAutofix(id, enabled);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
 const workflowName = z.enum(["fix_ci", "address_comments", "resolve_conflicts"]);
 
-router.post("/code/threads/:id/workflows/:name", "signedIn", async (c) => {
+router.on(PR.runWorkflow, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const name = workflowName.safeParse(c.req.param("name"));
   if (!name.success) throw Boom.notFound("No such workflow");
   const result = await manualPass(id, name.data);
-  return ok(c, { ...result, view: await threadPulls(id, false) });
+  return reply(c, { ...result, view: await threadPulls(id, false) });
 });
 
 const checkpointView = (row: CodeCheckpoint): CheckpointView => ({
@@ -313,18 +296,18 @@ const checkpointView = (row: CodeCheckpoint): CheckpointView => ({
   createdAt: row.createdAt.toISOString(),
 });
 
-router.get("/code/threads/:id/checkpoints", async (c) => {
+router.on(P.checkpoints, async (c) => {
   const id = threadParam(c.req.param("id"));
-  return ok<CheckpointView[]>(c, (await checkpointsOf(id)).map(checkpointView));
+  return reply(c, (await checkpointsOf(id)).map(checkpointView));
 });
 
-router.post("/code/threads/:id/checkpoints/:cp/revert", "signedIn", async (c) => {
+router.on(P.revert, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const before = await revertTo(id, c.req.param("cp"));
-  return ok(c, { reverted: true, undo: before ? checkpointView(before) : null });
+  return reply(c, { reverted: true, undo: before ? checkpointView(before) : null });
 });
 
-router.patch("/code/threads/:id/pr", "signedIn", async (c) => {
+router.on(PR.editPull, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const change = await parseBody(
     c,
@@ -336,40 +319,40 @@ router.patch("/code/threads/:id/pr", "signedIn", async (c) => {
       .refine((v) => v.title !== undefined || v.body !== undefined, "Nothing to change."),
   );
   await editPull(id, change);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
-router.post("/code/threads/:id/pr/merge", "signedIn", async (c) => {
+router.on(PR.merge, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { method } = await parseBody(
     c,
     z.object({ method: z.enum(["merge", "squash", "rebase"]).optional() }),
   );
   await mergePull(id, method);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
-router.post("/code/threads/:id/pr/yolo", "signedIn", async (c) => {
+router.on(PR.yoloMerge, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { method } = await parseBody(
     c,
     z.object({ method: z.enum(["merge", "squash", "rebase"]) }),
   );
   await armYoloMerge(id, method);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
-router.delete("/code/threads/:id/pr/yolo", "signedIn", async (c) => {
+router.on(PR.callOffYoloMerge, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   await cancelYoloMerge(id);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
-router.post("/code/threads/:id/pr/draft", "signedIn", async (c) => {
+router.on(PR.setDraft, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { draft } = await parseBody(c, z.object({ draft: z.boolean() }));
   await setPullDraft(id, draft);
-  return ok<ThreadPullsView>(c, await threadPulls(id, false));
+  return reply(c, await threadPulls(id, false));
 });
 
 async function reviewRange(threadId: string, scope = "base") {
@@ -396,11 +379,11 @@ async function reviewRange(threadId: string, scope = "base") {
   return { ws, worktree, from: `merge-base:${project.baseBranch}`, viewable: true };
 }
 
-router.get("/code/threads/:id/review/files", async (c) => {
+router.on(P.reviewFiles, async (c) => {
   const id = threadParam(c.req.param("id"));
   const { ws, worktree, from, to, viewable } = await reviewRange(id, c.req.query("scope"));
   const files = to === from ? [] : await ws.files(worktree, from, to).catch(saying);
-  return ok<ReviewFile[]>(
+  return reply(
     c,
     viewable
       ? await threadReview(id).withViewed(files)
@@ -408,17 +391,17 @@ router.get("/code/threads/:id/review/files", async (c) => {
   );
 });
 
-router.get("/code/threads/:id/review/file", async (c) => {
+router.on(P.reviewFile, async (c) => {
   const id = threadParam(c.req.param("id"));
   const path = safePath(c.req.query("path"));
   const { ws, worktree, from, to } = await reviewRange(id, c.req.query("scope"));
-  return ok(c, {
+  return reply(c, {
     path,
     ...(await ws.file(worktree, path, from, to).catch(saying)),
   });
 });
 
-router.put("/code/threads/:id/review/file", "signedIn", async (c) => {
+router.on(P.editFile, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const body = await parseBody(
     c,
@@ -440,39 +423,39 @@ router.put("/code/threads/:id/review/file", "signedIn", async (c) => {
       `${path} changed after you opened it (the agent may have edited it). Open it again to edit.`,
     );
   }
-  return ok(c, { saved: true });
+  return reply(c, { saved: true });
 });
 
-router.get("/code/threads/:id/files", async (c) => {
+router.on(P.files, async (c) => {
   const { worktree, ws } = await threadWorktree(threadParam(c.req.param("id")));
-  return ok<string[]>(c, await ws.listFiles(worktree).catch(saying));
+  return reply(c, await ws.listFiles(worktree).catch(saying));
 });
 
-router.get("/code/threads/:id/files/content", async (c) => {
+router.on(P.fileContent, async (c) => {
   const path = safePath(c.req.query("path"));
   const { worktree, ws } = await threadWorktree(threadParam(c.req.param("id")));
   const read = await ws.readText(worktree, path).catch(saying);
   if (read === "outside") throw Boom.notFound(`No file ${path} in this worktree.`);
-  return ok<WorktreeFile>(
+  return reply(
     c,
     read === "unshowable" ? { path, content: null } : { path, content: read.content },
   );
 });
 
-router.get("/code/threads/:id/files/search", async (c) => {
+router.on(P.searchFiles, async (c) => {
   const query = (c.req.query("q") ?? "").trim();
   if (query.length < 2 || query.length > 200)
     throw Boom.badRequest("Search for 2 to 200 characters.");
   const { worktree, ws } = await threadWorktree(threadParam(c.req.param("id")));
-  return ok<FileHit[]>(c, await ws.search(worktree, query).catch(saying));
+  return reply(c, await ws.search(worktree, query).catch(saying));
 });
 
-router.post("/code/threads/:id/terminal", "signedIn", async (c) => {
+router.on(P.terminal, "signedIn", async (c) => {
   const { worktree } = await threadWorktree(threadParam(c.req.param("id")));
-  return ok<ReviewTerminal>(c, await terminalIn(worktree));
+  return reply(c, await terminalIn(worktree));
 });
 
-router.post("/code/threads/:id/review/viewed", "signedIn", async (c) => {
+router.on(P.setViewed, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const body = await parseBody(
     c,
@@ -483,7 +466,7 @@ router.post("/code/threads/:id/review/viewed", "signedIn", async (c) => {
     }),
   );
   await threadReview(id).markViewed(body.path, body.hash, body.viewed);
-  return ok(c, { viewed: body.viewed });
+  return reply(c, { viewed: body.viewed });
 });
 
 async function draftsOf(c: Context<AppEnv>) {
@@ -496,9 +479,7 @@ async function draftsOf(c: Context<AppEnv>) {
   return reviewComments(reviewId);
 }
 
-router.get("/code/threads/:id/review/drafts", async (c) =>
-  ok<ReviewDraft[]>(c, await (await draftsOf(c)).drafts()),
-);
+router.on(P.drafts, async (c) => reply(c, await (await draftsOf(c)).drafts()));
 
 const draftSchema = z.object({
   path: z.string().min(1).max(1024),
@@ -509,17 +490,17 @@ const draftSchema = z.object({
   body: z.string().trim().min(1).max(20_000),
 });
 
-router.post("/code/threads/:id/review/drafts", "signedIn", async (c) => {
+router.on(P.addDraft, "signedIn", async (c) => {
   const [body, drafts] = await Promise.all([parseBody(c, draftSchema), draftsOf(c)]);
-  return ok<ReviewDraft>(c, await drafts.addDraft(body), 201);
+  return reply(c, await drafts.addDraft(body), 201);
 });
 
-router.delete("/code/threads/:id/review/drafts/:draft", "signedIn", async (c) => {
+router.on(P.removeDraft, "signedIn", async (c) => {
   await (await draftsOf(c)).removeDraft(c.req.param("draft"));
-  return ok(c, { deleted: true });
+  return reply(c, { deleted: true });
 });
 
-router.post("/code/threads/:id/review/send", "signedIn", async (c) => {
+router.on(P.sendDrafts, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { result, sent } = await threadReview(id).send(async (review) => {
     if (review === null) throw Boom.badRequest("No comments to send.");
@@ -527,14 +508,14 @@ router.post("/code/threads/:id/review/send", "signedIn", async (c) => {
     if (!target) throw Boom.notFound("No harness serves this thread");
     return target.instance.send(target.nativeId, { message: review });
   });
-  return ok(c, { sent, status: result.status });
+  return reply(c, { sent, status: result.status });
 });
 
-router.get("/code/reviews", async (c) => ok<PullReviewView[]>(c, await listReviews()));
+router.on(R.list, async (c) => reply(c, await listReviews()));
 
-router.post("/code/reviews", "signedIn", async (c) => {
+router.on(R.open, "signedIn", async (c) => {
   const { pr } = await parseBody(c, z.object({ pr: z.string().trim().min(1).max(500) }));
-  return ok<PullReviewView>(c, await openReview(pr), 201);
+  return reply(c, await openReview(pr), 201);
 });
 
 const inboxQuery = z.object({
@@ -543,26 +524,22 @@ const inboxQuery = z.object({
   drafts: z.enum(["hide"]).optional(),
 });
 
-router.get("/code/reviews/inbox", async (c) => {
+router.on(R.inbox, async (c) => {
   const query = inboxQuery.safeParse(c.req.query());
   if (!query.success) throw Boom.badRequest("Cannot read that filter.");
-  return ok<InboxPullView[]>(c, await reviewInbox(query.data));
+  return reply(c, await reviewInbox(query.data));
 });
 
-router.get("/code/reviews/settings", async (c) =>
-  ok<ReviewInboxSettings>(c, await inboxSettings()),
-);
+router.on(R.settings, async (c) => reply(c, await inboxSettings()));
 
-router.put("/code/reviews/settings", "signedIn", async (c) => {
+router.on(R.saveSettings, "signedIn", async (c) => {
   const change = await parseBody(c, inboxSettingsChange);
-  return ok<ReviewInboxSettings>(c, await saveInboxSettings(change));
+  return reply(c, await saveInboxSettings(change));
 });
 
-router.get("/code/reviews/:review", async (c) =>
-  ok<PullReviewView>(c, await getReview(c.req.param("review"))),
-);
+router.on(R.get, async (c) => reply(c, await getReview(c.req.param("review"))));
 
-router.post("/code/reviews/:review/ask", "signedIn", async (c) => {
+router.on(R.ask, "signedIn", async (c) => {
   const { message, model } = await parseBody(
     c,
     z.object({
@@ -570,14 +547,14 @@ router.post("/code/reviews/:review/ask", "signedIn", async (c) => {
       model: z.string().trim().min(1).max(200).optional(),
     }),
   );
-  return ok(c, await askReview(c.req.param("review"), message, model));
+  return reply(c, await askReview(c.req.param("review"), message, model));
 });
 
-router.post("/code/reviews/:review/agent-review", "signedIn", async (c) =>
-  ok(c, await startAgentReview(c.req.param("review"))),
+router.on(R.agentReview, "signedIn", async (c) =>
+  reply(c, await startAgentReview(c.req.param("review"))),
 );
 
-router.post("/code/reviews/:review/findings/:finding", "signedIn", async (c) => {
+router.on(R.decideFinding, "signedIn", async (c) => {
   const decision = await parseBody(
     c,
     z.union([
@@ -585,17 +562,14 @@ router.post("/code/reviews/:review/findings/:finding", "signedIn", async (c) => 
       z.object({ action: z.literal("dismiss") }),
     ]),
   );
-  return ok<FindingView[]>(
-    c,
-    await decideFinding(c.req.param("review"), c.req.param("finding"), decision),
-  );
+  return reply(c, await decideFinding(c.req.param("review"), c.req.param("finding"), decision));
 });
 
-router.post("/code/reviews/:review/comments/to-thread", "signedIn", async (c) =>
-  ok(c, await sendCommentsToThread(c.req.param("review"))),
+router.on(R.toThread, "signedIn", async (c) =>
+  reply(c, await sendCommentsToThread(c.req.param("review"))),
 );
 
-router.post("/code/reviews/:review/submit", "signedIn", async (c) => {
+router.on(R.submit, "signedIn", async (c) => {
   const body = await parseBody(
     c,
     z.object({
@@ -603,48 +577,46 @@ router.post("/code/reviews/:review/submit", "signedIn", async (c) => {
       body: z.string().max(65_000).optional(),
     }),
   );
-  return ok(c, await submitReview(c.req.param("review"), body));
+  return reply(c, await submitReview(c.req.param("review"), body));
 });
 
-router.get("/code/reviews/:review/threads", async (c) =>
-  ok<PullThreadsView>(c, await reviewThreads(c.req.param("review"))),
-);
+router.on(R.threads, async (c) => reply(c, await reviewThreads(c.req.param("review"))));
 
-router.post("/code/reviews/:review/threads/:thread/reply", "signedIn", async (c) => {
+router.on(R.reply, "signedIn", async (c) => {
   const { body } = await parseBody(c, z.object({ body: z.string().trim().min(1).max(65_000) }));
   await replyToReviewThread(c.req.param("review"), c.req.param("thread"), body);
-  return ok(c, { replied: true });
+  return reply(c, { replied: true });
 });
 
-router.post("/code/reviews/:review/threads/:thread/resolve", "signedIn", async (c) => {
+router.on(R.resolve, "signedIn", async (c) => {
   await resolveReviewThread(c.req.param("review"), c.req.param("thread"));
-  return ok(c, { resolved: true });
+  return reply(c, { resolved: true });
 });
 
-router.post("/code/reviews/:review/push", "signedIn", async (c) => {
+router.on(R.push, "signedIn", async (c) => {
   const { message } = await parseBody(
     c,
     z.object({ message: z.string().trim().min(1).max(10_000) }),
   );
-  return ok<PushedReview>(c, await pushReview(c.req.param("review"), message));
+  return reply(c, await pushReview(c.req.param("review"), message));
 });
 
-router.post("/code/reviews/:review/discard", "signedIn", async (c) => {
+router.on(R.discard, "signedIn", async (c) => {
   await discardReviewChanges(c.req.param("review"));
-  return ok(c, { discarded: true });
+  return reply(c, { discarded: true });
 });
 
-router.post("/code/reviews/:review/suggestions", "signedIn", async (c) =>
-  ok<SuggestedChanges>(c, await suggestReviewChanges(c.req.param("review"))),
+router.on(R.suggest, "signedIn", async (c) =>
+  reply(c, await suggestReviewChanges(c.req.param("review"))),
 );
 
-router.post("/code/reviews/:review/terminal", "signedIn", async (c) =>
-  ok<ReviewTerminal>(c, await reviewTerminal(c.req.param("review")), 201),
+router.on(R.terminal, "signedIn", async (c) =>
+  reply(c, await reviewTerminal(c.req.param("review")), 201),
 );
 
-router.post("/code/reviews/:review/archive", "signedIn", async (c) => {
+router.on(R.archive, "signedIn", async (c) => {
   await archiveReview(c.req.param("review"));
-  return ok(c, { archived: true });
+  return reply(c, { archived: true });
 });
 
 export default router.hono;

@@ -15,7 +15,7 @@ export function TerminalPane({ threadId, place }: { threadId: string; place: str
   const [state, setState] = useState<TerminalConnectionState>("connecting");
   const opened = useResource(
     ["code", "terminal", threadId],
-    () => projectsApi.terminal(threadId),
+    () => projectsApi.terminal({ params: { id: threadId } }),
     "Could not open a terminal.",
     { enabled: !name },
   );

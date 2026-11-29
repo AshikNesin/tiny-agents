@@ -40,7 +40,7 @@ function PasteLink({ onOpened }: { onOpened(review: PullReviewView): void }) {
     if (!link.trim() || opening) return;
     setOpening(true);
     try {
-      onOpened(await reviewsApi.open(link.trim()));
+      onOpened(await reviewsApi.open({ body: { pr: link.trim() } }));
       setLink("");
     } catch (error) {
       toast.error(errorMessage(error, "Could not open that pull request."));
@@ -111,7 +111,7 @@ export function ReviewList({
     }
     const pending = toast.loading(`Checking out #${pull.number}…`);
     try {
-      const review = await reviewsApi.open(pull.url);
+      const review = await reviewsApi.open({ body: { pr: pull.url } });
       toast.dismiss(pending);
       navigate(reviewPath(review.id));
     } catch (error) {
@@ -124,7 +124,7 @@ export function ReviewList({
       list?.filter((r) => r.id !== review.id),
     );
     try {
-      await reviewsApi.archive(review.id);
+      await reviewsApi.archive({ params: { review: review.id } });
     } catch (error) {
       toast.error(errorMessage(error, "Could not close the review."));
       void open.refresh();
@@ -249,7 +249,7 @@ export function OpenReviewLink() {
   const client = useQueryClient();
   const pr = owner && repo && number ? `${owner}/${repo}#${number}` : search.get("pr")?.trim();
   const { mutate: openReview } = useMutation({
-    mutationFn: (link: string) => reviewsApi.open(link),
+    mutationFn: (link: string) => reviewsApi.open({ body: { pr: link } }),
     onSuccess: () => client.invalidateQueries({ queryKey: REVIEWS_KEY }),
     ...RESOURCE_MUTATION,
   });
