@@ -20,7 +20,8 @@
     "dictation": [
       "apps/web/src/server/api/dictation/**",
       "apps/web/src/client/lib/dictation-api.ts"
-    ]
+    ],
+    "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -181,11 +182,6 @@
       "apiClient.delete<Deleted>(`/terminal/sessions/${name}${force ? \"?force=1\" : \"\"}`)": 1,
       "apiClient.post<TerminalTicket>(`/terminal/sessions/${name}/ticket`)": 1
     },
-    "apps/web/src/client/lib/updates-api.ts": {
-      "apiClient.get<UpdateView>(\"/system/update\")": 1,
-      "apiClient.post<UpdateView>(\"/system/update/check\")": 1,
-      "apiClient.post<UpdateView>(\"/system/update/apply\")": 1
-    },
     "apps/web/src/client/lib/vault-api.ts": {
       "apiClient.post<StepUpToken>(\"/vault/step-up\")": 2,
       "apiClient.post<PublicKeyCredentialRequestOptionsJSON>(\"/vault/step-up/options\")": 1,
@@ -339,18 +335,6 @@
     },
     "apps/web/src/server/api/live/live.router.ts": {
       "GET `/${surface.name}`": 1
-    },
-    "apps/web/src/server/api/system/app-links.ts": {
-      "GET \"/.well-known/assetlinks.json\"": 1
-    },
-    "apps/web/src/server/api/system/oidc.ts": {
-      "GET \"/.well-known/openid-configuration\"": 1,
-      "GET \"/.well-known/jwks.json\"": 1
-    },
-    "apps/web/src/server/api/system/updates.routes.ts": {
-      "GET \"/system/update\"": 1,
-      "POST \"/system/update/check\"": 1,
-      "POST \"/system/update/apply\"": 1
     },
     "apps/web/src/server/api/terminal/terminal.routes.ts": {
       "GET \"/terminal/sessions\"": 1,

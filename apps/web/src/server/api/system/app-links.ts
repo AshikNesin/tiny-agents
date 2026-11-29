@@ -1,4 +1,5 @@
 import { routes } from "../routes";
+import { wellKnown } from "../../../shared/api/system";
 import { appEnv, type AppEnv as AppVars } from "../../env";
 
 const DEFAULT_ANDROID_PACKAGE = "io.nesin.tinyagents";
@@ -36,7 +37,7 @@ export function assetLinks(
 
 const appLinksRouter = routes();
 
-appLinksRouter.get("/.well-known/assetlinks.json", (c) => {
+appLinksRouter.on(wellKnown.assetLinks, (c) => {
   const statements = assetLinks();
   if (!statements) return c.json({ error: "Android app links are not set up" }, 404);
   return c.json(statements, 200, { "Cache-Control": "public, max-age=3600" });
