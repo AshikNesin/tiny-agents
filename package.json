@@ -15,6 +15,7 @@
     "lint": "vp lint",
     "routes": "tsx scripts/routes.ts",
     "mobile:bump": "tsx scripts/mobile-bump.ts",
+    "mobile:fixtures": "MOBILE_FIXTURES_UPDATE=1 NODE_ENV=test vp test run --config vitest.config.server.ts tests/server/mobile",
     "format": "vp fmt",
     "check": "vp check",
     "check:tokens": "tsx scripts/check-design-tokens.ts",

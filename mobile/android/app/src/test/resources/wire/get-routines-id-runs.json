@@ -1,0 +1,20 @@
+{
+  "runs": [
+    {
+      "id": "<id7>",
+      "routineId": "<id6>",
+      "scheduledFor": "2026-11-06T06:30:00.000Z",
+      "status": "succeeded",
+      "trigger": "manual",
+      "requestId": "routine:<id6>:2026-11-06T06:30:00.000Z",
+      "submittedAt": "2026-11-06T06:30:00.000Z",
+      "startedAt": "2026-11-06T06:30:00.000Z",
+      "finishedAt": "2026-11-06T06:30:00.000Z",
+      "output": "Echo: **Routine \"Hourly check\" (scheduled Fri, 06 Nov 2026, 12:00 IST):** Check the weather",
+      "error": null,
+      "conversationId": "33",
+      "tokens": 3481,
+      "messages": 0
+    }
+  ]
+}

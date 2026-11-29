@@ -1,0 +1,27 @@
+{
+  "type": "snapshot",
+  "state": {
+    "messages": [
+      {
+        "id": "<e1>",
+        "role": "user",
+        "text": "hello",
+        "requestId": "wire-turn-0002",
+        "status": "done",
+        "createdAt": 1793946600000
+      },
+      {
+        "id": "<e2>",
+        "role": "assistant",
+        "text": "Echo: hello",
+        "status": "done",
+        "model": "test-model",
+        "createdAt": 1793946600000
+      }
+    ],
+    "busy": false,
+    "queued": [],
+    "hasMore": false,
+    "cursor": "<e1>"
+  }
+}

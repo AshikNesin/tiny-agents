@@ -1,0 +1,17 @@
+{
+  "memories": [
+    {
+      "id": "<id5>",
+      "botId": "<id1>",
+      "text": "Prefers window seats",
+      "category": "preference",
+      "status": "active",
+      "source": "manual",
+      "until": null,
+      "supersededById": null,
+      "supersededAt": null,
+      "createdAt": "2026-11-06T06:30:00.000Z",
+      "updatedAt": "2026-11-06T06:30:00.000Z"
+    }
+  ]
+}

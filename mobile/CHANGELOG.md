@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.1
+
+### Patch Changes
+
+- Unit tests parse the server's real responses for 21 endpoints
+
 ## 0.21.0
 
 ### Minor Changes
