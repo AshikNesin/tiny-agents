@@ -23,6 +23,7 @@ and `pnpm build` green.
 | 14    | An env value read with the quotes its env file put round it | done   |
 | 15    | A closed phone drawer that still takes keyboard focus       | done   |
 | 22    | A superseded list load that answers with stale data         | done   |
+| 23    | An app release bumped by hand in three files                | done   |
 
 ## groot
 
