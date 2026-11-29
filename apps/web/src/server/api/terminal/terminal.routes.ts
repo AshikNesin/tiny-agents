@@ -1,7 +1,6 @@
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { z } from "zod";
 import { Boom } from "@groot/core/errors";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/controller.utils";
 import { claudeLoginShellLine } from "@tiny-agents/agent/claude-worker";
 import {
@@ -18,12 +17,11 @@ import {
 import { issueTerminalTicket } from "./terminal.ws";
 import { getTerminalService } from "./terminal.instance";
 import type { Deleted } from "../../../shared/api/common";
-import type {
-  TerminalCreateBody,
-  TerminalList,
-  TerminalSession,
-  TerminalStatusWire,
-  TerminalTicket,
+import {
+  terminalEndpoints as E,
+  type TerminalCreateBody,
+  type TerminalSession,
+  type TerminalStatusWire,
 } from "../../../shared/api/terminal";
 
 const router = routes();
@@ -63,12 +61,12 @@ const statusDto = (status: TerminalStatus): TerminalStatusWire =>
       ? { kind: status.kind, message: status.message }
       : { kind: status.kind };
 
-router.get("/terminal/sessions", async (c) => {
+router.on(E.list, async (c) => {
   const { status, sessions } = await getTerminalService().list();
-  return ok<TerminalList>(c, { status: statusDto(status), sessions: sessions.map(sessionDto) });
+  return reply(c, { status: statusDto(status), sessions: sessions.map(sessionDto) });
 });
 
-router.post("/terminal/sessions", "signedIn", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const body = await parseBody(c, createSchema);
   try {
     const created = await getTerminalService().create(
@@ -76,18 +74,18 @@ router.post("/terminal/sessions", "signedIn", async (c) => {
       body.rows ?? DEFAULT_ROWS,
       body.run ? { typeLine: RUN_LINES[body.run] } : undefined,
     );
-    return ok(c, sessionDto(created), 201);
+    return reply(c, sessionDto(created), 201);
   } catch (error) {
     throw mapCreateError(error);
   }
 });
 
-router.delete("/terminal/sessions/:name", "signedIn", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   const name = nameParam(parseStringParam(c.req.param("name"), "name"));
   const force = c.req.query("force") === "1";
   try {
     await getTerminalService().kill(name, { force });
-    return ok<Deleted>(c, { deleted: true });
+    return reply<Deleted>(c, { deleted: true });
   } catch (error) {
     if (error instanceof SessionNotFoundError) throw Boom.notFound(error.message);
     if (error instanceof SessionBusyError) {
@@ -97,9 +95,9 @@ router.delete("/terminal/sessions/:name", "signedIn", async (c) => {
   }
 });
 
-router.post("/terminal/sessions/:name/ticket", "signedIn", async (c) => {
+router.on(E.ticket, "signedIn", async (c) => {
   const name = nameParam(parseStringParam(c.req.param("name"), "name"));
-  return ok<TerminalTicket>(c, {
+  return reply(c, {
     path: `/api/v1/terminal/ws/${encodeURIComponent(name)}?ticket=${issueTerminalTicket({
       userId: requireUser(c).userId,
       name,

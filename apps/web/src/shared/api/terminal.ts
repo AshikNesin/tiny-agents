@@ -1,3 +1,6 @@
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
+
 export interface TerminalSession {
   name: string;
   process: string | null;
@@ -30,3 +33,14 @@ export interface TerminalCloseBlocked {
   message: string;
   process?: string;
 }
+
+export interface TerminalRemoveQuery {
+  force?: "1";
+}
+
+export const terminalEndpoints = {
+  list: endpoint<TerminalList>()("get", "/terminal/sessions"),
+  create: endpoint<TerminalSession, TerminalCreateBody>()("post", "/terminal/sessions"),
+  remove: endpoint<Deleted, undefined, TerminalRemoveQuery>()("delete", "/terminal/sessions/:name"),
+  ticket: endpoint<TerminalTicket>()("post", "/terminal/sessions/:name/ticket"),
+};

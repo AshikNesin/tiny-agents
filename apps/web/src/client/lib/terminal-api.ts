@@ -1,25 +1,9 @@
-import { ApiError, apiClient } from "@groot/shell/lib/api";
-import type { Deleted } from "../../shared/api/common";
-import type {
-  TerminalCloseBlocked,
-  TerminalCreateBody,
-  TerminalList,
-  TerminalSession,
-  TerminalTicket,
-} from "../../shared/api/terminal";
+import { ApiError } from "@groot/shell/lib/api";
+import { terminalEndpoints, type TerminalCloseBlocked } from "../../shared/api/terminal";
+import { client } from "./endpoint-client";
 import { serverMessage } from "./errors";
 
-export const terminalApi = {
-  list: () => apiClient.get<TerminalList>("/terminal/sessions"),
-  create: (size?: { cols?: number; rows?: number }, run?: "claude-login") =>
-    apiClient.post<TerminalSession>("/terminal/sessions", {
-      ...size,
-      ...(run ? { run } : {}),
-    } satisfies TerminalCreateBody),
-  remove: (name: string, force = false) =>
-    apiClient.delete<Deleted>(`/terminal/sessions/${name}${force ? "?force=1" : ""}`),
-  ticket: (name: string) => apiClient.post<TerminalTicket>(`/terminal/sessions/${name}/ticket`),
-};
+export const terminalApi = client(terminalEndpoints);
 
 export function closeBlockedReason(error: unknown): TerminalCloseBlocked | null {
   if (!(error instanceof ApiError)) return null;

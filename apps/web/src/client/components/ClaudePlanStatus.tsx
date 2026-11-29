@@ -44,7 +44,7 @@ function useClaudeSignIn() {
     if (opening) return;
     setOpening(true);
     try {
-      const tab = await terminalApi.create(undefined, "claude-login");
+      const tab = await terminalApi.create({ body: { run: "claude-login" } });
       navigate(`/terminal?tab=${encodeURIComponent(tab.name)}`);
     } catch (caught) {
       toast.error(errorMessage(caught, "Could not open a terminal on the sandbox"));

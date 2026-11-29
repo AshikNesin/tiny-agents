@@ -59,7 +59,7 @@ export function connectTerminal(
 
   const socket = reconnectingSocket<{ path: string }, WebSocket>(
     {
-      ticket: () => terminalApi.ticket(name),
+      ticket: () => terminalApi.ticket({ params: { name } }),
       open: (ticket, events) => {
         const ws = new WebSocket(wsUrl(ticket.path, handlers.size?.() ?? null));
         ws.binaryType = "arraybuffer";

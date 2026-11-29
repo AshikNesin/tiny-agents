@@ -21,7 +21,8 @@
       "apps/web/src/server/api/dictation/**",
       "apps/web/src/client/lib/dictation-api.ts"
     ],
-    "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"]
+    "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"],
+    "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -176,12 +177,6 @@
       "apiClient.post<ToolCallResult>(`/connections/${id}/tools/${encodeURIComponent(tool)}/call`)": 1,
       "apiClient.post<ConnectionTestResult>(\"/connections/test\")": 1
     },
-    "apps/web/src/client/lib/terminal-api.ts": {
-      "apiClient.get<TerminalList>(\"/terminal/sessions\")": 1,
-      "apiClient.post<TerminalSession>(\"/terminal/sessions\")": 1,
-      "apiClient.delete<Deleted>(`/terminal/sessions/${name}${force ? \"?force=1\" : \"\"}`)": 1,
-      "apiClient.post<TerminalTicket>(`/terminal/sessions/${name}/ticket`)": 1
-    },
     "apps/web/src/client/lib/vault-api.ts": {
       "apiClient.post<StepUpToken>(\"/vault/step-up\")": 2,
       "apiClient.post<PublicKeyCredentialRequestOptionsJSON>(\"/vault/step-up/options\")": 1,
@@ -335,12 +330,6 @@
     },
     "apps/web/src/server/api/live/live.router.ts": {
       "GET `/${surface.name}`": 1
-    },
-    "apps/web/src/server/api/terminal/terminal.routes.ts": {
-      "GET \"/terminal/sessions\"": 1,
-      "POST \"/terminal/sessions\"": 1,
-      "DELETE \"/terminal/sessions/:name\"": 1,
-      "POST \"/terminal/sessions/:name/ticket\"": 1
     },
     "apps/web/src/server/api/vault/vault.routes.ts": {
       "GET \"/vault\"": 1,
