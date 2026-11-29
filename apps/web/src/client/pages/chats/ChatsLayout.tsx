@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bot, Menu } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -9,22 +9,12 @@ import { toast } from "sonner";
 import { errorMessage } from "../../lib/errors";
 import { landingBotId, rememberLastBot } from "../../lib/last-bot";
 import { useFocusParam } from "../../lib/focus-param";
+import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { ChatPane } from "../../components/ChatPane";
 import { PastChatPane } from "../../components/PastChatPane";
 import { ActiveSection } from "../../components/shell/ActiveSection";
 import { BotsSection } from "../../components/shell/BotsSection";
 import { ProjectChat } from "../code/ProjectChat";
-
-const DESKTOP_QUERY = "(min-width: 768px)";
-function subscribeDesktop(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-function isDesktop(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia(DESKTOP_QUERY).matches;
-}
 
 export function ChatWorkspace() {
   const { botId, chatId } = useParams();
@@ -70,7 +60,7 @@ export function ChatWorkspace() {
   }, [currentId, currentConversation, loadBot]);
 
   const noBots = bots.length === 0 && !loading;
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const loaded = !loading && bots.length > 0;
 
   useEffect(() => {

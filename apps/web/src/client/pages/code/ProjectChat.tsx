@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { MessagesSquare, PanelRight } from "lucide-react";
 import { EmptyState } from "@groot/ui";
@@ -8,6 +8,7 @@ import { ChatPane } from "../../components/ChatPane";
 import { Spinner } from "../../components/ui/spinner";
 import { projectThreads, statusSections } from "../../lib/code/list";
 import { projectsApi, useProjects } from "../../lib/code/projects";
+import { useMediaQuery } from "../../lib/media-query";
 import { useResource } from "../../queries/resource";
 import { useBotsStore } from "../../store/bots";
 import { useCodeStore } from "../../store/code";
@@ -16,17 +17,6 @@ import { ProjectPanel } from "./ProjectPanel";
 import { ProjectSidePane } from "./ResizablePane";
 
 const PHONE = "(max-width: 1023px)";
-
-const phoneNow = () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
-
-function usePhone(): boolean {
-  return useSyncExternalStore((change) => {
-    if (typeof window.matchMedia !== "function") return () => undefined;
-    const query = window.matchMedia(PHONE);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, phoneNow);
-}
 
 function ThreadsToggle({
   projectId,
@@ -86,7 +76,7 @@ export function ProjectChat({
   const openEditBot = useUiStore((s) => s.openEditBot);
   const { projects } = useProjects();
   const project = projects?.find((p) => p.id === projectId);
-  const phone = usePhone();
+  const phone = useMediaQuery(PHONE);
   const [params, setParams] = useSearchParams();
   const threadId = params.get("thread");
   const [open, setOpen] = useState(false);
