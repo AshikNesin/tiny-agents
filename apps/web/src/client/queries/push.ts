@@ -11,11 +11,11 @@ export const usePushDevices = () =>
 
 export function usePushDeviceMutations() {
   const test = useMutation({
-    mutationFn: (id: string) => pushApi.test(id),
+    mutationFn: (id: string) => pushApi.test({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
-    mutationFn: (id: string) => pushApi.remove(id),
+    mutationFn: (id: string) => pushApi.remove({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   return { test, remove };

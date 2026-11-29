@@ -1,8 +1,4 @@
-import { apiClient } from "@groot/shell/lib/api";
-import type { PushDeviceList, PushDeviceRemoved, PushDeviceTest } from "../../shared/api/push";
+import { pushEndpoints } from "../../shared/api/push";
+import { client } from "./endpoint-client";
 
-export const pushApi = {
-  devices: () => apiClient.get<PushDeviceList>("/notifications/devices"),
-  test: (id: string) => apiClient.post<PushDeviceTest>(`/notifications/devices/${id}/test`),
-  remove: (id: string) => apiClient.delete<PushDeviceRemoved>(`/notifications/devices/${id}`),
-};
+export const pushApi = client(pushEndpoints);

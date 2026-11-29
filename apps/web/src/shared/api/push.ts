@@ -1,5 +1,6 @@
 import type { Jsonified } from "../json";
 import type { PushSubscriptionStatus } from "../machines/push-subscription";
+import { endpoint } from "./endpoint";
 
 export interface VapidKey {
   publicKey: string;
@@ -34,7 +35,7 @@ export interface PushDeviceData {
 
 export type PushDevice = Jsonified<PushDeviceData>;
 
-export interface PushDeviceListData {
+interface PushDeviceListData {
   devices: PushDeviceData[];
 }
 
@@ -45,3 +46,11 @@ export interface PushDeviceRemoved {
 }
 
 export type PushDeviceTest = { ok: true } | { ok: false; reason: string };
+
+export const pushEndpoints = {
+  vapidKey: endpoint<VapidKey>()("get", "/notifications/vapid-key"),
+  register: endpoint<PushDeviceRegistered, PushDeviceBody>()("post", "/notifications/devices"),
+  devices: endpoint<PushDeviceList>()("get", "/notifications/devices"),
+  remove: endpoint<PushDeviceRemoved>()("delete", "/notifications/devices/:id"),
+  test: endpoint<PushDeviceTest>()("post", "/notifications/devices/:id/test"),
+};
