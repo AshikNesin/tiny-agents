@@ -10,7 +10,7 @@ const MIGRATIONS_DIR = "apps/web/drizzle";
 const incremental = (program) =>
   `--incremental --tsBuildInfoFile node_modules/.cache/tsc/${program}.tsbuildinfo`;
 
-export const GATE_JOBS = ["typecheck", "lint", "gates", "migrations"];
+export const GATE_JOBS = ["typecheck", "lint", "gates", "migrations", "layout"];
 
 export const gates = [
   {
@@ -64,6 +64,7 @@ export const gates = [
   { name: "Old modules", run: "pnpm check:old-modules" },
   { name: "Duplicate functions", run: "pnpm check:duplicates" },
   { name: "No comments", run: "pnpm check:comments" },
+  { name: "Layout at phone width", job: "layout", exclusive: true, run: "pnpm check:layout" },
   {
     name: "Endpoint ratchet",
     run: "pnpm check:endpoints --base origin/${GITHUB_BASE_REF:-main}",

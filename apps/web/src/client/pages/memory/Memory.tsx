@@ -415,7 +415,7 @@ function MemoryRow({
       <div className="min-w-0 flex-1">
         <p
           className={cn(
-            "text-[15px] leading-6",
+            "text-[15px] leading-6 [overflow-wrap:anywhere]",
             memory.status === "superseded" && "text-muted-foreground line-through",
             inactive && memory.status !== "superseded" && "text-muted-foreground",
           )}

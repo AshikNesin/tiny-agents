@@ -15,6 +15,11 @@ inputs:
   tools:
     description: Set to "true" to put ripgrep and gitleaks on PATH.
     default: "false"
+  browser:
+    description: >
+      Set to "true" for Playwright's headless Chromium (the layout scan,
+      scripts/layout-scan.mjs). Needs deps other than none.
+    default: "false"
   github-token:
     description: Token for the gh fallback when a release download fails.
     default: ""
@@ -96,13 +101,30 @@ runs:
         echo "${GITLEAKS_SHA256}  $gl_asset" | sha256sum -c -
         tar -xzf "$gl_asset" -C ~/.ci-tools/bin gitleaks
 
+    # Playwright's headless Chromium, keyed by the lockfile that pins
+    # Playwright. The runner image carries the libraries Chrome links against
+    # (it is the hosted Ubuntu image), so only the browser build downloads.
+    - name: Restore Playwright Chromium
+      if: inputs.browser == 'true'
+      id: browser
+      uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+    - name: Install Playwright Chromium
+      if: inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec playwright install --only-shell chromium
+
     # A missed cache means a cold install or download: the setup budget
     # (scripts/ci-budget.mjs) uses its cold allowance only then.
     - name: Note a cold cache
       if: >-
         (inputs.deps == 'node_modules' && steps.node-modules.outputs.cache-hit != 'true') ||
         (inputs.deps == 'store' && steps.node.outputs.cache-hit != 'true') ||
-        (inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true')
+        (inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true') ||
+        (inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true')
       shell: bash
       run: echo "CI_SETUP_COLD=1" >> "$GITHUB_ENV"
 

@@ -116,7 +116,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -262,7 +262,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -402,7 +402,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -541,7 +541,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -694,7 +694,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -849,7 +849,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -1004,7 +1004,7 @@ exports[`Routines page, pinned > a card while it runs > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -2095,7 +2095,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -2235,7 +2235,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -2375,7 +2375,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -2514,7 +2514,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -2667,7 +2667,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -2822,7 +2822,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -2977,7 +2977,7 @@ exports[`Routines page, pinned > the editor for a daily cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -4528,7 +4528,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -4668,7 +4668,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -4808,7 +4808,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -4947,7 +4947,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -5100,7 +5100,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -5255,7 +5255,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -5410,7 +5410,7 @@ exports[`Routines page, pinned > the editor for a done once > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -6901,7 +6901,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -7041,7 +7041,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -7181,7 +7181,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -7320,7 +7320,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -7473,7 +7473,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -7628,7 +7628,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -7783,7 +7783,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -9247,7 +9247,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -9387,7 +9387,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -9527,7 +9527,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -9666,7 +9666,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -9819,7 +9819,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -9974,7 +9974,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -10129,7 +10129,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -11599,7 +11599,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -11739,7 +11739,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -11879,7 +11879,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -12018,7 +12018,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -12171,7 +12171,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -12326,7 +12326,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -12481,7 +12481,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -14003,7 +14003,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -14143,7 +14143,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -14283,7 +14283,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -14422,7 +14422,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -14575,7 +14575,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -14730,7 +14730,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -14885,7 +14885,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -16359,7 +16359,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -16499,7 +16499,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -16639,7 +16639,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -16778,7 +16778,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -16931,7 +16931,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -17086,7 +17086,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -17241,7 +17241,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -18730,7 +18730,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -18870,7 +18870,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -19010,7 +19010,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -19149,7 +19149,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -19302,7 +19302,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -19457,7 +19457,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -19612,7 +19612,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -21111,7 +21111,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -21251,7 +21251,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -21391,7 +21391,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -21530,7 +21530,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -21683,7 +21683,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -21838,7 +21838,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -21993,7 +21993,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -23474,7 +23474,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -23614,7 +23614,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -23754,7 +23754,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -23893,7 +23893,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -24046,7 +24046,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -24201,7 +24201,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -24356,7 +24356,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -25824,7 +25824,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -25964,7 +25964,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -26104,7 +26104,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -26243,7 +26243,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -26396,7 +26396,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -26551,7 +26551,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -26706,7 +26706,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -28293,7 +28293,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -28433,7 +28433,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -28573,7 +28573,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -28712,7 +28712,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -28865,7 +28865,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -29020,7 +29020,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -29175,7 +29175,7 @@ exports[`Routines page, pinned > the editor for a new routine, on each schedule 
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -30699,7 +30699,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -30839,7 +30839,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -30979,7 +30979,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -31118,7 +31118,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -31271,7 +31271,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -31426,7 +31426,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -31581,7 +31581,7 @@ exports[`Routines page, pinned > the editor for a weekday cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -33097,7 +33097,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -33237,7 +33237,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -33377,7 +33377,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -33516,7 +33516,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -33669,7 +33669,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -33824,7 +33824,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -33979,7 +33979,7 @@ exports[`Routines page, pinned > the editor for a weekly cron > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -35557,7 +35557,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -35697,7 +35697,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -35837,7 +35837,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -35976,7 +35976,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -36129,7 +36129,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -36284,7 +36284,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -36439,7 +36439,7 @@ exports[`Routines page, pinned > the editor for an interval > markup 1`] = `
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -38234,7 +38234,7 @@ exports[`Routines page, pinned > with one routine > markup 1`] = `
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -38500,7 +38500,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -38640,7 +38640,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 08:30
                   </p>
@@ -38780,7 +38780,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 17:00, only on Friday
                   </p>
@@ -38919,7 +38919,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </p>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Once
                   </p>
@@ -39072,7 +39072,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · Every 45 minutes
                   </p>
@@ -39227,7 +39227,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>
@@ -39382,7 +39382,7 @@ exports[`Routines page, pinned > with routines in each state and runs in each st
                     </span>
                   </div>
                   <p
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                   >
                     Helper Bot · At 09:00, Monday through Friday
                   </p>

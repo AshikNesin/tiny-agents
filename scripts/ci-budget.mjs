@@ -13,6 +13,7 @@ export const RUN_BUDGETS = {
   gates: 30,
   migrations: 15,
   build: 30,
+  layout: 120,
   server: 60,
   client: 75,
   "repo-typecheck": 60,

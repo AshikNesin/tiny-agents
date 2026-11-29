@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { matchRoutes } from "react-router-dom";
+import { matchRoutes, type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vite-plus/test";
+import { layoutPages } from "../../.agents/skills/verify-tiny-agents/scripts/layout-probe.mjs";
 import { appRoutes } from "../../apps/web/src/client/App";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -59,5 +60,28 @@ describe("verify journeys name real pages", () => {
       .filter(({ text }) => text.includes("/settings?tab="))
       .map(({ name }) => name);
     expect(legacy).toEqual([]);
+  });
+});
+
+describe("the layout scan", () => {
+  const paths = (routes: RouteObject[]): string[] =>
+    routes.flatMap((route) => [
+      ...(route.path ? [route.path] : []),
+      ...paths(route.children ?? []),
+    ]);
+
+  it("visits every signed-in page the router has and every settings section", () => {
+    const signedIn = paths(appRoutes).filter(
+      (p) => !p.includes(":") && !p.includes("*") && !["/", "/login", "/setup"].includes(p),
+    );
+    expect(layoutPages(ROOT).toSorted()).toEqual(
+      [...signedIn, ...[...sectionIds].map((id) => `/settings/${id}`)].toSorted(),
+    );
+  });
+
+  it("visits a page with params only for the seeded row that fills it", () => {
+    const pages = layoutPages(ROOT, { "/skills/:id": "/skills/s1" });
+    expect(pages).toContain("/skills/s1");
+    expect(pages.some((p) => p.includes(":"))).toBe(false);
   });
 });

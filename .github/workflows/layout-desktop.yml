@@ -1,0 +1,22 @@
+name: Layout (desktop)
+
+# The layout scan at 1280x800 (scripts/layout-scan.mjs). The 390px pass is a
+# gate in the Tests workflow; the desktop pass runs nightly so it never slows a
+# pull request.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    runs-on: instabox-medium
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+        with:
+          browser: "true"
+      - run: pnpm check:layout --viewport desktop

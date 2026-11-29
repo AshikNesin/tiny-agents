@@ -53,6 +53,7 @@ jobs:
         with:
           deps: ${{ matrix.part == 2 && 'store' || 'node_modules' }}
           tools: "true"
+          browser: ${{ matrix.part == 2 }}
           github-token: ${{ github.token }}
       # tsc's incremental state from the latest run, keyed by content so a
       # fresh checkout reuses it. A miss means a cold check, on its cold budget.
@@ -81,7 +82,8 @@ jobs:
       - if: matrix.part == 1
         run: node scripts/ci-budget.mjs run gates
 
-      # Part 2: the secret scan, the migration gates, the build and its boot.
+      # Part 2: the secret scan, the migration gates, the build and its boot,
+      # then the layout scan.
       - name: Secret scan (gitleaks)
         if: matrix.part == 2
         # The pre-commit hook skips gitleaks where it isn't installed.
@@ -115,6 +117,12 @@ jobs:
           node scripts/prod-smoke.mjs ../pruned-boot
       - if: matrix.part == 2
         run: node scripts/ci-budget.mjs run build
+      # Every page and settings section at 390px over long unbroken names, in
+      # headless Chromium against a faux-model instance (scripts/layout-scan.mjs).
+      - if: matrix.part == 2
+        run: pnpm verify:static --job layout
+      - if: matrix.part == 2
+        run: node scripts/ci-budget.mjs run layout
 
       # Both parts: shard i/2 of each suite, files split by recorded duration
       # (tests/sequencer.ts). Pull requests run the tests their diff reaches;
