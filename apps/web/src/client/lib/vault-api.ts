@@ -65,7 +65,7 @@ async function withStepUp<T>(call: (headers: Record<string, string>) => Promise<
   }
 }
 
-export function stepped<T>(
+function stepped<T>(
   method: "post" | "put" | "patch" | "delete",
   url: string,
   data?: unknown,
