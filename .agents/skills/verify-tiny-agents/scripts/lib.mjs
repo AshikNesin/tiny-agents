@@ -133,12 +133,13 @@ export const adminKey = process.env.TA_VERIFY_ADMIN_KEY;
  * `env:NAME` for a variable the journey itself reads (real provider
  * credentials). Without them the journey records itself as unreachable
  * (exit 3) instead of failing. `chromiumArgs` are extra browser flags, such as
- * a fake microphone.
+ * a fake microphone. `contextOptions` override the browser context's, such as
+ * a phone viewport (journeys/layout.mjs).
  */
 export async function journey(
   feature,
   fn,
-  { signIn = true, requires = [], chromiumArgs = [] } = {},
+  { signIn = true, requires = [], chromiumArgs = [], contextOptions = {} } = {},
 ) {
   if (!BASE || !EVIDENCE) {
     console.error(
@@ -174,6 +175,7 @@ export async function journey(
     baseURL: BASE,
     viewport: { width: 1280, height: 860 },
     ...(FIXED_NOW ? { timezoneId: "UTC", locale: "en-US", reducedMotion: "reduce" } : {}),
+    ...contextOptions,
   });
   if (FIXED_NOW) await context.clock.setFixedTime(new Date(FIXED_NOW));
   // The instance is a Vite dev server: its HMR client would push live updates,

@@ -42,7 +42,7 @@ export function RoutineCard({
               <StatusBadge status="warning" label="Needs attention" className="shrink-0" />
             )}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {routine.botName} · {routine.scheduleDescription}
           </p>
           {autoPaused ? (

@@ -71,7 +71,8 @@
     "check:endpoints": "tsx scripts/check-endpoint-ratchet.ts",
     "check:test-slack": "node scripts/check-test-slack.mjs",
     "dev:portless": "NODE_ENV=development PORTLESS_PORT=8888 portless run --name $npm_package_name tsx scripts/dev.ts",
-    "check:action-pinning": "tsx scripts/check-action-pinning.ts"
+    "check:action-pinning": "tsx scripts/check-action-pinning.ts",
+    "check:layout": "node scripts/layout-scan.mjs"
   },
   "dependencies": {
     "@1password/sdk": "0.5.0",

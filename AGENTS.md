@@ -25,6 +25,7 @@ R1 to R26 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | No unused file or export.                                                                                                                                                                                                            | `pnpm check:dead`                                                                |
 | A module the rewrite retired stays gone, and a narrowed one narrow.                                                                                                                                                                  | `pnpm check:old-modules`                                                         |
 | Every path, link and `pnpm` script a doc names exists.                                                                                                                                                                               | `pnpm check:doc-refs`                                                            |
+| No page at 390px scrolls sideways, clips text without an ellipsis, pushes a control offscreen or has an unnamed control, with long unbroken names in every list.                                                                     | `pnpm check:layout` (`scripts/layout-scan.mjs`), the `layout` gate               |
 | UI colors come from design tokens.                                                                                                                                                                                                   | `pnpm check:tokens`                                                              |
 | UI copy has no em dash; a needed one is written `\u2014`.                                                                                                                                                                            | R10                                                                              |
 | A new check is one line in `scripts/gates.mjs`, and every gate runs in one CI job (no `job` means `gates`).                                                                                                                          | `pnpm check:coverage`, `tests/server/checks/workflow-coverage.test.ts`           |
@@ -117,7 +118,7 @@ mocks the code it claims to cover, does not count.
 Server tests run with `pnpm test` (Vitest, the Hono app in-process). Client
 tests run with `pnpm test:client`. `pnpm test:all` runs both. Use
 `pnpm test:e2e` for a journey those two cannot see. CI does not run
-Playwright.
+the e2e specs; its one browser gate is `pnpm check:layout`.
 
 After a change, prefer `pnpm test -- --since-last-run` and
 `pnpm test:client -- --since-last-run` to run only tests whose loaded

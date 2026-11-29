@@ -293,7 +293,31 @@ Your `data/dev.db` is never touched.
 Outside CI an already running server on port 3000 is reused (for example
 `PORTLESS=0 pnpm dev`); the specs then run against that server's database and
 its rate limit, so start it with `AUTH_RATE_LIMIT_MAX=1000` too.
-CI does not run Playwright.
+CI does not run these specs.
+
+## Layout scan
+
+`pnpm check:layout` (`scripts/layout-scan.mjs`) boots a faux-model instance
+with the verify-tiny-agents launcher, seeds a long unbroken name into every
+list that has items (bot, chat message, memory, task, routine, skill, vault
+item, guest), and visits each page at 390x844 in headless Chromium. The pages
+come from the client router and the settings sections
+(`.agents/skills/verify-tiny-agents/scripts/layout-probe.mjs`), so a new page
+is scanned without a list to edit. A page fails when it scrolls sideways, an
+element is wider than the viewport, a control sits offscreen outside a scroll
+container, a region holding a heading scrolls sideways, text is clipped with
+no ellipsis or line clamp, or a control has no accessible name. Then a canary
+turns `overflow-wrap` off on `/tasks` and expects the probe to report the
+clipped title, so a probe that stopped seeing anything fails too.
+
+It is the `layout` gate in `scripts/gates.mjs` and runs in `CI (2/2)` after
+the build, on its own budget in `scripts/ci-budget.mjs`;
+`.github/actions/setup` caches Playwright's headless Chromium for it. The
+1280x800 pass, `pnpm check:layout --viewport desktop`, runs nightly in
+`.github/workflows/layout-desktop.yml`. Findings, a screenshot and ARIA
+snapshot per failing page, and `layout.json` land in the run's evidence
+directory under the git-ignored `data/`. Locally it uses Playwright's
+Chromium, or `/opt/pw-browsers/chromium` when that is missing.
 
 ## Continuous integration
 

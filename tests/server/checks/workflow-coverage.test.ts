@@ -96,8 +96,11 @@ describe("gate selection", () => {
       "Migrations are up to date with the schema",
       "Applied migrations unchanged",
     ]);
+    expect(selectGates(["--job", "layout"]).gates?.map((gate) => gate.run)).toEqual([
+      "pnpm check:layout",
+    ]);
     expect(selectGates(["--job", "nope"]).error).toBe(
-      'Unknown gate job "nope". Jobs: typecheck, lint, gates, migrations.',
+      'Unknown gate job "nope". Jobs: typecheck, lint, gates, migrations, layout.',
     );
   });
 
