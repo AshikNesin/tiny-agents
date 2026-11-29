@@ -134,7 +134,9 @@ describe("botsApi memory endpoints", () => {
 
   it("toggles memoryEnabled through the bots update path", async () => {
     api.patch("/bots/:id", ({ params }) => bot(params.id!, { memoryEnabled: false }));
-    await expect(botsApi.update("b1", { memoryEnabled: false })).resolves.toMatchObject({
+    await expect(
+      botsApi.update({ params: { id: "b1" }, body: { memoryEnabled: false } }),
+    ).resolves.toMatchObject({
       id: "b1",
       memoryEnabled: false,
     });

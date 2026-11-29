@@ -62,7 +62,7 @@ export function ProjectChat({
 }) {
   const chat = useResource(
     ["code", "project-chat", projectId],
-    () => projectsApi.openChat(projectId),
+    () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );
   const opened =
@@ -145,7 +145,7 @@ export function OpenProjectChat() {
   const { search } = useLocation();
   const chat = useResource(
     ["code", "project-chat", projectId],
-    () => projectsApi.openChat(projectId),
+    () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );
   const opened =

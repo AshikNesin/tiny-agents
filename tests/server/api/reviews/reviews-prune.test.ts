@@ -7,14 +7,11 @@ import { authToken, resetAppTables } from "../../fixtures";
 import { FIXED_NOW } from "../../../test-clock";
 import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
-import { pruneReviewCheckouts } from "../../../../apps/web/src/server/api/code/code.reviews.prune";
-import type {
-  ProjectView,
-  PullReviewView,
-  ReviewFile,
-} from "../../../../apps/web/src/shared/api/code";
-import { bareRepo, localExec, sh, type LocalExec } from "./local-exec";
-import { fakeGitHub, type FakeGitHub } from "./fake-github";
+import { pruneReviewCheckouts } from "../../../../apps/web/src/server/api/reviews/reviews.prune";
+import type { ProjectView, ReviewFile } from "../../../../apps/web/src/shared/api/code";
+import type { PullReviewView } from "../../../../apps/web/src/shared/api/reviews";
+import { bareRepo, localExec, sh, type LocalExec } from "../../code/projects/local-exec";
+import { fakeGitHub, type FakeGitHub } from "../../code/projects/fake-github";
 
 const token = await authToken("code-reviews-prune@example.com");
 const app = createTestApp();

@@ -25,7 +25,7 @@ export function ProjectSettings({
 }) {
   const update: Update = (body) =>
     void projectsApi
-      .update(project.id, body)
+      .update({ params: { project: project.id }, body })
       .then(onChange)
       .catch((e: unknown) => toast.error(errorMessage(e, "Could not save that.")));
   return (
@@ -443,7 +443,7 @@ function DangerZone({ project, onChange }: { project: ProjectView; onChange(): v
     });
     if (!ok) return;
     try {
-      await projectsApi.remove(project.id);
+      await projectsApi.remove({ params: { project: project.id } });
       onChange();
       navigate("/settings/projects");
     } catch (e) {

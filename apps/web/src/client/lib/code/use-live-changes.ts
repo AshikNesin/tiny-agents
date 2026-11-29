@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { subscribeSse } from "../sse";
-import { codeApi } from "./api";
+import { codeStreams } from "./api";
 
 export function useLiveChanges(threadId: string | null, enabled: boolean): number | null {
   const [version, setVersion] = useState<number | null>(null);
@@ -8,7 +8,7 @@ export function useLiveChanges(threadId: string | null, enabled: boolean): numbe
     setVersion(null);
     if (!enabled || !threadId) return;
     const connection = subscribeSse(
-      codeApi.threadChangesPath(threadId),
+      codeStreams.threadChanges(threadId),
       (raw) => {
         const event = raw as { type?: string; version?: unknown };
         if (event.type === "changes" && typeof event.version === "number") {

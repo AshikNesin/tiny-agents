@@ -1,10 +1,9 @@
 import { suggestNext } from "./code.suggest";
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { z } from "zod";
 import type { AppContext } from "@groot/core/types";
 import { Boom, HttpError } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
 import {
@@ -30,12 +29,13 @@ import {
 import { codeChanges } from "./code.changes";
 import { editorSshTarget } from "./code.editor";
 import { codeGitHub } from "./code.github";
-import { noteOwnerInput } from "./code.pulls";
-import { archiveCodeThread } from "./code.pulls.reconcile";
+import { noteOwnerInput } from "../pulls/pulls.service";
+import { archiveCodeThread } from "../pulls/pulls.reconcile";
 import { threadReview } from "./code.review";
 import { rewindThread, undoRewind } from "./code.rewind";
 import { startRun, stopRun } from "./code.runs";
 import { decorateThreads, setAttention, threadKey, withThreadKeys } from "./code.threads";
+import { codeAsset, codeEndpoints as E } from "../../../shared/api/code";
 
 const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
@@ -123,9 +123,9 @@ function describe(instance: HarnessInstance) {
   };
 }
 
-router.get("/code/status", (c) => {
+router.on(E.status, (c) => {
   const current = codeHub();
-  return ok(c, { harnesses: current ? current.instances().map(describe) : [] });
+  return reply(c, { harnesses: current ? current.instances().map(describe) : [] });
 });
 
 router.get("/code/events", (c) => {
@@ -150,16 +150,16 @@ function unreadable(instance: HarnessInstance) {
   };
 }
 
-router.get("/code/threads", async (c) => {
+router.on(E.list, async (c) => {
   const h = hub();
-  if (c.req.query("view") !== "archived") return ok(c, await h.list());
+  if (c.req.query("view") !== "archived") return reply(c, await h.list());
   const lists = await Promise.all(
     h
       .instances()
       .filter((instance) => instance.capabilities().threads.archive)
       .map((instance) => instance.listThreads("archived").catch(unreadable(instance))),
   );
-  return ok(c, await decorateThreads(lists.flat()));
+  return reply(c, await decorateThreads(lists.flat()));
 });
 
 async function issueFor(
@@ -215,7 +215,7 @@ async function pickedTools(instance: HarnessInstance, picks: string[] = []) {
   return checkToolPicks(choices, picks);
 }
 
-router.post("/code/threads", "signedIn", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const { tools: picks, ...body } = await parseBody(c, createSchema);
   const project = await getProject(body.projectId);
   const instanceId = body.instanceId ?? project.defaultInstanceId ?? undefined;
@@ -247,12 +247,12 @@ router.post("/code/threads", "signedIn", async (c) => {
       : { trigger: "owner" },
   );
   void hub().refresh(instance.id);
-  return ok(c, { threadId: started.threadId }, 201);
+  return reply(c, { threadId: started.threadId }, 201);
 });
 
-router.get("/code/threads/:id", async (c) => {
+router.on(E.get, async (c) => {
   const { instance, nativeId } = thread(c);
-  return ok(c, withThreadKeys(await run(() => instance.getThread(nativeId))));
+  return reply(c, withThreadKeys(await run(() => instance.getThread(nativeId))));
 });
 
 router.get("/code/threads/:id/events", (c) => {
@@ -283,12 +283,12 @@ router.get("/code/threads/:id/changes", async (c) => {
   });
 });
 
-router.post("/code/threads/:id/seen", "signedIn", async (c) => {
+router.on(E.markSeen, "signedIn", async (c) => {
   const { id } = thread(c);
   const { cursor } = await parseBody(c, z.object({ cursor: z.number().int().min(0) }));
   await markSeen(id, cursor);
   hub().listChanged();
-  return ok(c, { seen: cursor });
+  return reply(c, { seen: cursor });
 });
 
 const sendSchema = z.object({
@@ -300,7 +300,7 @@ const sendSchema = z.object({
   withReview: z.boolean().optional(),
 });
 
-router.post("/code/threads/:id/messages", "signedIn", async (c) => {
+router.on(E.send, "signedIn", async (c) => {
   const { instance, nativeId, id } = thread(c);
   const { withReview, tools: picks, ...body } = await parseBody(c, sendSchema);
   const tools = await pickedTools(instance, picks);
@@ -320,14 +320,14 @@ router.post("/code/threads/:id/messages", "signedIn", async (c) => {
   await setAttention(followed, null);
   await noteOwnerInput(followed);
   hub().listChanged();
-  return ok(c, result);
+  return reply(c, result);
 });
 
-router.post("/code/threads/:id/interrupt", "signedIn", async (c) => {
+router.on(E.interrupt, "signedIn", async (c) => {
   const { instance, nativeId, id } = thread(c);
   await stopRun(id);
   await run(() => instance.interrupt(nativeId));
-  return ok(c, { stopped: true });
+  return reply(c, { stopped: true });
 });
 
 const answerSchema = z.union([
@@ -338,7 +338,7 @@ const answerSchema = z.union([
   z.object({ answers: z.record(z.string().max(500), z.string().max(10_000)) }),
 ]);
 
-router.post("/code/threads/:id/requests/:rid", "signedIn", async (c) => {
+router.on(E.respond, "signedIn", async (c) => {
   const { instance, nativeId, id } = thread(c);
   const requestId = c.req.param("rid");
   if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(requestId)) throw Boom.badRequest("Invalid request");
@@ -346,10 +346,10 @@ router.post("/code/threads/:id/requests/:rid", "signedIn", async (c) => {
   await run(() => need(instance, "respond", "answer approvals")(nativeId, requestId, answer));
   await setAttention(id, null);
   hub().listChanged();
-  return ok(c, { answered: true });
+  return reply(c, { answered: true });
 });
 
-router.post("/code/threads/:id/recover", "signedIn", async (c) => {
+router.on(E.recover, "signedIn", async (c) => {
   const { instance, nativeId } = thread(c);
   const { action } = await parseBody(
     c,
@@ -359,25 +359,25 @@ router.post("/code/threads/:id/recover", "signedIn", async (c) => {
     throw toHttp(capabilityMissing(action));
   }
   await run(() => need(instance, "recover", action)(nativeId, action));
-  return ok(c, { ok: true });
+  return reply(c, { ok: true });
 });
 
-router.post("/code/threads/:id/queued/:qid/:action", "signedIn", async (c) => {
+router.on(E.queued, "signedIn", async (c) => {
   const { instance, nativeId } = thread(c);
   const action = c.req.param("action");
   const queuedId = c.req.param("qid");
   if (action !== "send" && action !== "cancel") throw Boom.notFound("Unknown action");
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(queuedId)) throw Boom.badRequest("Invalid queued id");
   await run(() => need(instance, "queued", "manage queued messages")(nativeId, action, queuedId));
-  return ok(c, { ok: true });
+  return reply(c, { ok: true });
 });
 
-router.post("/code/threads/:id/jobs/:job/kill", "signedIn", async (c) => {
+router.on(E.killJob, "signedIn", async (c) => {
   const { instance, nativeId } = thread(c);
   const job = c.req.param("job");
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(job)) throw Boom.badRequest("Invalid job");
   await run(() => need(instance, "killJob", "stop background jobs")(nativeId, job));
-  return ok(c, { ok: true });
+  return reply(c, { ok: true });
 });
 
 const settingsSchema = z.strictObject({
@@ -386,7 +386,7 @@ const settingsSchema = z.strictObject({
   permissionMode: permissionMode.nullable().optional(),
 });
 
-router.post("/code/threads/:id/settings", "signedIn", async (c) => {
+router.on(E.settings, "signedIn", async (c) => {
   const { instance, nativeId } = thread(c);
   const change = await parseBody(c, settingsSchema);
   if (
@@ -395,13 +395,13 @@ router.post("/code/threads/:id/settings", "signedIn", async (c) => {
   ) {
     throw Boom.badRequest("This agent does not offer that permission mode.");
   }
-  return ok(
+  return reply(
     c,
     await run(() => need(instance, "updateSettings", "change settings")(nativeId, change)),
   );
 });
 
-router.post("/code/threads/:id/suggest", "signedIn", async (c) => {
+router.on(E.suggest, "signedIn", async (c) => {
   const { id } = thread(c);
   const input = await parseBody(
     c,
@@ -411,23 +411,23 @@ router.post("/code/threads/:id/suggest", "signedIn", async (c) => {
       typed: z.string().max(2_000).optional(),
     }),
   );
-  return ok(c, { suggestion: await suggestNext(id, input) });
+  return reply(c, { suggestion: await suggestNext(id, input) });
 });
 
-router.post("/code/threads/:id/archive", "signedIn", async (c) => {
+router.on(E.archive, "signedIn", async (c) => {
   const { instance, id } = thread(c);
   const { archived } = await parseBody(c, z.object({ archived: z.boolean() }));
   need(instance, "archive", "archive");
-  return ok(c, { moved: await run(() => archiveCodeThread(id, archived)) });
+  return reply(c, { moved: await run(() => archiveCodeThread(id, archived)) });
 });
 
-router.delete("/code/threads/:id", "signedIn", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   const { instance, nativeId, id } = thread(c);
   await run(() => need(instance, "remove", "delete threads")(nativeId));
   await onProjectThreadDeleted(id);
   await db.delete(codeThreads).where(eq(codeThreads.id, id));
   void hub().refresh(instance.id);
-  return ok(c, { deleted: true });
+  return reply(c, { deleted: true });
 });
 
 const rewindSchema = z.object({
@@ -437,50 +437,48 @@ const rewindSchema = z.object({
   text: message,
 });
 
-router.post("/code/threads/:id/rewind", "signedIn", async (c) => {
+router.on(E.rewind, "signedIn", async (c) => {
   const { id } = thread(c);
   const body = await parseBody(c, rewindSchema);
-  return ok(c, await run(() => rewindThread(hub(), id, body)));
+  return reply(c, await run(() => rewindThread(hub(), id, body)));
 });
 
-router.post("/code/threads/:id/rewind/undo", "signedIn", async (c) => {
+router.on(E.undoRewind, "signedIn", async (c) => {
   const { id } = thread(c);
   const { replaced } = await parseBody(c, z.object({ replaced: z.string().min(1).max(64) }));
   await run(() => undoRewind(hub(), id, replaced));
-  return ok(c, { undone: true });
+  return reply(c, { undone: true });
 });
 
-router.post("/code/threads/:id/rename", "signedIn", async (c) => {
+router.on(E.rename, "signedIn", async (c) => {
   const { instance, nativeId, id } = thread(c);
   const { title } = await parseBody(c, z.object({ title: z.string().trim().min(1).max(200) }));
   await run(() => need(instance, "rename", "rename threads")(nativeId, title));
   await db.update(codeThreads).set({ title }).where(eq(codeThreads.id, id));
   void hub().refresh(instance.id);
-  return ok(c, { title });
+  return reply(c, { title });
 });
 
-router.get("/code/harnesses/:instance/models", async (c) =>
-  ok(c, await run(() => harness(c).models())),
-);
+router.on(E.models, async (c) => reply(c, await run(() => harness(c).models())));
 
-router.get("/code/harnesses/:instance/skills", async (c) => {
+router.on(E.skills, async (c) => {
   const instance = harness(c);
   const cwd = query(c, "cwd")!;
   const threadId = query(c, "threadId", false);
   const nativeId = threadId ? hub().resolve(threadId)?.nativeId : undefined;
-  return ok(c, await run(() => need(instance, "skills", "list skills")(cwd, nativeId)));
+  return reply(c, await run(() => need(instance, "skills", "list skills")(cwd, nativeId)));
 });
 
-router.get("/code/harnesses/:instance/tools", async (c) => {
+router.on(E.tools, async (c) => {
   const instance = harness(c);
   const list = instance.tools?.bind(instance);
-  return ok(c, list ? await run(list) : []);
+  return reply(c, list ? await run(list) : []);
 });
 
-router.get("/code/harnesses/:instance/find-files", async (c) => {
+router.on(E.findFiles, async (c) => {
   const instance = harness(c);
   const content = c.req.query("content") === "only" ? "only" : undefined;
-  return ok(
+  return reply(
     c,
     await run(() =>
       need(instance, "findFiles", "find files")(
@@ -498,7 +496,7 @@ const uploadBodyLimit = routeBodyLimit(UPLOAD_MAX_BYTES, {
   },
 });
 
-router.post("/code/uploads/:instance", "signedIn", uploadBodyLimit, async (c) => {
+router.on(E.upload, "signedIn", [uploadBodyLimit], async (c) => {
   const instance = harness(c);
   const filename = query(c, "filename")!;
   if (filename.length > 255 || /[/\\\0]/.test(filename)) throw Boom.badRequest("Invalid filename");
@@ -506,10 +504,10 @@ router.post("/code/uploads/:instance", "signedIn", uploadBodyLimit, async (c) =>
   const file = new Blob([body], {
     type: c.req.header("content-type") ?? "application/octet-stream",
   });
-  return ok(c, await run(() => need(instance, "upload", "take uploads")(file, filename)), 201);
+  return reply(c, await run(() => need(instance, "upload", "take uploads")(file, filename)), 201);
 });
 
-router.get("/code/harnesses/:instance/asset", async (c) => {
+router.on(codeAsset, async (c) => {
   const instance = harness(c);
   const ref = query(c, "ref")!;
   return passthrough(await run(() => need(instance, "asset", "serve files")(ref)));

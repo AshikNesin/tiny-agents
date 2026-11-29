@@ -5,10 +5,14 @@ import type {
   OwnerAnswer,
   ToolPermission,
 } from "@tiny-agents/agent";
+import type { ToolChoice } from "@tiny-agents/code/contracts";
 import type { BotListEntry as BotListEntryData } from "../bot-list";
 import type { RoutineRunCard } from "../bot-stream";
 import type { Jsonified } from "../json";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
 import type { BrowserProfile } from "./live";
+import type { ModelsResponse } from "./models";
 
 export type { ToolPermission };
 
@@ -124,7 +128,7 @@ export interface PastChatData {
 
 export type PastChat = Jsonified<PastChatData>;
 
-export interface PastChatListData {
+interface PastChatListData {
   chats: PastChatData[];
 }
 
@@ -141,3 +145,61 @@ export type PastChatView = Jsonified<PastChatViewData>;
 export interface ToolPermissionsData {
   permissions: Record<string, ToolPermission>;
 }
+
+export interface HistoryQuery {
+  before: string;
+  limit?: number;
+}
+
+export interface RewindBody {
+  at: string;
+}
+
+export const claudeCodeEndpoints = {
+  status: endpoint<ClaudeCodeStatus>()("get", "/claude-code/status"),
+  account: endpoint<ClaudeCodeAccount>()("get", "/claude-code/account"),
+};
+
+export const botEndpoints = {
+  models: endpoint<ModelsResponse>()("get", "/models"),
+  capabilities: endpoint<CapabilityList>()("get", "/capabilities"),
+  toolPermissions: endpoint<ToolPermissionsData>()("get", "/tool-permissions"),
+  setToolPermissions: endpoint<ToolPermissionsData, ToolPermissionsData>()(
+    "put",
+    "/tool-permissions",
+  ),
+  create: endpoint<Bot, BotCreateBody>()("post", "/bots"),
+  list: endpoint<BotListEntry[]>()("get", "/bots"),
+  get: endpoint<Bot>()("get", "/bots/:id"),
+  update: endpoint<Bot, BotUpdateBody>()("patch", "/bots/:id"),
+  remove: endpoint<Bot>()("delete", "/bots/:id"),
+  history: endpoint<HistoryPage | undefined, undefined, HistoryQuery>()(
+    "get",
+    "/bots/:id/messages",
+  ),
+  send: endpoint<{ submitted: true }, SendMessageBody>()("post", "/bots/:id/messages"),
+  tools: endpoint<ToolChoice[]>()("get", "/bots/:id/tools"),
+  withdraw: endpoint<{ withdrawn: true }>()("delete", "/bots/:id/messages/:requestId"),
+  abort: endpoint<{ aborted: true }>()("post", "/bots/:id/abort"),
+  reset: endpoint<Bot>()("post", "/bots/:id/reset"),
+  rewind: endpoint<Bot, RewindBody>()("post", "/bots/:id/rewind"),
+  pastChats: endpoint<PastChatList>()("get", "/bots/:id/chats"),
+  pastChat: endpoint<PastChatView>()("get", "/bots/:id/chats/:chatId"),
+  pastChatHistory: endpoint<HistoryPage, undefined, HistoryQuery>()(
+    "get",
+    "/bots/:id/chats/:chatId/messages",
+  ),
+  continuePastChat: endpoint<Bot>()("post", "/bots/:id/chats/:chatId/continue"),
+  deletePastChat: endpoint<Deleted>()("delete", "/bots/:id/chats/:chatId"),
+  decideApproval: endpoint<{ decided: ApprovalBody["decision"] }, ApprovalBody>()(
+    "post",
+    "/bots/:id/approvals/:taskId",
+  ),
+  answerQuestions: endpoint<{ answered: true } | { dismissed: true }, AnswerQuestionsBody>()(
+    "post",
+    "/bots/:id/questions/:taskId",
+  ),
+  pin: endpoint<Bot, PinBody>()("post", "/bots/:id/pin"),
+  setYolo: endpoint<YoloState, YoloBody>()("put", "/bots/:id/yolo"),
+  read: endpoint<Bot>()("post", "/bots/:id/read"),
+};

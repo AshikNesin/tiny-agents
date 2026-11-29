@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { useResource } from "../../queries/resource";
-import type { ReviewInboxSettings } from "../../../shared/api/code";
+import type { ReviewInboxSettings } from "../../../shared/api/reviews";
 import { INBOX_SETTINGS_KEY } from "./ReviewList";
 import { SettingsGroup, SettingsRow, SwitchRow, TextField, list } from "./SettingsRows";
 
@@ -26,7 +26,7 @@ export function ReviewListSettings() {
   }
   const save = async (change: Partial<ReviewInboxSettings>) => {
     try {
-      client.setQueryData(INBOX_SETTINGS_KEY, await reviewsApi.saveSettings(change));
+      client.setQueryData(INBOX_SETTINGS_KEY, await reviewsApi.saveSettings({ body: change }));
       void client.invalidateQueries({ queryKey: ["code", "reviews", "inbox"] });
     } catch (e) {
       toast.error(errorMessage(e, "Could not save the review list settings."));

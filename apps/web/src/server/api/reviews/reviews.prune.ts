@@ -11,10 +11,10 @@ import {
   type CodeProjectRow,
   type CodeReviewRow,
 } from "../../db";
-import { codeGitHub } from "./code.github";
-import { codeHub } from "./code.hub";
-import { reviewPath } from "./code.reviews";
-import type { Workspace } from "./code.workspace";
+import { codeGitHub } from "../code/code.github";
+import { codeHub } from "../code/code.hub";
+import { reviewPath } from "./reviews.service";
+import type { Workspace } from "../code/code.workspace";
 
 const PRUNE_JOB = "code-review-prune";
 const PRUNE_CRON = "15 4 * * *";

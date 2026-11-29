@@ -29,7 +29,7 @@ export function PendingComments({
   const sendNow = async () => {
     setSending(true);
     try {
-      const result = await projectsApi.sendDrafts(threadId);
+      const result = await projectsApi.sendDrafts({ params: { id: threadId } });
       sent(threadId);
       toast.success(
         `Sent ${result.sent} ${result.sent === 1 ? "comment" : "comments"} to the agent.`,

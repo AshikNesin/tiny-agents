@@ -74,7 +74,7 @@ function ThreadMenu({
     });
     if (!yes) return;
     try {
-      await codeApi.remove(row.id);
+      await codeApi.remove({ params: { id: row.id } });
       if (active) navigate("/code");
       toast.success(`Deleted “${title}”`);
     } catch (error) {
@@ -191,7 +191,7 @@ function Archived({ activeId, harnesses }: { activeId?: string; harnesses: Harne
 function ArchivedRows({ activeId, harnesses }: { activeId?: string; harnesses: HarnessInfo[] }) {
   const archived = useResource(
     ["code", "threads", "archived"],
-    () => codeApi.list("archived"),
+    () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
   const data =

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { subscribeSse, type SseConnection } from "../lib/sse";
 import {
   codeApi,
+  codeStreams,
   type CodeListEvent,
   type HarnessInfo,
   type InstanceStatus,
@@ -35,7 +36,7 @@ export const useCodeStore = create<CodeState>((set, get) => ({
           statuses: Object.fromEntries(harnesses.map((h) => [h.id, h.status])),
         });
         if (harnesses.length === 0 || refs === 0 || connection) return;
-        connection = subscribeSse(codeApi.eventsPath(), (raw) => {
+        connection = subscribeSse(codeStreams.events(), (raw) => {
           const event = raw as CodeListEvent;
           if (event.type === "status") set({ statuses: event.instances });
           else if (event.type === "list") set({ threads: event.threads });

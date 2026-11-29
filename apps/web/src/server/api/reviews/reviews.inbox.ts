@@ -4,8 +4,8 @@ import { Boom } from "@groot/core/errors";
 import { createNamespaceKv } from "@groot/core/kv";
 import { parseRepo, repoSlug, type InboxFilter } from "@tiny-agents/github";
 import { codeProjects, codeReviews, db } from "../../db";
-import type { InboxPullView, ReviewInboxSettings, InboxQuery } from "../../../shared/api/code";
-import { codeGitHub } from "./code.github";
+import type { InboxPullView, ReviewInboxSettings, InboxQuery } from "../../../shared/api/reviews";
+import { codeGitHub } from "../code/code.github";
 
 const inboxFields = {
   repos: z.enum(["all", "projects"]),

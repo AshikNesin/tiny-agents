@@ -33,8 +33,8 @@ lost.
 | Extraction    | [`extraction.ts`](../../apps/web/src/shared/machines/extraction.ts)                       | `uploads.extract_status`         | `uploads.extraction.ts`       |
 | Task          | [`task.ts`](../../apps/web/src/shared/machines/task.ts)                                   | `tasks.status`                   | `tasks.service.ts`            |
 | Hand-off      | [`handoff.ts`](../../apps/web/src/shared/machines/handoff.ts)                             | `code_handoffs.status`           | `code.store.ts`               |
-| Auto-fix      | [`autofix.ts`](../../apps/web/src/shared/machines/autofix.ts)                             | `code_pull_requests.loop_status` | `code.pulls.store.ts`         |
-| Auto-fix pass | [`autofix-pass.ts`](../../apps/web/src/shared/machines/autofix-pass.ts)                   | `code_autofix_passes.status`     | `code.pulls.store.ts`         |
+| Auto-fix      | [`autofix.ts`](../../apps/web/src/shared/machines/autofix.ts)                             | `code_pull_requests.loop_status` | `pulls.store.ts`              |
+| Auto-fix pass | [`autofix-pass.ts`](../../apps/web/src/shared/machines/autofix-pass.ts)                   | `code_autofix_passes.status`     | `pulls.store.ts`              |
 | Code run      | [`run.ts`](../../apps/web/src/shared/machines/run.ts)                                     | `code_runs.status`               | `code.runs.ts`                |
 | Push device   | [`push-subscription.ts`](../../apps/web/src/shared/machines/push-subscription.ts)         | `push_subscriptions.status`      | `push.store.ts`               |
 | Job           | [`packages/jobs/src/lifecycle.ts`](../../packages/jobs/src/lifecycle.ts)                  | `jobs.state`                     | `packages/jobs` (groot-owned) |
@@ -61,7 +61,7 @@ on the edges:
   sent until it lands and taken once. A follow-up reopens a finished
   hand-off before its message is sent.
 - **Auto-fix.** A linked PR's loop (issue #297). Only `decide()` picks a
-  move; `code.pulls.ts` applies it. `merged` is final; `off` comes back only
+  move; `pulls.service.ts` applies it. `merged` is final; `off` comes back only
   when the owner switches Auto-fix on, and an owner's message moves
   `needs_input` and `paused` back to `watching`.
 - **Auto-fix pass.** Claimed as `starting`, keyed by the PR's state, before

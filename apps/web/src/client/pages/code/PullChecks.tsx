@@ -15,9 +15,9 @@ import { Spinner } from "../../components/ui/spinner";
 import { relativeTime } from "../../lib/bot-groups";
 import { copyText } from "../../lib/clipboard";
 import { formatDuration } from "../../lib/format";
-import { projectsApi } from "../../lib/code/projects";
+import { pullsApi } from "../../lib/pulls-api";
 import { useRefreshOn, useResource } from "../../queries/resource";
-import type { CheckLogView, CheckStepView, PullView } from "../../../shared/api/code";
+import type { CheckLogView, CheckStepView, PullView } from "../../../shared/api/pulls";
 
 type PullCheck = NonNullable<PullView["snapshot"]>["checks"][number];
 
@@ -276,7 +276,7 @@ function LogExcerpt({
   const [copied, setCopied] = useState(false);
   const read = useResource<CheckLogView>(
     ["code", "check-log", threadId, jobId],
-    () => projectsApi.checkLog(threadId, jobId),
+    () => pullsApi.checkLog({ params: { id: threadId, job: jobId } }),
     "Could not read the log.",
     { structuralSharing: false },
   );

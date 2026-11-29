@@ -10,7 +10,8 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Switch } from "@groot/ui/switch";
-import type { MergeMethod, PullView } from "../../../shared/api/code";
+import type { MergeMethod } from "../../../shared/api/pulls";
+import type { PullView } from "../../../shared/api/pulls";
 import { PullChecks } from "./PullChecks";
 import { PullComments } from "./PullComments";
 import { autofixLabels } from "../../../shared/machines/autofix";

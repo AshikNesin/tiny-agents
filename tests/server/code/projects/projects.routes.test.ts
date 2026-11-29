@@ -24,19 +24,18 @@ import {
   setCodeHub,
 } from "../../../../apps/web/src/server/api/code/code.hub";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
-import { onTurnEnded } from "../../../../apps/web/src/server/api/code/code.pulls";
+import { onTurnEnded } from "../../../../apps/web/src/server/api/pulls/pulls.service";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff, threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
 import { threadIdOf } from "@tiny-agents/code/server";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import type {
-  CheckLogView,
   CheckpointView,
   GitHubStatus,
   ProjectView,
   ReviewFile,
-  ThreadPullsView,
 } from "../../../../apps/web/src/shared/api/code";
+import type { CheckLogView, ThreadPullsView } from "../../../../apps/web/src/shared/api/pulls";
 import type { SideCallRequest } from "../../../../apps/web/src/server/api/bots/side-call";
 import { fakeHarness, type FakeHarness } from "../fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "./local-exec";
@@ -1121,7 +1120,7 @@ describe("thread lifecycle", () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const { archiveCodeThread } =
-      await import("../../../../apps/web/src/server/api/code/code.pulls.reconcile");
+      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
     await commit(thread.worktree, "a.txt");
     await archiveCodeThread(thread.id, true);
     expect(existsSync(thread.worktree)).toBe(false);
@@ -1143,11 +1142,11 @@ describe("thread lifecycle", () => {
 
 describe("the reconcile chain", () => {
   it("re-arms itself from its own link only, and boot repairs a broken chain", async () => {
-    const { registerCodeJobs, rearmReconcilers, RECONCILE_JOB } =
-      await import("../../../../apps/web/src/server/api/code/code.pulls.reconcile");
+    const { registerPullJobs, rearmReconcilers, RECONCILE_JOB } =
+      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
     const { getJobHandler } = await import("@groot/jobs/server/worker");
     const { codePullRequests, jobs } = await import("../../../../apps/web/src/server/db");
-    registerCodeJobs();
+    registerPullJobs();
     const project = await newProject();
     const thread = await newThread(project.id);
     await commit(thread.worktree, "a.txt");

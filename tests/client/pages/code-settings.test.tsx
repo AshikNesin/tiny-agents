@@ -11,13 +11,12 @@ import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
 import type { HarnessInfo } from "@/lib/code/api";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { GitHubStatus, ProjectView } from "../../../apps/web/src/shared/api/code";
 import type {
-  GitHubStatus,
   InboxPullView,
-  ProjectView,
   PullReviewView,
   ReviewInboxSettings,
-} from "../../../apps/web/src/shared/api/code";
+} from "../../../apps/web/src/shared/api/reviews";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";

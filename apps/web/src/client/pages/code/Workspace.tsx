@@ -12,7 +12,9 @@ import { Spinner } from "../../components/ui/spinner";
 import { codeApi, threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
 import { listOrder, statusSections } from "../../lib/code/list";
-import { projectsApi, reviewPath, reviewsApi, useProjects } from "../../lib/code/projects";
+import { reviewPath, useProjects } from "../../lib/code/projects";
+import { pullsApi } from "../../lib/pulls-api";
+import { reviewsApi } from "../../lib/reviews-api";
 import { usePullActions } from "../../lib/code/use-thread-pulls";
 import { errorMessage } from "../../lib/errors";
 import type { WorkflowName } from "../../../shared/code-status";
@@ -164,7 +166,7 @@ export function CodeWorkspace() {
   const listedRow = rows.find((r) => r.id === threadId);
   const unlisted = useResource(
     ["code", "thread", threadId],
-    async () => (await codeApi.get(threadId!)).thread,
+    async () => (await codeApi.get({ params: { id: threadId! } })).thread,
     "Could not open this thread.",
     { enabled: Boolean(threadId) && threads !== null && !listedRow },
   );
@@ -215,8 +217,8 @@ export function CodeWorkspace() {
   const runWorkflow = useCallback(
     (name: WorkflowName) => {
       if (!threadId) return;
-      void projectsApi
-        .runWorkflow(threadId, name)
+      void pullsApi
+        .runWorkflow({ params: { id: threadId, name } })
         .then((result) =>
           result.started
             ? toast.success("Started. The agent works in this thread.")
@@ -230,14 +232,14 @@ export function CodeWorkspace() {
   const publish = useCallback(() => {
     if (!threadId) return;
     setPane("pr");
-    void act("publish", () => projectsApi.publish(threadId, { commit: true })).then(
-      (done) => done && toast.success("Pushed to GitHub"),
-    );
+    void act("publish", () =>
+      pullsApi.publish({ params: { id: threadId }, body: { commit: true } }),
+    ).then((done) => done && toast.success("Pushed to GitHub"));
   }, [threadId, setPane, act]);
   const pushBase = useCallback(() => {
     if (!threadId) return;
     setPane("pr");
-    void act("push", () => projectsApi.pushBase(threadId)).then(
+    void act("push", () => pullsApi.pushBase({ params: { id: threadId } })).then(
       (done) => done && toast.success("Pushed to GitHub"),
     );
   }, [threadId, setPane, act]);
@@ -255,7 +257,7 @@ export function CodeWorkspace() {
       confirmLabel: "Merge",
     }).then((yes) => {
       if (!yes) return;
-      void act("merge", () => projectsApi.merge(threadId)).then(
+      void act("merge", () => pullsApi.merge({ params: { id: threadId }, body: {} })).then(
         (done) => done && toast.success(`Merged #${prNumber}`),
       );
     });
@@ -578,7 +580,7 @@ export function CodeWorkspace() {
                   if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
                 }}
                 onReview={async (url) => {
-                  const review = await reviewsApi.open(url);
+                  const review = await reviewsApi.open({ body: { pr: url } });
                   navigate(reviewPath(review.id));
                 }}
                 onArchive={archive}

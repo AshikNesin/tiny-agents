@@ -7,7 +7,7 @@ import { useConfirm } from "@groot/ui/primitives";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { projectsApi } from "../../lib/code/projects";
+import { githubApi } from "../../lib/code/projects";
 import { useResource } from "../../queries/resource";
 import type { GitHubStatus } from "../../../shared/api/code";
 import { SettingsGroup } from "./SettingsRows";
@@ -15,7 +15,7 @@ import { SettingsGroup } from "./SettingsRows";
 const GITHUB_KEY = ["code", "github", "status"];
 
 export function useGitHubStatus() {
-  const read = useResource<GitHubStatus | null>(GITHUB_KEY, () => projectsApi.github(), "");
+  const read = useResource<GitHubStatus | null>(GITHUB_KEY, () => githubApi.status(), "");
   const client = useQueryClient();
   const setStatus = useCallback(
     (next: GitHubStatus) => client.setQueryData<GitHubStatus | null>(GITHUB_KEY, next),
@@ -33,7 +33,7 @@ export function GitHubSettings() {
   const save = async (value: string | null) => {
     setBusy(true);
     try {
-      setStatus(await projectsApi.setToken(value));
+      setStatus(await githubApi.setToken({ body: { token: value } }));
       setToken("");
     } catch (e) {
       toast.error(errorMessage(e, "Could not save the token."));
@@ -147,9 +147,9 @@ function GitHubApp({
           onSubmit={(e) => {
             e.preventDefault();
             void go("start the GitHub App setup", async () => {
-              const { url, manifest } = await projectsApi.createApp(
-                organization.trim() || undefined,
-              );
+              const { url, manifest } = await githubApi.createApp({
+                body: organization.trim() ? { organization: organization.trim() } : {},
+              });
               submitManifest(url, manifest);
             });
           }}
@@ -186,7 +186,7 @@ function GitHubApp({
           disabled={busy}
           onClick={() =>
             void go("open the installation", async () => {
-              window.location.assign((await projectsApi.installApp()).url);
+              window.location.assign((await githubApi.installApp()).url);
             })
           }
           data-testid="code-github-install"
@@ -206,7 +206,7 @@ function GitHubApp({
                 destructive: true,
                 confirmLabel: "Disconnect",
               });
-              if (ok) onSaved(await projectsApi.disconnectApp());
+              if (ok) onSaved(await githubApi.disconnectApp());
             })
           }
         >

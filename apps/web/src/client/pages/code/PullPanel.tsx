@@ -24,10 +24,10 @@ import {
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { projectsApi } from "../../lib/code/projects";
+import { pullsApi } from "../../lib/pulls-api";
 import { usePullActions, useThreadPulls } from "../../lib/code/use-thread-pulls";
 import { pullStage } from "../../lib/code/pull-stage";
-import type { PullView } from "../../../shared/api/code";
+import type { PullView } from "../../../shared/api/pulls";
 import type { StatusLabels } from "../../../shared/machines/status-label";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { ActivePull } from "./ActivePull";
@@ -82,7 +82,7 @@ export function PullPanel({
         e.preventDefault();
         const n = Number(linkNumber.replace(/^#/, ""));
         if (!Number.isInteger(n) || n < 1) return;
-        void act("link", () => projectsApi.link(threadId, n));
+        void act("link", () => pullsApi.link({ params: { id: threadId }, body: { number: n } }));
       }}
     >
       <Input
@@ -174,7 +174,9 @@ export function PullPanel({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onSelect={() => void act("unlink", () => projectsApi.unlink(threadId))}
+                    onSelect={() =>
+                      void act("unlink", () => pullsApi.unlink({ params: { id: threadId } }))
+                    }
                   >
                     <X />
                     Unlink from this thread
@@ -267,7 +269,11 @@ export function PullPanel({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                onClick={() => void act(`push ${stage.base}`, () => projectsApi.pushBase(threadId))}
+                onClick={() =>
+                  void act(`push ${stage.base}`, () =>
+                    pullsApi.pushBase({ params: { id: threadId } }),
+                  )
+                }
                 disabled={busy !== null}
                 data-testid="code-push-base"
               >
@@ -276,7 +282,11 @@ export function PullPanel({
               </Button>
               <Button
                 variant="outline"
-                onClick={() => void act("create the PR", () => projectsApi.publish(threadId))}
+                onClick={() =>
+                  void act("create the PR", () =>
+                    pullsApi.publish({ params: { id: threadId }, body: {} }),
+                  )
+                }
                 disabled={busy !== null}
               >
                 Create PR instead
@@ -321,9 +331,12 @@ export function PullPanel({
               onSubmit={(e) => {
                 e.preventDefault();
                 void act("create the PR", () =>
-                  projectsApi.publish(threadId, {
-                    ...(title.trim() ? { title: title.trim() } : {}),
-                    ...(stage.uncommitted > 0 ? { commit: true } : {}),
+                  pullsApi.publish({
+                    params: { id: threadId },
+                    body: {
+                      ...(title.trim() ? { title: title.trim() } : {}),
+                      ...(stage.uncommitted > 0 ? { commit: true } : {}),
+                    },
                   }),
                 );
               }}
@@ -366,7 +379,7 @@ export function PullPanel({
                   size="sm"
                   onClick={() =>
                     void act("commit and push", () =>
-                      projectsApi.publish(threadId, { commit: true }),
+                      pullsApi.publish({ params: { id: threadId }, body: { commit: true } }),
                     )
                   }
                   disabled={busy !== null}
@@ -381,26 +394,34 @@ export function PullPanel({
               pr={pr}
               busy={busy}
               onAutofix={(enabled) =>
-                void act("switch Auto-fix", () => projectsApi.autofix(threadId, enabled))
+                void act("switch Auto-fix", () =>
+                  pullsApi.autofix({ params: { id: threadId }, body: { enabled } }),
+                )
               }
               onFix={(workflow) =>
                 void act("start a pass", async () => {
-                  const result = await projectsApi.runWorkflow(threadId, workflow);
+                  const result = await pullsApi.runWorkflow({
+                    params: { id: threadId, name: workflow },
+                  });
                   if (!result.started) toast.message(result.reason ?? "Nothing to fix.");
                   return result.view;
                 })
               }
-              onMerge={(method) => void act("merge", () => projectsApi.merge(threadId, method))}
+              onMerge={(method) =>
+                void act("merge", () =>
+                  pullsApi.merge({ params: { id: threadId }, body: { method } }),
+                )
+              }
               onYolo={(method) =>
                 void act("arm YOLO Merge", () =>
                   method
-                    ? projectsApi.yoloMerge(threadId, method)
-                    : projectsApi.callOffYoloMerge(threadId),
+                    ? pullsApi.yoloMerge({ params: { id: threadId }, body: { method } })
+                    : pullsApi.callOffYoloMerge({ params: { id: threadId } }),
                 )
               }
               onDraft={(draft) =>
                 void act(draft ? "convert it to a draft" : "mark it ready", () =>
-                  projectsApi.setDraft(threadId, draft),
+                  pullsApi.setDraft({ params: { id: threadId }, body: { draft } }),
                 )
               }
               onAttachAll={() => {

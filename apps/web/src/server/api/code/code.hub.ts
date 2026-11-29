@@ -6,7 +6,7 @@ import {
   type ThreadEvent,
   type ThreadSummary,
 } from "@tiny-agents/code/server";
-import { onReviewTurnEnded } from "./code.findings";
+import { onReviewTurnEnded } from "../reviews/reviews.findings";
 import {
   eventWithThreadKeys,
   listProjectThreads,

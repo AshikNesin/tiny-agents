@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { PullReview } from "@/pages/code/PullReview";
-import type { PullReviewView } from "../../../apps/web/src/shared/api/code";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import { clickLine, line } from "../diff-dom";
 import { AppQueryProvider } from "../query-provider";
 

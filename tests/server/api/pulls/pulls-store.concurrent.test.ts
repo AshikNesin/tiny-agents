@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { db, codeProjects, codePullRequests, jobs } from "../../../apps/web/src/server/db";
-import { resetAppTables } from "../fixtures";
-import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
+import { db, codeProjects, codePullRequests, jobs } from "../../../../apps/web/src/server/db";
+import { resetAppTables } from "../../fixtures";
+import { createCodeHub, setCodeHub } from "../../../../apps/web/src/server/api/code/code.hub";
 import {
   armReconcile,
   RECONCILE_JOB,
-} from "../../../apps/web/src/server/api/code/code.pulls.reconcile";
+} from "../../../../apps/web/src/server/api/pulls/pulls.reconcile";
 import {
   cacheSnapshot,
   insertPull,
   openPullOf,
   type LinkInput,
-} from "../../../apps/web/src/server/api/code/code.pulls.store";
-import { fakeHarness } from "./fake-harness";
+} from "../../../../apps/web/src/server/api/pulls/pulls.store";
+import { fakeHarness } from "../../code/fake-harness";
 import type { PullSnapshot } from "@tiny-agents/github";
 
 let project: { id: string };

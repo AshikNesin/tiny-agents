@@ -30,7 +30,7 @@ export function useMemoryEnabled(bots: BotListEntry[]): Record<string, boolean |
   return useQueries({
     queries: bots.map((bot) => ({
       queryKey: memoryEnabledKey(bot.id),
-      queryFn: () => botsApi.get(bot.id).then((full) => full.memoryEnabled),
+      queryFn: () => botsApi.get({ params: { id: bot.id } }).then((full) => full.memoryEnabled),
       ...RESOURCE_QUERY,
       staleTime: Infinity,
     })),
@@ -64,7 +64,7 @@ export function useMemoryMutations() {
   });
   const setEnabled = useMutation({
     mutationFn: ({ botId, on }: { botId: string; on: boolean }) =>
-      botsApi.update(botId, { memoryEnabled: on }),
+      botsApi.update({ params: { id: botId }, body: { memoryEnabled: on } }),
     ...RESOURCE_MUTATION,
   });
   return { create, update, remove, setEnabled };

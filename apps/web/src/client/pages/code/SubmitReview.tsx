@@ -15,9 +15,10 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { threadPath } from "../../lib/code/api";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { githubCommentsKey, useCommentStore, type ThreadCommenting } from "../../lib/code/comments";
-import type { PullReviewView, ReviewDraft, ReviewVerdict } from "../../../shared/api/code";
+import type { ReviewDraft } from "../../../shared/api/code";
+import type { PullReviewView, ReviewVerdict } from "../../../shared/api/reviews";
 
 const VERDICTS: Array<{ value: ReviewVerdict; label: string }> = [
   { value: "COMMENT", label: "Comment" },
@@ -60,7 +61,10 @@ function SubmitReview({
   const submit = async () => {
     setBusy("submit");
     try {
-      const { url } = await reviewsApi.submit(review.id, { event: verdict, body: body.trim() });
+      const { url } = await reviewsApi.submit({
+        params: { review: review.id },
+        body: { event: verdict, body: body.trim() },
+      });
       done();
       toast.success("Review submitted on GitHub.", {
         action: { label: "View", onClick: () => window.open(url, "_blank", "noreferrer") },
@@ -76,7 +80,9 @@ function SubmitReview({
     if (!review.codingThreadId) return;
     setBusy("thread");
     try {
-      const { threadId, sent: count } = await reviewsApi.toThread(review.id);
+      const { threadId, sent: count } = await reviewsApi.toThread({
+        params: { review: review.id },
+      });
       done();
       toast.success(
         `Sent ${count === 1 ? "1 comment" : `${count} comments`} to the coding thread.`,

@@ -27,7 +27,7 @@ const NO_MODELS: ModelOption[] = [];
 export function useHarnessModels(instanceId: string | undefined): ModelOption[] {
   const models = useResource(
     ["code", "models", instanceId],
-    () => codeApi.models(instanceId!),
+    () => codeApi.models({ params: { instance: instanceId! } }),
     "Could not load the models.",
     { enabled: Boolean(instanceId) },
   );
@@ -277,7 +277,7 @@ export function useArchive() {
     ) => {
       const { id, title } = row;
       try {
-        const result = await codeApi.archive(id, archive);
+        const result = await codeApi.archive({ params: { id }, body: { archived: archive } });
         const moved = result?.moved?.length ?? 0;
         const what = `“${title}”${moved ? ` and ${moved} ${moved === 1 ? "subagent" : "subagents"}` : ""}`;
         if (archive && options.leave) navigate("/code");
@@ -286,7 +286,7 @@ export function useArchive() {
             label: "Undo",
             onClick: () =>
               void codeApi
-                .archive(id, !archive)
+                .archive({ params: { id }, body: { archived: !archive } })
                 .catch((error: unknown) => toast.error(errorMessage(error, "Could not undo.")))
                 .then(() => {
                   if (archive && options.leave) navigate(threadPath(id));

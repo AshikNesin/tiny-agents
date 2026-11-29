@@ -1,4 +1,4 @@
-import type { PullView } from "../../../shared/api/code";
+import type { PullView } from "../../../shared/api/pulls";
 
 type Snapshot = NonNullable<PullView["snapshot"]>;
 type Author = Snapshot["comments"][number]["author"];

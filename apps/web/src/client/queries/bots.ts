@@ -5,7 +5,7 @@ import { useResource } from "./resource";
 export const usePastChatList = (botId: string) =>
   useResource(
     ["bots", "past-chats", botId],
-    () => botsApi.pastChats(botId),
+    async () => (await botsApi.pastChats({ params: { id: botId } })).chats,
     "Failed to load chats",
   );
 

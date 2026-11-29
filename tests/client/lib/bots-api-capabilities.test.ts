@@ -1,7 +1,12 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { botsApi } from "@/lib/bots-api";
+import { useCapabilities } from "@/queries/capabilities";
 import type { CapabilityInfo, CapabilityList } from "../../../apps/web/src/shared/api/bots";
 import { fakeApi } from "../fakes/api";
+import { AppQueryProvider } from "../query-provider";
 
 const capability: CapabilityInfo = {
   id: "tasks",
@@ -17,14 +22,18 @@ beforeEach(() => {
   api = fakeApi();
 });
 
-describe("botsApi.capabilities", () => {
+describe("useCapabilities", () => {
   it("returns the array, not the { capabilities } wrapper", async () => {
     api.get("/capabilities", (): CapabilityList => ({ capabilities: [capability] }));
-    await expect(botsApi.capabilities()).resolves.toEqual([capability]);
+    const { result } = renderHook(() => useCapabilities("failed"), { wrapper: AppQueryProvider });
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ status: "ready", data: [capability] }),
+    );
   });
 
   it("survives an empty response", async () => {
     api.get("/capabilities", () => ({}));
-    await expect(botsApi.capabilities()).resolves.toEqual([]);
+    const { result } = renderHook(() => useCapabilities("failed"), { wrapper: AppQueryProvider });
+    await waitFor(() => expect(result.current).toMatchObject({ status: "ready", data: [] }));
   });
 });

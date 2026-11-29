@@ -11,7 +11,7 @@ import {
   type Audience,
   type PrComment,
 } from "../../lib/code/pr-comments";
-import type { PullView } from "../../../shared/api/code";
+import type { PullView } from "../../../shared/api/pulls";
 
 const TABS: Array<{ id: Audience; label: string }> = [
   { id: "all", label: "All" },

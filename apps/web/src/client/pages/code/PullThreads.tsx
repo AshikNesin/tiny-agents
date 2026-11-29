@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import { Badge, Button, Textarea } from "@groot/ui";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/code/projects";
+import { reviewsApi } from "../../lib/reviews-api";
 import { useRefreshOn, useResource } from "../../queries/resource";
-import type { PullReviewView, PullThreadView } from "../../../shared/api/code";
+import type { PullReviewView, PullThreadView } from "../../../shared/api/reviews";
 import { CommentBody, CommentByline } from "./PullComments";
 import type { LineNote } from "./UnifiedDiff";
 
@@ -188,7 +188,7 @@ export function usePullConversations(
   const id = review?.id;
   const threads = useResource(
     ["code", "reviews", "threads", id],
-    () => reviewsApi.threads(id!),
+    () => reviewsApi.threads({ params: { review: id! } }),
     "",
     { enabled: Boolean(id) },
   );
@@ -209,11 +209,14 @@ export function usePullConversations(
         key={thread.id}
         thread={thread}
         onReply={async (body) => {
-          await reviewsApi.reply(review.id, thread.id, body);
+          await reviewsApi.reply({
+            params: { review: review.id, thread: thread.id },
+            body: { body },
+          });
           await read();
         }}
         onResolve={async () => {
-          await reviewsApi.resolve(review.id, thread.id);
+          await reviewsApi.resolve({ params: { review: review.id, thread: thread.id } });
           await read();
         }}
       />

@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RESOURCE_QUERY } from "../../queries/resource";
 import { errorMessage } from "../errors";
-import { projectsApi } from "./projects";
-import type { ThreadPullsView } from "../../../shared/api/code";
+import { pullsApi } from "../pulls-api";
+import type { ThreadPullsView } from "../../../shared/api/pulls";
 
 const LIVE_MS = 15_000;
 
@@ -33,7 +33,10 @@ export function useThreadPulls(
   const query = useQuery({
     queryKey: [...pullsKey(threadId), { fresh, refreshKey, reloads }],
     queryFn: async ({ signal }) => {
-      const next = await projectsApi.pulls(threadId, fresh);
+      const next = await pullsApi.pulls({
+        params: { id: threadId },
+        query: fresh ? {} : { fresh: "false" },
+      });
       if (!signal.aborted) setView(next);
       return next;
     },

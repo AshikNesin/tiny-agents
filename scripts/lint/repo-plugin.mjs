@@ -647,12 +647,14 @@ export default {
       },
     },
     "no-hand-written-endpoint": {
+      meta: { schema: [{ type: "object" }] },
       create(context) {
+        const allow = new Set(context.options[0]?.allow ?? []);
         const text = (node) => context.sourceCode.getText(node);
         return {
           CallExpression(node) {
             const site = endpointSite(node, text);
-            if (site) {
+            if (site && !allow.has(site)) {
               context.report({
                 node,
                 message: `${HAND_WRITTEN_ENDPOINT_MESSAGE} Site: \`${site}\``,

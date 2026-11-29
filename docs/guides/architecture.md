@@ -93,11 +93,13 @@ A write method takes its access tier before the handler; middleware goes in
 an array between them (`on(endpoint, "public", [bodyLimit], handler)`). The
 handler answers with `reply(c, data, status?)`, and a reply that is not the
 declared response fails the typecheck with both types named. A route that
-serves a page rather than JSON is declared with `page(path)`. The features not
-converted yet still register `router.get(path, …)` and call
-`apiClient.<verb><T>(url)`; `scripts/lint/endpoints.json` lists each of those
-sites, lint R26 refuses one in a converted feature, and `pnpm check:endpoints`
-refuses a new one anywhere.
+serves a page rather than JSON is declared with `page(path)`. Every feature is
+converted. The SSE streams still register `router.get(path, …)`, since they
+answer with an event stream through `openSse`; `exceptions` in
+`scripts/lint/endpoints.json` names each one with its reason. Lint R26 refuses
+any other hand-written route or `apiClient.<verb><T>(url)` call in a converted
+feature, and `pnpm check:endpoints` refuses a new one anywhere, an exception
+the code no longer has and one with no reason.
 
 Handlers use these helpers:
 

@@ -39,7 +39,7 @@ export function ReviewPanel({
   const { settledKey, reload, refresh, workspace } = useReviewFiles(threadId, scope, refreshKey);
   const checkpointList = useResource(
     ["code", "checkpoints", threadId],
-    () => projectsApi.checkpoints(threadId),
+    () => projectsApi.checkpoints({ params: { id: threadId } }),
     "",
   );
   useRefreshOn(`${String(settledKey)}\u0000${reload}`, checkpointList.refresh);
@@ -68,7 +68,7 @@ export function ReviewPanel({
     });
     if (!ok) return;
     try {
-      await projectsApi.revert(threadId, checkpoint.id);
+      await projectsApi.revert({ params: { id: threadId, cp: checkpoint.id } });
       toast.success(`Files are back to turn ${checkpoint.seq}.`);
       setScope("base");
       refresh();

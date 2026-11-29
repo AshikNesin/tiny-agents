@@ -8,15 +8,15 @@ import { logger } from "@groot/core/logger";
 import type { MergeMethod } from "@tiny-agents/github";
 import type { TurnOutcome } from "@tiny-agents/code/server";
 import type { CodePullRow, CodeProjectRow, CodeThreadRow } from "../../db";
-import type { ThreadPullsView } from "../../../shared/api/code";
-import { actionableItems, stateHash } from "./code.autofix";
+import type { ThreadPullsView } from "../../../shared/api/pulls";
+import { actionableItems, stateHash } from "../code/code.autofix";
 import { cancelPendingJob } from "../pending-jobs";
-import { checkpointTurn } from "./code.checkpoints";
-import { codeGitHub } from "./code.github";
-import { codeHub } from "./code.hub";
-import { pullTitle } from "./code.naming";
-import { finishPass, startPass } from "./code.passes";
-import { projectSettings, projectThread, projectView, repoOf } from "./code.projects";
+import { checkpointTurn } from "../code/code.checkpoints";
+import { codeGitHub } from "../code/code.github";
+import { codeHub } from "../code/code.hub";
+import { pullTitle } from "../code/code.naming";
+import { finishPass, startPass } from "../code/code.passes";
+import { projectSettings, projectThread, projectView, repoOf } from "../code/code.projects";
 import {
   appCommentIds,
   cacheSnapshot,
@@ -29,7 +29,7 @@ import {
   pullsOf,
   runningPass,
   updatePull,
-} from "./code.pulls.store";
+} from "./pulls.store";
 import {
   armReconcile,
   autofixSettings,
@@ -38,8 +38,8 @@ import {
   reconcileNow,
   tellProjectChat,
   YOLO_LOOK_MS,
-} from "./code.pulls.reconcile";
-import { pullView } from "./code.pulls.view";
+} from "./pulls.reconcile";
+import { pullView } from "./pulls.view";
 
 async function requireProjectThread(threadId: string) {
   const found = await projectThread(threadId);

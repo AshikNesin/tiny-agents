@@ -9,7 +9,7 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from "../../components/ui/code-block";
-import { codeApi, type AssetRef } from "../../lib/code/api";
+import { assetUrl, type AssetRef } from "../../lib/code/api";
 
 function sayCopyRefused(error: unknown): void {
   ignoreClipboardRefusal(error);
@@ -61,7 +61,7 @@ export function Images({ assets, instanceId }: { assets: AssetRef[]; instanceId:
   return (
     <div className="flex flex-wrap gap-2">
       {assets.map((asset) => {
-        const src = codeApi.assetUrl(instanceId, asset.ref);
+        const src = assetUrl(instanceId, asset.ref);
         return (
           <a key={asset.ref} href={src} target="_blank" rel="noreferrer" className="block">
             <img

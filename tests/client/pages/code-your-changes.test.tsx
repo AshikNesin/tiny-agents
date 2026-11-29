@@ -15,7 +15,7 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { PullDiffs } from "@/pages/code/PullDiffs";
 import { ReviewPanel } from "@/pages/code/ReviewPanel";
 import { OpenInTerminal, YourChangesActions } from "@/pages/code/YourChanges";
-import type { PullReviewView } from "../../../apps/web/src/shared/api/code";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type { DiffView } from "@/pages/code/use-diff-view";
 import { AppQueryProvider } from "../query-provider";
 

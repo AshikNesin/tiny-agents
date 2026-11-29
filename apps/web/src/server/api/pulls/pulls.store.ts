@@ -14,8 +14,8 @@ import {
 } from "../../db";
 import { autofixMachine, type AutofixStatus } from "../../../shared/machines/autofix";
 import { autofixPassMachine, type AutofixPassStatus } from "../../../shared/machines/autofix-pass";
-import type { PassRecord } from "./code.autofix";
-import { codeHub } from "./code.hub";
+import type { PassRecord } from "../code/code.autofix";
+import { codeHub } from "../code/code.hub";
 
 const listChanged = () => codeHub()?.listChanged();
 
