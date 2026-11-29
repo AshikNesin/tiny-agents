@@ -4,6 +4,7 @@ import groot.mobile.data.api.CodeContext
 import groot.mobile.data.api.CodeQueuedMessage
 import groot.mobile.data.api.CodeThreadEvent
 import groot.mobile.data.api.CodeThreadSnapshot
+import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.CodeThreadSummary
 import groot.mobile.data.api.PullView
 import groot.mobile.data.api.ThreadSettings
@@ -207,13 +208,30 @@ fun codeStatusSections(rows: List<CodeThreadSummary>): List<CodeStatusSection> {
         .filter { it.rows.isNotEmpty() }
 }
 
-data class ActiveThreads(val shown: List<CodeThreadSummary>, val more: Int)
+sealed interface ActiveRow {
+    val at: Long
 
-fun activeThreads(rows: List<CodeThreadSummary>, limit: Int): ActiveThreads {
-    val active = codeStatusSections(rows.filter { it.parentId == null })
-        .filter { it.group == "needs-you" || it.group == "working" }
-        .flatMap { it.rows }
-    return ActiveThreads(active.take(limit), (active.size - limit).coerceAtLeast(0))
+    data class OfBot(val bot: BotListEntry) : ActiveRow {
+        override val at: Long get() = bot.lastActivityAt
+    }
+
+    data class OfThread(val thread: CodeThreadSummary) : ActiveRow {
+        override val at: Long get() = thread.updatedAt
+    }
+}
+
+data class ActiveList(val needsYou: List<ActiveRow>, val working: List<ActiveRow>, val idleBots: List<BotListEntry>)
+
+fun activeList(bots: List<BotListEntry>, threads: List<CodeThreadSummary>): ActiveList {
+    val sections = codeStatusSections(threads.filter { it.parentId == null })
+    fun threadsIn(group: String) = sections.firstOrNull { it.group == group }?.rows.orEmpty().map { ActiveRow.OfThread(it) }
+    val waiting = bots.filter { it.needsYou }
+    val replying = bots.filter { it.replying && !it.needsYou }
+    return ActiveList(
+        needsYou = (waiting.map { ActiveRow.OfBot(it) } + threadsIn("needs-you")).sortedByDescending { it.at },
+        working = (replying.map { ActiveRow.OfBot(it) } + threadsIn("working")).sortedByDescending { it.at },
+        idleBots = bots.filter { !it.needsYou && !it.replying },
+    )
 }
 
 fun starterOf(row: CodeThreadSummary): String? =

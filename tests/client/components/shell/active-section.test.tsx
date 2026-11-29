@@ -49,6 +49,24 @@ const thread = (nativeId: string, extra: Partial<ThreadSummary> = {}): ThreadSum
   ...extra,
 });
 
+const bot = (id: string, name: string, extra: Partial<BotListEntry> = {}): BotListEntry => ({
+  id,
+  conversationId: `c-${id}`,
+  name,
+  description: "",
+  modelId: "m",
+  lastMessagePreview: null,
+  lastActivityAt: "2026-11-05T00:00:00.000Z",
+  lastReadAt: null,
+  unread: false,
+  replying: false,
+  approvals: 0,
+  questions: 0,
+  pinnedAt: null,
+  projectId: null,
+  ...extra,
+});
+
 function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>;
 }
@@ -95,39 +113,44 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("threads in the chat sidebar", () => {
-  it("lists the threads that need you or still work, and who started each", async () => {
+describe("the sidebar's Active section", () => {
+  it("lists bots and threads together: what needs you first, then what is working", async () => {
+    useBotsStore.setState({
+      bots: [
+        bot("b1", "Ada", { approvals: 2, lastActivityAt: "2026-11-06T00:00:00.000Z" }),
+        bot("b3", "Bob", { replying: true, lastActivityAt: "2026-11-04T00:00:00.000Z" }),
+        bot("b4", "Cy"),
+      ],
+    });
     await renderSidebar();
-    const section = within(screen.getByRole("region", { name: "Threads" }));
-    expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "All threads",
-      "Thread asksasks you",
+    const section = within(screen.getByRole("region", { name: "Active" }));
+    expect(
+      within(section.getByRole("list", { name: "Needs you" }))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Ada2", "Thread asksasks you"]);
+    expect(
+      within(section.getByRole("list", { name: "Working" }))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual([
       "Thread fix, started by AdaYesterday",
       "Thread lead, started by web chatYesterday",
+      "Bob",
     ]);
+    expect(section.getByLabelText("2 awaiting approval")).toBeInTheDocument();
+    expect(section.getByRole("status", { name: "Replying" })).toBeInTheDocument();
+    const bots = within(screen.getByRole("region", { name: "Bots" }));
+    expect(bots.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cy"]);
   });
 
-  it("lists project chats in their own Projects section, then Bots, then Threads", async () => {
-    const bot = (id: string, name: string, projectId: string | null): BotListEntry => ({
-      id,
-      conversationId: `c-${id}`,
-      name,
-      description: "",
-      modelId: "m",
-      lastMessagePreview: null,
-      lastActivityAt: "2026-11-05T00:00:00.000Z",
-      lastReadAt: null,
-      unread: false,
-      replying: false,
-      approvals: 0,
-      questions: 0,
-      pinnedAt: null,
-      projectId,
+  it("comes first, then idle project chats in Projects, then Bots, and there is no Threads section", async () => {
+    useBotsStore.setState({
+      bots: [bot("b1", "Ada"), bot("b2", "web", { projectId: "p1" })],
     });
-    useBotsStore.setState({ bots: [bot("b1", "Ada", null), bot("b2", "web", "p1")] });
     await renderSidebar();
     const regions = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
-    expect(regions).toEqual(["Projects", "Bots", "Threads"]);
+    expect(regions).toEqual(["Active", "Projects", "Bots"]);
     const projects = within(screen.getByRole("region", { name: "Projects" }));
     const avatar = projects.getByRole("link", { name: "web" }).querySelector("img");
     expect(avatar?.getAttribute("src")).toBe("https://api.dicebear.com/10.x/gaze/svg?seed=web");
@@ -138,44 +161,45 @@ describe("threads in the chat sidebar", () => {
     expect(bots.getByText("Ada")).toBeVisible();
   });
 
-  it("shows three projects and five threads, and More shows the rest", async () => {
-    const projectBot = (i: number): BotListEntry => ({
-      id: `pb${i}`,
-      conversationId: `c-pb${i}`,
-      name: `Project ${i}`,
-      description: "",
-      modelId: "m",
-      lastMessagePreview: null,
-      lastActivityAt: `2026-11-0${9 - i}T00:00:00.000Z`,
-      lastReadAt: null,
-      unread: false,
-      replying: false,
-      approvals: 0,
-      questions: 0,
-      pinnedAt: null,
-      projectId: `p${i}`,
+  it("moves a project chat that needs you from Projects into Active", async () => {
+    useCodeStore.setState({ threads: [] });
+    useBotsStore.setState({
+      bots: [
+        bot("b2", "web", { projectId: "p1", questions: 1 }),
+        bot("b5", "api", { projectId: "p2" }),
+      ],
     });
-    useBotsStore.setState({ bots: [1, 2, 3, 4, 5].map(projectBot) });
+    await renderSidebar();
+    const active = within(screen.getByRole("region", { name: "Active" }));
+    expect(active.getByRole("link", { name: "web, 1 question for you" })).toHaveAttribute(
+      "href",
+      "/chats/b2",
+    );
+    const projects = within(screen.getByRole("region", { name: "Projects" }));
+    expect(projects.getAllByRole("link").map((link) => link.textContent)).toEqual(["api"]);
+  });
+
+  it("shows eight rows across bots and threads, and More shows the rest", async () => {
+    useBotsStore.setState({
+      bots: [1, 2, 3].map((i) => bot(`w${i}`, `Busy ${i}`, { replying: true })),
+    });
     useCodeStore.setState({
       threads: Array.from({ length: 7 }, (_, i) =>
         thread(`t${i}`, { working: true, status: { group: "working", reason: null } }),
       ),
     });
     await renderSidebar();
-    const projects = within(screen.getByRole("region", { name: "Projects" }));
-    expect(projects.getAllByRole("link")).toHaveLength(3);
-    fireEvent.click(projects.getByRole("button", { name: "More (2)" }));
-    expect(projects.getAllByRole("link")).toHaveLength(5);
-    const threads = within(screen.getByRole("region", { name: "Threads" }));
-    expect(threads.getAllByRole("link", { name: /Thread t/ })).toHaveLength(5);
-    fireEvent.click(threads.getByRole("button", { name: "More (2)" }));
-    expect(threads.getAllByRole("link", { name: /Thread t/ })).toHaveLength(7);
+    const section = within(screen.getByRole("region", { name: "Active" }));
+    const rows = () => section.getAllByRole("link", { name: /Thread t|Busy/ });
+    expect(rows()).toHaveLength(8);
+    fireEvent.click(section.getByRole("button", { name: "More (2)" }));
+    expect(rows()).toHaveLength(10);
   });
 
   it("folds and unfolds from its heading", async () => {
     await renderSidebar();
-    const section = within(screen.getByRole("region", { name: "Threads" }));
-    const heading = section.getByRole("button", { name: "Threads" });
+    const section = within(screen.getByRole("region", { name: "Active" }));
+    const heading = section.getByRole("button", { name: "Active" });
     fireEvent.click(heading);
     expect(heading).toHaveAttribute("aria-expanded", "false");
     expect(section.queryByRole("link", { name: /Thread fix/ })).toBeNull();
@@ -183,23 +207,33 @@ describe("threads in the chat sidebar", () => {
     expect(section.getByRole("link", { name: /Thread fix/ })).toBeVisible();
   });
 
-  it("opens a thread in Code, and All threads opens the Code list", async () => {
+  it("opens a thread in Code, and has no second link to Code beside the sidebar's Code row", async () => {
     await renderSidebar();
-    const section = within(screen.getByRole("region", { name: "Threads" }));
+    const section = within(screen.getByRole("region", { name: "Active" }));
+    expect(section.queryByRole("link", { name: "All threads" })).toBeNull();
     fireEvent.click(section.getByRole("link", { name: /Thread fix/ }));
     expect(screen.getByTestId("where")).toHaveTextContent("/code/t/fix");
-    fireEvent.click(section.getByRole("link", { name: "All threads" }));
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/code$/);
   });
 
-  it("is not shown to a guest", async () => {
-    await renderSidebar("guest");
-    expect(screen.queryByRole("region", { name: "Threads" })).toBeNull();
-  });
-
-  it("is not there when no coding agent is connected", async () => {
-    useCodeStore.setState({ harnesses: [] });
+  it("is gone when nothing needs you or works", async () => {
+    useCodeStore.setState({ threads: [thread("merged")] });
+    useBotsStore.setState({ bots: [bot("b1", "Ada")] });
     await renderSidebar();
-    expect(screen.queryByRole("region", { name: "Threads" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Active" })).toBeNull();
+  });
+
+  it("shows a guest their bots only, with no threads or link to Code", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Ada", { questions: 1 })] });
+    await renderSidebar("guest");
+    const section = within(screen.getByRole("region", { name: "Active" }));
+    expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual(["Ada1"]);
+  });
+
+  it("lists bots only when no coding agent is connected", async () => {
+    useCodeStore.setState({ harnesses: [] });
+    useBotsStore.setState({ bots: [bot("b1", "Ada", { replying: true })] });
+    await renderSidebar();
+    const section = within(screen.getByRole("region", { name: "Active" }));
+    expect(section.getAllByRole("link").map((link) => link.textContent)).toEqual(["Ada"]);
   });
 });

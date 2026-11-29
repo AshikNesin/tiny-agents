@@ -11,6 +11,7 @@ import { landingBotId, rememberLastBot } from "../../lib/last-bot";
 import { useFocusParam } from "../../lib/focus-param";
 import { ChatPane } from "../../components/ChatPane";
 import { PastChatPane } from "../../components/PastChatPane";
+import { ActiveSection } from "../../components/shell/ActiveSection";
 import { BotsSection } from "../../components/shell/BotsSection";
 import { ProjectChat } from "../code/ProjectChat";
 
@@ -118,6 +119,7 @@ export function ChatWorkspace() {
           </div>
           {!noBots && (
             <div className="min-h-0 flex-1 overflow-y-auto pb-4 md:hidden">
+              <ActiveSection bots={allBots} activeId={null} />
               <BotsSection bots={bots} activeId={null} />
             </div>
           )}

@@ -5,22 +5,34 @@ and a header with the bot menu, live view, **Past chats** and **New chat**.
 
 ## Sidebar
 
-The bots list groups bots by what they need (`groupBots` in
-`apps/web/src/client/lib/bot-groups.ts`):
+**Active** comes first and is one list of everything in motion: bots,
+project chats and Code threads together (`activeGroups` in
+`apps/web/src/client/lib/active-list.ts`, drawn by `ActiveSection.tsx`):
 
-- **Needs you**: a bot waiting on your approval or your answer to its
-  questions.
-- **Working**: a bot replying now.
-- **Pinned**, then **Recent**, newest first; Recent folds after a few rows.
+- **Needs you**: a bot or project chat waiting on your approval or your
+  answer to its questions, or a thread that needs you.
+- **Working**: a bot or project chat replying now, or a thread with a turn
+  running.
 
-Tasks, Terminal, Computer and Browser sit in one row of icons above the bots.
+Each group is newest first. A thread row says who started it, a bot or a
+project chat (`startedBy` on the thread list, from the thread's first
+hand-off). The section folds after a few rows and is gone when nothing is in
+motion. Threads show only to the owner with a coding agent connected. A guest
+sees their bots in it.
 
-With a coding agent connected, the owner sees **Threads** above the bots
-(`ThreadsSection.tsx`): the Code threads that need you or are still working,
-needing-you first (`activeThreads` in `apps/web/src/client/lib/code/list.ts`),
-each with who started it, a bot or a project chat (`startedBy` on the thread
-list, from the thread's first hand-off). **All threads** opens Code. The
-Android drawer shows the same section above its bots.
+Whatever is in Active is listed there only. **Projects** lists the idle
+project chats, and **Bots** the idle bots (`groupBots` in
+`apps/web/src/client/lib/bot-groups.ts`): **Pinned**, then **Recent**, newest
+first; Recent folds after a few rows.
+
+Above them, **Search**, **Tasks** and, with a coding agent connected,
+**Code**. There is no Chat / Code switch: Code is a page like Tasks, and its
+thread list starts with **Chats**, the way back, which counts what waits on
+you in chats. Both return to where you last were. Terminal, Computer and
+Browser sit in one row of icons at the foot of the sidebar.
+
+The Android drawer groups the same way (`activeList` in
+`mobile/android/app/src/main/kotlin/groot/mobile/data/code/CodeThreadState.kt`).
 
 ## Keys
 

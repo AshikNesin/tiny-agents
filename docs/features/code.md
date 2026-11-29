@@ -45,7 +45,7 @@ approvals, so its threads show no permission chip.
 - **A project.** Every thread belongs to a project, so add one repository
   before the first thread (Projects, below).
 
-With no harness configured, the sidebar has no **Chat / Code** switch and
+With no harness configured, the sidebar has no **Code** row and
 bots have no `code_*` tools.
 
 ## The workspace

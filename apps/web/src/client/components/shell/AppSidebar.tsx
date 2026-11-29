@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import {
+  Code2,
   LogOut,
   MessageSquareHeart,
   Search,
@@ -20,14 +21,17 @@ import { toast } from "sonner";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
+import { useCodeAvailable } from "../../store/code";
 import { PRIMARY_NAV, SECONDARY_NAV, guestNav } from "./nav";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotRail, BotsSection } from "./BotsSection";
 import { BrandMark } from "./BrandMark";
 import { ProjectsSection } from "./ProjectsSection";
-import { ThreadsSection } from "./ThreadsSection";
-import { ModeSwitch, SIDEBAR_ROW, useCodeAvailable } from "./ModeSwitch";
+import { ActiveSection } from "./ActiveSection";
 import { openFeedback } from "../../lib/feedback";
+
+const SIDEBAR_ROW =
+  "flex h-9 w-full items-center gap-2 rounded-xl px-1.5 text-left text-sm outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring [&>svg]:text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0";
 
 function NavRow({
   icon: Icon,
@@ -110,6 +114,7 @@ export function AppSidebar() {
   }, []);
   const isActive = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
   const codeAvailable = useCodeAvailable();
+  const codePath = useUiStore((s) => s.lastPath.code);
   const inMenuPage = [...SECONDARY_NAV.map((item) => item.to), "/settings"].some(isActive);
   const activeBotId = matchPath("/chats/:botId", pathname)?.params.botId ?? null;
   const rail = collapsed;
@@ -152,7 +157,6 @@ export function AppSidebar() {
           >
             <BrandMark className="size-5" />
           </Link>
-          {codeAvailable && <ModeSwitch vertical={rail} onNavigate={closeDrawer} />}
         </div>
 
         <nav
@@ -179,14 +183,17 @@ export function AppSidebar() {
               onClick={closeDrawer}
             />
           ))}
+          {codeAvailable && !restricted && (
+            <NavRow icon={Code2} label="Code" rail={rail} to={codePath} onClick={closeDrawer} />
+          )}
         </nav>
 
         <div className={cn("min-h-0 flex-1 overflow-y-auto pt-3", rail && "md:hidden")}>
+          <ActiveSection bots={allBots} activeId={activeBotId} onNavigate={closeDrawer} />
           {!restricted && codeAvailable && (
             <ProjectsSection bots={allBots} onNavigate={closeDrawer} />
           )}
           <BotsSection bots={bots} activeId={activeBotId} onNavigate={closeDrawer} />
-          {!restricted && codeAvailable && <ThreadsSection onNavigate={closeDrawer} />}
         </div>
         {rail && (
           <div className="hidden min-h-0 flex-1 overflow-y-auto md:block">

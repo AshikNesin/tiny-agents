@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   Archive,
   ArchiveRestore,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   GitPullRequest,
@@ -23,7 +24,9 @@ import {
 import { useConfirm } from "@groot/ui/primitives";
 import { errorMessage } from "../../lib/errors";
 import { Spinner } from "../../components/ui/spinner";
-import { SidebarTop } from "../../components/shell/ModeSwitch";
+import { waitingCount } from "../../lib/attention";
+import { useBotsStore } from "../../store/bots";
+import { useUiStore } from "../../store/ui";
 import {
   codeApi,
   projectChatPath,
@@ -238,6 +241,29 @@ function ProjectChats({ projects }: { projects: ProjectView[] }) {
   );
 }
 
+function BackToChats() {
+  const to = useUiStore((s) => s.lastPath.chat);
+  const waiting = useBotsStore((s) => waitingCount(s.bots));
+  return (
+    <div className="flex h-14 shrink-0 items-center px-2">
+      <Link
+        to={to}
+        aria-label={waiting > 0 ? `Back to chats, ${waiting} waiting on you` : "Back to chats"}
+        data-testid="code-back"
+        className="text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground flex h-8 items-center gap-1.5 rounded-lg pr-2.5 pl-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <ChevronLeft className="size-4" />
+        Chats
+        {waiting > 0 && (
+          <span className="bg-primary text-primary-foreground ml-1 flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs">
+            {waiting}
+          </span>
+        )}
+      </Link>
+    </div>
+  );
+}
+
 export function ThreadList({
   threads,
   harnesses,
@@ -261,7 +287,7 @@ export function ThreadList({
   const offline = harnesses.filter((h) => h.status.state !== "connected");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SidebarTop />
+      <BackToChats />
       <div className="px-2 pb-1">
         <button
           type="button"

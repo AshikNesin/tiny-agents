@@ -21,6 +21,7 @@ import type {
 } from "../../../../apps/web/src/shared/api/code";
 import { fakeApi } from "../../fakes/api";
 import { AppQueryProvider } from "../../query-provider";
+import { signedInAs } from "../../fakes/viewer";
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
@@ -53,10 +54,11 @@ function renderAt(path: string) {
   );
 }
 
-const modes = () => within(screen.getByRole("navigation", { name: "Mode" }));
+const primary = () => within(screen.getByRole("navigation", { name: "Primary" }));
 
 beforeEach(() => {
   const api = fakeApi();
+  signedInAs(api, "owner");
   api.get("/code/projects", (): ProjectView[] => []);
   api.get("/code/reviews", (): PullReviewView[] => []);
   api.get("/code/reviews/inbox", (): InboxPullView[] => []);
@@ -74,41 +76,60 @@ beforeEach(() => {
 });
 afterEach(() => window.localStorage.clear());
 
-describe("the Chat/Code mode switch", () => {
-  it("sits at the top of the chat sidebar with Chat current and Code one click away", () => {
+describe("moving between chats and Code", () => {
+  it("lists Code as a row of the chat sidebar, with no mode switch", async () => {
     renderAt("/chats");
-    expect(modes().getByRole("link", { name: "Chat" })).toHaveAttribute("aria-current", "page");
-    expect(modes().getByRole("link", { name: "Code" })).toHaveAttribute("href", "/code");
-    expect(
-      within(screen.getByRole("navigation", { name: "Primary" })).queryByRole("link", {
-        name: "Code",
-      }),
-    ).toBeNull();
+    expect(await primary().findByRole("link", { name: "Code" })).toHaveAttribute("href", "/code");
+    expect(screen.queryByRole("navigation", { name: "Mode" })).toBeNull();
   });
 
-  it("sits at the top of the Code sidebar with Code current", () => {
+  it("leads back from Code with one link that counts what waits on you in chats", () => {
+    useBotsStore.setState({
+      bots: [
+        {
+          id: "b1",
+          conversationId: "c1",
+          name: "Ada",
+          description: "",
+          modelId: "m",
+          lastMessagePreview: null,
+          lastActivityAt: "2026-11-05T00:00:00.000Z",
+          lastReadAt: null,
+          unread: false,
+          replying: false,
+          approvals: 2,
+          questions: 0,
+          pinnedAt: null,
+          projectId: null,
+        },
+      ],
+    });
     renderAt("/code");
-    expect(modes().getByRole("link", { name: "Code" })).toHaveAttribute("aria-current", "page");
-    expect(modes().getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/chats");
-    expect(screen.queryByRole("link", { name: /Back to/ })).toBeNull();
+    const back = screen.getByRole("link", { name: "Back to chats, 2 waiting on you" });
+    expect(back).toHaveAttribute("href", "/chats");
+    expect(back).toHaveTextContent("Chats2");
+    expect(screen.queryByRole("navigation", { name: "Mode" })).toBeNull();
   });
 
-  it("returns to the page each mode was last on", () => {
+  it("returns to the page each side was last on", async () => {
     useUiStore.setState({ lastPath: { chat: "/chats/b1", code: "/code/shelley%3Aabc" } });
     const { unmount } = renderAt("/code");
-    expect(modes().getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/chats/b1");
+    expect(screen.getByRole("link", { name: "Back to chats" })).toHaveAttribute(
+      "href",
+      "/chats/b1",
+    );
     unmount();
     renderAt("/tasks");
-    expect(modes().getByRole("link", { name: "Code" })).toHaveAttribute(
+    expect(await primary().findByRole("link", { name: "Code" })).toHaveAttribute(
       "href",
       "/code/shelley%3Aabc",
     );
   });
 
-  it("hides the switch when no coding agent is connected", () => {
+  it("has no Code row when no coding agent is connected", () => {
     useCodeStore.setState({ harnesses: [], statuses: {}, threads: null });
     renderAt("/chats");
-    expect(screen.queryByRole("navigation", { name: "Mode" })).toBeNull();
+    expect(primary().queryByRole("link", { name: "Code" })).toBeNull();
   });
 
   it("lists Search as a chat nav row that opens the command palette", async () => {

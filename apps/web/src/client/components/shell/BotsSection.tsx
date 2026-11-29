@@ -54,7 +54,7 @@ function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
   return null;
 }
 
-function BotRow({
+export function BotRow({
   bot,
   active,
   onNavigate,
@@ -138,7 +138,7 @@ function BotRow({
   );
 }
 
-function GroupLabel({ children }: { children: string }) {
+export function GroupLabel({ children }: { children: string }) {
   return <p className="text-fg-tertiary px-1.5 pt-1.5 pb-1 text-[11px] select-none">{children}</p>;
 }
 
@@ -152,8 +152,8 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
   const openCreateBot = useUiStore((s) => s.openCreateBot);
   const role = viewerRole(useViewer());
   const [expanded, setExpanded] = useState(false);
-  const { needsYou, working, pinned, recent } = useMemo(() => groupBots(bots), [bots]);
-  const above = needsYou.length + working.length + pinned.length;
+  const { pinned, recent } = useMemo(() => groupBots(bots), [bots]);
+  const above = pinned.length;
   const shown = visibleRecent(recent, expanded, activeId);
   const hidden = recent.length - shown.length;
   const foldable = recent.length > shown.length || (expanded && recent.length > RECENT_FOLD_LIMIT);
@@ -178,28 +178,6 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
         <p className="text-fg-tertiary px-1.5 py-2 text-sm">
           {role === "guest" ? "Nothing shared with you yet." : "No bots yet."}
         </p>
-      )}
-
-      {needsYou.length > 0 && (
-        <>
-          <GroupLabel>Needs you</GroupLabel>
-          <ul className="space-y-0.5" aria-label="Needs you">
-            {needsYou.map((bot) => (
-              <BotRow key={bot.id} bot={bot} active={bot.id === activeId} onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </>
-      )}
-
-      {working.length > 0 && (
-        <>
-          <GroupLabel>Working</GroupLabel>
-          <ul className="space-y-0.5" aria-label="Working">
-            {working.map((bot) => (
-              <BotRow key={bot.id} bot={bot} active={bot.id === activeId} onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </>
       )}
 
       {pinned.length > 0 && (
