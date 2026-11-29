@@ -70,6 +70,15 @@ const HOST = {
 let api: ReturnType<typeof chatBackend>;
 let browser: BrowserStatus;
 
+const searching: ChatMessage = {
+  id: "a0",
+  role: "assistant",
+  text: "",
+  status: "done",
+  createdAt: 1,
+  toolCalls: [{ id: "t0", name: "tool_search", args: {}, status: "done" }],
+};
+
 const browsing: ChatMessage = {
   id: "a1",
   role: "assistant",
@@ -147,7 +156,7 @@ const user = userEvent.setup();
 
 describe("inline live browser card", () => {
   it("shows the site going live with Open browser and Take control", async () => {
-    await renderPane([browsing]);
+    await renderPane([searching, browsing]);
     const card = await screen.findByTestId("live-browser-card");
     expect(within(card).getByText("mcpbuilder.app")).toBeTruthy();
     await waitFor(() => expect(fakes.rfbs).toHaveLength(1));

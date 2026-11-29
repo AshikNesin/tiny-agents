@@ -15,15 +15,12 @@ export function browserInUse(messages: ChatMessage[]): boolean {
   );
 }
 
-export function liveBrowserMessage(messages: ChatMessage[]): string | null {
+export function liveBrowserCall(messages: ChatMessage[]): string | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
     if (message.role === "user") return null;
-    if (
-      message.role === "assistant" &&
-      message.toolCalls?.some((c) => c.name.startsWith("browser_"))
-    )
-      return message.id;
+    const call = message.toolCalls?.findLast((c) => c.name.startsWith("browser_"));
+    if (message.role === "assistant" && call) return call.id;
   }
   return null;
 }

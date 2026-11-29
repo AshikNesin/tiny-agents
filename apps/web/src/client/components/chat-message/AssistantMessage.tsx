@@ -102,7 +102,7 @@ export function assistantView(
         ) : (
           work
         )}
-        <LiveBrowserSlot messageId={message.id} />
+        <LiveBrowserSlot message={message} />
         {(message.text || (hasNotice && !streaming)) && (
           <MessageEnter
             fresh={isFresh(message)}

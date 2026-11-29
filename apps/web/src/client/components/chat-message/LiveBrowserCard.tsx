@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Card } from "@groot/ui";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
+import type { ChatMessage } from "../../lib/chat-types";
 import type { BrowserStatus } from "../../../shared/api/live";
 import { botsApi } from "../../lib/bots-api";
 import { errorMessage } from "../../lib/errors";
@@ -16,7 +17,7 @@ import { ConnectingOverlay } from "../live/live-parts";
 
 export interface LiveBrowserTarget {
   botId: string;
-  messageId: string;
+  callId: string;
 }
 
 export const LiveBrowserContext = createContext<LiveBrowserTarget | null>(null);
@@ -31,9 +32,9 @@ function siteOf(url: string | null): string {
   }
 }
 
-export function LiveBrowserSlot({ messageId }: { messageId: string }) {
+export function LiveBrowserSlot({ message }: { message: ChatMessage }) {
   const target = useContext(LiveBrowserContext);
-  if (!target || target.messageId !== messageId) return null;
+  if (!target || !message.toolCalls?.some((call) => call.id === target.callId)) return null;
   return <LiveBrowserCard botId={target.botId} />;
 }
 
