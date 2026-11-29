@@ -15,10 +15,10 @@ export interface OwnerActions {
   handBackComputer?(): Promise<unknown>;
 }
 
-export const SHOW_COMPUTER_EVENT = "tiny-agents:show-computer";
+export const showLiveEvent = (kind: "browser" | "computer") => `tiny-agents:show-${kind}`;
 
-export function showComputerPanel(): void {
-  window.dispatchEvent(new Event(SHOW_COMPUTER_EVENT));
+export function showLivePanel(kind: "browser" | "computer"): void {
+  window.dispatchEvent(new Event(showLiveEvent(kind)));
 }
 
 function httpOwnerActions(botId: string): OwnerActions {

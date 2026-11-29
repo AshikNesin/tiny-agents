@@ -3,15 +3,20 @@ import { Card } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import type { Bot } from "../../../shared/api/bots";
 import type { LiveLayout } from "../../lib/browser-panel";
-import { connectionOf, useLiveView, usePanelWidth, usePipPosition } from "../../lib/live-view";
+import {
+  connectionOf,
+  displayAspect,
+  keepSize,
+  useLiveView,
+  usePanelWidth,
+  usePipPosition,
+} from "../../lib/live-view";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { VncView, type VncState } from "../browser/VncView";
 import { ConnectingOverlay, DrivingFrame, TakeControlLayer, TakeoverBanner } from "./live-parts";
 import { LivePanelHeader } from "./LivePanelHeader";
 import { LivePanelOffStates } from "./LivePanelOffStates";
 import type { LivePanelSurface, LiveSurface, PageItem, PanelStatus } from "./surface";
-
-const keepSize = async () => undefined;
 
 function panelState<S extends PanelStatus>(
   panel: LivePanelSurface<S>,
@@ -50,9 +55,7 @@ export interface LivePanelProps {
 }
 
 function pipShape(display: { width: number; height: number } | null) {
-  const aspect = display
-    ? Math.min(16 / 9, Math.max(1 / 2, display.width / display.height))
-    : 16 / 10;
+  const aspect = display ? displayAspect(display) : 16 / 10;
   const width = `min(20rem, calc(100vw - 4rem), ${(18 * aspect).toFixed(2)}rem)`;
   return { aspect, width };
 }

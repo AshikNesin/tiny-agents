@@ -32,6 +32,8 @@ import { PageKeys, useKeyCommands, type KeyCommand } from "./keys";
 import { groupBots } from "../lib/bot-groups";
 import { lastTurn, type LastTurn } from "../lib/last-turn";
 import { LastTurnContext } from "./chat-message/last-turn";
+import { LiveBrowserContext } from "./chat-message/LiveBrowserCard";
+import { liveBrowserCall } from "../lib/browser-panel";
 import { EditingBanner } from "./chat-pane/ChatPaneNotices";
 
 interface ChatPaneProps {
@@ -100,6 +102,11 @@ function ChatPaneBody({
   }, [canReset]);
 
   const live = useLiveViews(bot, messages);
+  const liveCallId = owner && !live.showBrowser ? liveBrowserCall(messages) : null;
+  const liveBrowser = useMemo(
+    () => (liveCallId ? { botId: bot.id, callId: liveCallId } : null),
+    [bot.id, liveCallId],
+  );
   useArtifactFollow(bot.id, messages, chat.health !== "loading");
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
@@ -295,7 +302,9 @@ function ChatPaneBody({
         )}
 
         <LastTurnContext.Provider value={lastTurnActions}>
-          <ChatSessionTranscript bot={bot} chat={chat} mode={LIVE_CHAT} />
+          <LiveBrowserContext.Provider value={liveBrowser}>
+            <ChatSessionTranscript bot={bot} chat={chat} mode={LIVE_CHAT} />
+          </LiveBrowserContext.Provider>
         </LastTurnContext.Provider>
 
         {held.length > 0 && (

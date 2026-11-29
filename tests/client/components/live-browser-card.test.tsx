@@ -1,0 +1,218 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The chat's inline live browser card: while a bot's latest turn uses its
+ * browser, the reply shows the site, a watch-only stream, and Open browser
+ * and Take control. noVNC is faked; its canvas needs a real browser.
+ */
+import React from "react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { BrowserRouter } from "react-router-dom";
+import { ConfirmProvider } from "@groot/ui/primitives";
+import { ChatPane } from "@/components/ChatPane";
+import { useBotsStore } from "@/store/bots";
+import { chatSessions } from "@/store/chats";
+import type { ChatMessage } from "@/lib/chat-types";
+import type { Bot } from "../../../apps/web/src/shared/api/bots";
+import type { BrowserStatus, DriverBody, VncTicket } from "../../../apps/web/src/shared/api/live";
+import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
+import { botStream } from "../fakes/sse";
+import { AppQueryProvider } from "../query-provider";
+import { chatBackend } from "./chat-backend";
+import { signedInAs, viewerLoaded } from "../fakes/viewer";
+
+const fakes = vi.hoisted(() => ({ rfbs: [] as EventTarget[] }));
+
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
+vi.mock("@/lib/novnc", () => ({
+  createRfb: vi.fn(async () => {
+    const rfb = Object.assign(new EventTarget(), {
+      viewOnly: true,
+      focus: vi.fn(),
+      disconnect: vi.fn(),
+      sendKey: vi.fn(),
+      clipboardPasteFrom: vi.fn(),
+    });
+    fakes.rfbs.push(rfb);
+    return rfb;
+  }),
+}));
+
+const model = {
+  id: "test-model",
+  name: "Test Model",
+  providerId: "faux",
+  providerName: "Faux",
+  providerKind: "faux",
+  upstreamId: "test-model",
+  type: "chat",
+  engine: "pi",
+  maxOutputTokens: 16_384,
+  enabled: true,
+  available: true,
+  reasoning: false,
+  contextWindow: 128000,
+  vision: false,
+} as CatalogModel;
+
+const HOST = {
+  id: "host",
+  conversationId: "c1",
+  name: "Host Bot",
+  modelId: "test-model",
+  browserProfile: "shared",
+  toolPermissions: {},
+  guestIds: [],
+} as unknown as Bot;
+
+let api: ReturnType<typeof chatBackend>;
+let browser: BrowserStatus;
+
+const searching: ChatMessage = {
+  id: "a0",
+  role: "assistant",
+  text: "",
+  status: "done",
+  createdAt: 1,
+  toolCalls: [{ id: "t0", name: "tool_search", args: {}, status: "done" }],
+};
+
+const browsing: ChatMessage = {
+  id: "a1",
+  role: "assistant",
+  text: "",
+  status: "streaming",
+  createdAt: 1,
+  toolCalls: [
+    {
+      id: "t1",
+      name: "browser_navigate",
+      args: { url: "https://mcpbuilder.app/" },
+      status: "done",
+    },
+  ],
+};
+
+beforeEach(() => {
+  fakes.rfbs.length = 0;
+  localStorage.clear();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  api = chatBackend(HOST);
+  signedInAs(api, "owner");
+  browser = {
+    active: true,
+    profile: "shared",
+    url: "https://mcpbuilder.app/leaderboard",
+    driver: "agent",
+    mode: "vnc",
+    scale: 1,
+    starting: false,
+    phase: null,
+    error: null,
+  };
+  api.get("/bots/host/browser", () => browser);
+  api.post<DriverBody>("/bots/host/browser/driver", (request) => {
+    browser = { ...browser, driver: request.body.driver };
+    return { driver: request.body.driver };
+  });
+  api.post("/bots/host/browser/vnc-ticket", (): VncTicket => ({
+    path: "/api/v1/bots/host/browser/vnc?ticket=t1",
+    scale: 1,
+  }));
+  api.post("/bots/host/browser/resize", (request) => request.body);
+  useBotsStore.setState({
+    bots: [{ ...HOST, unread: false, replying: false, approvals: 0, questions: 0 }],
+    canAnswer: true,
+    fullBots: {},
+  } as never);
+  chatSessions.store.setState({ sessions: {} });
+});
+
+async function renderPane(messages: ChatMessage[]) {
+  render(
+    <AppQueryProvider>
+      <BrowserRouter>
+        <ConfirmProvider>
+          <ChatPane bot={HOST} models={[model]} canAnswer onEditBot={() => {}} />
+        </ConfirmProvider>
+      </BrowserRouter>
+    </AppQueryProvider>,
+  );
+  await viewerLoaded(api);
+  act(() => {
+    botStream("host").send({ type: "snapshot", state: { messages, busy: true, queued: [] } });
+  });
+}
+
+const user = userEvent.setup();
+
+describe("inline live browser card", () => {
+  it("shows the site going live with Open browser and Take control", async () => {
+    await renderPane([searching, browsing]);
+    const card = await screen.findByTestId("live-browser-card");
+    expect(within(card).getByText("mcpbuilder.app")).toBeTruthy();
+    await waitFor(() => expect(fakes.rfbs).toHaveLength(1));
+    act(() => {
+      fakes.rfbs[0]!.dispatchEvent(new Event("connect"));
+    });
+    expect(within(card).getByText("Live")).toBeTruthy();
+    expect(within(card).getAllByRole("button", { name: "Open browser" })).toHaveLength(2);
+    expect(within(card).getByRole("button", { name: "Take control" })).toBeTruthy();
+    expect(api.sent("POST", "/bots/host/browser/resize")).toHaveLength(0);
+  });
+
+  it("takes control and opens the browser panel docked for the owner to drive", async () => {
+    localStorage.setItem("tiny-agents:live-view-layout", "pip");
+    await renderPane([browsing]);
+    const card = await screen.findByTestId("live-browser-card");
+    await user.click(within(card).getByRole("button", { name: "Take control" }));
+    await waitFor(() =>
+      expect(
+        api.sent<DriverBody>("POST", "/bots/host/browser/driver").map((r) => r.body.driver),
+      ).toEqual(["human"]),
+    );
+    const panel = await screen.findByTestId("browser-panel");
+    expect(panel.dataset.layout).toBe("docked");
+    expect(screen.queryByTestId("live-browser-card")).toBeNull();
+  });
+
+  it("opens the browser panel from Open browser", async () => {
+    await renderPane([browsing]);
+    const card = await screen.findByTestId("live-browser-card");
+    await user.click(within(card).getByText("Open browser"));
+    expect(await screen.findByTestId("browser-panel")).toBeTruthy();
+    expect(api.sent("POST", "/bots/host/browser/driver")).toHaveLength(0);
+  });
+
+  it("leaves the card out once the owner writes again or the browser closes", async () => {
+    const asked: ChatMessage = {
+      id: "u2",
+      role: "user",
+      text: "next",
+      status: "done",
+      createdAt: 2,
+    };
+    await renderPane([browsing, asked]);
+    await screen.findByRole("textbox");
+    expect(screen.queryByTestId("live-browser-card")).toBeNull();
+    expect(api.sent("GET", "/bots/host/browser")).toHaveLength(0);
+
+    browser = { ...browser, active: false, mode: null };
+    act(() => {
+      botStream("host").send({
+        type: "snapshot",
+        state: { messages: [browsing], busy: true, queued: [] },
+      });
+    });
+    await waitFor(() => expect(api.sent("GET", "/bots/host/browser").length).toBeGreaterThan(0));
+    expect(screen.queryByTestId("live-browser-card")).toBeNull();
+  });
+});
