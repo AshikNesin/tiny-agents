@@ -27,7 +27,8 @@
     "connections": [
       "apps/web/src/server/api/connections/**",
       "apps/web/src/client/lib/connections-api.ts"
-    ]
+    ],
+    "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -142,18 +143,6 @@
       "apiClient.post<SuggestedChanges>(`${base}/reviews/${encodeURIComponent(id)}/suggestions`)": 1,
       "apiClient.post(`${base}/reviews/${encodeURIComponent(id)}/discard`)": 1,
       "apiClient.post<ReviewTerminal>(`${base}/reviews/${encodeURIComponent(id)}/terminal`)": 1
-    },
-    "apps/web/src/client/lib/vault-api.ts": {
-      "apiClient.post<StepUpToken>(\"/vault/step-up\")": 2,
-      "apiClient.post<PublicKeyCredentialRequestOptionsJSON>(\"/vault/step-up/options\")": 1,
-      "apiClient.get<VaultOverview>(\"/vault\")": 1,
-      "apiClient.get<VaultItemDetail>(`/vault/items/${encodeURIComponent(handle)}`)": 1,
-      "apiClient.post<VaultItem>(\"/vault/items\")": 1,
-      "apiClient.post<VaultMoveResult>(\"/vault/move-to-1password\")": 1,
-      "apiClient.put<VaultItem>(`/vault/items/${encodeURIComponent(handle)}`)": 1,
-      "apiClient.get<CredentialRequestView>(`/vault/requests/${taskId}`)": 1,
-      "apiClient.post<CredentialSubmitted>(`/vault/requests/${taskId}/submit`)": 1,
-      "apiClient.post<CredentialCancelled>(`/vault/requests/${taskId}/cancel`)": 1
     },
     "apps/web/src/server/api/bots/bots.routes.ts": {
       "GET \"/claude-code/status\"": 1,
@@ -278,22 +267,6 @@
     "apps/web/src/server/api/code/code.webhook.ts": {
       "GET `/code/github/${kind}`": 1,
       "POST \"/code/github/webhook\"": 1
-    },
-    "apps/web/src/server/api/vault/vault.routes.ts": {
-      "GET \"/vault\"": 1,
-      "GET \"/vault/items/:handle\"": 1,
-      "POST \"/vault/step-up/options\"": 1,
-      "POST \"/vault/step-up\"": 1,
-      "POST \"/vault/items\"": 1,
-      "POST \"/vault/links\"": 1,
-      "POST \"/vault/move-to-1password\"": 1,
-      "PUT \"/vault/items/:handle\"": 1,
-      "PATCH \"/vault/items/:handle\"": 1,
-      "DELETE \"/vault/items/:handle\"": 1,
-      "POST \"/vault/items/:handle/reveal\"": 1,
-      "GET \"/vault/requests/:taskId\"": 1,
-      "POST \"/vault/requests/:taskId/submit\"": 1,
-      "POST \"/vault/requests/:taskId/cancel\"": 1
     }
   }
 }
