@@ -1,0 +1,252 @@
+{
+  "capabilities": [
+    {
+      "id": "questions",
+      "kind": "toolkit",
+      "name": "Questions",
+      "description": "Asks you clarifying questions mid-reply, and messages you",
+      "tools": [
+        {
+          "name": "ask_owner",
+          "label": "Asked you questions",
+          "askLabel": "ask you questions",
+          "description": "Ask you clarifying questions and wait for your answers",
+          "readOnly": true,
+          "chatOnly": true
+        },
+        {
+          "name": "message_owner",
+          "label": "Messaged you",
+          "askLabel": "message you",
+          "description": "Send you a message when you didn't start the turn",
+          "readOnly": true
+        }
+      ]
+    },
+    {
+      "id": "tool-search",
+      "kind": "toolkit",
+      "name": "Tool search",
+      "description": "Loads deferred tools on demand",
+      "auto": true,
+      "tools": [
+        {
+          "name": "tool_search",
+          "label": "Searched tools",
+          "askLabel": "search tools",
+          "description": "Load deferred tools",
+          "readOnly": true
+        }
+      ]
+    },
+    {
+      "id": "bots",
+      "kind": "toolkit",
+      "name": "Bots",
+      "description": "Message other bots",
+      "tools": [
+        {
+          "name": "message_bot",
+          "label": "Messaged bot",
+          "askLabel": "message another bot",
+          "description": "Send a message to another bot"
+        }
+      ]
+    },
+    {
+      "id": "tasks",
+      "kind": "toolkit",
+      "name": "Tasks",
+      "description": "Create and manage your tasks",
+      "tools": [
+        {
+          "name": "create_task",
+          "label": "Added task",
+          "askLabel": "add a task",
+          "description": "Create a task"
+        },
+        {
+          "name": "list_tasks",
+          "label": "Listed tasks",
+          "askLabel": "list tasks",
+          "description": "List tasks",
+          "readOnly": true
+        },
+        {
+          "name": "update_task",
+          "label": "Updated task",
+          "askLabel": "update a task",
+          "description": "Update a task"
+        },
+        {
+          "name": "complete_task",
+          "label": "Completed task",
+          "askLabel": "complete a task",
+          "description": "Mark a task done"
+        },
+        {
+          "name": "delete_task",
+          "label": "Deleted task",
+          "askLabel": "delete a task",
+          "description": "Delete a task"
+        }
+      ]
+    },
+    {
+      "id": "artifacts",
+      "kind": "toolkit",
+      "name": "Artifacts",
+      "description": "Create and revise documents, diagrams and pages in a side panel",
+      "tools": [
+        {
+          "name": "create_artifact",
+          "label": "Created artifact",
+          "askLabel": "create an artifact",
+          "description": "Create a document in the side panel",
+          "allowByDefault": true
+        },
+        {
+          "name": "edit_artifact",
+          "label": "Edited artifact",
+          "askLabel": "edit an artifact",
+          "description": "Change part of an artifact",
+          "allowByDefault": true
+        },
+        {
+          "name": "rewrite_artifact",
+          "label": "Rewrote artifact",
+          "askLabel": "rewrite an artifact",
+          "description": "Replace an artifact's whole content",
+          "allowByDefault": true
+        },
+        {
+          "name": "read_artifact",
+          "label": "Read artifact",
+          "askLabel": "read an artifact",
+          "description": "Read an artifact's content",
+          "readOnly": true
+        },
+        {
+          "name": "list_artifacts",
+          "label": "Listed artifacts",
+          "askLabel": "list artifacts",
+          "description": "List this chat's artifacts",
+          "readOnly": true
+        }
+      ]
+    },
+    {
+      "id": "routines",
+      "kind": "toolkit",
+      "name": "Routines",
+      "description": "Schedule recurring or one-time routines for the owner",
+      "tools": [
+        {
+          "name": "create_routine",
+          "label": "Created routine",
+          "askLabel": "create a routine",
+          "description": "Create a routine"
+        },
+        {
+          "name": "list_routines",
+          "label": "Listed routines",
+          "askLabel": "list routines",
+          "description": "List routines",
+          "readOnly": true
+        },
+        {
+          "name": "update_routine",
+          "label": "Updated routine",
+          "askLabel": "update a routine",
+          "description": "Update a routine"
+        },
+        {
+          "name": "delete_routine",
+          "label": "Deleted routine",
+          "askLabel": "delete a routine",
+          "description": "Delete a routine"
+        },
+        {
+          "name": "run_routine_now",
+          "label": "Ran routine now",
+          "askLabel": "run a routine now",
+          "description": "Run a routine now"
+        },
+        {
+          "name": "report_routine_blocked",
+          "label": "Reported the routine blocked",
+          "askLabel": "report this routine run blocked",
+          "description": "Flag a routine run that can't do its job",
+          "readOnly": true,
+          "unattendedOnly": true
+        },
+        {
+          "name": "save_routine_progress",
+          "label": "Saved routine progress",
+          "askLabel": "save this routine's progress note",
+          "description": "Keep notes for this routine's next run",
+          "allowByDefault": true,
+          "unattendedOnly": true
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "kind": "skills",
+      "name": "Skills",
+      "description": "Reusable instructions from your skill library",
+      "tools": [
+        {
+          "name": "load_skill",
+          "label": "Using skill",
+          "askLabel": "use a skill",
+          "description": "Load a skill",
+          "readOnly": true
+        },
+        {
+          "name": "read_skill_file",
+          "label": "Read skill file",
+          "askLabel": "read a skill file",
+          "description": "Read a skill's file",
+          "readOnly": true
+        },
+        {
+          "name": "save_skill",
+          "label": "Saved skill",
+          "askLabel": "save a skill",
+          "description": "Save a workflow as a skill",
+          "askOnly": true
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "kind": "toolkit",
+      "name": "Memory",
+      "description": "Long-term memories this bot keeps about the owner",
+      "tools": [
+        {
+          "name": "remember",
+          "label": "Saved memory",
+          "askLabel": "save a memory",
+          "description": "Remember a fact about the owner",
+          "allowByDefault": true
+        },
+        {
+          "name": "forget",
+          "label": "Forgot memory",
+          "askLabel": "forget a memory",
+          "description": "Forget a fact about the owner"
+        }
+      ]
+    },
+    {
+      "id": "today",
+      "kind": "toolkit",
+      "name": "Today",
+      "description": "Today's date in the owner's timezone",
+      "auto": true,
+      "tools": []
+    }
+  ]
+}

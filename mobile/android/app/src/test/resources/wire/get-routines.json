@@ -1,0 +1,27 @@
+[
+  {
+    "id": "<id6>",
+    "botId": "<id1>",
+    "botName": "Echo",
+    "name": "Hourly check",
+    "prompt": "Check the weather",
+    "schedule": {
+      "kind": "interval",
+      "minutes": 60
+    },
+    "scheduleDescription": "Every hour",
+    "enabled": true,
+    "nextRunAt": "2026-11-06T07:30:00.000Z",
+    "done": false,
+    "blockedStreak": 0,
+    "pausedReason": null,
+    "hasHook": false,
+    "progress": null,
+    "messageRate": {
+      "runs": 1,
+      "messaged": 0
+    },
+    "createdAt": "2026-11-06T06:30:00.000Z",
+    "updatedAt": "2026-11-06T06:30:00.000Z"
+  }
+]

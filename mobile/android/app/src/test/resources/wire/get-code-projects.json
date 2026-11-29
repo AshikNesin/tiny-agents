@@ -1,0 +1,40 @@
+[
+  {
+    "id": "<id9>",
+    "name": "web",
+    "repo": {
+      "owner": "acme",
+      "name": "web"
+    },
+    "transport": "gh",
+    "baseBranch": "main",
+    "checkoutPath": "/code/acme--web/checkout",
+    "defaultInstanceId": null,
+    "defaultModel": null,
+    "settings": {
+      "scripts": {},
+      "archiveOnMerge": true,
+      "draftPulls": true,
+      "branchPrefix": "ta/",
+      "protectedPaths": [
+        ".github/workflows/**"
+      ],
+      "workflowInstructions": "",
+      "instructions": "",
+      "autofix": {
+        "triggers": {
+          "checks": true,
+          "reviews": true,
+          "conflicts": true
+        },
+        "trustedBots": [],
+        "hourlyLimit": 6,
+        "noOwnerLimit": 10,
+        "passMinutes": 20,
+        "onByDefault": false
+      }
+    },
+    "chatBotId": null,
+    "createdAt": "2026-11-06T06:30:00.000Z"
+  }
+]

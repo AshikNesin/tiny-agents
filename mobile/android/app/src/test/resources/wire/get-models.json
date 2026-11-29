@@ -1,0 +1,48 @@
+{
+  "models": [
+    {
+      "id": "test-model",
+      "name": "Test Model",
+      "providerId": "faux",
+      "providerName": "Faux",
+      "providerKind": "faux",
+      "upstreamId": "test-model",
+      "type": "chat",
+      "engine": "pi",
+      "contextWindow": 128000,
+      "maxOutputTokens": 16384,
+      "vision": false,
+      "reasoning": true,
+      "enabled": true,
+      "available": true
+    },
+    {
+      "id": "test-model-2",
+      "name": "Test Model 2",
+      "providerId": "faux",
+      "providerName": "Faux",
+      "providerKind": "faux",
+      "upstreamId": "test-model-2",
+      "type": "chat",
+      "engine": "pi",
+      "contextWindow": 128000,
+      "maxOutputTokens": 16384,
+      "vision": false,
+      "reasoning": false,
+      "enabled": true,
+      "available": true
+    }
+  ],
+  "defaultModelId": "test-model",
+  "canAnswer": true,
+  "providers": [
+    {
+      "id": "faux",
+      "name": "Faux",
+      "kind": "faux",
+      "status": "ok",
+      "enabled": true,
+      "modelCount": 2
+    }
+  ]
+}

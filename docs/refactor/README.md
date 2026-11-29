@@ -29,6 +29,7 @@ and `pnpm build` green.
 | 17    | A route that only breaks in the production build            | done   |
 | 19    | An endpoint described in four or five places                | open   |
 | 25    | A test password committed past a skipped local secret scan  | done   |
+| 21    | An Android wire parser that drifts from the server          | done   |
 
 ## groot
 

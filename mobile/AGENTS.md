@@ -69,6 +69,10 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
 - **Wire types** in `android/app/src/main/kotlin/groot/mobile/data/api/` mirror the server's
   `apps/web/src/shared/api/` and `apps/web/src/shared/bot-stream.ts` field for field. When a server type changes,
   change the Kotlin type in the same change.
+- **Wire fixtures.** `android/app/src/test/resources/wire/` holds what the server answers for each endpoint the app
+  parses, written by `tests/server/mobile/wire-fixtures.test.ts` in the parent repo, which fails when a response
+  changes until `pnpm mobile:fixtures` rewrites them. `WireFixturesTest` parses each with the app's `from(...)`
+  parsers; a new fixture needs a case there.
 - **Chat rules** in `android/app/src/main/kotlin/groot/mobile/data/chat/` are ports of the web client's
   `lib/chat-session.ts`, `lib/tool-call-text.ts`, `lib/tool-call-view.ts` and `lib/attachment-notes.ts`. Change
   both clients together.

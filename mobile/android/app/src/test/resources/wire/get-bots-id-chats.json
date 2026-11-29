@@ -1,0 +1,12 @@
+{
+  "chats": [
+    {
+      "id": "<id4>",
+      "title": "first",
+      "startedAt": "2026-11-06T06:30:00.000Z",
+      "endedAt": "2026-11-06T06:30:00.000Z",
+      "lastMessagePreview": "Echo: first",
+      "messageCount": 2
+    }
+  ]
+}

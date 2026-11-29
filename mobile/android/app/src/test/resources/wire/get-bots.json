@@ -1,0 +1,34 @@
+[
+  {
+    "id": "<id1>",
+    "conversationId": "21",
+    "name": "Echo",
+    "description": "Says it back",
+    "modelId": "test-model",
+    "lastMessagePreview": "Echo: hello",
+    "lastActivityAt": "2026-11-06T06:30:00.000Z",
+    "lastReadAt": "2026-11-06T06:30:00.000Z",
+    "unread": false,
+    "replying": false,
+    "approvals": 0,
+    "questions": 0,
+    "pinnedAt": null,
+    "projectId": null
+  },
+  {
+    "id": "<id2>",
+    "conversationId": "9",
+    "name": "Pinned",
+    "description": "Says it back",
+    "modelId": "test-model",
+    "lastMessagePreview": null,
+    "lastActivityAt": "2026-11-06T06:30:00.000Z",
+    "lastReadAt": null,
+    "unread": false,
+    "replying": false,
+    "approvals": 0,
+    "questions": 0,
+    "pinnedAt": "2026-11-06T06:30:00.000Z",
+    "projectId": null
+  }
+]
