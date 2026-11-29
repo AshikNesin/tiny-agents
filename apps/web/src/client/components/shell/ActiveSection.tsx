@@ -93,20 +93,7 @@ export function ActiveSection({
   if (groups.length === 0) return null;
   const openThread = matchPath("/code/t/:threadId", pathname)?.params.threadId ?? null;
   return (
-    <SidebarSection
-      title="Active"
-      action={
-        withThreads && (
-          <Link
-            to="/code"
-            onClick={onNavigate}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-sidebar-ring rounded-lg px-1.5 text-xs outline-none focus-visible:ring-1"
-          >
-            All threads
-          </Link>
-        )
-      }
-    >
+    <SidebarSection title="Active">
       {groups.map((group) => (
         <div key={group.key}>
           <GroupLabel>{group.label}</GroupLabel>

@@ -17,8 +17,8 @@ project chats and Code threads together (`activeGroups` in
 Each group is newest first. A thread row says who started it, a bot or a
 project chat (`startedBy` on the thread list, from the thread's first
 hand-off). The section folds after a few rows and is gone when nothing is in
-motion. Threads show only to the owner with a coding agent connected, and
-**All threads** opens Code. A guest sees their bots in it.
+motion. Threads show only to the owner with a coding agent connected. A guest
+sees their bots in it.
 
 Whatever is in Active is listed there only. **Projects** lists the idle
 project chats, and **Bots** the idle bots (`groupBots` in

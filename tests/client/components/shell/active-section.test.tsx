@@ -207,13 +207,12 @@ describe("the sidebar's Active section", () => {
     expect(section.getByRole("link", { name: /Thread fix/ })).toBeVisible();
   });
 
-  it("opens a thread in Code, and All threads opens the Code list", async () => {
+  it("opens a thread in Code, and has no second link to Code beside the sidebar's Code row", async () => {
     await renderSidebar();
     const section = within(screen.getByRole("region", { name: "Active" }));
+    expect(section.queryByRole("link", { name: "All threads" })).toBeNull();
     fireEvent.click(section.getByRole("link", { name: /Thread fix/ }));
     expect(screen.getByTestId("where")).toHaveTextContent("/code/t/fix");
-    fireEvent.click(section.getByRole("link", { name: "All threads" }));
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/code$/);
   });
 
   it("is gone when nothing needs you or works", async () => {
