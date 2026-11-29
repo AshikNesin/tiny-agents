@@ -22,6 +22,7 @@ and `pnpm build` green.
 | 13    | Prose rules for what a type or lint now enforces            | done   |
 | 14    | An env value read with the quotes its env file put round it | done   |
 | 15    | A closed phone drawer that still takes keyboard focus       | done   |
+| 22    | A superseded list load that answers with stale data         | done   |
 
 ## groot
 
