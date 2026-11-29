@@ -2,15 +2,16 @@
 
 Each hook's script is the list of what it runs; this page says why and what to
 do when one stops you. CI also scans every PR and push for secrets, so a commit
-made without gitleaks still gets a scan.
+made with `--no-verify` still gets a scan.
 
 ## What Gets Checked
 
 A commit runs `.vite-hooks/pre-commit`, and the `staged` commands it ends with
-are in `vite.config.ts`. It stops in a worktree with no `node_modules`, and it
-skips the gitleaks scan with a notice when gitleaks is not on `PATH`. Keep
-`--staged` on `gitleaks protect`: without it gitleaks reads `git diff` (working
-tree against the index) and skips exactly the content the commit will contain.
+are in `vite.config.ts`. It stops in a worktree with no `node_modules`. Its
+secret scan takes gitleaks from `scripts/gitleaks.sh`, which downloads the
+release `scripts/gitleaks-pin.sh` pins on first use and fails the commit when
+it cannot. Keep `--staged` on `gitleaks git`: without it gitleaks scans
+history, not the content the commit will contain.
 
 A branch push runs `scripts/pre-push.mjs`, whose `prePushPlan` decides which
 changed files it formats and lints and when it runs the incremental typecheck.
@@ -24,10 +25,6 @@ passes it the range each event adds.
 ## Setup
 
 ```bash
-# gitleaks is a separate binary; without it the hook skips the local scan
-brew install gitleaks  # macOS
-# or: go install github.com/gitleaks/gitleaks/v8@latest  # Other platforms
-
 pnpm install           # runs `prepare` (vp config), which installs the hooks
 ```
 
@@ -42,7 +39,7 @@ into the relative one; rerun `pnpm prepare` if the hooks stop running.
 
 ```bash
 sh -e .vite-hooks/pre-commit                     # the whole hook
-gitleaks protect --staged --config .gitleaks.toml  # gitleaks on the staged changes
+"$(sh scripts/gitleaks.sh)" git --staged --config .gitleaks.toml  # the staged scan
 pnpm exec vp staged                              # only the staged checks
 ```
 

@@ -63,7 +63,7 @@ runs:
       uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
       with:
         path: ~/.ci-tools
-        key: ci-tools-${{ runner.os }}-${{ runner.arch }}-rg-14.1.1-gitleaks-8.30.1
+        key: ci-tools-${{ runner.os }}-${{ runner.arch }}-rg-14.1.1-gitleaks-${{ hashFiles('scripts/gitleaks-pin.sh') }}
 
     - name: Download CI tools
       if: inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true'
@@ -71,11 +71,11 @@ runs:
       env:
         RIPGREP_VERSION: 14.1.1
         RIPGREP_SHA256: 4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e
-        GITLEAKS_VERSION: 8.30.1
-        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         set -euo pipefail
+        # The pre-commit hook reads the same pin (scripts/gitleaks.sh).
+        . scripts/gitleaks-pin.sh
         mkdir -p ~/.ci-tools/bin "$RUNNER_TEMP/ci-tools"
         cd "$RUNNER_TEMP/ci-tools"
         # github.com release downloads 504 at the CDN edge at times (seen
@@ -93,7 +93,7 @@ runs:
           "ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl/rg"
         gl_asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
         fetch gitleaks/gitleaks "v$GITLEAKS_VERSION" "$gl_asset"
-        echo "${GITLEAKS_SHA256}  $gl_asset" | sha256sum -c -
+        echo "${GITLEAKS_SHA256_linux_x64}  $gl_asset" | sha256sum -c -
         tar -xzf "$gl_asset" -C ~/.ci-tools/bin gitleaks
 
     # A missed cache means a cold install or download: the setup budget

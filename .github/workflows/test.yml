@@ -84,7 +84,7 @@ jobs:
       # Part 2: the secret scan, the migration gates, the build and its boot.
       - name: Secret scan (gitleaks)
         if: matrix.part == 2
-        # The pre-commit hook skips gitleaks where it isn't installed.
+        # The pre-commit hook scans staged changes with the same pinned gitleaks.
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
         run: bash scripts/secret-scan.sh gitleaks "$BASE"
