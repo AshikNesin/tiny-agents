@@ -51,6 +51,9 @@ export function client<T extends Record<string, AnyEndpoint>>(
   return calls as { [K in keyof T]: Call<T[K]> };
 }
 
-export function pageUrl(route: Endpoint<"get", string, Page>): string {
-  return apiClient.url(route.path);
+export function pageUrl<P extends string>(
+  route: Endpoint<"get", P, Page>,
+  ...params: [keyof PathParams<P>] extends [never] ? [] : [PathParams<P>]
+): string {
+  return apiClient.url(fillPath(route.path, params[0] ?? {}));
 }
