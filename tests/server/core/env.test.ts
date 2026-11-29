@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { DEV_DEFAULTS, defaultDatabaseUrl, parseEnv } from "@groot/core/env";
+import { bootEnv } from "../../../scripts/prod-smoke.mjs";
 
 describe("env", () => {
   it("boots with development defaults when nothing is set", () => {
@@ -55,24 +55,17 @@ describe("env", () => {
     }
   });
 
-  it("boots in production with the keys the repository ships for it", () => {
-    const workflow = readFileSync(".github/workflows/test.yml", "utf8");
-    const step = workflow.slice(workflow.indexOf("name: Pruned production boot"));
-    const ci = Object.fromEntries(
-      [
-        ...step
-          .slice(step.indexOf("env:"), step.indexOf("run:"))
-          .matchAll(/^\s+([A-Z_]+): (.+)$/gm),
-      ].map(([, key, value]) => [key!, value!]),
-    );
-    expect(Object.keys(ci)).toEqual(
+  it("boots in production with the keys the production smoke ships for it", () => {
+    const vars = bootEnv({
+      work: "/tmp/w",
+      data: "/tmp/w/data",
+      base: "http://localhost:1",
+      port: 1,
+    });
+    expect(Object.keys(vars)).toEqual(
       expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "RP_ID", "ORIGIN"]),
     );
-
-    const shipped: Array<[string, Record<string, string>]> = [
-      [".github/workflows/test.yml (Pruned production boot)", ci],
-    ];
-    for (const [file, vars] of shipped) expect(() => parseEnv(vars), file).not.toThrow();
+    expect(parseEnv(vars).NODE_ENV).toBe("production");
   });
 
   it("keeps an explicit DATABASE_URL in every environment", () => {

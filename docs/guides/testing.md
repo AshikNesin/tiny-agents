@@ -304,6 +304,21 @@ every suite, and `.github/actions/setup` restores what a job reuses from the
 Actions cache. `pnpm check:coverage` (`scripts/lib/workflow-coverage.ts`)
 fails when the workflow drifts from the gates, budgets or shard matrix.
 
+### The production smoke
+
+Part 2 builds, prunes the install to production dependencies and runs
+`scripts/prod-smoke.mjs` on that copy. It boots `dist/server/bundle.js` with
+`NODE_ENV=production`, a fresh data dir and the optional env values quoted the
+way a deploy's env file writes them, waits for `/ready`, sets up the owner and
+keeps its session cookie. It then fetches the SPA index, a built asset and the
+SPA fallback, every GET API route without a param from the route table
+(`pnpm routes --json`), and creates a skill and deletes it. It fails on any 5xx,
+a server that outlives SIGTERM or exits non-zero, an error or fatal line in the
+server log, an `app.db` or `agent.db` outside the data dir, or a file written
+into the build directory. Run it after `pnpm build` with
+`node scripts/prod-smoke.mjs .`; `tests/server/checks/prod-smoke.test.ts` runs
+it against fake builds that break each way.
+
 ### Selection and the merge queue
 
 On a pull request `scripts/test-selection.mjs` runs only the test files the
