@@ -5,22 +5,26 @@ and a header with the bot menu, live view, **Past chats** and **New chat**.
 
 ## Sidebar
 
-The bots list groups bots by what they need (`groupBots` in
-`apps/web/src/client/lib/bot-groups.ts`):
+**Active** comes first and is one list of everything in motion, bots and
+Code threads together (`activeGroups` in
+`apps/web/src/client/lib/active-list.ts`, drawn by `ActiveSection.tsx`):
 
 - **Needs you**: a bot waiting on your approval or your answer to its
-  questions.
-- **Working**: a bot replying now.
-- **Pinned**, then **Recent**, newest first; Recent folds after a few rows.
+  questions, or a thread that needs you.
+- **Working**: a bot replying now, or a thread with a turn running.
 
-Tasks, Terminal, Computer and Browser sit in one row of icons above the bots.
+Each group is newest first. A thread row says who started it, a bot or a
+project chat (`startedBy` on the thread list, from the thread's first
+hand-off). The section folds after a few rows and is gone when nothing is in
+motion. Threads show only to the owner with a coding agent connected, and
+**All threads** opens Code. A guest sees their bots in it.
 
-With a coding agent connected, the owner sees **Threads** above the bots
-(`ThreadsSection.tsx`): the Code threads that need you or are still working,
-needing-you first (`activeThreads` in `apps/web/src/client/lib/code/list.ts`),
-each with who started it, a bot or a project chat (`startedBy` on the thread
-list, from the thread's first hand-off). **All threads** opens Code. The
-Android drawer shows the same section above its bots.
+**Projects** lists the project chats. **Bots** lists the bots that are idle
+(`groupBots` in `apps/web/src/client/lib/bot-groups.ts`): **Pinned**, then
+**Recent**, newest first; Recent folds after a few rows.
+
+Tasks, Terminal, Computer and Browser sit in one row of icons at the foot of
+the sidebar. The Android drawer still lists Threads in a section of its own.
 
 ## Keys
 

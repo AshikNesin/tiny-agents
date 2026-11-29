@@ -25,7 +25,7 @@ import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotRail, BotsSection } from "./BotsSection";
 import { BrandMark } from "./BrandMark";
 import { ProjectsSection } from "./ProjectsSection";
-import { ThreadsSection } from "./ThreadsSection";
+import { ActiveSection } from "./ActiveSection";
 import { ModeSwitch, SIDEBAR_ROW, useCodeAvailable } from "./ModeSwitch";
 import { openFeedback } from "../../lib/feedback";
 
@@ -182,11 +182,11 @@ export function AppSidebar() {
         </nav>
 
         <div className={cn("min-h-0 flex-1 overflow-y-auto pt-3", rail && "md:hidden")}>
+          <ActiveSection bots={bots} activeId={activeBotId} onNavigate={closeDrawer} />
           {!restricted && codeAvailable && (
             <ProjectsSection bots={allBots} onNavigate={closeDrawer} />
           )}
           <BotsSection bots={bots} activeId={activeBotId} onNavigate={closeDrawer} />
-          {!restricted && codeAvailable && <ThreadsSection onNavigate={closeDrawer} />}
         </div>
         {rail && (
           <div className="hidden min-h-0 flex-1 overflow-y-auto md:block">
