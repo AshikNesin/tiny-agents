@@ -121,6 +121,7 @@ export function startFakeSandboxServer(
 
   const server = new SshServer({ hostKeys: [hostKey] }, (client: Connection) => {
     clients.add(client);
+    (client as Connection & { setNoDelay(noDelay: boolean): void }).setNoDelay(true);
     connections++;
     client.on("close", () => clients.delete(client));
     client.on("error", () => {});

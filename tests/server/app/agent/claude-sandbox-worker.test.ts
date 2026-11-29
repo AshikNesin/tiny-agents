@@ -22,6 +22,7 @@ import {
   FORBIDDEN_OVERRIDE_KEYS,
 } from "../../../../packages/claude-worker/src/index";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
+import { until } from "../../fixtures/until";
 
 const FAKE_WORKER = `
 import { createServer } from "node:net";
@@ -82,6 +83,16 @@ function freePort(): Promise<number> {
       const address = server.address() as { port: number };
       server.close(() => resolve(address.port));
     });
+  });
+}
+
+function refuses(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1", () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => resolve(true));
   });
 }
 
@@ -180,7 +191,7 @@ describe("the sandbox worker locator", () => {
       expect(await echo(local, "through the tunnel")).toBe("through the tunnel");
 
       run(stopWorkerCommand());
-      await new Promise((r) => setTimeout(r, 300));
+      await until(() => refuses(port), "the stopped worker to free its port");
       expect(await echo(local, "again")).toBe("again");
       expect((await locator.resolve()).token).toBe(target.token);
     } finally {
@@ -200,7 +211,7 @@ describe("the sandbox worker locator", () => {
       const first = await locator.resolve();
       run(stopWorkerCommand());
       rmSync(join(dir, "token"));
-      await new Promise((r) => setTimeout(r, 300));
+      await until(() => refuses(port), "the stopped worker to free its port");
       expect((await locator.resolve()).token).toBe(first.token);
 
       locator.invalidate();

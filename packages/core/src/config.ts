@@ -59,7 +59,7 @@ export function defaultConfig(e: Env): AppConfig {
         .filter(Boolean),
     },
     trustedProxies: e.TRUSTED_PROXIES,
-    auth: { jwtExpiresIn: "30d", passwordIterations: 600_000 },
+    auth: { jwtExpiresIn: "30d", passwordIterations: isTest ? 2_000 : 600_000 },
     jobs: {
       enabled: !isTest,
       pollIntervalSeconds: 5,
