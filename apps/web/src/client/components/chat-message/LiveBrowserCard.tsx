@@ -7,7 +7,7 @@ import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import type { ChatMessage } from "../../lib/chat-types";
 import type { BrowserStatus } from "../../../shared/api/live";
-import { botsApi } from "../../lib/bots-api";
+import { browserBotApi } from "../../lib/live-api";
 import { errorMessage } from "../../lib/errors";
 import { connectionOf, displayAspect, keepSize, POLL_MS } from "../../lib/live-view";
 import { showLivePanel } from "../../lib/owner-actions";
@@ -43,7 +43,7 @@ function LiveBrowserCard({ botId }: { botId: string }) {
   const key = ["live-view", "browser", botId];
   const resource = useResource<BrowserStatus>(
     key,
-    () => botsApi.browserStatus(botId),
+    () => browserBotApi.status({ params: { id: botId } }),
     "Failed to load the browser",
     { refetchInterval: POLL_MS },
   );
@@ -57,7 +57,7 @@ function LiveBrowserCard({ botId }: { botId: string }) {
   const takeControl = async () => {
     setBusy(true);
     try {
-      await botsApi.browserDriver(botId, "human");
+      await browserBotApi.driver({ params: { id: botId }, body: { driver: "human" } });
       client.setQueryData<BrowserStatus>(key, (s) => s && { ...s, driver: "human" });
       showLivePanel("browser");
     } catch (error) {
