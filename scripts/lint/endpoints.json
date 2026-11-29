@@ -6,7 +6,8 @@
       "apps/web/src/client/lib/artifacts-api.ts"
     ],
     "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"],
-    "memories": ["apps/web/src/server/api/memories/**", "apps/web/src/client/lib/memories-api.ts"]
+    "memories": ["apps/web/src/server/api/memories/**", "apps/web/src/client/lib/memories-api.ts"],
+    "people": ["apps/web/src/server/api/people/**", "apps/web/src/client/lib/people-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -175,12 +176,6 @@
       "apiClient.post<AccountModel>(`/models/providers/${accountId}/models`)": 1,
       "apiClient.post<ModelTestResult>(\"/models/test\")": 1,
       "apiClient.get<RolesResponse>(\"/models/roles\")": 1
-    },
-    "apps/web/src/client/lib/people-api.ts": {
-      "apiClient.get<PeopleMe>(\"/people/me\")": 1,
-      "apiClient.get<GuestList>(\"/people\")": 1,
-      "apiClient.post<Guest>(\"/people\")": 1,
-      "apiClient.delete<GuestRemoved>(`/people/${id}`)": 1
     },
     "apps/web/src/client/lib/push-api.ts": {
       "apiClient.get<PushDeviceList>(\"/notifications/devices\")": 1,
@@ -397,12 +392,6 @@
       "GET \"/notifications/devices\"": 1,
       "DELETE \"/notifications/devices/:id\"": 1,
       "POST \"/notifications/devices/:id/test\"": 1
-    },
-    "apps/web/src/server/api/people/people.routes.ts": {
-      "GET \"/people/me\"": 1,
-      "GET \"/people\"": 1,
-      "POST \"/people\"": 1,
-      "DELETE \"/people/:userId\"": 1
     },
     "apps/web/src/server/api/skills/skills.routes.ts": {
       "GET \"/skills\"": 1,

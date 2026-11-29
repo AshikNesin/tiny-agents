@@ -1,4 +1,5 @@
 import type { Jsonified } from "../json";
+import { endpoint } from "./endpoint";
 
 export interface PeopleMe {
   guest: boolean;
@@ -14,7 +15,7 @@ export interface GuestData {
 
 export type Guest = Jsonified<GuestData>;
 
-export interface GuestListData {
+interface GuestListData {
   guests: GuestData[];
 }
 
@@ -29,3 +30,10 @@ export interface GuestCreateBody {
 export interface GuestRemoved {
   removed: true;
 }
+
+export const peopleEndpoints = {
+  me: endpoint<PeopleMe>()("get", "/people/me"),
+  list: endpoint<GuestList>()("get", "/people"),
+  add: endpoint<Guest, GuestCreateBody>()("post", "/people"),
+  remove: endpoint<GuestRemoved>()("delete", "/people/:userId"),
+};
