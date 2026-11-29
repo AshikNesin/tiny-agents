@@ -4,7 +4,7 @@ export const DESKTOP_QUERY = "(min-width: 768px)";
 
 const supported = () => typeof window.matchMedia === "function";
 
-export function matchesMedia(query: string): boolean {
+function matchesMedia(query: string): boolean {
   return supported() && window.matchMedia(query).matches;
 }
 
