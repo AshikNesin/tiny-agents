@@ -65,6 +65,10 @@ export const gates = [
   { name: "Duplicate functions", run: "pnpm check:duplicates" },
   { name: "No comments", run: "pnpm check:comments" },
   {
+    name: "Endpoint ratchet",
+    run: "pnpm check:endpoints --base origin/${GITHUB_BASE_REF:-main}",
+  },
+  {
     name: "Migrations are up to date with the schema",
     job: "migrations",
     exclusive: true,

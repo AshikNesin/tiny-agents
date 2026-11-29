@@ -1,4 +1,6 @@
 import type { Jsonified } from "../json";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
 import type { RoutineRunStatus } from "../machines/routine-run";
 
 export type Schedule =
@@ -38,7 +40,7 @@ export interface MessageRate {
 
 export type Routine = Jsonified<RoutineData>;
 
-export type RoutineWithPreviewData = RoutineData & { nextFireTimes: string[] };
+type RoutineWithPreviewData = RoutineData & { nextFireTimes: string[] };
 export type RoutineWithPreview = Jsonified<RoutineWithPreviewData>;
 
 export interface RoutineRunData {
@@ -93,3 +95,23 @@ export type RoutineCreateBody = RoutineUpdateBody & {
   prompt: string;
   schedule: Schedule;
 };
+
+export interface RoutineRunsQuery {
+  limit?: number;
+}
+
+export const routineEndpoints = {
+  list: endpoint<Routine[]>()("get", "/routines"),
+  create: endpoint<RoutineWithPreview, RoutineCreateBody>()("post", "/routines"),
+  recentRuns: endpoint<RoutineRuns, undefined, RoutineRunsQuery>()("get", "/routines/runs/recent"),
+  get: endpoint<Routine>()("get", "/routines/:id"),
+  update: endpoint<RoutineWithPreview, RoutineUpdateBody>()("patch", "/routines/:id"),
+  remove: endpoint<Deleted>()("delete", "/routines/:id"),
+  pause: endpoint<Routine>()("post", "/routines/:id/pause"),
+  resume: endpoint<Routine>()("post", "/routines/:id/resume"),
+  runNow: endpoint<RoutineRunStarted>()("post", "/routines/:id/run"),
+  rotateHook: endpoint<RoutineHook>()("post", "/routines/:id/hook"),
+  listRuns: endpoint<RoutineRuns, undefined, RoutineRunsQuery>()("get", "/routines/:id/runs"),
+};
+
+export const routineHook = endpoint<RoutineHookAccepted>()("post", "/routines/hooks/:token");

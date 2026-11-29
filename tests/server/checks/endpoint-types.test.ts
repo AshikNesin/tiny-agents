@@ -1,0 +1,138 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+
+const repoRoot = process.cwd();
+const from = (file: string) => JSON.stringify(path.join(repoRoot, file));
+
+const PRELUDE = `
+import { ok } from ${from("packages/core/src/utils/api-response.utils.ts")};
+import { endpoint } from ${from("apps/web/src/shared/api/endpoint.ts")};
+import { reply, routes } from ${from("apps/web/src/server/api/routes.ts")};
+import { client } from ${from("apps/web/src/client/lib/endpoint-client.ts")};
+interface Thing { id: string; name: string }
+const things = {
+  get: endpoint<Thing>()("get", "/things/:id"),
+  rename: endpoint<Thing, { name: string }>()("patch", "/things/:id"),
+};
+const router = routes();
+const api = client(things);
+export { ok, reply, router, api, things };
+`;
+
+const FIXTURES: Record<string, string> = {
+  "agrees.ts": `
+router.on(things.get, (c) => reply(c, { id: c.req.param("id"), name: "a" }));
+router.on(things.rename, "signedIn", async (c) => reply(c, { id: c.req.param("id"), name: "b" }));
+export const read: Promise<Thing> = api.get({ params: { id: "t1" } });
+export const write: Promise<Thing> = api.rename({ params: { id: 7 }, body: { name: "n" } });
+`,
+  "client-renamed-param.ts": `
+export const read = api.get({ params: { thingId: "t1" } });
+`,
+  "client-missing-param.ts": `
+export const read = api.get({ params: {} });
+`,
+  "client-wrong-body.ts": `
+export const write = api.rename({ params: { id: "t1" }, body: { title: "n" } });
+`,
+  "server-renamed-param.ts": `
+router.on(things.get, (c) => reply(c, { id: c.req.param("thingId"), name: "a" }));
+`,
+  "server-wrong-response.ts": `
+router.on(things.get, (c) => reply(c, { id: 1, name: "a" }));
+`,
+  "server-plain-ok.ts": `
+router.on(things.get, (c) => ok(c, { id: c.req.param("id"), name: "a" }));
+`,
+  "server-missing-tier.ts": `
+router.on(things.rename, async (c) => reply(c, { id: c.req.param("id"), name: "b" }));
+`,
+};
+
+let dir: string;
+let errors: Map<string, string[]>;
+
+beforeAll(() => {
+  dir = mkdtempSync(path.join(tmpdir(), "endpoint-types-"));
+  for (const [file, body] of Object.entries(FIXTURES)) {
+    writeFileSync(path.join(dir, file), PRELUDE + body);
+  }
+  writeFileSync(
+    path.join(dir, "tsconfig.json"),
+    JSON.stringify({
+      extends: path.join(repoRoot, "tsconfig.json"),
+      compilerOptions: { rootDir: "/", noEmit: true },
+      include: [path.join(dir, "*.ts")],
+    }),
+  );
+  const run = spawnSync(
+    path.join(repoRoot, "node_modules/.bin/tsc"),
+    ["-p", path.join(dir, "tsconfig.json"), "--pretty", "false"],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  errors = new Map();
+  let current: string[] | undefined;
+  for (const line of run.stdout.split("\n")) {
+    const match = /^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/.exec(line);
+    if (match) {
+      const file = path.basename(match[1]!);
+      current = [...(errors.get(file) ?? []), `${match[2]} ${match[3]}`];
+      errors.set(file, current);
+    } else if (current && line.trim()) {
+      current[current.length - 1] += `\n${line}`;
+    }
+  }
+}, 120_000);
+
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const codes = (file: string) => (errors.get(file) ?? []).map((text) => text.slice(0, 6));
+
+describe("an endpoint descriptor", () => {
+  it("compiles when the handler and the call agree with it", () => {
+    expect(errors.get("agrees.ts") ?? []).toEqual([]);
+  });
+
+  it("fails a client call that renames a path param", () => {
+    expect(codes("client-renamed-param.ts")).toEqual(["TS2353"]);
+    expect(errors.get("client-renamed-param.ts")![0]).toContain("'thingId'");
+  });
+
+  it("fails a client call that leaves a path param out", () => {
+    expect(codes("client-missing-param.ts")).toEqual(["TS2741"]);
+    expect(errors.get("client-missing-param.ts")![0]).toContain("'id'");
+  });
+
+  it("fails a client call whose body is not the declared body", () => {
+    expect(codes("client-wrong-body.ts")).toEqual(["TS2353"]);
+  });
+
+  it("fails a handler that reads a path param the path does not have", () => {
+    expect(codes("server-renamed-param.ts")).toEqual(["TS2345"]);
+    expect(errors.get("server-renamed-param.ts")![0]).toContain(
+      "'string | undefined' is not assignable to type 'string'",
+    );
+  });
+
+  it("fails a handler whose response is not the declared one, naming it", () => {
+    const [error] = errors.get("server-wrong-response.ts") ?? [];
+    expect(error).toContain(
+      "'EndpointReply<{ id: number; name: string; }>' is not assignable to type 'EndpointReply<Thing>'",
+    );
+    expect(error).not.toContain("JSONRespondReturn");
+  });
+
+  it("fails a handler that answers with a plain ok()", () => {
+    const [error] = errors.get("server-plain-ok.ts") ?? [];
+    expect(error).toContain("Property '[replied]' is missing");
+    expect(error).toContain("EndpointReply<Thing>");
+  });
+
+  it("fails a write endpoint registered without an access tier", () => {
+    expect(codes("server-missing-tier.ts")[0]).toBe("TS2345");
+    expect(errors.get("server-missing-tier.ts")![0]).toContain("[access: RouteAccess, handler:");
+  });
+});

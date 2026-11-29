@@ -1,6 +1,10 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { H, MiddlewareHandler } from "hono/types";
-import type { AppEnv } from "@groot/core/types";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { AppContext, AppEnv } from "@groot/core/types";
+import { ok } from "@groot/core/utils/api-response.utils";
+import type { Jsonified } from "../../shared/json";
+import type { Endpoint, EndpointMethod, Page } from "../../shared/api/endpoint";
 import { assertStepUp } from "./vault/vault.stepup";
 
 export type RouteAccess = "public" | "signedIn" | "stepUp" | "stepUpForSome";
@@ -21,6 +25,38 @@ export function isAccessGuard(handler: unknown): handler is AccessGuard {
   return typeof handler === "function" && "access" in handler;
 }
 
+declare const replied: unique symbol;
+
+export interface EndpointReply<Res> extends Response {
+  readonly [replied]: Res;
+}
+
+export function reply<T>(
+  c: AppContext,
+  data: T,
+  status?: ContentfulStatusCode,
+): EndpointReply<Jsonified<T>> {
+  return ok(c, data, status) as Response as EndpointReply<Jsonified<T>>;
+}
+
+type Reply<Res> = [Res] extends [Page] ? Response : EndpointReply<Res>;
+
+type AnyEndpoint = Endpoint<EndpointMethod, string, unknown, unknown, unknown>;
+
+type EndpointHandler<E> =
+  E extends Endpoint<EndpointMethod, infer P, infer Res, unknown, unknown>
+    ? (c: Context<AppEnv, P>) => Reply<Res> | Promise<Reply<Res>>
+    : never;
+
+type Middleware = MiddlewareHandler<AppEnv>;
+
+type EndpointArgs<E> =
+  E extends Endpoint<"get", string, unknown, unknown, unknown>
+    ? [handler: EndpointHandler<E>] | [middleware: Middleware[], handler: EndpointHandler<E>]
+    :
+        | [access: RouteAccess, handler: EndpointHandler<E>]
+        | [access: RouteAccess, middleware: Middleware[], handler: EndpointHandler<E>];
+
 export function routes() {
   const hono = new Hono<AppEnv>();
   const register = hono.on.bind(hono) as (method: string, path: string, ...handlers: H[]) => void;
@@ -32,8 +68,14 @@ export function routes() {
     (method: WriteMethod) =>
     <P extends string>(path: P, access: RouteAccess, ...handlers: H<AppEnv, P>[]): void =>
       register(method, path, accessGuard(access) as H, ...(handlers as H[]));
+  const on = <E extends AnyEndpoint>(route: E, ...args: EndpointArgs<E>): void => {
+    const parts: unknown[] = args.flat();
+    const guard = route.method === "get" ? [] : [accessGuard(parts.shift() as RouteAccess)];
+    register(route.method, route.path, ...([...guard, ...parts] as H[]));
+  };
   return {
     hono,
+    on,
     use: hono.use.bind(hono) as (typeof hono)["use"],
     get: read("get"),
     post: write("post"),

@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { Boom } from "@groot/core/errors";
 import { env } from "@groot/core/env";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
 import { addJob } from "@groot/jobs/server/queue";
 import { db, routineEvents, routineRuns, routines } from "../../db";
-import type { RoutineHook, RoutineHookAccepted } from "../../../shared/api/routines";
+import { fillPath } from "../../../shared/api/endpoint";
+import { routineHook, type RoutineHook } from "../../../shared/api/routines";
 import { ROUTINE_FIRE_JOB, type RoutineFirePayload } from "./routines.arming";
 import { formatIst, safeParseSchedule } from "./routines.schedule";
 
@@ -23,7 +23,7 @@ const DELIVERY_HEADERS = ["idempotency-key", "x-github-delivery", "x-delivery-id
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function hookUrl(token: string): string {
-  return `${env.ORIGIN.replace(/\/+$/, "")}/api/v1/routines/hooks/${token}`;
+  return `${env.ORIGIN.replace(/\/+$/, "")}/api/v1${fillPath(routineHook.path, { token })}`;
 }
 
 export async function rotateHook(id: string): Promise<RoutineHook> {
@@ -144,14 +144,16 @@ export function composeEventsSection(
 
 export const hookRouter = routes();
 
-hookRouter.post(
-  "/routines/hooks/:token",
+hookRouter.on(
+  routineHook,
   "public",
-  routeBodyLimit(HOOK_BODY_LIMIT_BYTES, {
-    onError: () => {
-      throw Boom.entityTooLarge("Webhook payloads are limited to 256 KB");
-    },
-  }),
+  [
+    routeBodyLimit(HOOK_BODY_LIMIT_BYTES, {
+      onError: () => {
+        throw Boom.entityTooLarge("Webhook payloads are limited to 256 KB");
+      },
+    }),
+  ],
   async (c) => {
     const token = c.req.param("token");
     const routine = await db.query.routines.findFirst({
@@ -174,8 +176,8 @@ hookRouter.post(
       })
       .onConflictDoNothing()
       .returning({ id: routineEvents.id });
-    if (fresh.length === 0) return ok<RoutineHookAccepted>(c, { duplicate: true });
+    if (fresh.length === 0) return reply(c, { duplicate: true });
     await queueHookFire(routine.id, now, now);
-    return ok<RoutineHookAccepted>(c, { duplicate: false }, 202);
+    return reply(c, { duplicate: false }, 202);
   },
 );

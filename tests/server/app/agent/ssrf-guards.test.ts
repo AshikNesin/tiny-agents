@@ -475,6 +475,27 @@ describe("browser navigation guard (S7b)", () => {
   );
 
   it.skipIf(!chromiumPath)(
+    "in real Chromium, a refused redirect commits no error page that could interrupt the next navigation",
+    async () => {
+      const { browser, page, session, S } = await realChrome();
+      try {
+        const committed: string[] = [];
+        page.on("framenavigated", (frame) => {
+          if (frame === page.mainFrame()) committed.push(frame.url());
+        });
+        for (let i = 0; i < 3; i++) {
+          await expect(session.navigate(`${S}/go`)).rejects.toThrow(/redirected to a private/);
+          expect(await session.navigate(`${S}/`)).toEqual({ url: `${S}/`, status: 200 });
+        }
+        expect(committed.filter((url) => url.startsWith("chrome-error:"))).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    },
+    30_000,
+  );
+
+  it.skipIf(!chromiumPath)(
     "in real Chromium, a meta refresh, a script and window.open after the load never reach 127.0.0.1",
     async () => {
       const { browser, page, session, target, S } = await realChrome();
