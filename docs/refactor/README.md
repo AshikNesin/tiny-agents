@@ -24,6 +24,7 @@ and `pnpm build` green.
 | 15    | A closed phone drawer that still takes keyboard focus       | done   |
 | 22    | A superseded list load that answers with stale data         | done   |
 | 23    | An app release bumped by hand in three files                | done   |
+| 17    | A route that only breaks in the production build            | done   |
 
 ## groot
 
