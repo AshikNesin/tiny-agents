@@ -41,6 +41,10 @@ endpoint and capabilities, and the engine
   in, and Test reads an upstream 404 as a missing or wrong base path.
   Cloudflare's API to list custom providers needs a token with AI Gateway
   edit rights, so the base paths are entered by hand.
+  A Claude row named `anthropic/<model>` is served from the gateway's native
+  `/anthropic` endpoint under its bare id, never `/compat`, which drops
+  prompt caching. Claude rows on OpenRouter (`anthropic/…`) send
+  Anthropic's cache breakpoints too.
 - **Gateway route.** An `openai-chat` account can also go through a gateway
   account instead of an endpoint of its own (`viaProviderId`,
   `settings.upstream`, `settings.basePath`). The API keeps it; the dialog

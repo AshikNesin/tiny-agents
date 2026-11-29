@@ -7,7 +7,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import type { CredentialResolver, ModelConfig } from "./config";
-import { buildProviders } from "./kinds";
+import { buildProviders, gatewayModelRoute } from "./kinds";
 
 const PIXEL =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -115,7 +115,12 @@ export function testUnsavedModel(
 ): Promise<TestResult> {
   const models = createModels();
   for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
-  const model = models.getModel(providerId, upstreamId);
+  const account = config.providers.find((p) => p.id === providerId);
+  const route =
+    account?.kind === "cloudflare-ai-gateway"
+      ? gatewayModelRoute(account, upstreamId)
+      : { providerId, upstreamId };
+  const model = models.getModel(route.providerId, route.upstreamId);
   if (!model) return Promise.resolve({ ok: false, latencyMs: 0, error: "The model isn't set up." });
   return testModelCall(models, model, options);
 }

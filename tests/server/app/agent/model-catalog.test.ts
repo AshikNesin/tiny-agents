@@ -8,6 +8,7 @@ import type {
   ProviderAccount,
 } from "../../../../packages/models/src/config";
 import { buildProviders, classifierProviderId } from "../../../../packages/models/src/kinds";
+import { testUnsavedModel } from "../../../../packages/models/src/test-call";
 
 const account = (overrides: Partial<ProviderAccount> & Pick<ProviderAccount, "id" | "kind">) =>
   ({
@@ -364,5 +365,119 @@ describe("Cloudflare AI Gateway accounts (issue #216)", () => {
     expect(
       found.find((m) => m.upstreamId === "workers-ai/@cf/zai-org/glm-5.3-flash")?.name,
     ).toMatch(/\(Workers AI\)$/);
+  });
+});
+
+describe("prompt caching on Claude models reached through an aggregator", () => {
+  async function requestBody(config: ModelConfig, modelId: string) {
+    const { catalog, models } = catalogOf(config);
+    const bodies: unknown[] = [];
+    const fetch = async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response("{}", { status: 400 });
+    };
+    await models.completeSimple(
+      catalog.piModel(modelId)!,
+      {
+        systemPrompt: "You are a bot.",
+        messages: [
+          {
+            role: "user",
+            content: [{ type: "text", text: "hi" }],
+            timestamp: 1,
+          },
+        ],
+      },
+      { fetch, maxRetries: 0 } as Parameters<typeof models.completeSimple>[2],
+    );
+    return JSON.stringify(bodies[0]);
+  }
+
+  it("sends a gateway anthropic/ model to Cloudflare's native Anthropic endpoint, which caches", () => {
+    const { catalog } = catalogOf({
+      providers: [
+        account({
+          id: "gw",
+          kind: "cloudflare-ai-gateway",
+          settings: { accountId: "acc", gatewayId: "gate" },
+        }),
+      ],
+      models: [
+        row({
+          id: "opus",
+          providerId: "gw",
+          upstreamId: "anthropic/claude-opus-5-5",
+        }),
+      ],
+      roles: {},
+    });
+    expect(catalog.route("opus")).toMatchObject({
+      providerId: "gw",
+      upstreamId: "claude-opus-5-5",
+    });
+    expect(catalog.piModel("opus")).toMatchObject({
+      id: "claude-opus-5-5",
+      api: "anthropic-messages",
+      baseUrl:
+        "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/anthropic",
+    });
+  });
+
+  it("tests an unsaved gateway anthropic/ model on the native endpoint", async () => {
+    const urls: string[] = [];
+    const fetch = async (url: string | URL | Request) => {
+      urls.push(String(url));
+      return new Response("{}", { status: 400 });
+    };
+    await testUnsavedModel(
+      {
+        providers: [
+          account({
+            id: "gw",
+            kind: "cloudflare-ai-gateway",
+            settings: { accountId: "acc", gatewayId: "gate" },
+          }),
+        ],
+        models: [
+          row({
+            id: "opus",
+            providerId: "gw",
+            upstreamId: "anthropic/claude-opus-5-5",
+          }),
+        ],
+        roles: {},
+      },
+      credentials,
+      "gw",
+      "anthropic/claude-opus-5-5",
+      { fetch },
+    );
+    expect(urls).toEqual([
+      expect.stringContaining("gateway.ai.cloudflare.com/v1/acc/gate/anthropic/v1/messages"),
+    ]);
+  });
+
+  it("marks cache breakpoints on Claude models served by OpenRouter", async () => {
+    const body = await requestBody(
+      {
+        providers: [
+          account({
+            id: "or",
+            kind: "openai-chat",
+            baseUrl: "https://openrouter.ai/api/v1",
+          }),
+        ],
+        models: [
+          row({
+            id: "opus",
+            providerId: "or",
+            upstreamId: "anthropic/claude-opus-5.5",
+          }),
+        ],
+        roles: {},
+      },
+      "opus",
+    );
+    expect(body).toContain('"cache_control":{"type":"ephemeral"}');
   });
 });

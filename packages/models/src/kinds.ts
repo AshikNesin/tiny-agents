@@ -194,17 +194,25 @@ function customProvidersFor(
   return [...configured, ...[...extra].map((slug) => ({ slug }))];
 }
 
+const ANTHROPIC_PREFIX = "anthropic/";
+
 export function gatewayModelRoute(
   account: Pick<ProviderAccount, "id">,
   upstreamId: string,
 ): { providerId: string; upstreamId: string } {
   const slug = customSlugOf(upstreamId);
-  return slug
-    ? {
-        providerId: customProviderId(account.id, slug),
-        upstreamId: upstreamId.slice(slug.length + 1),
-      }
-    : { providerId: account.id, upstreamId };
+  if (slug) {
+    return {
+      providerId: customProviderId(account.id, slug),
+      upstreamId: upstreamId.slice(slug.length + 1),
+    };
+  }
+  return {
+    providerId: account.id,
+    upstreamId: upstreamId.startsWith(ANTHROPIC_PREFIX)
+      ? upstreamId.slice(ANTHROPIC_PREFIX.length)
+      : upstreamId,
+  };
 }
 
 export function gatewayCustomBaseUrl(
@@ -279,12 +287,16 @@ function gatewayProviders(
   const chat = rows
     .filter((row) => row.type === "chat" && customOf(row).providerId === account.id)
     .map((row) => {
-      const base = GATEWAY_CATALOG.get(row.upstreamId);
-      const api = (base?.api as ChatApi | undefined) ?? "openai-completions";
+      const { upstreamId } = customOf(row);
+      const base = GATEWAY_CATALOG.get(upstreamId);
+      const claude = row.upstreamId.startsWith(ANTHROPIC_PREFIX);
+      const api =
+        (base?.api as ChatApi | undefined) ??
+        (claude ? "anthropic-messages" : "openai-completions");
       const baseUrl = base
         ? placeholderBase(base.baseUrl)
-        : `${frontDoor}/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/compat`;
-      return chatModel(row, account.id, api, baseUrl, base);
+        : `${frontDoor}/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/${claude ? "anthropic" : "compat"}`;
+      return chatModel({ ...row, upstreamId }, account.id, api, baseUrl, base);
     });
   const providers: Provider[] = [
     createProvider({
@@ -410,6 +422,16 @@ function gatewayRouteProvider(
   }) as Provider;
 }
 
+function withOpenRouterCaching(row: ModelRow, baseUrl: string): ModelRow {
+  const claudeOnOpenRouter =
+    URL.canParse(baseUrl) &&
+    new URL(baseUrl).hostname === "openrouter.ai" &&
+    row.upstreamId.startsWith(ANTHROPIC_PREFIX);
+  return claudeOnOpenRouter
+    ? { ...row, compat: { cacheControlFormat: "anthropic", ...row.compat } }
+    : row;
+}
+
 export function buildProviders(config: ModelConfig, credentials: CredentialResolver): Provider[] {
   const byId = new Map(config.providers.map((account) => [account.id, account]));
   const providers: Provider[] = [];
@@ -439,7 +461,9 @@ export function buildProviders(config: ModelConfig, credentials: CredentialResol
         auth: keyAuth(`${spec.label} key`, account, credentials),
         models: rows
           .filter((row) => row.type === "chat")
-          .map((row) => chatModel(row, account.id, spec.api!, baseUrl)),
+          .map((row) =>
+            chatModel(withOpenRouterCaching(row, baseUrl), account.id, spec.api!, baseUrl),
+          ),
         api: API_FACTORIES[spec.api](),
       }) as Provider,
     );
