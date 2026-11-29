@@ -62,21 +62,19 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
   const showBrowserPanel = browser.show;
   const showComputerPanel = computer.show;
   useEffect(() => {
-    const listeners = [
-      ["browser", showBrowserPanel],
-      ["computer", showComputerPanel],
-    ] as const;
-    const handlers = listeners.map(([kind, show]) => {
-      const onShow = () => {
-        setLayout("docked");
-        show();
-      };
-      window.addEventListener(showLiveEvent(kind), onShow);
-      return [kind, onShow] as const;
-    });
+    const onBrowser = () => {
+      setLayout("docked");
+      showBrowserPanel();
+    };
+    const onComputer = () => {
+      setLayout("docked");
+      showComputerPanel();
+    };
+    window.addEventListener(showLiveEvent("browser"), onBrowser);
+    window.addEventListener(showLiveEvent("computer"), onComputer);
     return () => {
-      for (const [kind, onShow] of handlers)
-        window.removeEventListener(showLiveEvent(kind), onShow);
+      window.removeEventListener(showLiveEvent("browser"), onBrowser);
+      window.removeEventListener(showLiveEvent("computer"), onComputer);
     };
   }, [showBrowserPanel, showComputerPanel, setLayout]);
 
