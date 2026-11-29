@@ -8,13 +8,17 @@ import { computerSetupHint, getComputerSessions } from "../bots/computer.session
 import { issueComputerVncTicket, issueDesktopVncTicket } from "./computer.vnc";
 import { listProfiles } from "./profiles";
 import { liveRouter, OWNER_TAB, type LiveAddress, type LiveSurface } from "./live.router";
-import type {
-  BrowserProfile,
-  BrowserStatus,
-  ComputerStatus,
-  DesktopList,
-  OpenPhase,
-  PageBrowserList,
+import {
+  browserBotEndpoints,
+  browserPageEndpoints,
+  computerBotEndpoints,
+  computerPageEndpoints,
+  type BrowserProfile,
+  type BrowserStatus,
+  type ComputerStatus,
+  type DesktopList,
+  type OpenPhase,
+  type PageBrowserList,
 } from "../../../shared/api/live";
 
 type LiveBrowser = NonNullable<ReturnType<BrowserSessions["get"]>>;
@@ -54,6 +58,7 @@ const browser: LiveSurface<LiveBrowser> = {
   touchOnTakeover: true,
   resize: { cannot: "This browser cannot be resized.", failed: "Could not resize the browser." },
   profiles: {
+    endpoints: browserPageEndpoints,
     notFound: "No such browser.",
     notRunning: "This browser is not running.",
     issueTicket: ({ userId, at }) =>
@@ -80,6 +85,7 @@ const browser: LiveSurface<LiveBrowser> = {
     },
   },
   bots: {
+    endpoints: browserBotEndpoints,
     notRunning: "No browser session for this bot yet.",
     issueTicket: ({ userId, scope, at, viewOnly }) =>
       issueVncTicket({ userId, botId: scope, target: at, viewOnly }),
@@ -127,6 +133,7 @@ const computer: LiveSurface<LiveComputer> = {
     openFailed: "Could not open the app.",
   },
   profiles: {
+    endpoints: computerPageEndpoints,
     notFound: "No such desktop.",
     notRunning: "This desktop is not running.",
     issueTicket: ({ userId, at }) => issueDesktopVncTicket({ userId, profile: at.profile }),
@@ -152,6 +159,7 @@ const computer: LiveSurface<LiveComputer> = {
     },
   },
   bots: {
+    endpoints: computerBotEndpoints,
     notRunning: "No desktop is running for this bot yet.",
     issueTicket: ({ userId, scope, at, viewOnly }) =>
       issueComputerVncTicket({ userId, botId: scope, profile: at.profile, viewOnly }),

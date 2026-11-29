@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { botsApi } from "./bots-api";
 import type { OwnerAnswer } from "./chat-types";
 import { errorMessage } from "./errors";
+import { computerBotApi } from "./live-api";
 
 export interface OwnerActions {
   decideApproval(
@@ -32,7 +33,8 @@ function httpOwnerActions(botId: string): OwnerActions {
         options.everyBot,
       ),
     answerQuestions: (taskId, answers) => botsApi.answerQuestions(botId, taskId, answers),
-    handBackComputer: () => botsApi.computerDriver(botId, "agent"),
+    handBackComputer: () =>
+      computerBotApi.driver({ params: { id: botId }, body: { driver: "agent" } }),
   };
 }
 

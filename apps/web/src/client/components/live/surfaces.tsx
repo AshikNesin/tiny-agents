@@ -8,11 +8,26 @@ import type {
   PageBrowser,
   PageBrowserList,
 } from "../../../shared/api/live";
-import { botsApi } from "../../lib/bots-api";
-import { browserPageApi } from "../../lib/browser-page-api";
-import { computerApi } from "../../lib/computer-api";
 import { DESKTOP_SHORTCUTS } from "../../lib/desktop-keys";
+import { browserBotApi, browserPageApi, computerBotApi, computerPageApi } from "../../lib/live-api";
+import type { Driver } from "../../lib/live-view";
 import type { LiveSurface } from "./surface";
+
+const byBot = (api: Pick<typeof computerBotApi, "driver" | "start" | "reset">) => ({
+  driver: (id: string, driver: Driver) => api.driver({ params: { id }, body: { driver } }),
+  start: (id: string) => api.start({ params: { id } }),
+  reset: (id: string) => api.reset({ params: { id } }),
+});
+
+const byProfile = (
+  api: Pick<typeof computerPageApi, "start" | "vncTicket" | "driver" | "reset">,
+) => ({
+  start: (profile: string) => api.start({ params: { profile } }),
+  ticket: (profile: string) => api.vncTicket({ params: { profile } }),
+  driver: (profile: string, driver: Driver) =>
+    api.driver({ params: { profile }, body: { driver } }),
+  reset: (profile: string) => api.reset({ params: { profile } }),
+});
 
 export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBrowser> = {
   kind: "browser",
@@ -30,10 +45,8 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     resizeTestId: "browser-resize",
     closeLabel: "Close browser panel",
     api: {
-      status: (id) => botsApi.browserStatus(id),
-      driver: (id, driver) => botsApi.browserDriver(id, driver),
-      start: (id) => botsApi.browserStart(id),
-      reset: (id) => botsApi.browserResetProfile(id),
+      ...byBot(browserBotApi),
+      status: (id) => browserBotApi.status({ params: { id } }),
     },
     startFailed: "Failed to open the browser",
     resetCopy: (status) =>
@@ -106,7 +119,11 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       "The bots' browsers on the sandbox VM. Click one to use it yourself; bots on it wait.",
     selectedKey: "tiny-agents:browser-page-profile",
     deepLink: true,
-    api: browserPageApi,
+    api: {
+      ...byProfile(browserPageApi),
+      list: () => browserPageApi.list(),
+      resize: (profile, size) => browserPageApi.resize({ params: { profile }, body: size }),
+    },
     items: (list) => list.browsers,
     withItems: (list, browsers) => ({ ...list, browsers }),
     available: (list) => list.liveView,
@@ -175,10 +192,8 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
     resizeLabel: "Resize computer panel",
     closeLabel: "Close computer panel",
     api: {
-      status: (id) => botsApi.computerStatus(id),
-      driver: (id, driver) => botsApi.computerDriver(id, driver),
-      start: (id) => botsApi.computerStart(id),
-      reset: (id) => botsApi.computerReset(id),
+      ...byBot(computerBotApi),
+      status: (id) => computerBotApi.status({ params: { id } }),
     },
     startFailed: "Failed to open the computer",
     resetCopy: (status) => {
@@ -235,7 +250,7 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
       "The bots' desktops on the sandbox VM. Click one to use it yourself; bots on it wait.",
     selectedKey: "tiny-agents:computer-desktop",
     deepLink: false,
-    api: computerApi,
+    api: { ...byProfile(computerPageApi), list: () => computerPageApi.list() },
     items: (list) => list.desktops,
     withItems: (list, desktops) => ({ ...list, desktops }),
     available: (list) => list.configured,
@@ -277,8 +292,8 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
     },
     reset: { label: "Reset desktop", title: "Close this desktop and wipe its settings" },
     apps: {
-      list: (profile) => computerApi.apps(profile),
-      open: (profile, id) => computerApi.openApp(profile, id),
+      list: (profile) => computerPageApi.apps({ params: { profile } }),
+      open: (profile, id) => computerPageApi.openApp({ params: { profile }, body: { id } }),
     },
     keys: DESKTOP_SHORTCUTS,
   },

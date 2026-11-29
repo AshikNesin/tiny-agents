@@ -22,7 +22,8 @@
       "apps/web/src/client/lib/dictation-api.ts"
     ],
     "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"],
-    "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"]
+    "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"],
+    "live": ["apps/web/src/server/api/live/**", "apps/web/src/client/lib/live-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -53,26 +54,7 @@
       "apiClient.post(`/bots/${id}/approvals/${taskId}`)": 1,
       "apiClient.get<ToolPermissionsData>(\"/tool-permissions\")": 1,
       "apiClient.put<ToolPermissionsData>(\"/tool-permissions\")": 1,
-      "apiClient.post(`/bots/${id}/questions/${taskId}`)": 1,
-      "apiClient.get<BrowserStatus>(`/bots/${id}/browser`)": 1,
-      "apiClient.post(`/bots/${id}/browser/driver`)": 1,
-      "apiClient.post<LiveStarting>(`/bots/${id}/browser/start`)": 1,
-      "apiClient.post<VncTicket>(`/bots/${id}/browser/vnc-ticket`)": 1,
-      "apiClient.post(`/bots/${id}/browser/resize`)": 1,
-      "apiClient.delete(`/bots/${id}/browser/profile`)": 1,
-      "apiClient.get<ComputerStatus>(`/bots/${id}/computer`)": 1,
-      "apiClient.post(`/bots/${id}/computer/driver`)": 1,
-      "apiClient.post<LiveStarting>(`/bots/${id}/computer/start`)": 1,
-      "apiClient.post<VncTicket>(`/bots/${id}/computer/vnc-ticket`)": 1,
-      "apiClient.delete(`/bots/${id}/computer/profile`)": 1
-    },
-    "apps/web/src/client/lib/browser-page-api.ts": {
-      "apiClient.get<PageBrowserList>(\"/browser\")": 1,
-      "apiClient.post<LiveStarting>(`${path(profile)}/start`)": 1,
-      "apiClient.post<VncTicket>(`${path(profile)}/vnc-ticket`)": 1,
-      "apiClient.post(`${path(profile)}/resize`)": 1,
-      "apiClient.post(`${path(profile)}/driver`)": 1,
-      "apiClient.delete(path(profile))": 1
+      "apiClient.post(`/bots/${id}/questions/${taskId}`)": 1
     },
     "apps/web/src/client/lib/code/api.ts": {
       "apiClient.get<{ harnesses: HarnessInfo[] }>(`${base}/status`)": 1,
@@ -156,15 +138,6 @@
       "apiClient.post<SuggestedChanges>(`${base}/reviews/${encodeURIComponent(id)}/suggestions`)": 1,
       "apiClient.post(`${base}/reviews/${encodeURIComponent(id)}/discard`)": 1,
       "apiClient.post<ReviewTerminal>(`${base}/reviews/${encodeURIComponent(id)}/terminal`)": 1
-    },
-    "apps/web/src/client/lib/computer-api.ts": {
-      "apiClient.get<DesktopList>(\"/computer\")": 1,
-      "apiClient.post<LiveStarting>(`${path(profile)}/start`)": 1,
-      "apiClient.post<VncTicket>(`${path(profile)}/vnc-ticket`)": 1,
-      "apiClient.post(`${path(profile)}/driver`)": 1,
-      "apiClient.get<DesktopApps>(`${path(profile)}/apps`)": 1,
-      "apiClient.post(`${path(profile)}/apps`)": 1,
-      "apiClient.delete(path(profile))": 1
     },
     "apps/web/src/client/lib/connections-api.ts": {
       "apiClient.get<Connection[]>(\"/connections\")": 1,
@@ -327,9 +300,6 @@
       "GET \"/connections/:id/tools/:tool\"": 1,
       "PATCH \"/connections/:id/tools/:tool\"": 1,
       "POST \"/connections/:id/tools/:tool/call\"": 1
-    },
-    "apps/web/src/server/api/live/live.router.ts": {
-      "GET `/${surface.name}`": 1
     },
     "apps/web/src/server/api/vault/vault.routes.ts": {
       "GET \"/vault\"": 1,
