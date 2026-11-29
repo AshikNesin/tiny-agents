@@ -58,7 +58,7 @@ function androidProblems() {
     const { version } = JSON.parse(readFileSync(packageFile, "utf8"));
     if (version !== name) {
       problems.push(
-        `${MOBILE_PACKAGE} version is ${version} but ${VERSIONS} VERSION_NAME is ${name}. Set both to the release this change ships in.`,
+        `${MOBILE_PACKAGE} version is ${version} but ${VERSIONS} VERSION_NAME is ${name}. Run pnpm mobile:bump <minor|patch> "what changed", which sets both, VERSION_CODE and the mobile/CHANGELOG.md entry.`,
       );
     }
   }
@@ -70,7 +70,7 @@ function androidProblems() {
   const code = Number(property(versions, "VERSION_CODE"));
   if (!(code > mainCode)) {
     problems.push(
-      `This branch changes ${ANDROID_DIR}, and ${VERSIONS} VERSION_CODE is ${code}, ${code === mainCode ? "the same as" : "below"} ${ref}'s ${mainCode}. Set it to ${mainCode + 1}, bump VERSION_NAME and ${MOBILE_PACKAGE} to match, and add a mobile/CHANGELOG.md entry.`,
+      `This branch changes ${ANDROID_DIR}, and ${VERSIONS} VERSION_CODE is ${code}, ${code === mainCode ? "the same as" : "below"} ${ref}'s ${mainCode}. Set it to ${mainCode + 1}: run pnpm mobile:bump <minor|patch> "what changed", which sets it with VERSION_NAME, ${MOBILE_PACKAGE} and a mobile/CHANGELOG.md entry in one step.`,
     );
   }
   return problems;
