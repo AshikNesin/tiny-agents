@@ -14,7 +14,7 @@ export const RUN_BUDGETS = {
   migrations: 15,
   build: 30,
   server: 60,
-  client: 60,
+  client: 75,
   "repo-typecheck": 60,
 };
 
