@@ -24,9 +24,9 @@ type BoundaryRule = {
 );
 
 function endpointScopes(): { scope: string; allow: string[] }[] {
-  const { converted, unconverted } = readEndpoints() as {
+  const { converted, exceptions = {} } = readEndpoints() as {
     converted: Record<string, string[]>;
-    unconverted: Record<string, Record<string, number>>;
+    exceptions?: Record<string, Record<string, string>>;
   };
   const inScope = (scope: string, file: string) =>
     scope.endsWith("/**") ? file.startsWith(scope.slice(0, -2)) : file === scope;
@@ -34,7 +34,7 @@ function endpointScopes(): { scope: string; allow: string[] }[] {
     .flat()
     .map((scope) => ({
       scope,
-      allow: Object.entries(unconverted)
+      allow: Object.entries(exceptions)
         .filter(([file]) => inScope(scope, file))
         .flatMap(([, sites]) => Object.keys(sites)),
     }));

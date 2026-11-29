@@ -9,9 +9,23 @@ import { ENDPOINTS, endpointSites, readEndpoints } from "./lint/endpoints.mjs";
 
 export type Sites = Record<string, Record<string, number>>;
 
+export type Exceptions = Record<string, Record<string, string>>;
+
 export interface Endpoints {
   converted: Record<string, string[]>;
+  exceptions?: Exceptions;
   unconverted: Sites;
+}
+
+export function withoutExceptions(current: Sites, exceptions: Exceptions = {}): Sites {
+  const left: Sites = {};
+  for (const [file, bySite] of Object.entries(current)) {
+    for (const [site, count] of Object.entries(bySite)) {
+      const rest = count - (exceptions[file]?.[site] ? 1 : 0);
+      if (rest > 0) (left[file] ??= {})[site] = rest;
+    }
+  }
+  return left;
 }
 
 const SCANNED = /^apps\/web\/src\/.*\.tsx?$/;
@@ -54,7 +68,22 @@ export function endpointProblems(
 ): string[] {
   const problems: string[] = [];
   const allowed = endpoints.unconverted;
-  for (const [file, bySite] of Object.entries(current)) {
+  const exceptions = endpoints.exceptions ?? {};
+  for (const [file, bySite] of Object.entries(exceptions)) {
+    for (const [site, reason] of Object.entries(bySite)) {
+      if (!current[file]?.[site]) {
+        problems.push(
+          `${file}: ${ENDPOINTS} names \`${site}\` as an exception but the file has none. Delete the exception.`,
+        );
+      }
+      if (!reason.trim()) {
+        problems.push(
+          `${file}: the exception for \`${site}\` gives no reason. Say why routes().on() does not fit it.`,
+        );
+      }
+    }
+  }
+  for (const [file, bySite] of Object.entries(withoutExceptions(current, exceptions))) {
     for (const [site, count] of Object.entries(bySite)) {
       const limit = allowed[file]?.[site] ?? 0;
       if (count > limit) {
@@ -107,9 +136,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (args.includes("--write")) {
     writeFileSync(
       path.join(root, ENDPOINTS),
-      `${JSON.stringify({ ...endpoints, unconverted: current }, null, 2)}\n`,
+      `${JSON.stringify({ ...endpoints, unconverted: withoutExceptions(current, endpoints.exceptions) }, null, 2)}\n`,
     );
-    console.log(`endpoints: wrote ${countSites(current)} unconverted sites to ${ENDPOINTS}`);
+    console.log(`endpoints: wrote the unconverted sites to ${ENDPOINTS}`);
     process.exit(0);
   }
   const ref = args[args.indexOf("--base") + 1];
@@ -117,5 +146,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const problems = endpointProblems(current, endpoints, base);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
-  console.log(`endpoints: ${countSites(current)} unconverted sites, none new`);
+  const left = countSites(withoutExceptions(current, endpoints.exceptions));
+  const named = countSites(current) - left;
+  console.log(`endpoints: ${left} unconverted sites, ${named} named exceptions, none new`);
 }

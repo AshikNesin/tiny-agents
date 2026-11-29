@@ -60,6 +60,10 @@ without returning a typed app, `FEATURES` types each router as
 - The Android client still repeats each path. Generating it from the
   descriptors is left for later.
 - A route registered with a computed path is not counted by the ratchet.
+- Every feature is converted. An SSE stream answers with an event stream, not
+  a reply, so it stays a hand-written registration, named with its reason
+  under `exceptions` in `scripts/lint/endpoints.json`; R26 and
+  `pnpm check:endpoints` allow those and nothing else.
 
 ## Alternatives considered
 

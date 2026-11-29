@@ -54,6 +54,31 @@ describe("endpoint ratchet", () => {
     ]);
   });
 
+  it("allows a named exception, and fails one the file no longer has or one with no reason", () => {
+    const stream = { [BOTS]: { 'GET "/events"': 1 } };
+    const named = (reason: string): Endpoints => ({
+      ...listed({}),
+      exceptions: { [BOTS]: { 'GET "/events"': reason } },
+    });
+    expect(endpointProblems(stream, named("An SSE stream."), null)).toEqual([]);
+    expect(endpointProblems({}, named("An SSE stream."), null)).toEqual([
+      `${BOTS}: scripts/lint/endpoints.json names \`GET "/events"\` as an exception but the file has none. Delete the exception.`,
+    ]);
+    expect(endpointProblems(stream, named(" "), null)).toEqual([
+      `${BOTS}: the exception for \`GET "/events"\` gives no reason. Say why routes().on() does not fit it.`,
+    ]);
+  });
+
+  it("fails a second copy of a named exception", () => {
+    const problems = endpointProblems(
+      { [BOTS]: { 'GET "/events"': 2 } },
+      { ...listed({}), exceptions: { [BOTS]: { 'GET "/events"': "An SSE stream." } } },
+      null,
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('`GET "/events"` is a new hand-written endpoint');
+  });
+
   it("fails a feature that leaves the converted list", () => {
     const base = listed({});
     expect(endpointProblems({}, { converted: {}, unconverted: {} }, base)).toEqual([

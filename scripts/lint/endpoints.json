@@ -1,5 +1,5 @@
 {
-  "$comment": "The endpoint ratchet (docs/adr/0056-an-endpoint-is-declared-once.md). `converted` lists each feature whose endpoints are descriptors, with the paths lint R26 (scripts/lint/repo-plugin.mjs, scoped in scripts/lint/boundaries.ts) holds to routes().on() and client(); a migration PR adds one feature. `unconverted` lists every hand-written route registration and apiClient call left, by file and site; `pnpm check:endpoints` (scripts/check-endpoint-ratchet.ts) fails a site not listed here, an entry the code no longer has, and a site total that grows against the base branch.",
+  "$comment": "The endpoint ratchet (docs/adr/0056-an-endpoint-is-declared-once.md). `converted` lists each feature whose endpoints are descriptors, with the paths lint R26 (scripts/lint/repo-plugin.mjs, scoped in scripts/lint/boundaries.ts) holds to routes().on() and client(). `exceptions` names each hand-written registration that stays one, by file and site, with the reason routes().on() does not fit it; R26 and `pnpm check:endpoints` (scripts/check-endpoint-ratchet.ts) allow those and fail an exception the code no longer has or one without a reason. `unconverted` lists any other hand-written registration or apiClient call left; the check fails a site not listed in either, an entry the code no longer has, and an `unconverted` total that grows against the base branch.",
   "converted": {
     "artifacts": [
       "apps/web/src/server/api/artifacts/**",
@@ -40,15 +40,16 @@
       "apps/web/src/client/lib/code/projects.ts"
     ]
   },
-  "unconverted": {
+  "exceptions": {
     "apps/web/src/server/api/bots/bots.routes.ts": {
-      "GET \"/events\"": 1,
-      "GET \"/bots/:id/stream\"": 1
+      "GET \"/events\"": "The events feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply.",
+      "GET \"/bots/:id/stream\"": "A bot's chat stream is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply."
     },
     "apps/web/src/server/api/code/code.routes.ts": {
-      "GET \"/code/events\"": 1,
-      "GET \"/code/threads/:id/events\"": 1,
-      "GET \"/code/threads/:id/changes\"": 1
+      "GET \"/code/events\"": "The Code list feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply.",
+      "GET \"/code/threads/:id/events\"": "A thread's event feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply.",
+      "GET \"/code/threads/:id/changes\"": "A thread's change feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply."
     }
-  }
+  },
+  "unconverted": {}
 }
