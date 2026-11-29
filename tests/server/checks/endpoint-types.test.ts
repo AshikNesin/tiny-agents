@@ -30,6 +30,11 @@ router.on(things.rename, "signedIn", async (c) => reply(c, { id: c.req.param("id
 export const read: Promise<Thing> = api.get({ params: { id: "t1" } });
 export const write: Promise<Thing> = api.rename({ params: { id: 7 }, body: { name: "n" } });
 export const href: string = pageUrl(content, { id: "t1" });
+export const matched: Promise<Thing> = api.rename({
+  params: { id: "t1" },
+  body: { name: "n" },
+  headers: { "If-Match": "3" },
+});
 `,
   "page-url-missing-param.ts": `
 export const href = pageUrl(content);

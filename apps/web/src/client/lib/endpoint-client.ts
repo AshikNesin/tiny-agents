@@ -11,7 +11,9 @@ type Input<P extends string, Body, Query> = ([keyof PathParams<P>] extends [neve
   ? { params?: undefined }
   : { params: PathParams<P> }) &
   ([Body] extends [undefined] ? { body?: undefined } : { body: Body }) &
-  ([Query] extends [undefined] ? { query?: undefined } : { query?: Query });
+  ([Query] extends [undefined] ? { query?: undefined } : { query?: Query }) & {
+    headers?: Readonly<Record<string, string>>;
+  };
 
 type Call<E> =
   E extends Endpoint<EndpointMethod, infer P, infer Res, infer Body, infer Query>
@@ -28,14 +30,15 @@ type Sent = {
   params?: Readonly<Record<string, string | number>>;
   body?: unknown;
   query?: object;
+  headers?: Readonly<Record<string, string>>;
 };
 
 function send<Res>(route: AnyEndpoint, input: Sent = {}): Promise<Res> {
   const url = fillPath(route.path, input.params ?? {});
-  if (route.method === "get") {
-    return apiClient.request<Res>("get", url, { params: { ...input.query } });
-  }
+  const options = { params: { ...input.query }, headers: { ...input.headers } };
+  if (route.method === "get") return apiClient.request<Res>("get", url, options);
   return apiClient.request<Res>(route.method, url, {
+    ...options,
     body: input.body,
     emptyOk: route.method === "delete",
   });
