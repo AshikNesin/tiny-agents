@@ -1,5 +1,7 @@
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
@@ -26,3 +28,10 @@ export interface TaskUpdateBody {
 }
 
 export type TaskCreateBody = TaskUpdateBody & { title: string };
+
+export const taskEndpoints = {
+  list: endpoint<Task[]>()("get", "/tasks"),
+  create: endpoint<Task, TaskCreateBody>()("post", "/tasks"),
+  update: endpoint<Task, TaskUpdateBody>()("patch", "/tasks/:id"),
+  remove: endpoint<Deleted>()("delete", "/tasks/:id"),
+};

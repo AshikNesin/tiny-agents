@@ -35,9 +35,13 @@ without returning a typed app, `FEATURES` types each router as
   and a plain `ok()` fails for lacking the reply brand.
 - **The client calls it through `client(endpoints)`.** The typed client in
   `apps/web/src/client/lib/endpoint-client.ts` builds one call per descriptor,
-  taking `{ params, body, query }` and returning the declared response; it
-  fills and encodes the path. A `*-api.ts` file of a converted feature is
-  `client(<area>Endpoints)` and nothing else.
+  taking `{ params, body, query, headers }` and returning the declared
+  response; it fills and encodes the path, and a write method sends its query
+  too. A `FormData` body goes as multipart. `pageUrl(route, params)` fills a
+  `page()` endpoint's path. A `*-api.ts` file of a converted feature is
+  `client(<area>Endpoints)`, and wraps a call only for the step-up a route's
+  tier asks for (`steppedCall` from `vault-api.ts`), so the query hooks never
+  handle step-up themselves.
 - **Features convert one at a time, as a ratchet.** `scripts/lint/endpoints.json`
   lists the converted features and every hand-written registration and
   `apiClient` call left. Lint R26 refuses a hand-written one inside a

@@ -1,4 +1,6 @@
 import type { MemoryStatus } from "../machines/memory";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
 
 export type MemoryCategory = "preference" | "fact" | "goal" | "habit";
 
@@ -38,3 +40,14 @@ export interface MemoryUpdateBody {
   until?: string | null;
   restore?: boolean;
 }
+
+export interface MemoryListQuery {
+  includeArchived?: boolean;
+}
+
+export const memoryEndpoints = {
+  list: endpoint<MemoryList, undefined, MemoryListQuery>()("get", "/bots/:id/memories"),
+  create: endpoint<MemoryResult, MemoryCreateBody>()("post", "/bots/:id/memories"),
+  update: endpoint<MemoryResult, MemoryUpdateBody>()("patch", "/memories/:id"),
+  remove: endpoint<Deleted>()("delete", "/memories/:id"),
+};

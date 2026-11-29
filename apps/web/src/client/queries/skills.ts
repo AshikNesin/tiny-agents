@@ -15,7 +15,7 @@ export const useSkills = (options: { enabled?: boolean } = {}) =>
   useResource(SKILLS_KEY, () => skillsApi.list(), "Failed to load skills", options);
 
 export const useSkill = (id: string) =>
-  useResource(skillKey(id), () => skillsApi.get(id), "Failed to load skill");
+  useResource(skillKey(id), () => skillsApi.get({ params: { id } }), "Failed to load skill");
 
 export function useSetSkill(id: string) {
   const client = useQueryClient();
@@ -30,23 +30,23 @@ export function useSkillMutations() {
   const libraryChanged = () =>
     client.invalidateQueries({ queryKey: SKILLS_KEY, refetchType: "none" });
   const create = useMutation({
-    mutationFn: (input: SkillCreateBody) => skillsApi.create(input),
+    mutationFn: (input: SkillCreateBody) => skillsApi.create({ body: input }),
     onSuccess: libraryChanged,
     ...RESOURCE_MUTATION,
   });
   const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: SkillUpdateBody }) =>
-      skillsApi.update(id, input),
+      skillsApi.update({ params: { id }, body: input }),
     onSuccess: libraryChanged,
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
-    mutationFn: (id: string) => skillsApi.remove(id),
+    mutationFn: (id: string) => skillsApi.remove({ params: { id } }),
     onSuccess: libraryChanged,
     ...RESOURCE_MUTATION,
   });
   const preview = useMutation({
-    mutationFn: (input: SkillPreviewBody) => skillsApi.preview(input),
+    mutationFn: (input: SkillPreviewBody) => skillsApi.preview({ body: input }),
     ...RESOURCE_MUTATION,
   });
   return { create, update, remove, preview };

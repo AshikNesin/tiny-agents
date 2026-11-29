@@ -1,5 +1,7 @@
 import type { ConversationTrace, ConversationUsage } from "@tiny-agents/agent";
 
+import { endpoint } from "./endpoint";
+
 export type { TraceEvent, TraceTurn } from "@tiny-agents/agent";
 
 export type TraceSessionKind = "chat" | "past_chat" | "routine" | "delivery";
@@ -57,3 +59,19 @@ export interface TraceSummary {
   tokens: number;
   sideCalls: number;
 }
+
+export interface TraceSessionQuery {
+  kind?: TraceSessionFilter;
+  before?: number;
+}
+
+export interface SideCallQuery {
+  before?: number;
+}
+
+export const traceEndpoints = {
+  summary: endpoint<TraceSummary>()("get", "/traces/summary"),
+  sessions: endpoint<TraceSessionList, undefined, TraceSessionQuery>()("get", "/traces/sessions"),
+  session: endpoint<TraceSessionDetail>()("get", "/traces/sessions/:id"),
+  sideCalls: endpoint<SideCallList, undefined, SideCallQuery>()("get", "/traces/side-calls"),
+};

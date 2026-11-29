@@ -2,6 +2,7 @@ import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import type { BotListEntry } from "../../shared/api/bots";
 import type { MemoryCreateBody, MemoryRecord, MemoryUpdateBody } from "../../shared/api/memories";
 import { botsApi } from "../lib/bots-api";
+import { memoriesApi } from "../lib/memories-api";
 import { useBotsStore } from "../store/bots";
 import { RESOURCE_MUTATION, RESOURCE_QUERY, useResource } from "./resource";
 
@@ -12,7 +13,11 @@ export const useMemories = () =>
     ["memory", "list"],
     async (): Promise<{ bots: BotListEntry[]; memories: Record<string, MemoryRecord[]> }> => {
       const bots = await useBotsStore.getState().loadBots();
-      const lists = await Promise.all(bots.map((bot) => botsApi.listMemories(bot.id)));
+      const lists = await Promise.all(
+        bots.map((bot) =>
+          memoriesApi.list({ params: { id: bot.id }, query: { includeArchived: true } }),
+        ),
+      );
       return {
         bots,
         memories: Object.fromEntries(bots.map((bot, i) => [bot.id, lists[i].memories])),
@@ -45,16 +50,16 @@ export function useSetMemoryEnabled() {
 export function useMemoryMutations() {
   const create = useMutation({
     mutationFn: ({ botId, input }: { botId: string; input: MemoryCreateBody }) =>
-      botsApi.createMemory(botId, input),
+      memoriesApi.create({ params: { id: botId }, body: input }),
     ...RESOURCE_MUTATION,
   });
   const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: MemoryUpdateBody }) =>
-      botsApi.updateMemory(id, input),
+      memoriesApi.update({ params: { id }, body: input }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
-    mutationFn: (id: string) => botsApi.deleteMemory(id),
+    mutationFn: (id: string) => memoriesApi.remove({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const setEnabled = useMutation({

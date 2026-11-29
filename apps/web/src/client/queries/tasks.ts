@@ -17,16 +17,16 @@ export function useSetTask() {
 
 export function useTaskMutations() {
   const create = useMutation({
-    mutationFn: (input: TaskCreateBody) => tasksApi.create(input),
+    mutationFn: (input: TaskCreateBody) => tasksApi.create({ body: input }),
     ...RESOURCE_MUTATION,
   });
   const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: TaskUpdateBody }) =>
-      tasksApi.update(id, input),
+      tasksApi.update({ params: { id }, body: input }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
-    mutationFn: (id: string) => tasksApi.remove(id),
+    mutationFn: (id: string) => tasksApi.remove({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   return { create, update, remove };

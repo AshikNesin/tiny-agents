@@ -13,11 +13,11 @@ export const useGuests = (options: { enabled?: boolean } = {}) =>
 
 export function useGuestMutations() {
   const add = useMutation({
-    mutationFn: (input: GuestCreateBody) => peopleApi.add(input),
+    mutationFn: (input: GuestCreateBody) => peopleApi.add({ body: input }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
-    mutationFn: (id: number) => peopleApi.remove(id),
+    mutationFn: (id: number) => peopleApi.remove({ params: { userId: id } }),
     ...RESOURCE_MUTATION,
   });
   return { add, remove };

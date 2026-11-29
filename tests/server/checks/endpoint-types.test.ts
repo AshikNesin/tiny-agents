@@ -9,17 +9,18 @@ const from = (file: string) => JSON.stringify(path.join(repoRoot, file));
 
 const PRELUDE = `
 import { ok } from ${from("packages/core/src/utils/api-response.utils.ts")};
-import { endpoint } from ${from("apps/web/src/shared/api/endpoint.ts")};
+import { endpoint, page } from ${from("apps/web/src/shared/api/endpoint.ts")};
 import { reply, routes } from ${from("apps/web/src/server/api/routes.ts")};
-import { client } from ${from("apps/web/src/client/lib/endpoint-client.ts")};
+import { client, pageUrl } from ${from("apps/web/src/client/lib/endpoint-client.ts")};
 interface Thing { id: string; name: string }
 const things = {
   get: endpoint<Thing>()("get", "/things/:id"),
   rename: endpoint<Thing, { name: string }>()("patch", "/things/:id"),
 };
+const content = page("/things/:id/content");
 const router = routes();
 const api = client(things);
-export { ok, reply, router, api, things };
+export { ok, reply, router, api, things, content, pageUrl };
 `;
 
 const FIXTURES: Record<string, string> = {
@@ -28,6 +29,15 @@ router.on(things.get, (c) => reply(c, { id: c.req.param("id"), name: "a" }));
 router.on(things.rename, "signedIn", async (c) => reply(c, { id: c.req.param("id"), name: "b" }));
 export const read: Promise<Thing> = api.get({ params: { id: "t1" } });
 export const write: Promise<Thing> = api.rename({ params: { id: 7 }, body: { name: "n" } });
+export const href: string = pageUrl(content, { id: "t1" });
+export const matched: Promise<Thing> = api.rename({
+  params: { id: "t1" },
+  body: { name: "n" },
+  headers: { "If-Match": "3" },
+});
+`,
+  "page-url-missing-param.ts": `
+export const href = pageUrl(content);
 `,
   "client-renamed-param.ts": `
 export const read = api.get({ params: { thingId: "t1" } });
@@ -108,6 +118,10 @@ describe("an endpoint descriptor", () => {
 
   it("fails a client call whose body is not the declared body", () => {
     expect(codes("client-wrong-body.ts")).toEqual(["TS2353"]);
+  });
+
+  it("fails a page url that leaves a path param out", () => {
+    expect(codes("page-url-missing-param.ts")).toEqual(["TS2554"]);
   });
 
   it("fails a handler that reads a path param the path does not have", () => {

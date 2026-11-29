@@ -1,18 +1,4 @@
-import { apiClient } from "@groot/shell/lib/api";
-import type { Deleted } from "../../shared/api/common";
-import type {
-  Skill,
-  SkillCreateBody,
-  SkillPreview,
-  SkillPreviewBody,
-  SkillUpdateBody,
-} from "../../shared/api/skills";
+import { skillEndpoints } from "../../shared/api/skills";
+import { client } from "./endpoint-client";
 
-export const skillsApi = {
-  list: () => apiClient.get<Skill[]>("/skills"),
-  get: (id: string) => apiClient.get<Skill>(`/skills/${id}`),
-  create: (input: SkillCreateBody) => apiClient.post<Skill>("/skills", input),
-  update: (id: string, input: SkillUpdateBody) => apiClient.patch<Skill>(`/skills/${id}`, input),
-  remove: (id: string) => apiClient.delete<Deleted>(`/skills/${id}`),
-  preview: (input: SkillPreviewBody) => apiClient.post<SkillPreview>("/skills/preview", input),
-};
+export const skillsApi = client(skillEndpoints);

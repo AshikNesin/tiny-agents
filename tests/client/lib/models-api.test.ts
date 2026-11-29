@@ -42,10 +42,15 @@ describe("modelsApi and step-up", () => {
     api.post("/models/test", (): ModelTestResult => ({ ok: true, latencyMs: 12 }));
     api.put("/models/providers/:id/connection", () => account);
     await expect(
-      modelsApi.discover({ kind: "openai-chat", baseUrl: "https://api.example.com" }),
+      modelsApi.discover({ body: { kind: "openai-chat", baseUrl: "https://api.example.com" } }),
     ).resolves.toEqual({ models: [] });
-    await expect(modelsApi.test({ modelId: "m1" })).resolves.toEqual({ ok: true, latencyMs: 12 });
-    await expect(modelsApi.updateConnection("a1", { apiKey: "sk-new" })).resolves.toEqual(account);
+    await expect(modelsApi.test({ body: { modelId: "m1" } })).resolves.toEqual({
+      ok: true,
+      latencyMs: 12,
+    });
+    await expect(
+      modelsApi.updateConnection({ params: { id: "a1" }, body: { apiKey: "sk-new" } }),
+    ).resolves.toEqual(account);
     expect(api.requests.map((request) => `${request.method} ${request.path}`)).toEqual([
       "POST /models/discover",
       "POST /models/test",
@@ -58,7 +63,10 @@ describe("modelsApi and step-up", () => {
 
   it("asks for step-up before re-pointing an account, and sends nothing", async () => {
     await expect(
-      modelsApi.updateConnection("a1", { baseUrl: "https://evil.example", apiKey: "sk" }),
+      modelsApi.updateConnection({
+        params: { id: "a1" },
+        body: { baseUrl: "https://evil.example", apiKey: "sk" },
+      }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);
     expect(api.requests).toEqual([]);
   });

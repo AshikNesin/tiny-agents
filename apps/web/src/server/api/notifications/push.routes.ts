@@ -1,18 +1,11 @@
 import type { Context } from "hono";
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { z } from "zod";
 import type { AppEnv } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
 import { fromBase64Url } from "@groot/core/utils/encoding.utils";
 import { pushTo } from "@groot/core/notification/webpush";
-import type {
-  PushDeviceListData,
-  PushDeviceRegistered,
-  PushDeviceRemoved,
-  PushDeviceTest,
-  VapidKey,
-} from "../../../shared/api/push";
+import { pushEndpoints as E, type PushDeviceTest } from "../../../shared/api/push";
 import { serverVapidKeys, vapidSubject } from "./push.channel";
 import {
   deviceTarget,
@@ -47,27 +40,25 @@ const deviceSchema = z.object({
 
 const userIdOf = (c: Context<AppEnv>) => c.get("viewer").userId;
 
-router.get("/notifications/vapid-key", async (c) => {
+router.on(E.vapidKey, async (c) => {
   const keys = await serverVapidKeys();
-  return ok(c, { publicKey: keys.publicKey } satisfies VapidKey);
+  return reply(c, { publicKey: keys.publicKey });
 });
 
-router.post("/notifications/devices", "signedIn", async (c) => {
+router.on(E.register, "signedIn", async (c) => {
   const body = await parseBody(c, deviceSchema);
   const id = await registerDevice(userIdOf(c), body);
-  return ok(c, { id } satisfies PushDeviceRegistered);
+  return reply(c, { id });
 });
 
-router.get("/notifications/devices", async (c) =>
-  ok(c, { devices: await listDevices(userIdOf(c)) } satisfies PushDeviceListData),
-);
+router.on(E.devices, async (c) => reply(c, { devices: await listDevices(userIdOf(c)) }));
 
-router.delete("/notifications/devices/:id", "signedIn", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   await removeDevice(userIdOf(c), parseStringParam(c.req.param("id"), "id"));
-  return ok(c, { removed: true } satisfies PushDeviceRemoved);
+  return reply(c, { removed: true as const });
 });
 
-router.post("/notifications/devices/:id/test", "signedIn", async (c) => {
+router.on(E.test, "signedIn", async (c) => {
   const target = await deviceTarget(userIdOf(c), parseStringParam(c.req.param("id"), "id"));
   const outcome = await pushTo(
     target,
@@ -91,7 +82,7 @@ router.post("/notifications/devices/:id/test", "signedIn", async (c) => {
   await reportOutcome(target.id, outcome);
   const result: PushDeviceTest =
     outcome.kind === "sent" ? { ok: true } : { ok: false, reason: outcome.detail };
-  return ok(c, result);
+  return reply(c, result);
 });
 
 export default router.hono;

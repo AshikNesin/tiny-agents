@@ -1,4 +1,6 @@
 import type { Jsonified } from "../json";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
 
 export interface SkillFile {
   path: string;
@@ -56,3 +58,12 @@ export interface SkillUpdateBody {
   allBots?: boolean;
   botIds?: string[];
 }
+
+export const skillEndpoints = {
+  list: endpoint<Skill[]>()("get", "/skills"),
+  preview: endpoint<SkillPreview, SkillPreviewBody>()("post", "/skills/preview"),
+  create: endpoint<Skill, SkillCreateBody>()("post", "/skills"),
+  get: endpoint<Skill>()("get", "/skills/:id"),
+  update: endpoint<Skill, SkillUpdateBody>()("patch", "/skills/:id"),
+  remove: endpoint<Deleted>()("delete", "/skills/:id"),
+};

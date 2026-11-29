@@ -39,7 +39,7 @@ import { toast } from "sonner";
 import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
 import type { AttachmentRef } from "../lib/chat-types";
-import { botsApi } from "../lib/bots-api";
+import { uploadsApi, uploadUrl } from "../lib/uploads-api";
 import {
   canSend as draftCanSend,
   composerTextSchema,
@@ -318,8 +318,12 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   }, [coarsePointer, enabled]);
 
   const staging: Staging<AttachmentRef> = {
-    upload: async (file) => (await botsApi.upload(file)).ref,
-    deleteUpload: (ref) => botsApi.deleteUpload(ref.uploadId),
+    upload: async (file) => {
+      const form = new FormData();
+      form.append("file", file);
+      return (await uploadsApi.upload({ body: form })).ref;
+    },
+    deleteUpload: (ref) => uploadsApi.remove({ params: { id: ref.uploadId } }),
     current: () => stagedRef.current,
     update: setStaged,
     notify: (message) => toast.error(message),
@@ -378,8 +382,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           sent,
           (attachment) => ({
             name: attachment.name,
-            previewUrl:
-              attachment.kind === "image" ? botsApi.uploadUrl(attachment.uploadId) : undefined,
+            previewUrl: attachment.kind === "image" ? uploadUrl(attachment.uploadId) : undefined,
           }),
         );
         setStaged(restored.staged);

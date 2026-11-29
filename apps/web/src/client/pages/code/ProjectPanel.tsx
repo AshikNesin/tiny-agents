@@ -14,7 +14,7 @@ import {
 import { monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
-import { botsApi } from "../../lib/bots-api";
+import { memoriesApi } from "../../lib/memories-api";
 import { relativeTime } from "../../lib/bot-groups";
 import { codeApi, threadPath, type ThreadSummary } from "../../lib/code/api";
 import {
@@ -426,7 +426,7 @@ function ContextBlock({
 function Memories({ botId }: { botId: string }) {
   const saved = useResource(
     ["bots", botId, "memories", "active"],
-    () => botsApi.listMemories(botId, false),
+    () => memoriesApi.list({ params: { id: botId }, query: { includeArchived: false } }),
     "Could not load the project's memory.",
   );
   const memories =
