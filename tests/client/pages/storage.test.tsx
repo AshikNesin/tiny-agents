@@ -1,6 +1,3 @@
-/**
- * @vitest-environment jsdom
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,6 +12,7 @@ import { FIXED_NOW } from "../../test-clock";
 let objects: Map<string, string>;
 let contentTypes: Map<string, string>;
 let requests: string[];
+let undated: Set<string>;
 
 function listing(folder: string): FileInfo[] {
   const folders = new Set<string>();
@@ -29,7 +27,7 @@ function listing(folder: string): FileInfo[] {
         key,
         name: rest,
         size: body.length,
-        lastModified: new Date(FIXED_NOW).toISOString(),
+        lastModified: undated.has(key) ? null : new Date(FIXED_NOW).toISOString(),
         isDirectory: false,
       });
     }
@@ -125,6 +123,7 @@ beforeEach(() => {
   ]);
   requests = [];
   contentTypes = new Map();
+  undated = new Set();
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
 });
 
@@ -143,6 +142,17 @@ describe("Storage browser", () => {
     await screen.findByText("one.txt", { selector: "td *" });
     await user.click(screen.getByRole("button", { name: "Go to root folder" }));
     await screen.findByText("root.txt", { selector: "td *" });
+  });
+
+  it("shows a dash, not 1970, for a file whose date the store does not know", async () => {
+    undated.add("root.txt");
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    const cells = within(rowOf("root.txt")).getAllByRole("cell");
+    expect(cells.map((cell) => cell.textContent)).toContain("-");
+    expect(rowOf("root.txt")).not.toHaveTextContent("1970");
+    expect(cardOf("root.txt")).not.toHaveTextContent("1970");
   });
 
   it("drops a selection made in another folder, so a path change can never delete it", async () => {

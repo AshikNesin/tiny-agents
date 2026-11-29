@@ -1,9 +1,9 @@
 {
-  "fromVersion": "3.2.1",
-  "toVersion": "3.4.0",
-  "fromCommit": "0a924aa73e58dcfe5c54203e469bb4cfca80d1b3",
-  "toCommit": "a649c6d4b81d215f01ea4d14c1fd02b10b027cb4",
-  "generatedAt": "2026-11-24T20:31:54.391Z",
+  "fromVersion": "3.4.0",
+  "toVersion": "3.5.0",
+  "fromCommit": "a649c6d4b81d215f01ea4d14c1fd02b10b027cb4",
+  "toCommit": "b176128cd4be8be1506890a944bcbfd0525ac77b",
+  "generatedAt": "2026-11-29T08:40:40.642Z",
   "conflicts": [],
-  "resolvedBy": "manual (no Z.AI key; conflicts merged by hand per .agents/skills/groot-sync/SKILL.md)"
+  "resolvedBy": "manual (comment-only conflicts kept local per ADR 0028; groot behavior taken where tiny-agents lacked it)"
 }
