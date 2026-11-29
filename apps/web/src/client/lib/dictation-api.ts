@@ -1,6 +1,4 @@
-import { apiClient } from "@groot/shell/lib/api";
-import type { DictationTicket } from "../../shared/api/dictation";
+import { dictationEndpoints } from "../../shared/api/dictation";
+import { client } from "./endpoint-client";
 
-export const dictationApi = {
-  ticket: () => apiClient.post<DictationTicket>("/dictation/ticket"),
-};
+export const dictationApi = client(dictationEndpoints);

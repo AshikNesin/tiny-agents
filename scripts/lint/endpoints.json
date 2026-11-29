@@ -16,7 +16,11 @@
     "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"],
     "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
     "skills": ["apps/web/src/server/api/skills/**", "apps/web/src/client/lib/skills-api.ts"],
-    "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"]
+    "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"],
+    "dictation": [
+      "apps/web/src/server/api/dictation/**",
+      "apps/web/src/client/lib/dictation-api.ts"
+    ]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -170,9 +174,6 @@
       "apiClient.patch<ConnectionToolDetail>(`/connections/${id}/tools/${encodeURIComponent(tool)}`)": 1,
       "apiClient.post<ToolCallResult>(`/connections/${id}/tools/${encodeURIComponent(tool)}/call`)": 1,
       "apiClient.post<ConnectionTestResult>(\"/connections/test\")": 1
-    },
-    "apps/web/src/client/lib/dictation-api.ts": {
-      "apiClient.post<DictationTicket>(\"/dictation/ticket\")": 1
     },
     "apps/web/src/client/lib/terminal-api.ts": {
       "apiClient.get<TerminalList>(\"/terminal/sessions\")": 1,
@@ -335,9 +336,6 @@
       "GET \"/connections/:id/tools/:tool\"": 1,
       "PATCH \"/connections/:id/tools/:tool\"": 1,
       "POST \"/connections/:id/tools/:tool/call\"": 1
-    },
-    "apps/web/src/server/api/dictation/dictation.routes.ts": {
-      "POST \"/dictation/ticket\"": 1
     },
     "apps/web/src/server/api/live/live.router.ts": {
       "GET `/${surface.name}`": 1
