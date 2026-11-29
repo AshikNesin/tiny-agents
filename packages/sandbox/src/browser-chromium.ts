@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { chromium } from "playwright-core";
 import type { BrowserContext, Locator, Page, Response } from "playwright-core";
+import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./browser-agent-cue";
 import { fillSecretFields, pageOrigin, refOrigin } from "./browser-fill";
 import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./browser-guard";
 import { compactSnapshot, tidyText } from "./browser-snapshot";
@@ -160,11 +161,13 @@ export function pageSession(
     onDisconnect?: (listener: () => void) => void;
     vnc?: BrowserVnc;
     guard?: NavigationGuard;
+    cue?: boolean;
   },
   claimed: Set<Page> = new Set(),
 ): BrowserSession {
   const exempt = parseExemptHosts(open.allowedPrivateHosts);
   const guard = teardown.guard;
+  const cue = teardown.cue ?? false;
   let page = initialPage;
   let closing = false;
   const mine: Page[] = [];
@@ -192,6 +195,19 @@ export function pageSession(
     const current = page;
     await watch(current);
     return action(current);
+  };
+  const cueAt = async (current: Page, ref?: string) => {
+    if (!cue) return undefined;
+    if (ref) assertRefShape(ref);
+    const point = ref ? await centerOf(current.getByRef(ref)) : undefined;
+    await showAgentCue(current, point);
+    return point;
+  };
+  const cued = async <T>(current: Page, ref: string | undefined, action: () => Promise<T>) => {
+    const point = await cueAt(current, ref);
+    const result = await action();
+    if (cue) await showAgentCue(current, point);
+    return result;
   };
   const tabAt = (index: number) => {
     const target = mine[index];
@@ -237,6 +253,7 @@ export function pageSession(
             await current.close().catch(alreadyClosed("closing a tab"));
           },
           ...(guard ? { guard } : {}),
+          cue,
         },
         claimed,
       );
@@ -278,6 +295,7 @@ export function pageSession(
         );
       }
       await settle(current);
+      if (cue) await showAgentCue(current);
       return {
         url: current.url(),
         status: response?.status() ?? null,
@@ -303,7 +321,7 @@ export function pageSession(
         const popup = current
           .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
           .catch(waitTimedOut);
-        await settleAfter(current, () => clickRef(current, ref));
+        await cued(current, ref, () => settleAfter(current, () => clickRef(current, ref)));
         const opened = await popup;
         if (!opened) return { url: current.url() };
         await opened
@@ -311,6 +329,7 @@ export function pageSession(
           .catch(waitTimedOut);
         await settle(opened);
         await switchTo(opened);
+        if (cue) await showAgentCue(opened);
         return { url: opened.url(), newTab: true };
       }),
     tabs: () =>
@@ -336,19 +355,34 @@ export function pageSession(
       letGo(target);
       await target.close();
     },
-    type: (ref, text) => guarded((current) => typeRef(current, ref, text)),
+    type: (ref, text) =>
+      guarded((current) => cued(current, ref, () => typeRef(current, ref, text))),
     press: (key) =>
       guarded((current) =>
-        key === "Enter"
-          ? settleAfter(current, () => current.keyboard.press(key))
-          : current.keyboard.press(key),
+        cued(current, undefined, () =>
+          key === "Enter"
+            ? settleAfter(current, () => current.keyboard.press(key))
+            : current.keyboard.press(key),
+        ),
       ),
     scroll: (direction, amount) =>
-      guarded((current) => scrollPage(current, open, direction, amount)),
+      guarded((current) =>
+        cued(current, undefined, () => scrollPage(current, open, direction, amount)),
+      ),
+    hideCue: async () => {
+      if (cue) await Promise.all(mine.map(hideAgentCue));
+    },
     screenshot: async (options) => {
       const current = page;
       const capture = async () =>
-        (await current.screenshot({ type: "jpeg", quality: 60, scale: "css" })).toString("base64");
+        (
+          await current.screenshot({
+            type: "jpeg",
+            quality: 60,
+            scale: "css",
+            style: HIDE_AGENT_CUE,
+          })
+        ).toString("base64");
       if (!options?.labels) return { data: await capture() };
       const labels = await drawRefLabels(current);
       try {

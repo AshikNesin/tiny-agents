@@ -280,6 +280,7 @@ export function createRemoteCdpTransport(options: RemoteCdpTransportOptions): Br
       return pageSession(page, open, {
         guard: await navigationGuard(browser, { resolveHost: null }),
         vnc,
+        cue: true,
         onDisconnect: (listener) => {
           if (browser.isConnected()) browser.once("disconnected", listener);
           else setTimeout(listener, 0);
