@@ -5,7 +5,8 @@
       "apps/web/src/server/api/artifacts/**",
       "apps/web/src/client/lib/artifacts-api.ts"
     ],
-    "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"]
+    "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"],
+    "memories": ["apps/web/src/server/api/memories/**", "apps/web/src/client/lib/memories-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -50,11 +51,7 @@
       "apiClient.post(`/bots/${id}/computer/driver`)": 1,
       "apiClient.post<LiveStarting>(`/bots/${id}/computer/start`)": 1,
       "apiClient.post<VncTicket>(`/bots/${id}/computer/vnc-ticket`)": 1,
-      "apiClient.delete(`/bots/${id}/computer/profile`)": 1,
-      "apiClient.get<MemoryList>(`/bots/${id}/memories`)": 1,
-      "apiClient.post<MemoryResult>(`/bots/${id}/memories`)": 1,
-      "apiClient.patch<MemoryResult>(`/memories/${id}`)": 1,
-      "apiClient.delete<Deleted>(`/memories/${id}`)": 1
+      "apiClient.delete(`/bots/${id}/computer/profile`)": 1
     },
     "apps/web/src/client/lib/browser-page-api.ts": {
       "apiClient.get<PageBrowserList>(\"/browser\")": 1,
@@ -377,12 +374,6 @@
     },
     "apps/web/src/server/api/live/live.router.ts": {
       "GET `/${surface.name}`": 1
-    },
-    "apps/web/src/server/api/memories/memories.routes.ts": {
-      "GET \"/bots/:id/memories\"": 1,
-      "POST \"/bots/:id/memories\"": 1,
-      "PATCH \"/memories/:id\"": 1,
-      "DELETE \"/memories/:id\"": 1
     },
     "apps/web/src/server/api/models/models.routes.ts": {
       "GET \"/models/providers\"": 1,

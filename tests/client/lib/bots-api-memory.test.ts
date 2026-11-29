@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { botsApi } from "@/lib/bots-api";
+import { memoriesApi } from "@/lib/memories-api";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import type {
@@ -72,12 +73,16 @@ describe("botsApi memory endpoints", () => {
           : [memory("m1")],
     }));
 
-    await expect(botsApi.listMemories("b1")).resolves.toEqual({
+    await expect(
+      memoriesApi.list({ params: { id: "b1" }, query: { includeArchived: true } }),
+    ).resolves.toEqual({
       memories: [memory("m1"), memory("m2", { status: "archived" })],
     });
     expect(api.sent("GET", "/bots/b1/memories")[0]!.query.toString()).toBe("includeArchived=true");
 
-    await expect(botsApi.listMemories("b1", false)).resolves.toEqual({ memories: [memory("m1")] });
+    await expect(
+      memoriesApi.list({ params: { id: "b1" }, query: { includeArchived: false } }),
+    ).resolves.toEqual({ memories: [memory("m1")] });
     expect(api.sent("GET", "/bots/b1/memories")[1]!.query.toString()).toBe("includeArchived=false");
   });
 
@@ -85,7 +90,10 @@ describe("botsApi memory endpoints", () => {
     api.post("/bots/:id/memories", (): MemoryResult => ({ memory: memory("m1") }));
 
     await expect(
-      botsApi.createMemory("b1", { text: "Prefers TypeScript", category: "preference" }),
+      memoriesApi.create({
+        params: { id: "b1" },
+        body: { text: "Prefers TypeScript", category: "preference" },
+      }),
     ).resolves.toEqual({ memory: memory("m1") });
     expect(api.sent("POST", "/bots/b1/memories")[0]!.body).toEqual({
       text: "Prefers TypeScript",
@@ -93,7 +101,10 @@ describe("botsApi memory endpoints", () => {
     });
 
     const until = futureIso(30);
-    await botsApi.createMemory("b1", { text: "Visiting Berlin", category: "fact", until });
+    await memoriesApi.create({
+      params: { id: "b1" },
+      body: { text: "Visiting Berlin", category: "fact", until },
+    });
     expect(api.sent("POST", "/bots/b1/memories")[1]!.body).toEqual({
       text: "Visiting Berlin",
       category: "fact",
@@ -104,18 +115,20 @@ describe("botsApi memory endpoints", () => {
   it("patches a memory by id and sends restore as the lifecycle field", async () => {
     api.patch("/memories/:id", ({ params }): MemoryResult => ({ memory: memory(params.id!) }));
 
-    await expect(botsApi.updateMemory("m1", { text: "renamed" })).resolves.toEqual({
+    await expect(
+      memoriesApi.update({ params: { id: "m1" }, body: { text: "renamed" } }),
+    ).resolves.toEqual({
       memory: memory("m1"),
     });
     expect(api.sent("PATCH", "/memories/m1")[0]!.body).toEqual({ text: "renamed" });
 
-    await botsApi.updateMemory("m2", { restore: true });
+    await memoriesApi.update({ params: { id: "m2" }, body: { restore: true } });
     expect(api.sent("PATCH", "/memories/m2")[0]!.body).toEqual({ restore: true });
   });
 
   it("deletes a memory by id", async () => {
     api.delete("/memories/:id", (): Deleted => ({ deleted: true }));
-    await expect(botsApi.deleteMemory("m1")).resolves.toEqual({ deleted: true });
+    await expect(memoriesApi.remove({ params: { id: "m1" } })).resolves.toEqual({ deleted: true });
     expect(api.sent("DELETE", "/memories/m1")).toHaveLength(1);
   });
 

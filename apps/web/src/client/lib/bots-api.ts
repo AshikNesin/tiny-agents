@@ -30,13 +30,7 @@ import type {
   ResizeBody,
   VncTicket,
 } from "../../shared/api/live";
-import type {
-  MemoryCategory,
-  MemoryCreateBody,
-  MemoryList,
-  MemoryResult,
-  MemoryUpdateBody,
-} from "../../shared/api/memories";
+import type { MemoryCategory } from "../../shared/api/memories";
 import type { ModelsResponse } from "../../shared/api/models";
 import type { StoredUpload, UploadStatus, UploadText } from "../../shared/api/uploads";
 import type { OwnerAnswer } from "./chat-types";
@@ -147,11 +141,4 @@ export const botsApi = {
   computerStart: (id: string) => apiClient.post<LiveStarting>(`/bots/${id}/computer/start`),
   computerVncTicket: (id: string) => apiClient.post<VncTicket>(`/bots/${id}/computer/vnc-ticket`),
   computerReset: (id: string) => apiClient.delete(`/bots/${id}/computer/profile`),
-  listMemories: (id: string, includeArchived = true) =>
-    apiClient.get<MemoryList>(`/bots/${id}/memories`, { includeArchived }),
-  createMemory: (id: string, input: MemoryCreateBody) =>
-    apiClient.post<MemoryResult>(`/bots/${id}/memories`, input),
-  updateMemory: (id: string, input: MemoryUpdateBody) =>
-    apiClient.patch<MemoryResult>(`/memories/${id}`, input),
-  deleteMemory: (id: string) => apiClient.delete<Deleted>(`/memories/${id}`),
 };
