@@ -45,25 +45,34 @@ const appEnvSchema = z.object({
   ANDROID_APP_PACKAGE: z.string().optional(),
 });
 
-export type AppEnv = z.infer<typeof appEnvSchema>;
+declare const READ_THROUGH_APP_ENV: unique symbol;
+
+export type AppEnv = z.infer<typeof appEnvSchema> & { readonly [READ_THROUGH_APP_ENV]: true };
+
+const unquoted = (value: string) =>
+  value
+    .trim()
+    .replace(/^(['"])([\s\S]*)\1$/, "$2")
+    .trim();
 
 export function appEnv(source: Record<string, string | undefined> = process.env): AppEnv {
   const cleaned = Object.fromEntries(
-    Object.entries(source).filter(([, value]) => typeof value === "string" && value !== ""),
+    Object.entries(source).flatMap(([key, value]) => {
+      const read = typeof value === "string" ? unquoted(value) : "";
+      return read === "" ? [] : [[key, read]];
+    }),
   );
-  return appEnvSchema.parse(cleaned);
+  return appEnvSchema.parse(cleaned) as AppEnv;
 }
 
 export function productionDataDir(
   source: Record<string, string | undefined> = process.env,
 ): string {
-  const raw = appEnv(source).DATA_DIR?.trim();
-  if (raw) return raw;
-  return "/data";
+  return appEnv(source).DATA_DIR ?? "/data";
 }
 
 export function agentDbPath(source: Record<string, string | undefined> = process.env): string {
-  const raw = appEnv(source).AGENT_DB_PATH?.trim();
+  const raw = appEnv(source).AGENT_DB_PATH;
   if (raw) return raw.startsWith("file:") ? raw.slice(5) : raw;
   if (env.NODE_ENV === "production") return `${productionDataDir(source)}/agent.db`;
   if (env.NODE_ENV === "test") return "./tmp/agent-test.db";

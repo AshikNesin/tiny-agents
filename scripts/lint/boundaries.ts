@@ -458,6 +458,14 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R25",
+    kind: "plugin",
+    scope: "apps/web/src/server/**",
+    rule: "repo/no-env-unquote",
+    except: ["apps/web/src/server/env.ts"],
+    enabled: true,
+  },
+  {
     id: "R21",
     kind: "plugin",
     scope: "tests/client/**",

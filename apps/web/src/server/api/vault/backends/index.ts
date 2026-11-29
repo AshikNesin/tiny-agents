@@ -10,18 +10,12 @@ interface OnePasswordConfig {
   adminToken?: string;
 }
 
-const unquote = (value: string | undefined) =>
-  value
-    ?.trim()
-    .replace(/^(['"])([\s\S]*)\1$/, "$2")
-    .trim() || undefined;
-
 function onePasswordConfig(): OnePasswordConfig | undefined {
   const env = appEnv();
-  const readToken = unquote(env.OP_SERVICE_ACCOUNT_TOKEN);
-  const adminToken = unquote(env.OP_SERVICE_ACCOUNT_ADMIN_TOKEN);
+  const readToken = env.OP_SERVICE_ACCOUNT_TOKEN;
+  const adminToken = env.OP_SERVICE_ACCOUNT_ADMIN_TOKEN;
   if (!readToken && !adminToken) return undefined;
-  const vaultId = unquote(env.OP_VAULT_ID);
+  const vaultId = env.OP_VAULT_ID;
   return {
     ...(vaultId ? { vaultId } : {}),
     ...(readToken ? { readToken } : {}),

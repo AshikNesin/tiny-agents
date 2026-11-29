@@ -22,21 +22,13 @@ import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
 
-export const unquoteEnv = (value: string | undefined) =>
-  value
-    ?.trim()
-    .replace(/^(['"])([\s\S]*)\1$/, "$2")
-    .trim() || undefined;
-
 function sandboxProvider(env: AppEnv = appEnv()): "ssh" | "microvm" {
   return env.SANDBOX_PROVIDER ?? "ssh";
 }
 
 export function sandboxHost(env: AppEnv = appEnv()): string | undefined {
   if (sandboxProvider(env) === "microvm") return undefined;
-  return (
-    unquoteEnv(env.SANDBOX_HOST) ?? (env.NODE_ENV === "production" ? "tiny-agents-vm" : undefined)
-  );
+  return env.SANDBOX_HOST ?? (env.NODE_ENV === "production" ? "tiny-agents-vm" : undefined);
 }
 
 function sandboxHostKeys(): HostKeyStore {
@@ -59,9 +51,9 @@ function sandboxHostKeys(): HostKeyStore {
 }
 
 export function sandboxPrivateKey(env: AppEnv = appEnv()): string | undefined {
-  const inline = unquoteEnv(env.SANDBOX_SSH_KEY);
+  const inline = env.SANDBOX_SSH_KEY;
   if (inline) return `${inline.replaceAll("\\n", "\n").trim()}\n`;
-  const path = unquoteEnv(env.SANDBOX_SSH_KEY_FILE);
+  const path = env.SANDBOX_SSH_KEY_FILE;
   if (!path) return undefined;
   const keyFiles = app().sandboxKeyFiles;
   if (keyFiles.has(path)) return keyFiles.get(path) || undefined;
@@ -84,7 +76,7 @@ export function sandboxEndpoint(env: AppEnv = appEnv()): SshEndpoint | undefined
   return {
     host,
     port: env.SANDBOX_PORT ? Number(env.SANDBOX_PORT) : undefined,
-    user: unquoteEnv(env.SANDBOX_USER),
+    user: env.SANDBOX_USER,
     hostKeys: sandboxHostKeys(),
     privateKey: sandboxPrivateKey(env),
   };
@@ -108,21 +100,21 @@ interface MicrovmSettings {
 export function microvmSettings(env: AppEnv = appEnv()): MicrovmSettings {
   const missing = (name: string) =>
     new Error(`SANDBOX_PROVIDER=microvm needs ${name}. See docs/reference/config.md.`);
-  const region = unquoteEnv(env.SANDBOX_MICROVM_REGION);
-  const image = unquoteEnv(env.SANDBOX_MICROVM_IMAGE);
+  const region = env.SANDBOX_MICROVM_REGION;
+  const image = env.SANDBOX_MICROVM_IMAGE;
   if (!region) throw missing("SANDBOX_MICROVM_REGION");
   if (!image) throw missing("SANDBOX_MICROVM_IMAGE");
   const auth = env.SANDBOX_AWS_AUTH ?? "oidc";
-  const roleArn = unquoteEnv(env.SANDBOX_MICROVM_ROLE_ARN);
+  const roleArn = env.SANDBOX_MICROVM_ROLE_ARN;
   if (auth === "oidc" && !roleArn)
     throw missing("SANDBOX_MICROVM_ROLE_ARN (or SANDBOX_AWS_AUTH=default)");
-  const egress = unquoteEnv(env.SANDBOX_MICROVM_EGRESS_CONNECTOR);
+  const egress = env.SANDBOX_MICROVM_EGRESS_CONNECTOR;
   return {
     region,
     image,
-    imageVersion: unquoteEnv(env.SANDBOX_MICROVM_IMAGE_VERSION),
+    imageVersion: env.SANDBOX_MICROVM_IMAGE_VERSION,
     egressConnectors: egress ? [egress] : undefined,
-    user: unquoteEnv(env.SANDBOX_USER),
+    user: env.SANDBOX_USER,
     auth,
     roleArn,
     issuer: oidcIssuer(env),

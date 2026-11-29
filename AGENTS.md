@@ -7,7 +7,7 @@ and `pnpm verify:static` runs the gates CI runs. Guides start at
 
 ## Rules and their enforcers
 
-R1 to R24 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+R1 to R25 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
 | Rule                                                                                                                                                                                                                                 | Enforcer                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -15,6 +15,7 @@ R1 to R24 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | `packages/models`, `packages/sandbox`, `packages/github` and `packages/code` import neither pi-durable nor `packages/agent`; `packages/github` takes an exec port, not `packages/sandbox`.                                           | R11                                                                              |
 | `packages/core/src` uses Web APIs, not `node:` modules.                                                                                                                                                                              | R2                                                                               |
 | Read env through `appEnv()` or core `env`, never `process.env`.                                                                                                                                                                      | R3                                                                               |
+| `appEnv()` strips the quotes an env file wraps around a value; read `appEnv().KEY` as it is, and pass an `AppEnv` from `appEnv()`, never a hand-built object.                                                                        | R25, `pnpm typecheck`                                                            |
 | Import `cn` from `@groot/ui/lib/utils`.                                                                                                                                                                                              | R4                                                                               |
 | UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. `@shadcn/react` is allowed anywhere.                                                                                                 | R18                                                                              |
 | Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                                                                                                                                                                   | R5a, R5b, R5c                                                                    |
