@@ -40,7 +40,8 @@ import groot.mobile.data.BotsState
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.CodeThreadSummary
-import groot.mobile.data.code.activeThreads
+import groot.mobile.data.code.ActiveRow
+import groot.mobile.data.code.activeList
 import groot.mobile.data.code.starterOf
 import groot.mobile.data.api.SessionUser
 import groot.mobile.feature.chat.CountBadge
@@ -87,7 +88,10 @@ fun AppDrawer(
     now: () -> Long = System::currentTimeMillis,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = bots.sorted.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+    val searching = query.isNotBlank()
+    val active = activeList(bots.sorted, if (bots.role == ViewerRole.Owner) threads.orEmpty() else emptyList())
+    val shown = if (searching) bots.sorted.filter { it.name.contains(query.trim(), ignoreCase = true) } else active.idleBots
+    val groups = if (searching) emptyList() else listOf("Needs you" to active.needsYou, "Working" to active.working).filter { it.second.isNotEmpty() }
     Column(
         modifier
             .width(Dims.drawerWidth)
@@ -105,24 +109,16 @@ fun AppDrawer(
             if (bots.role == ViewerRole.Owner) IconBtn(AppIcons.Compose, "New bot", onNewBot)
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = S.sm, vertical = S.xs)) {
-            if (bots.role == ViewerRole.Owner && query.isBlank() && threads != null) {
-                val active = activeThreads(threads, DRAWER_THREADS)
-                item(key = "threads-label") { SectionLabel("Threads", Modifier.padding(start = S.md)) }
-                items(active.shown, key = { "thread-${it.id}" }) { row ->
-                    DrawerThreadRow(row) { onNavigate(Routes.codeThread(row.id)) }
+            for ((label, rows) in groups) {
+                item(key = "label-$label") { SectionLabel(label, Modifier.padding(start = S.md, top = S.sm)) }
+                items(rows, key = { row -> activeKey(row) }) { row ->
+                    when (row) {
+                        is ActiveRow.OfBot -> BotRow(bot = row.bot, selected = row.bot.id == selectedBotId, now = now, onClick = { onSelectBot(row.bot.id) })
+                        is ActiveRow.OfThread -> DrawerThreadRow(row.thread) { onNavigate(Routes.codeThread(row.thread.id)) }
+                    }
                 }
-                item(key = "threads-all") {
-                    Text(
-                        if (active.more > 0) "All threads, ${active.more} more" else "All threads",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Dims.fieldRadius))
-                            .clickable(role = Role.Button) { onNavigate(Routes.CODE) }
-                            .padding(horizontal = S.md, vertical = S.sm),
-                    )
-                }
+            }
+            if (groups.isNotEmpty() && shown.isNotEmpty()) {
                 item(key = "bots-label") { SectionLabel("Bots", Modifier.padding(start = S.md, top = S.md)) }
             }
             if (bots.error != null && bots.bots.isEmpty()) {
@@ -140,7 +136,7 @@ fun AppDrawer(
             items(shown, key = { it.id }) { bot ->
                 BotRow(bot = bot, selected = bot.id == selectedBotId, now = now, onClick = { onSelectBot(bot.id) })
             }
-            if (shown.isEmpty() && bots.error == null && !bots.loading) {
+            if (shown.isEmpty() && groups.isEmpty() && bots.error == null && !bots.loading) {
                 item {
                     Text(
                         if (query.isBlank()) "No bots yet. Create your first one." else "No bot matches \"${query.trim()}\".",
@@ -180,7 +176,10 @@ fun AppDrawer(
     }
 }
 
-private const val DRAWER_THREADS = 5
+private fun activeKey(row: ActiveRow): String = when (row) {
+    is ActiveRow.OfBot -> row.bot.id
+    is ActiveRow.OfThread -> "thread-${row.thread.id}"
+}
 
 @Composable
 private fun DrawerThreadRow(row: CodeThreadSummary, onClick: () -> Unit) {

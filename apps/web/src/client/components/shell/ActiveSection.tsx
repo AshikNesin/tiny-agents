@@ -7,10 +7,9 @@ import { relativeTime } from "../../lib/bot-groups";
 import { threadPath, type ThreadSummary } from "../../lib/code/api";
 import { groupOf, STATUS_DOT, starterOf } from "../../lib/code/list";
 import { useViewer, viewerRole } from "../../queries/viewer";
-import { useCodeStore } from "../../store/code";
+import { useCodeAvailable, useCodeStore } from "../../store/code";
 import { BotAvatar } from "../BotAvatar";
 import { BotRow, GroupLabel } from "./BotsSection";
-import { useCodeAvailable } from "./ModeSwitch";
 import { MoreRow, SidebarSection } from "./SidebarSection";
 
 const NO_THREADS: ThreadSummary[] = [];

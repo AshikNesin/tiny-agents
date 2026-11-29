@@ -12,6 +12,9 @@ export interface BotGroups {
 const newestFirst = (a: BotListEntry, b: BotListEntry) =>
   b.lastActivityAt.localeCompare(a.lastActivityAt);
 
+export const isActive = (bot: BotListEntry): boolean =>
+  bot.approvals + bot.questions > 0 || bot.replying;
+
 export function groupBots(bots: BotListEntry[]): BotGroups {
   const needsYou = bots.filter((bot) => bot.approvals + bot.questions > 0).sort(newestFirst);
   const working = bots.filter((bot) => bot.replying && !needsYou.includes(bot)).sort(newestFirst);

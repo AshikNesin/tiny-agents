@@ -144,7 +144,7 @@ describe("the sidebar's Active section", () => {
     expect(bots.getAllByRole("link").map((link) => link.textContent)).toEqual(["Cy"]);
   });
 
-  it("comes first, then project chats in Projects, then Bots, and there is no Threads section", async () => {
+  it("comes first, then idle project chats in Projects, then Bots, and there is no Threads section", async () => {
     useBotsStore.setState({
       bots: [bot("b1", "Ada"), bot("b2", "web", { projectId: "p1" })],
     });
@@ -159,6 +159,24 @@ describe("the sidebar's Active section", () => {
     const bots = within(screen.getByRole("region", { name: "Bots" }));
     expect(bots.queryByText("web")).toBeNull();
     expect(bots.getByText("Ada")).toBeVisible();
+  });
+
+  it("moves a project chat that needs you from Projects into Active", async () => {
+    useCodeStore.setState({ threads: [] });
+    useBotsStore.setState({
+      bots: [
+        bot("b2", "web", { projectId: "p1", questions: 1 }),
+        bot("b5", "api", { projectId: "p2" }),
+      ],
+    });
+    await renderSidebar();
+    const active = within(screen.getByRole("region", { name: "Active" }));
+    expect(active.getByRole("link", { name: "web, 1 question for you" })).toHaveAttribute(
+      "href",
+      "/chats/b2",
+    );
+    const projects = within(screen.getByRole("region", { name: "Projects" }));
+    expect(projects.getAllByRole("link").map((link) => link.textContent)).toEqual(["api"]);
   });
 
   it("shows eight rows across bots and threads, and More shows the rest", async () => {

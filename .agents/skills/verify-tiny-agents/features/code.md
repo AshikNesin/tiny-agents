@@ -21,7 +21,7 @@ The owner's coding workspace at `/code`: threads grouped by status on the left, 
 
 ## How to get to it (user POV)
 
-- The `Chat / Code` switch at the top of the sidebar, or ⌘K → a thread's title.
+- **Code** in the sidebar, or ⌘K → a thread's title.
 - Needs a coding agent: without one `/code` says `No coding agent is connected`.
 
 ## Driving it with ta-verify

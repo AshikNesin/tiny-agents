@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@groot/ui/lib/utils";
 import type { BotListEntry } from "../../../shared/api/bots";
-import { relativeTime } from "../../lib/bot-groups";
+import { isActive, relativeTime } from "../../lib/bot-groups";
 import { attentionOf } from "../../lib/attention";
 import { projectChatPath } from "../../lib/code/api";
 import { BotAvatar } from "../BotAvatar";
@@ -22,6 +22,7 @@ export function ProjectsSection({
     () =>
       bots
         .filter((bot): bot is BotListEntry & { projectId: string } => bot.projectId !== null)
+        .filter((bot) => !isActive(bot))
         .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt)),
     [bots],
   );
@@ -43,7 +44,7 @@ export function ProjectsSection({
         {shown.map((bot) => {
           const to = `/chats/${bot.id}`;
           const active = pathname === to || pathname === projectChatPath(bot.projectId);
-          const { waiting, unread } = attentionOf(bot);
+          const { unread } = attentionOf(bot);
           return (
             <li key={bot.id}>
               <Link
@@ -60,16 +61,10 @@ export function ProjectsSection({
                 <span className={cn("min-w-0 flex-1 truncate", unread && "font-medium")}>
                   {bot.name}
                 </span>
-                {waiting > 0 ? (
-                  <span className="bg-primary text-primary-foreground flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs">
-                    {waiting}
+                {bot.lastMessagePreview && (
+                  <span className="text-muted-foreground shrink-0 text-xs">
+                    {relativeTime(bot.lastActivityAt)}
                   </span>
-                ) : (
-                  bot.lastMessagePreview && (
-                    <span className="text-muted-foreground shrink-0 text-xs">
-                      {relativeTime(bot.lastActivityAt)}
-                    </span>
-                  )
                 )}
               </Link>
             </li>

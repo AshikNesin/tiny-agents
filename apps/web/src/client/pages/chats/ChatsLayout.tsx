@@ -119,7 +119,7 @@ export function ChatWorkspace() {
           </div>
           {!noBots && (
             <div className="min-h-0 flex-1 overflow-y-auto pb-4 md:hidden">
-              <ActiveSection bots={bots} activeId={null} />
+              <ActiveSection bots={allBots} activeId={null} />
               <BotsSection bots={bots} activeId={null} />
             </div>
           )}

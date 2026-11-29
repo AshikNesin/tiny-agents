@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+### Minor Changes
+
+- The drawer has one list for everything in motion: bots and Code threads that need you sit together under **Needs
+  you**, and the ones still working under **Working**. Your other bots follow under **Bots**. The separate Threads
+  section is gone; **Code** in Workspace still opens every thread.
+
 ## 0.20.0
 
 ### Minor Changes

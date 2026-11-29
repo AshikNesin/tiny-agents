@@ -66,6 +66,6 @@ export function harnessOf(
   return harnesses?.find((h) => h.id === instanceId);
 }
 
-export function unreadCount(rows: ThreadSummary[] | null): number {
-  return (rows ?? []).filter((r) => r.unread && !r.parentId).length;
+export function useCodeAvailable(): boolean {
+  return useCodeStore((s) => (s.harnesses?.length ?? 0) > 0);
 }
