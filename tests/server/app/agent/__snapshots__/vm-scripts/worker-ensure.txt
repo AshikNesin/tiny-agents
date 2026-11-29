@@ -21,7 +21,7 @@ if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && [ "$(cat "$DIR/running.sha" 2>
 fi
 [ -n "$PID" ] && kill "$PID" 2>/dev/null || true
 pkill -f -- "$DIR/worker.mjs" 2>/dev/null || true
-sleep 0.5
+for _ in $(seq 50); do pgrep -f -- "$DIR/worker.mjs" >/dev/null 2>&1 || break; sleep 0.1; done
 NODEBIN="$(dirname "$NODE")"
 CLAUDE_WORKER_TOKEN="$(cat "$DIR/token")" CLAUDE_WORKER_PORT=8765 CLAUDE_CODE_COMMAND="$CLAUDE" PATH="$NODEBIN:$PATH" setsid nohup env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL -u ANTHROPIC_FOUNDRY_API_KEY -u CLAUDE_CODE_USE_BEDROCK -u CLAUDE_CODE_USE_VERTEX -u CLAUDE_CODE_USE_FOUNDRY "$NODE" "$DIR/worker.mjs" </dev/null >"$DIR/worker.log" 2>&1 9>&- &
 echo "$!" > "$DIR/worker.pid"

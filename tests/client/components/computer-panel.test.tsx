@@ -154,13 +154,10 @@ describe("ComputerPanel", () => {
   it("opens a closed computer and shows the first-run setup", async () => {
     const api = mockApi(liveStatus({ active: false, driver: null }));
     render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
-    fireEvent.click(await screen.findByTestId("computer-open"));
-    await waitFor(() => expect(api.starts()).not.toHaveLength(0));
-    act(() => {
-      api.set(liveStatus({ active: false, driver: null, starting: true, phase: "installing" }));
-    });
-    expect(
-      await screen.findByText("Setting up the computer on the VM", {}, { timeout: 5000 }),
-    ).toBeInTheDocument();
+    const open = await screen.findByTestId("computer-open");
+    api.set(liveStatus({ active: false, driver: null, starting: true, phase: "installing" }));
+    fireEvent.click(open);
+    expect(await screen.findByText("Setting up the computer on the VM")).toBeInTheDocument();
+    expect(api.starts()).toHaveLength(1);
   });
 });

@@ -1,11 +1,19 @@
-import { expect, afterEach } from "vite-plus/test";
-import { cleanup } from "@testing-library/react";
+import { expect, afterEach, beforeEach } from "vite-plus/test";
+import { cleanup, configure } from "@testing-library/react";
 import * as matchers from "@testing-library/jest-dom/matchers";
 import { MotionGlobalConfig } from "motion/react";
 import { toast } from "sonner";
 import { pinClockWhileLoadingAndBeforeEachTest } from "../test-clock";
 
 pinClockWhileLoadingAndBeforeEachTest();
+
+const FAIL_BEFORE_TEST_TIMEOUT_MS = 200;
+
+beforeEach(({ task }) => {
+  configure({
+    asyncUtilTimeout: Math.max(1_000, (task.timeout ?? 0) - FAIL_BEFORE_TEST_TIMEOUT_MS),
+  });
+});
 
 expect.extend(matchers);
 

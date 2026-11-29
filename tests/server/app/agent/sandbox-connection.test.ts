@@ -373,6 +373,7 @@ function fakeSsh2(key = Buffer.from("host-key-A")) {
   class FakeClient extends EventEmitter {
     config!: ConnectConfig;
     ended = false;
+    noDelay = false;
     constructor() {
       super();
       clients.push(this);
@@ -394,6 +395,10 @@ function fakeSsh2(key = Buffer.from("host-key-A")) {
     end(): void {
       this.ended = true;
     }
+    setNoDelay(noDelay: boolean): this {
+      this.noDelay = noDelay;
+      return this;
+    }
   }
   return { Client: FakeClient as never, clients };
 }
@@ -404,6 +409,12 @@ describe("the dial", () => {
     const client = await dialSsh({ host: "vm" }, ssh.Client);
     expect(() => client.emit("error", new Error("Connection lost"))).not.toThrow();
     expect(() => client.emit("error", new Error("Connection lost again"))).not.toThrow();
+  });
+
+  it("turns Nagle off, so a round trip never waits out the peer's delayed ACK", async () => {
+    const ssh = fakeSsh2();
+    await dialSsh({ host: "vm" }, ssh.Client);
+    expect(ssh.clients[0]!.noDelay).toBe(true);
   });
 
   it("dials keyless (Tailscale SSH) by default and with public-key auth when given a key", async () => {

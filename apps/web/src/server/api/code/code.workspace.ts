@@ -130,6 +130,8 @@ const HOOK_NAMES = [
   "fsmonitor-watchman",
 ];
 
+const HOOK_END = "TA_HOOK_EOF";
+
 const CHECKPOINT_ID =
   "GIT_AUTHOR_NAME=tiny-agents GIT_AUTHOR_EMAIL=checkpoints@tiny-agents.invalid " +
   "GIT_COMMITTER_NAME=tiny-agents GIT_COMMITTER_EMAIL=checkpoints@tiny-agents.invalid";
@@ -561,17 +563,16 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       return fileHunks(reads(path), file, await resolveFrom(path, from), to, context);
     },
     async installTrailer(path, hooksDir, trailer) {
-      await must(
-        `${git(path)} config core.repositoryformatversion 1 && ${git(path)} config extensions.worktreeConfig true`,
+      const original = await must(
+        [
+          `${git(path)} config core.repositoryformatversion 1`,
+          `${git(path)} config extensions.worktreeConfig true`,
+          `{ own=$(${git(path)} config --get core.hooksPath || true); if [ -n "$own" ]; then printf '%s' "$own"; else common=$(${git(path)} rev-parse --path-format=absolute --git-common-dir) && printf '%s/hooks' "$common"; fi; }`,
+        ].join(" && "),
         "Could not enable per-worktree config",
       );
-      const own = await run(`${git(path)} config --get core.hooksPath`);
-      const original =
-        own.exitCode === 0 && own.stdout.trim()
-          ? own.stdout.trim()
-          : `${(await must(`${git(path)} rev-parse --path-format=absolute --git-common-dir`, "Could not find the repository")).trim()}/hooks`;
       const resolve = [
-        `orig=${q(original)}`,
+        `orig=${q(original.trim())}`,
         `case "$orig" in /*) ;; *) orig="$(git rev-parse --show-toplevel)/$orig" ;; esac`,
       ];
       const chain = (name: string) =>
@@ -585,21 +586,31 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
                 chain(name),
               ]
             : [...resolve, chain(name)];
-        return { name, text: ["#!/bin/sh", ...body, ""].join("\n") };
+        return { name, text: ["#!/bin/sh", ...body].join("\n") };
       });
-      for (const script of scripts) {
-        const file = `${hooksDir}/${script.name}`;
-        const result = await exec(
-          `mkdir -p ${q(hooksDir)} && cat > ${q(file)} && chmod +x ${q(file)}`,
-          { stdin: script.text, timeoutMs: 30_000 },
-        );
-        if (result.exitCode !== 0)
-          throw new WorkspaceError(`Could not write a hook: ${tail(result)}`);
+      if (scripts.some((script) => script.text.split("\n").includes(HOOK_END))) {
+        throw new WorkspaceError(`Could not write the hooks: a line reads ${HOOK_END}`);
       }
-      await must(
-        `${git(path)} config --worktree core.hooksPath ${q(hooksDir)}`,
-        "Could not point the worktree at its hooks",
+      const files = scripts.map((script) => q(`${hooksDir}/${script.name}`));
+      const writes = scripts.flatMap((script, i) => [
+        `cat > ${files[i]} <<'${HOOK_END}'`,
+        script.text,
+        HOOK_END,
+      ]);
+      const result = await exec(
+        [
+          "set -e",
+          `mkdir -p ${q(hooksDir)}`,
+          ...writes,
+          `chmod +x ${files.join(" ")}`,
+          `${git(path)} config --worktree core.hooksPath ${q(hooksDir)}`,
+          "",
+        ].join("\n"),
+        { timeoutMs: 30_000 },
       );
+      if (result.exitCode !== 0) {
+        throw new WorkspaceError(`Could not write the hooks: ${tail(result)}`);
+      }
     },
     async checkpoint(path, ref) {
       const script = [
