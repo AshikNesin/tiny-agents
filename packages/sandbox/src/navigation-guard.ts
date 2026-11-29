@@ -113,7 +113,7 @@ async function createGuard(
         refuse
           ? cdp.send("Fetch.failRequest", {
               requestId: event.requestId,
-              errorReason: "BlockedByClient",
+              errorReason: "Aborted",
             })
           : cdp.send("Fetch.continueRequest", { requestId: event.requestId })
       ).catch(
