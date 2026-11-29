@@ -32,7 +32,6 @@ import type {
 } from "../../shared/api/live";
 import type { MemoryCategory } from "../../shared/api/memories";
 import type { ModelsResponse } from "../../shared/api/models";
-import type { StoredUpload, UploadStatus, UploadText } from "../../shared/api/uploads";
 import type { OwnerAnswer } from "./chat-types";
 
 export const claudeCodeApi = {
@@ -74,16 +73,6 @@ export const botsApi = {
   tools: (id: string) => apiClient.get<ToolChoice[]>(`/bots/${id}/tools`),
   withdraw: (id: string, requestId: string) =>
     apiClient.delete(`/bots/${id}/messages/${encodeURIComponent(requestId)}`),
-  upload: (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    return apiClient.postForm<StoredUpload>("/uploads", form);
-  },
-  uploadUrl: (uploadId: string) => `/api/v1/uploads/${uploadId}/content`,
-  uploadStatus: (uploadId: string) => apiClient.get<UploadStatus>(`/uploads/${uploadId}`),
-  uploadText: (uploadId: string, params: { page?: number; sheet?: number } = {}) =>
-    apiClient.get<UploadText>(`/uploads/${uploadId}/text`, params),
-  deleteUpload: (uploadId: string) => apiClient.delete<Deleted>(`/uploads/${uploadId}`),
   abort: (id: string) => apiClient.post(`/bots/${id}/abort`),
   reset: (id: string) => apiClient.post<Bot>(`/bots/${id}/reset`),
   rewind: (id: string, at: string) => apiClient.post<Bot>(`/bots/${id}/rewind`, { at }),

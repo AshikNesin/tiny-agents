@@ -11,7 +11,8 @@
     "push": [
       "apps/web/src/server/api/notifications/push.routes.ts",
       "apps/web/src/client/lib/push-api.ts"
-    ]
+    ],
+    "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -27,9 +28,6 @@
       "apiClient.post(`/bots/${id}/messages`)": 1,
       "apiClient.get<ToolChoice[]>(`/bots/${id}/tools`)": 1,
       "apiClient.delete(`/bots/${id}/messages/${encodeURIComponent(requestId)}`)": 1,
-      "apiClient.get<UploadStatus>(`/uploads/${uploadId}`)": 1,
-      "apiClient.get<UploadText>(`/uploads/${uploadId}/text`)": 1,
-      "apiClient.delete<Deleted>(`/uploads/${uploadId}`)": 1,
       "apiClient.post(`/bots/${id}/abort`)": 1,
       "apiClient.post<Bot>(`/bots/${id}/reset`)": 1,
       "apiClient.post<Bot>(`/bots/${id}/rewind`)": 1,
@@ -422,13 +420,6 @@
       "GET \"/traces/sessions\"": 1,
       "GET \"/traces/sessions/:id\"": 1,
       "GET \"/traces/side-calls\"": 1
-    },
-    "apps/web/src/server/api/uploads/uploads.routes.ts": {
-      "POST \"/uploads\"": 1,
-      "GET \"/uploads/:id\"": 1,
-      "GET \"/uploads/:id/text\"": 1,
-      "GET \"/uploads/:id/content\"": 1,
-      "DELETE \"/uploads/:id\"": 1
     },
     "apps/web/src/server/api/vault/vault.routes.ts": {
       "GET \"/vault\"": 1,

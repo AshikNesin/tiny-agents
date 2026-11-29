@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { botsApi } from "../lib/bots-api";
+import { uploadsApi } from "../lib/uploads-api";
 import { useResource } from "./resource";
 
 const POLL_MS = 2_000;
@@ -8,7 +8,7 @@ const MAX_POLLS = 90;
 export const useUploadExtraction = (uploadId: string, options: { enabled: boolean }) =>
   useResource(
     ["uploads", "status", uploadId],
-    () => botsApi.uploadStatus(uploadId),
+    () => uploadsApi.status({ params: { id: uploadId } }),
     "Failed to load the file status",
     {
       ...options,
@@ -23,7 +23,7 @@ export const useUploadExtraction = (uploadId: string, options: { enabled: boolea
 export const useUploadText = (uploadId: string, page: number, sheet: number) =>
   useResource(
     ["uploads", "text", uploadId, page, sheet],
-    () => botsApi.uploadText(uploadId, { page, sheet }),
+    () => uploadsApi.text({ params: { id: uploadId }, query: { page, sheet } }),
     "The preview could not be loaded.",
     { placeholderData: keepPreviousData },
   );

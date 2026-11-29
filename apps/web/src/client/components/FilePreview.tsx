@@ -13,7 +13,7 @@ import {
 import { Table, TableBody, TableCell, TableRow } from "@groot/ui/table";
 import type { UploadMeta, UploadStatus } from "../../shared/api/uploads";
 import type { AttachmentRef } from "../lib/chat-types";
-import { botsApi } from "../lib/bots-api";
+import { uploadUrl } from "../lib/uploads-api";
 import { useUploadExtraction, useUploadText } from "../queries/uploads";
 
 export function useUploadStatus(attachment: AttachmentRef): UploadStatus | undefined {
@@ -180,7 +180,7 @@ export function FilePreviewDialog({
               <Button
                 variant="outline"
                 render={(linkProps) => (
-                  <a {...linkProps} href={botsApi.uploadUrl(file.uploadId)} download={file.name}>
+                  <a {...linkProps} href={uploadUrl(file.uploadId)} download={file.name}>
                     {linkProps.children}
                   </a>
                 )}

@@ -1,17 +1,15 @@
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { Boom } from "@groot/core/errors";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
 import { uploadRateLimiter } from "@groot/core/middlewares/rate-limit.middleware";
 import { sanitizeFileName } from "@groot/core/storage/storage.utils";
 import type { AppContext } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
-import type { Deleted } from "../../../shared/api/common";
 import { parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import { z } from "zod";
 import { loadContent } from "./uploads.extraction";
 import { sniffImage } from "./uploads.prepare";
 import * as uploadsService from "./uploads.service";
-import type { UploadText } from "../../../shared/api/uploads";
+import { uploadContent, uploadEndpoints as E, type UploadText } from "../../../shared/api/uploads";
 
 const router = routes();
 
@@ -52,7 +50,7 @@ async function singleFile(c: AppContext): Promise<File | undefined> {
   return file;
 }
 
-router.post("/uploads", "signedIn", uploadRateLimiter, uploadBodyLimit, async (c) => {
+router.on(E.upload, "signedIn", [uploadRateLimiter, uploadBodyLimit], async (c) => {
   const file = await singleFile(c);
   if (!file) throw Boom.badRequest("No file uploaded");
   const stored = await uploadsService.createUpload({
@@ -61,34 +59,32 @@ router.post("/uploads", "signedIn", uploadRateLimiter, uploadBodyLimit, async (c
     bytes: Buffer.from(await file.arrayBuffer()),
     uploadedBy: c.get("viewer").userId,
   });
-  return ok(c, stored);
+  return reply(c, stored);
 });
 
-router.get("/uploads/:id", async (c) => {
-  return ok(c, await uploadsService.uploadStatus(parseUploadId(c)));
-});
+router.on(E.status, async (c) => reply(c, await uploadsService.uploadStatus(parseUploadId(c))));
 
 const textQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   sheet: z.coerce.number().int().min(1).optional(),
 });
 
-router.get("/uploads/:id/text", async (c) => {
+router.on(E.text, async (c) => {
   const id = parseUploadId(c);
   const { page, sheet } = parseQuery(c, textQuerySchema);
   const status = await uploadsService.uploadStatus(id);
   if (status.status !== "ready") {
-    return ok<UploadText>(c, { status: status.status, error: status.error });
+    return reply<UploadText>(c, { status: status.status, error: status.error });
   }
   const content = await loadContent(id);
   if (!content) {
-    return ok<UploadText>(c, { status: "failed", error: "The extracted text is missing." });
+    return reply<UploadText>(c, { status: "failed", error: "The extracted text is missing." });
   }
   if (content.sheets) {
     const index = (sheet ?? 1) - 1;
     const chosen = content.sheets[index];
     if (!chosen) throw Boom.notFound("No such sheet");
-    return ok<UploadText>(c, {
+    return reply<UploadText>(c, {
       status: "ready",
       format: content.format,
       sheets: content.sheets.map((s) => ({ name: s.name, hidden: s.hidden ?? false })),
@@ -98,7 +94,7 @@ router.get("/uploads/:id/text", async (c) => {
     });
   }
   if (content.entries) {
-    return ok<UploadText>(c, {
+    return reply<UploadText>(c, {
       status: "ready",
       format: content.format,
       entries: content.entries.slice(0, 2000),
@@ -106,7 +102,7 @@ router.get("/uploads/:id/text", async (c) => {
   }
   const chosen = content.pages[page - 1];
   if (!chosen && content.pages.length > 0) throw Boom.notFound("No such page");
-  return ok<UploadText>(c, {
+  return reply<UploadText>(c, {
     status: "ready",
     format: content.format,
     page,
@@ -116,7 +112,7 @@ router.get("/uploads/:id/text", async (c) => {
   });
 });
 
-router.get("/uploads/:id/content", async (c) => {
+router.on(uploadContent, async (c) => {
   const id = parseUploadId(c);
   const { bytes, ref } = await uploadsService.originalBytes(id);
   const sniffed = sniffImage(bytes);
@@ -129,10 +125,10 @@ router.get("/uploads/:id/content", async (c) => {
   });
 });
 
-router.delete("/uploads/:id", "signedIn", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   const id = parseUploadId(c);
   await uploadsService.deleteUpload(id);
-  return ok<Deleted>(c, { deleted: true });
+  return reply(c, { deleted: true as const });
 });
 
 export default router.hono;
