@@ -15,6 +15,19 @@ export function browserInUse(messages: ChatMessage[]): boolean {
   );
 }
 
+export function liveBrowserMessage(messages: ChatMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role === "user") return null;
+    if (
+      message.role === "assistant" &&
+      message.toolCalls?.some((c) => c.name.startsWith("browser_"))
+    )
+      return message.id;
+  }
+  return null;
+}
+
 export function computerInUse(messages: ChatMessage[]): boolean {
   return messages.some(
     (m) =>

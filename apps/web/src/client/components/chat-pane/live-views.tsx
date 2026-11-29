@@ -3,7 +3,7 @@ import { Globe, Monitor, type LucideIcon } from "lucide-react";
 import type { Bot } from "../../../shared/api/bots";
 import type { ChatMessage } from "../../lib/chat-types";
 import { browserInUse, computerInUse, useLiveLayout } from "../../lib/browser-panel";
-import { SHOW_COMPUTER_EVENT } from "../../lib/owner-actions";
+import { showLiveEvent } from "../../lib/owner-actions";
 import { useComputerStatus } from "../../queries/bots";
 
 function usePanel(onOpen: () => void) {
@@ -59,15 +59,26 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
       onComputer={computer.show}
     />
   ) : undefined;
+  const showBrowserPanel = browser.show;
   const showComputerPanel = computer.show;
   useEffect(() => {
-    const onShow = () => {
-      setLayout("docked");
-      showComputerPanel();
+    const listeners = [
+      ["browser", showBrowserPanel],
+      ["computer", showComputerPanel],
+    ] as const;
+    const handlers = listeners.map(([kind, show]) => {
+      const onShow = () => {
+        setLayout("docked");
+        show();
+      };
+      window.addEventListener(showLiveEvent(kind), onShow);
+      return [kind, onShow] as const;
+    });
+    return () => {
+      for (const [kind, onShow] of handlers)
+        window.removeEventListener(showLiveEvent(kind), onShow);
     };
-    window.addEventListener(SHOW_COMPUTER_EVENT, onShow);
-    return () => window.removeEventListener(SHOW_COMPUTER_EVENT, onShow);
-  }, [showComputerPanel, setLayout]);
+  }, [showBrowserPanel, showComputerPanel, setLayout]);
 
   return {
     showBrowser,

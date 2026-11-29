@@ -8,7 +8,7 @@ import {
   vaultApprovalText,
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
-import { type OwnerActions, showComputerPanel, useOwnerDecision } from "../../lib/owner-actions";
+import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/owner-actions";
 import { useCredentialRequest } from "../../queries/vault";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@groot/ui/item";
@@ -208,7 +208,7 @@ export function TakeoverCard({
         </ItemDescription>
       </ItemContent>
       <ItemActions className="flex flex-col items-stretch gap-1.5">
-        <Button size="xs" onClick={showComputerPanel}>
+        <Button size="xs" onClick={() => showLivePanel("computer")}>
           Open computer
         </Button>
         {actions.handBackComputer && (

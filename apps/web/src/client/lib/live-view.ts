@@ -120,6 +120,12 @@ export function connectionOf(status: ConnectionInput | null, vncState: VncState)
   };
 }
 
+export const keepSize = async () => undefined;
+
+export function displayAspect(display: { width: number; height: number }): number {
+  return Math.min(16 / 9, Math.max(1 / 2, display.width / display.height));
+}
+
 export const MIN_PANEL_WIDTH = 360;
 const RESERVED_WIDTH = 672;
 
