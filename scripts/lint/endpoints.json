@@ -14,7 +14,8 @@
     ],
     "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"],
     "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"],
-    "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"]
+    "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
+    "skills": ["apps/web/src/server/api/skills/**", "apps/web/src/client/lib/skills-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -171,14 +172,6 @@
     },
     "apps/web/src/client/lib/dictation-api.ts": {
       "apiClient.post<DictationTicket>(\"/dictation/ticket\")": 1
-    },
-    "apps/web/src/client/lib/skills-api.ts": {
-      "apiClient.get<Skill[]>(\"/skills\")": 1,
-      "apiClient.get<Skill>(`/skills/${id}`)": 1,
-      "apiClient.post<Skill>(\"/skills\")": 1,
-      "apiClient.patch<Skill>(`/skills/${id}`)": 1,
-      "apiClient.delete<Deleted>(`/skills/${id}`)": 1,
-      "apiClient.post<SkillPreview>(\"/skills/preview\")": 1
     },
     "apps/web/src/client/lib/tasks-api.ts": {
       "apiClient.get<Task[]>(\"/tasks\")": 1,
@@ -353,14 +346,6 @@
     },
     "apps/web/src/server/api/live/live.router.ts": {
       "GET `/${surface.name}`": 1
-    },
-    "apps/web/src/server/api/skills/skills.routes.ts": {
-      "GET \"/skills\"": 1,
-      "POST \"/skills/preview\"": 1,
-      "POST \"/skills\"": 1,
-      "GET \"/skills/:id\"": 1,
-      "PATCH \"/skills/:id\"": 1,
-      "DELETE \"/skills/:id\"": 1
     },
     "apps/web/src/server/api/system/app-links.ts": {
       "GET \"/.well-known/assetlinks.json\"": 1
