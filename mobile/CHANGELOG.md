@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+### Minor Changes
+
+- Chat replies show a live browser card while the bot browses: the site, a live preview, and **Open browser** and **Take control**.
+
 ## 0.21.1
 
 ### Patch Changes

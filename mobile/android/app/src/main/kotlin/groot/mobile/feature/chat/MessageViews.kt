@@ -40,6 +40,7 @@ import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.ChatMessage
 import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.MessageStatus
+import groot.mobile.feature.live.LiveBrowserSlot
 import groot.mobile.data.chat.OutboxEntry
 import groot.mobile.data.chat.ownerText
 import groot.mobile.ui.brand.AppIcons
@@ -148,6 +149,7 @@ private fun AssistantMessage(message: ChatMessage, actions: ChatActions, onCopy:
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.sm)) {
         if (!message.reasoning.isNullOrBlank()) Reasoning(message.reasoning, live = message.status == MessageStatus.Streaming && message.text.isEmpty())
         if (message.toolCalls.isNotEmpty()) ToolSteps(message.toolCalls, actions)
+        LiveBrowserSlot(message)
         if (message.text.isNotBlank()) Markdown(message.text)
         val sources = message.toolCalls.flatMap { it.sources }.distinctBy { it.url }
         if (sources.isNotEmpty() && message.status != MessageStatus.Streaming) {
