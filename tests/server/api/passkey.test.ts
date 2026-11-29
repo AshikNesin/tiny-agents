@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
@@ -546,5 +546,84 @@ describe("passkey API", () => {
     await db.delete(passkeys).where(eq(passkeys.id, row!.id));
     await expect(renaming).resolves.toMatchObject({ id: row!.id, credentialName: "Renamed" });
     expect(await db.select().from(passkeys).where(eq(passkeys.id, row!.id))).toHaveLength(0);
+  });
+
+  it("registers a passkey and words the 409 when the same credential is registered twice, even racing", async () => {
+    const { token } = await signIn(app);
+    const options = await api<{ challenge: string }>(app, "/api/v1/passkey/register/options", {
+      method: "POST",
+      token,
+    });
+    expect(options.status).toBe(200);
+    const credentialId = randomBytes(16);
+
+    const first = await api<{ id: number; credentialName: string }>(
+      app,
+      "/api/v1/passkey/register/verify",
+      {
+        method: "POST",
+        json: { response: registrationResponse(options.body.data!.challenge, credentialId) },
+        token,
+      },
+    );
+    expect(first.status).toBe(200);
+    expect(first.body.data).toMatchObject({ credentialName: "Security key" });
+
+    const secondOptions = await api<{ challenge: string }>(
+      app,
+      "/api/v1/passkey/register/options",
+      { method: "POST", token },
+    );
+    const second = await api(app, "/api/v1/passkey/register/verify", {
+      method: "POST",
+      json: {
+        response: registrationResponse(secondOptions.body.data!.challenge, credentialId),
+        credentialName: "Second",
+      },
+      token,
+    });
+    expect(second.status).toBe(409);
+    expect(second.body.error?.message).toMatch(/already registered/);
+    expect(
+      await db
+        .select()
+        .from(passkeys)
+        .where(eq(passkeys.credentialId, credentialId.toString("base64url"))),
+    ).toHaveLength(1);
+
+    const racing = randomBytes(16).toString("base64url");
+    await db.run(
+      sql.raw(`CREATE TEMP TRIGGER passkey_race BEFORE INSERT ON passkeys
+        WHEN NEW.credential_id = '${racing}' AND NOT EXISTS
+          (SELECT 1 FROM passkeys WHERE credential_id = NEW.credential_id)
+        BEGIN
+          INSERT INTO passkeys (user_id, credential_id, public_key, created_at, updated_at)
+          VALUES (NEW.user_id, NEW.credential_id, NEW.public_key, NEW.created_at, NEW.updated_at);
+        END`),
+    );
+    try {
+      const racedOptions = await api<{ challenge: string }>(
+        app,
+        "/api/v1/passkey/register/options",
+        { method: "POST", token },
+      );
+      const raced = await api(app, "/api/v1/passkey/register/verify", {
+        method: "POST",
+        json: {
+          response: registrationResponse(
+            racedOptions.body.data!.challenge,
+            Buffer.from(racing, "base64url"),
+          ),
+        },
+        token,
+      });
+      expect(raced.status).toBe(409);
+      expect(raced.body.error?.message).toMatch(/already registered/);
+    } finally {
+      await db.run(sql.raw("DROP TRIGGER passkey_race"));
+    }
+    expect(await db.select().from(passkeys).where(eq(passkeys.credentialId, racing))).toHaveLength(
+      1,
+    );
   });
 });
