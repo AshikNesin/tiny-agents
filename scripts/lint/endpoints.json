@@ -12,7 +12,8 @@
       "apps/web/src/server/api/notifications/push.routes.ts",
       "apps/web/src/client/lib/push-api.ts"
     ],
-    "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"]
+    "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"],
+    "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -198,12 +199,6 @@
       "apiClient.post<TerminalSession>(\"/terminal/sessions\")": 1,
       "apiClient.delete<Deleted>(`/terminal/sessions/${name}${force ? \"?force=1\" : \"\"}`)": 1,
       "apiClient.post<TerminalTicket>(`/terminal/sessions/${name}/ticket`)": 1
-    },
-    "apps/web/src/client/lib/traces-api.ts": {
-      "apiClient.get<TraceSummary>(\"/traces/summary\")": 1,
-      "apiClient.get<TraceSessionList>(\"/traces/sessions\")": 1,
-      "apiClient.get<TraceSessionDetail>(`/traces/sessions/${id}`)": 1,
-      "apiClient.get<SideCallList>(\"/traces/side-calls\")": 1
     },
     "apps/web/src/client/lib/updates-api.ts": {
       "apiClient.get<UpdateView>(\"/system/update\")": 1,
@@ -414,12 +409,6 @@
       "POST \"/terminal/sessions\"": 1,
       "DELETE \"/terminal/sessions/:name\"": 1,
       "POST \"/terminal/sessions/:name/ticket\"": 1
-    },
-    "apps/web/src/server/api/traces/traces.routes.ts": {
-      "GET \"/traces/summary\"": 1,
-      "GET \"/traces/sessions\"": 1,
-      "GET \"/traces/sessions/:id\"": 1,
-      "GET \"/traces/side-calls\"": 1
     },
     "apps/web/src/server/api/vault/vault.routes.ts": {
       "GET \"/vault\"": 1,

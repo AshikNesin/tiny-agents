@@ -180,12 +180,14 @@ export function TracesPage() {
     setLoadingMore(true);
     try {
       if (data.kind === "side") {
-        const page = await tracesApi.sideCalls({ before: next });
+        const page = await tracesApi.sideCalls({ query: { before: next } });
         setMore((m) => ({ ...m, calls: [...m.calls, ...page.calls], next: page.next }));
       } else {
         const page = await tracesApi.sessions({
-          ...(filter !== "all" && filter !== "side" ? { kind: filter } : {}),
-          before: next,
+          query: {
+            ...(filter !== "all" && filter !== "side" ? { kind: filter } : {}),
+            before: next,
+          },
         });
         setMore((m) => ({ ...m, sessions: [...m.sessions, ...page.sessions], next: page.next }));
       }
