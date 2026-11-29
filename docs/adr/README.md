@@ -72,7 +72,9 @@ that the code alone cannot show.
 | 0054 | [A sandbox machine below the connection](0054-a-sandbox-machine-below-the-connection.md)                                               | accepted (amends 0013)                                         |
 | 0055 | [The sandbox can run on an AWS Lambda MicroVM](0055-aws-lambda-microvm-sandbox.md)                                                     | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
+| G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 
 `G4` is groot's ADR 0004, synced from the boilerplate; tiny-agents' own 0004
 predates it. tiny-agents runs on Node only (Chromium, ssh2, the agent store),
-so the Workers half of G4 does not apply here.
+so the Workers half of G4 does not apply here. `G5` is groot's ADR 0005,
+which upstreamed tiny-agents' 0044.

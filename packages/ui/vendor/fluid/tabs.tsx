@@ -422,8 +422,8 @@ interface TabsPanelProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
 }
 
-// Rendered outside <Tabs> at every call site, so it cannot use Radix's
-// Tabs.Content (which requires the Tabs.Root context). It stays a plain
+// Rendered outside <Tabs> at every call site, so it cannot use Base UI's
+// Tabs.Panel (which requires the Tabs.Root context). It stays a plain
 // tabpanel linked to its tab through the shared idPrefix.
 const TabsPanel = forwardRef<HTMLDivElement, TabsPanelProps>(
   ({ index, selectedIndex, idPrefix, children, className, ...props }, ref) => {
