@@ -1,3 +1,5 @@
+import { endpoint } from "./endpoint";
+
 type Driver = "agent" | "human";
 
 export type BrowserProfile = "shared" | "own";
@@ -92,3 +94,47 @@ export interface ResizeBody {
 export interface OpenAppBody {
   id: string;
 }
+
+export interface LiveReset {
+  reset: true;
+}
+
+export interface AppOpened {
+  opened: string;
+}
+
+export const browserBotEndpoints = {
+  status: endpoint<BrowserStatus>()("get", "/bots/:id/browser"),
+  start: endpoint<LiveStarting>()("post", "/bots/:id/browser/start"),
+  vncTicket: endpoint<VncTicket>()("post", "/bots/:id/browser/vnc-ticket"),
+  resize: endpoint<ResizeBody, ResizeBody>()("post", "/bots/:id/browser/resize"),
+  driver: endpoint<DriverBody, DriverBody>()("post", "/bots/:id/browser/driver"),
+  reset: endpoint<LiveReset>()("delete", "/bots/:id/browser/profile"),
+};
+
+export const browserPageEndpoints = {
+  list: endpoint<PageBrowserList>()("get", "/browser"),
+  start: endpoint<LiveStarting>()("post", "/browser/:profile/start"),
+  vncTicket: endpoint<VncTicket>()("post", "/browser/:profile/vnc-ticket"),
+  resize: endpoint<ResizeBody, ResizeBody>()("post", "/browser/:profile/resize"),
+  driver: endpoint<DriverBody, DriverBody>()("post", "/browser/:profile/driver"),
+  reset: endpoint<LiveReset>()("delete", "/browser/:profile"),
+};
+
+export const computerBotEndpoints = {
+  status: endpoint<ComputerStatus>()("get", "/bots/:id/computer"),
+  start: endpoint<LiveStarting>()("post", "/bots/:id/computer/start"),
+  vncTicket: endpoint<VncTicket>()("post", "/bots/:id/computer/vnc-ticket"),
+  driver: endpoint<DriverBody, DriverBody>()("post", "/bots/:id/computer/driver"),
+  reset: endpoint<LiveReset>()("delete", "/bots/:id/computer/profile"),
+};
+
+export const computerPageEndpoints = {
+  list: endpoint<DesktopList>()("get", "/computer"),
+  start: endpoint<LiveStarting>()("post", "/computer/:profile/start"),
+  vncTicket: endpoint<VncTicket>()("post", "/computer/:profile/vnc-ticket"),
+  driver: endpoint<DriverBody, DriverBody>()("post", "/computer/:profile/driver"),
+  apps: endpoint<DesktopApps>()("get", "/computer/:profile/apps"),
+  openApp: endpoint<AppOpened, OpenAppBody>()("post", "/computer/:profile/apps"),
+  reset: endpoint<LiveReset>()("delete", "/computer/:profile"),
+};

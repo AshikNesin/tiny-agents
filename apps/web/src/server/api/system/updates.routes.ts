@@ -1,22 +1,22 @@
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { Boom } from "@groot/core/errors";
-import { ok } from "@groot/core/utils/api-response.utils";
+import { updateEndpoints as E } from "../../../shared/api/system";
 import { requestApply, requestCheck, updateView } from "./updates.service";
 
 const router = routes();
 
 const NOT_SUPERVISED = "Updates from the app need the server started with `pnpm local`";
 
-router.get("/system/update", (c) => ok(c, updateView()));
+router.on(E.get, (c) => reply(c, updateView()));
 
-router.post("/system/update/check", "signedIn", (c) => {
+router.on(E.check, "signedIn", (c) => {
   if (!requestCheck()) throw Boom.conflict(NOT_SUPERVISED);
-  return ok(c, updateView(), 202);
+  return reply(c, updateView(), 202);
 });
 
-router.post("/system/update/apply", "signedIn", (c) => {
+router.on(E.apply, "signedIn", (c) => {
   if (!requestApply()) throw Boom.conflict(NOT_SUPERVISED);
-  return ok(c, updateView(), 202);
+  return reply(c, updateView(), 202);
 });
 
 export default router.hono;

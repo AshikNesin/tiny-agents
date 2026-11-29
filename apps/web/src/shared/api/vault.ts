@@ -1,5 +1,8 @@
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import type { CredentialField, VaultApproval, VaultKind } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
 
 export type { VaultApproval, VaultKind };
 
@@ -218,3 +221,38 @@ export interface CredentialSubmitted {
 export interface CredentialCancelled {
   cancelled: true;
 }
+
+export interface VaultOverviewQuery {
+  refresh?: "1";
+}
+
+export interface VaultValueBody {
+  field: ValueField;
+  value: string;
+}
+
+export interface VaultDeleteQuery {
+  purge?: boolean;
+}
+
+export type StepUpOptions = Omit<PublicKeyCredentialRequestOptionsJSON, "extensions">;
+
+export const vaultEndpoints = {
+  overview: endpoint<VaultOverview, undefined, VaultOverviewQuery>()("get", "/vault"),
+  detail: endpoint<VaultItemDetail>()("get", "/vault/items/:handle"),
+  stepUpOptions: endpoint<StepUpOptions>()("post", "/vault/step-up/options"),
+  stepUp: endpoint<StepUpToken, StepUpBody>()("post", "/vault/step-up"),
+  create: endpoint<VaultItem, VaultItemCreateBody>()("post", "/vault/items"),
+  link: endpoint<VaultItem, VaultLinkBody>()("post", "/vault/links"),
+  moveToOnePassword: endpoint<VaultMoveResult>()("post", "/vault/move-to-1password"),
+  update: endpoint<VaultItem, VaultItemUpdateBody>()("put", "/vault/items/:handle"),
+  setValue: endpoint<VaultItem, VaultValueBody>()("patch", "/vault/items/:handle"),
+  remove: endpoint<Deleted, undefined, VaultDeleteQuery>()("delete", "/vault/items/:handle"),
+  reveal: endpoint<VaultRevealed, VaultRevealBody>()("post", "/vault/items/:handle/reveal"),
+  request: endpoint<CredentialRequestView>()("get", "/vault/requests/:taskId"),
+  submitRequest: endpoint<CredentialSubmitted, CredentialSubmitBody>()(
+    "post",
+    "/vault/requests/:taskId/submit",
+  ),
+  cancelRequest: endpoint<CredentialCancelled>()("post", "/vault/requests/:taskId/cancel"),
+};

@@ -1,7 +1,6 @@
-import { routes, type Routes } from "../routes";
+import { reply, routes, type Routes } from "../routes";
 import { z, type ZodType } from "zod";
 import type { AppContext } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -9,7 +8,18 @@ import * as botsService from "../bots/bots.service";
 import { browserTargetForBot } from "../bots/browser.targets";
 import { knownProfile } from "./profiles";
 import { watchOnly } from "../people/access";
-import type { DesktopApp, DesktopApps, LiveStarting, VncTicket } from "../../../shared/api/live";
+import type { Endpoint } from "../../../shared/api/endpoint";
+import type {
+  AppOpened,
+  DesktopApp,
+  DesktopApps,
+  DriverBody,
+  LiveReset,
+  LiveStarting,
+  OpenAppBody,
+  ResizeBody,
+  VncTicket,
+} from "../../../shared/api/live";
 
 export const OWNER_TAB = "owner";
 
@@ -44,6 +54,24 @@ interface TicketRequest {
   viewOnly: boolean;
 }
 
+interface LiveEndpoints {
+  start: Endpoint<"post", string, LiveStarting>;
+  vncTicket: Endpoint<"post", string, VncTicket>;
+  resize?: Endpoint<"post", string, ResizeBody, ResizeBody>;
+  driver: Endpoint<"post", string, DriverBody, DriverBody>;
+  reset: Endpoint<"delete", string, LiveReset>;
+}
+
+interface BotEndpoints extends LiveEndpoints {
+  status: Endpoint<"get", string, unknown>;
+}
+
+interface ProfileEndpoints extends LiveEndpoints {
+  list: Endpoint<"get", string, unknown>;
+  apps?: Endpoint<"get", string, DesktopApps>;
+  openApp?: Endpoint<"post", string, AppOpened, OpenAppBody>;
+}
+
 interface Addressed {
   notRunning: string;
   issueTicket(request: TicketRequest): string;
@@ -65,10 +93,12 @@ export interface LiveSurface<L extends LiveEntry> {
     openFailed: string;
   };
   profiles: Addressed & {
+    endpoints: ProfileEndpoints;
     notFound: string;
     list(): Promise<unknown>;
   };
   bots: Addressed & {
+    endpoints: BotEndpoints;
     status(at: LiveAddress): unknown;
     bodyBeforeBot: boolean;
     opensTabForTicket: boolean;
@@ -91,8 +121,7 @@ interface Resolved {
 }
 
 interface Addressing extends Addressed {
-  base: string;
-  reset: string;
+  endpoints: LiveEndpoints;
   resolve(c: AppContext): Promise<Resolved>;
   withBody<S extends ZodType>(c: AppContext, schema: S): Promise<[Resolved, z.output<S>]>;
   vncPath(scope: string): string;
@@ -108,8 +137,6 @@ function byProfile(surface: LiveSurface<LiveEntry>): Addressing {
   };
   return {
     ...profiles,
-    base: `/${name}/:profile`,
-    reset: `/${name}/:profile`,
     resolve,
     withBody: async (c, schema) => {
       const resolved = await resolve(c);
@@ -129,8 +156,6 @@ function byBot(surface: LiveSurface<LiveEntry>): Addressing {
   };
   return {
     ...bots,
-    base: `/bots/:id/${name}`,
-    reset: `/bots/:id/${name}/profile`,
     resolve,
     withBody: bots.bodyBeforeBot
       ? async (c, schema) => {
@@ -154,16 +179,17 @@ function logFailedStart(error: unknown, route: string): void {
 }
 
 function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing): void {
-  router.post(`${a.base}/start`, "signedIn", async (c) => {
+  const E = a.endpoints;
+  router.on(E.start, "signedIn", async (c) => {
     const { at } = await a.resolve(c);
     surface
       .ops()
       .start(at)
-      .catch((error: unknown) => logFailedStart(error, a.base));
-    return ok<LiveStarting>(c, { starting: true });
+      .catch((error: unknown) => logFailedStart(error, E.start.path));
+    return reply<LiveStarting>(c, { starting: true });
   });
 
-  router.post(`${a.base}/vnc-ticket`, "signedIn", async (c) => {
+  router.on(E.vncTicket, "signedIn", async (c) => {
     const { at, scope } = await a.resolve(c);
     const ops = surface.ops();
     const live = ops.get(at);
@@ -171,7 +197,7 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
     if (!live || (!view && a.noViewIsNotRunning)) throw Boom.notFound(a.notRunning);
     if (!view) throw Boom.conflict(surface.noView);
     if (a.opensTabForTicket) {
-      await ops.start(at).catch((error: unknown) => logFailedStart(error, a.base));
+      await ops.start(at).catch((error: unknown) => logFailedStart(error, E.start.path));
     }
     const ticket = a.issueTicket({
       userId: requireUser(c).userId,
@@ -180,12 +206,12 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
       viewOnly: watchOnly(c.get("viewer")),
     });
     live.lastActivity = Date.now();
-    return ok<VncTicket>(c, { path: `${a.vncPath(scope)}?ticket=${ticket}`, scale: view.scale });
+    return reply(c, { path: `${a.vncPath(scope)}?ticket=${ticket}`, scale: view.scale });
   });
 
   const { resize } = surface;
-  if (resize) {
-    router.post(`${a.base}/resize`, "signedIn", async (c) => {
+  if (resize && E.resize) {
+    router.on(E.resize, "signedIn", async (c) => {
       const [{ at }, body] = await a.withBody(c, resizeSchema);
       const live = surface.ops().get(at);
       if (!live) throw Boom.notFound(a.notRunning);
@@ -197,36 +223,41 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
         badGateway(error, resize.failed);
       }
       live.lastActivity = Date.now();
-      return ok(c, { width: body.width, height: body.height });
+      return reply(c, { width: body.width, height: body.height });
     });
   }
 
-  router.post(`${a.base}/driver`, "signedIn", async (c) => {
+  router.on(E.driver, "signedIn", async (c) => {
     const [{ at }, body] = await a.withBody(c, driverSchema);
     const ops = surface.ops();
     const live = ops.get(at);
     if (!live) throw Boom.notFound(a.notRunning);
     await ops.setDriver(at, body.driver);
     if (surface.touchOnTakeover && body.driver === "human") live.lastActivity = Date.now();
-    return ok(c, { driver: body.driver });
+    return reply(c, { driver: body.driver });
   });
 }
 
-function registerApps(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing): void {
+function registerApps(
+  router: Routes,
+  surface: LiveSurface<LiveEntry>,
+  a: Addressing,
+  E: ProfileEndpoints,
+): void {
   const { apps } = surface;
-  if (!apps) return;
-  router.get(`${a.base}/apps`, async (c) => {
+  if (!apps || !E.apps || !E.openApp) return;
+  router.on(E.apps, async (c) => {
     const { at } = await a.resolve(c);
     const live = surface.ops().get(at);
     if (!live) throw Boom.notFound(a.notRunning);
     try {
-      return ok<DesktopApps>(c, { apps: await apps.list(live) });
+      return reply(c, { apps: await apps.list(live) });
     } catch (error) {
       badGateway(error, apps.listFailed);
     }
   });
 
-  router.post(`${a.base}/apps`, "signedIn", async (c) => {
+  router.on(E.openApp, "signedIn", async (c) => {
     const [{ at }, body] = await a.withBody(c, openAppSchema);
     const live = surface.ops().get(at);
     if (!live) throw Boom.notFound(a.notRunning);
@@ -237,12 +268,12 @@ function registerApps(router: Routes, surface: LiveSurface<LiveEntry>, a: Addres
       badGateway(error, apps.openFailed);
     }
     live.lastActivity = Date.now();
-    return ok(c, { opened: body.id });
+    return reply(c, { opened: body.id });
   });
 }
 
 function registerReset(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing): void {
-  router.delete(a.reset, "signedIn", async (c) => {
+  router.on(a.endpoints.reset, "signedIn", async (c) => {
     const { at } = await a.resolve(c);
     const ops = surface.ops();
     try {
@@ -250,7 +281,7 @@ function registerReset(router: Routes, surface: LiveSurface<LiveEntry>, a: Addre
     } catch (error) {
       badGateway(error, surface.resetFailed);
     }
-    return ok(c, { reset: true });
+    return reply<LiveReset>(c, { reset: true });
   });
 }
 
@@ -258,14 +289,18 @@ export function liveRouter(surfaces: LiveSurface<LiveEntry>[]): Routes["hono"] {
   const router = routes();
   for (const surface of surfaces) {
     const bot = byBot(surface);
-    router.get(bot.base, async (c) => ok(c, surface.bots.status((await bot.resolve(c)).at)));
+    router.on(surface.bots.endpoints.status, async (c) =>
+      reply(c, surface.bots.status((await bot.resolve(c)).at)),
+    );
     register(router, surface, bot);
     registerReset(router, surface, bot);
 
     const profile = byProfile(surface);
-    router.get(`/${surface.name}`, async (c) => ok(c, await surface.profiles.list()));
+    router.on(surface.profiles.endpoints.list, async (c) =>
+      reply(c, await surface.profiles.list()),
+    );
     register(router, surface, profile);
-    registerApps(router, surface, profile);
+    registerApps(router, surface, profile, surface.profiles.endpoints);
     registerReset(router, surface, profile);
   }
   return router.hono;

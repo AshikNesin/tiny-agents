@@ -22,14 +22,6 @@ import type {
   YoloState,
 } from "../../shared/api/bots";
 import type { Deleted } from "../../shared/api/common";
-import type {
-  BrowserStatus,
-  ComputerStatus,
-  DriverBody,
-  LiveStarting,
-  ResizeBody,
-  VncTicket,
-} from "../../shared/api/live";
 import type { MemoryCategory } from "../../shared/api/memories";
 import type { ModelsResponse } from "../../shared/api/models";
 import type { OwnerAnswer } from "./chat-types";
@@ -116,18 +108,4 @@ export const botsApi = {
       `/bots/${id}/questions/${taskId}`,
       (answers ? { answers } : { dismissed: true }) satisfies AnswerQuestionsBody,
     ),
-  browserStatus: (id: string) => apiClient.get<BrowserStatus>(`/bots/${id}/browser`),
-  browserDriver: (id: string, driver: DriverBody["driver"]) =>
-    apiClient.post(`/bots/${id}/browser/driver`, { driver } satisfies DriverBody),
-  browserStart: (id: string) => apiClient.post<LiveStarting>(`/bots/${id}/browser/start`),
-  browserVncTicket: (id: string) => apiClient.post<VncTicket>(`/bots/${id}/browser/vnc-ticket`),
-  browserResize: (id: string, size: ResizeBody) =>
-    apiClient.post(`/bots/${id}/browser/resize`, size),
-  browserResetProfile: (id: string) => apiClient.delete(`/bots/${id}/browser/profile`),
-  computerStatus: (id: string) => apiClient.get<ComputerStatus>(`/bots/${id}/computer`),
-  computerDriver: (id: string, driver: DriverBody["driver"]) =>
-    apiClient.post(`/bots/${id}/computer/driver`, { driver } satisfies DriverBody),
-  computerStart: (id: string) => apiClient.post<LiveStarting>(`/bots/${id}/computer/start`),
-  computerVncTicket: (id: string) => apiClient.post<VncTicket>(`/bots/${id}/computer/vnc-ticket`),
-  computerReset: (id: string) => apiClient.delete(`/bots/${id}/computer/profile`),
 };

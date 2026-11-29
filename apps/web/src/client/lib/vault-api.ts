@@ -1,28 +1,17 @@
 import { startAuthentication } from "@simplewebauthn/browser";
-import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
-import { ApiError, apiClient } from "@groot/shell/lib/api";
-import type { Deleted } from "../../shared/api/common";
-import type {
-  CredentialCancelled,
-  CredentialRequestView,
-  CredentialSubmitBody,
-  CredentialSubmitted,
-  StepUpBody,
-  StepUpToken,
-  ValueField,
-  VaultBackendName,
-  VaultItem,
-  VaultItemCreateBody,
-  VaultItemDetail,
-  VaultItemUpdateBody,
-  VaultKind,
-  VaultLinkBody,
-  VaultMoveResult,
-  VaultOverview,
-  VaultRevealBody,
-  VaultRevealed,
+import { ApiError } from "@groot/shell/lib/api";
+import {
+  vaultEndpoints,
+  type StepUpToken,
+  type ValueField,
+  type VaultBackendName,
+  type VaultItemUpdateBody,
+  type VaultKind,
 } from "../../shared/api/vault";
+import { client } from "./endpoint-client";
 import { errorMessage } from "./errors";
+
+const { stepUp: sendStepUp, stepUpOptions, ...vault } = client(vaultEndpoints);
 
 let stepUp: StepUpToken | undefined;
 
@@ -42,14 +31,12 @@ export class StepUpRequiredError extends Error {
 }
 
 async function confirmWithPassword(password: string) {
-  setStepUp(await apiClient.post<StepUpToken>("/vault/step-up", { password } satisfies StepUpBody));
+  setStepUp(await sendStepUp({ body: { password } }));
 }
 
 async function confirmWithPasskey() {
-  const options =
-    await apiClient.post<PublicKeyCredentialRequestOptionsJSON>("/vault/step-up/options");
-  const response = await startAuthentication({ optionsJSON: options });
-  setStepUp(await apiClient.post<StepUpToken>("/vault/step-up", { passkey: response }));
+  const response = await startAuthentication({ optionsJSON: await stepUpOptions() });
+  setStepUp(await sendStepUp({ body: { passkey: { ...response } } }));
 }
 
 async function withStepUp<T>(call: (headers: Record<string, string>) => Promise<T>): Promise<T> {
@@ -65,52 +52,27 @@ async function withStepUp<T>(call: (headers: Record<string, string>) => Promise<
   }
 }
 
-export function stepped<T>(
-  method: "post" | "put" | "patch" | "delete",
-  url: string,
-  data?: unknown,
-): Promise<T> {
-  return withStepUp((headers) =>
-    apiClient.request<T>(method, url, { body: data, headers, emptyOk: true }),
-  );
-}
-
 export function steppedCall<I extends object, R>(
   call: (input: I) => Promise<R>,
 ): (input: I) => Promise<R> {
   return (input) => withStepUp((headers) => call({ ...input, headers }));
 }
 
+const changesReach = (input: VaultItemUpdateBody) =>
+  input.urls !== undefined || input.policy !== undefined;
+
+const updateStepped = steppedCall(vault.update);
+
 export const vaultApi = {
-  overview: (refresh = false) =>
-    apiClient.get<VaultOverview>("/vault", refresh ? { refresh: "1" } : undefined),
-  detail: (handle: string) =>
-    apiClient.get<VaultItemDetail>(`/vault/items/${encodeURIComponent(handle)}`),
+  ...vault,
   confirmWithPassword,
   confirmWithPasskey,
   forgetStepUp: () => setStepUp(undefined),
-  create: (input: VaultItemCreateBody) => apiClient.post<VaultItem>("/vault/items", input),
-  link: (input: VaultLinkBody) => stepped<VaultItem>("post", "/vault/links", input),
-  moveToOnePassword: () => apiClient.post<VaultMoveResult>("/vault/move-to-1password", {}),
-  update: (handle: string, input: VaultItemUpdateBody) =>
-    input.urls !== undefined || input.policy !== undefined
-      ? stepped<VaultItem>("put", `/vault/items/${encodeURIComponent(handle)}`, input)
-      : apiClient.put<VaultItem>(`/vault/items/${encodeURIComponent(handle)}`, input),
-  remove: (handle: string, purge: boolean) =>
-    stepped<Deleted>("delete", `/vault/items/${encodeURIComponent(handle)}?purge=${purge}`),
-  reveal: (handle: string, field: ValueField, purpose: "reveal" | "copy") =>
-    stepped<VaultRevealed>("post", `/vault/items/${encodeURIComponent(handle)}/reveal`, {
-      field,
-      purpose,
-    } satisfies VaultRevealBody),
-  request: (taskId: number) => apiClient.get<CredentialRequestView>(`/vault/requests/${taskId}`),
-  submitRequest: (taskId: number, values: Record<string, string>, save: boolean) =>
-    apiClient.post<CredentialSubmitted>(`/vault/requests/${taskId}/submit`, {
-      values,
-      save,
-    } satisfies CredentialSubmitBody),
-  cancelRequest: (taskId: number) =>
-    apiClient.post<CredentialCancelled>(`/vault/requests/${taskId}/cancel`),
+  link: steppedCall(vault.link),
+  update: (input: Parameters<typeof vault.update>[0]) =>
+    changesReach(input.body) ? updateStepped(input) : vault.update(input),
+  remove: steppedCall(vault.remove),
+  reveal: steppedCall(vault.reveal),
 };
 
 export const BACKEND_LABEL: Record<VaultBackendName, string> = {

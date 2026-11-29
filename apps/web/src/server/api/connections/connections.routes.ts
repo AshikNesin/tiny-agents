@@ -1,6 +1,5 @@
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import type { AppContext } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
 import type { Deleted } from "../../../shared/api/common";
 import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
 import { logger } from "@groot/core/logger";
@@ -11,6 +10,7 @@ import * as connectionsService from "./connections.service";
 import { getConnectionManager } from "./connections.manager";
 import { clientMetadata, clientMetadataUrl } from "./oauth";
 import { assertStepUp } from "../vault/vault.stepup";
+import { connectionEndpoints as E, connectionOAuthPages } from "../../../shared/api/connections";
 import {
   callToolSchema,
   createConnectionSchema,
@@ -21,7 +21,7 @@ import {
 
 export const publicConnectionsRouter = routes();
 
-publicConnectionsRouter.get("/connections/oauth/client-metadata.json", (c) =>
+publicConnectionsRouter.on(connectionOAuthPages.clientMetadata, (c) =>
   c.json({ ...clientMetadata(), client_id: clientMetadataUrl() }),
 );
 
@@ -40,7 +40,7 @@ async function callbackViewer(c: AppContext): Promise<number | undefined> {
   }
 }
 
-publicConnectionsRouter.get("/connections/oauth/callback", authRateLimiter, async (c) => {
+publicConnectionsRouter.on(connectionOAuthPages.callback, [authRateLimiter], async (c) => {
   const code = singleQuery(c, "code");
   const state = singleQuery(c, "state");
   const denied = singleQuery(c, "error");
@@ -70,47 +70,47 @@ publicConnectionsRouter.get("/connections/oauth/callback", authRateLimiter, asyn
 
 const router = routes();
 
-router.get("/connections", async (c) => ok(c, await connectionsService.list()));
+router.on(E.list, async (c) => reply(c, await connectionsService.list()));
 
-router.post("/connections/test", "signedIn", async (c) => {
-  return ok(c, await connectionsService.test(await parseBody(c, testConnectionSchema)));
+router.on(E.test, "signedIn", async (c) => {
+  return reply(c, await connectionsService.test(await parseBody(c, testConnectionSchema)));
 });
 
-router.post("/connections", "stepUp", async (c) => {
+router.on(E.create, "stepUp", async (c) => {
   const payload = await parseBody(c, createConnectionSchema);
-  return ok(c, await connectionsService.create(payload), 201);
+  return reply(c, await connectionsService.create(payload), 201);
 });
 
-router.get("/connections/:id", async (c) => {
-  return ok(c, await connectionsService.get(parseStringParam(c.req.param("id"), "id")));
+router.on(E.get, async (c) => {
+  return reply(c, await connectionsService.get(parseStringParam(c.req.param("id"), "id")));
 });
 
-router.patch("/connections/:id", "stepUpForSome", async (c) => {
+router.on(E.update, "stepUpForSome", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateConnectionSchema);
   if (payload.url !== undefined || payload.secretRef !== undefined) assertStepUp(c);
-  return ok(c, await connectionsService.update(id, payload));
+  return reply(c, await connectionsService.update(id, payload));
 });
 
-router.delete("/connections/:id", "stepUp", async (c) => {
+router.on(E.remove, "stepUp", async (c) => {
   await connectionsService.remove(parseStringParam(c.req.param("id"), "id"));
-  return ok<Deleted>(c, { deleted: true });
+  return reply<Deleted>(c, { deleted: true });
 });
 
-router.post("/connections/:id/reconnect", "signedIn", async (c) => {
-  return ok(c, await connectionsService.reconnect(parseStringParam(c.req.param("id"), "id")));
+router.on(E.reconnect, "signedIn", async (c) => {
+  return reply(c, await connectionsService.reconnect(parseStringParam(c.req.param("id"), "id")));
 });
 
-router.post("/connections/:id/authorize", "signedIn", async (c) => {
+router.on(E.authorize, "signedIn", async (c) => {
   const userId = c.get("user")!.userId;
-  return ok(
+  return reply(
     c,
     await connectionsService.authorize(parseStringParam(c.req.param("id"), "id"), userId),
   );
 });
 
-router.get("/connections/:id/tools/:tool", async (c) => {
-  return ok(
+router.on(E.getTool, async (c) => {
+  return reply(
     c,
     await connectionsService.getTool(
       parseStringParam(c.req.param("id"), "id"),
@@ -119,16 +119,19 @@ router.get("/connections/:id/tools/:tool", async (c) => {
   );
 });
 
-router.patch("/connections/:id/tools/:tool", "signedIn", async (c) => {
+router.on(E.updateTool, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const tool = parseStringParam(c.req.param("tool"), "tool");
-  return ok(c, await connectionsService.updateTool(id, tool, await parseBody(c, updateToolSchema)));
+  return reply(
+    c,
+    await connectionsService.updateTool(id, tool, await parseBody(c, updateToolSchema)),
+  );
 });
 
-router.post("/connections/:id/tools/:tool/call", "signedIn", async (c) => {
+router.on(E.callTool, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const tool = parseStringParam(c.req.param("tool"), "tool");
-  return ok(c, await connectionsService.callTool(id, tool, await parseBody(c, callToolSchema)));
+  return reply(c, await connectionsService.callTool(id, tool, await parseBody(c, callToolSchema)));
 });
 
 export default router.hono;

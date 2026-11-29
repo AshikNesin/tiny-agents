@@ -1,9 +1,8 @@
-import { routes } from "../routes";
+import { reply, routes } from "../routes";
 import { Boom } from "@groot/core/errors";
 import { authRateLimiter } from "@groot/core/middlewares/rate-limit.middleware";
 import * as passkeyService from "@groot/core/passkey/passkey.service";
 import type { AppContext, Middleware } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
 import {
   parseBody,
   parseQuery,
@@ -23,6 +22,7 @@ import {
   updateItemSchema,
 } from "./vault.schema";
 import { issueStepUp, assertStepUp, verifyPassword } from "./vault.stepup";
+import { vaultEndpoints as E } from "../../../shared/api/vault";
 
 export const vaultNoStore: Middleware = async (c, next) => {
   await next();
@@ -41,20 +41,20 @@ function taskParam(c: AppContext): number {
   return taskId;
 }
 
-router.get("/vault", async (c) => {
-  return ok(c, await admin.overview({ refresh: c.req.query("refresh") === "1" }));
+router.on(E.overview, async (c) => {
+  return reply(c, await admin.overview({ refresh: c.req.query("refresh") === "1" }));
 });
 
-router.get("/vault/items/:handle", async (c) => {
-  return ok(c, await admin.detail(handleParam(c)));
+router.on(E.detail, async (c) => {
+  return reply(c, await admin.detail(handleParam(c)));
 });
 
-router.post("/vault/step-up/options", "signedIn", authRateLimiter, async (c) => {
+router.on(E.stepUpOptions, "signedIn", [authRateLimiter], async (c) => {
   const { email } = requireUser(c);
-  return ok(c, await passkeyService.generateAuthenticationOptions({ email }));
+  return reply(c, await passkeyService.generateAuthenticationOptions({ email }));
 });
 
-router.post("/vault/step-up", "signedIn", authRateLimiter, async (c) => {
+router.on(E.stepUp, "signedIn", [authRateLimiter], async (c) => {
   const { userId } = requireUser(c);
   const body = await parseBody(c, stepUpSchema);
   if ("password" in body) {
@@ -67,56 +67,56 @@ router.post("/vault/step-up", "signedIn", authRateLimiter, async (c) => {
     });
     if (user.id !== userId) throw Boom.forbidden("That passkey belongs to someone else");
   }
-  return ok(c, issueStepUp(userId));
+  return reply(c, issueStepUp(userId));
 });
 
-router.post("/vault/items", "signedIn", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const body = await parseBody(c, createItemSchema);
-  return ok(c, await admin.createItem(body), 201);
+  return reply(c, await admin.createItem(body), 201);
 });
 
-router.post("/vault/links", "stepUp", async (c) => {
+router.on(E.link, "stepUp", async (c) => {
   const body = await parseBody(c, linkItemSchema);
-  return ok(c, await admin.linkItem(body), 201);
+  return reply(c, await admin.linkItem(body), 201);
 });
 
-router.post("/vault/move-to-1password", "signedIn", async (c) => {
-  return ok(c, await admin.moveLocalItemsToOnePassword());
+router.on(E.moveToOnePassword, "signedIn", async (c) => {
+  return reply(c, await admin.moveLocalItemsToOnePassword());
 });
 
-router.put("/vault/items/:handle", "stepUpForSome", async (c) => {
+router.on(E.update, "stepUpForSome", async (c) => {
   const handle = handleParam(c);
   const body = await parseBody(c, updateItemSchema);
   if (body.urls !== undefined || body.policy !== undefined) assertStepUp(c);
-  return ok(c, await admin.updateItem(handle, body));
+  return reply(c, await admin.updateItem(handle, body));
 });
 
-router.patch("/vault/items/:handle", "signedIn", async (c) => {
+router.on(E.setValue, "signedIn", async (c) => {
   const body = await parseBody(c, patchValueSchema);
-  return ok(c, await admin.updateItem(handleParam(c), { values: { [body.field]: body.value } }));
+  return reply(c, await admin.updateItem(handleParam(c), { values: { [body.field]: body.value } }));
 });
 
-router.delete("/vault/items/:handle", "stepUp", async (c) => {
-  return ok(c, await admin.deleteItem(handleParam(c), parseQuery(c, deleteQuerySchema)));
+router.on(E.remove, "stepUp", async (c) => {
+  return reply(c, await admin.deleteItem(handleParam(c), parseQuery(c, deleteQuerySchema)));
 });
 
-router.post("/vault/items/:handle/reveal", "stepUp", async (c) => {
+router.on(E.reveal, "stepUp", async (c) => {
   const body = await parseBody(c, revealSchema);
-  return ok(c, await admin.reveal(handleParam(c), body.field, body.purpose));
+  return reply(c, await admin.reveal(handleParam(c), body.field, body.purpose));
 });
 
-router.get("/vault/requests/:taskId", async (c) => {
-  return ok(c, await requests.requestView(taskParam(c)));
+router.on(E.request, async (c) => {
+  return reply(c, await requests.requestView(taskParam(c)));
 });
 
-router.post("/vault/requests/:taskId/submit", "signedIn", async (c) => {
+router.on(E.submitRequest, "signedIn", async (c) => {
   const taskId = taskParam(c);
   const body = await parseBody(c, submitCredentialsSchema);
-  return ok(c, await requests.submitRequest(taskId, body));
+  return reply(c, await requests.submitRequest(taskId, body));
 });
 
-router.post("/vault/requests/:taskId/cancel", "signedIn", async (c) => {
-  return ok(c, await requests.cancelRequest(taskParam(c)));
+router.on(E.cancelRequest, "signedIn", async (c) => {
+  return reply(c, await requests.cancelRequest(taskParam(c)));
 });
 
 export default router.hono;

@@ -84,7 +84,7 @@ function openBrowserPopup(): AuthPopup | null {
 
 export const connectionAuth: ConnectionAuth = createConnectionAuth({
   openPopup: openBrowserPopup,
-  authorize: (id) => connectionsApi.authorize(id),
+  authorize: (id) => connectionsApi.authorize({ params: { id } }),
   onMessage: (listener) => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin === window.location.origin) listener(event.data);

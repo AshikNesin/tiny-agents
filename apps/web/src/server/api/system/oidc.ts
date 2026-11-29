@@ -10,6 +10,7 @@ import {
 } from "jose";
 import { app } from "../../app-root";
 import { appEnv, type AppEnv } from "../../env";
+import { wellKnown } from "../../../shared/api/system";
 import { routes } from "../routes";
 
 const ALG = "ES256";
@@ -72,7 +73,7 @@ export async function signOidcToken(issuer: string, subject: string): Promise<st
 
 const oidcRouter = routes();
 
-oidcRouter.get("/.well-known/openid-configuration", (c) => {
+oidcRouter.on(wellKnown.openidConfiguration, (c) => {
   const issuer = oidcIssuer();
   if (!issuer) return c.json({ error: "This server issues no OIDC tokens" }, 404);
   return c.json(
@@ -89,7 +90,7 @@ oidcRouter.get("/.well-known/openid-configuration", (c) => {
   );
 });
 
-oidcRouter.get("/.well-known/jwks.json", async (c) => {
+oidcRouter.on(wellKnown.jwks, async (c) => {
   if (!oidcIssuer()) return c.json({ error: "This server issues no OIDC tokens" }, 404);
   const { publicJwk } = await signingKey();
   return c.json({ keys: [{ ...publicJwk, alg: ALG, use: "sig" }] }, 200, {

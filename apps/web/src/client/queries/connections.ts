@@ -22,7 +22,11 @@ export const useConnections = (options: { enabled?: boolean } = {}) =>
   );
 
 export const useConnection = (id: string) =>
-  useResource(connectionKey(id), () => connectionsApi.get(id), "Failed to load connection");
+  useResource(
+    connectionKey(id),
+    () => connectionsApi.get({ params: { id } }),
+    "Failed to load connection",
+  );
 
 export function useSetConnection(id: string) {
   const client = useQueryClient();
@@ -30,7 +34,11 @@ export function useSetConnection(id: string) {
 }
 
 export const useConnectionTool = (id: string, tool: string) =>
-  useResource(toolKey(id, tool), () => connectionsApi.getTool(id, tool), "Failed to load tool");
+  useResource(
+    toolKey(id, tool),
+    () => connectionsApi.getTool({ params: { id, tool } }),
+    "Failed to load tool",
+  );
 
 export function useSetConnectionTool(id: string, tool: string) {
   const client = useQueryClient();
@@ -39,27 +47,34 @@ export function useSetConnectionTool(id: string, tool: string) {
 }
 
 export function useConnectionMutations() {
-  const create = useSecretMutation((input: ConnectionCreateBody) => connectionsApi.create(input));
-  const update = useSecretMutation(({ id, input }: { id: string; input: ConnectionUpdateBody }) =>
-    connectionsApi.update(id, input),
+  const create = useSecretMutation((input: ConnectionCreateBody) =>
+    connectionsApi.create({ body: input }),
   );
-  const test = useSecretMutation((input: ConnectionTestBody) => connectionsApi.test(input));
+  const update = useSecretMutation(({ id, input }: { id: string; input: ConnectionUpdateBody }) =>
+    connectionsApi.update({ params: { id }, body: input }),
+  );
+  const test = useSecretMutation((input: ConnectionTestBody) =>
+    connectionsApi.test({ body: input }),
+  );
   const remove = useMutation({
-    mutationFn: (id: string) => connectionsApi.remove(id),
+    mutationFn: (id: string) => connectionsApi.remove({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const reconnect = useMutation({
-    mutationFn: (id: string) => connectionsApi.reconnect(id),
+    mutationFn: (id: string) => connectionsApi.reconnect({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const updateTool = useMutation({
     mutationFn: (vars: { id: string; tool: string; input: ConnectionToolUpdateBody }) =>
-      connectionsApi.updateTool(vars.id, vars.tool, vars.input),
+      connectionsApi.updateTool({ params: { id: vars.id, tool: vars.tool }, body: vars.input }),
     ...RESOURCE_MUTATION,
   });
   const callTool = useMutation({
     mutationFn: (vars: { id: string; tool: string; args: Record<string, unknown> }) =>
-      connectionsApi.callTool(vars.id, vars.tool, vars.args),
+      connectionsApi.callTool({
+        params: { id: vars.id, tool: vars.tool },
+        body: { arguments: vars.args },
+      }),
     ...RESOURCE_MUTATION,
   });
   return { create, update, test, remove, reconnect, updateTool, callTool };

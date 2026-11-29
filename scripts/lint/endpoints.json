@@ -16,7 +16,19 @@
     "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"],
     "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
     "skills": ["apps/web/src/server/api/skills/**", "apps/web/src/client/lib/skills-api.ts"],
-    "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"]
+    "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"],
+    "dictation": [
+      "apps/web/src/server/api/dictation/**",
+      "apps/web/src/client/lib/dictation-api.ts"
+    ],
+    "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"],
+    "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"],
+    "live": ["apps/web/src/server/api/live/**", "apps/web/src/client/lib/live-api.ts"],
+    "connections": [
+      "apps/web/src/server/api/connections/**",
+      "apps/web/src/client/lib/connections-api.ts"
+    ],
+    "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"]
   },
   "unconverted": {
     "apps/web/src/client/lib/bots-api.ts": {
@@ -47,26 +59,7 @@
       "apiClient.post(`/bots/${id}/approvals/${taskId}`)": 1,
       "apiClient.get<ToolPermissionsData>(\"/tool-permissions\")": 1,
       "apiClient.put<ToolPermissionsData>(\"/tool-permissions\")": 1,
-      "apiClient.post(`/bots/${id}/questions/${taskId}`)": 1,
-      "apiClient.get<BrowserStatus>(`/bots/${id}/browser`)": 1,
-      "apiClient.post(`/bots/${id}/browser/driver`)": 1,
-      "apiClient.post<LiveStarting>(`/bots/${id}/browser/start`)": 1,
-      "apiClient.post<VncTicket>(`/bots/${id}/browser/vnc-ticket`)": 1,
-      "apiClient.post(`/bots/${id}/browser/resize`)": 1,
-      "apiClient.delete(`/bots/${id}/browser/profile`)": 1,
-      "apiClient.get<ComputerStatus>(`/bots/${id}/computer`)": 1,
-      "apiClient.post(`/bots/${id}/computer/driver`)": 1,
-      "apiClient.post<LiveStarting>(`/bots/${id}/computer/start`)": 1,
-      "apiClient.post<VncTicket>(`/bots/${id}/computer/vnc-ticket`)": 1,
-      "apiClient.delete(`/bots/${id}/computer/profile`)": 1
-    },
-    "apps/web/src/client/lib/browser-page-api.ts": {
-      "apiClient.get<PageBrowserList>(\"/browser\")": 1,
-      "apiClient.post<LiveStarting>(`${path(profile)}/start`)": 1,
-      "apiClient.post<VncTicket>(`${path(profile)}/vnc-ticket`)": 1,
-      "apiClient.post(`${path(profile)}/resize`)": 1,
-      "apiClient.post(`${path(profile)}/driver`)": 1,
-      "apiClient.delete(path(profile))": 1
+      "apiClient.post(`/bots/${id}/questions/${taskId}`)": 1
     },
     "apps/web/src/client/lib/code/api.ts": {
       "apiClient.get<{ harnesses: HarnessInfo[] }>(`${base}/status`)": 1,
@@ -150,52 +143,6 @@
       "apiClient.post<SuggestedChanges>(`${base}/reviews/${encodeURIComponent(id)}/suggestions`)": 1,
       "apiClient.post(`${base}/reviews/${encodeURIComponent(id)}/discard`)": 1,
       "apiClient.post<ReviewTerminal>(`${base}/reviews/${encodeURIComponent(id)}/terminal`)": 1
-    },
-    "apps/web/src/client/lib/computer-api.ts": {
-      "apiClient.get<DesktopList>(\"/computer\")": 1,
-      "apiClient.post<LiveStarting>(`${path(profile)}/start`)": 1,
-      "apiClient.post<VncTicket>(`${path(profile)}/vnc-ticket`)": 1,
-      "apiClient.post(`${path(profile)}/driver`)": 1,
-      "apiClient.get<DesktopApps>(`${path(profile)}/apps`)": 1,
-      "apiClient.post(`${path(profile)}/apps`)": 1,
-      "apiClient.delete(path(profile))": 1
-    },
-    "apps/web/src/client/lib/connections-api.ts": {
-      "apiClient.get<Connection[]>(\"/connections\")": 1,
-      "apiClient.get<Connection>(`/connections/${id}`)": 1,
-      "apiClient.patch<Connection>(`/connections/${id}`)": 1,
-      "apiClient.post<Connection>(`/connections/${id}/reconnect`)": 1,
-      "apiClient.post<ConnectionAuthorization>(`/connections/${id}/authorize`)": 1,
-      "apiClient.get<ConnectionToolDetail>(`/connections/${id}/tools/${encodeURIComponent(tool)}`)": 1,
-      "apiClient.patch<ConnectionToolDetail>(`/connections/${id}/tools/${encodeURIComponent(tool)}`)": 1,
-      "apiClient.post<ToolCallResult>(`/connections/${id}/tools/${encodeURIComponent(tool)}/call`)": 1,
-      "apiClient.post<ConnectionTestResult>(\"/connections/test\")": 1
-    },
-    "apps/web/src/client/lib/dictation-api.ts": {
-      "apiClient.post<DictationTicket>(\"/dictation/ticket\")": 1
-    },
-    "apps/web/src/client/lib/terminal-api.ts": {
-      "apiClient.get<TerminalList>(\"/terminal/sessions\")": 1,
-      "apiClient.post<TerminalSession>(\"/terminal/sessions\")": 1,
-      "apiClient.delete<Deleted>(`/terminal/sessions/${name}${force ? \"?force=1\" : \"\"}`)": 1,
-      "apiClient.post<TerminalTicket>(`/terminal/sessions/${name}/ticket`)": 1
-    },
-    "apps/web/src/client/lib/updates-api.ts": {
-      "apiClient.get<UpdateView>(\"/system/update\")": 1,
-      "apiClient.post<UpdateView>(\"/system/update/check\")": 1,
-      "apiClient.post<UpdateView>(\"/system/update/apply\")": 1
-    },
-    "apps/web/src/client/lib/vault-api.ts": {
-      "apiClient.post<StepUpToken>(\"/vault/step-up\")": 2,
-      "apiClient.post<PublicKeyCredentialRequestOptionsJSON>(\"/vault/step-up/options\")": 1,
-      "apiClient.get<VaultOverview>(\"/vault\")": 1,
-      "apiClient.get<VaultItemDetail>(`/vault/items/${encodeURIComponent(handle)}`)": 1,
-      "apiClient.post<VaultItem>(\"/vault/items\")": 1,
-      "apiClient.post<VaultMoveResult>(\"/vault/move-to-1password\")": 1,
-      "apiClient.put<VaultItem>(`/vault/items/${encodeURIComponent(handle)}`)": 1,
-      "apiClient.get<CredentialRequestView>(`/vault/requests/${taskId}`)": 1,
-      "apiClient.post<CredentialSubmitted>(`/vault/requests/${taskId}/submit`)": 1,
-      "apiClient.post<CredentialCancelled>(`/vault/requests/${taskId}/cancel`)": 1
     },
     "apps/web/src/server/api/bots/bots.routes.ts": {
       "GET \"/claude-code/status\"": 1,
@@ -320,61 +267,6 @@
     "apps/web/src/server/api/code/code.webhook.ts": {
       "GET `/code/github/${kind}`": 1,
       "POST \"/code/github/webhook\"": 1
-    },
-    "apps/web/src/server/api/connections/connections.routes.ts": {
-      "GET \"/connections/oauth/client-metadata.json\"": 1,
-      "GET \"/connections/oauth/callback\"": 1,
-      "GET \"/connections\"": 1,
-      "POST \"/connections/test\"": 1,
-      "POST \"/connections\"": 1,
-      "GET \"/connections/:id\"": 1,
-      "PATCH \"/connections/:id\"": 1,
-      "DELETE \"/connections/:id\"": 1,
-      "POST \"/connections/:id/reconnect\"": 1,
-      "POST \"/connections/:id/authorize\"": 1,
-      "GET \"/connections/:id/tools/:tool\"": 1,
-      "PATCH \"/connections/:id/tools/:tool\"": 1,
-      "POST \"/connections/:id/tools/:tool/call\"": 1
-    },
-    "apps/web/src/server/api/dictation/dictation.routes.ts": {
-      "POST \"/dictation/ticket\"": 1
-    },
-    "apps/web/src/server/api/live/live.router.ts": {
-      "GET `/${surface.name}`": 1
-    },
-    "apps/web/src/server/api/system/app-links.ts": {
-      "GET \"/.well-known/assetlinks.json\"": 1
-    },
-    "apps/web/src/server/api/system/oidc.ts": {
-      "GET \"/.well-known/openid-configuration\"": 1,
-      "GET \"/.well-known/jwks.json\"": 1
-    },
-    "apps/web/src/server/api/system/updates.routes.ts": {
-      "GET \"/system/update\"": 1,
-      "POST \"/system/update/check\"": 1,
-      "POST \"/system/update/apply\"": 1
-    },
-    "apps/web/src/server/api/terminal/terminal.routes.ts": {
-      "GET \"/terminal/sessions\"": 1,
-      "POST \"/terminal/sessions\"": 1,
-      "DELETE \"/terminal/sessions/:name\"": 1,
-      "POST \"/terminal/sessions/:name/ticket\"": 1
-    },
-    "apps/web/src/server/api/vault/vault.routes.ts": {
-      "GET \"/vault\"": 1,
-      "GET \"/vault/items/:handle\"": 1,
-      "POST \"/vault/step-up/options\"": 1,
-      "POST \"/vault/step-up\"": 1,
-      "POST \"/vault/items\"": 1,
-      "POST \"/vault/links\"": 1,
-      "POST \"/vault/move-to-1password\"": 1,
-      "PUT \"/vault/items/:handle\"": 1,
-      "PATCH \"/vault/items/:handle\"": 1,
-      "DELETE \"/vault/items/:handle\"": 1,
-      "POST \"/vault/items/:handle/reveal\"": 1,
-      "GET \"/vault/requests/:taskId\"": 1,
-      "POST \"/vault/requests/:taskId/submit\"": 1,
-      "POST \"/vault/requests/:taskId/cancel\"": 1
     }
   }
 }

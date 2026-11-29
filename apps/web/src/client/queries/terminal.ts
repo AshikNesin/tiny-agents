@@ -21,12 +21,13 @@ export function useDropTerminalTab() {
 
 export function useTerminalTabMutations() {
   const create = useMutation({
-    mutationFn: (size: { cols: number; rows: number } | undefined) => terminalApi.create(size),
+    mutationFn: (size: { cols: number; rows: number } | undefined) =>
+      terminalApi.create({ body: { ...size } }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
     mutationFn: ({ name, force }: { name: string; force: boolean }) =>
-      terminalApi.remove(name, force),
+      terminalApi.remove({ params: { name }, query: { force: force ? "1" : undefined } }),
     ...RESOURCE_MUTATION,
   });
   return { create, remove };
