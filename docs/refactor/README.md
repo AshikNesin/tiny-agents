@@ -28,6 +28,7 @@ and `pnpm build` green.
 | 23    | An app release bumped by hand in three files                | done   |
 | 17    | A route that only breaks in the production build            | done   |
 | 19    | An endpoint described in four or five places                | open   |
+| 25    | A test password committed past a skipped local secret scan  | done   |
 
 ## groot
 

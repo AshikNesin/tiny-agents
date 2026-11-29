@@ -40,6 +40,14 @@ Commits and pushes run git hooks in every worktree; their scripts own what
 runs, and [Git hooks](./precommit-hooks.md) names them. [AGENTS.md](../../AGENTS.md)
 pairs each rule with the gate that enforces it.
 
+The pre-commit secret scan never skips. `scripts/gitleaks.sh` finds the
+gitleaks release `scripts/gitleaks-pin.sh` pins (the one CI installs), on
+`PATH` or in `~/.cache/tiny-agents/`, and downloads and sha256-checks it there
+on the first commit. Offline with no copy, the commit fails and says how to
+fix it. The hook scans the staged changes with `.gitleaks.toml`, as CI scans
+each pushed commit, so write a test password as `randomUUID()`, not a quoted
+literal.
+
 ## Conventions
 
 | Convention          | Detail                                                                                                                                                       |
