@@ -57,7 +57,7 @@ import {
   computerSetupHint,
   getComputerSessions,
 } from "./computer.sessions";
-import { sandboxConnection, unquoteEnv as unquote } from "../sandbox/sandbox-host";
+import { sandboxConnection } from "../sandbox/sandbox-host";
 import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
@@ -79,7 +79,7 @@ export function appStoreCapabilities(env: AppEnv = appEnv()) {
     routines: createRoutinesToolkit(createRoutineStore()),
     skills: createSkillsCapability(skillStore),
     memory: createMemoryCapability(memoryStore),
-    today: createTodayCapability({ timeZone: unquote(env.TZ) }),
+    today: createTodayCapability({ timeZone: env.TZ }),
   } satisfies Record<string, Capability>;
 }
 
@@ -107,7 +107,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     own.routines,
     own.artifacts,
     createWebToolkit({
-      apiKey: unquote(env.TINYFISH_API_KEY),
+      apiKey: env.TINYFISH_API_KEY,
       vault,
     }),
     createVaultToolkit({ broker: vault }),
@@ -115,7 +115,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     createSandboxToolkit({
       connection: sandboxConnection(env),
       vault,
-      egressAllowlist: unquote(env.SANDBOX_EGRESS_ALLOWLIST),
+      egressAllowlist: env.SANDBOX_EGRESS_ALLOWLIST,
     }),
     createCodingToolkit({ connection: sandboxConnection(env) }),
     createAttachmentsToolkit(
@@ -125,7 +125,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     createBrowserToolkit({
       sessions: getBrowserSessions(env),
       resolveTarget: browserTargetForConversation,
-      allowedPrivateHosts: unquote(env.BROWSER_ALLOWED_PRIVATE_HOSTS) ?? undefined,
+      allowedPrivateHosts: env.BROWSER_ALLOWED_PRIVATE_HOSTS ?? undefined,
       vault,
       ownerWaits: app().ownerWaits,
     }),

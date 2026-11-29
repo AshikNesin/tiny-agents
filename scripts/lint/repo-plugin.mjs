@@ -112,6 +112,11 @@ const isJsonParse = (node) =>
   node.callee.property.type === "Identifier" &&
   node.callee.property.name === "parse";
 
+const ENV_UNQUOTE_MESSAGE =
+  "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
+
+const QUOTE_STRIP = /\(\[(['"]){2}\]\)[\s\S]*\\1/;
+
 const DOUBLE_CAST_MESSAGE =
   "R6: a cast through unknown compiles any shape, so a wrong stored value surfaces later as a wrong value. Use packages/agent/src/durable-json.ts: `durableMemo(key, schema)` to read and keep a task memo, `parseStored(key, value, schema)` for a document field, `toJson(value)` to store one. For anything else, type it so it compiles: a typed list, a `Pick` of the api.";
 
@@ -638,6 +643,18 @@ export default {
           if (isJsonParse(parsed)) context.report({ node, message: JSON_PARSE_CAST_MESSAGE });
         };
         return { TSAsExpression: check, TSTypeAssertion: check };
+      },
+    },
+    "no-env-unquote": {
+      create(context) {
+        if (!/\bappEnv\b|\bprocess\.env\b/.test(context.sourceCode.text)) return {};
+        return {
+          Literal(node) {
+            if (node.regex && QUOTE_STRIP.test(node.regex.pattern)) {
+              context.report({ node, message: ENV_UNQUOTE_MESSAGE });
+            }
+          },
+        };
       },
     },
     "no-double-cast": {

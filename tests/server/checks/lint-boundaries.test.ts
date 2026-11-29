@@ -300,6 +300,22 @@ const FIXTURES: Record<string, Fixture> = {
     source: "void 0;\n".repeat(799),
     rules: [],
   },
+  "apps/web/src/server/api/r25-fail.ts": {
+    source:
+      'import { appEnv } from "../env";\nexport const host = () => appEnv().SANDBOX_HOST;\nexport const unquote = (value: string) => value.replace(/^([\'"])([\\s\\S]*)\\1$/, "$2");\nexport const other = (value: string) => value.replace(/^(["\'])(.*)\\1$/, "$2");\n',
+    rules: ["R25", "R25"],
+    mentions: "appEnv()",
+  },
+  "apps/web/src/server/api/r25-pass.ts": {
+    source:
+      'import { appEnv } from "../env";\nexport const host = () => appEnv().SANDBOX_HOST;\nexport const words = (value: string) => value.replace(/[\'"]/g, "");\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/r25-frontmatter-pass.ts": {
+    source:
+      'export const field = (value: string) => value.replace(/^([\'"])([\\s\\S]*)\\1$/, "$2");\n',
+    rules: [],
+  },
   "apps/web/src/server/api/r22-fail.ts": {
     source:
       "interface Row { id: string }\nexport const read = (text: string) => JSON.parse(text) as Row;\nexport const list = (text: string) => (JSON.parse(text)) as Row[];\n",

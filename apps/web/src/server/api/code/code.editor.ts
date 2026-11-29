@@ -4,7 +4,7 @@ import { shelley } from "@tiny-agents/code/server";
 import { DEFAULT_SSH_USER } from "@tiny-agents/sandbox";
 import type { EditorSshTarget } from "../../../shared/api/code";
 import { appEnv, type AppEnv } from "../../env";
-import { sandboxHost, unquoteEnv } from "../sandbox/sandbox-host";
+import { sandboxHost } from "../sandbox/sandbox-host";
 
 function remoteHost(host: string | undefined): string | null {
   if (!host) return null;
@@ -25,10 +25,10 @@ function sandboxTarget(env: AppEnv): EditorSshTarget | null {
   const host = sandboxHost(env);
   if (!host) return null;
   const port = Number(env.SANDBOX_PORT);
-  const keyFile = unquoteEnv(env.SANDBOX_SSH_KEY_FILE);
+  const keyFile = env.SANDBOX_SSH_KEY_FILE;
   return {
     host: remoteHost(host),
-    user: unquoteEnv(env.SANDBOX_USER) ?? DEFAULT_SSH_USER,
+    user: env.SANDBOX_USER ?? DEFAULT_SSH_USER,
     port: Number.isInteger(port) && port > 0 && port !== 22 ? port : null,
     keyFile: keyFile ? resolve(keyFile) : null,
   };

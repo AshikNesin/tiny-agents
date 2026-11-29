@@ -13,20 +13,22 @@ import { appEnv } from "../../../../apps/web/src/server/env";
 
 describe("sandboxHost", () => {
   it("uses an explicit host anywhere, unquoted", () => {
-    expect(sandboxHost({ SANDBOX_HOST: "100.77.69.117", NODE_ENV: "development" })).toBe(
+    expect(sandboxHost(appEnv({ SANDBOX_HOST: "100.77.69.117", NODE_ENV: "development" }))).toBe(
       "100.77.69.117",
     );
-    expect(sandboxHost({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" })).toBe("my-vm");
+    expect(sandboxHost(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" }))).toBe("my-vm");
   });
 
   it("keeps the MagicDNS default in production, even for an empty value", () => {
-    expect(sandboxHost({ NODE_ENV: "production" })).toBe("tiny-agents-vm");
-    expect(sandboxHost({ SANDBOX_HOST: "", NODE_ENV: "production" })).toBe("tiny-agents-vm");
+    expect(sandboxHost(appEnv({ NODE_ENV: "production" }))).toBe("tiny-agents-vm");
+    expect(sandboxHost(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" }))).toBe(
+      "tiny-agents-vm",
+    );
   });
 
   it("means no sandbox elsewhere when unset or empty", () => {
-    expect(sandboxHost({ NODE_ENV: "development" })).toBeUndefined();
-    expect(sandboxHost({ SANDBOX_HOST: "  ", NODE_ENV: "test" })).toBeUndefined();
+    expect(sandboxHost(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
+    expect(sandboxHost(appEnv({ SANDBOX_HOST: "  ", NODE_ENV: "test" }))).toBeUndefined();
   });
 });
 
@@ -43,7 +45,7 @@ describe("sandboxEndpoint", () => {
     const second = sandboxEndpoint(env);
     expect(first).toMatchObject({ host: "vm", port: 2222, user: "ops" });
     expect(first?.hostKeys).toBe(second?.hostKeys);
-    expect(sandboxEndpoint({ NODE_ENV: "development" })).toBeUndefined();
+    expect(sandboxEndpoint(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
   });
 });
 
@@ -55,7 +57,7 @@ describe("sandboxConnection", () => {
     expect(first?.host).toBe("vm");
     expect(sandboxConnection({ ...env })).toBe(first);
     expect(sandboxConnection({ ...env, SANDBOX_PORT: "2223" })).not.toBe(first);
-    expect(sandboxConnection({ NODE_ENV: "development" })).toBeUndefined();
+    expect(sandboxConnection(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
     resetSandboxHostKeysForTests();
   });
 });
