@@ -58,6 +58,7 @@ export interface BrowserSession {
   type(ref: string, text: string): Promise<{ url: string }>;
   press(key: string): Promise<void>;
   scroll(direction: "up" | "down", amount: number): Promise<void>;
+  hideCue?(): Promise<void>;
   screenshot(options?: { labels?: boolean }): Promise<{ data: string; labeled?: number }>;
   close(): Promise<void>;
 }
@@ -277,6 +278,8 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
       if (driver === "human") {
         live.takeOver(target.profile);
         live.ownerInput(target.profile);
+        const tabs = [...(live.peek(target.profile)?.tabs.values() ?? [])];
+        await Promise.all(tabs.map((tab) => tab.hideCue?.()));
         return;
       }
       const entry = live.handBack(target.profile, false);

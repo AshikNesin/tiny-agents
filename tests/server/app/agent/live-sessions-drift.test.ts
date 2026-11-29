@@ -584,7 +584,7 @@ describe("live sessions drift: where the driver is checked", () => {
         start: 6,
         readTurn: 6,
         actionTurn: 6,
-        takeOver: 1,
+        takeOver: 3,
         handBack: 2,
         closeTab: 3,
         close: 4,
