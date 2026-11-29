@@ -73,10 +73,12 @@ describe("routinesApi", () => {
     api.post("/routines", () => created);
     await expect(
       routinesApi.create({
-        botId: "b1",
-        name: "digest",
-        prompt: "Summarize HN.",
-        schedule: intervalSchedule,
+        body: {
+          botId: "b1",
+          name: "digest",
+          prompt: "Summarize HN.",
+          schedule: intervalSchedule,
+        },
       }),
     ).resolves.toEqual(created);
     expect(api.sent("POST", "/routines")[0]!.body).toEqual({
@@ -92,12 +94,14 @@ describe("routinesApi", () => {
       ...routine(params.id!),
       nextFireTimes: [],
     }));
-    await expect(routinesApi.update("r1", { name: "renamed" })).resolves.toMatchObject({
+    await expect(
+      routinesApi.update({ params: { id: "r1" }, body: { name: "renamed" } }),
+    ).resolves.toMatchObject({
       id: "r1",
     });
     expect(api.sent("PATCH", "/routines/r1")[0]!.body).toEqual({ name: "renamed" });
 
-    await routinesApi.update("r2", { enabled: false });
+    await routinesApi.update({ params: { id: "r2" }, body: { enabled: false } });
     expect(api.sent("PATCH", "/routines/r2")[0]!.body).toEqual({ enabled: false });
   });
 
@@ -106,13 +110,19 @@ describe("routinesApi", () => {
     api.post("/routines/:id/resume", ({ params }) => routine(params.id!));
     api.post("/routines/:id/run", (): RoutineRunStarted => ({ runId: "run-1" }));
 
-    await expect(routinesApi.pause("r1")).resolves.toMatchObject({ id: "r1", enabled: false });
+    await expect(routinesApi.pause({ params: { id: "r1" } })).resolves.toMatchObject({
+      id: "r1",
+      enabled: false,
+    });
     expect(api.sent("POST", "/routines/r1/pause")).toMatchObject([{ body: undefined }]);
 
-    await expect(routinesApi.resume("r1")).resolves.toMatchObject({ id: "r1", enabled: true });
+    await expect(routinesApi.resume({ params: { id: "r1" } })).resolves.toMatchObject({
+      id: "r1",
+      enabled: true,
+    });
     expect(api.sent("POST", "/routines/r1/resume")).toMatchObject([{ body: undefined }]);
 
-    await expect(routinesApi.runNow("r1")).resolves.toEqual({ runId: "run-1" });
+    await expect(routinesApi.runNow({ params: { id: "r1" } })).resolves.toEqual({ runId: "run-1" });
     expect(api.sent("POST", "/routines/r1/run")).toMatchObject([{ body: undefined }]);
   });
 
@@ -122,16 +132,20 @@ describe("routinesApi", () => {
       runs: [run("run-2", params.id!)],
     }));
 
-    await expect(routinesApi.recentRuns(5)).resolves.toEqual({ runs: [run("run-1", "r9")] });
+    await expect(routinesApi.recentRuns({ query: { limit: 5 } })).resolves.toEqual({
+      runs: [run("run-1", "r9")],
+    });
     expect(api.sent("GET", "/routines/runs/recent")[0]!.query.toString()).toBe("limit=5");
 
-    await expect(routinesApi.listRuns("r1", 7)).resolves.toEqual({ runs: [run("run-2", "r1")] });
+    await expect(
+      routinesApi.listRuns({ params: { id: "r1" }, query: { limit: 7 } }),
+    ).resolves.toEqual({ runs: [run("run-2", "r1")] });
     expect(api.sent("GET", "/routines/r1/runs")[0]!.query.toString()).toBe("limit=7");
   });
 
   it("deletes by id", async () => {
     api.delete("/routines/:id", (): Deleted => ({ deleted: true }));
-    await expect(routinesApi.remove("r1")).resolves.toEqual({ deleted: true });
+    await expect(routinesApi.remove({ params: { id: "r1" } })).resolves.toEqual({ deleted: true });
     expect(api.sent("DELETE", "/routines/r1")).toHaveLength(1);
   });
 });

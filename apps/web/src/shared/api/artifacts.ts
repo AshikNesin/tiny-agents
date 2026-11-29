@@ -1,4 +1,5 @@
 import type { ArtifactKind } from "@tiny-agents/agent";
+import { endpoint, page } from "./endpoint";
 
 export type { ArtifactKind };
 
@@ -36,3 +37,13 @@ export interface ArtifactVersion {
 export interface ArtifactRestoreBody {
   seq: number;
 }
+
+const artifact = "/bots/:id/artifacts/:artifactId";
+
+export const artifactEndpoints = {
+  detail: endpoint<ArtifactDetail>()("get", artifact),
+  version: endpoint<ArtifactVersion>()("get", `${artifact}/versions/:seq`),
+  restore: endpoint<ArtifactDetail, ArtifactRestoreBody>()("post", `${artifact}/restore`),
+};
+
+export const artifactFrame = page("/artifact-frame");

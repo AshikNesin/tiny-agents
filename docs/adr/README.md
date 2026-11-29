@@ -71,6 +71,7 @@ that the code alone cannot show.
 | 0053 | [Artifacts are tool-written versions, rendered in a sandboxed frame](0053-artifacts-are-tool-written-versions-in-a-sandboxed-frame.md) | accepted                                                       |
 | 0054 | [A sandbox machine below the connection](0054-a-sandbox-machine-below-the-connection.md)                                               | accepted (amends 0013)                                         |
 | 0055 | [The sandbox can run on an AWS Lambda MicroVM](0055-aws-lambda-microvm-sandbox.md)                                                     | accepted                                                       |
+| 0056 | [An endpoint is declared once, as a descriptor in `shared/api`](0056-an-endpoint-is-declared-once.md)                                  | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

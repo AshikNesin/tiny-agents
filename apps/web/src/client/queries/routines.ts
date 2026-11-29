@@ -17,7 +17,7 @@ export const useRoutines = () =>
     async (): Promise<{ routines: Routine[]; runs: RoutineRun[] }> => {
       const [routines, recent] = await Promise.all([
         routinesApi.list(),
-        routinesApi.recentRuns(RECENT_RUNS),
+        routinesApi.recentRuns({ query: { limit: RECENT_RUNS } }),
       ]);
       return { routines, runs: recent.runs };
     },
@@ -30,28 +30,28 @@ export const useRoutines = () =>
 
 export function useRoutineMutations() {
   const create = useMutation({
-    mutationFn: (input: RoutineCreateBody) => routinesApi.create(input),
+    mutationFn: (input: RoutineCreateBody) => routinesApi.create({ body: input }),
     ...RESOURCE_MUTATION,
   });
   const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: RoutineUpdateBody }) =>
-      routinesApi.update(id, input),
+      routinesApi.update({ params: { id }, body: input }),
     ...RESOURCE_MUTATION,
   });
   const remove = useMutation({
-    mutationFn: (id: string) => routinesApi.remove(id),
+    mutationFn: (id: string) => routinesApi.remove({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const resume = useMutation({
-    mutationFn: (id: string) => routinesApi.resume(id),
+    mutationFn: (id: string) => routinesApi.resume({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const runNow = useMutation({
-    mutationFn: (id: string) => routinesApi.runNow(id),
+    mutationFn: (id: string) => routinesApi.runNow({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const rotateHook = useMutation({
-    mutationFn: (id: string) => routinesApi.rotateHook(id),
+    mutationFn: (id: string) => routinesApi.rotateHook({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   return { create, update, remove, resume, runNow, rotateHook };

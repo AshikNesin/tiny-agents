@@ -60,10 +60,45 @@ runs `requireSession` first. An unknown route gets the same envelope with a
 ## Writing a feature module
 
 A feature is one folder, `apps/web/src/server/api/<feature>/`: a Zod schema,
-a service that calls Drizzle directly (there is no model layer), a plain Hono
-router whose handlers parse, call the service and return the envelope, and
-optionally job handlers. [Development workflow](./development.md#adding-a-feature-end-to-end)
+a service that calls Drizzle directly (there is no model layer), a router from
+`routes()` whose handlers parse, call the service and reply, and optionally job
+handlers. [Development workflow](./development.md#adding-a-feature-end-to-end)
 builds one end to end; [Routines](../features/routines.md) is the reference module.
+
+Each endpoint is declared once, as a descriptor beside the feature's wire types
+in `apps/web/src/shared/api/<area>.ts` ([ADR 0056](../adr/0056-an-endpoint-is-declared-once.md)).
+The server registers it with `routes().on()`, and the client calls it through
+`client()`:
+
+```ts
+// apps/web/src/shared/api/routines.ts
+export const routineEndpoints = {
+  list: endpoint<Routine[]>()("get", "/routines"),
+  update: endpoint<RoutineWithPreview, RoutineUpdateBody>()("patch", "/routines/:id"),
+};
+
+// apps/web/src/server/api/routines/routines.routes.ts
+router.on(E.list, async (c) => reply(c, await routinesService.list()));
+router.on(E.update, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await routinesService.update(id, await parseBody(c, updateRoutineSchema)));
+});
+
+// apps/web/src/client/lib/routines-api.ts
+export const routinesApi = client(routineEndpoints);
+routinesApi.update({ params: { id }, body: { enabled: false } });
+```
+
+A write method takes its access tier before the handler; middleware goes in
+an array between them (`on(endpoint, "public", [bodyLimit], handler)`). The
+handler answers with `reply(c, data, status?)`, and a reply that is not the
+declared response fails the typecheck with both types named. A route that
+serves a page rather than JSON is declared with `page(path)`. The features not
+converted yet still register `router.get(path, …)` and call
+`apiClient.<verb><T>(url)`; `scripts/lint/endpoints.json` lists each of those
+sites, lint R26 refuses one in a converted feature, and `pnpm check:endpoints`
+refuses a new one anywhere.
+
 Handlers use these helpers:
 
 | Helper (`@groot/core/utils/…`)                    | Does                                                                   |
@@ -74,7 +109,7 @@ Handlers use these helpers:
 | `parseId(value)`, `parseStringParam(value)`       | Positive integer id / required string param, else 400                  |
 | `requireUser(c)`                                  | The JWT user (`{ userId, email }`), else 401                           |
 | `clientIp(c)`                                     | The client's address from the runtime's resolver, or `unknown`         |
-| `ok(c, data, status = 200)`                       | `{ success: true, data }`                                              |
+| `ok(c, data, status = 200)`                       | `{ success: true, data }`; a `routes().on()` handler uses `reply()`    |
 | `noContent(c)`                                    | 204                                                                    |
 | `fail(c, error, status)`                          | `{ success: false, error }` (used by the error handler)                |
 

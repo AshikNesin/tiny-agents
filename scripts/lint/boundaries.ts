@@ -1,5 +1,6 @@
 import { builtinModules } from "node:module";
 import { OUT_OF_SCOPE } from "./comments.mjs";
+import { readEndpoints } from "./endpoints.mjs";
 
 type Scope = "**" | `${string}/**`;
 
@@ -465,6 +466,15 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     except: ["apps/web/src/server/env.ts"],
     enabled: true,
   },
+  ...Object.values((readEndpoints() as { converted: Record<string, string[]> }).converted)
+    .flat()
+    .map((scope): BoundaryRule => ({
+      id: "R26",
+      kind: "plugin",
+      scope,
+      rule: "repo/no-hand-written-endpoint",
+      enabled: true,
+    })),
   {
     id: "R21",
     kind: "plugin",

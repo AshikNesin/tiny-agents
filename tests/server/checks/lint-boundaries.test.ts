@@ -875,6 +875,28 @@ const FIXTURES: Record<string, Fixture> = {
       'import { vi } from "vite-plus/test";\nimport { toast } from "sonner";\nimport * as sse from "@/lib/sse";\nimport type { Bot } from "@/lib/chat-types";\nconst local = { run: (bot: Bot) => bot };\nvi.spyOn(console, "error").mockImplementation(() => undefined);\nvi.spyOn(window, "setInterval");\nvi.spyOn(HTMLElement.prototype, "getBoundingClientRect");\nvi.spyOn(Date, "now");\nvi.spyOn(toast, "error");\nvi.spyOn(sse, "subscribeSse");\nvi.spyOn(local, "run");\n',
     rules: [],
   },
+  "apps/web/src/server/api/routines/r26-fail.routes.ts": {
+    source:
+      'type R = { get(p: string, h: () => void): void; post(p: string, a: string, h: () => void): void };\nexport function mount(router: R, id: string, handle: () => void) {\n  router.get("/routines/today", handle);\n  router.post(`/routines/${id}/snooze`, "signedIn", handle);\n}\n',
+    rules: ["R26", "R26"],
+    mentions: "routes().on(endpoint, access, handler)",
+  },
+  "apps/web/src/client/lib/routines-api.ts": {
+    source:
+      'import { apiClient } from "@groot/shell/lib/api";\nimport type { Routine } from "../../shared/api/routines";\nexport const routinesApi = {\n  list: () => apiClient.get<Routine[]>("/routines"),\n  pause: (id: string) => apiClient.post<Routine>(`/routines/${id}/pause`),\n};\n',
+    rules: ["R26", "R26"],
+    mentions: "client(endpoints)",
+  },
+  "apps/web/src/server/api/routines/r26-pass.ts": {
+    source:
+      'type R = { on(e: unknown, h: () => void): void };\nexport function mount(router: R, list: unknown, handle: () => void, seen: Map<string, number>, url: URL) {\n  router.on(list, handle);\n  seen.delete("/routines");\n  return url.searchParams.get("limit") ?? seen.get("today");\n}\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/bots/r26-unconverted-pass.routes.ts": {
+    source:
+      'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/bots/today", handle);\n}\n',
+    rules: [],
+  },
   "tests/server/r21-elsewhere-pass.test.ts": {
     source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',
     rules: [],
