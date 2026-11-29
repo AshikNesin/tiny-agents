@@ -65,6 +65,7 @@ export const gates = [
   { name: "Duplicate functions", run: "pnpm check:duplicates" },
   { name: "No comments", run: "pnpm check:comments" },
   { name: "Layout at phone width", job: "layout", exclusive: true, run: "pnpm check:layout" },
+  { name: "Test timeout slack", run: "pnpm check:test-slack" },
   {
     name: "Endpoint ratchet",
     run: "pnpm check:endpoints --base origin/${GITHUB_BASE_REF:-main}",

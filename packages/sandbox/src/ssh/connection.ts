@@ -117,7 +117,8 @@ export function dialSsh(
           : undefined,
         ...(endpoint.privateKey ? { privateKey: endpoint.privateKey } : {}),
         ...(endpoint.sock ? { sock: endpoint.sock } : {}),
-      } satisfies ConnectConfig);
+      } satisfies ConnectConfig)
+      .setNoDelay(true);
   });
 }
 

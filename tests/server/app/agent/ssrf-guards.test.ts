@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VaultBroker } from "../../../../packages/agent/src/vault";
 import {
   createWebToolkit,
@@ -344,11 +344,26 @@ describe("browser navigation guard (S7b)", () => {
     const chrome = fakeChrome();
     const guard = await navigationGuard(chrome.browser, { resolveHost: fakeDns });
     const page = chrome.tab("gone-1", {}, ["Page.getFrameTree", "Target.getTargetInfo"]);
-    const session = pageSession(page, open, { close: async () => {}, guard });
-    await expect(session.press("Enter")).rejects.toThrow(/not responding/);
-    await expect(session.navigate("https://public.example/")).rejects.toThrow(/not responding/);
+    const outlastTheWatch = async () => {
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+      await vi.advanceTimersByTimeAsync(5_000);
+    };
+    vi.useFakeTimers();
+    try {
+      const session = pageSession(page, open, { close: async () => {}, guard });
+      await Promise.all([
+        expect(session.press("Enter")).rejects.toThrow(/not responding/),
+        outlastTheWatch(),
+      ]);
+      await Promise.all([
+        expect(session.navigate("https://public.example/")).rejects.toThrow(/not responding/),
+        outlastTheWatch(),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(chrome.sent).toEqual([]);
-  }, 20_000);
+  });
 
   it("refuses to navigate without a guard", async () => {
     const chrome = fakeChrome();

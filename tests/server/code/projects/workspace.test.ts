@@ -398,6 +398,30 @@ describe("the Thread-Id trailer", () => {
     );
     expect(await sh(local, `git -C ${b} log -1 --format=%B`)).toBe("Other");
   });
+
+  it("installs the hooks in two commands on the sandbox, not one per hook", async () => {
+    const a = join(local.home, "a");
+    await ws.addWorktree(checkout, a, "ta/a-1", "main");
+    const before = local.calls.length;
+
+    await ws.installTrailer(a, join(local.home, "hooks", "a"), "Thread-Id: shelley:c1");
+
+    expect(local.calls.length - before).toBe(2);
+    await sh(
+      local,
+      `cd ${a} && printf 'x\\n' > x.txt && git add -A && git commit --quiet -m 'Fix'`,
+    );
+    expect(await sh(local, `git -C ${a} log -1 --format=%B`)).toBe("Fix\n\nThread-Id: shelley:c1");
+  });
+
+  it("refuses a trailer that would end the hook script early", async () => {
+    const a = join(local.home, "a");
+    await ws.addWorktree(checkout, a, "ta/a-1", "main");
+
+    await expect(
+      ws.installTrailer(a, join(local.home, "hooks", "a"), "Thread-Id: x\nTA_HOOK_EOF\n"),
+    ).rejects.toThrow("Could not write the hooks");
+  });
 });
 
 describe("checkpoints", () => {

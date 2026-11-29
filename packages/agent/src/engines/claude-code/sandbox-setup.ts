@@ -112,7 +112,7 @@ export function ensureWorkerCommand(sha: string, port: number): string {
       "fi",
       '[ -n "$PID" ] && kill "$PID" 2>/dev/null || true',
       'pkill -f -- "$DIR/worker.mjs" 2>/dev/null || true',
-      "sleep 0.5",
+      'for _ in $(seq 50); do pgrep -f -- "$DIR/worker.mjs" >/dev/null 2>&1 || break; sleep 0.1; done',
       'NODEBIN="$(dirname "$NODE")"',
       'CLAUDE_WORKER_TOKEN="$(cat "$DIR/token")" CLAUDE_WORKER_PORT=' +
         port +

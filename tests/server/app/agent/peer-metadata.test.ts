@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { openTestRuntime } from "../../../../packages/agent/src/testing";
+import {
+  fauxAssistantMessage,
+  fauxText,
+  openTestRuntime,
+} from "../../../../packages/agent/src/testing";
 import { until } from "../../fixtures/until";
 import type { ChatEvent, ChatState } from "@tiny-agents/agent";
 
@@ -46,9 +50,21 @@ async function userMessages(
   throw new Error(`transcript never carried ${count} user entries`);
 }
 
+function holdFirstReply() {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let replies = 0;
+  const respondWith = async () => {
+    if (++replies === 1) await held;
+    return fauxAssistantMessage([fauxText(`Reply ${replies}`)]);
+  };
+  return { respondWith, release };
+}
+
 describe("peer metadata on chat.user entries", () => {
   it("round-trips a reply attribution through submit and the transcript", async () => {
-    const rt = await openTestRuntime({ storePath: ":memory:", tokensPerSecond: 5 });
+    const first = holdFirstReply();
+    const rt = await openTestRuntime({ storePath: ":memory:", respondWith: first.respondWith });
     try {
       const ref = await rt.createConversation({ modelId: "test-model", systemPrompt: "" });
       await rt.submit(ref, {
@@ -56,7 +72,9 @@ describe("peer metadata on chat.user entries", () => {
         text: "**Reply from Radar:** here is the plan",
         peer: { kind: "reply", name: "Radar" },
       });
+      await until(() => rt.isBusy(ref), "the first run to start");
       await rt.submit(ref, { requestId: "plain-1", text: "**Reply from Radar:** typed by owner" });
+      first.release();
       const users = await userMessages(rt, ref, 2);
       const relay = users.find((m) => m.text.includes("here is the plan"));
       const typed = users.find((m) => m.text.includes("typed by owner"));
@@ -87,7 +105,8 @@ describe("peer metadata on chat.user entries", () => {
   });
 
   it("keeps a batch the owner wrote in loud, though a bot's reply joined it (#396)", async () => {
-    const rt = await openTestRuntime({ storePath: ":memory:", tokensPerSecond: 5 });
+    const first = holdFirstReply();
+    const rt = await openTestRuntime({ storePath: ":memory:", respondWith: first.respondWith });
     try {
       const ref = await rt.createConversation({ modelId: "test-model", systemPrompt: "" });
       await rt.submit(ref, { requestId: "owner-1", text: "start" });
@@ -99,6 +118,7 @@ describe("peer metadata on chat.user entries", () => {
         peer: { kind: "reply", name: "Claude Code" },
       });
       expect(rt.isBusy(ref)).toBe(true);
+      first.release();
       const messages = await afterReplies(rt, ref, 2);
       const users = messages.filter((m) => m.role === "user").map((m) => m.requestId);
       expect(users).toEqual(["owner-1", "owner-2", "finish-1"]);
@@ -134,7 +154,8 @@ describe("peer metadata on chat.user entries", () => {
   });
 
   it("round-trips message and mention attributions", async () => {
-    const rt = await openTestRuntime({ storePath: ":memory:", tokensPerSecond: 5 });
+    const first = holdFirstReply();
+    const rt = await openTestRuntime({ storePath: ":memory:", respondWith: first.respondWith });
     try {
       const ref = await rt.createConversation({ modelId: "test-model", systemPrompt: "" });
       await rt.submit(ref, {
@@ -142,11 +163,13 @@ describe("peer metadata on chat.user entries", () => {
         text: "**Message from Engineer (bot):** review?",
         peer: { kind: "message", name: "Engineer" },
       });
+      await until(() => rt.isBusy(ref), "the first run to start");
       await rt.submit(ref, {
         requestId: "mention-1",
         text: "[From the owner, in Engineer's chat] thoughts?",
         peer: { kind: "mention", hostName: "Engineer" },
       });
+      first.release();
       const users = await userMessages(rt, ref, 2);
       expect(users[0]?.peer).toEqual({ kind: "message", name: "Engineer" });
       expect(users[1]?.peer).toEqual({ kind: "mention", hostName: "Engineer" });
@@ -156,7 +179,7 @@ describe("peer metadata on chat.user entries", () => {
   });
 
   it("keeps attachments working alongside peer metadata", async () => {
-    const rt = await openTestRuntime({ storePath: ":memory:", tokensPerSecond: 5 });
+    const rt = await openTestRuntime({ storePath: ":memory:" });
     try {
       const ref = await rt.createConversation({ modelId: "test-model", systemPrompt: "" });
       await rt.submit(ref, {

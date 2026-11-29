@@ -354,10 +354,38 @@ runs on the exact commit a branch lands as. What selection cannot see, the
 queue catches: a script a test runs as a subprocess, a worker entry started
 from a string, a file read at runtime.
 
-`tests/sequencer.ts` splits each suite across shards by the times in
-`tests/durations.json`, so the shards finish together. Run
+`tests/sequencer.ts` splits each suite across shards by the file times in
+`tests/durations.json` (`files`), so the shards finish together. Run
 `pnpm test:durations` after adding or removing test files; a file it has not
-recorded counts as the median.
+recorded counts as the median. The same run records, under `tests`, every
+test that took at least a quarter of its timeout, which the time budget gate
+below reads.
+
+## Time budgets
+
+A test that passes alone and times out on a busy runner is too close to its
+timeout. A runner with other work on it runs a subprocess or a CPU-bound step
+five to fifteen times slower, so a test that needs 3 s of a 5 s timeout on an
+idle machine fails there. `pnpm check:test-slack` (`scripts/check-test-slack.mjs`,
+a gate) fails when a test recorded in `tests/durations.json` took more than
+half its timeout, and names it. Cut the work it waits on:
+
+- One command on the sandbox, not one per item: a git or shell step per file
+  multiplies under load (`installTrailer` writes its 16 hooks in one script).
+- No production-strength hashing: `NODE_ENV=test` hashes passwords with 2,000
+  PBKDF2 iterations (`packages/core/src/config.ts`), and a test that checks the
+  count sets it with `setAppConfig`.
+- Sockets with Nagle off: an SSH round trip over loopback otherwise waits out
+  the peer's delayed ACK (`dialSsh` and `startFakeSandboxServer` set
+  `setNoDelay`).
+- No fixed deadline shorter than the test's: `until`, `eventually` and the
+  client's `findBy*`/`waitFor` stop just before the test's own timeout
+  (`tests/client/setup.ts` sets `asyncUtilTimeout` from it).
+- Await the event that finishes the work, never a sleep.
+
+Raise a timeout only when the work is genuinely that long, and say why in the
+commit. A test that exists to wait out its own timeout is listed in
+`WAITS_OUT_ITS_TIMEOUT` in that script, with the reason.
 
 Each phase is timed against its budget in `scripts/ci-budget.mjs`, and a phase
 past its budget fails the part even when its checks passed. Make the phase
