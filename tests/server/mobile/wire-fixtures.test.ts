@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runTick } from "@groot/jobs/server/tick";
+import { notificationService } from "@groot/core/notification/notification.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { TranscriptItem } from "@tiny-agents/code/contracts";
 import { api, createTestApp } from "../helpers";
@@ -9,6 +10,7 @@ import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
 import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.jobs";
+import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
 import {
   authToken,
   closeAppRuntime,
@@ -39,6 +41,7 @@ beforeEach(async () => {
   const runtime = await openAppRuntime();
   stopSettled = startSettledPipeline(runtime);
   registerRoutineJobs();
+  notificationService.defineEvents(NOTIFICATION_EVENTS);
   await resetAppTables();
   fake = fakeHarness();
   setCodeHub(createCodeHub({ instances: [fake], listDebounceMs: 5 }))!.start();
