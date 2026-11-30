@@ -3733,7 +3733,7 @@ describe("one declaration per tool (3.2)", () => {
           "tasks": 0,
           "tools": [
             {
-              "description": "Start a coding task in one of the owner's coding agents (Shelley by default). Returns immediately with the thread id and a link; the result arrives later in this chat as a reply from that agent.",
+              "description": "Start a coding task in one of the owner's coding agents. Returns immediately with the thread id and a link; the result arrives later in this chat as a reply from that agent.",
               "fields": [
                 "deferred",
                 "description",

@@ -152,7 +152,7 @@ function codeTools(options: CodeToolkitOptions) {
   const notConfigured = () =>
     fail(
       options.setupHint ??
-        "No coding agent is configured: set SHELLEY_URL, or turn on the Claude plan on the sandbox.",
+        "No coding agent is configured: set SANDBOX_HOST, or turn on the Claude plan.",
     );
 
   async function startTool(
@@ -214,7 +214,7 @@ function codeTools(options: CodeToolkitOptions) {
     summary: "Start a coding task in a coding agent",
     policy: { allowByDefault: true },
     description:
-      "Start a coding task in one of the owner's coding agents (Shelley by default). Returns immediately with the thread id and a link; the result arrives later in this chat as a reply from that agent.",
+      "Start a coding task in one of the owner's coding agents. Returns immediately with the thread id and a link; the result arrives later in this chat as a reply from that agent.",
     parameters: Type.Object({ ...startParams, harness: Type.Optional(harnessSchema) }),
     replay: "safe",
     execute: async (args, api, context) =>
