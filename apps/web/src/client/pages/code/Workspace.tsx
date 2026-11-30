@@ -632,8 +632,8 @@ function NotConfigured({ brand }: { brand: { to: string; label: string } }) {
           title="No coding agent is connected"
           description={
             <>
-              Set <code className={monoClass}>SHELLEY_URL</code> to your Shelley server and restart,
-              or add the Claude plan in{" "}
+              Connect a sandbox with <code className={monoClass}>SANDBOX_HOST</code> and restart, or
+              add the Claude plan in{" "}
               <Link to="/settings/models" className="text-foreground underline underline-offset-2">
                 Settings → Models
               </Link>

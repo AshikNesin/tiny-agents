@@ -5,8 +5,7 @@
 # AUTH_RATE_LIMIT_MAX, so any group could share an instance); the sandbox
 # group needs `pnpm sandbox:up`. Logs: data/verify-evidence/full-pass-<time>/<run>.log
 #   .agents/skills/verify-tiny-agents/scripts/full-pass.sh [--no-infra] [--aria save|check]
-# --no-infra runs only the groups that need no sandbox, Shelley or Cloudflare
-# keys.
+# --no-infra runs only the groups that need no sandbox or Cloudflare keys.
 # --aria save|check runs those on frozen-clock instances (`up --fixed-clock`),
 # without the three journeys that wait for a scheduled fire or a retry, then saves or
 # checks every journey's ARIA snapshots against goldens/ (aria-goldens.mjs).
@@ -77,7 +76,7 @@ if [ -n "$ARIA" ]; then pass "$TAG-e" 3370 "$FIXED" vault-passkey &
 else pass "$TAG-e" 3370 "" $GROUP_E &
 fi
 if [ "$NO_INFRA" = 0 ]; then
-  pass "$TAG-sbx" 3280 "--sandbox --shelley" $GROUP_SBX &
+  pass "$TAG-sbx" 3280 "--sandbox" $GROUP_SBX &
   pass "$TAG-keys" 3380 "" $GROUP_KEYS &
 fi
 pass "$TAG-empty" 3340 "--empty $FIXED" $GROUP_EMPTY &

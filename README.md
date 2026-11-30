@@ -29,7 +29,7 @@ without asking.
 - **Remember you.** Per-bot memory, and a vault that fills logins and cards
   without the model seeing them.
 - **Connect your tools.** Add any remote MCP server.
-- **Hand off code.** The Code page drives coding agents (Claude Code, Shelley)
+- **Hand off code.** The Code page drives coding agents (Claude Code, Native)
   and their pull requests.
 
 <table>

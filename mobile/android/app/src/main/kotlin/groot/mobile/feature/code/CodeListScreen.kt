@@ -202,7 +202,7 @@ fun CodeListScreen(
             state.harnesses.isEmpty() && !state.loading -> EmptyState(
                 "Code is not set up",
                 icon = AppIcons.Code,
-                body = "Set SHELLEY_URL, or add the Claude plan account in the web app under Settings, Models, then restart the server.",
+                body = "Set SANDBOX_HOST, or add the Claude plan account in the web app under Settings, Models, then restart the server.",
             )
             state.loading && state.threads.isEmpty() -> LoadingBox()
             else -> Column(Modifier.fillMaxSize()) {

@@ -7,7 +7,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - A run started with `ta-verify up` (default `http://localhost:3100`), seeded with only the demo user `demo@example.com` / `demo@example.com`.
 - Faux model on (`TINY_AGENTS_FAUX=1`): bots reply `Echo: <message>`, the model picker offers `Test Model (faux)`. Scripted triggers: `/ask` (question cards), `/browse N` (browser tool rounds), `/code [project=NAME] task` (coding hand-off), `/improve` and `/improve long` (instruction-change approval), `/newbot NAME` (bot-creation approval), `/artifact html|markdown` and `/artifact markdown v1` (create, then rewrite, an artifact).
 - A random per-run `SECRETS_KEY` and `ADMIN_AUTH_KEY`; no AI provider keys, no Pushover (doctor fails unless push is `not_configured`), nothing from the shell or `.env`.
-- No sandbox unless `--sandbox`, no coding agent unless `--shelley`, demo user present unless `--empty`.
+- No sandbox (and so no Native coding agent) unless `--sandbox`, demo user present unless `--empty`.
 - `ta-verify doctor --run <id>` exits 0 before the first drive and after any failed drive.
 - Never drive an instance this run did not start.
 
@@ -94,7 +94,7 @@ Sandbox and code
 Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from its groups). The shared sandbox and the empty-database setup need their own instances, and parallel groups finish sooner, so it runs these in parallel (the auth rate limit is lifted on every run: `up` sets `AUTH_RATE_LIMIT_MAX=1000`):
 
 1. Three plain runs on spaced ports, each driving about a third of the non-sandbox journeys.
-2. One `up --sandbox --shelley` run for terminal, computer, browser, code and claude-plan.
+2. One `up --sandbox` run for terminal, computer, browser, code and claude-plan.
 3. One `up --empty` run for setup.
 
 Every journey is expected to pass; a failure is a regression or a new bug.

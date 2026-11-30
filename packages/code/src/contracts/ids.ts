@@ -1,6 +1,6 @@
 export type InstanceId = string;
 
-export type HarnessKind = "shelley" | "claude-code" | (string & {});
+export type HarnessKind = "pi" | "claude-code" | (string & {});
 
 export type ThreadId = string;
 

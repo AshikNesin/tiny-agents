@@ -22,8 +22,7 @@ tiny-agents-sandbox container (Debian 13, user exedev, passwordless sudo)
   ├─ Computer: an XFCE desktop per profile (xdotool, scrot, VNC)
   ├─ Node.js (latest LTS) and pnpm on the PATH
   ├─ Claude Code: Node, the Agent SDK and the CLI, preinstalled for the Claude plan engine
-  ├─ CLIs: gh and codex, installed at build time or on the first start
-  └─ Shelley: a web-based coding agent, started with the container on 127.0.0.1:9000
+  └─ CLIs: gh and codex, installed at build time or on the first start
 ```
 
 ## Setup
@@ -58,9 +57,6 @@ You need Docker (Docker Desktop, OrbStack, Colima or Docker Engine) and about
    Claude Code is already in the image; the login is kept in the `home`
    volume. See [Claude subscription](../claude-subscription.md).
 
-5. Optional: open [Shelley](#shelley) at <http://127.0.0.1:9000> and add a
-   model provider, or start the sandbox with `SHELLEY_ANTHROPIC_API_KEY` set.
-
 ## Everyday commands
 
 | Command              | What it does                                                       |
@@ -83,36 +79,6 @@ The container restarts with Docker (`restart: unless-stopped`).
 - **The key inline** instead of a file (for an env that can't hold files):
   `SANDBOX_SSH_KEY` takes the private key, with `\n` for newlines.
 
-## Shelley
-
-[Shelley](https://github.com/boldsoftware/shelley) is a web-based coding agent
-that works in the sandbox directly. The image installs the latest release, and
-the container starts it on every start, as `exedev`, at
-<http://127.0.0.1:9000>; it is restarted whenever it exits.
-
-- **Which binary:** `~/.local/bin/shelley` when you put one there (it lives on
-  the `home` volume, so it survives rebuilds), else the image's
-  `/usr/local/bin/shelley`. When neither exists (the download failed at build
-  time, or the image was built with `--build-arg INSTALL_SHELLEY=0`), the
-  latest release is installed into `~/.local/bin` on start. Every download is
-  checked against the release's `checksums.txt`. Shelley's own upgrade button
-  works too; `pnpm sandbox:up` after a rebuild brings the image's copy back
-  to the release it was built with.
-- **Models:** add a provider in Shelley's UI (kept in its database), or set
-  keys in the shell before `pnpm sandbox:up`: `SHELLEY_ANTHROPIC_API_KEY`,
-  `SHELLEY_OPENAI_API_KEY`, `SHELLEY_GEMINI_API_KEY`,
-  `SHELLEY_FIREWORKS_API_KEY`. Only Shelley's process gets them (under their
-  usual names); sshd, and so bots' commands and the Claude worker, never do.
-- **State:** `~/.config/shelley/` holds its database (`shelley.db`), CLI
-  socket and log (`serve.log`); `pnpm sandbox:reset` deletes it with the rest
-  of the home volume.
-- **Options:** `SANDBOX_SHELLEY_PORT=9001` publishes it on another loopback
-  port; `SANDBOX_SHELLEY=0` keeps it from starting; `SANDBOX_SHELLEY_VERSION`
-  pins the release tag the image installs (default `latest`).
-
-Shelley has no login of its own, so like SSH it is published on `127.0.0.1`
-only. Anyone who can reach that port can run commands as `exedev`.
-
 ## Open worktrees in Cursor or Zed
 
 Code's **Open in editor** (`o` in a thread) reaches the container over SSH.
@@ -133,7 +99,7 @@ own shell (`pnpm sandbox:shell`):
 - **codex**, [OpenAI's Codex CLI](https://github.com/openai/codex), the
   latest release's binary at `/usr/local/bin/codex` (`codex login` once).
 
-As with Shelley, a failed download doesn't fail the build: on every start the
+A failed download doesn't fail the build: on every start the
 container checks for both and installs whichever is missing, in the
 background, logging to `~/.tiny-agents/install-clis.log`. A copy you put in
 `~/.local/bin` counts as installed. `SANDBOX_CODEX_VERSION` pins the Codex
@@ -193,8 +159,8 @@ Docker reads the mounts when it creates the container, so run
   on first use (the lists in `browser-vm-setup.ts` and `computer-vm-setup.ts`)
   and leaves the same markers, so the first bot call doesn't wait on apt.
   `tests/server/app/agent/local-sandbox.test.ts` fails when the lists drift.
-- `docker/sandbox/compose.yml` publishes SSH and Shelley on **127.0.0.1 only**;
-  nothing off this machine can reach them. sshd accepts only `exedev` with the generated key.
+- `docker/sandbox/compose.yml` publishes SSH on **127.0.0.1 only**;
+  nothing off this machine can reach it. sshd accepts only `exedev` with the generated key.
 - The `home` volume keeps `/home/exedev` (bots' files, browser profiles,
   desktops) across rebuilds. The `host-keys` volume keeps sshd's host key, so
   the key the app pinned on first connect stays valid.

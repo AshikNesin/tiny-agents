@@ -68,9 +68,9 @@ Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault, so
 set `SECRETS_KEY` first. See [Models](./features/models.md).
 
-Coding agents (optional): `SHELLEY_URL` adds Shelley to the Code page;
-a Claude plan account (Settings → Models) with a sandbox adds Claude Code. Without either,
-the Code page and the bots' `code_*` tools stay off. See [Code](./features/code.md).
+Coding agents (optional): a sandbox (`SANDBOX_HOST`) adds the Native harness to
+the Code page, and a Claude plan account (Settings → Models) with a sandbox adds
+Claude Code. Without a sandbox, the Code page and the bots' `code_*` tools stay off. See [Code](./features/code.md).
 
 Claude plan (experimental, off by default): add a Claude plan account in
 Settings → Models; the app sets Claude Code up on the sandbox and you sign

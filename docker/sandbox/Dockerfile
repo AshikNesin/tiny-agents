@@ -137,26 +137,9 @@ COPY --chmod=755 chrome-wrapper.sh /usr/local/lib/tiny-agents/google-chrome-stab
 RUN dpkg-divert --local --rename --add /usr/bin/google-chrome-stable \
  && ln -s /usr/local/lib/tiny-agents/google-chrome-stable /usr/bin/google-chrome-stable
 
-# Shelley (https://github.com/boldsoftware/shelley), a web-based coding agent,
-# started by the entrypoint and served on 127.0.0.1:9000 (compose.yml). Owned
-# by exedev so Shelley's own in-UI upgrade can replace it. SHELLEY_VERSION is
-# a release tag or `latest`; a failed download doesn't fail the build, since
-# the entrypoint installs Shelley on start when it finds none. Build with
-# INSTALL_SHELLEY=0 to leave it out of the image (it is then fetched on the
-# first start unless SANDBOX_SHELLEY=0).
-ARG INSTALL_SHELLEY=1
-ARG SHELLEY_VERSION=latest
-COPY --chmod=755 install-shelley.sh /usr/local/lib/tiny-agents/install-shelley
-COPY --chmod=755 shelley-run.sh /usr/local/lib/tiny-agents/shelley-run
-RUN if [ "$INSTALL_SHELLEY" = 1 ]; then \
-      /usr/local/lib/tiny-agents/install-shelley /usr/local/bin/shelley "$SHELLEY_VERSION" \
-      && chown exedev:exedev /usr/local/bin/shelley \
-      || echo "Shelley was not installed at build time; the entrypoint will install it on start." >&2; \
-    fi
-
 # The prerequisite CLIs: gh (GitHub's CLI, from its signed apt repository)
-# and codex (OpenAI's Codex CLI, from its GitHub release). Like Shelley, a
-# failed download doesn't fail the build: the entrypoint checks for both on
+# and codex (OpenAI's Codex CLI, from its GitHub release). A failed download
+# doesn't fail the build: the entrypoint checks for both on
 # every start and installs whichever is missing. CODEX_VERSION is a release
 # tag or `latest`; build with INSTALL_CLIS=0 to leave both to the first start
 # (unless SANDBOX_CLIS=0).

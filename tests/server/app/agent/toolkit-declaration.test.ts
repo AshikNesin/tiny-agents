@@ -3881,87 +3881,13 @@ describe("one declaration per tool (3.2)", () => {
               },
               "replay": "safe",
             },
-            {
-              "description": "Start a coding task in Shelley. Same as code_start with harness shelley.",
-              "fields": [
-                "deferred",
-                "description",
-                "execute",
-                "name",
-                "parameters",
-                "replay",
-              ],
-              "gated": false,
-              "name": "shelley_start",
-              "parameters": {
-                "properties": {
-                  "model": {
-                    "description": "Model id; omit for the harness's default",
-                    "maxLength": 200,
-                    "type": "string",
-                  },
-                  "project": {
-                    "description": "Project to work in, by its name or owner/name (see the Code section); omit when there is only one",
-                    "maxLength": 200,
-                    "type": "string",
-                  },
-                  "task": {
-                    "description": "What to do, with all the context it needs (it cannot see this chat).",
-                    "maxLength": 20000,
-                    "minLength": 1,
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "task",
-                ],
-                "type": "object",
-              },
-              "replay": "safe",
-            },
-            {
-              "description": "Message a Shelley conversation. Same as code_send.",
-              "fields": [
-                "deferred",
-                "description",
-                "execute",
-                "name",
-                "parameters",
-                "replay",
-              ],
-              "gated": false,
-              "name": "shelley_send",
-              "parameters": {
-                "properties": {
-                  "conversationId": {
-                    "pattern": "^[A-Za-z0-9_:.-]{1,170}$",
-                    "type": "string",
-                  },
-                  "message": {
-                    "maxLength": 20000,
-                    "minLength": 1,
-                    "type": "string",
-                  },
-                  "queue": {
-                    "description": "Wait for the current turn to end",
-                    "type": "boolean",
-                  },
-                },
-                "required": [
-                  "conversationId",
-                  "message",
-                ],
-                "type": "object",
-              },
-              "replay": "safe",
-            },
           ],
           "wraps": 0,
         },
         "extensionKeys": "name,tools,sections",
         "gates": {},
         "info": {
-          "description": "Hand coding work to the owner's coding agents (Shelley, Claude Code)",
+          "description": "Hand coding work to the owner's coding agents (Native, Claude Code)",
           "id": "code",
           "kind": "toolkit",
           "name": "Code",
@@ -4001,20 +3927,6 @@ describe("one declaration per tool (3.2)", () => {
               "name": "code_models",
               "readOnly": true,
             },
-            {
-              "allowByDefault": true,
-              "askLabel": "start a coding task in Shelley",
-              "description": "Start a coding task in Shelley (same as code_start)",
-              "label": "Started Shelley",
-              "name": "shelley_start",
-            },
-            {
-              "allowByDefault": true,
-              "askLabel": "send Shelley a message",
-              "description": "Steer or follow up a Shelley conversation (same as code_send)",
-              "label": "Messaged Shelley",
-              "name": "shelley_send",
-            },
           ],
         },
         "keyOrder": [
@@ -4024,8 +3936,6 @@ describe("one declaration per tool (3.2)", () => {
           "name,label,askLabel,description,readOnly",
           "name,label,askLabel,description,readOnly",
           "name,label,askLabel,description,readOnly",
-          "name,label,askLabel,description,allowByDefault",
-          "name,label,askLabel,description,allowByDefault",
         ],
       }
     `);
@@ -4050,7 +3960,7 @@ describe("one declaration per tool (3.2)", () => {
         "extensionKeys": "name,tools,sections",
         "gates": {},
         "info": {
-          "description": "Hand coding work to the owner's coding agents (Shelley, Claude Code)",
+          "description": "Hand coding work to the owner's coding agents (Native, Claude Code)",
           "id": "code",
           "kind": "toolkit",
           "name": "Code",
@@ -4091,20 +4001,6 @@ describe("one declaration per tool (3.2)", () => {
               "name": "code_models",
               "readOnly": true,
             },
-            {
-              "allowByDefault": true,
-              "askLabel": "start a coding task in Shelley",
-              "description": "Start a coding task in Shelley (same as code_start)",
-              "label": "Started Shelley",
-              "name": "shelley_start",
-            },
-            {
-              "allowByDefault": true,
-              "askLabel": "send Shelley a message",
-              "description": "Steer or follow up a Shelley conversation (same as code_send)",
-              "label": "Messaged Shelley",
-              "name": "shelley_send",
-            },
           ],
         },
         "keyOrder": [
@@ -4114,8 +4010,6 @@ describe("one declaration per tool (3.2)", () => {
           "name,label,askLabel,description,readOnly",
           "name,label,askLabel,description,readOnly",
           "name,label,askLabel,description,readOnly",
-          "name,label,askLabel,description,allowByDefault",
-          "name,label,askLabel,description,allowByDefault",
         ],
       }
     `);
@@ -4140,7 +4034,7 @@ describe("one declaration per tool (3.2)", () => {
         "extensionKeys": "name,tools,sections",
         "gates": {},
         "info": {
-          "description": "Hand coding work to the owner's coding agents (Shelley, Claude Code)",
+          "description": "Hand coding work to the owner's coding agents (Native, Claude Code)",
           "id": "code",
           "kind": "toolkit",
           "name": "Code",
@@ -4180,20 +4074,6 @@ describe("one declaration per tool (3.2)", () => {
               "name": "code_models",
               "readOnly": true,
             },
-            {
-              "allowByDefault": true,
-              "askLabel": "start a coding task in Shelley",
-              "description": "Start a coding task in Shelley (same as code_start)",
-              "label": "Started Shelley",
-              "name": "shelley_start",
-            },
-            {
-              "allowByDefault": true,
-              "askLabel": "send Shelley a message",
-              "description": "Steer or follow up a Shelley conversation (same as code_send)",
-              "label": "Messaged Shelley",
-              "name": "shelley_send",
-            },
           ],
         },
         "keyOrder": [
@@ -4203,8 +4083,6 @@ describe("one declaration per tool (3.2)", () => {
           "name,label,askLabel,description,readOnly",
           "name,label,askLabel,description,readOnly",
           "name,label,askLabel,description,readOnly",
-          "name,label,askLabel,description,allowByDefault",
-          "name,label,askLabel,description,allowByDefault",
         ],
       }
     `);

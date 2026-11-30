@@ -27,7 +27,7 @@ and `@playwright/test`).
 
 ## Launch
 
-`ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox] [--shelley] [--demo-agent] [--fake-github] [--empty]`:
+`ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox] [--demo-agent] [--fake-github] [--empty]`:
 
 1. Refuses if anything already answers on the port **or port + 1** (the dev server
    puts Vite's HMR socket there). Space concurrent runs 10 apart (3100, 3110, …).
@@ -47,15 +47,14 @@ and `@playwright/test`).
 
 Launch options (journeys that need one declare it, see Drive):
 
-| Option            | Adds                                                                                                                                                                                                                                                                                                                                                                                   | Needs                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `--sandbox`       | `SANDBOX_HOST=127.0.0.1` + the local key: Terminal, Computer, Browser and bots' sandbox tools reach the local sandbox container. One `--sandbox` run at a time (the container is shared state).                                                                                                                                                                                        | `pnpm sandbox:up` (Docker; see `docs/guides/local-sandbox.md`)                       |
-| `--shelley`       | A keyless Shelley (`-predictable-only` model) on port + 1000 with its own DB and `HOME`, and `SHELLEY_URL` pointing at it: `/code` and bots' `code_*` tools. It runs on the **host**: give coding threads a throwaway working directory.                                                                                                                                               | `TA_VERIFY_SHELLEY_BIN`, `shelley` on PATH, or the sandbox container to copy it from |
-| `--local-sandbox` | A sandbox with no Docker: an SSH server on port + 4 (`scripts/local-sandbox.mjs`) that runs commands, ptys and file transfers on this machine, in the run's own `HOME`. Terminal and bots' sandbox tools work against real shells; Browser and Computer do not. Not with `--sandbox`.                                                                                                  | `python3`, `tmux`                                                                    |
-| `--demo-agent`    | A coding agent with no model on `/code` (`scripts/demo-agent.ts`): it thinks, runs `ls`, edits `NOTES.md` in the thread's directory and answers. Words in the message change the turn: `slow`, `commit`, `ask`, `fail`.                                                                                                                                                                | —                                                                                    |
-| `--fake-github`   | Code's GitHub and git replaced by the server tests' fakes (`scripts/fake-github-entry.ts`, loaded by `scripts/verify-entry.ts`): projects on an in-memory `acme/web` whose git is a local bare repo, so Publish, checks, Merge and review mode run with no sandbox or GitHub. Journeys shape it through a control server on port + 3 (`GET /state`, `POST /pulls/<n>`, `POST /inbox`). | —                                                                                    |
-| `--empty`         | Skips the demo-user seed (migrations still run on boot): first-run `/setup` is reachable. Doctor then checks `GET /api/v1/auth/setup` instead of logging in.                                                                                                                                                                                                                           | —                                                                                    |
-| `--prod`          | Runs `pnpm build`, then the production bundle (`node dist/server/bundle.js`, `NODE_ENV=production`, built client from `dist/client`, Secure cookies, no Vite) with per-run `JWT_SECRET_KEY`/`ADMIN_AUTH_KEY` and `DATA_DIR` = the run's state dir. Proves what ships, not the dev server. Builds into the repo's `dist/`: one `--prod` run at a time.                                  | —                                                                                    |
+| Option            | Adds                                                                                                                                                                                                                                                                                                                                                                                   | Needs                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `--sandbox`       | `SANDBOX_HOST=127.0.0.1` + the local key: Terminal, Computer, Browser and bots' sandbox tools reach the local sandbox container. One `--sandbox` run at a time (the container is shared state).                                                                                                                                                                                        | `pnpm sandbox:up` (Docker; see `docs/guides/local-sandbox.md`) |
+| `--local-sandbox` | A sandbox with no Docker: an SSH server on port + 4 (`scripts/local-sandbox.mjs`) that runs commands, ptys and file transfers on this machine, in the run's own `HOME`. Terminal and bots' sandbox tools work against real shells; Browser and Computer do not. Not with `--sandbox`.                                                                                                  | `python3`, `tmux`                                              |
+| `--demo-agent`    | A coding agent with no model on `/code` (`scripts/demo-agent.ts`): it thinks, runs `ls`, edits `NOTES.md` in the thread's directory and answers. Words in the message change the turn: `slow`, `commit`, `ask`, `fail`.                                                                                                                                                                | —                                                              |
+| `--fake-github`   | Code's GitHub and git replaced by the server tests' fakes (`scripts/fake-github-entry.ts`, loaded by `scripts/verify-entry.ts`): projects on an in-memory `acme/web` whose git is a local bare repo, so Publish, checks, Merge and review mode run with no sandbox or GitHub. Journeys shape it through a control server on port + 3 (`GET /state`, `POST /pulls/<n>`, `POST /inbox`). | —                                                              |
+| `--empty`         | Skips the demo-user seed (migrations still run on boot): first-run `/setup` is reachable. Doctor then checks `GET /api/v1/auth/setup` instead of logging in.                                                                                                                                                                                                                           | —                                                              |
+| `--prod`          | Runs `pnpm build`, then the production bundle (`node dist/server/bundle.js`, `NODE_ENV=production`, built client from `dist/client`, Secure cookies, no Vite) with per-run `JWT_SECRET_KEY`/`ADMIN_AUTH_KEY` and `DATA_DIR` = the run's state dir. Proves what ships, not the dev server. Builds into the repo's `dist/`: one `--prod` run at a time.                                  | —                                                              |
 
 Server log: `data/verify/<run>/server.log` (copied into the evidence on `down`).
 Because there is no watcher, **relaunch after changing code** (`down`, then `up`);
@@ -67,8 +66,7 @@ doctor flags a stale instance.
 listener belongs to our process group (via `lsof`); `/health` and `/ready` OK;
 git HEAD equals the revision at launch; `/login` serves the SPA; demo login
 (`POST /api/v1/auth/login`) is 200; `GET /api/v1/models` lists the faux model;
-with `--sandbox`, the sandbox SSH port answers; with `--shelley`, Shelley lists its
-`predictable` model.
+with `--sandbox`, the sandbox SSH port answers.
 Run it before the first drive and again after any failed drive. If it fails,
 `down` and `up` again rather than driving a sick instance.
 
@@ -87,7 +85,7 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
 - `journey(feature, fn, { signIn = true, requires = [] })` launches headless Chromium
   (`TA_VERIFY_HEADED=1` for headed), signs in through the real login form, runs
   `fn`, writes `result.json`, and exits non-zero on any failed step or cleanup.
-  `requires: ["sandbox" | "shelley" | "empty"]` names launch options the journey
+  `requires: ["sandbox" | "empty"]` names launch options the journey
   needs; run without them it records itself **unreachable** (exit 3) and `drive`
   reports it separately from failures. `caps` and `adminKey` are exported too.
 - `step(name, fn)` logs ok/FAIL; a failure captures `failure.png` + `failure.aria.yml`.
@@ -117,16 +115,15 @@ Proof standards:
 - Capture the action **and** the resulting state (`proof()` after the change, not only at the end).
 - Check side effects with a second view: reload the page, or read the row back through `api`.
 - The only stand-ins are the faux model (the AI provider boundary), the
-  predictable Shelley (`--shelley`) and the local sandbox container in place of
+  demo coding agent (`--demo-agent`) and the local sandbox container in place of
   the sandbox VM (`--sandbox`). Anything that needs a real model, a signed-in
   Claude account or a remote service is out of reach here: report it as
   unreachable with its prerequisite, not as verified.
 
 ## Cleanup
 
-`ta-verify down [--run <id>]`: SIGTERM to the run's process groups (server and,
-with `--shelley`, Shelley; SIGKILL after 15 s), never kill by process name; copies
-`server.log` (and `shelley.log`) into the evidence; deletes
+`ta-verify down [--run <id>]`: SIGTERM to the run's process groups (SIGKILL after
+15 s), never kill by process name; copies `server.log` into the evidence; deletes
 `data/verify/<run>/`; then fails loudly if the evidence directory is empty or gone.
 A port still held after `down` is reported, not killed (not provably ours).
 Run `down` after every failed iteration too. Evidence directories are never deleted
@@ -142,13 +139,13 @@ by the skill; remove old ones under `data/verify-evidence/` by hand.
 | `scripts/full-pass.sh`     | `full-pass.sh`                                  | every journey on fresh parallel runs, plus a `--prod` smoke run, then teardown |
 | `scripts/aria-goldens.mjs` | `aria-goldens.mjs save\|check <evidence-run>`   | save or compare a frozen run's ARIA snapshots with `goldens/` (ids numbered)   |
 
-Full pass: run `scripts/full-pass.sh`. By hand it is `up --sandbox --shelley` →
+Full pass: run `scripts/full-pass.sh`. By hand it is `up --sandbox` →
 `doctor` → `drive $S/journeys/*.mjs` → `down`, then `up --empty` → `drive` the
 `requires: ["empty"]` journeys → `down`. `up` sets `AUTH_RATE_LIMIT_MAX=1000`, so
 one instance can sign in for every journey; a login that still gets 429 fails
 with that message, not as "stuck on /login". With several agents or terminals,
 always pass `--run <id>`: `current` is whichever run started last.
-Without a sandbox, Shelley or Cloudflare keys, `full-pass.sh --no-infra` runs
+Without a sandbox or Cloudflare keys, `full-pass.sh --no-infra` runs
 every journey that needs none of them.
 
 **Frozen runs and ARIA goldens.** `up --fixed-clock` freezes the server's and

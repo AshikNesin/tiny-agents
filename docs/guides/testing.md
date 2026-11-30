@@ -68,7 +68,8 @@ modules once and runs file after file in them, instead of loading them again
 for every file. That cut the suite from about 190 s to 45 s. What one file
 leaves in a module is there for the next file in its worker, so after every
 file `tests/server/fixtures/file-isolation.ts` stops and resets what the App
-root holds, closes the file's database, and fails the file if it left anything
+root holds, forgets the vault secrets the redactor learned, closes the file's
+database, and fails the file if it left anything
 that reset cannot undo: env or globals set without `vi.stubEnv` or
 `vi.stubGlobal`, or a server, socket, child, watcher or due timer still open.
 
