@@ -104,7 +104,7 @@ describe("C24: a failed second step", () => {
     ).toEqual([]);
   });
 
-  it("upload: an image that will not decode leaves its original with no row, no trigger needed", async () => {
+  it("upload: an image that will not decode leaves no bytes behind", async () => {
     const before = await storageService.listFiles({ folder: "chat/" });
     const bytes = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -115,10 +115,7 @@ describe("C24: a failed second step", () => {
     ).rejects.toThrow("This image could not be decoded (corrupt or unsupported).");
 
     const after = await storageService.listFiles({ folder: "chat/" });
-    const added = after.filter((dir) => !before.some((old) => old.key === dir.key));
-    expect(added).toHaveLength(1);
-    const original = await storageService.downloadFile({ filePath: `${added[0]!.key}original` });
-    expect(Buffer.from(original.bytes).equals(bytes)).toBe(true);
+    expect(after.filter((dir) => !before.some((old) => old.key === dir.key))).toEqual([]);
     expect(await db.select().from(uploads)).toEqual([]);
   });
 });

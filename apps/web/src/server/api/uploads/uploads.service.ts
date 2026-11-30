@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
 import { storageService } from "@groot/core/storage";
 import type { AttachmentRef } from "@tiny-agents/agent";
 import { db, uploads } from "../../db";
@@ -21,6 +22,8 @@ import type { StoredUpload, UploadMeta, UploadStatus } from "../../../shared/api
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_IMAGE_SIDE_PX = 30_000;
+const MAX_IMAGE_PIXELS = 400_000_000;
 
 const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set([
   "png",
@@ -79,6 +82,16 @@ function checkExtension(name: string): void {
   }
 }
 
+function checkImageSize(size: { width: number; height: number } | undefined): void {
+  if (!size) return;
+  if (size.width > MAX_IMAGE_SIDE_PX || size.height > MAX_IMAGE_SIDE_PX) {
+    throw Boom.badRequest("Images can be at most 30,000 pixels on a side.");
+  }
+  if (size.width * size.height > MAX_IMAGE_PIXELS) {
+    throw Boom.badRequest("Images can hold at most 400 million pixels.");
+  }
+}
+
 export async function createUpload(
   input: { name: string; mimeType: string; bytes: Buffer; uploadedBy: number },
   prepare: { image: typeof prepareImage } = { image: prepareImage },
@@ -123,6 +136,7 @@ export async function createUpload(
   const size = imageSize(input.bytes, sniffed!);
   const width = size?.width;
   const height = size?.height;
+  checkImageSize(size);
 
   await storageService.uploadFile({
     filePath: originalKey,
@@ -130,15 +144,20 @@ export async function createUpload(
     contentType: input.mimeType,
   });
   if (isImage) {
-    const prepared = await prepare.image(input.bytes, sniffed!);
-    if (!prepared)
-      throw Boom.badRequest("This image could not be decoded (corrupt or unsupported).");
-    modelKey = `chat/${uploadId}/model`;
-    await storageService.uploadFile({
-      filePath: modelKey,
-      fileData: Buffer.from(prepared.data, "base64"),
-      contentType: prepared.mimeType,
-    });
+    try {
+      const prepared = await prepare.image(input.bytes, sniffed!);
+      if (!prepared)
+        throw Boom.badRequest("This image could not be decoded (corrupt or unsupported).");
+      modelKey = `chat/${uploadId}/model`;
+      await storageService.uploadFile({
+        filePath: modelKey,
+        fileData: Buffer.from(prepared.data, "base64"),
+        contentType: prepared.mimeType,
+      });
+    } catch (error) {
+      await discardUploadedKeys([originalKey, modelKey ?? originalKey], uploadId);
+      throw error;
+    }
   }
 
   const [row] = await db
@@ -249,4 +268,13 @@ export async function deleteUpload(id: string): Promise<void> {
   await storageService.deleteFiles({ filePaths: keys });
   await db.delete(uploads).where(eq(uploads.id, id));
   forgetContent(id);
+}
+
+async function discardUploadedKeys(keys: string[], uploadId: string): Promise<void> {
+  await storageService.deleteFiles({ filePaths: [...new Set(keys)] }).catch((error: unknown) => {
+    logger.warn(
+      { error, uploadId, keys },
+      "Uploads: an image that failed to decode left its bytes in storage",
+    );
+  });
 }

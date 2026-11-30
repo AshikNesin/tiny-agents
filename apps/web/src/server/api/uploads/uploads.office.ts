@@ -264,13 +264,14 @@ export function xlsxSheets(bytes: Uint8Array, limits: OfficeLimits): AttachmentS
           const column = cellRef ? columnIndex(cellRef) : row.length;
           if (column < 0 || column > 16_383) continue;
           sheet.totalColumns = Math.max(sheet.totalColumns, column + 1);
-          if (cells >= limits.maxCells) {
+          const padded = Math.max(0, column - row.length) + 1;
+          if (cells + padded > limits.maxCells) {
             sheet.truncated = true;
             continue;
           }
           while (row.length < column) row.push("");
           row[column] = text;
-          cells += 1;
+          cells += padded;
         } else if (name === "row" && row) {
           sheet.totalRows = Math.max(sheet.totalRows, rowIndex);
           if (rowIndex > limits.maxCells) sheet.truncated = true;

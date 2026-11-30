@@ -115,6 +115,34 @@ function isExecutable(bytes: Uint8Array): boolean {
 const isZip = (bytes: Uint8Array) =>
   startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]) || startsWith(bytes, [0x50, 0x4b, 0x05, 0x06]);
 
+const CDE_FIXED_BYTES = 46;
+const MAX_SNIFF_ENTRIES = 10_000;
+
+const readU16 = (bytes: Uint8Array, offset: number) => bytes[offset] | (bytes[offset + 1] << 8);
+
+const readU32 = (bytes: Uint8Array, offset: number) =>
+  (bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24)) >>>
+  0;
+
+function declaredZipEntries(bytes: Uint8Array): number | undefined {
+  let e = bytes.length - 22;
+  if (e < 0) return undefined;
+  for (; readU32(bytes, e) !== 0x06054b50; e--) {
+    if (e === 0 || bytes.length - e > 65_558) return undefined;
+  }
+  let count = readU16(bytes, e + 8);
+  if (count === 0) return 0;
+  if (readU32(bytes, e - 20) === 0x07064b50) {
+    const ze = readU32(bytes, e - 12);
+    if (readU32(bytes, ze) === 0x06064b50) count = readU32(bytes, ze + 32);
+  }
+  if (count * CDE_FIXED_BYTES > bytes.length) return count;
+  return undefined;
+}
+
 function zipEntryNames(bytes: Uint8Array): string[] {
   const names: string[] = [];
   try {
@@ -170,6 +198,12 @@ function mediaMime(bytes: Uint8Array, ext: string): string | undefined {
 const mismatch = (ext: string) =>
   new SniffError(`This file's contents don't match its .${ext} extension.`);
 
+function zipEntryNamesBeyondSniff(bytes: Uint8Array, part: string, ext: string): string[] {
+  const declared = declaredZipEntries(bytes);
+  if (declared !== undefined && declared > MAX_SNIFF_ENTRIES) throw mismatch(ext);
+  return zipEntryNames(bytes);
+}
+
 export function sniffFile(bytes: Uint8Array, ext: string): SniffResult {
   if (isExecutable(bytes)) {
     throw new SniffError("Executable files can't be attached.");
@@ -186,12 +220,17 @@ export function sniffFile(bytes: Uint8Array, ext: string): SniffResult {
   }
   if (ext in OOXML) {
     const { mime, part, kind } = OOXML[ext];
-    if (!isZip(bytes) || !zipEntryNames(bytes).includes(part)) throw mismatch(ext);
+    if (!isZip(bytes) || !zipEntryNamesBeyondSniff(bytes, part, ext).includes(part))
+      throw mismatch(ext);
     return { mime, kind };
   }
   if (ext in ODF) {
     const { mime, kind } = ODF[ext];
-    if (!isZip(bytes) || !zipEntryNames(bytes).includes("content.xml")) throw mismatch(ext);
+    if (
+      !isZip(bytes) ||
+      !zipEntryNamesBeyondSniff(bytes, "content.xml", ext).includes("content.xml")
+    )
+      throw mismatch(ext);
     return { mime, kind };
   }
   if (ext in OLE) {

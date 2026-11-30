@@ -60,7 +60,7 @@ export function imageSize(
   bytes: Buffer,
   mimeType: string,
 ): { width: number; height: number } | undefined {
-  if (mimeType === "image/png" && bytes.length >= 24) {
+  if (mimeType === "image/png" && bytes.length >= 24 && bytes[12] === 0x49 && bytes[13] === 0x48) {
     return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
   }
   if (mimeType === "image/gif" && bytes.length >= 10) {

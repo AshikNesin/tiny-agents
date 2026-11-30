@@ -148,11 +148,52 @@ export function parseDelimited(text: string, delimiter: string, maxCells: number
 const BLOCK =
   /<\/?(?:p|div|br|li|tr|h[1-6]|section|article|header|footer|table|ul|ol|pre|blockquote)\b[^>]*>/gi;
 
+const STRIP_TAGS = /^(?:script|style|noscript|template)$/i;
+
+function stripUnrenderedBlocks(html: string): string {
+  let out = "";
+  let at = 0;
+  for (let open = html.indexOf("<"); open !== -1; open = html.indexOf("<", at)) {
+    const after = html.indexOf(">", open + 1);
+    const tagEnd = after === -1 ? html.length : after + 1;
+    const name = /^<\/?\s*([a-zA-Z][a-zA-Z0-9:-]*)/.exec(html.slice(open, tagEnd))?.[1] ?? "";
+    if (!STRIP_TAGS.test(name)) {
+      out += html.slice(at, tagEnd);
+      at = tagEnd;
+      continue;
+    }
+    out += html.slice(at, open);
+    const close = html.toLowerCase().indexOf(`</${name.toLowerCase()}`, tagEnd);
+    if (close === -1) {
+      at = html.length;
+      break;
+    }
+    const closed = html.indexOf(">", close);
+    at = closed === -1 ? html.length : closed + 1;
+  }
+  out += html.slice(at);
+  return out;
+}
+
+function stripComments(html: string): string {
+  let out = "";
+  let at = 0;
+  for (let open = html.indexOf("<!--"); open !== -1; open = html.indexOf("<!--", at)) {
+    out += html.slice(at, open);
+    const close = html.indexOf("-->", open + 4);
+    if (close === -1) {
+      at = html.length;
+      break;
+    }
+    at = close + 3;
+  }
+  out += html.slice(at);
+  return out;
+}
+
 export function htmlToText(html: string): { text: string; title?: string } {
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.trim();
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "")
+  const text = stripComments(stripUnrenderedBlocks(html))
     .replace(/<h([1-6])\b[^>]*>/gi, (_m, level: string) => `\n${"#".repeat(Number(level))} `)
     .replace(BLOCK, "\n")
     .replace(/<[^>]+>/g, "")
