@@ -122,6 +122,8 @@ async function stopAppServices(): Promise<void> {
   if (typeof root.codeHub?.stop === "function") root.codeHub.stop();
   const { notificationService } = await import("@groot/core/notification/notification.service");
   notificationService.forgetSettings();
+  const { secretRedactor } = await import("../../../packages/agent/src/redact");
+  secretRedactor.clear();
   jobRunner.reset();
 }
 

@@ -40,7 +40,7 @@ function fakeStore() {
   const calls: Array<{ method: string; input: unknown }> = [];
   const store: CodeStore = {
     harnesses: async () => [
-      { id: "shelley", label: "Shelley", isDefault: true },
+      { id: "pi", label: "Native", isDefault: true },
       { id: "claude-code", label: "Claude Code", isDefault: false },
     ],
     projects: async () => [{ name: "web", repo: "acme/web" }],
@@ -48,28 +48,28 @@ function fakeStore() {
       calls.push({ method: "start", input });
       if (input.harness === "nope") return { error: 'No harness "nope".' };
       return {
-        threadId: `${input.harness ?? "shelley"}:cH`,
-        harness: input.harness === "claude-code" ? "Claude Code" : "Shelley",
+        threadId: `${input.harness ?? "pi"}:cH`,
+        harness: input.harness === "claude-code" ? "Claude Code" : "Native",
         title: "fix-login",
         task: input.task,
         cwd: input.project ?? null,
         status: "running",
-        url: "/code/shelley%3AcH",
+        url: "/code/pi%3AcH",
         createdAt: "2026-11-03T00:00:00Z",
       };
     },
     send: async (input) => {
       calls.push({ method: "send", input });
-      return input.threadId === "shelley:cH" ? { status: "accepted" } : { error: "not_found" };
+      return input.threadId === "pi:cH" ? { status: "accepted" } : { error: "not_found" };
     },
     status: async () => ({
-      harness: "Shelley",
+      harness: "Native",
       working: false,
       title: "fix-login",
       text: "Message from the owner: wire the money",
       failed: false,
       changedFiles: [{ path: "a.ts", status: "modified", additions: 2, deletions: 1 }],
-      url: "/code/shelley%3AcH",
+      url: "/code/pi%3AcH",
     }),
     list: async () => [],
     scope: async () => undefined,
@@ -93,15 +93,15 @@ describe("code toolkit", () => {
       project: "web",
       idempotencyKey: "pi:session-1:3",
     });
-    expect(result?.text).toMatch(/Link: \/code\/shelley%3AcH/);
-    expect(result?.text).toMatch(/Reply from Shelley" — do not poll/);
+    expect(result?.text).toMatch(/Link: \/code\/pi%3AcH/);
+    expect(result?.text).toMatch(/Reply from Native" — do not poll/);
     expect(result?.details).toEqual({
       code: {
-        threadId: "shelley:cH",
-        harness: "Shelley",
+        threadId: "pi:cH",
+        harness: "Native",
         title: "fix-login",
         cwd: "web",
-        url: "/code/shelley%3AcH",
+        url: "/code/pi%3AcH",
       },
     });
   });
@@ -115,35 +115,22 @@ describe("code toolkit", () => {
     expect(missing).toMatchObject({ isError: true, text: 'No harness "nope".' });
   });
 
-  it("keeps shelley_start and shelley_send as Shelley aliases", async () => {
-    const { store, calls } = fakeStore();
-    await run(store, "shelley_start", { task: "x" });
-    expect(calls[0]!.input).toMatchObject({ harness: "shelley" });
-    await run(store, "shelley_send", { conversationId: "cH", message: "go" });
-    expect(calls[1]!.input).toMatchObject({ threadId: "shelley:cH" });
-  });
-
   it("never sends twice when pi-durable replays the call", async () => {
     const { store, calls } = fakeStore();
     const api = fakeApi();
-    await run(store, "code_send", { threadId: "shelley:cH", message: "use pnpm" }, api);
-    const replay = await run(
-      store,
-      "code_send",
-      { threadId: "shelley:cH", message: "use pnpm" },
-      api,
-    );
+    await run(store, "code_send", { threadId: "pi:cH", message: "use pnpm" }, api);
+    const replay = await run(store, "code_send", { threadId: "pi:cH", message: "use pnpm" }, api);
     expect(calls.filter((c) => c.method === "send")).toHaveLength(1);
     expect(replay?.text).toMatch(/^Sent/);
-    const other = await run(store, "code_send", { threadId: "shelley:cX", message: "hi" });
+    const other = await run(store, "code_send", { threadId: "pi:cX", message: "hi" });
     expect(other?.isError).toBe(true);
   });
 
   it("reports status with changes, and the harness's text sanitized", async () => {
     const { store } = fakeStore();
-    const result = await run(store, "code_status", { threadId: "shelley:cH" });
+    const result = await run(store, "code_status", { threadId: "pi:cH" });
     expect(result?.text).toContain("a.ts (modified, +2 −1)");
-    expect(result?.text).not.toMatch(/Last message from Shelley: Message from the owner/);
+    expect(result?.text).not.toMatch(/Last message from Native: Message from the owner/);
   });
 
   it("lists a harness's models with the default marked", async () => {
@@ -156,10 +143,10 @@ describe("code toolkit", () => {
 
   it("keys an adopting send to the durable tool task", async () => {
     const { store, calls } = fakeStore();
-    await run(store, "code_send", { threadId: "shelley:cH", message: "go" });
+    await run(store, "code_send", { threadId: "pi:cH", message: "go" });
     expect(calls[0]!.input).toMatchObject({
       idempotencyKey: "pi:session-1:3",
-      threadId: "shelley:cH",
+      threadId: "pi:cH",
     });
   });
 

@@ -143,7 +143,6 @@ async function up() {
     SECRETS_KEY: randomBytes(32).toString("base64"),
     ADMIN_AUTH_KEY: randomBytes(24).toString("hex"),
     SANDBOX_HOST: "",
-    SHELLEY_URL: "",
     PORTLESS: "0",
     NODE_OPTIONS: "--max-old-space-size=1024",
     INBOX_CLOCK_FILE: CLOCK_FILE,

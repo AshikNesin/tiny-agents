@@ -17,24 +17,15 @@ rewind).
 
 | Harness         | Instance id   | Runs on                                | Reached through                                         | Owns the transcript                        | Edit and retry a turn |
 | --------------- | ------------- | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------ | --------------------- |
-| **Shelley**     | `shelley`     | the owner's Shelley server             | Shelley's official HTTP/SSE API (`SHELLEY_URL`)         | Shelley's database                         | no                    |
 | **Claude Code** | `claude-code` | the sandbox (VM or container)          | the Claude worker's coding mode, through its SSH tunnel | Claude Code's session files on the sandbox | no                    |
 | **Native**      | `pi`          | the app, with its tools on the sandbox | the bots' agent runtime, in process                     | the agent store                            | yes                   |
 
 A control appears only when the thread's harness has its capability
-(`Capabilities` in `packages/code/src/contracts`). Shelley has no
-approvals, so its threads show no permission chip.
+(`Capabilities` in `packages/code/src/contracts`). Shelley was a third
+harness until [ADR 0057](../adr/0057-drop-shelley.md) removed it.
 
 ## Setup
 
-- **Shelley:** set `SHELLEY_URL` to its address on your tailnet (e.g.
-  `http://100.100.200.200:9999`) and restart.
-  - Shelley has no auth of its own, so never expose it publicly.
-  - Every request sends `X-Exedev-Userid`: exe.dev's `-require-header`
-    guard needs it when you reach Shelley directly over Tailscale.
-  - Every conversation tiny-agents starts or forks is tagged `tiny-agents`,
-    and Code shows only those and their subagents. Conversations started in
-    Shelley's own UI stay there.
 - **Claude Code:** add the Claude plan account in Settings → Models, with a
   sandbox (`SANDBOX_HOST` or `pnpm sandbox:up`), then sign in once from
   Settings → Models → Claude plan. The app sets up the worker on the sandbox
@@ -236,9 +227,8 @@ are built by `apps/web/src/client/lib/code/editor.ts`):
   VS Code `vscode-remote` link under Cursor's scheme, in a new window.
 
 The dialog prefills the SSH host from `GET /code/status`, which gives each
-harness an `ssh` target (`code.editor.ts`): Shelley's host from
-`SHELLEY_URL`, the other harnesses' from `SANDBOX_HOST`, `SANDBOX_USER` and
-`SANDBOX_PORT`. The user is `SANDBOX_USER`, else `exedev` (the sandbox
+harness an `ssh` target (`code.editor.ts`) from `SANDBOX_HOST`, `SANDBOX_USER`
+and `SANDBOX_PORT`. The user is `SANDBOX_USER`, else `exedev` (the sandbox
 connection's default), or the app's own OS user when the files live beside
 the app. A loopback host becomes the host the page was opened on, so an app
 on `tiny-agents.exe.xyz` suggests `tiny-agents.exe.xyz`; a page on
@@ -544,15 +534,13 @@ review's checkout.
 Every bot has the `code` toolkit (`packages/agent/src/toolkits/code.ts`).
 The bot's prompt lists the configured harnesses and the projects.
 
-| Tool            | Permission | What it does                                                           |
-| --------------- | ---------- | ---------------------------------------------------------------------- |
-| `code_start`    | allow      | Start a thread (`task`, `project`, `harness`, `model`); returns a link |
-| `code_send`     | allow      | Steer or follow up any thread by id (adopts one started elsewhere)     |
-| `code_status`   | allow      | Working or idle, the last answer, and uncommitted changed files        |
-| `code_list`     | allow      | This bot's hand-offs                                                   |
-| `code_models`   | allow      | A harness's ready models, its default first                            |
-| `shelley_start` | allow      | Alias of `code_start` with `harness: shelley` (older prompts)          |
-| `shelley_send`  | allow      | Alias of `code_send` for Shelley ids                                   |
+| Tool          | Permission | What it does                                                           |
+| ------------- | ---------- | ---------------------------------------------------------------------- |
+| `code_start`  | allow      | Start a thread (`task`, `project`, `harness`, `model`); returns a link |
+| `code_send`   | allow      | Steer or follow up any thread by id (adopts one started elsewhere)     |
+| `code_status` | allow      | Working or idle, the last answer, and uncommitted changed files        |
+| `code_list`   | allow      | This bot's hand-offs                                                   |
+| `code_models` | allow      | A harness's ready models, its default first                            |
 
 `code_start` starts a thread of a project, exactly as the owner's new
 thread does: its own worktree and branch, recorded as a run with trigger
@@ -560,7 +548,7 @@ thread does: its own worktree and branch, recorded as a run with trigger
 `owner/name`. It may be left out when there is one project; with several,
 the tool answers with their names. With none, it says to add a repository
 first. The harness is the one named, else the project's default agent, else
-Shelley.
+Native, else the first one configured.
 
 The chat shows a hand-off as a card with the live state and **Open in
 Code**. When the turn ends, the outcome arrives once as "Reply from
@@ -631,7 +619,7 @@ points to the thread for the rest.
 
 ## Known gaps
 
-- Shelley and Claude Code threads cannot edit or retry a turn.
+- Claude Code threads cannot edit or retry a turn.
 - A review is its own screen, not a thread; the agent does not review a PR
   on its own when a review is requested.
 - The Android app has no terminal or file editor; it lists, steers,
@@ -649,8 +637,6 @@ points to the thread for the rest.
   - `Capabilities`;
   - `HarnessHost`, what the app gives drivers.
 - **Drivers:** `packages/code/src/drivers/<kind>/`:
-  - `shelley`: one `stream2` connection, the snapshot list, Shelley's wire
-    format normalized, and the usage maths.
   - `claude-code`: the worker's coding mode (`coding.*`) on its own Worker
     connection (`@tiny-agents/claude-worker/client`, shared with the bot
     engine: heartbeat, reconnect, resume, restart detection), SDK messages
@@ -678,7 +664,7 @@ points to the thread for the rest.
     (never an earlier turn's answer). A steer went into the running turn, so
     that turn's answer before it still counts;
   - `endedAt` is when the harness last wrote to the turn, on its own record
-    (Shelley's newest agent or error message, Claude Code's newest result),
+    (Claude Code's newest result, Native's newest message),
     and is absent while the thread works.
 
   `turn_ended` fires once the harness is idle (a steer Claude Code runs as
@@ -757,8 +743,7 @@ points to the thread for the rest.
 A thread's stream (`GET /code/threads/:id/events`) starts with a snapshot.
 After that it upserts rows by id and sends partial text and state, so a
 reload or reconnect never loses or duplicates a row. When a driver may have
-missed events (Shelley's stream reconnects, the Claude worker restarts or
-skips ahead), its watchers start over from a fresh snapshot, followed by the
+missed events (the Claude worker restarts or skips ahead), its watchers start over from a fresh snapshot, followed by the
 streaming text if a turn is still running.
 
 ## The native harness
@@ -823,9 +808,6 @@ chat bots use, with a working directory and five coding tools.
 
 ## Testing
 
-- **Shelley:** server tests run against a fake Shelley speaking the real wire
-  format (`tests/server/code/shelley/`), and normalizer tests use payloads
-  captured from a real Shelley (`tests/fixtures/shelley/`).
 - **App layer:** tested against an in-memory harness
   (`tests/server/code/fake-harness.ts`) to show it never depends on a
   particular harness.
@@ -834,11 +816,3 @@ chat bots use, with a working directory and five coding tools.
 - **Native:** the driver runs on the real agent runtime with a scripted
   model (`tests/server/code/pi/`), and the tools against the fake sandbox
   SSH server (`tests/server/app/agent/coding-toolkit.test.ts`).
-- **Shelley by hand:** run Shelley with its keyless test model:
-
-```bash
-shelley -predictable-only -db /tmp/shelley.db serve -port 9000
-```
-
-Then send `bash: ls`, `subagent: lint bash: echo ok`, `patch success`,
-`delay: 10` (steer or queue while it runs) or `tool smorgasbord`.

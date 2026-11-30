@@ -119,7 +119,7 @@ function describe(instance: HarnessInstance) {
     status: instance.status(),
     capabilities: instance.capabilities(),
     commands: instance.commands?.() ?? [],
-    ssh: editorSshTarget(instance.kind),
+    ssh: editorSshTarget(),
   };
 }
 

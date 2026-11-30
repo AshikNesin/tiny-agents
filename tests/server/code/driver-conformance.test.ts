@@ -12,7 +12,7 @@ const drivers = readdirSync(DRIVERS, { withFileTypes: true })
 
 describe("every Code driver runs the shared conformance checks", () => {
   it("finds the drivers", () => {
-    expect(drivers.length).toBeGreaterThanOrEqual(3);
+    expect(drivers.length).toBeGreaterThanOrEqual(2);
   });
 
   it.each(drivers)("%s", (driver) => {

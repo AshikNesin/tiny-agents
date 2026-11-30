@@ -21,9 +21,6 @@ leaves the last instance running. `--boot` only starts a fresh instance.
     the Agent SDK is a stand-in: the server tests' `FakeSdk` with a brain that
     plays the CAST thread, held at a gate (`data/verify/code/gate`) before each
     step so each running state can be snapshotted.
-  - `preload.mjs` also starts the tests' fake Shelley (no threads, heartbeat
-    every 20 s like a real one). With two harnesses the list labels each thread
-    `CLAUDE CODE`.
 - **Account:** first-run setup with the name `Ashik`. **Bot:** `Code Buddy`,
   `Fixes bugs and ships code`, created through `/api/v1/bots`.
 - **Chat step 1** is typed into the real composer. The hand-off card, the
@@ -45,8 +42,7 @@ leaves the last instance running. `--boot` only starts a fresh instance.
 - `codebuddy-chat`: the card (idle), the finish as a relayed peer card, and
   Code Buddy's closing line. Real flow plus edits 1 and 4.
 - `code-list`: phones show `/code`, the list. Desktop shows the list beside the
-  finished thread, because desktop `/code` is the new-thread screen led by the
-  stand-in Shelley. Real flow plus edit 1.
+  finished thread, because desktop `/code` is the new-thread screen. Real flow plus edit 1.
 - `code-running-fail`: the prompt, then Bash `pnpm test checkout` failed and
   expanded. Working indicator. Real flow plus edits 1 and 4.
 - `code-running-diff`: the app folds the two finished calls ("Ran 1 command,

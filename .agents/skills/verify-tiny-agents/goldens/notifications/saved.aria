@@ -73,7 +73,7 @@
       - checkbox "Long reply finished"
       - text: Long reply finished A long-running reply finished while you were away.
       - checkbox "Code updates" [checked]
-      - text: Code updates A coding agent's conversation you follow (Shelley, Claude Code) finished, failed or asked for you while you were away.
+      - text: Code updates A coding agent's conversation you follow (Native, Claude Code) finished, failed or asked for you while you were away.
       - checkbox "Pull request updates" [checked]
       - text: Pull request updates A Code pull request's checks went green or failed (with Auto-fix off), or it merged.
     - region "Security":

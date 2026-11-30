@@ -92,7 +92,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
   const vault = createVaultBroker(getAgentRuntime);
   const own = appStoreCapabilities(env);
   const code =
-    env.SHELLEY_URL?.trim() || claudePlanOn(config) || sandboxConnection(env)
+    claudePlanOn(config) || sandboxConnection(env)
       ? { store: codeStore }
       : {
           setupHint:

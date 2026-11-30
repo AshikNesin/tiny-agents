@@ -65,7 +65,7 @@ started from (`522fc04`), so they predate it: `browser-panel` on mobile,
   logged now. The store needs a failed state.
 - `PullView.ignored` and `TraceSummary` cannot say "unknown", so a failed
   owner or usage read shows as empty, with a warning in the log.
-- A Shelley message's content blocks, a cached pull snapshot's inner arrays,
+- A cached pull snapshot's inner arrays,
   the Auto-fix report and extracted upload content are each read as one
   object, so one bad element fails that value.
 - `/code/settings/projects` still redirects to `/settings/projects`, because

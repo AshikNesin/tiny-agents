@@ -3,7 +3,7 @@
  * ta-verify: launch, health-check, drive and tear down one isolated
  * tiny-agents instance for verification.
  *
- *   ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox] [--shelley]
+ *   ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox]
  *                [--demo-agent] [--fake-github] [--empty]
  *       --local-sandbox  a sandbox with no Docker: an SSH server on port + 4 that runs
  *                  commands, ptys and file transfers on this machine (local-sandbox.mjs).
@@ -19,10 +19,6 @@
  *       --fixed-clock  freeze the server's and the browser's clock at FIXED_NOW
  *                  (faux mode only; scheduled routines never come due), pin the name
  *                  stamp, UTC, en-US and reduced motion: two runs give the same ARIA
- *       --shelley  start a keyless Shelley (`-predictable-only`) for this run and set
- *                  SHELLEY_URL, so /code and bots' code_* tools are reachable. Binary:
- *                  $TA_VERIFY_SHELLEY_BIN, else `shelley` on PATH, else copied out of
- *                  the local sandbox container (`pnpm sandbox:up`)
  *   ta-verify doctor [--run <id>]             read-only "is this instance worth driving?"
  *   ta-verify drive <journey.mjs>... [--run <id>]  run journeys against the instance
  *   ta-verify down [--run <id>]               stop what `up` started, delete its state, keep evidence
@@ -62,7 +58,6 @@ const positional = [];
 const BOOLEAN_FLAGS = new Set([
   "sandbox",
   "empty",
-  "shelley",
   "prod",
   "fixed-clock",
   "fake-github",
@@ -210,68 +205,6 @@ function tcpOpen(port) {
   });
 }
 
-const SANDBOX_CONTAINER = "tiny-agents-sandbox-sandbox-1";
-
-/** A Shelley binary: env override, PATH, or copied out of the sandbox container. */
-function shelleyBinary(stateDir) {
-  if (process.env.TA_VERIFY_SHELLEY_BIN) return process.env.TA_VERIFY_SHELLEY_BIN;
-  try {
-    return execFileSync("which", ["shelley"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {}
-  const copy = path.join(stateDir, "shelley");
-  try {
-    execFileSync("docker", ["cp", `${SANDBOX_CONTAINER}:/usr/local/bin/shelley`, copy], {
-      stdio: "ignore",
-    });
-    return copy;
-  } catch {
-    fail(
-      "--shelley: no binary (set TA_VERIFY_SHELLEY_BIN, put shelley on PATH, or `pnpm sandbox:up`)",
-    );
-  }
-}
-
-/** Start a predictable-only Shelley in its own process group, own DB and HOME. */
-async function startShelley(run) {
-  const bin = shelleyBinary(run.stateDir);
-  const home = path.join(run.stateDir, "shelley-home");
-  mkdirSync(home, { recursive: true });
-  if ((listeners(run.shelleyPort) ?? []).length) fail(`--shelley: port ${run.shelleyPort} is busy`);
-  const out = openSync(path.join(run.stateDir, "shelley.log"), "a");
-  const child = spawn(
-    bin,
-    [
-      "-predictable-only",
-      "-db",
-      path.join(run.stateDir, "shelley.db"),
-      "serve",
-      "-port",
-      String(run.shelleyPort),
-    ],
-    // Its own HOME: Shelley puts a unix socket under ~/.config/shelley.
-    {
-      cwd: run.stateDir,
-      env: { ...baseEnv(), HOME: home },
-      detached: true,
-      stdio: ["ignore", out, out],
-    },
-  );
-  child.unref();
-  run.shelleyPid = child.pid;
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const models = await getJson(`${run.shelleyUrl}/api/models`);
-    if (models.status === 200)
-      return log(`shelley (predictable) on ${run.shelleyUrl}, pid ${child.pid}`);
-    if (!alive(child.pid)) break;
-    await sleep(500);
-  }
-  fail(`--shelley: did not answer; see ${path.join(run.stateDir, "shelley.log")}`);
-}
-
 async function stopGroup(pgid, label) {
   if (!pgid || !alive(pgid)) return;
   log(`stopping ${label} process group ${pgid}`);
@@ -331,7 +264,6 @@ const EXTERNAL_KEYS = [
   "DEFAULT_MODEL",
   "SENTRY_DSN",
   "SENTRY_AUTH_TOKEN",
-  "SHELLEY_URL",
   "CLAUDE_CODE_ENGINE_ENABLED",
   "SANDBOX_HOST",
   "SANDBOX_PORT",
@@ -383,7 +315,6 @@ function serverEnv(run) {
     ADMIN_AUTH_KEY: run.adminKey,
     // Without --sandbox: no sandbox, so terminal/computer/browser are unreachable.
     ...sandboxEnv(run),
-    ...(run.shelleyUrl ? { SHELLEY_URL: run.shelleyUrl } : {}),
     ...(run.fakeGithub ? { TA_VERIFY_FAKE_GITHUB: "1" } : {}),
     ...(run.demoAgent ? { TA_VERIFY_DEMO_AGENT: "1" } : {}),
     PORTLESS: "0",
@@ -447,8 +378,6 @@ async function up() {
     localSandboxPort: flags["local-sandbox"] ? port + 4 : undefined,
     fixedNow: flags["fixed-clock"] ? FIXED_NOW : undefined,
     jwtKey: flags.prod ? randomBytes(32).toString("hex") : undefined,
-    shelleyPort: flags.shelley ? port + 1000 : undefined,
-    shelleyUrl: flags.shelley ? `http://127.0.0.1:${port + 1000}` : undefined,
     secretsKey: randomBytes(32).toString("base64"),
     adminKey: randomBytes(24).toString("hex"),
   };
@@ -463,10 +392,6 @@ async function up() {
     execFileSync(tsx, ["scripts/seed.ts"], { cwd: REPO, env, stdio: "inherit" });
   }
 
-  if (flags.shelley) {
-    writeFileSync(path.join(stateDir, "run.json"), JSON.stringify(run, null, 2));
-    await startShelley(run);
-  }
   if (run.localSandboxPort) {
     if (flags.sandbox) fail("--sandbox and --local-sandbox are two sandboxes: pick one");
     const sandboxOut = openSync(path.join(stateDir, "local-sandbox.log"), "a");
@@ -574,15 +499,6 @@ async function doctor(run = readRun(runId()), { quiet = false } = {}) {
     spa.includes('id="root"') || spa.includes("<script"),
     "GET /login returns the client shell",
   );
-  if (run.shelleyUrl) {
-    const models = await getJson(`${run.shelleyUrl}/api/models`);
-    const predictable = (models.body ?? []).some?.((m) => m.id === "predictable");
-    check(
-      "shelley (predictable) answers",
-      models.status === 200 && !!predictable,
-      `${run.shelleyUrl}/api/models -> ${models.status}`,
-    );
-  }
   if (run.sandbox) {
     check("sandbox SSH answers", await tcpOpen(run.sandboxPort), `127.0.0.1:${run.sandboxPort}`);
   }
@@ -667,7 +583,6 @@ async function drive() {
           TA_VERIFY_CAPS: [
             run.sandbox && "sandbox",
             run.empty && "empty",
-            run.shelleyUrl && "shelley",
             run.prod && "prod",
             run.fakeGithub && "fake-github",
             run.localSandboxPort && "local-sandbox",
@@ -694,7 +609,6 @@ async function down() {
   const id = runId();
   const run = readRun(id);
   await stopGroup(alive(run.pid) ? run.pgid : undefined, "server");
-  await stopGroup(run.shelleyPid, "shelley");
   if (run.localSandboxPort) {
     try {
       execFileSync("tmux", ["-L", "ta-terminal", "kill-server"], {
@@ -704,7 +618,7 @@ async function down() {
     } catch {}
   }
   await stopGroup(run.localSandboxPid, "local sandbox");
-  for (const name of ["shelley.log", "local-sandbox.log"]) {
+  for (const name of ["local-sandbox.log"]) {
     const file = path.join(run.stateDir, name);
     if (existsSync(file)) writeFileSync(path.join(run.evidenceDir, name), readFileSync(file));
   }

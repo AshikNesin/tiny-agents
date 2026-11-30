@@ -1,16 +1,5 @@
 import { userInfo } from "node:os";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
-import { createShelleyHarness } from "@tiny-agents/code/server";
-import { testHost } from "@tiny-agents/code/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, createTestApp } from "../helpers";
 import { authToken, eventually, resetAppTables, seedBot } from "../fixtures";
 import { codeProjects, db, guests } from "../../../apps/web/src/server/db";
@@ -19,40 +8,17 @@ import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff } from "../../../apps/web/src/server/api/code/code.store";
 import { ensureThread, repointThread } from "../../../apps/web/src/server/api/code/code.threads";
 import type { ThreadSnapshot, ThreadSummary } from "@tiny-agents/code/contracts";
-import { startFakeShelley, type FakeShelley } from "./shelley/fake-shelley";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 
 const token = await authToken("code-routes@example.com");
 const app = createTestApp();
-let shelley: FakeShelley;
 let fake: FakeHarness;
-
-beforeAll(async () => {
-  shelley = await startFakeShelley();
-});
-afterAll(() => shelley.close());
 
 beforeEach(async () => {
   await resetAppTables();
-  shelley.seen.length = 0;
-  shelley.rows.length = 0;
-  shelley.conversations.clear();
   fake = fakeHarness();
-  const hub = setCodeHub(
-    createCodeHub({
-      instances: [
-        createShelleyHarness({
-          url: shelley.url,
-          host: testHost(),
-          stream: { listDebounceMs: 5, minBackoffMs: 20 },
-        }),
-        fake,
-      ],
-      listDebounceMs: 5,
-    }),
-  )!;
+  const hub = setCodeHub(createCodeHub({ instances: [fake], listDebounceMs: 5 }))!;
   hub.start();
-  await shelley.waitForStreams(1);
 });
 
 afterEach(() => {
@@ -92,24 +58,10 @@ async function projectThread(nativeId: string): Promise<string> {
   });
 }
 
-const row = (id: string, extra: Record<string, unknown> = {}) => ({
-  conversation_id: id,
-  slug: id,
-  parent_conversation_id: null,
-  working: false,
-  updated_at: "x",
-  created_at: "x",
-  tags: '["tiny-agents"]',
-  ...extra,
-});
-
 describe("Code API", () => {
   it("describes every harness with its capabilities, and needs the owner's login", async () => {
     const status = await get<{ harnesses: Array<{ id: string; label: string }> }>("/status");
-    expect(status.body.data?.harnesses.map((h) => [h.id, h.label])).toEqual([
-      ["shelley", "Shelley"],
-      ["fake", "Fake"],
-    ]);
+    expect(status.body.data?.harnesses.map((h) => [h.id, h.label])).toEqual([["fake", "Fake"]]);
     expect((await api(app, "/api/v1/code/threads")).status).toBe(401);
   });
 
@@ -125,7 +77,6 @@ describe("Code API", () => {
         await get<{ harnesses: Array<{ id: string; ssh: Ssh }> }>("/status")
       ).body.data?.harnesses.map((h) => [h.id, h.ssh]);
     try {
-      vi.stubEnv("SHELLEY_URL", "http://127.0.0.1:9000");
       vi.stubEnv("SANDBOX_HOST", "127.0.0.1");
       vi.stubEnv("SANDBOX_PORT", "2222");
       vi.stubEnv("SANDBOX_USER", "exedev");
@@ -136,30 +87,23 @@ describe("Code API", () => {
         port: 2222,
         keyFile: `${process.cwd()}/data/sandbox/id_ed25519`,
       };
-      expect(await ssh()).toEqual([
-        ["shelley", local],
-        ["fake", local],
-      ]);
+      expect(await ssh()).toEqual([["fake", local]]);
 
-      vi.stubEnv("SHELLEY_URL", "http://100.100.200.200:9999");
       vi.stubEnv("SANDBOX_HOST", "tiny-agents-vm");
       vi.stubEnv("SANDBOX_PORT", "22");
       vi.stubEnv("SANDBOX_SSH_KEY_FILE", "");
       expect(await ssh()).toEqual([
-        ["shelley", { host: "100.100.200.200", user: "exedev", port: null, keyFile: null }],
         ["fake", { host: "tiny-agents-vm", user: "exedev", port: null, keyFile: null }],
       ]);
 
-      vi.stubEnv("SHELLEY_URL", "http://localhost:9999");
       vi.stubEnv("SANDBOX_HOST", "");
-      expect((await ssh())?.[0]).toEqual([
-        "shelley",
-        { host: null, user: userInfo().username, port: null, keyFile: null },
+      expect(await ssh()).toEqual([
+        ["fake", { host: null, user: userInfo().username, port: null, keyFile: null }],
       ]);
 
       vi.stubEnv("SANDBOX_HOST", "tiny-agents-vm");
       vi.stubEnv("SANDBOX_USER", "");
-      expect((await ssh())?.[1]).toEqual([
+      expect((await ssh())?.[0]).toEqual([
         "fake",
         { host: "tiny-agents-vm", user: "exedev", port: null, keyFile: null },
       ]);
@@ -174,9 +118,7 @@ describe("Code API", () => {
       { ...(await fake.getThread("t9")).thread, cursor: 2 },
       (await fake.getThread("tLoose")).thread,
     );
-    shelley.rows.push(row("cA", { max_sequence_id: 9 }));
     fake.emit({ type: "threads" });
-    shelley.push({ conversation_list_patch: { patch: [] } });
     await eventually(async () => {
       const list = await get<ThreadSummary[]>("/threads");
       expect(list.body.data?.map((t) => [t.id, t.nativeId, t.status])).toEqual([
@@ -295,41 +237,31 @@ describe("Code API", () => {
   it("no longer serves searches, title links or an agent's own diffs", async () => {
     expect((await get("/threads/search?q=x")).status).toBe(404);
     expect((await get("/threads/by-title/x")).status).toBe(404);
-    expect((await get("/harnesses/shelley/diffs?cwd=/repo")).status).toBe(404);
-    expect((await get("/harnesses/shelley/directories")).status).toBe(404);
+    expect((await get("/harnesses/fake/directories")).status).toBe(404);
   });
 
-  it("steers, queues with skills, stops, and keeps the harness's 404", async () => {
-    shelley.conversations.set("cA", { messages: [], conversation: { conversation_id: "cA" } });
-    const steer = await post<{ status: string }>("/threads/shelley:cA/messages", {
+  it("steers, queues and stops", async () => {
+    const steer = await post<{ status: string }>("/threads/fake:t1/messages", {
       message: "use pnpm",
     });
     expect(steer.body.data).toEqual({ status: "accepted" });
-    const queued = await post<{ status: string }>("/threads/shelley:cA/messages", {
+    const queued = await post<{ status: string }>("/threads/fake:t1/messages", {
       message: "then the changelog",
       queue: true,
-      skills: ["commit-highlights"],
     });
     expect(queued.body.data).toEqual({ status: "queued" });
-    const lastTo = (suffix: string) => shelley.seen.findLast((x) => x.url.includes(suffix))!;
-    expect(JSON.parse(lastTo("/chat").body.toString())).toEqual({
-      message: "then the changelog",
-      queue: true,
-      skills: ["commit-highlights"],
-    });
-    expect((await post("/threads/shelley:cA/interrupt")).status).toBe(200);
-    expect((await post("/threads/shelley:cA/queued/q-1/send")).status).toBe(200);
-    expect(lastTo("send-queued").url).toBe("/api/conversation/cA/send-queued?queued_id=q-1");
-    expect((await post("/threads/shelley:cGone/messages", { message: "hi" })).status).toBe(404);
+    expect(fake.sent).toEqual([
+      { nativeId: "t1", message: "use pnpm", queue: undefined },
+      { nativeId: "t1", message: "then the changelog", queue: true },
+    ]);
+    expect((await post("/threads/fake:t1/interrupt")).status).toBe(200);
   });
 
-  it("answers 404 to an id with no instance prefix and no thread row, without asking Shelley", async () => {
-    shelley.conversations.set("cA", { messages: [], conversation: { conversation_id: "cA" } });
-    shelley.seen.length = 0;
-    const read = await get("/threads/cA");
+  it("answers 404 to an id with no instance prefix and no thread row, without asking a harness", async () => {
+    const read = await get("/threads/t1");
     expect([read.status, read.body.error?.message]).toEqual([404, "No harness serves this thread"]);
-    expect((await post("/threads/cA/messages", { message: "hi" })).status).toBe(404);
-    expect(shelley.seen.filter((request) => request.url.includes("/cA"))).toEqual([]);
+    expect((await post("/threads/t1/messages", { message: "hi" })).status).toBe(404);
+    expect(fake.sent).toEqual([]);
   });
 
   it("sends the thread's pending line comments with the next message, once", async () => {
@@ -372,7 +304,6 @@ describe("Code API", () => {
         connection: { slug: "github", name: "GitHub" },
       },
     ]);
-    expect((await get("/harnesses/shelley/tools")).body.data).toEqual([]);
 
     const sent = await post("/threads/fake:t1/messages", {
       message: "Triage the new ones",
@@ -403,14 +334,10 @@ describe("Code API", () => {
   });
 
   it("rejects odd ids, traversal and unknown settings before calling a harness", async () => {
-    const calls = () => shelley.seen.filter((s) => s.method === "POST").length;
-    const before = calls();
     expect((await post("/threads/..%2Fx/interrupt")).status).toBe(404);
-    expect((await post("/threads/shelley:cA/settings", { system_prompt: "pwned" })).status).toBe(
-      400,
-    );
-    expect((await post("/threads/shelley:cA/queued/..%2Fx/send")).status).toBe(400);
-    expect(calls()).toBe(before);
+    expect((await post("/threads/fake:t1/settings", { system_prompt: "pwned" })).status).toBe(400);
+    expect((await post("/threads/fake:t1/queued/..%2Fx/send")).status).toBe(400);
+    expect(fake.sent).toEqual([]);
   });
 
   it("answers 404 for a thread id that is not valid percent-encoding, like an unknown one", async () => {
@@ -422,43 +349,28 @@ describe("Code API", () => {
         (await api(app, `/api/v1/code/threads/${bad}`, { method: "DELETE", token })).status,
       ).toBe(404);
     }
-    expect((await get("/threads/shelley:cGone")).status).toBe(404);
-  });
-
-  it("archives a Shelley thread with its subagents", async () => {
-    shelley.rows.push(
-      row("cA"),
-      row("cB", { parent_conversation_id: "cA" }),
-      row("cD", { parent_conversation_id: "cB" }),
-    );
-    shelley.push({ conversation_list_patch: { patch: [] } });
-    await eventually(async () => {
-      const archived = await post<{ moved: string[] }>("/threads/shelley:cA/archive", {
-        archived: true,
-      });
-      expect(archived.status).toBe(200);
-      expect(archived.body.data?.moved).toEqual(["shelley:cB", "shelley:cD"]);
-    });
   });
 
   it("takes raw uploads and serves assets sandboxed", async () => {
-    const upload = await app.request("/api/v1/code/uploads/shelley?filename=shot.png", {
+    const received: Array<{ filename: string; bytes: number[] }> = [];
+    fake.upload = async (file, filename) => {
+      received.push({ filename, bytes: [...new Uint8Array(await file.arrayBuffer())] });
+      return { ref: `file:/tmp/uploads/${filename}` };
+    };
+    fake.asset = async () => new Response("png", { headers: { "content-type": "image/png" } });
+    const upload = await app.request("/api/v1/code/uploads/fake?filename=shot.png", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "image/png" },
       body: new Uint8Array([1, 2, 3]),
     });
     expect(upload.status).toBe(201);
     expect(((await upload.json()) as { data: { ref: string } }).data.ref).toBe(
-      "file:/tmp/shelley-uploads/x.png",
+      "file:/tmp/uploads/shot.png",
     );
-    expect(shelley.seen.findLast((x) => x.url.startsWith("/api/upload/raw"))!.body).toEqual(
-      Buffer.from([1, 2, 3]),
-    );
-    expect((await post("/uploads/shelley?filename=..%2F..%2Fx")).status).toBe(400);
+    expect(received).toEqual([{ filename: "shot.png", bytes: [1, 2, 3] }]);
+    expect((await post("/uploads/fake?filename=..%2F..%2Fx")).status).toBe(400);
 
-    const uploadsSeen = () => shelley.seen.filter((r) => r.method === "POST").length;
-    const forwarded = uploadsSeen();
-    const oversized = await app.request("/api/v1/code/uploads/shelley?filename=big.bin", {
+    const oversized = await app.request("/api/v1/code/uploads/fake?filename=big.bin", {
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`,
@@ -471,8 +383,8 @@ describe("Code API", () => {
     expect(((await oversized.json()) as { error: { message: string } }).error.message).toBe(
       "Uploads are limited to 25 MB",
     );
-    expect(uploadsSeen()).toBe(forwarded);
-    const midsize = await app.request("/api/v1/code/uploads/shelley?filename=log.txt", {
+    expect(received).toHaveLength(1);
+    const midsize = await app.request("/api/v1/code/uploads/fake?filename=log.txt", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "text/plain" },
       body: new Uint8Array(2 * 1024 * 1024),
@@ -480,8 +392,10 @@ describe("Code API", () => {
     expect(midsize.status).toBe(201);
 
     const file = await app.request(
-      "/api/v1/code/harnesses/shelley/asset?ref=file%3A%2Ftmp%2Fshot.png",
-      { headers: { authorization: `Bearer ${token}` } },
+      "/api/v1/code/harnesses/fake/asset?ref=file%3A%2Ftmp%2Fshot.png",
+      {
+        headers: { authorization: `Bearer ${token}` },
+      },
     );
     expect(file.headers.get("content-type")).toBe("image/png");
     expect(file.headers.get("content-security-policy")).toContain("sandbox");

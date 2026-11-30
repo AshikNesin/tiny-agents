@@ -37,7 +37,6 @@ const appEnvSchema = z.object({
   OP_SERVICE_ACCOUNT_TOKEN: z.string().optional(),
   OP_SERVICE_ACCOUNT_ADMIN_TOKEN: z.string().optional(),
   OP_VAULT_ID: z.string().optional(),
-  SHELLEY_URL: z.string().optional(),
   TINY_AGENTS_FAUX: z.string().optional(),
   TINY_AGENTS_FIXED_NOW: z.string().optional(),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().optional(),

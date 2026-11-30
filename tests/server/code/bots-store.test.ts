@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { createShelleyHarness } from "@tiny-agents/code/server";
-import { testHost } from "@tiny-agents/code/testing";
+import { HarnessError } from "@tiny-agents/code/server";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createCodeToolkit, createProjectToolkit } from "../../../packages/agent/src/toolkits/code";
 import { effectivePermission } from "../../../packages/agent/src/capabilities";
@@ -13,23 +12,21 @@ import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code
 import { finishHandoffOnce, isFollowed } from "../../../apps/web/src/server/api/code/code.store";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { eventually, resetAppTables, TEST_MODEL } from "../fixtures";
-import { startFakeShelley, type FakeShelley } from "./shelley/fake-shelley";
 import { seedProject, type ProjectFixture } from "./projects/project-fixture";
 import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 
-let shelley: FakeShelley;
+let native: FakeHarness;
 let fake: FakeHarness;
 let fixture: ProjectFixture;
 
 afterEach(async () => {
   setCodeHub(undefined);
   fixture.cleanup();
-  await shelley.close();
 });
 beforeEach(async () => {
   await resetAppTables();
-  shelley = await startFakeShelley();
+  native = Object.assign(fakeHarness("pi"), { label: "Native" });
   fake = fakeHarness("claude-code", {
     workspace: {
       diffs: false,
@@ -49,10 +46,10 @@ beforeEach(async () => {
   });
   setCodeHub(
     createCodeHub({
-      instances: [createShelleyHarness({ url: shelley.url, host: testHost() }), fake],
+      instances: [fake, native],
     }),
   );
-  fixture = await seedProject("shelley");
+  fixture = await seedProject("pi");
   await db.insert(bots).values([
     { name: "Coder", modelId: TEST_MODEL, conversationId: "101" },
     { name: "Other", modelId: TEST_MODEL, conversationId: "202" },
@@ -79,25 +76,22 @@ describe("code hand-off store", () => {
       task: "fix the login test",
     });
     expect(replay).toEqual(first);
-    expect(threadRef(first.threadId)).toEqual({ instanceId: "shelley", nativeId: "cNew1" });
+    expect(threadRef(first.threadId)).toEqual({ instanceId: "pi", nativeId: "t1" });
     expect(first).toMatchObject({
-      harness: "Shelley",
+      harness: "Native",
       status: "running",
       cwd: "acme/web",
       url: `/code/t/${first.threadId}`,
     });
     const [thread] = await db.select().from(codeThreads).where(eq(codeThreads.id, first.threadId));
     expect(thread).toMatchObject({ projectId: fixture.project.id, branch: "ta/fix-login-test" });
-    expect(
-      JSON.parse(String(shelley.seen.find((s) => s.url === "/api/conversations/new")?.body)),
-    ).toMatchObject({ cwd: thread!.worktree });
+    expect(native.created).toEqual([expect.objectContaining({ cwd: thread!.worktree })]);
     expect((await runsOf(first.threadId)).map((run) => run.trigger)).toEqual(["bot"]);
-    expect(shelley.seen.filter((s) => s.url === "/api/conversations/new")).toHaveLength(1);
     expect(await isFollowed(first.threadId)).toBe(true);
     expect((await codeStore.list(101)).map((h) => h.threadId)).toEqual([first.threadId]);
     expect(await codeStore.harnesses()).toEqual([
-      { id: "shelley", label: "Shelley", isDefault: true },
       { id: "claude-code", label: "Fake", isDefault: false },
+      { id: "pi", label: "Native", isDefault: true },
     ]);
   });
 
@@ -119,28 +113,13 @@ describe("code hand-off store", () => {
         task: "t",
         harness: "nope",
       }),
-    ).toEqual({ error: 'No harness "nope". Available: shelley, claude-code.' });
-  });
-
-  it("defaults hand-offs to Native when it is configured", async () => {
-    setCodeHub(
-      createCodeHub({
-        instances: [
-          createShelleyHarness({ url: shelley.url, host: testHost() }),
-          fake,
-          fakeHarness("pi"),
-        ],
-      }),
-    );
-    expect((await codeStore.harnesses()).filter((h) => h.isDefault).map((h) => h.id)).toEqual([
-      "pi",
-    ]);
+    ).toEqual({ error: 'No harness "nope". Available: claude-code, pi.' });
   });
 
   it("keeps the project's default model for the project's own harness", async () => {
     await db
       .update(codeProjects)
-      .set({ defaultModel: "shelley-opus" })
+      .set({ defaultModel: "native-opus" })
       .where(eq(codeProjects.id, fixture.project.id));
     ok(
       await codeStore.start({
@@ -150,7 +129,7 @@ describe("code hand-off store", () => {
         harness: "claude-code",
       }),
     );
-    expect(fake.created[0]).not.toHaveProperty("model", "shelley-opus");
+    expect(fake.created[0]).not.toHaveProperty("model", "native-opus");
   });
 
   it("asks which project when there are several, and for one when there is none", async () => {
@@ -186,20 +165,17 @@ describe("code hand-off store", () => {
   });
 
   it("adopts an existing thread on send, and re-arms a finished hand-off on follow-up", async () => {
-    shelley.conversations.set("cExisting", {
-      messages: [],
-      conversation: {
-        conversation_id: "cExisting",
-        slug: "old-work",
-        cwd: "/repo",
-        agent_working: false,
-      },
-    });
+    const outcome = native.outcome.bind(native);
+    native.outcome = async (nativeId) => {
+      if (nativeId === "cMissing") throw new HarnessError(404, "No such conversation");
+      return outcome(nativeId);
+    };
+    native.outcomes.set("cExisting", { ...(await outcome("cExisting")), title: "old-work" });
     expect(
       await codeStore.send({
         conversationId: 202,
         idempotencyKey: "send-1",
-        threadId: "shelley:cMissing",
+        threadId: "pi:cMissing",
         message: "x",
       }),
     ).toEqual({ error: "not_found" });
@@ -207,12 +183,12 @@ describe("code hand-off store", () => {
       await codeStore.send({
         conversationId: 202,
         idempotencyKey: "send-2",
-        threadId: "shelley:cExisting",
+        threadId: "pi:cExisting",
         message: "continue",
       }),
     ).toEqual({ status: "accepted" });
     expect(await codeStore.list(202)).toMatchObject([
-      { threadId: "shelley:cExisting", title: "old-work", cwd: "/repo", status: "running" },
+      { threadId: "pi:cExisting", title: "old-work", cwd: "/repo", status: "running" },
     ]);
     expect(await codeStore.list(101)).toEqual([]);
 
@@ -239,9 +215,13 @@ describe("code hand-off store", () => {
   });
 
   it("lists a harness's ready models, its default first", async () => {
+    native.models = async () => [
+      { id: "native-opus", label: "Native Opus", isDefault: false },
+      { id: "native-glm", label: "GLM", isDefault: true },
+    ];
     expect(await codeStore.models()).toEqual([
-      { id: "glm-5-3-zai-int-exe-xyz", name: "GLM 5.3", isDefault: true },
-      { id: "claude-opus-5.5", isDefault: false },
+      { id: "native-glm", name: "GLM", isDefault: true },
+      { id: "native-opus", name: "Native Opus", isDefault: false },
     ]);
     expect(await codeStore.models("claude-code")).toEqual([
       { id: "m1", name: "Model One", isDefault: true },
@@ -249,6 +229,9 @@ describe("code hand-off store", () => {
   });
 
   it("reports status with the working tree's changed files", async () => {
+    native.diffFiles = async () => [
+      { path: "math.js", status: "modified", additions: 4, deletions: 0, isGenerated: false },
+    ];
     const handoff = ok(
       await codeStore.start({
         conversationId: 101,
@@ -256,9 +239,13 @@ describe("code hand-off store", () => {
         task: "t",
       }),
     );
+    native.outcomes.set(threadRef(handoff.threadId)!.nativeId, {
+      ...(await native.outcome("t1")),
+      working: true,
+    });
     const status = await codeStore.status({ conversationId: 101, threadId: handoff.threadId });
     expect(status).toMatchObject({
-      harness: "Shelley",
+      harness: "Native",
       working: true,
       url: `/code/t/${encodeURIComponent(handoff.threadId)}`,
     });
@@ -270,10 +257,7 @@ describe("code hand-off store", () => {
 
 describe("a project chat", () => {
   const LEAD = 303;
-  const newConversations = () =>
-    shelley.seen
-      .filter((s) => s.url === "/api/conversations/new")
-      .map((s) => JSON.parse(String(s.body)) as { message: string });
+  const newConversations = () => native.created as Array<{ message?: string }>;
 
   beforeEach(async () => {
     await db
@@ -353,7 +337,7 @@ describe("a project chat", () => {
     );
     await db.insert(codeThreads).values({
       id: "api-thread",
-      instanceId: "shelley",
+      instanceId: "pi",
       nativeId: "cApi",
       projectId: "p-api",
       branch: "ta/tidy",
@@ -381,8 +365,8 @@ describe("a project chat", () => {
 
 describe("code toolkit", () => {
   it("offers its tools only when a harness is configured", () => {
-    const off = createCodeToolkit({ setupHint: "Set SHELLEY_URL" });
-    expect(off.setupHint).toBe("Set SHELLEY_URL");
+    const off = createCodeToolkit({ setupHint: "Set SANDBOX_HOST" });
+    expect(off.setupHint).toBe("Set SANDBOX_HOST");
     expect(off.extension.tools ?? []).toHaveLength(0);
     const on = createCodeToolkit({ store: codeStore });
     expect((on.extension.tools ?? []).map((t) => t.name)).toEqual([
@@ -391,8 +375,6 @@ describe("code toolkit", () => {
       "code_status",
       "code_list",
       "code_models",
-      "shelley_start",
-      "shelley_send",
     ]);
     expect(on.tools.map((t) => [t.name, defaultPermission(t)])).toEqual([
       ["code_start", "allow"],
@@ -400,8 +382,6 @@ describe("code toolkit", () => {
       ["code_status", "allow"],
       ["code_list", "allow"],
       ["code_models", "allow"],
-      ["shelley_start", "allow"],
-      ["shelley_send", "allow"],
     ]);
     expect(effectivePermission(on.tools[0]!, { code_start: "ask" })).toBe("ask");
   });
