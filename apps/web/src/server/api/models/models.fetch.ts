@@ -1,7 +1,9 @@
-import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { lookup as dnsLookupCallback, type LookupAddress } from "node:dns";
+import { Agent } from "undici";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import type { LookupFunction } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { isPrivateAddress } from "@tiny-agents/sandbox";
 
 export class OutboundRefusedError extends Error {
@@ -15,6 +17,8 @@ export interface OutboundOptions {
   allowPrivateNetwork: boolean;
   timeoutMs?: number;
   maxBytes?: number;
+  resolveHost?: HostResolver;
+  send?: (url: string, init: RequestInit, dispatcher: unknown) => Promise<Response>;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -43,7 +47,7 @@ export function checkBaseUrl(raw: string, allowPrivateNetwork: boolean): string 
 
 function guardedLookup(allowPrivateNetwork: boolean): LookupFunction {
   return (hostname, options, callback) => {
-    dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
+    dnsLookupCallback(hostname, { ...options, all: true }, (error, addresses) => {
       if (error) return callback(error, "", 0);
       const list = (addresses as LookupAddress[]) ?? [];
       const refused = !allowPrivateNetwork && list.some((a) => isPrivateAddress(a.address));
@@ -118,23 +122,108 @@ export function checkResolvesPublic(url: string, allowPrivateNetwork: boolean): 
 
 const MAX_REDIRECTS = 5;
 
+const CREDENTIAL_HEADERS = [
+  "authorization",
+  "proxy-authorization",
+  "x-api-key",
+  "x-goog-api-key",
+  "cf-aig-authorization",
+];
+
+export type HostResolver = (hostname: string) => Promise<string[]>;
+
+const defaultSend = (url: string, init: RequestInit, dispatcher: unknown): Promise<Response> =>
+  fetch(url, { ...init, ...(dispatcher ? { dispatcher } : {}) } as RequestInit);
+
+const defaultResolve: HostResolver = async (hostname) =>
+  (await dnsLookup(hostname, { all: true })).map((entry) => entry.address);
+
+async function resolvePinned(
+  url: string,
+  allowPrivateNetwork: boolean,
+  resolve: HostResolver = defaultResolve,
+): Promise<string[]> {
+  const host = new URL(url).hostname;
+  if (isIP(host)) {
+    if (!allowPrivateNetwork && isPrivateAddress(host)) {
+      throw new OutboundRefusedError(
+        `${host} is a private address. Allow a private endpoint for this account to use it.`,
+      );
+    }
+    return [host];
+  }
+  const addresses = await resolve(host);
+  if (addresses.length === 0) throw new OutboundRefusedError(`Could not resolve ${host}.`);
+  if (!allowPrivateNetwork && addresses.some((address) => isPrivateAddress(address))) {
+    throw new OutboundRefusedError(
+      `${host} resolves to a private address. Allow a private endpoint for this account to use it.`,
+    );
+  }
+  return addresses;
+}
+
+function pinnedLookup(addresses: readonly string[]): LookupFunction {
+  const entries = addresses.map((address) => ({ address, family: isIP(address) }));
+  return (hostname, options, callback) => {
+    const family = options.family;
+    const wanted = entries.filter(
+      (entry) => !family || family === entry.family || family === `IPv${entry.family}`,
+    );
+    if (wanted.length === 0) {
+      const error = Object.assign(new Error(`No checked address for ${hostname}.`), {
+        code: "ENOTFOUND",
+      });
+      callback(error, "", 0);
+    } else if (options.all) {
+      callback(null, wanted);
+    } else {
+      callback(null, wanted[0]!.address, wanted[0]!.family);
+    }
+  };
+}
+
+function closingFailed(): void {}
+
 export async function guardedFetch(
   input: RequestInfo | URL,
   init: RequestInit,
   options: OutboundOptions,
 ): Promise<Response> {
   let url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const httpsOnly = !options.allowPrivateNetwork && new URL(url).protocol === "https:";
   let method = init.method ?? "GET";
   let body = init.body;
+  let headers = new Headers(init.headers);
+  const send = options.send ?? defaultSend;
   for (let hop = 0; ; hop++) {
-    await checkResolvesPublic(url, options.allowPrivateNetwork);
-    const response = await fetch(url, { ...init, method, body, redirect: "manual" });
+    const addresses = await resolvePinned(url, options.allowPrivateNetwork, options.resolveHost);
+    const dispatcher = new Agent({ connect: { lookup: pinnedLookup(addresses) } });
+    let response: Response;
+    try {
+      response = await send(
+        url,
+        { ...init, method, body, headers, redirect: "manual" },
+        dispatcher,
+      );
+    } finally {
+      dispatcher.close().catch(closingFailed);
+    }
     if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
     if (!location || hop >= MAX_REDIRECTS) {
       throw new OutboundRefusedError(`The endpoint redirected (HTTP ${response.status}).`);
     }
+    const origin = new URL(url).origin;
     url = new URL(location, url).toString();
+    if (!options.allowPrivateNetwork) {
+      await resolvePinned(url, false, options.resolveHost);
+    }
+    if (httpsOnly && new URL(url).protocol !== "https:") {
+      throw new OutboundRefusedError("The endpoint redirected to an insecure address.");
+    }
+    if (new URL(url).origin !== origin) {
+      for (const name of CREDENTIAL_HEADERS) headers.delete(name);
+    }
     if (
       response.status === 303 ||
       (response.status <= 302 && method !== "GET" && method !== "HEAD")

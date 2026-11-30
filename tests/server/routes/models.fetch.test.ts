@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+
 import {
   guardedFetch,
   OutboundRefusedError,
@@ -39,44 +40,149 @@ afterEach(() => vi.unstubAllGlobals());
 
 const PUBLIC_BASE = "http://203.0.113.9/v1";
 
+const resolveTestNet: () => Promise<string[]> = async () => ["203.0.113.9"];
+
 describe("guardedFetch", () => {
   it("refuses a redirect to a private address when the account allows none", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(null, {
-            status: 302,
-            headers: { location: "http://169.254.169.254/latest/meta-data/" },
-          }),
-      ),
+    const send = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://169.254.169.254/latest/meta-data/" },
+        }),
     );
     await expect(
       guardedFetch(
         `${PUBLIC_BASE}/chat/completions`,
         { method: "POST", body: "{}" },
-        { allowPrivateNetwork: false },
+        { allowPrivateNetwork: false, resolveHost: resolveTestNet, send },
+      ),
+    ).rejects.toThrow(OutboundRefusedError);
+  });
+
+  it("pins DNS: a host whose lookup is refused never connects", async () => {
+    const send = vi.fn(async () => new Response("should not be reached"));
+    await expect(
+      guardedFetch(
+        "https://rebind.example/chat/completions",
+        { method: "POST", body: "{}" },
+        { allowPrivateNetwork: false, resolveHost: async () => [], send },
+      ),
+    ).rejects.toThrow(OutboundRefusedError);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("refuses a redirect hop whose fresh lookup turns private", async () => {
+    let lookups = 0;
+    const send = vi.fn(
+      async () => new Response(null, { status: 302, headers: { location: "/again" } }),
+    );
+    await expect(
+      guardedFetch(
+        "https://rebind.example/chat/completions",
+        { method: "POST", body: "{}" },
+        {
+          allowPrivateNetwork: false,
+          resolveHost: async () => {
+            lookups += 1;
+            return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
+          },
+          send,
+        },
+      ),
+    ).rejects.toThrow(OutboundRefusedError);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("strips provider credentials when a redirect changes origin", async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = [];
+    const send = vi.fn(async (url: string, init: RequestInit) => {
+      const headers: Record<string, string> = {};
+      new Headers(init.headers).forEach((value, key) => {
+        headers[key] = value;
+      });
+      calls.push({ url, headers });
+      if (url === `${PUBLIC_BASE}/chat/completions`) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://elsewhere.example/v2" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    const response = await guardedFetch(
+      `${PUBLIC_BASE}/chat/completions`,
+      {
+        method: "POST",
+        body: "{}",
+        headers: { authorization: "Bearer sk-secret", "x-api-key": "sk-secret" },
+      },
+      { allowPrivateNetwork: false, resolveHost: resolveTestNet, send },
+    );
+    expect(response.status).toBe(200);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.headers.authorization).toBe("Bearer sk-secret");
+    expect(calls[1]!.headers.authorization).toBeUndefined();
+    expect(calls[1]!.headers["x-api-key"]).toBeUndefined();
+  });
+
+  it("keeps credentials on a same-origin redirect", async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = [];
+    const send = vi.fn(async (url: string, init: RequestInit) => {
+      const headers: Record<string, string> = {};
+      new Headers(init.headers).forEach((value, key) => {
+        headers[key] = value;
+      });
+      calls.push({ url, headers });
+      if (url === `${PUBLIC_BASE}/chat/completions`) {
+        return new Response(null, { status: 302, headers: { location: `${PUBLIC_BASE}/v2` } });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    const response = await guardedFetch(
+      `${PUBLIC_BASE}/chat/completions`,
+      {
+        method: "POST",
+        body: "{}",
+        headers: { authorization: "Bearer sk-secret" },
+      },
+      { allowPrivateNetwork: false, resolveHost: resolveTestNet, send },
+    );
+    expect(response.status).toBe(200);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.headers.authorization).toBe("Bearer sk-secret");
+  });
+
+  it("refuses a redirect that downgrades to http when the account allows none", async () => {
+    const send = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://203.0.113.9/plaintext" },
+        }),
+    );
+    await expect(
+      guardedFetch(
+        "https://203.0.113.9/chat/completions",
+        { method: "POST", body: "{}" },
+        { allowPrivateNetwork: false, resolveHost: resolveTestNet, send },
       ),
     ).rejects.toThrow(OutboundRefusedError);
   });
 
   it("still follows a redirect that stays public, and one to a private address the account allows", async () => {
     const calls: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        calls.push(url);
-        if (url === `${PUBLIC_BASE}/chat/completions`) {
-          return new Response(null, { status: 302, headers: { location: `${PUBLIC_BASE}/v2` } });
-        }
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }),
-    );
+    const send = vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url === `${PUBLIC_BASE}/chat/completions`) {
+        return new Response(null, { status: 302, headers: { location: `${PUBLIC_BASE}/v2` } });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
     const response = await guardedFetch(
       `${PUBLIC_BASE}/chat/completions`,
       { method: "POST", body: "{}" },
-      { allowPrivateNetwork: false },
+      { allowPrivateNetwork: false, resolveHost: resolveTestNet, send },
     );
     expect(response.status).toBe(200);
     expect(calls).toEqual([`${PUBLIC_BASE}/chat/completions`, `${PUBLIC_BASE}/v2`]);
