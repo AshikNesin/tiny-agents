@@ -1,5 +1,33 @@
 # tiny-agents
 
+## 1.10.0
+
+### Minor Changes
+
+- [#662](https://github.com/AshikNesin/tiny-agents/pull/662) [`457b16c`](https://github.com/AshikNesin/tiny-agents/commit/457b16c8661fd5688f0f57bb5fb8b4cddac5d79d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The live browser shows when a bot is driving: a soft orange glow around the page and an orange cursor that moves to what the bot clicks or types into, like Claude in Chrome. It goes away when you take control, never shows in the bot's own screenshots, and fades after 15 seconds without a bot action.
+
+- [#665](https://github.com/AshikNesin/tiny-agents/pull/665) [`6cf0805`](https://github.com/AshikNesin/tiny-agents/commit/6cf0805dec28f1901838fa2171e60bbe77936e47) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Code drops the Shelley harness. Native and Claude Code are the coding agents: a sandbox brings Native, the Claude plan brings Claude Code. `SHELLEY_URL` is no longer read, the bots' `shelley_start` and `shelley_send` aliases are gone (use `code_start` and `code_send`), and the local sandbox no longer installs or starts Shelley.
+
+- [#643](https://github.com/AshikNesin/tiny-agents/pull/643) [`1103099`](https://github.com/AshikNesin/tiny-agents/commit/1103099048c760522414280373f8c330a2ed998d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The sidebar has one Active list for everything in motion. Bots and Code threads that need you sit together under Needs you, and the ones still working under Working, so there is one place to look instead of a Bots group and a separate Threads section. Project chats in motion are in it too. The Chat / Code switch is gone: Code is a row in the sidebar like Tasks, and Code's thread list starts with Chats, the way back.
+
+- [#640](https://github.com/AshikNesin/tiny-agents/pull/640) [`dbe637c`](https://github.com/AshikNesin/tiny-agents/commit/dbe637caa1d83a6fedae86a81b5fb909a5595ddd) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Voice input in the chat and Code composers. The mic button streams your speech to the server, which transcribes it in English with NVIDIA's Parakeet Unified 0.6B model on its own CPU, so words appear as you talk with no API key. The first use downloads the 731 MB model.
+
+### Patch Changes
+
+- [#652](https://github.com/AshikNesin/tiny-agents/pull/652) [`c3a571b`](https://github.com/AshikNesin/tiny-agents/commit/c3a571b3dd29e958c33659b2fc6829318e8e9ce7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Claude models added through Cloudflare AI Gateway as `anthropic/<model>` now use the gateway's native Anthropic endpoint, so their prompts are cached instead of billed in full on every turn. Claude models on OpenRouter now send cache breakpoints too.
+
+- [#645](https://github.com/AshikNesin/tiny-agents/pull/645) [`2986013`](https://github.com/AshikNesin/tiny-agents/commit/298601378e87ec8f8f89b09129f50974ab46a564) Thanks [@AshikNesin](https://github.com/AshikNesin)! - On a phone, the closed sidebar drawer no longer takes keyboard focus. Before, Tab walked through about ten invisible controls in the offscreen drawer on every page before it reached Open menu.
+
+- [#638](https://github.com/AshikNesin/tiny-agents/pull/638) [`183b103`](https://github.com/AshikNesin/tiny-agents/commit/183b1035ab459e1a138ffc54d001e6cc27c0dc43) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The browser works again in the local Docker sandbox on Apple Silicon. A sandbox home volume from before the browser stack moved to v2 has no v2 marker, so the app reran the stack install, which stopped on arm64 before checking that the image already has Chromium. The install now checks the architecture only when it has to download Chrome.
+
+- [#650](https://github.com/AshikNesin/tiny-agents/pull/650) [`c30169f`](https://github.com/AshikNesin/tiny-agents/commit/c30169f4ca8145b4009c7356c6fc7ca3f7a3b832) Thanks [@AshikNesin](https://github.com/AshikNesin)! - On a phone, a long unbroken name no longer runs past the screen: a memory's text, a routine's bot line and the last breadcrumb (a skill's name) wrap instead of being cut off or making the page scroll sideways.
+
+- [#664](https://github.com/AshikNesin/tiny-agents/pull/664) [`96cdfe9`](https://github.com/AshikNesin/tiny-agents/commit/96cdfe992f52e15b888c52133c0ff18706f8c429) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Bots can hand coding work to the Native harness when only a sandbox is connected, with no Shelley server or Claude plan, and Native is the default hand-off target when it is there.
+
+- [#644](https://github.com/AshikNesin/tiny-agents/pull/644) [`890d3e5`](https://github.com/AshikNesin/tiny-agents/commit/890d3e5e3d4b20b344f036253f7420c30caceac6) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A value an env file wraps in quotes is read as the value inside them for every setting. Before, a quoted `AGENT_DB_PATH` or `DATA_DIR` was used with its quotes, so the server stayed healthy but wrote `agent.db` to a directory named `"` instead of the data volume, and agent history was lost on the next redeploy.
+
+- [#663](https://github.com/AshikNesin/tiny-agents/pull/663) [`804d070`](https://github.com/AshikNesin/tiny-agents/commit/804d0707f1ee2d75c5cb63057258de941cd787fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Rebuilding the local Docker sandbox after an update is faster. The image now installs what changes least first and the Claude Code pins and entrypoint last, so a Claude Code bump or an entrypoint edit no longer reinstalls the desktop, Chrome and Node, and apt and npm downloads are kept in BuildKit caches between builds.
+
 ## 1.9.0
 
 ### Minor Changes
