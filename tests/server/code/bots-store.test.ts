@@ -122,6 +122,21 @@ describe("code hand-off store", () => {
     ).toEqual({ error: 'No harness "nope". Available: shelley, claude-code.' });
   });
 
+  it("defaults hand-offs to Native when it is configured", async () => {
+    setCodeHub(
+      createCodeHub({
+        instances: [
+          createShelleyHarness({ url: shelley.url, host: testHost() }),
+          fake,
+          fakeHarness("pi"),
+        ],
+      }),
+    );
+    expect((await codeStore.harnesses()).filter((h) => h.isDefault).map((h) => h.id)).toEqual([
+      "pi",
+    ]);
+  });
+
   it("keeps the project's default model for the project's own harness", async () => {
     await db
       .update(codeProjects)

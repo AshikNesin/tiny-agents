@@ -92,11 +92,11 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
   const vault = createVaultBroker(getAgentRuntime);
   const own = appStoreCapabilities(env);
   const code =
-    env.SHELLEY_URL?.trim() || claudePlanOn(config)
+    env.SHELLEY_URL?.trim() || claudePlanOn(config) || sandboxConnection(env)
       ? { store: codeStore }
       : {
           setupHint:
-            "Set SHELLEY_URL, or turn on the Claude plan on the sandbox, to hand coding work to a coding agent.",
+            "Set SANDBOX_HOST, or turn on the Claude plan, to hand coding work to a coding agent.",
         };
   return [
     own.skills,

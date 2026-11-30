@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   closeAgentRuntime,
+  getAgentRuntime,
   openFauxAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
 import { closeSandboxConnections } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
@@ -94,5 +95,16 @@ describe("the faux model's coding commands", () => {
       ["bash", "done"],
     ]);
     expect(calls.at(-1)?.args).toEqual({ command: "sleep 0" });
+  });
+
+  it("offers bots the Code hand-off when only a sandbox is connected, for the Native harness", async () => {
+    await fauxOnSandbox();
+
+    expect(getAgentRuntime().capabilityInfo("code")).not.toHaveProperty("setupHint");
+    expect(
+      getAgentRuntime()
+        .capabilityInfo("code")
+        ?.tools.map((t) => t.name),
+    ).toContain("code_start");
   });
 });

@@ -40,7 +40,7 @@ import {
   type ThreadHandoff,
 } from "./code.store";
 
-const DEFAULT_HANDOFF_HARNESS = "shelley";
+const DEFAULT_HANDOFF_HARNESS = "pi";
 
 const codePath = (threadId: string) => `/code/t/${encodeURIComponent(threadId)}`;
 
