@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.2
+
+### Patch Changes
+
+- Wire fixtures now include the app's notification events, as the server sends them.
+
 ## 0.22.1
 
 ### Patch Changes
