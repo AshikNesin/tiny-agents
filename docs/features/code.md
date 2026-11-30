@@ -579,6 +579,12 @@ restart or a failed send is sent again until it lands; the chat takes it
 once. A replayed `code_start` makes one thread, and a follow-up is armed to
 report back before the harness hears it.
 
+`code_send` and `code_status` reach a thread the calling bot handed off, one
+of the project-scoped bot's project, or, from the owner's own chat, any
+thread by id. In a chat shared with guests, and in a routine run's or
+another bot's answer conversation, every code tool refuses, so untrusted
+input cannot start, steer or read the owner's threads.
+
 Known limits (register row C7):
 
 - A start whose thread creation fails after the harness already made the

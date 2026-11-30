@@ -42,6 +42,10 @@ import {
 
 const DEFAULT_HANDOFF_HARNESS = "shelley";
 
+const SHARED_MSG =
+  "Coding agents are the owner's: they can't be started, steered or read from a chat shared " +
+  "with guests. Ask the owner to do it from one of their own chats or the Code page.";
+
 const codePath = (threadId: string) => `/code/t/${encodeURIComponent(threadId)}`;
 
 function instances(): HarnessInstance[] {
@@ -73,8 +77,22 @@ async function ownerOf(conversationId: number): Promise<ConversationBot> {
   return owner.bot;
 }
 
-async function botOf(conversationId: number): Promise<string> {
-  return (await ownerOf(conversationId)).id;
+async function turnOf(
+  conversationId: number,
+): Promise<{ bot: ConversationBot; shared: boolean; mayAdopt: boolean }> {
+  const owner = await conversationOwner(conversationId);
+  if (!owner) throw Boom.notFound("No bot owns this conversation");
+  const chat = owner.kind === "chat";
+  return { bot: owner.bot, shared: chat && owner.bot.shared, mayAdopt: chat };
+}
+
+async function ownedThread(bot: ConversationBot, threadId: string): Promise<boolean> {
+  if (await findHandoff(bot.id, threadId)) return true;
+  const row = await db.query.codeThreads.findFirst({
+    where: eq(codeThreads.id, threadId),
+    columns: { projectId: true },
+  });
+  return bot.projectId !== null && row?.projectId === bot.projectId;
 }
 
 const NO_PROJECT =
@@ -290,22 +308,29 @@ export const codeStore: CodeStore = {
   },
 
   async start(input) {
-    const bot = await ownerOf(input.conversationId);
-    const work = () => startOnce(bot, input);
+    const turn = await turnOf(input.conversationId);
+    if (turn.shared) return { error: SHARED_MSG };
+    const work = () => startOnce(turn.bot, input);
     return codeHub()?.serial(`start:${input.idempotencyKey}`, work) ?? work();
   },
 
   async send(input) {
-    const botId = await botOf(input.conversationId);
+    const turn = await turnOf(input.conversationId);
+    if (turn.shared) return { error: SHARED_MSG };
     const hub = codeHub();
     const target = hub?.resolve(input.threadId);
     if (!hub || !target) return { error: "not_found" };
     const threadId = threadKey(target.instance.id, target.nativeId);
-    return hub.serial(`send:${threadId}`, () => sendArmed(botId, target, threadId, input));
+    if (!(await ownedThread(turn.bot, threadId)) && !turn.mayAdopt) {
+      return { error: "not_found" };
+    }
+    return hub.serial(`send:${threadId}`, () => sendArmed(turn.bot.id, target, threadId, input));
   },
 
   async status(input) {
-    await botOf(input.conversationId);
+    const turn = await turnOf(input.conversationId);
+    if (turn.shared) return undefined;
+    if (!(await ownedThread(turn.bot, input.threadId)) && !turn.mayAdopt) return undefined;
     const found = await outcomeOf(input.threadId);
     if (!found) return undefined;
     const { instance, nativeId, outcome } = found;
@@ -351,7 +376,9 @@ export const codeStore: CodeStore = {
   },
 
   async list(conversationId) {
-    return (await listHandoffs(await botOf(conversationId))).map(toRecord);
+    const turn = await turnOf(conversationId);
+    if (turn.shared) return [];
+    return (await listHandoffs(turn.bot.id)).map(toRecord);
   },
 
   async scope(conversationId) {

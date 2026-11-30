@@ -7,7 +7,13 @@ import {
   createRoutineStore,
   RECURSION_MSG,
 } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
-import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
+import {
+  createFakeRuntime,
+  installFakeRuntime,
+  resetAppTables,
+  seedBot as seedBotRow,
+  type FakeRuntime,
+} from "../../fixtures";
 
 const CONVERSATION = 7;
 const ROUTINE_CONVERSATION = 70;
@@ -54,9 +60,15 @@ const clearTables = resetAppTables;
 
 describe("routines toolkit store adapter", () => {
   let store: ReturnType<typeof createRoutineStore>;
+  let fake: FakeRuntime;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    fake = createFakeRuntime();
+    fake.readChat.mockImplementation((async () => ({
+      messages: [{ role: "user", text: "please" }],
+    })) as never);
+    installFakeRuntime(fake);
     store = createRoutineStore();
     await clearTables();
   });
@@ -146,7 +158,7 @@ describe("routines toolkit store adapter", () => {
     expect(await db.$count(routines, eq(routines.name, "loop"))).toBe(0);
   });
 
-  it("update, delete, and run now are guarded too; list stays open", async () => {
+  it("update, delete, run now and list are all guarded in a routine's conversation", async () => {
     const bot = await seedBot();
     const routine = await seedRoutine(bot.id, ROUTINE_CONVERSATION);
 
@@ -157,12 +169,8 @@ describe("routines toolkit store adapter", () => {
     await expect(store.runNow(ROUTINE_CONVERSATION, routine.id)).rejects.toThrow(RECURSION_MSG);
     expect(await routineRow(routine.id)).toMatchObject({ enabled: true });
 
-    const listed = await store.list(ROUTINE_CONVERSATION);
-    expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({
-      id: routine.id,
-      sentence: "At 09:00, Monday through Friday",
-    });
+    await expect(store.list(ROUTINE_CONVERSATION)).rejects.toThrow(RECURSION_MSG);
+    expect(await db.$count(routines, eq(routines.botId, bot.id))).toBe(1);
   });
 
   it("the owner's chat manages routines while a run is working (issue #63)", async () => {

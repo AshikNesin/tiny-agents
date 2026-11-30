@@ -49,6 +49,12 @@ it is listed.
   owner can approve it.
 - **Memory is off** while the bot is shared: nothing from the chat is captured,
   and memories are not injected.
+- **Routines, Tasks and coding agents stay the owner's:** their tools refuse in
+  a shared chat (`routines.toolkit-store.ts`, `tasks.store.ts`,
+  `code.bots.ts`), so a guest cannot list, change or run the owner's routines,
+  read the owner's task list, or start or steer the owner's coding threads
+  through the bot. The owner's own chats and the Routines, Tasks and Code pages
+  are unaffected.
 - Pushover pushes stay the owner's, and a guest having the chat open does not
   hold them back. A guest has their own unread marker per shared bot.
 

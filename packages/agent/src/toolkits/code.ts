@@ -89,7 +89,7 @@ export interface CodeStore {
     threadId: string;
     message: string;
     queue?: boolean;
-  }): Promise<{ status: "accepted" | "queued" } | { error: "not_found" }>;
+  }): Promise<{ status: "accepted" | "queued" } | { error: string }>;
   status(input: {
     conversationId: number;
     threadId: string;
@@ -259,7 +259,12 @@ function codeTools(options: CodeToolkitOptions) {
       message: args.message,
       ...(args.queue ? { queue: true } : {}),
     });
-    if ("error" in result) return fail(`There is no thread ${threadId}. Use code_list.`);
+    if ("error" in result)
+      return fail(
+        result.error === "not_found"
+          ? `There is no thread ${threadId}. Use code_list.`
+          : result.error,
+      );
     await api.memo("code_send:status", result.status, context);
     return ok(
       result.status === "queued"

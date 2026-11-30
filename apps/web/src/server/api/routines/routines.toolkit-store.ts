@@ -7,11 +7,31 @@ import type {
 } from "@tiny-agents/agent";
 import { HttpError } from "@groot/core/errors";
 import { db, routines } from "../../db";
-import { conversationOwner, isRoutineConversation } from "../bots/bots.owner";
+import {
+  conversationOwner,
+  ownerTurnOf,
+  type ChatReader,
+  type OwnerTurn,
+} from "../bots/bots.owner";
+import { getAgentRuntime } from "../bots/bots.runtime";
 import { describeSchedule, formatIst, parseSchedule, scheduleSchema } from "./routines.schedule";
 import * as service from "./routines.service";
 
 const FIRE_TIMES = 3;
+
+export const RECURSION_MSG =
+  "This turn is routine-fired: a scheduled routine run cannot create or manage routines. " +
+  "Finish the routine's own work instead.";
+
+const SHARED_MSG =
+  "Routines are the owner's: they can't be created or managed from a chat shared with guests. " +
+  "Ask the owner to do it from one of their own chats. Nothing was changed.";
+
+const UNATTENDED_MSG =
+  "Routines can only be managed in the owner's own turns, not in a routine run or another " +
+  "bot's message. Nothing was changed.";
+
+const NO_BOT_MSG = "No bot owns this conversation.";
 
 function toRecord(routine: Awaited<ReturnType<typeof service.get>>): RoutineRecord {
   const schedule = parseSchedule(routine.schedule);
@@ -43,12 +63,43 @@ function checkedSchedule(schedule: RoutineSchedule): RoutineSchedule {
   throw new Error(`Invalid schedule. ${notes.join(" ")}`);
 }
 
-export function createRoutineStore(): RoutineStore {
+function refusalOf(turn: OwnerTurn): string {
+  if (turn.status === "disabled") return NO_BOT_MSG;
+  if (turn.status === "shared") return SHARED_MSG;
+  if (turn.owner.kind === "routine") return RECURSION_MSG;
+  return UNATTENDED_MSG;
+}
+
+function ownerTurnOfBot(
+  conversationId: number,
+  runtime: () => ChatReader,
+): Promise<Exclude<OwnerTurn, { status: "disabled" }>> {
+  return ownerTurnOf(conversationId, runtime).then((turn) => {
+    if (turn.status === "disabled") throw new Error(NO_BOT_MSG);
+    return turn;
+  });
+}
+
+async function botIdOfRoutine(id: string): Promise<string | undefined> {
+  const row = await db.query.routines.findFirst({
+    where: eq(routines.id, id),
+    columns: { botId: true },
+  });
+  return row?.botId;
+}
+
+export function createRoutineStore(
+  runtime: () => ChatReader = () => getAgentRuntime(),
+): RoutineStore {
+  const ownBot = (conversationId: number) =>
+    ownerTurnOfBot(conversationId, runtime).then((turn) => {
+      if (turn.status !== "owner") throw new Error(refusalOf(turn));
+      return turn.owner.bot.id;
+    });
+
   return {
     async create(conversationId, input) {
-      const owner = await conversationOwner(conversationId);
-      if (owner?.kind === "routine") throw new Error(RECURSION_MSG);
-      if (!owner) throw new Error("No bot owns this conversation.");
+      const botId = await ownBot(conversationId);
       const existing = input.idempotencyKey
         ? await db.query.routines.findFirst({
             where: eq(routines.sourceKey, input.idempotencyKey),
@@ -59,7 +110,7 @@ export function createRoutineStore(): RoutineStore {
       const schedule = checkedSchedule(input.schedule);
       try {
         const routine = await service.create({
-          botId: owner.bot.id,
+          botId,
           name: input.name,
           prompt: input.prompt,
           schedule,
@@ -73,12 +124,13 @@ export function createRoutineStore(): RoutineStore {
     },
 
     async list(conversationId) {
-      void conversationId;
-      return (await service.list()).map(toRecord);
+      const botId = await ownBot(conversationId);
+      return (await service.list()).filter((routine) => routine.botId === botId).map(toRecord);
     },
 
     async update(conversationId: number, id: string, raw: RoutineUpdateInput) {
-      if (await isRoutineConversation(conversationId)) throw new Error(RECURSION_MSG);
+      const botId = await ownBot(conversationId);
+      if ((await botIdOfRoutine(id)) !== botId) return undefined;
       const input = {
         ...raw,
         ...(raw.schedule !== undefined ? { schedule: checkedSchedule(raw.schedule) } : {}),
@@ -92,18 +144,15 @@ export function createRoutineStore(): RoutineStore {
     },
 
     async remove(conversationId, id) {
-      if (await isRoutineConversation(conversationId)) throw new Error(RECURSION_MSG);
-      const existing = await db.query.routines.findFirst({
-        where: eq(routines.id, id),
-        columns: { id: true },
-      });
-      if (!existing) return false;
+      const botId = await ownBot(conversationId);
+      if ((await botIdOfRoutine(id)) !== botId) return false;
       await service.remove(id);
       return true;
     },
 
     async runNow(conversationId, id) {
-      if (await isRoutineConversation(conversationId)) throw new Error(RECURSION_MSG);
+      const botId = await ownBot(conversationId);
+      if ((await botIdOfRoutine(id)) !== botId) throw new Error(`No routine with id "${id}".`);
       try {
         return await service.runNow(id);
       } catch (error) {
@@ -121,7 +170,3 @@ export function createRoutineStore(): RoutineStore {
     },
   };
 }
-
-export const RECURSION_MSG =
-  "This turn is routine-fired: a scheduled routine run cannot create or manage routines. " +
-  "Finish the routine's own work instead.";

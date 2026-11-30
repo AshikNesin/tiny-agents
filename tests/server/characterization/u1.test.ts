@@ -1,12 +1,12 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../packages/agent/src/capabilities";
 import { appStoreCapabilities } from "../../../apps/web/src/server/api/bots/bots.runtime";
 import { appEnv } from "../../../apps/web/src/server/env";
 import * as routinesService from "../../../apps/web/src/server/api/routines/routines.service";
 import { createRoutineStore } from "../../../apps/web/src/server/api/routines/routines.toolkit-store";
 import { FIXED_NOW } from "../../test-clock";
-import { resetAppTables, seedBot } from "../fixtures";
+import { createFakeRuntime, installFakeRuntime, resetAppTables, seedBot } from "../fixtures";
 
 afterEach(resetAppTables);
 
@@ -14,6 +14,14 @@ const render = (today: Capability) =>
   today.extension.sections![0]!.render({ conversationId: 1 } as never, BACKGROUND_CONTEXT);
 
 describe("U1: an owner whose server runs with TZ=America/Los_Angeles", () => {
+  beforeEach(() => {
+    const fake = createFakeRuntime();
+    fake.readChat.mockImplementation((async () => ({
+      messages: [{ role: "user", text: "please" }],
+    })) as never);
+    installFakeRuntime(fake);
+  });
+
   it("dates the prompt in Los Angeles, but schedules and shows routines in IST", async () => {
     expect(FIXED_NOW).toBe("2026-11-06T06:30:00.000Z");
     const capabilities = appStoreCapabilities(appEnv({ TZ: "America/Los_Angeles" }));
@@ -21,7 +29,7 @@ describe("U1: an owner whose server runs with TZ=America/Los_Angeles", () => {
       "Today is Thursday, 5 November 2026 (America/Los_Angeles).",
     );
 
-    const bot = await seedBot({ name: "Morning" });
+    const bot = await seedBot({ name: "Morning", conversationId: "1" });
     const routine = await routinesService.create({
       botId: bot.id,
       name: "Daily brief",

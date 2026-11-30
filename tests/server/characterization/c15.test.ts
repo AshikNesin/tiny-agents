@@ -158,7 +158,9 @@ describe("C15: interrupted tool calls on resume", () => {
     async () => {
       const app = installFakeRuntime();
       const death = dieOnce();
-      const real = createRoutineStore();
+      const real = createRoutineStore(() => ({
+        readChat: async () => ({ messages: [{ role: "user", text: "do it" }] }) as never,
+      }));
       const capability = () =>
         createRoutinesToolkit({
           ...real,

@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { db, jobs, routines } from "../../../../apps/web/src/server/db";
 import {
   BLOCKED_RUNS_BEFORE_PAUSE,
@@ -16,7 +16,7 @@ import {
 } from "../../../../apps/web/src/server/api/routines/routines.arming";
 import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
 import type { Schedule } from "../../../../apps/web/src/server/api/routines/routines.schedule";
-import { resetAppTables, seedBot } from "../../fixtures";
+import { createFakeRuntime, installFakeRuntime, resetAppTables, seedBot } from "../../fixtures";
 
 const HOURLY: Schedule = { kind: "interval", minutes: 60 };
 const NOW = new Date();
@@ -46,6 +46,12 @@ async function armed(fields: { sourceKey?: string } = {}) {
 }
 
 beforeEach(async () => {
+  vi.clearAllMocks();
+  const fake = createFakeRuntime();
+  fake.readChat.mockImplementation((async () => ({
+    messages: [{ role: "user", text: "please" }],
+  })) as never);
+  installFakeRuntime(fake);
   await resetAppTables();
   botId = (await seedBot({ conversationId: "7" })).id;
 });
