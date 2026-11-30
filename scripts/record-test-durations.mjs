@@ -10,6 +10,11 @@ const TIMING_REPORTER = fileURLToPath(new URL("./lib/test-timing-reporter.mjs", 
 const SUITES = [
   { name: "server", args: ["exec", "vp", "test", "run", "--config", "vitest.config.server.ts"] },
   { name: "client", args: ["exec", "vp", "test", "run"] },
+  {
+    name: "repo-typecheck",
+    args: ["exec", "vp", "test", "run", "--config", "vitest.config.server.ts"],
+    env: { REPO_TYPECHECK: "1" },
+  },
 ];
 
 const byName = (entries) =>
@@ -32,7 +37,10 @@ try {
         `--reporter=${TIMING_REPORTER}`,
         `--outputFile.json=${report}`,
       ],
-      { stdio: "inherit", env: { ...process.env, NODE_ENV: "test", TEST_TIMING_FILE: timings } },
+      {
+        stdio: "inherit",
+        env: { ...process.env, ...suite.env, NODE_ENV: "test", TEST_TIMING_FILE: timings },
+      },
     );
     if (run.status !== 0) {
       throw new Error(`The ${suite.name} suite failed; durations not written.`);

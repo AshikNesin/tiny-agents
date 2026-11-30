@@ -1,7 +1,8 @@
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterAll, describe, beforeEach, expect, it, vi } from "vite-plus/test";
+import { toast } from "sonner";
 import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
@@ -9,20 +10,13 @@ import type { Task, TaskCreateBody } from "../../../apps/web/src/shared/api/task
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
-const toastSuccess = vi.fn();
+const toastSuccess = vi.spyOn(toast, "success");
+afterAll(() => toastSuccess.mockRestore());
 let api: ReturnType<typeof fakeApi>;
 
 const tasksAre = (tasks: Task[]) => api.get("/tasks", () => tasks);
 const created = () => api.sent<TaskCreateBody>("POST", "/tasks").map((request) => request.body);
 const updates = () => api.sent("PATCH", "/tasks/t1").map((request) => request.body);
-
-vi.mock("sonner", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("sonner")>()),
-  toast: Object.assign(vi.fn(), {
-    success: (...args: unknown[]) => toastSuccess(...args),
-    error: vi.fn(),
-  }),
-}));
 
 function endOfDay(offsetDays: number): Date {
   const d = new Date();

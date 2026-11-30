@@ -2,7 +2,7 @@ import React from "react";
 import { render as renderPlain, screen, within } from "@testing-library/react";
 import { AppQueryProvider } from "../query-provider";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { BotDialog } from "@/components/BotDialog";
 import type {
   Bot,
@@ -18,8 +18,6 @@ import type { Skill } from "../../../apps/web/src/shared/api/skills";
 import { fakeApi } from "../fakes/api";
 
 const render = (ui: React.ReactElement) => renderPlain(ui, { wrapper: AppQueryProvider });
-
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const many: CapabilityInfo["tools"] = Array.from({ length: 12 }, (_, i) => ({
   name: `notion_tool_${i}`,

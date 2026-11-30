@@ -51,6 +51,7 @@
     "tests/server/**/*",
     "tests/test-clock.ts",
     "tests/sequencer.ts",
+    "tests/isolated-suites.ts",
     "scripts/**/*.ts"
   ],
   "exclude": ["node_modules", "dist"]

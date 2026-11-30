@@ -1,7 +1,7 @@
 import { defineConfig } from "vite-plus";
-import { readFileSync, readdirSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
+import { MODULE_MOCK, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
 
 const rootDir = path.resolve();
@@ -11,12 +11,7 @@ const REPO_TYPECHECK_SUITES = [
   "tests/server/checks/typecheck-coverage.test.ts",
 ];
 
-const MODULE_MOCK = /\bvi\.(mock|doMock|unmock|doUnmock|resetModules)\(/;
-const MODULE_MOCK_SUITES = readdirSync("tests/server", { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".test.ts"))
-  .map((file) => path.posix.join("tests/server", file.split(path.sep).join("/")))
-  .filter((file) => !REPO_TYPECHECK_SUITES.includes(file))
-  .filter((file) => MODULE_MOCK.test(readFileSync(file, "utf8")));
+const MODULE_MOCK_SUITES = suitesMatching("tests/server", MODULE_MOCK, REPO_TYPECHECK_SUITES);
 
 for (const key of [
   "PUSHOVER_API_TOKEN",
@@ -43,46 +38,41 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./tests/server/setup.ts"],
     maxWorkers: availableParallelism() * WORKERS_PER_CORE,
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: "server",
-          include: ["tests/server/**/*.test.ts"],
-          exclude: [...REPO_TYPECHECK_SUITES, ...MODULE_MOCK_SUITES],
-          isolate: false,
-          sequence: { groupOrder: 0 },
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: "server:isolated",
-          include: MODULE_MOCK_SUITES,
-          sequence: { groupOrder: 0 },
-        },
-      },
-      ...(process.env.ISOLATION_PROBES === "1"
+    projects:
+      process.env.REPO_TYPECHECK === "1"
         ? [
             {
               extends: true,
+              test: { name: "server:repo-typecheck", include: REPO_TYPECHECK_SUITES },
+            },
+          ]
+        : [
+            {
+              extends: true,
               test: {
-                name: "server:isolation-probes",
-                include: ["tests/server/checks/isolation-probes/*.probe.ts"],
+                name: "server",
+                include: ["tests/server/**/*.test.ts"],
+                exclude: [...REPO_TYPECHECK_SUITES, ...MODULE_MOCK_SUITES],
                 isolate: false,
               },
             },
-          ]
-        : []),
-      {
-        extends: true,
-        test: {
-          name: "server:repo-typecheck",
-          include: REPO_TYPECHECK_SUITES,
-          sequence: { groupOrder: 1 },
-        },
-      },
-    ],
+            {
+              extends: true,
+              test: { name: "server:isolated", include: MODULE_MOCK_SUITES },
+            },
+            ...(process.env.ISOLATION_PROBES === "1"
+              ? [
+                  {
+                    extends: true,
+                    test: {
+                      name: "server:isolation-probes",
+                      include: ["tests/server/checks/isolation-probes/*.probe.ts"],
+                      isolate: false,
+                    },
+                  },
+                ]
+              : []),
+          ],
   },
   resolve: {
     alias: {

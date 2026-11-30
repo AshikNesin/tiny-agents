@@ -1,7 +1,8 @@
 import React from "react";
 import { render as renderBare, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { toast } from "sonner";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { MemoryRouter } from "react-router-dom";
 import { CodeSettingsSection } from "@/pages/code/CodeSettings";
@@ -16,11 +17,8 @@ import { signedInAs } from "../fakes/viewer";
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
 
-const toastError = vi.fn();
-
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: (...args: unknown[]) => toastError(...args) },
-}));
+const toastError = vi.spyOn(toast, "error");
+afterAll(() => toastError.mockRestore());
 
 const github: GitHubStatus = {
   credential: "gh",
