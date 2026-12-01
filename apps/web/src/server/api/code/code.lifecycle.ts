@@ -26,9 +26,9 @@ export async function archiveCodeThread(threadId: string, archived: boolean): Pr
 }
 
 export async function deleteCodeThread(threadId: string): Promise<void> {
+  const target = codeHub()?.resolve(threadId);
   await onProjectThreadDeleted(threadId);
   await forgetThreadPulls(threadId);
   await db.delete(codeThreads).where(eq(codeThreads.id, threadId));
-  const target = codeHub()?.resolve(threadId);
   if (target) void codeHub()?.refresh(target.instance.id);
 }

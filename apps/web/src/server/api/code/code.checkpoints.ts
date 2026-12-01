@@ -5,6 +5,7 @@ import { codeCheckpoints, db, type CodeCheckpoint } from "../../db";
 import { codeGitHub } from "./code.github";
 import { codeHub } from "./code.hub";
 import { projectThread, threadWorktree } from "./code.projects";
+import { withSendLock } from "./code.turns";
 import { checkpointRef, type Workspace } from "./code.workspace";
 
 type CheckpointReason = "start" | "turn" | "before_revert";
@@ -92,6 +93,5 @@ export async function revertTo(
     await ws.restore(thread.worktree, checkpoint.sha);
     return before;
   };
-  const hub = codeHub();
-  return hub ? hub.serial(`send:${threadId}`, work) : work();
+  return withSendLock(threadId, work);
 }

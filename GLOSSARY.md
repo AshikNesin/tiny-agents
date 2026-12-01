@@ -10,7 +10,7 @@ A contact the owner chats with: persona, model, tool permissions and links, stor
 _Avoid_: agent, assistant, contact
 
 **Bot name key**:
-A bot's name trimmed and lowercased: two bots never share one, and a bot-to-bot message finds its target by it. `bots.identity.ts` owns it and every name and existence check on a bot.
+A bot's name trimmed and lowercased: creating or renaming a bot is refused when another bot has the same key, and a bot-to-bot message finds its target by it. `bots.identity.ts` owns it and every name and existence check on a bot.
 _Avoid_: display name, handle
 
 **Bot conversation**:
@@ -110,7 +110,7 @@ A project thread's worktree at its start or at the end of a turn, uncommitted fi
 _Avoid_: snapshot (a PR snapshot is GitHub's state), save point
 
 **Run**:
-One turn of a Code thread and who started it (`code_runs`, ADR 0039): the owner, a workflow (Fix CI, Address comments, Resolve conflicts, Fix issue, Review PR) or a bot. Every send records it through `code/code.turns.ts` (`sendTurn`, or `recordTurn` for a caller that already sent), which also clears attention and counts as owner input on an owner turn. A thread's place in the list is derived from its last run and other facts (`threadStatus`), never stored.
+One turn of a Code thread and who started it (`code_runs`, ADR 0039): the owner, a workflow (Fix CI, Address comments, Resolve conflicts, Fix issue, Review PR) or a bot. Owner, bot and Review PR sends record it through `code/code.turns.ts` (`sendTurn`, or `recordTurn` for a caller that already sent), under the thread's send lock (`withSendLock`); an owner turn also clears attention and counts as owner input. An Auto-fix pass sends itself and records its run with the workflow event (`code.passes.ts`). A thread's place in the list is derived from its last run and other facts (`threadStatus`), never stored.
 _Avoid_: job, task (a bot's tasks), pass (an Auto-fix pass also records a run)
 
 **Rewind**:

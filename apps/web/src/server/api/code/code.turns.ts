@@ -1,8 +1,9 @@
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
+import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
 import { noteOwnerInput } from "../pulls/pulls.service";
 import { codeHub } from "./code.hub";
 import { startRun, type RunTrigger } from "./code.runs";
-import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
 async function rowOf(threadId: string, owner: boolean): Promise<string | undefined> {
@@ -13,7 +14,12 @@ async function rowOf(threadId: string, owner: boolean): Promise<string | undefin
   return id === threadIdOf(ref.instanceId, ref.nativeId) ? undefined : id;
 }
 
-export async function recordTurn(threadId: string, trigger: RunTrigger): Promise<void> {
+function keepTheSentTurnWhenBookkeepingFails(threadId: string) {
+  return (error: unknown) =>
+    logger.warn({ error, threadId }, "Code: a sent turn could not be recorded");
+}
+
+async function bookkeep(threadId: string, trigger: RunTrigger): Promise<void> {
   const owner = trigger.trigger === "owner";
   const id = await rowOf(threadId, owner);
   if (!id) return;
@@ -24,18 +30,28 @@ export async function recordTurn(threadId: string, trigger: RunTrigger): Promise
   codeHub()?.listChanged();
 }
 
+export async function recordTurn(threadId: string, trigger: RunTrigger): Promise<void> {
+  await bookkeep(threadId, trigger).catch(keepTheSentTurnWhenBookkeepingFails(threadId));
+}
+
+export function withSendLock<T>(threadId: string, work: () => Promise<T>): Promise<T> {
+  const hub = codeHub();
+  if (!hub) return work();
+  const target = hub.resolve(threadId);
+  const key = target ? threadKey(target.instance.id, target.nativeId) : threadId;
+  return hub.serial(`send:${key}`, work);
+}
+
 export async function sendTurn(
   threadId: string,
   input: SendInput,
   trigger: RunTrigger,
 ): Promise<{ status: "accepted" | "queued" }> {
-  const hub = codeHub();
-  const target = hub?.resolve(threadId);
-  if (!hub || !target) throw Boom.notFound("No harness serves this thread");
-  const id = threadKey(target.instance.id, target.nativeId);
-  return hub.serial(`send:${id}`, async () => {
+  return withSendLock(threadId, async () => {
+    const target = codeHub()?.resolve(threadId);
+    if (!target) throw Boom.notFound("No harness serves this thread");
     const result = await target.instance.send(target.nativeId, input);
-    await recordTurn(id, trigger);
+    await recordTurn(threadKey(target.instance.id, target.nativeId), trigger);
     return result;
   });
 }
