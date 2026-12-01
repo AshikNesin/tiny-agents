@@ -14,10 +14,6 @@ import {
   type WorkerClock,
   type WorkerConnection,
 } from "../../../packages/claude-worker/src/client";
-import {
-  createShelleyStream,
-  type ShelleyStream,
-} from "../../../packages/code/src/drivers/shelley/stream";
 
 const closers: Array<() => void> = [];
 afterEach(() => {
@@ -192,53 +188,5 @@ describe("C19: the worker connection's cursors", () => {
       expect(sockets).toHaveLength(blip + 1);
       expect(resumed(blip)).toEqual(["s1", "s2", "s3"]);
     }
-  });
-});
-
-describe("C19: Shelley's `working` map", () => {
-  it("still holds a conversation that left Shelley's list, so its late turn end fires", async () => {
-    const encoder = new TextEncoder();
-    let push: ((frame: object) => void) | undefined;
-    let rows = [
-      {
-        conversation_id: "c1",
-        working: false,
-        updated_at: "2026-11-05T00:00:00Z",
-        created_at: "2026-11-05T00:00:00Z",
-      },
-    ];
-    const fetch = async (url: string) => {
-      if (url.endsWith("/api/stream2")) {
-        const body = new ReadableStream<Uint8Array>({
-          start(controller) {
-            push = (frame) =>
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
-          },
-        });
-        return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
-      }
-      return Response.json({ conversations: rows });
-    };
-    const stream: ShelleyStream = createShelleyStream({
-      deps: { config: { url: "http://shelley" }, fetch },
-      logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
-      listDebounceMs: 1,
-    });
-    closers.push(() => stream.stop());
-    const ends: string[] = [];
-    stream.onTurnEnd((end) => void ends.push(end.conversationId));
-    const lists: number[] = [];
-    stream.onList(() => void lists.push(stream.list()?.length ?? -1));
-    stream.start();
-    await expect.poll(() => lists).toEqual([1]);
-
-    push!({ conversation_id: "c1", conversation_state: { working: true } });
-    rows = [];
-    push!({ conversation_list_patch: [{ op: "remove", path: "/0" }] });
-    await expect.poll(() => lists).toEqual([1, 0]);
-    expect(stream.list()).toEqual([]);
-
-    push!({ conversation_id: "c1", conversation_state: { working: false } });
-    await expect.poll(() => ends).toEqual(["c1"]);
   });
 });

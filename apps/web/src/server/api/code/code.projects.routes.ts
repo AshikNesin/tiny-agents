@@ -12,12 +12,9 @@ import {
   projectEndpoints as P,
   type CheckpointView,
 } from "../../../shared/api/code";
-import {
-  reviewComments,
-  reviewIdOfKey,
-  reviewWorktree,
-  terminalIn,
-} from "../reviews/reviews.service";
+import { reviewComments, reviewIdOfKey } from "../reviews/reviews.service";
+import { terminalIn } from "../terminal/terminal.open";
+import { reviewRange } from "./code.worktrees";
 import {
   codeGitHub,
   disconnectGitHubApp,
@@ -29,11 +26,11 @@ import {
 import { setFlowCookie } from "./code.webhook";
 import { openProjectChat } from "./code.chat";
 import { threadReview } from "./code.review";
-import { checkpointRange, checkpointsOf, revertTo } from "./code.checkpoints";
-import { codeHub } from "./code.hub";
+import { checkpointsOf, revertTo } from "./code.checkpoints";
 import { saying } from "./code.workspace";
 import { cleanBranchPrefix } from "./code.branches";
 import { threadParam } from "./code.threads";
+import { sendTurn } from "./code.turns";
 import {
   createProject,
   deleteProject,
@@ -198,30 +195,6 @@ router.on(P.revert, "signedIn", async (c) => {
   return reply(c, { reverted: true, undo: before ? checkpointView(before) : null });
 });
 
-async function reviewRange(threadId: string, scope = "base") {
-  const reviewId = reviewIdOfKey(threadId);
-  if (reviewId) {
-    const review = await reviewWorktree(reviewId);
-    const at = { ws: review.ws, worktree: review.worktree, viewable: true };
-    if (scope === "base") return { ...at, from: `merge-base:${review.row.baseRef}` };
-    if (scope === "mine") return { ...at, from: review.row.headSha };
-    if (scope !== "review") throw Boom.badRequest("A pull request review has no such scope.");
-    if (!review.row.reviewedSha) {
-      throw Boom.badRequest("You have not reviewed this pull request yet.");
-    }
-    return { ...at, from: review.row.reviewedSha };
-  }
-  if (scope === "review" || scope === "mine") {
-    throw Boom.badRequest("Only a pull request review has this view.");
-  }
-  if (scope !== "base") {
-    const { from, to, worktree, ws } = await checkpointRange(threadId, scope);
-    return { ws, worktree, from: from.sha, to: to.sha, viewable: false };
-  }
-  const { project, worktree, ws } = await threadWorktree(threadId);
-  return { ws, worktree, from: `merge-base:${project.baseBranch}`, viewable: true };
-}
-
 router.on(P.reviewFiles, async (c) => {
   const id = threadParam(c.req.param("id"));
   const { ws, worktree, from, to, viewable } = await reviewRange(id, c.req.query("scope"));
@@ -347,9 +320,7 @@ router.on(P.sendDrafts, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { result, sent } = await threadReview(id).send(async (review) => {
     if (review === null) throw Boom.badRequest("No comments to send.");
-    const target = codeHub()?.resolve(id);
-    if (!target) throw Boom.notFound("No harness serves this thread");
-    return target.instance.send(target.nativeId, { message: review });
+    return sendTurn(id, { message: review }, { trigger: "owner" });
   });
   return reply(c, { sent, status: result.status });
 });

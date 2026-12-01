@@ -46,9 +46,9 @@ export function useRefreshOn(trigger: unknown, refresh: () => Promise<void>): vo
 }
 
 export type Resource<T> = { refresh: () => Promise<void> } & (
-  | { status: "loading" }
-  | { status: "failed"; loadError: string; last: T | undefined }
-  | { status: "ready"; data: T }
+  | { status: "loading"; latest: undefined; loadError: null }
+  | { status: "failed"; latest: T | undefined; loadError: string }
+  | { status: "ready"; latest: T; loadError: null; data: T }
 );
 
 export type ResourceOptions<T> = Pick<
@@ -65,9 +65,11 @@ export function useResource<T>(
   const query = useQuery({ queryKey, queryFn, ...RESOURCE_QUERY, ...options });
   const loadError = useLoadError(query, queryKey, fallback);
   const refresh = useRefresh(queryKey);
-  if (loadError !== null) return { status: "failed", loadError, last: query.data, refresh };
-  if (query.data !== undefined) return { status: "ready", data: query.data, refresh };
-  return { status: "loading", refresh };
+  if (loadError !== null) return { status: "failed", latest: query.data, loadError, refresh };
+  if (query.data !== undefined) {
+    return { status: "ready", latest: query.data, loadError: null, data: query.data, refresh };
+  }
+  return { status: "loading", latest: undefined, loadError: null, refresh };
 }
 
 function useRefresh(queryKey: QueryKey): () => Promise<void> {

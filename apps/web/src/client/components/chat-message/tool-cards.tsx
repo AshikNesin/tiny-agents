@@ -159,12 +159,7 @@ export function CredentialRequestCard({
 }) {
   const text = credentialRequestText(call, botName);
   const resource = useCredentialRequest(call.taskId);
-  const request =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const request = resource.latest ?? null;
   return (
     <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg" data-testid="credential-card">
       <ItemContent className="gap-3">

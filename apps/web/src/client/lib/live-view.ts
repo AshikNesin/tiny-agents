@@ -324,12 +324,7 @@ export function useLiveView<S, I extends LiveItem>(adapter: LiveViewSource<S, I>
     },
   );
   const { refresh } = resource;
-  const status =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const status = resource.latest ?? null;
   const error = resource.status === "failed" ? failure : null;
 
   const item = status ? adapter.select(status) : undefined;

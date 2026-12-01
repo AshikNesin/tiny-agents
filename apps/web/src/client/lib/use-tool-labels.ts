@@ -4,11 +4,6 @@ import { NO_TOOL_LABELS, toolLabelCatalog, type ToolLabelCatalog } from "./tool-
 
 export function useToolLabels(): ToolLabelCatalog {
   const capabilities = useCapabilities("Failed to load tool labels");
-  const known =
-    capabilities.status === "ready"
-      ? capabilities.data
-      : capabilities.status === "failed"
-        ? capabilities.last
-        : undefined;
+  const known = capabilities.latest;
   return useMemo(() => (known ? toolLabelCatalog(known) : NO_TOOL_LABELS), [known]);
 }

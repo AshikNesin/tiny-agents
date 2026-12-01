@@ -21,8 +21,7 @@ export function useGitHubStatus() {
     (next: GitHubStatus) => client.setQueryData<GitHubStatus | null>(GITHUB_KEY, next),
     [client],
   );
-  const status =
-    read.status === "ready" ? read.data : read.status === "failed" ? (read.last ?? null) : null;
+  const status = read.latest ?? null;
   return { status, setStatus };
 }
 

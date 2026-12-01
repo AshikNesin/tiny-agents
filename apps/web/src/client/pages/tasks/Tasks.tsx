@@ -97,12 +97,7 @@ function toLocalInput(iso: string | null): string {
 export function Tasks() {
   const resource = useTasks();
   const { refresh } = resource;
-  const tasks =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const tasks = resource.latest ?? null;
   const setTask = useSetTask();
   const mutations = useTaskMutations();
   const [tab, setTab] = useState<Tab>("today");

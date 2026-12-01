@@ -172,7 +172,7 @@
       - radio "Allow"
       - radio "Ask"
       - radio "Off"
-    - button "Code Set SHELLEY_URL, or turn on the Claude plan on the sandbox, to hand coding work to a coding agent." [disabled]
+    - button "Code Set SANDBOX_HOST, or turn on the Claude plan, to hand coding work to a coding agent." [disabled]
     - button "Computer Set SANDBOX_HOST to give bots a computer on the sandbox VM." [disabled]
     - button "Questions 1 tool · 1 allow" [expanded]
     - paragraph: Ask you questions

@@ -29,6 +29,12 @@ export async function openPullOf(threadId: string): Promise<CodePullRow | undefi
   });
 }
 
+export async function requireOpenPull(threadId: string): Promise<CodePullRow> {
+  const open = await openPullOf(threadId);
+  if (!open) throw Boom.notFound("The thread has no open pull request.");
+  return open;
+}
+
 export async function pullsOf(threadId: string): Promise<CodePullRow[]> {
   return db
     .select()

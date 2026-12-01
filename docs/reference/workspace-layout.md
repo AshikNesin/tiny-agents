@@ -22,7 +22,7 @@ Drizzle on SQLite, JWT and passkey auth, Node only) and runs bots on
 - `packages/claude-worker`: loopback daemon that drives Claude Code. It
   does not run inside the tiny-agents process.
 - `packages/code`: the Code page's harness adapters: one contract every
-  coding agent plugs into (Shelley, Claude Code), with the built-in drivers.
+  coding agent plugs into (Native, Claude Code), with the built-in drivers.
 - `packages/git`: reads a repository's changes for the Code page (changed
   files, both sides of a file, a change stamp) for every harness, over an
   exec port.

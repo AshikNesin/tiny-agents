@@ -31,12 +31,11 @@ export function useHarnessModels(instanceId: string | undefined): ModelOption[] 
     "Could not load the models.",
     { enabled: Boolean(instanceId) },
   );
-  const loadError = models.status === "failed" ? models.loadError : null;
+  const loadError = models.loadError;
   useEffect(() => {
     if (loadError) toast.error(loadError);
   }, [loadError]);
-  const listed =
-    models.status === "ready" ? models.data : models.status === "failed" ? models.last : undefined;
+  const listed = models.latest;
   return (instanceId && listed) || NO_MODELS;
 }
 

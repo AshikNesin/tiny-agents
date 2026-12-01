@@ -192,12 +192,7 @@ export function usePullConversations(
     "",
     { enabled: Boolean(id) },
   );
-  const data =
-    threads.status === "ready"
-      ? threads.data
-      : threads.status === "failed"
-        ? (threads.last ?? null)
-        : null;
+  const data = threads.latest ?? null;
   const read = threads.refresh;
   useRefreshOn(reload, read);
 

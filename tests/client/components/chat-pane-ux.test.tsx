@@ -26,6 +26,7 @@ import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
+import type { StoredUpload } from "../../../apps/web/src/shared/api/uploads";
 
 let api: ReturnType<typeof chatBackend>;
 
@@ -416,6 +417,29 @@ describe("ChatPane header", () => {
     expect(sends()).toHaveLength(0);
     expect(composer.value).toBe("");
     expect(screen.queryByRole("dialog", { name: "Start a new chat?" })).toBeNull();
+  });
+
+  it("deletes an upload that lands after the chat was left, since nothing can send it", async () => {
+    seedStore();
+    let land: (value: StoredUpload) => void = () => undefined;
+    api.post("/uploads", () => new Promise<StoredUpload>((resolve) => (land = resolve)));
+    api.delete("/uploads/:id", () => ({ deleted: true }));
+    await renderPane();
+    snapshot([]);
+
+    await user.upload(
+      screen.getByLabelText("Attach files"),
+      new File(["notes"], "notes.txt", { type: "text/plain" }),
+    );
+    await waitFor(() => expect(api.sent("POST", "/uploads")).toHaveLength(1));
+    cleanup();
+    await act(async () =>
+      land({
+        ref: { uploadId: "u1", kind: "file", name: "notes.txt", mimeType: "text/plain", size: 5 },
+      }),
+    );
+
+    await waitFor(() => expect(api.sent("DELETE", "/uploads/u1")).toHaveLength(1));
   });
 
   it("/new keeps the draft until the chat and the account have loaded", async () => {

@@ -72,7 +72,7 @@ works, and around a card you act on, such as an approval or a question.
 ## Edit and Run again
 
 Your last message has **Edit** and **Run again** (keys `e` and `t`) while the
-bot is idle (`lastTurn` in `lib/last-turn.ts`).
+bot is idle (`lastTurn` in `lib/chat-history.ts`).
 
 - **Run again** goes back to before that message and sends it again.
 - **Edit** puts it in the composer; sending goes back to before it and sends

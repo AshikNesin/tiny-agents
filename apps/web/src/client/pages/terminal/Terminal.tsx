@@ -70,11 +70,10 @@ const LOCKED_KEYS = ["Escape"];
 export function TerminalPage() {
   const tabs = useTerminalTabs();
   const { refresh } = tabs;
-  const list =
-    tabs.status === "ready" ? tabs.data : tabs.status === "failed" ? tabs.last : undefined;
+  const list = tabs.latest;
   const sessions = list?.sessions ?? null;
   const status = list?.status ?? null;
-  const loadError = tabs.status === "failed" ? tabs.loadError : null;
+  const loadError = tabs.loadError;
   const dropTab = useDropTerminalTab();
   const { create: createTab, remove: closeTab } = useTerminalTabMutations();
   const [searchParams] = useSearchParams();

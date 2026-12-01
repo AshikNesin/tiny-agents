@@ -246,7 +246,6 @@ async function up() {
     SANDBOX_USER: VM_USER,
     SANDBOX_SSH_KEY_FILE: path.join(VM, "id_ed25519"),
     BROWSER_SCALE: "1",
-    SHELLEY_URL: "",
     PORTLESS: "0",
     NODE_OPTIONS: "--max-old-space-size=1024",
     TRAVEL_CLOCK_OFFSET_MS: String(offset),

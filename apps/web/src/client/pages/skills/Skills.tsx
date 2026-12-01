@@ -24,12 +24,7 @@ export function SkillsPage() {
 function SkillsList() {
   const navigate = useNavigate();
   const resource = useSkills();
-  const skills =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const skills = resource.latest ?? null;
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);

@@ -238,12 +238,7 @@ export function VaultList() {
   const navigate = useNavigate();
   const resource = useVaultOverview();
   const { reload } = resource;
-  const overview =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const overview = resource.latest ?? null;
   const [picker, setPicker] = useState(false);
   const [linking, setLinking] = useState<UnlinkedItem | null>(null);
   const [refreshing, setRefreshing] = useState(false);

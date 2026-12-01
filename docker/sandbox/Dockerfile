@@ -16,9 +16,6 @@
 ARG BASE_IMAGE=debian:trixie
 FROM ${BASE_IMAGE} AS sandbox
 
-# Debian packages to preinstall besides the desktop (e.g. "libreoffice-calc gimp").
-ARG EXTRA_PACKAGES=""
-
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
@@ -31,39 +28,38 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # base image ships no CA bundle, so the one bootstrap install below still
 # runs over HTTP — everything after it, including tzdata and the desktop,
 # goes over HTTPS.
-RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
+#
+# Debian's docker-clean deletes each .deb after install, which would empty
+# the apt cache mount; it is parked here and put back after the last cached
+# install, so the finished image cleans up after apt as before.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
+ && mv /etc/apt/apt.conf.d/docker-clean /etc/apt/docker-clean.parked \
+ && printf 'Binary::apt::APT::Keep-Downloaded-Packages "true";\n' > /etc/apt/apt.conf.d/81-keep-debs \
  && apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends ca-certificates \
  && for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources; do \
       if [ -f "$f" ]; then sed -i 's|http://|https://|g' "$f"; fi; \
-    done \
- && rm -rf /var/lib/apt/lists/*
+    done
 
 # Base: sshd (key-only), sudo, tmux for the terminal, and the tools the
 # app's scripts and bots' commands expect on the VM.
-RUN apt-get update -qq \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends \
       openssh-server sudo tini tmux locales ca-certificates curl wget gnupg \
       python3 python3-pip python3-venv git jq less nano vim-tiny unzip zip \
-      procps psmisc util-linux iproute2 iputils-ping bind9-dnsutils build-essential \
- && rm -rf /var/lib/apt/lists/*
-
-# Node.js (the latest LTS, from nodejs.org) and pnpm on the PATH for bots'
-# commands and Code threads. NODE_VERSION pins one (e.g. 24.22.2); empty
-# resolves the newest LTS at build time.
-ARG NODE_VERSION=""
-RUN set -e; \
-    case "$(dpkg --print-architecture)" in amd64) NA=x64 ;; arm64) NA=arm64 ;; *) echo "unsupported arch" >&2; exit 1 ;; esac; \
-    V="${NODE_VERSION:-$(curl -fsSL https://nodejs.org/dist/index.json | jq -r '[.[] | select(.lts)][0].version' | sed 's/^v//')}"; \
-    curl -fsSL "https://nodejs.org/dist/v${V}/node-v${V}-linux-${NA}.tar.gz" | tar -xz -C /usr/local --strip-components=1 --exclude=CHANGELOG.md --exclude=LICENSE --exclude=README.md; \
-    npm install -g pnpm --no-audit --no-fund --loglevel=error; \
-    node --version && pnpm --version
+      procps psmisc util-linux iproute2 iputils-ping bind9-dnsutils build-essential
 
 # Browser stack (browser-vm-setup.ts installStackCommand). The app starts
 # `google-chrome-stable`: Google Chrome on amd64, as on the VM; Debian's
 # Chromium on arm64 (Chrome has no Linux arm64 build), under the same name
 # via the wrapper below.
-RUN apt-get update -qq \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends \
       tigervnc-standalone-server tigervnc-common \
       fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
@@ -75,19 +71,58 @@ RUN apt-get update -qq \
       apt-get install -y -qq --no-install-recommends chromium \
       && ln -s /usr/bin/chromium /usr/bin/google-chrome-stable \
       && echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox --test-type"' > /etc/chromium.d/tiny-agents; \
-    fi \
- && rm -rf /var/lib/apt/lists/*
+    fi
 
-# Computer stack (computer-vm-setup.ts COMPUTER_PACKAGES) plus the extras.
-RUN apt-get update -qq \
+# Computer stack (computer-vm-setup.ts COMPUTER_PACKAGES).
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends \
       tigervnc-standalone-server tigervnc-common tigervnc-tools \
       xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf \
       thunar xfce4-terminal mousepad \
       xdotool scrot xclip wmctrl dbus-x11 xdg-utils libgtk-3-bin python3 \
-      fonts-dejavu-core fonts-liberation fonts-noto-color-emoji \
-      ${EXTRA_PACKAGES} \
- && rm -rf /var/lib/apt/lists/*
+      fonts-dejavu-core fonts-liberation fonts-noto-color-emoji
+
+# The desktop's "Terminal Emulator" and "Web Browser" launchers: apt picks
+# whichever x-terminal-emulator sorts first (zutty, which needs OpenGL), so
+# name XFCE's own terminal and Chrome explicitly.
+RUN update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper \
+ && sed -i -e 's/^TerminalEmulator=.*/TerminalEmulator=xfce4-terminal/' \
+           -e 's/^WebBrowser=.*/WebBrowser=google-chrome/' /etc/xdg/xfce4/helpers.rc
+
+# Debian packages to preinstall besides the desktop (e.g. "libreoffice-calc gimp"),
+# in a layer of their own so changing them keeps the stacks above cached. Then
+# docker-clean goes back in place for every apt run after the build.
+ARG EXTRA_PACKAGES=""
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    if [ -n "$EXTRA_PACKAGES" ]; then \
+      apt-get update -qq \
+      && apt-get install -y -qq --no-install-recommends ${EXTRA_PACKAGES}; \
+    fi \
+ && rm /etc/apt/apt.conf.d/81-keep-debs \
+ && mv /etc/apt/docker-clean.parked /etc/apt/apt.conf.d/docker-clean
+
+# The VM's user: `exedev`, passwordless sudo (the app's installers use
+# `sudo -n apt-get`), bash, a home that a named volume keeps across rebuilds.
+RUN userdel -r ubuntu 2>/dev/null || true \
+ && useradd --create-home --shell /bin/bash --uid 1000 exedev \
+ && echo 'exedev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/exedev \
+ && chmod 440 /etc/sudoers.d/exedev \
+ && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix \
+ && mkdir -p /run/sshd /etc/ssh/host-keys /etc/ssh/authorized-keys
+
+# Node.js (the latest LTS, from nodejs.org) and pnpm on the PATH for bots'
+# commands and Code threads. NODE_VERSION pins one (e.g. 24.22.2); empty
+# resolves the newest LTS at build time.
+ARG NODE_VERSION=""
+RUN set -e; \
+    case "$(dpkg --print-architecture)" in amd64) NA=x64 ;; arm64) NA=arm64 ;; *) echo "unsupported arch" >&2; exit 1 ;; esac; \
+    V="${NODE_VERSION:-$(curl -fsSL https://nodejs.org/dist/index.json | jq -r '[.[] | select(.lts)][0].version' | sed 's/^v//')}"; \
+    curl -fsSL "https://nodejs.org/dist/v${V}/node-v${V}-linux-${NA}.tar.gz" | tar -xz -C /usr/local --strip-components=1 --exclude=CHANGELOG.md --exclude=LICENSE --exclude=README.md; \
+    npm install -g pnpm --no-audit --no-fund --loglevel=error; \
+    node --version && pnpm --version
 
 # Chrome's own sandbox needs user namespaces, which Docker's default seccomp
 # profile denies. The container is the boundary here, so every way of
@@ -102,21 +137,19 @@ COPY --chmod=755 chrome-wrapper.sh /usr/local/lib/tiny-agents/google-chrome-stab
 RUN dpkg-divert --local --rename --add /usr/bin/google-chrome-stable \
  && ln -s /usr/local/lib/tiny-agents/google-chrome-stable /usr/bin/google-chrome-stable
 
-# The desktop's "Terminal Emulator" and "Web Browser" launchers: apt picks
-# whichever x-terminal-emulator sorts first (zutty, which needs OpenGL), so
-# name XFCE's own terminal and Chrome explicitly.
-RUN update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper \
- && sed -i -e 's/^TerminalEmulator=.*/TerminalEmulator=xfce4-terminal/' \
-           -e 's/^WebBrowser=.*/WebBrowser=google-chrome/' /etc/xdg/xfce4/helpers.rc
-
-# The VM's user: `exedev`, passwordless sudo (the app's installers use
-# `sudo -n apt-get`), bash, a home that a named volume keeps across rebuilds.
-RUN userdel -r ubuntu 2>/dev/null || true \
- && useradd --create-home --shell /bin/bash --uid 1000 exedev \
- && echo 'exedev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/exedev \
- && chmod 440 /etc/sudoers.d/exedev \
- && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix \
- && mkdir -p /run/sshd /etc/ssh/host-keys /etc/ssh/authorized-keys
+# The prerequisite CLIs: gh (GitHub's CLI, from its signed apt repository)
+# and codex (OpenAI's Codex CLI, from its GitHub release). A failed download
+# doesn't fail the build: the entrypoint checks for both on
+# every start and installs whichever is missing. CODEX_VERSION is a release
+# tag or `latest`; build with INSTALL_CLIS=0 to leave both to the first start
+# (unless SANDBOX_CLIS=0).
+ARG INSTALL_CLIS=1
+ARG CODEX_VERSION=latest
+COPY --chmod=755 install-clis.sh /usr/local/lib/tiny-agents/install-clis
+RUN if [ "$INSTALL_CLIS" = 1 ]; then \
+      /usr/local/lib/tiny-agents/install-clis "$CODEX_VERSION" \
+      || echo "gh or codex was not installed at build time; the entrypoint will install it on start." >&2; \
+    fi
 
 # The install markers the app checks (STACK_VERSION, COMPUTER_STACK_VERSION).
 ARG BROWSER_STACK_VERSION=v2
@@ -136,7 +169,8 @@ ARG CLAUDE_AGENT_SDK_VERSION=0.3.318
 ARG CLAUDE_CODE_VERSION=2.1.318
 ARG CLAUDE_WORKER_WS_VERSION=8.22.0
 ARG CLAUDE_WORKER_ZOD_VERSION=4.6.7
-RUN set -e; \
+RUN --mount=type=cache,target=/root/.npm \
+    set -e; \
     DIR=/opt/tiny-agents/claude-worker; \
     case "$(dpkg --print-architecture)" in amd64) NA=x64 ;; arm64) NA=arm64 ;; *) echo "unsupported arch" >&2; exit 1 ;; esac; \
     mkdir -p "$DIR"; \
@@ -148,37 +182,6 @@ RUN set -e; \
     test -x "$DIR/node_modules/.bin/claude"; \
     touch "$DIR/.stack-${CLAUDE_WORKER_STACK_VERSION}"; \
     chown -R exedev:exedev /opt/tiny-agents
-
-# Shelley (https://github.com/boldsoftware/shelley), a web-based coding agent,
-# started by the entrypoint and served on 127.0.0.1:9000 (compose.yml). Owned
-# by exedev so Shelley's own in-UI upgrade can replace it. SHELLEY_VERSION is
-# a release tag or `latest`; a failed download doesn't fail the build, since
-# the entrypoint installs Shelley on start when it finds none. Build with
-# INSTALL_SHELLEY=0 to leave it out of the image (it is then fetched on the
-# first start unless SANDBOX_SHELLEY=0).
-ARG INSTALL_SHELLEY=1
-ARG SHELLEY_VERSION=latest
-COPY --chmod=755 install-shelley.sh /usr/local/lib/tiny-agents/install-shelley
-COPY --chmod=755 shelley-run.sh /usr/local/lib/tiny-agents/shelley-run
-RUN if [ "$INSTALL_SHELLEY" = 1 ]; then \
-      /usr/local/lib/tiny-agents/install-shelley /usr/local/bin/shelley "$SHELLEY_VERSION" \
-      && chown exedev:exedev /usr/local/bin/shelley \
-      || echo "Shelley was not installed at build time; the entrypoint will install it on start." >&2; \
-    fi
-
-# The prerequisite CLIs: gh (GitHub's CLI, from its signed apt repository)
-# and codex (OpenAI's Codex CLI, from its GitHub release). Like Shelley, a
-# failed download doesn't fail the build: the entrypoint checks for both on
-# every start and installs whichever is missing. CODEX_VERSION is a release
-# tag or `latest`; build with INSTALL_CLIS=0 to leave both to the first start
-# (unless SANDBOX_CLIS=0).
-ARG INSTALL_CLIS=1
-ARG CODEX_VERSION=latest
-COPY --chmod=755 install-clis.sh /usr/local/lib/tiny-agents/install-clis
-RUN if [ "$INSTALL_CLIS" = 1 ]; then \
-      /usr/local/lib/tiny-agents/install-clis "$CODEX_VERSION" \
-      || echo "gh or codex was not installed at build time; the entrypoint will install it on start." >&2; \
-    fi
 
 COPY sshd_config /etc/ssh/sshd_config
 COPY --chmod=755 entrypoint.sh /usr/local/bin/sandbox-entrypoint

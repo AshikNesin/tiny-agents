@@ -94,7 +94,6 @@ function serverEnv() {
     "DEFAULT_MODEL",
     "SENTRY_DSN",
     "SENTRY_AUTH_TOKEN",
-    "SHELLEY_URL",
     "CLAUDE_CODE_ENGINE_ENABLED",
     "SANDBOX_HOST",
     "SANDBOX_PORT",

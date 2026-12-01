@@ -16,8 +16,6 @@ export {
   notFound,
   unavailable,
 } from "./errors";
-export * as shelley from "../drivers/shelley";
-export { createShelleyHarness, type ShelleyHarness } from "../drivers/shelley";
 export { createClaudeCodeHarness, type AppToolPort } from "../drivers/claude-code";
 export {
   createPiHarness,

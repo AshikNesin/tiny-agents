@@ -486,6 +486,17 @@ describe("messaging store in a chat shared with guests", () => {
     });
   });
 
+  it("refuses an unshared bot addressed with different case as shared, not unknown", async () => {
+    await seedSharedSender();
+    await seedBot("Target", "10705");
+    const store = createBotMessagingStore(runtime);
+
+    expect(await send(store, " target", "shared-refuse-case")).toEqual({
+      delivered: false,
+      reason: "shared",
+    });
+  });
+
   it("refuses a bot shared with only some of the chat's guests", async () => {
     const sender = await seedSharedSender();
     await share(sender.id, OTHER_GUEST_ID);

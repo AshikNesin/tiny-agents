@@ -1,7 +1,7 @@
 /**
  * `ta-verify up --demo-agent`: a coding agent with no model, for driving the
  * Code workspace in a verify run. It is a real `HarnessInstance`: the app sees
- * it exactly as it sees Shelley or Claude Code. Each turn follows a small
+ * it exactly as it sees Native or Claude Code. Each turn follows a small
  * script chosen by words in the message:
  *
  *   (anything)  thinks, runs `ls`, edits a file in the thread's directory,

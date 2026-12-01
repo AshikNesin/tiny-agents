@@ -4,6 +4,7 @@ import { sanitizePeerText, type BotMessagingStore } from "@tiny-agents/agent";
 import { botGuests, botMessages, bots, db } from "../../db";
 import { createDeliveries, type DeliveryRuntime } from "./bots.delivery";
 import { conversationOwner } from "./bots.owner";
+import { botByName } from "./bots.identity";
 import { app } from "../../app-root";
 
 type DeliverReason = "unknown_bot" | "self" | "loop" | "budget" | "shared";
@@ -63,12 +64,12 @@ function reachableFrom(senderBotId: string) {
 
 export type BotMessagingRuntime = DeliveryRuntime;
 
-async function botNamed(name: string, exceptBotId: string): Promise<boolean> {
-  const named = await db.query.bots.findFirst({
-    where: eq(bots.name, name),
+async function reaches(senderBotId: string, targetBotId: string): Promise<boolean> {
+  const reached = await db.query.bots.findFirst({
+    where: and(eq(bots.id, targetBotId), reachableFrom(senderBotId)),
     columns: { id: true },
   });
-  return named !== undefined && named.id !== exceptBotId;
+  return reached !== undefined;
 }
 
 export function createBotMessagingStore(rt: BotMessagingRuntime): BotMessagingStore {
@@ -89,19 +90,12 @@ export function createBotMessagingStore(rt: BotMessagingRuntime): BotMessagingSt
     async deliver(input) {
       const sender = await senderOf(input.conversationId);
       if (!sender) return { delivered: false, reason: "unknown_bot" as DeliverReason };
-      const named = and(
-        eq(bots.name, input.toName),
-        sender.shared ? reachableFrom(sender.id) : undefined,
-      );
-      const target = await db.query.bots.findFirst({
-        where: named,
-        columns: { id: true, name: true },
-      });
-      if (!target && sender.shared && (await botNamed(input.toName, sender.id))) {
-        return { delivered: false, reason: "shared" };
-      }
+      const target = await botByName(input.toName);
       if (!target) return { delivered: false, reason: "unknown_bot" };
       if (target.id === sender.id) return { delivered: false, reason: "self" };
+      if (sender.shared && !(await reaches(sender.id, target.id))) {
+        return { delivered: false, reason: "shared" };
+      }
 
       const outcome = await deliveries.deliver<DeliverReason>(
         {

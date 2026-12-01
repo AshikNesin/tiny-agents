@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { errorMessage } from "./errors";
 
 export const MAX_ATTACHMENTS = 10;
@@ -105,4 +107,61 @@ export function unstageUpload<Ref>(item: StagedUpload<Ref>, staging: Staging<Ref
   if (item.previewUrl) staging.releasePreview?.(item.previewUrl);
   if (item.ref !== undefined)
     void staging.deleteUpload?.(item.ref).catch(removedUploadStaysOnTheServer);
+}
+
+function releasePreviews<Ref>(staged: StagedUpload<Ref>[]): void {
+  for (const item of staged) if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+}
+
+interface StagedUploadsOptions<Ref> {
+  upload(file: File): Promise<Ref>;
+  deleteUpload?(ref: Ref): Promise<unknown>;
+  previews?: boolean;
+}
+
+export function useStagedUploads<Ref>({
+  upload,
+  deleteUpload,
+  previews,
+}: StagedUploadsOptions<Ref>) {
+  const [staged, setStaged] = useState<StagedUpload<Ref>[]>([]);
+  const mirror = useRef(staged);
+  const set = (items: StagedUpload<Ref>[]) => {
+    mirror.current = items;
+    setStaged(items);
+  };
+  useEffect(() => {
+    mirror.current = staged;
+  }, [staged]);
+  useEffect(
+    () => () => {
+      if (previews) releasePreviews(mirror.current);
+      mirror.current = [];
+    },
+    [previews],
+  );
+  const staging: Staging<Ref> = {
+    upload,
+    deleteUpload,
+    current: () => mirror.current,
+    update: (change) => set(change(mirror.current)),
+    notify: (message) => toast.error(message),
+    ...(previews
+      ? {
+          previewUrl: (file: File) => URL.createObjectURL(file),
+          releasePreview: (url: string) => URL.revokeObjectURL(url),
+        }
+      : {}),
+  };
+  return {
+    staged,
+    current: staging.current,
+    stage: (files: Iterable<File>) => stageUploads(files, staging),
+    unstage: (item: StagedUpload<Ref>) => unstageUpload(item, staging),
+    reset: () => {
+      if (previews) releasePreviews(mirror.current);
+      set([]);
+    },
+    replace: set,
+  };
 }

@@ -12,9 +12,7 @@ import {
 import {
   createClaudeCodeHarness,
   createPiHarness,
-  createShelleyHarness,
   HarnessError,
-  shelley,
   type HarnessHost,
   type HarnessInstance,
   type InstanceStatus,
@@ -52,10 +50,6 @@ function harnessHost(): HarnessHost {
     index: threadIndex,
     now: () => new Date(),
   };
-}
-
-function shelleyUrl(env: AppEnv = appEnv()): string | undefined {
-  return shelley.trimUrl(env.SHELLEY_URL);
 }
 
 export interface RegistryOptions {
@@ -235,8 +229,6 @@ export function buildHarnesses(options: RegistryOptions = {}): HarnessInstance[]
   const env = options.env ?? appEnv();
   const host = options.host ?? harnessHost();
   const instances: HarnessInstance[] = [];
-  const url = shelleyUrl(env);
-  if (url) instances.push(createShelleyHarness({ url, host }));
   const claude = claudeCodeHarness(env, host);
   if (claude) instances.push(claude);
   const native = nativeHarness(env, host);

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { bots, db } from "../../db";
 import { createBot, getBot } from "../bots/bots.service";
+import { freeBotName } from "../bots/bots.identity";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import type { Bot } from "../bots/bots.conversation";
 import { getProject, repoOf } from "./code.projects";
@@ -12,15 +13,6 @@ async function chatOf(projectId: string): Promise<Bot | undefined> {
     columns: { id: true },
   });
   return row ? getBot(row.id) : undefined;
-}
-
-async function freeName(base: string): Promise<string> {
-  const taken = new Set(
-    (await db.select({ name: bots.name }).from(bots)).map((row) => row.name.trim().toLowerCase()),
-  );
-  const candidates = [base, `${base} project`];
-  for (let n = 2; n <= 20; n += 1) candidates.push(`${base} project ${n}`);
-  return candidates.find((name) => !taken.has(name.toLowerCase())) ?? `${base} ${Date.now()}`;
 }
 
 export async function openProjectChat(projectId: string): Promise<Bot> {
@@ -34,7 +26,7 @@ export async function openProjectChat(projectId: string): Promise<Bot> {
   try {
     return await createBot(
       {
-        name: await freeName(project.name),
+        name: await freeBotName(project.name),
         description: `Project chat for ${repo.owner}/${repo.name}`,
         systemPrompt: "",
         modelId,

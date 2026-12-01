@@ -37,12 +37,7 @@ export const HARNESS_LABEL: Record<TraceSession["harness"], string> = {
 
 function Summary() {
   const summary = useTraceSummary();
-  const data =
-    summary.status === "ready"
-      ? summary.data
-      : summary.status === "failed"
-        ? summary.last
-        : undefined;
+  const data = summary.latest;
   if (!data) return null;
   return (
     <p className="text-muted-foreground text-sm" data-testid="traces-summary">
@@ -162,12 +157,7 @@ const emptyOlder = (filter: TraceListFilter): OlderPages => ({
 export function TracesPage() {
   const [filter, setFilter] = useState<TraceListFilter>("all");
   const resource = useTraceList(filter);
-  const data =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const data = resource.latest ?? null;
   const [older, setOlder] = useState<OlderPages>(() => emptyOlder(filter));
   const [loadingMore, setLoadingMore] = useState(false);
   const more = older.filter === filter ? older : emptyOlder(filter);

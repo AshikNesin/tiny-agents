@@ -296,10 +296,16 @@ export async function projectThread(
   return project ? { thread, project } : undefined;
 }
 
-export async function threadWorktree(threadId: string) {
+export async function requireProjectThread(
+  threadId: string,
+): Promise<{ thread: CodeThreadRow; project: CodeProjectRow }> {
   const found = await projectThread(threadId);
-  if (!found) throw Boom.notFound("This thread is not in a project.");
-  const { thread, project } = found;
+  if (!found) throw Boom.badRequest("This thread is not in a project.");
+  return found;
+}
+
+export async function threadWorktree(threadId: string) {
+  const { thread, project } = await requireProjectThread(threadId);
   if (!thread.worktree || !thread.branch) {
     throw Boom.notFound(
       "Its worktree went when the thread was archived. Unarchive it to see the changes.",

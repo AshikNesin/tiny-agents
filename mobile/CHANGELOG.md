@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.2
+
+### Patch Changes
+
+- Wire fixtures now include the app's notification events, as the server sends them.
+
+## 0.22.1
+
+### Patch Changes
+
+- The Code list's setup hint names SANDBOX_HOST now that Shelley is gone.
+
 ## 0.22.0
 
 ### Minor Changes

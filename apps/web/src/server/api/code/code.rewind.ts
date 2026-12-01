@@ -7,7 +7,8 @@ import { codeCheckpoints, codeThreads, db } from "../../db";
 import { takeCheckpoint } from "./code.checkpoints";
 import type { CodeHub } from "./code.hub";
 import { threadWorktree } from "./code.projects";
-import { runsOf, startRun } from "./code.runs";
+import { recordTurn, withSendLock } from "./code.turns";
+import { runsOf } from "./code.runs";
 
 function parsed(data: string): Record<string, unknown> {
   return record(parseJson("A code thread's stored data", data, z.unknown())) ?? {};
@@ -37,7 +38,15 @@ async function checkpointBefore(threadId: string, input: RewindInput) {
   return checkpoint;
 }
 
-export async function rewindThread(
+export function rewindThread(
+  hub: CodeHub,
+  threadId: string,
+  input: RewindInput,
+): Promise<RewindResult> {
+  return withSendLock(threadId, () => rewindNow(hub, threadId, input));
+}
+
+async function rewindNow(
   hub: CodeHub,
   threadId: string,
   input: RewindInput,
@@ -106,12 +115,16 @@ export async function rewindThread(
   });
   if (instance.capabilities().threads.archive) await instance.archive?.(nativeId, true);
   await instance.send(forked.nativeId, { message: input.text });
-  await startRun(threadId, { trigger: "owner" });
+  await recordTurn(threadId, { trigger: "owner" });
   await hub.refresh(instance.id);
   return { filesRestored: Boolean(checkpoint), replaced };
 }
 
-export async function undoRewind(hub: CodeHub, threadId: string, replaced: string): Promise<void> {
+export function undoRewind(hub: CodeHub, threadId: string, replaced: string): Promise<void> {
+  return withSendLock(threadId, () => undoRewindNow(hub, threadId, replaced));
+}
+
+async function undoRewindNow(hub: CodeHub, threadId: string, replaced: string): Promise<void> {
   const [kept] = await db.select().from(codeThreads).where(eq(codeThreads.id, replaced));
   const target = hub.resolve(threadId);
   if (!kept || !target || parsed(kept.data).replacedBy !== threadId) {

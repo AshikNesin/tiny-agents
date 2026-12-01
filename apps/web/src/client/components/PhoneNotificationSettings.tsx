@@ -19,8 +19,8 @@ const via = (device: PushDevice) =>
 export function PhoneNotificationSettings() {
   const list = usePushDevices();
   const { test: testDevice, remove: removeDevice } = usePushDeviceMutations();
-  const devices = list.status === "ready" ? list.data : list.status === "failed" ? list.last : null;
-  const loadError = list.status === "failed" ? list.loadError : null;
+  const devices = list.latest;
+  const loadError = list.loadError;
   const [busy, setBusy] = useState<string | null>(null);
   const confirm = useConfirm();
 

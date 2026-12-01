@@ -143,16 +143,12 @@ function presentThread(t: CodeProjectThread): string {
   return `[${t.threadId}] ${t.title || "(untitled)"} · ${t.state}${branch}${pr} · ${t.url}`;
 }
 
-function shelleyThread(id: string): string {
-  return id.includes(":") ? id : `shelley:${id}`;
-}
-
 function codeTools(options: CodeToolkitOptions) {
   const { store } = options;
   const notConfigured = () =>
     fail(
       options.setupHint ??
-        "No coding agent is configured: set SHELLEY_URL, or turn on the Claude plan on the sandbox.",
+        "No coding agent is configured: set SANDBOX_HOST, or turn on the Claude plan.",
     );
 
   async function startTool(
@@ -214,28 +210,11 @@ function codeTools(options: CodeToolkitOptions) {
     summary: "Start a coding task in a coding agent",
     policy: { allowByDefault: true },
     description:
-      "Start a coding task in one of the owner's coding agents (Shelley by default). Returns immediately with the thread id and a link; the result arrives later in this chat as a reply from that agent.",
+      "Start a coding task in one of the owner's coding agents. Returns immediately with the thread id and a link; the result arrives later in this chat as a reply from that agent.",
     parameters: Type.Object({ ...startParams, harness: Type.Optional(harnessSchema) }),
     replay: "safe",
     execute: async (args, api, context) =>
       startTool(args, Number(api.conversationId), await toolIdempotencyKey(api, context)),
-  });
-
-  const shelleyStart = tool({
-    name: "shelley_start",
-    label: "Started Shelley",
-    askLabel: "start a coding task in Shelley",
-    summary: "Start a coding task in Shelley (same as code_start)",
-    policy: { allowByDefault: true },
-    description: "Start a coding task in Shelley. Same as code_start with harness shelley.",
-    parameters: Type.Object(startParams),
-    replay: "safe",
-    execute: async (args, api, context) =>
-      startTool(
-        { ...args, harness: "shelley" },
-        Number(api.conversationId),
-        await toolIdempotencyKey(api, context),
-      ),
   });
 
   const sendParams = {
@@ -286,22 +265,6 @@ function codeTools(options: CodeToolkitOptions) {
     execute: async (args, api, context) => sendTool(args.threadId, args, api, context),
   });
 
-  const shelleySend = tool({
-    name: "shelley_send",
-    label: "Messaged Shelley",
-    askLabel: "send Shelley a message",
-    summary: "Steer or follow up a Shelley conversation (same as code_send)",
-    policy: { allowByDefault: true },
-    description: "Message a Shelley conversation. Same as code_send.",
-    parameters: Type.Object({
-      conversationId: Type.String({ pattern: "^[A-Za-z0-9_:.-]{1,170}$" }),
-      ...sendParams,
-    }),
-    replay: "safe",
-    execute: async (args, api, context) =>
-      sendTool(shelleyThread(args.conversationId), args, api, context),
-  });
-
   const status = tool({
     name: "code_status",
     label: "Checked a coding thread",
@@ -314,7 +277,7 @@ function codeTools(options: CodeToolkitOptions) {
     replay: "safe",
     execute: async (args, api) => {
       if (!store) return notConfigured();
-      const threadId = shelleyThread(args.threadId);
+      const threadId = args.threadId;
       const s = await store.status({ conversationId: Number(api.conversationId), threadId });
       if (!s) return fail(`There is no thread ${threadId}.`);
       const files = s.changedFiles?.length
@@ -408,7 +371,7 @@ function codeTools(options: CodeToolkitOptions) {
     },
   });
 
-  return { start, send, status, list, models, shelleyStart, shelleySend, threads, resolve };
+  return { start, send, status, list, models, threads, resolve };
 }
 
 export function createCodeToolkit(options: CodeToolkitOptions): Capability {
@@ -424,16 +387,8 @@ export function createCodeToolkit(options: CodeToolkitOptions): Capability {
     id: "code",
     deferred: true,
     name: "Code",
-    description: "Hand coding work to the owner's coding agents (Shelley, Claude Code)",
-    tools: [
-      tools.start,
-      tools.send,
-      tools.status,
-      tools.list,
-      tools.models,
-      tools.shelleyStart,
-      tools.shelleySend,
-    ],
+    description: "Hand coding work to the owner's coding agents (Native, Claude Code)",
+    tools: [tools.start, tools.send, tools.status, tools.list, tools.models],
     offered: () => Boolean(store),
     sections: [guidance],
     ...(options.setupHint ? { setupHint: options.setupHint } : {}),

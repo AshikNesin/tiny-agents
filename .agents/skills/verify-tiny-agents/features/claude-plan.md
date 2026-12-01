@@ -1,6 +1,6 @@
 # Claude plan and the Claude Code harness
 
-The Claude plan account's card in Settings → Models (region `Claude plan engine`) tells the owner whether bots can answer on their Claude subscription through Claude Code on the sandbox, and offers `Sign in to Claude`, which opens a terminal tab running `claude auth login`. With the engine on and a sandbox, `/code` also offers Claude Code as a coding harness beside Shelley. In a verify run the engine is off and no Claude account exists, so only the engine-off state is reachable.
+The Claude plan account's card in Settings → Models (region `Claude plan engine`) tells the owner whether bots can answer on their Claude subscription through Claude Code on the sandbox, and offers `Sign in to Claude`, which opens a terminal tab running `claude auth login`. With the engine on and a sandbox, `/code` also offers Claude Code as a coding harness beside Native. In a verify run the engine is off and no Claude account exists, so only the engine-off state is reachable.
 
 ## Sub-features
 
@@ -13,17 +13,17 @@ The Claude plan account's card in Settings → Models (region `Claude plan engin
 ## How to get to it (user POV)
 
 - Account menu → Settings → `Models` (`/settings/models`) → expand the `Claude plan` account card.
-- `/code/new` → harness picker (only when both Shelley and Claude Code are configured).
+- `/code/new` → harness picker (only when both Native and Claude Code are configured).
 
 ## Driving it with ta-verify
 
 Preconditions:
 
-- `ta-verify up --sandbox` (journey requires `sandbox`; with `--shelley` it also checks `/code`). Verify runs start with no Claude plan account, and no Claude credentials exist in a verify run.
+- `ta-verify up --sandbox` (journey requires `sandbox`, which also brings Native to `/code`). Verify runs start with no Claude plan account, and no Claude credentials exist in a verify run.
 
 - **Engine off.** `GET /api/v1/claude-code/status` → `enabled: false`, `fallback: "pause"`.
 - **Card.** The journey adds a Claude plan account (step-up) and disables it at once, then `/settings/models` → expand `Claude plan`: in region `Claude plan engine` the engine-off line, `turns pause.`, the token note; no `claude-plan-account`; no `claude-plan-sign-in` button.
-- **Code.** With `shelley`: `/code/new` has no `code-harness`; `GET /api/v1/code/status` harness ids are exactly `["shelley"]`. Without it: no `Code` link in `Primary`.
+- **Code.** `/code/new` has no `code-harness`; `GET /api/v1/code/status` harness ids are exactly `["pi"]`.
 - **Account line.** With the engine off there is no `claude-plan-account` line at all, and with a working sandbox (`GET /api/v1/terminal/sessions` status `ready`) the card must not say `No sandbox is configured` (regression check for #171).
 - **Proof.** `ta-verify drive $S/journeys/claude-plan.mjs` → `claude-plan/settings-engine-off`, `code-no-claude-harness`.
 - **Unreachable** (record, do not claim): sign-in, install progress, signed-in state, Claude plan bot turns and the Claude Code harness. Prerequisites: a Claude plan account (added in Settings → Models) with `--sandbox` (reaches install, not-signed-in, `Sign in to Claude` → terminal `claude auth login` prompt, harness picker) plus a real Claude Pro/Max sign-in for everything after that.

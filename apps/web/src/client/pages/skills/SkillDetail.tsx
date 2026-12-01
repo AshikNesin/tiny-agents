@@ -20,12 +20,7 @@ import { errorMessage } from "../../lib/errors";
 export function SkillDetail({ id }: { id: string }) {
   const navigate = useNavigate();
   const resource = useSkill(id);
-  const skill =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const skill = resource.latest ?? null;
   const setSkill = useSetSkill(id);
   const mutations = useSkillMutations();
   const bots = useBotChoices().data ?? null;

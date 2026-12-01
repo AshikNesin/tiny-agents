@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import {
-  Command,
-  File,
-  Folder,
-  ListPlus,
-  Paperclip,
-  Plug,
-  Plus,
-  Sparkles,
-  Wrench,
-} from "lucide-react";
+import { File, Folder, ListPlus, Paperclip, Plus, Sparkles, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button, monoClass } from "@groot/ui";
 import {
@@ -24,7 +14,8 @@ import {
 import { cn } from "@groot/ui/lib/utils";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Spinner } from "../../components/ui/spinner";
-import { useNextMessage, type LastTurn } from "./use-next-message";
+import { useNextMessage } from "./use-next-message";
+import type { TurnText } from "../../lib/code/transcript";
 import { Kbd } from "../../components/keys";
 import { errorMessage } from "../../lib/errors";
 import { codeApi, uploadFile, type HarnessInfo, type Skill } from "../../lib/code/api";
@@ -42,17 +33,17 @@ import {
 import { codeDraftKey, prefersCoarsePointer } from "../../lib/composer-browser";
 import { useDraft } from "../../lib/use-draft";
 import { activeMentionToken } from "../../lib/mentions";
-import {
-  canStageMore,
-  stageUploads,
-  unstageUpload,
-  type StagedUpload,
-  type Staging,
-} from "../../lib/staged-uploads";
+import { canStageMore, useStagedUploads } from "../../lib/staged-uploads";
 import { ComposerSendIcon } from "../../components/composer-send-icon";
 import { DictationButton, useDictation } from "../../components/DictationButton";
 import { ComposerChip } from "../../components/ComposerChip";
-import { slashEntries, toolPickLabel, type SlashKind } from "../../lib/slash-menu";
+import {
+  addToolPick,
+  SLASH_ICONS,
+  slashEntries,
+  toolPickLabel,
+  type SlashKind,
+} from "../../lib/slash-menu";
 
 function tokenAt(
   text: string,
@@ -72,8 +63,6 @@ interface Suggestion {
   kind?: SlashKind;
 }
 
-const SLASH_ICONS = { command: Command, skill: Sparkles, connection: Plug, tool: Wrench };
-
 function quoteRef(path: string): string {
   return /[\s,:()"]/.test(path) ? `"${path.replace(/"/g, '\\"')}"` : path;
 }
@@ -91,7 +80,7 @@ export interface ComposerProps {
   onStop?(): void;
   hint?: string;
   submitLabel?: string;
-  lastTurn?: LastTurn | null;
+  lastTurn?: TurnText | null;
   onSend(
     message: string,
     options: { queue: boolean; skills: string[]; tools: string[]; attachments: string[] },
@@ -128,7 +117,8 @@ export function Composer({
   const commands = harness.commands;
   const name = harness.label;
   const stored = useDraft(codeDraftKey(draftKey), composerTextSchema, EMPTY_TEXT);
-  const [attachments, setAttachments] = useState<StagedUpload<string>[]>([]);
+  const uploads = useStagedUploads<string>({ upload: (file) => uploadFile(harness.id, file) });
+  const attachments = uploads.staged;
   const draft: ComposerDraft<string> = { ...stored.value, staged: attachments };
   const { text } = draft;
   const sending = stored.submitting;
@@ -149,7 +139,7 @@ export function Composer({
   const next = useNextMessage(threadId, working ? null : lastTurn, text);
 
   useEffect(() => {
-    setAttachments([]);
+    uploads.reset();
     setSelectedSkills([]);
     setSelectedTools([]);
   }, [draftKey]);
@@ -223,19 +213,8 @@ export function Composer({
   }, [slashQuery, commands, skills, tools, selectedSkills, selectedTools]);
   const suggestions = slashQuery !== null ? slashSuggestions : token ? fileSuggestions : [];
 
-  const stagedRef = useRef(attachments);
-  useEffect(() => {
-    stagedRef.current = attachments;
-  }, [attachments]);
-  const staging: Staging<string> = {
-    upload: (file) => uploadFile(harness.id, file),
-    current: () => stagedRef.current,
-    update: setAttachments,
-    notify: (message) => toast.error(message),
-  };
-
   const upload = (files: FileList | File[]) => {
-    if (canUpload) void stageUploads(files, staging);
+    if (canUpload) void uploads.stage(files);
   };
 
   const canSend = draftCanSend(draft) && !sending && !dictation.active;
@@ -253,7 +232,7 @@ export function Composer({
         }),
       );
       if (outcome === "busy") return;
-      setAttachments([]);
+      uploads.reset();
       setSelectedSkills([]);
       setSelectedTools([]);
     } catch (error) {
@@ -266,13 +245,8 @@ export function Composer({
     if (!pick || !token) return;
     const cursor = area.current?.selectionStart ?? text.length;
     if (pick.kind === "skill" || pick.kind === "tool" || pick.kind === "connection") {
-      const slug = pick.kind === "connection" ? pick.value.slice(0, -1) : undefined;
       if (pick.kind === "skill") setSelectedSkills((prev) => [...prev, pick.value]);
-      else
-        setSelectedTools((prev) => [
-          ...prev.filter((name) => !slug || !name.startsWith(slug)),
-          pick.value,
-        ]);
+      else setSelectedTools((prev) => addToolPick(prev, pick.value));
       const rest = text.slice(cursor).trimStart();
       editDraft(() => rest);
       setToken(undefined);
@@ -436,7 +410,7 @@ export function Composer({
               }
               label={a.name}
               tone={a.status === "error" ? "destructive" : undefined}
-              onRemove={() => unstageUpload(a, staging)}
+              onRemove={() => uploads.unstage(a)}
               removeLabel={`Remove ${a.name}`}
             />
           ))}

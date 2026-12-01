@@ -2,7 +2,7 @@
 
 A bot can create a new bot when the owner asks for one ("make a bot called
 Engineer - Limitless that works on ~/Code/GoLimitless-Visuals and uses
-Shelley for code changes"), through `create_bot` (issue #149). The owner no
+Claude Code for code changes"), through `create_bot` (issue #149). The owner no
 longer has to leave the chat for the New bot dialog.
 
 ## The tool

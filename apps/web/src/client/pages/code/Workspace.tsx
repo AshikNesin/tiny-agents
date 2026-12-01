@@ -170,14 +170,8 @@ export function CodeWorkspace() {
     "Could not open this thread.",
     { enabled: Boolean(threadId) && threads !== null && !listedRow },
   );
-  const row =
-    listedRow ??
-    (unlisted.status === "ready"
-      ? unlisted.data
-      : unlisted.status === "failed"
-        ? unlisted.last
-        : undefined);
-  const unlistedError = unlisted.status === "failed" ? unlisted.loadError : null;
+  const row = listedRow ?? unlisted.latest;
+  const unlistedError = unlisted.loadError;
   const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const openPane: CodePane | null = threadId && pane && project ? pane : null;
@@ -632,8 +626,8 @@ function NotConfigured({ brand }: { brand: { to: string; label: string } }) {
           title="No coding agent is connected"
           description={
             <>
-              Set <code className={monoClass}>SHELLEY_URL</code> to your Shelley server and restart,
-              or add the Claude plan in{" "}
+              Connect a sandbox with <code className={monoClass}>SANDBOX_HOST</code> and restart, or
+              add the Claude plan in{" "}
               <Link to="/settings/models" className="text-foreground underline underline-offset-2">
                 Settings → Models
               </Link>
