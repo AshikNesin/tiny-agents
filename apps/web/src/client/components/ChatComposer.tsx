@@ -9,23 +9,18 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  AtSign,
-  ChevronDown,
-  Command,
-  Cpu,
-  ListPlus,
-  Paperclip,
-  Plug,
-  Plus,
-  Sparkles,
-  Wrench,
-  Zap,
-} from "lucide-react";
+import { AtSign, ChevronDown, Cpu, ListPlus, Paperclip, Plus, Wrench, Zap } from "lucide-react";
 import { useViewer, viewerRole } from "../queries/viewer";
 import { useSkills } from "../queries/skills";
 import { useBotTools } from "../queries/bot-tools";
-import { slashEntries, toolPickLabel, type SlashEntry, type SlashKind } from "../lib/slash-menu";
+import {
+  addToolPick,
+  SLASH_ICONS,
+  slashEntries,
+  toolPickLabel,
+  type SlashEntry,
+  type SlashKind,
+} from "../lib/slash-menu";
 import { ComposerChip } from "./ComposerChip";
 import { Button } from "@groot/ui/button";
 import {
@@ -201,8 +196,6 @@ function ModelChip({
 }
 
 const NEW_CHAT_COMMANDS = [{ command: "/new", hint: "Start a new chat" }];
-
-const SLASH_ICONS = { command: Command, skill: Sparkles, connection: Plug, tool: Wrench };
 
 function slashId(entry: SlashEntry): string {
   return `${entry.kind}:${entry.value}`;
@@ -419,11 +412,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
       replaceSlash(`/${entry.value} `);
       return;
     }
-    const slug = entry.kind === "connection" ? entry.value.slice(0, -1) : undefined;
-    setTools((current) => [
-      ...current.filter((name) => !slug || !name.startsWith(slug)),
-      entry.value,
-    ]);
+    setTools((current) => addToolPick(current, entry.value));
     replaceSlash("");
   };
 

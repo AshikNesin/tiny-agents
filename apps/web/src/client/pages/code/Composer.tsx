@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import {
-  Command,
-  File,
-  Folder,
-  ListPlus,
-  Paperclip,
-  Plug,
-  Plus,
-  Sparkles,
-  Wrench,
-} from "lucide-react";
+import { File, Folder, ListPlus, Paperclip, Plus, Sparkles, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button, monoClass } from "@groot/ui";
 import {
@@ -52,7 +42,13 @@ import {
 import { ComposerSendIcon } from "../../components/composer-send-icon";
 import { DictationButton, useDictation } from "../../components/DictationButton";
 import { ComposerChip } from "../../components/ComposerChip";
-import { slashEntries, toolPickLabel, type SlashKind } from "../../lib/slash-menu";
+import {
+  addToolPick,
+  SLASH_ICONS,
+  slashEntries,
+  toolPickLabel,
+  type SlashKind,
+} from "../../lib/slash-menu";
 
 function tokenAt(
   text: string,
@@ -71,8 +67,6 @@ interface Suggestion {
   dir?: boolean;
   kind?: SlashKind;
 }
-
-const SLASH_ICONS = { command: Command, skill: Sparkles, connection: Plug, tool: Wrench };
 
 function quoteRef(path: string): string {
   return /[\s,:()"]/.test(path) ? `"${path.replace(/"/g, '\\"')}"` : path;
@@ -266,13 +260,8 @@ export function Composer({
     if (!pick || !token) return;
     const cursor = area.current?.selectionStart ?? text.length;
     if (pick.kind === "skill" || pick.kind === "tool" || pick.kind === "connection") {
-      const slug = pick.kind === "connection" ? pick.value.slice(0, -1) : undefined;
       if (pick.kind === "skill") setSelectedSkills((prev) => [...prev, pick.value]);
-      else
-        setSelectedTools((prev) => [
-          ...prev.filter((name) => !slug || !name.startsWith(slug)),
-          pick.value,
-        ]);
+      else setSelectedTools((prev) => addToolPick(prev, pick.value));
       const rest = text.slice(cursor).trimStart();
       editDraft(() => rest);
       setToken(undefined);
