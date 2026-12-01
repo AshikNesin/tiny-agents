@@ -12,12 +12,9 @@ import {
   projectEndpoints as P,
   type CheckpointView,
 } from "../../../shared/api/code";
-import {
-  reviewComments,
-  reviewIdOfKey,
-  reviewWorktree,
-  terminalIn,
-} from "../reviews/reviews.service";
+import { reviewComments, reviewIdOfKey } from "../reviews/reviews.service";
+import { terminalIn } from "../terminal/terminal.open";
+import { reviewRange } from "./code.worktrees";
 import {
   codeGitHub,
   disconnectGitHubApp,
@@ -29,7 +26,7 @@ import {
 import { setFlowCookie } from "./code.webhook";
 import { openProjectChat } from "./code.chat";
 import { threadReview } from "./code.review";
-import { checkpointRange, checkpointsOf, revertTo } from "./code.checkpoints";
+import { checkpointsOf, revertTo } from "./code.checkpoints";
 import { saying } from "./code.workspace";
 import { cleanBranchPrefix } from "./code.branches";
 import { threadParam } from "./code.threads";
@@ -197,30 +194,6 @@ router.on(P.revert, "signedIn", async (c) => {
   const before = await revertTo(id, c.req.param("cp"));
   return reply(c, { reverted: true, undo: before ? checkpointView(before) : null });
 });
-
-async function reviewRange(threadId: string, scope = "base") {
-  const reviewId = reviewIdOfKey(threadId);
-  if (reviewId) {
-    const review = await reviewWorktree(reviewId);
-    const at = { ws: review.ws, worktree: review.worktree, viewable: true };
-    if (scope === "base") return { ...at, from: `merge-base:${review.row.baseRef}` };
-    if (scope === "mine") return { ...at, from: review.row.headSha };
-    if (scope !== "review") throw Boom.badRequest("A pull request review has no such scope.");
-    if (!review.row.reviewedSha) {
-      throw Boom.badRequest("You have not reviewed this pull request yet.");
-    }
-    return { ...at, from: review.row.reviewedSha };
-  }
-  if (scope === "review" || scope === "mine") {
-    throw Boom.badRequest("Only a pull request review has this view.");
-  }
-  if (scope !== "base") {
-    const { from, to, worktree, ws } = await checkpointRange(threadId, scope);
-    return { ws, worktree, from: from.sha, to: to.sha, viewable: false };
-  }
-  const { project, worktree, ws } = await threadWorktree(threadId);
-  return { ws, worktree, from: `merge-base:${project.baseBranch}`, viewable: true };
-}
 
 router.on(P.reviewFiles, async (c) => {
   const id = threadParam(c.req.param("id"));

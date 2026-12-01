@@ -18,12 +18,6 @@ import {
   type CodeReviewRow,
   codeFindings,
 } from "../../db";
-import { shQuote } from "@tiny-agents/sandbox";
-import {
-  SessionLimitError,
-  TerminalUnreachableError,
-  TmuxMissingError,
-} from "@tiny-agents/sandbox/terminal";
 import type { ReviewDraft, ReviewTerminal } from "../../../shared/api/code";
 import type {
   PullReviewView,
@@ -32,7 +26,7 @@ import type {
   ReviewVerdict,
   SuggestedChanges,
 } from "../../../shared/api/reviews";
-import { getTerminalService } from "../terminal/terminal.instance";
+import { terminalIn } from "../terminal/terminal.open";
 import { reviewCard } from "../../../shared/code-messages";
 import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
@@ -613,19 +607,4 @@ function suggestionsFor(path: string, mine: Hunk[], pull: Hunk[], headLines: str
 export async function reviewTerminal(id: string): Promise<ReviewTerminal> {
   const { worktree } = await reviewWorktree(id);
   return terminalIn(worktree);
-}
-
-export async function terminalIn(worktree: string): Promise<ReviewTerminal> {
-  try {
-    const tab = await getTerminalService().create(120, 34, {
-      typeLine: `cd ${shQuote(worktree)}`,
-    });
-    return { name: tab.name };
-  } catch (error) {
-    if (error instanceof SessionLimitError) throw Boom.conflict(error.message);
-    if (error instanceof TmuxMissingError || error instanceof TerminalUnreachableError) {
-      throw Boom.unavailable(error.message);
-    }
-    throw error;
-  }
 }

@@ -22,6 +22,7 @@ import { markSeen } from "./code.store";
 import {
   getProject,
   projectThread,
+  repoOf,
   startProjectThread,
   withWorkflowInstructions,
 } from "./code.projects";
@@ -176,7 +177,7 @@ async function issueFor(
   }
   const number = Number(digits);
   const github = await codeGitHub().client(project);
-  const issue = await github.issue({ owner: project.repoOwner, name: project.repoName }, number);
+  const issue = await github.issue(repoOf(project), number);
   return {
     number,
     text: [

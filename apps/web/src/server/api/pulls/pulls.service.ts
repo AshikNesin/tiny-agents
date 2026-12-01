@@ -16,7 +16,13 @@ import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
 import { pullTitle } from "../code/code.naming";
 import { finishPass, startPass } from "../code/code.passes";
-import { projectSettings, projectThread, projectView, repoOf } from "../code/code.projects";
+import {
+  projectSettings,
+  projectThread,
+  projectView,
+  repoOf,
+  requireProjectThread,
+} from "../code/code.projects";
 import {
   appCommentIds,
   cacheSnapshot,
@@ -27,6 +33,7 @@ import {
   moveLoop,
   openPullOf,
   pullsOf,
+  requireOpenPull,
   runningPass,
   updatePull,
 } from "./pulls.store";
@@ -41,16 +48,9 @@ import {
 } from "./pulls.reconcile";
 import { pullView } from "./pulls.view";
 
-async function requireProjectThread(threadId: string) {
-  const found = await projectThread(threadId);
-  if (!found) throw Boom.badRequest("This thread is not in a project.");
-  return found;
-}
-
 async function openPullContext(threadId: string) {
   const { project } = await requireProjectThread(threadId);
-  const open = await openPullOf(threadId);
-  if (!open) throw Boom.notFound("The thread has no open pull request.");
+  const open = await requireOpenPull(threadId);
   return {
     project,
     open,
@@ -200,9 +200,7 @@ async function dropPull(pull: CodePullRow): Promise<void> {
 }
 
 export async function unlinkPull(threadId: string): Promise<void> {
-  const open = await openPullOf(threadId);
-  if (!open) throw Boom.notFound("The thread has no open pull request.");
-  await dropPull(open);
+  await dropPull(await requireOpenPull(threadId));
 }
 
 export async function forgetThreadPulls(threadId: string): Promise<void> {
@@ -249,8 +247,7 @@ async function linkByBranch(threadId: string): Promise<CodePullRow | undefined> 
 }
 
 export async function setAutofix(threadId: string, enabled: boolean): Promise<void> {
-  const open = await openPullOf(threadId);
-  if (!open) throw Boom.notFound("The thread has no open pull request.");
+  const open = await requireOpenPull(threadId);
   if (enabled) {
     await updatePull(open.id, {
       autofix: true,

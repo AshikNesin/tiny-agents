@@ -3,7 +3,7 @@ import { logger } from "@groot/core/logger";
 import { GitHubError } from "@tiny-agents/github";
 import type { CheckLogView } from "../../../shared/api/pulls";
 import { codeGitHub } from "../code/code.github";
-import { projectThread, repoOf } from "../code/code.projects";
+import { repoOf, requireProjectThread } from "../code/code.projects";
 import { cachedSnapshot, openPullOf } from "./pulls.store";
 
 const LOG_CHARS = 64_000;
@@ -58,8 +58,7 @@ function logExcerpt(raw: string): Omit<CheckLogView, "name" | "url" | "running">
 }
 
 export async function checkLog(threadId: string, jobId: number): Promise<CheckLogView> {
-  const found = await projectThread(threadId);
-  if (!found) throw Boom.badRequest("This thread is not in a project.");
+  const found = await requireProjectThread(threadId);
   const open = await openPullOf(threadId);
   const check = open && cachedSnapshot(open)?.checks.find((c) => c.jobId === jobId);
   if (!check) throw Boom.notFound("That check is not on the open pull request.");
