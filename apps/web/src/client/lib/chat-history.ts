@@ -1,9 +1,20 @@
 import type { ChatMessage } from "./chat-types";
 
-function order(id: string): number {
-  const match = /^e(\d+)$/.exec(id);
-  return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+export interface LastTurn {
+  at: string;
+  text: string;
 }
+
+function savedOrder(id: string): number | undefined {
+  const match = /^e(\d+)$/.exec(id);
+  return match ? Number(match[1]) : undefined;
+}
+
+function order(id: string): number {
+  return savedOrder(id) ?? Number.POSITIVE_INFINITY;
+}
+
+const isSaved = (id: string) => savedOrder(id) !== undefined;
 
 export function mergeSnapshot(
   previous: { messages: ChatMessage[]; hasMore?: boolean },
@@ -30,5 +41,12 @@ export function prependOlder(
 }
 
 export function oldestEntryId(messages: ChatMessage[]): string | undefined {
-  return messages.find((m) => /^e\d+$/.test(m.id))?.id;
+  return messages.find((m) => isSaved(m.id))?.id;
+}
+
+export function lastTurn(messages: readonly ChatMessage[]): LastTurn | null {
+  const last = messages.findLast(
+    (message) => message.role === "user" && message.peer === undefined && isSaved(message.id),
+  );
+  return last ? { at: last.id, text: last.text } : null;
 }

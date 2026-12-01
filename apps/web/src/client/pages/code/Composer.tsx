@@ -14,7 +14,8 @@ import {
 import { cn } from "@groot/ui/lib/utils";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Spinner } from "../../components/ui/spinner";
-import { useNextMessage, type LastTurn } from "./use-next-message";
+import { useNextMessage } from "./use-next-message";
+import type { TurnText } from "../../lib/code/transcript";
 import { Kbd } from "../../components/keys";
 import { errorMessage } from "../../lib/errors";
 import { codeApi, uploadFile, type HarnessInfo, type Skill } from "../../lib/code/api";
@@ -85,7 +86,7 @@ export interface ComposerProps {
   onStop?(): void;
   hint?: string;
   submitLabel?: string;
-  lastTurn?: LastTurn | null;
+  lastTurn?: TurnText | null;
   onSend(
     message: string,
     options: { queue: boolean; skills: string[]; tools: string[]; attachments: string[] },
