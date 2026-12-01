@@ -1,5 +1,48 @@
 # tiny-agents
 
+## 1.10.1
+
+### Patch Changes
+
+- [`17a5909`](https://github.com/AshikNesin/tiny-agents/commit/17a590929852ac5c73f3d815e33e8fb1a71d902b) Thanks [@ampagent](https://github.com/ampagent)! - Sealed the artifact preview frame and the links model-controlled text can produce. The frame shell now generates a nonce and renders only a render request from the app that echoes it, the page sends the artifact content exactly once per frame load, and the embedder sets the frame's required CSP so a page the artifact navigates to cannot run. Tool source links and markdown anchors go through one link classifier that follows only http(s), mailto and tel URLs, so a `javascript:` URL renders as text and a protocol-relative link stays external. Frame versions are keyed by a hash of the whole content, so two versions that share a 64-character prefix no longer show the stale one.
+
+- [`5f7195d`](https://github.com/AshikNesin/tiny-agents/commit/5f7195d270677a7f6c2f4ac793520dd0a87f3009) Thanks [@ampagent](https://github.com/ampagent)! - Three trust-boundary fixes around the Claude worker.
+  
+  - The worker's bearer token is no longer a permanent file on the sandbox. The
+    app mints a 32-byte secret per boot and pipes it to the worker's stdin over
+    the SSH exec channel, and the worker reads it there, so coding sessions'
+    Bash and bots' `run_command` (which run as the same sandbox user) can no
+    longer `cat` it off the disk and open their own authenticated WebSocket to
+    the control plane. Only a sha256 verifier of the token is kept on the
+    sandbox, so re-ensuring with the same token does not restart the worker; a
+    fresh app boot rotates the secret and restarts it.
+  - A pending coding approval can now be answered only by the worker connection
+    that owns the session: the one that started it, or the one that took it over
+    by resuming the session after that connection dropped. Before, any
+    authenticated peer could answer any session's approval, so a gated agent
+    that reached the token could approve itself through a second connection.
+  - Coding sessions no longer load `project` or `local` Claude Code settings:
+    `settingSources` is `["user"]`. A worktree is checked out from repository
+    content, third-party PR branches included, so its `.claude/settings.json`
+    could previously auto-approve tools and run `hooks` commands on the sandbox
+    without the approval gate, as soon as a session started there. A repo's
+    `CLAUDE.md` no longer feeds a session automatically.
+
+- [`5f7195d`](https://github.com/AshikNesin/tiny-agents/commit/5f7195d270677a7f6c2f4ac793520dd0a87f3009) Thanks [@ampagent](https://github.com/ampagent)! - Two sandbox secret paths no longer cross state the agent can rewrite.
+  
+  - A desktop tool exec no longer sources the agent-writable `$PROFILE/.desktop-env`. It takes the X display from the launch report, sets a root-owned `PATH`, and calls `xdotool`, `wmctrl`, `scrot`, `xclip`, `gtk-launch` and `gio` by their absolute `/usr/bin` paths, so a `run_command`-planted shim in the profile's `bin` or a rewritten `.desktop-env` can no longer capture what `computer_fill_secret` types (or fake the window binding it checks). The stack's ready check now verifies those absolute paths.
+  - The vault token the app hands to `git push` no longer travels through the command's environment, and its credential helper answers `github.com` over `https` only. The token is read onto a file descriptor the helper opens after matching the host, so a project's own `url.<attacker>.insteadOf` or a rewritten `remote.origin.url` gets no credential at all, and `/proc/<pid>/environ` of the git process never contains it.
+
+- [`1dcf0d7`](https://github.com/AshikNesin/tiny-agents/commit/1dcf0d7466939398d1bccfb1e57205f2515536e0) Thanks [@ampagent](https://github.com/ampagent)! - Guests of a shared bot can no longer reach the owner's data through that bot's tools. Routine tools now work only on the calling bot's own routines and refuse in shared and unattended chats (a routine run's list included); task tools refuse outside the owner's own turns; and code_start, code_send and code_status refuse from a shared chat, while send and status only reach a thread the calling bot handed off or adopted in the owner's own chat. Before, a guest granted one shared bot could list, rewrite, delete or force-run any bot's routines, read and steer the owner's coding threads, and read the owner's whole task list.
+
+- [`dd366ae`](https://github.com/AshikNesin/tiny-agents/commit/dd366ae0b96616353e79849564f6f25bdee0e46e) Thanks [@ampagent](https://github.com/ampagent)! - Upload hardening for four crafted files and one leak.
+  
+  - A zip whose EOCD claims more entries than its bytes can hold (each central-directory entry needs at least 46 bytes) is refused with the usual mismatch error before the directory is walked. Before, a 214-byte `.docx` with a lying zip64 record spun the main request thread for minutes and exhausted the heap, taking the single-replica server down.
+  - HTML scripts, styles, comments and templates are now stripped in one linear pass instead of a lazy `[sS]*?` regex, so a file of unclosed `<script` openers no longer costs quadratic worker time.
+  - An image whose declared PNG dimensions exceed 30,000 px a side or 400 MP is refused before Photon decodes it, closing the decompression-bomb path where a tiny file decoded into gigabytes of RGBA.
+  - XLSX column padding before a far-out cell now counts against the same 200k-cell cap, so a sparse sheet cannot balloon into a multi-GB row array.
+  - An image that fails to prepare no longer leaves its stored original in `chat/` with no uploads row: the bytes are deleted before the request fails.
+
 ## 1.10.0
 
 ### Minor Changes
