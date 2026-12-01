@@ -1,6 +1,25 @@
 import { useEffect, useRef } from "react";
 import type { ArtifactKind } from "../../../shared/api/artifacts";
+import { ARTIFACT_FRAME_CSP } from "../../../shared/api/artifacts";
 import { ARTIFACT_FRAME_URL } from "../../lib/artifacts-api";
+
+function hashContent(kind: ArtifactKind, content: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < content.length; i++) {
+    hash ^= content.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${kind}:${hash >>> 0}:${content.length}`;
+}
+
+interface ReadyMessage {
+  type: unknown;
+  nonce?: unknown;
+}
+
+function readyMessage(data: unknown): ReadyMessage | undefined {
+  return typeof data === "object" && data !== null ? (data as ReadyMessage) : undefined;
+}
 
 export function ArtifactFrame({
   kind,
@@ -12,15 +31,20 @@ export function ArtifactFrame({
   title: string;
 }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const repliedRef = useRef<HTMLIFrameElement | null>(null);
+  const frameKey = hashContent(kind, content);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const frame = frameRef.current?.contentWindow;
-      if (!frame || event.source !== frame) return;
-      const data: unknown = event.data;
-      if (typeof data !== "object" || data === null || !("type" in data)) return;
-      if (data.type !== "artifact.ready") return;
-      frame.postMessage({ type: "artifact.render", kind, content }, "*");
+      const element = frameRef.current;
+      const frame = element?.contentWindow;
+      if (!element || !frame || event.source !== frame) return;
+      const data = readyMessage(event.data);
+      if (!data || data.type !== "artifact.ready") return;
+      if (typeof data.nonce !== "string" || data.nonce.length === 0) return;
+      if (repliedRef.current === element) return;
+      repliedRef.current = element;
+      frame.postMessage({ type: "artifact.render", kind, content, nonce: data.nonce }, "*");
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -28,10 +52,11 @@ export function ArtifactFrame({
 
   return (
     <iframe
-      key={`${kind}:${content.length}:${content.slice(0, 64)}`}
+      key={frameKey}
       ref={frameRef}
       src={ARTIFACT_FRAME_URL}
       sandbox="allow-scripts"
+      csp={ARTIFACT_FRAME_CSP.join("; ")}
       referrerPolicy="no-referrer"
       title={title}
       className="size-full border-0 bg-white"

@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { artifacts, botGuests, bots, db, users } from "../../../apps/web/src/server/db";
 import { artifactStore } from "../../../apps/web/src/server/api/artifacts/artifacts.store";
@@ -185,6 +186,83 @@ describe("artifacts", () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("frame-ancestors 'self'");
     const body = await response.text();
-    expect(body).toContain('postMessage({ type: "artifact.ready" }, "*")');
+    expect(body).toContain('postMessage({ type: "artifact.ready", nonce: nonce }, appOrigin)');
+  });
+
+  it("serves a frame shell that only renders the artifact it asked for", async () => {
+    const response = await app.request("/api/v1/artifact-frame");
+    const body = await response.text();
+    expect(body).toContain("artifact.ready");
+    expect(body).toMatch(/nonce/);
+    expect(body).toContain("data.nonce !== nonce");
+    expect(body).toContain("event.origin !== appOrigin");
+    expect(body).toContain("event.source !== window.parent");
+    expect(body).toContain('data.type !== "artifact.render"');
+    expect(body).toContain("window.parent.postMessage");
+  });
+
+  it("renders only a render request from the app origin that echoes the shell's nonce", async () => {
+    const body = await (await app.request("/api/v1/artifact-frame")).text();
+    const appOrigin = "http://localhost:3000";
+    const dom = new JSDOM(body, {
+      url: `${appOrigin}/api/v1/artifact-frame`,
+      runScripts: "dangerously",
+    });
+    const shell = dom.window;
+    const readies: { nonce: unknown }[] = [];
+    shell.addEventListener("message", (event) => {
+      const data = event.data as { type?: string; nonce?: unknown };
+      if (data?.type === "artifact.ready") readies.push({ nonce: data.nonce });
+    });
+    const send = (over: Record<string, unknown>, origin: string) =>
+      shell.dispatchEvent(
+        new shell.MessageEvent("message", {
+          data: { type: "artifact.render", kind: "html", content: "<p>FORGED</p>", ...over },
+          origin,
+          source: shell.parent,
+        }),
+      );
+
+    send({ nonce: "attacker-guess" }, appOrigin);
+    send({ nonce: null }, appOrigin);
+    send({ nonce: "attacker-guess" }, "https://evil.example");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(shell.document.body.textContent).not.toContain("FORGED");
+    expect(readies).toHaveLength(1);
+    expect(typeof readies[0]!.nonce).toBe("string");
+    expect((readies[0]!.nonce as string).length).toBeGreaterThanOrEqual(32);
+    shell.close();
+  });
+
+  it("renders the artifact when the app origin echoes the shell's own nonce", async () => {
+    const body = await (await app.request("/api/v1/artifact-frame")).text();
+    const appOrigin = "http://localhost:3000";
+    const dom = new JSDOM(body, {
+      url: `${appOrigin}/api/v1/artifact-frame`,
+      runScripts: "dangerously",
+      beforeParse(window) {
+        window.parent.postMessage = (data: unknown) => {
+          const message = data as { type?: string; nonce?: unknown };
+          if (message?.type === "artifact.ready" && typeof message.nonce === "string") {
+            window.dispatchEvent(
+              new window.MessageEvent("message", {
+                data: {
+                  type: "artifact.render",
+                  kind: "html",
+                  content: '<p id="real">REAL CONTENT</p>',
+                  nonce: message.nonce,
+                },
+                origin: appOrigin,
+                source: window.parent,
+              }),
+            );
+          }
+          return undefined;
+        };
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(dom.window.document.querySelector("#real")?.textContent).toBe("REAL CONTENT");
+    dom.window.close();
   });
 });

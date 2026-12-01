@@ -58,9 +58,16 @@ newest. Guests of a shared bot can read its artifacts but not restore them
 `GET /api/v1/artifact-frame` serves a fixed shell (`artifacts.frame.ts`) with
 a `sandbox allow-scripts` CSP, so the page has an opaque origin, no network
 (`connect-src 'none'`), no forms, no nested frames and no external images.
-`ArtifactFrame` loads it in an `<iframe sandbox="allow-scripts">`, waits for
-`artifact.ready` from that frame's window and posts the content back; the
-shell writes it as the document. Each version reloads the frame.
+`ArtifactFrame` loads it in an `<iframe sandbox="allow-scripts" csp="…">`; the
+embedder-required CSP (`ARTIFACT_FRAME_CSP` in `shared/api/artifacts.ts`) is
+enforced on every page that frame navigates to, so a page the artifact's own
+script navigates to cannot run. The handshake is nonce-protected and
+one-shot: the shell generates a random nonce and sends it in `artifact.ready`,
+the page answers `artifact.render` with that nonce exactly once per frame
+load, and the shell renders only a message from the app origin whose nonce
+matches. A page that navigated into the frame never saw the shell's nonce and
+cannot re-trigger the handshake. Each version reloads the frame, keyed by a
+hash of the whole content.
 
 ## Not built yet
 

@@ -36,7 +36,15 @@ token) or a sandboxed frame on an opaque or separate origin.
   and `connect-src 'none'`, so its document has an opaque origin even when
   opened directly, and can reach neither the session nor the network. The
   host posts the content to it after its `artifact.ready` message, checking
-  the message came from that frame's window. Markdown, code and Mermaid render
+  the message came from that frame's window. The handshake is
+  nonce-protected and one-shot: the shell generates a random nonce, the page
+  echoes it in `artifact.render`, and the shell renders only a message from
+  the app origin with the matching nonce; the page answers one ready message
+  per frame load. The embedder also sets the iframe's `csp` attribute
+  (`ARTIFACT_FRAME_CSP` in `shared/api/artifacts.ts`), a required policy a
+  page that navigates into the frame must accept, so navigations away have
+  no egress even on engines that ignore the attribute (the nonce and one-shot
+  handshake still hold the content). Markdown, code and Mermaid render
   in the app the way chat replies already do.
 
 ## Consequences

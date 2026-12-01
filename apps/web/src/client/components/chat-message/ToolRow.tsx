@@ -10,6 +10,7 @@ import {
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
 import { useOwnerActions } from "../../lib/owner-actions";
+import { linkTarget } from "../../lib/link-target";
 import { BotHandoff } from "../BotHandoff";
 import { CodeHandoffCard } from "../CodeHandoffCard";
 import { ArtifactCard } from "../artifacts/ArtifactCard";
@@ -92,16 +93,24 @@ export function ToolRow({
         )}
         {call.sources && call.sources.length > 0 && (
           <Trace>
-            {call.sources.map((source) => (
-              <a key={source.url} href={source.url} target="_blank" rel="noreferrer">
+            {call.sources.map((source) => {
+              const target = linkTarget(source.url, window.location.origin);
+              const line = (
                 <TraceLine>
                   <TraceIcon>
                     <ExternalLink />
                   </TraceIcon>
                   <TraceTitle>{source.title}</TraceTitle>
                 </TraceLine>
-              </a>
-            ))}
+              );
+              return target.kind === "text" ? (
+                <TraceLine key={source.url}>{line}</TraceLine>
+              ) : (
+                <a key={source.url} href={target.href} target="_blank" rel="noreferrer">
+                  {line}
+                </a>
+              );
+            })}
           </Trace>
         )}
       </div>

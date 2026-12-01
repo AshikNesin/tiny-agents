@@ -4,7 +4,7 @@
 import React from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ToolRow } from "@/components/chat-message/ToolRow";
 import { ArtifactPanel } from "@/components/artifacts/ArtifactPanel";
 import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
@@ -132,5 +132,97 @@ describe("artifact card and panel", () => {
     await userEvent.click(screen.getByRole("button", { name: /open/i }));
     expect(await screen.findByText("First draft")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Restore as latest" })).toBeNull();
+  });
+
+  it("renders the version a self-navigating artifact swapped to exactly once", async () => {
+    const api = fakeApi();
+    api.get("/bots/:id/artifacts/:artifactId", () => detail("html", 1));
+    api.get("/bots/:id/artifacts/:artifactId/versions/:seq", (): ArtifactVersion => ({
+      seq: 1,
+      op: "create",
+      title: "Landing page",
+      content: "<h1>Real artifact</h1>",
+      createdAt: at,
+    }));
+    renderChat("html", 1);
+
+    await userEvent.click(screen.getByRole("button", { name: /open/i }));
+    const frame = (await screen.findByTestId("artifact-frame")) as HTMLIFrameElement;
+    const sent: unknown[] = [];
+    const contentWindow = frame.contentWindow!;
+    vi.spyOn(contentWindow, "postMessage").mockImplementation(((data: unknown) => {
+      sent.push(data);
+      return undefined;
+    }) as typeof contentWindow.postMessage);
+
+    const fromFrame = (data: unknown) =>
+      window.dispatchEvent(
+        new MessageEvent("message", { data, origin: "null", source: contentWindow }),
+      );
+    fromFrame({ type: "artifact.ready", nonce: "shell-nonce" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual({
+      type: "artifact.render",
+      kind: "html",
+      content: "<h1>Real artifact</h1>",
+      nonce: "shell-nonce",
+    });
+
+    fromFrame({ type: "artifact.ready", nonce: "shell-nonce" });
+    fromFrame({ type: "artifact.ready", nonce: "attacker-replayed-nonce" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("sends the panel's version into the frame only through the frame it mounted", async () => {
+    const api = fakeApi();
+    api.get("/bots/:id/artifacts/:artifactId", () => detail("html", 2));
+    api.get("/bots/:id/artifacts/:artifactId/versions/:seq", ({ params }): ArtifactVersion => ({
+      seq: Number(params.seq),
+      op: "create",
+      title: "Landing page",
+      content: Number(params.seq) === 1 ? "<h1>Version one</h1>" : "<h1>Version two</h1>",
+      createdAt: at,
+    }));
+    renderChat("html", 1);
+
+    await userEvent.click(screen.getByRole("button", { name: /open/i }));
+    const frame = (await screen.findByTestId("artifact-frame")) as HTMLIFrameElement;
+    const sent: unknown[] = [];
+    const contentWindow = frame.contentWindow!;
+    vi.spyOn(contentWindow, "postMessage").mockImplementation(((data: unknown) => {
+      sent.push(data);
+      return undefined;
+    }) as typeof contentWindow.postMessage);
+    const fromFrame = (data: unknown) =>
+      window.dispatchEvent(
+        new MessageEvent("message", { data, origin: "null", source: contentWindow }),
+      );
+
+    fromFrame({ type: "artifact.ready", nonce: "n-1" });
+    expect(sent).toHaveLength(1);
+    expect((sent[0] as { content: string }).content).toBe("<h1>Version one</h1>");
+
+    useArtifactPanel.getState().show({ artifactId: "art1", seq: 2 });
+    const second = await waitFor(() => {
+      const current = screen.getByTestId("artifact-frame") as HTMLIFrameElement;
+      expect(current).not.toBe(frame);
+      return current;
+    });
+    const secondWindow = second.contentWindow!;
+    vi.spyOn(secondWindow, "postMessage").mockImplementation(((data: unknown) => {
+      sent.push(data);
+      return undefined;
+    }) as typeof secondWindow.postMessage);
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { type: "artifact.ready", nonce: "n-2" },
+        origin: "null",
+        source: secondWindow,
+      }),
+    );
+    await waitFor(() =>
+      expect((sent[1] as { content: string } | undefined)?.content).toBe("<h1>Version two</h1>"),
+    );
+    expect((sent[1] as { nonce: string }).nonce).toBe("n-2");
   });
 });

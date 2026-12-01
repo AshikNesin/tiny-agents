@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Streamdown } from "streamdown";
+import { linkTarget } from "./link-target";
 import { MermaidBlock } from "./mermaid-block";
 
 type ParagraphProps = ComponentProps<"p"> & { node?: unknown };
@@ -30,18 +31,29 @@ function MarkdownParagraph({ node: _node, children, ...props }: ParagraphProps) 
 type AnchorProps = ComponentProps<"a"> & { node?: unknown };
 
 function MarkdownAnchor({ node: _node, href, children, ...props }: AnchorProps) {
-  if (typeof href === "string" && href.startsWith("/")) {
+  if (typeof href !== "string") {
     return (
-      <Link to={href} {...props}>
+      <a {...props} href={href}>
+        {children}
+      </a>
+    );
+  }
+  const target = linkTarget(href, window.location.origin);
+  if (target.kind === "internal") {
+    return (
+      <Link to={target.href} {...props}>
         {children}
       </Link>
     );
   }
-  return (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  );
+  if (target.kind === "external") {
+    return (
+      <a {...props} href={target.href}>
+        {children}
+      </a>
+    );
+  }
+  return <span {...props}>{children}</span>;
 }
 
 export const markdownComponents = { p: MarkdownParagraph, a: MarkdownAnchor };
