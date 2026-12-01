@@ -1120,7 +1120,7 @@ describe("thread lifecycle", () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const { archiveCodeThread } =
-      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
+      await import("../../../../apps/web/src/server/api/code/code.lifecycle");
     await commit(thread.worktree, "a.txt");
     await archiveCodeThread(thread.id, true);
     expect(existsSync(thread.worktree)).toBe(false);
@@ -1137,6 +1137,37 @@ describe("thread lifecycle", () => {
 
     await archiveCodeThread(thread.id, false);
     expect(existsSync(join(thread.worktree, "a.txt"))).toBe(true);
+  });
+
+  it("drops a deleted thread's PR link and its reconcile job, so another thread can link the PR", async () => {
+    harness.remove = async () => {};
+    const project = await newProject();
+    const first = await newThread(project.id);
+    const second = await newThread(project.id, "Take over the login fix");
+    await commit(first.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${first.worktree} push --quiet ${bare} HEAD:refs/heads/${first.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: first.branch, base: "main", title: "Login fix", body: "", draft: false },
+    );
+    expect((await pr(first.id)).active?.number).toBe(1);
+    const waiting = async () =>
+      (await db.select().from(jobs)).filter((job) => job.state === "created").length;
+    expect(await waiting()).toBeGreaterThan(0);
+
+    const removed = await call("DELETE", `/threads/${encodeURIComponent(first.id)}`);
+    expect(removed.status).toBe(200);
+    expect(await waiting()).toBe(0);
+
+    const linked = await call<ThreadPullsView>(
+      "POST",
+      `/threads/${encodeURIComponent(second.id)}/pr/link`,
+      { number: 1 },
+    );
+    expect([linked.status, linked.body.data?.active?.number]).toEqual([201, 1]);
   });
 });
 

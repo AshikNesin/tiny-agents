@@ -21,7 +21,6 @@ import { codeHub, type CodeHub } from "./code.hub";
 import { follow, markSeen } from "./code.store";
 import {
   getProject,
-  onProjectThreadDeleted,
   projectThread,
   startProjectThread,
   withWorkflowInstructions,
@@ -30,7 +29,7 @@ import { codeChanges } from "./code.changes";
 import { editorSshTarget } from "./code.editor";
 import { codeGitHub } from "./code.github";
 import { noteOwnerInput } from "../pulls/pulls.service";
-import { archiveCodeThread } from "../pulls/pulls.reconcile";
+import { archiveCodeThread, deleteCodeThread } from "./code.lifecycle";
 import { threadReview } from "./code.review";
 import { rewindThread, undoRewind } from "./code.rewind";
 import { startRun, stopRun } from "./code.runs";
@@ -424,9 +423,7 @@ router.on(E.archive, "signedIn", async (c) => {
 router.on(E.remove, "signedIn", async (c) => {
   const { instance, nativeId, id } = thread(c);
   await run(() => need(instance, "remove", "delete threads")(nativeId));
-  await onProjectThreadDeleted(id);
-  await db.delete(codeThreads).where(eq(codeThreads.id, id));
-  void hub().refresh(instance.id);
+  await deleteCodeThread(id);
   return reply(c, { deleted: true });
 });
 

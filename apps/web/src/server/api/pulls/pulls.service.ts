@@ -194,11 +194,19 @@ export async function linkPull(threadId: string, number: number): Promise<CodePu
   return (await getPull(row.id)) ?? row;
 }
 
+async function dropPull(pull: CodePullRow): Promise<void> {
+  if (pull.pendingJobId) await cancelPendingJob(pull.pendingJobId);
+  await deletePull(pull.id);
+}
+
 export async function unlinkPull(threadId: string): Promise<void> {
   const open = await openPullOf(threadId);
   if (!open) throw Boom.notFound("The thread has no open pull request.");
-  if (open.pendingJobId) await cancelPendingJob(open.pendingJobId);
-  await deletePull(open.id);
+  await dropPull(open);
+}
+
+export async function forgetThreadPulls(threadId: string): Promise<void> {
+  for (const pull of await pullsOf(threadId)) await dropPull(pull);
 }
 
 async function branchesOf(thread: CodeThreadRow, project: CodeProjectRow): Promise<string[]> {

@@ -4,7 +4,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { addJob } from "@groot/jobs/server/queue";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { GitHubError, type GitHubClient, type PullSnapshot } from "@tiny-agents/github";
-import { codeThreads, db, jobs, type CodePullRow, type CodeProjectRow } from "../../db";
+import { db, jobs, type CodePullRow, type CodeProjectRow } from "../../db";
 import { codePullUpdate, type CodePullKind } from "../notifications/notifications.events";
 import {
   checksJustFailed,
@@ -17,23 +17,17 @@ import {
 import { cancelPendingJob } from "../pending-jobs";
 import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
-import { threadKey } from "../code/code.threads";
+import { archiveCodeThread } from "../code/code.lifecycle";
 import { reportPull, type PullReportKind } from "../code/code.report";
 import { finishPass, startPass, timeOutPass } from "../code/code.passes";
 import { yoloWaiting } from "../code/code.yolo";
-import {
-  onProjectThreadArchived,
-  projectSettings,
-  projectThread,
-  repoOf,
-} from "../code/code.projects";
+import { projectSettings, projectThread, repoOf } from "../code/code.projects";
 import {
   appCommentIds,
   cacheSnapshot,
   cachedSnapshot,
   getPull,
   moveLoop,
-  openPullOf,
   openPulls,
   passRecord,
   passesOf,
@@ -312,25 +306,6 @@ async function archiveThread(threadId: string): Promise<void> {
   } catch (error) {
     logger.warn({ error, threadId }, "Code: could not archive a finished thread");
   }
-}
-
-export async function archiveCodeThread(threadId: string, archived: boolean): Promise<string[]> {
-  const target = codeHub()?.resolve(threadId);
-  const canArchive = target?.instance.archive && target.instance.capabilities().threads.archive;
-  const moved = canArchive
-    ? (await target.instance.archive!(target.nativeId, archived)).moved.map((child) =>
-        threadKey(target.instance.id, child),
-      )
-    : [];
-  for (const id of new Set([threadId, ...moved])) {
-    await db.update(codeThreads).set({ archived }).where(eq(codeThreads.id, id));
-    const open = archived ? await openPullOf(id) : undefined;
-    if (open)
-      await moveLoop(open.id, "off", { reason: "The thread was archived.", autofix: false });
-    await onProjectThreadArchived(id, archived);
-  }
-  if (target) void codeHub()?.refresh(target.instance.id);
-  return moved;
 }
 
 export async function armReconcile(

@@ -22,7 +22,7 @@ import { createDeliveries, type DeliveryRuntime } from "../bots/bots.delivery";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
 import { codeHub } from "./code.hub";
 import { listProjects, projectSettings, startProjectThread } from "./code.projects";
-import { archiveCodeThread } from "../pulls/pulls.reconcile";
+import { archiveCodeThread } from "./code.lifecycle";
 import { startRun } from "./code.runs";
 import {
   askedFrom,

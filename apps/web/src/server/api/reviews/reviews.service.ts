@@ -36,7 +36,7 @@ import { getTerminalService } from "../terminal/terminal.instance";
 import { reviewCard } from "../../../shared/code-messages";
 import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
-import { archiveCodeThread } from "../pulls/pulls.reconcile";
+import { archiveCodeThread } from "../code/code.lifecycle";
 import { app } from "../../app-root";
 import { applyTitle } from "../code/code.naming";
 import { projectModel, repoOf } from "../code/code.projects";

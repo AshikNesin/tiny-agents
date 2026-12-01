@@ -427,7 +427,7 @@ describe("reviewing a Code thread's own PR", () => {
     const { threadId, head } = await threadPull();
     const review = await open();
     const { archiveCodeThread } =
-      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
+      await import("../../../../apps/web/src/server/api/code/code.lifecycle");
 
     await archiveCodeThread(threadId, true);
 
