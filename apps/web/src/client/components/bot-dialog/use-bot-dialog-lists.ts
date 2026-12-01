@@ -4,20 +4,13 @@ import type { SkillSummary } from "../../../shared/api/skills";
 import { useCapabilities } from "../../queries/capabilities";
 import { useConnections } from "../../queries/connections";
 import { useGuests } from "../../queries/people";
-import type { Resource } from "../../queries/resource";
 import { useSkills } from "../../queries/skills";
 
-function listed<T>(resource: Resource<T[]>): T[] | undefined {
-  if (resource.status === "ready") return resource.data;
-  if (resource.status === "failed") return resource.last;
-  return undefined;
-}
-
 export function useBotDialogLists(open: boolean) {
-  const capabilities = listed(useCapabilities("Failed to load toolkits", { enabled: open }));
-  const allConnections = listed(useConnections({ enabled: open }));
-  const allSkills = listed(useSkills({ enabled: open }));
-  const allGuests = listed(useGuests({ enabled: open }));
+  const capabilities = useCapabilities("Failed to load toolkits", { enabled: open }).latest;
+  const allConnections = useConnections({ enabled: open }).latest;
+  const allSkills = useSkills({ enabled: open }).latest;
+  const allGuests = useGuests({ enabled: open }).latest;
 
   const guests = useMemo(() => allGuests ?? [], [allGuests]);
   const skills = useMemo<SkillSummary[]>(

@@ -392,12 +392,7 @@ function SessionTrace({ detail }: { detail: TraceSessionDetail }) {
 export function TraceDetailPage() {
   const { id = "" } = useParams();
   const resource = useTraceSession(id);
-  const data =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? resource.last
-        : undefined;
+  const data = resource.latest;
   const session = data?.session;
   const link = session ? chatLink(session) : undefined;
   const breadcrumb = (

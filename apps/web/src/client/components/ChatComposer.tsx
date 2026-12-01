@@ -260,23 +260,13 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const mentionOpen = mention !== null && !mentionClosed;
   const owner = viewerRole(useViewer()) === "owner";
   const skillLibrary = useSkills({ enabled: owner });
-  const library =
-    skillLibrary.status === "ready"
-      ? skillLibrary.data
-      : skillLibrary.status === "failed"
-        ? (skillLibrary.last ?? null)
-        : null;
+  const library = skillLibrary.latest ?? null;
   const botSkills = useMemo(
     () => (library ?? []).filter((skill) => bot.skillIds.includes(skill.id)),
     [library, bot.skillIds],
   );
   const botTools = useBotTools(bot.id, { enabled: owner });
-  const toolChoices =
-    botTools.status === "ready"
-      ? botTools.data
-      : botTools.status === "failed"
-        ? (botTools.last ?? null)
-        : null;
+  const toolChoices = botTools.latest ?? null;
   const [tools, setTools] = useState<string[]>([]);
   const skillToken = owner ? activeSkillToken(text, caret) : null;
   const slashQuery = skillToken?.query ?? null;

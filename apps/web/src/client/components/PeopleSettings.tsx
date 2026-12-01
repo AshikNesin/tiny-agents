@@ -16,8 +16,8 @@ const EMPTY = { name: "", email: "", password: "" };
 export function PeopleSettings() {
   const list = useGuests();
   const { add: addGuest, remove: removeGuest } = useGuestMutations();
-  const guests = list.status === "ready" ? list.data : list.status === "failed" ? list.last : null;
-  const loadError = list.status === "failed" ? list.loadError : null;
+  const guests = list.latest;
+  const loadError = list.loadError;
   const [form, setForm] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
   const bots = useBotsStore((s) => s.bots);

@@ -280,9 +280,8 @@ function LogExcerpt({
     "Could not read the log.",
     { structuralSharing: false },
   );
-  const log =
-    read.status === "ready" ? read.data : read.status === "failed" ? (read.last ?? null) : null;
-  const error = read.status === "failed" ? read.loadError : null;
+  const log = read.latest ?? null;
+  const error = read.loadError;
   const refresh = read.refresh;
 
   useRefreshOn(check.state, refresh);

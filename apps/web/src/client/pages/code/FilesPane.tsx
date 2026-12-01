@@ -282,12 +282,7 @@ export function FilesPane({
     onFocused();
   }, [focus, onFocused]);
 
-  const changedFiles =
-    changed.status === "ready"
-      ? changed.data
-      : changed.status === "failed"
-        ? (changed.last ?? [])
-        : [];
+  const changedFiles = changed.latest ?? [];
   const openStatus = changedFiles.find((entry) => entry.path === open)?.status;
   const clearSearch = () => {
     setText("");

@@ -53,8 +53,7 @@ export function useNextMessage(
     "No suggestion.",
     { enabled: live },
   );
-  const answered =
-    answer.status === "ready" ? answer.data : answer.status === "failed" ? answer.last : undefined;
+  const answered = answer.latest;
   const suggestion = live ? (answered?.suggestion ?? null) : null;
   useEffect(() => {
     if (suggestion && agent !== null) setBest({ agent, text: suggestion });

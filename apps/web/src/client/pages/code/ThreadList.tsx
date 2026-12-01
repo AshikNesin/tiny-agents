@@ -194,12 +194,7 @@ function ArchivedRows({ activeId, harnesses }: { activeId?: string; harnesses: H
     () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
-  const data =
-    archived.status === "ready"
-      ? archived.data
-      : archived.status === "failed"
-        ? archived.last
-        : undefined;
+  const data = archived.latest;
   if (!data) return <Spinner className="mx-2 my-1 size-3.5" />;
   const rows = data.filter((row) => !row.parentId && !row.review);
   if (rows.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">None.</p>;

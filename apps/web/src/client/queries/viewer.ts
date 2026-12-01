@@ -15,6 +15,5 @@ export const useViewer = (): Resource<ViewerRole> =>
 
 export function viewerRole(viewer: Resource<ViewerRole>): KnownViewer {
   if (viewer.status === "loading") return "loading";
-  if (viewer.status === "ready") return viewer.data;
-  return viewer.last ?? "unknown";
+  return viewer.latest ?? "unknown";
 }

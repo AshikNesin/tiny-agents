@@ -144,12 +144,7 @@ function BotsWithoutMemories({
 export function MemoryPage() {
   const resource = useMemories();
   const { refresh } = resource;
-  const data =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const data = resource.latest ?? null;
   const bots = data?.bots ?? null;
   const memories = useMemo(() => data?.memories ?? {}, [data]);
   const memoryEnabled = useMemoryEnabled(bots ?? []);

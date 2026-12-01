@@ -20,12 +20,7 @@ import { HookUrlDialog } from "./HookUrlDialog";
 export function Routines() {
   const resource = useRoutines();
   const { refresh } = resource;
-  const data =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const data = resource.latest ?? null;
   const routines = data?.routines ?? null;
   const runs = data?.runs ?? null;
   const mutations = useRoutineMutations();
