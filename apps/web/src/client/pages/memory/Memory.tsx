@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Brain, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -50,10 +50,11 @@ interface MemoryGroup {
 
 function groupMemories(rows: MemoryRecord[]): MemoryGroup[] {
   const groups: MemoryGroup[] = CATEGORY_ORDER.map((category) => ({ category, rows: [] }));
+  const byCategory = new Map(groups.map((group) => [group.category, group]));
   const archived: MemoryGroup = { category: "archived", rows: [] };
   for (const row of rows) {
     if (row.status === "archived") archived.rows.push(row);
-    else groups.find((g) => g.category === row.category)?.rows.push(row);
+    else byCategory.get(row.category)?.rows.push(row);
   }
   return [
     ...groups.filter((g) => g.rows.length > 0),
@@ -468,19 +469,15 @@ function MemoryEditor({
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { create, update } = useMemoryMutations();
-
-  useEffect(() => {
-    if (!editor) {
-      setLoadedKey(null);
-      return;
+  const editorKey = editor ? (editor.memory?.id ?? `new:${editor.botId}`) : null;
+  if (editorKey !== loadedKey) {
+    setLoadedKey(editorKey);
+    if (editor && editorKey !== null) {
+      setText(editor.memory?.text ?? "");
+      setCategory(editor.memory?.category ?? "preference");
+      setRestore(editor.memory !== null && INACTIVE_STATUSES.has(editor.memory.status));
     }
-    const key = editor.memory?.id ?? `new:${editor.botId}`;
-    if (key === loadedKey) return;
-    setLoadedKey(key);
-    setText(editor.memory?.text ?? "");
-    setCategory(editor.memory?.category ?? "preference");
-    setRestore(editor.memory !== null && INACTIVE_STATUSES.has(editor.memory.status));
-  }, [editor, loadedKey]);
+  }
 
   const save = async () => {
     if (!editor || !text.trim()) return;

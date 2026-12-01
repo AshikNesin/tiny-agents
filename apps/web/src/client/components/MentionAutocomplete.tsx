@@ -1,5 +1,5 @@
 import {
-  useEffect,
+  useCallback,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -44,6 +44,8 @@ export function MentionAutocomplete({
   filtered = false,
 }: MentionAutocompleteProps) {
   const [selected, setSelected] = useState(0);
+  const [queryMark, setQueryMark] = useState(query);
+  const [countMark, setCountMark] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
   const matches = useMemo(() => {
@@ -52,12 +54,14 @@ export function MentionAutocomplete({
     return bots.filter((bot) => bot.name.toLowerCase().startsWith(q));
   }, [bots, query, filtered]);
 
-  useEffect(() => {
+  if (query !== queryMark) {
+    setQueryMark(query);
+    setCountMark(matches.length);
     setSelected(0);
-  }, [query]);
-  useEffect(() => {
+  } else if (matches.length !== countMark) {
+    setCountMark(matches.length);
     setSelected((i) => Math.min(i, Math.max(0, matches.length - 1)));
-  }, [matches.length]);
+  }
 
   useLayoutEffect(() => {
     listRef.current
@@ -65,37 +69,43 @@ export function MentionAutocomplete({
       ?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  const pick = (bot: MentionableBot) => {
-    onSelect(bot);
-    onClose();
-  };
-
-  const handleKeyDown = (e: KeyboardEvent): boolean => {
-    if (matches.length === 0) return false;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSelected((i) => (i + 1) % matches.length);
-      return true;
-    }
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelected((i) => (i - 1 + matches.length) % matches.length);
-      return true;
-    }
-    if (e.key === "Enter" || e.key === "Tab") {
-      e.preventDefault();
-      pick(matches[selected]!);
-      return true;
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
+  const pick = useCallback(
+    (bot: MentionableBot) => {
+      onSelect(bot);
       onClose();
-      return true;
-    }
-    return false;
-  };
+    },
+    [onSelect, onClose],
+  );
 
-  useImperativeHandle(ref, () => ({ handleKeyDown }), [matches, selected]);
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent): boolean => {
+      if (matches.length === 0) return false;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setSelected((i) => (i + 1) % matches.length);
+        return true;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setSelected((i) => (i - 1 + matches.length) % matches.length);
+        return true;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        pick(matches[selected]!);
+        return true;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return true;
+      }
+      return false;
+    },
+    [matches, selected, pick, onClose],
+  );
+
+  useImperativeHandle(ref, () => ({ handleKeyDown }), [handleKeyDown]);
 
   if (matches.length === 0) return null;
 

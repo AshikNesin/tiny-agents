@@ -62,7 +62,7 @@ publicConnectionsRouter.on(connectionOAuthPages.callback, [authRateLimiter], asy
   return c.html(
     `<!doctype html><meta charset="utf-8"><title>Signed in</title><script>` +
       `if (window.opener) { window.opener.postMessage(${payload}, location.origin); window.close(); }` +
-      ` else { location.replace(${JSON.stringify(fallback)}); }` +
+      ` else { location.replace(${JSON.stringify(fallback).replace(/</g, "\\u003c")}); }` +
       `</script>`,
     200,
   );

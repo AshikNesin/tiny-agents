@@ -109,6 +109,7 @@ async function save(
       ["username", "email", "tel"].includes(f.autocomplete),
   );
   const number = of((f) => f.type === "card_number");
+  if (!URL.canParse(request.origin)) throw Boom.badRequest("That origin is not a URL.");
   const host = new URL(request.origin).host;
   const origins = request.frameOrigin ? [request.origin, request.frameOrigin] : [request.origin];
   if (password || username) {

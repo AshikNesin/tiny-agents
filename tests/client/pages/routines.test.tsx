@@ -342,6 +342,17 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday")).toHaveLength(1);
   });
 
+  it("clears an unsaved new routine when the editor is opened again", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.type(screen.getByLabelText("Prompt"), "leftover draft");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: /new routine/i }));
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("starts a new routine daily on the only bot and names it from the prompt", async () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });

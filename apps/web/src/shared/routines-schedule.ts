@@ -4,6 +4,31 @@ import type { ClockSchedule, Schedule } from "./api/routines";
 
 export const TZ_IST = "Asia/Kolkata";
 
+const IST_STAMP = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ_IST,
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+const IST_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TZ_IST,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const IST_CLOCK = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ_IST,
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 export const MIN_INTERVAL_MINUTES = 15;
 export const MAX_INTERVAL_MINUTES = 1440;
 export const MAX_NAME_CHARS = 80;
@@ -13,18 +38,7 @@ export const MAX_PROGRESS_CHARS = 1_500;
 export function formatIst(value: Date | string | number): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ_IST,
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-    .format(date)
-    .replace(/(\d{2}:\d{2})$/, "$1 IST");
+  return IST_STAMP.format(date).replace(/(\d{2}:\d{2})$/, "$1 IST");
 }
 
 export function describeSchedule(schedule: Schedule): string {
@@ -91,17 +105,7 @@ export function onceAtFromIstInput(value: string): string {
 export function istInputFromAt(at: string): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return "";
-  const day = new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ_IST,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-  const time = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ_IST,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
+  const day = IST_DAY.format(date);
+  const time = IST_CLOCK.format(date);
   return time === "24:00" ? "" : `${day}T${time}`;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -43,12 +43,14 @@ export function CreateSkillDialog({
   const { create: createSkill } = useSkillMutations();
   const [touched, setTouched] = useState({ name: false, description: false });
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setForm(EMPTY_FORM);
       setTouched({ name: false, description: false });
     }
-  }, [open]);
+  }
 
   const name = form.name.trim();
   const nameError = nameProblem(name);

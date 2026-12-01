@@ -330,9 +330,11 @@ export function useLiveView<S, I extends LiveItem>(adapter: LiveViewSource<S, I>
   const item = status ? adapter.select(status) : undefined;
 
   const streaming = isStreaming(kind, item);
-  useEffect(() => {
+  const [streamingMark, setStreamingMark] = useState(streaming);
+  if (streamingMark !== streaming) {
+    setStreamingMark(streaming);
     if (!streaming) setVncState("connecting");
-  }, [streaming]);
+  }
 
   const apply = (change: LiveChange) =>
     client.setQueryData<S>(statusKey, (current) => {

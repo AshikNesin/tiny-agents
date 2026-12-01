@@ -14,13 +14,15 @@ const TZ = TZ_IST;
 
 const DEFAULT_IST_TIME = "09:00";
 
+const IST_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 function defaultOnceInput(now = new Date()): string {
-  const date = new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(now.getTime() + 24 * 60 * 60_000));
+  const date = IST_DAY.format(new Date(now.getTime() + 24 * 60 * 60_000));
   return `${date}T${DEFAULT_IST_TIME}`;
 }
 
