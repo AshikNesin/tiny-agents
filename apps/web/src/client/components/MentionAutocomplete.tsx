@@ -69,10 +69,13 @@ export function MentionAutocomplete({
       ?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  const pick = (bot: MentionableBot) => {
-    onSelect(bot);
-    onClose();
-  };
+  const pick = useCallback(
+    (bot: MentionableBot) => {
+      onSelect(bot);
+      onClose();
+    },
+    [onSelect, onClose],
+  );
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent): boolean => {
@@ -89,8 +92,7 @@ export function MentionAutocomplete({
       }
       if (e.key === "Enter" || e.key === "Tab") {
         e.preventDefault();
-        onSelect(matches[selected]!);
-        onClose();
+        pick(matches[selected]!);
         return true;
       }
       if (e.key === "Escape") {
@@ -100,7 +102,7 @@ export function MentionAutocomplete({
       }
       return false;
     },
-    [matches, selected, onSelect, onClose],
+    [matches, selected, pick, onClose],
   );
 
   useImperativeHandle(ref, () => ({ handleKeyDown }), [handleKeyDown]);

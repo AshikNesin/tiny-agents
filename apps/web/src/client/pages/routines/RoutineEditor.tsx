@@ -64,8 +64,14 @@ export function RoutineEditor({
     }
   }
 
-  const routineKey = open ? (routine?.id ?? null) : loadedId;
-  if (open && routineKey !== loadedId) {
+  const routineKey = routine?.id ?? null;
+  const [wasOpen, setWasOpen] = useState(open);
+  const opened = open && !wasOpen;
+  if (open !== wasOpen) setWasOpen(open);
+  if (opened && routineKey === null) {
+    setLoadedId(null);
+    setForm(defaultForm());
+  } else if (open && routineKey !== loadedId) {
     setLoadedId(routineKey);
     setForm(routine ? formFromRoutine(routine) : defaultForm());
   }
