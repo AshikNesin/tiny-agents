@@ -14,12 +14,7 @@ export function useProjects(): {
 } {
   const listed = useResource(["code", "projects"], () => projectsApi.list(), "");
   return {
-    projects:
-      listed.status === "ready"
-        ? listed.data
-        : listed.status === "failed"
-          ? (listed.last ?? null)
-          : null,
+    projects: listed.latest ?? null,
     reload: listed.refresh,
   };
 }

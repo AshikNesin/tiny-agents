@@ -36,7 +36,7 @@ import {
   type ThreadSummary,
 } from "../../lib/code/api";
 import { RESOURCE_MUTATION } from "../../queries/resource";
-import { foldTurns, lastErrorId, turnStarts } from "../../lib/code/transcript";
+import { foldTurns, lastErrorId, lastTurnText, turnStarts } from "../../lib/code/transcript";
 import { useCodeThread, type ThreadState } from "../../lib/code/use-thread";
 import { useCodeStore } from "../../store/code";
 import { useViewer, viewerRole } from "../../queries/viewer";
@@ -45,7 +45,6 @@ import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { Composer } from "./Composer";
 import { PageKeys, type KeyCommand } from "../../components/keys";
 import { OpenInEditor } from "./OpenInEditor";
-import type { LastTurn } from "./use-next-message";
 import { PendingComments } from "./PendingComments";
 import {
   ContextRing,
@@ -322,19 +321,6 @@ function Queued({
   );
 }
 
-function lastTurnOf(items: readonly { kind: string; text?: unknown }[]): LastTurn | null {
-  let agent: string | null = null;
-  for (let at = items.length - 1; at >= 0; at -= 1) {
-    const item = items[at]!;
-    if (item.kind === "assistant" && agent === null && typeof item.text === "string") {
-      agent = item.text;
-    } else if (item.kind === "user" && typeof item.text === "string") {
-      return agent ? { user: item.text, agent } : null;
-    }
-  }
-  return null;
-}
-
 export function ThreadView({
   id,
   harness,
@@ -375,7 +361,7 @@ export function ThreadView({
   const comments = useThreadComments(id, owner);
   const commentsSent = useCommentStore((s) => s.sent);
   useMarkSeen(id, state.cursor);
-  const lastTurn = useMemo(() => lastTurnOf(items), [items]);
+  const lastTurn = useMemo(() => lastTurnText(items), [items]);
 
   const run = useCallback(async (what: string, action: () => Promise<unknown>) => {
     try {

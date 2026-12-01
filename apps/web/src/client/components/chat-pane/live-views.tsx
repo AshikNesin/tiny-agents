@@ -24,10 +24,7 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
   const computer = usePanel(useCallback(() => setFront("computer"), []));
   const [layout, setLayout] = useLiveLayout();
   const computerStatus = useComputerStatus(bot.id);
-  const computerConfigured =
-    computerStatus.status === "ready"
-      ? computerStatus.data.configured
-      : computerStatus.status === "failed" && computerStatus.last?.configured === true;
+  const computerConfigured = computerStatus.latest?.configured === true;
   const showBrowser = browser.open && (!computer.open || front === "browser");
   const showComputer = computer.open && (!browser.open || front === "computer");
   const hasComputer = computerConfigured || computer.open || computerActive;

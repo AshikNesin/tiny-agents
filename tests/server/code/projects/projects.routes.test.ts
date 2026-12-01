@@ -7,7 +7,7 @@ import { hashPassword } from "@groot/core/utils/password.utils";
 import { createNamespaceKv } from "@groot/core/kv";
 import { FIXED_NOW } from "../../../test-clock";
 import { api, createTestApp } from "../../helpers";
-import { authToken, eventually, resetAppTables } from "../../fixtures";
+import { authToken, eventually, resetAppTables, seedBot } from "../../fixtures";
 import {
   bots,
   codeAutofixPasses,
@@ -27,6 +27,7 @@ import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.w
 import { onTurnEnded } from "../../../../apps/web/src/server/api/pulls/pulls.service";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff, threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
+import { codeStore } from "../../../../apps/web/src/server/api/code/code.bots";
 import { threadIdOf } from "@tiny-agents/code/server";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import type {
@@ -1065,6 +1066,26 @@ describe("Auto-fix", () => {
     expect((await pr(thread.id)).active?.loop.status).toBe("watching");
   });
 
+  it("goes on when the owner sends line comments instead of a message", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    await pr(thread.id);
+    await agentFinishes(thread, "I could not reproduce it.");
+    expect((await pr(thread.id)).active?.loop.status).toBe("needs_input");
+    const enc = encodeURIComponent(thread.id);
+    const draft = await call("POST", `/threads/${enc}/review/drafts`, {
+      path: "a.txt",
+      startLine: 1,
+      endLine: 1,
+      body: "Log the retry count here",
+    });
+    expect(draft.status).toBe(201);
+
+    const sent = await call("POST", `/threads/${enc}/review/send`);
+    expect(sent.status).toBe(200);
+    expect((await pr(thread.id)).active?.loop.status).toBe("watching");
+  });
+
   it("ignores comments from authors it does not trust, and says so in the tab", async () => {
     const thread = await publishedThread();
     github.pull(1).threads = [
@@ -1120,7 +1141,7 @@ describe("thread lifecycle", () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const { archiveCodeThread } =
-      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
+      await import("../../../../apps/web/src/server/api/code/code.lifecycle");
     await commit(thread.worktree, "a.txt");
     await archiveCodeThread(thread.id, true);
     expect(existsSync(thread.worktree)).toBe(false);
@@ -1137,6 +1158,37 @@ describe("thread lifecycle", () => {
 
     await archiveCodeThread(thread.id, false);
     expect(existsSync(join(thread.worktree, "a.txt"))).toBe(true);
+  });
+
+  it("drops a deleted thread's PR link and its reconcile job, so another thread can link the PR", async () => {
+    harness.remove = async () => {};
+    const project = await newProject();
+    const first = await newThread(project.id);
+    const second = await newThread(project.id, "Take over the login fix");
+    await commit(first.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${first.worktree} push --quiet ${bare} HEAD:refs/heads/${first.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: first.branch, base: "main", title: "Login fix", body: "", draft: false },
+    );
+    expect((await pr(first.id)).active?.number).toBe(1);
+    const waiting = async () =>
+      (await db.select().from(jobs)).filter((job) => job.state === "created").length;
+    expect(await waiting()).toBeGreaterThan(0);
+
+    const removed = await call("DELETE", `/threads/${encodeURIComponent(first.id)}`);
+    expect(removed.status).toBe(200);
+    expect(await waiting()).toBe(0);
+
+    const linked = await call<ThreadPullsView>(
+      "POST",
+      `/threads/${encodeURIComponent(second.id)}/pr/link`,
+      { number: 1 },
+    );
+    expect([linked.status, linked.body.data?.active?.number]).toEqual([201, 1]);
   });
 });
 
@@ -1321,6 +1373,50 @@ describe("editing an earlier turn", () => {
     await codeHub()!.refresh("fake");
     const listed = await call<Array<{ id: string }>>("GET", "/threads");
     expect(listed.body.data!.map((row) => row.id)).toEqual([thread.id]);
+  });
+
+  it("sends a bot's message that waited on the edit to the new conversation", async () => {
+    const { thread, enc } = await twoTurns();
+    const bot = await seedBot();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let forking = false;
+    harness.forkBefore = async (nativeId, at) => {
+      forking = true;
+      await held;
+      return { nativeId: `${nativeId}-before-${at}` };
+    };
+
+    const hub = codeHub()!;
+    const serial = hub.serial.bind(hub);
+    let queued = 0;
+    hub.serial = (key, work) => {
+      if (key === `send:${thread.id}`) queued += 1;
+      return serial(key, work);
+    };
+
+    const rewound = call("POST", `/threads/${enc}/rewind`, {
+      at: "u2",
+      turn: 1,
+      turns: 2,
+      text: "do the second thing differently",
+    });
+    await eventually(() => expect(forking).toBe(true));
+    const sent = codeStore.send({
+      conversationId: Number(bot.conversationId),
+      idempotencyKey: "after-edit",
+      threadId: thread.id,
+      message: "and add a test",
+    });
+    await eventually(() => expect(queued).toBe(2));
+    release();
+
+    expect((await rewound).status).toBe(200);
+    expect(await sent).toEqual({ status: "accepted" });
+    expect(harness.sent.at(-1)).toMatchObject({
+      nativeId: `${thread.nativeId}-before-u2`,
+      message: "and add a test",
+    });
   });
 
   it("undoes the edit: the old conversation and the files it had come back", async () => {

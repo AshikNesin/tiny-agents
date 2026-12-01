@@ -15,8 +15,7 @@ export function ReviewListSettings() {
     () => reviewsApi.settings(),
     "Could not read your review list settings.",
   );
-  const settings =
-    stored.status === "ready" ? stored.data : stored.status === "failed" ? stored.last : undefined;
+  const settings = stored.latest;
   if (!settings) {
     return (
       <div className="flex justify-center p-6">

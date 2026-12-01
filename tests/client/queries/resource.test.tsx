@@ -22,7 +22,17 @@ function LastProbe({ queryFn }: { queryFn: () => Promise<string> }) {
   if (resource.status === "ready") return <p>ready: {resource.data}</p>;
   return (
     <p>
-      failed: {resource.loadError}, last: {resource.last ?? "nothing"}
+      failed: {resource.loadError}, last: {resource.latest ?? "nothing"}
+    </p>
+  );
+}
+
+function LatestProbe({ queryFn }: { queryFn: () => Promise<string> }) {
+  const resource = useResource(["latest-probe"], queryFn, "Failed to load");
+  refresh = resource.refresh;
+  return (
+    <p>
+      {resource.status}: {resource.latest ?? "nothing"}, error: {resource.loadError ?? "none"}
     </p>
   );
 }
@@ -163,6 +173,28 @@ describe("useResource after a failed refresh", () => {
       </AppQueryProvider>,
     );
     expect(await screen.findByText("failed: down, last: nothing")).toBeTruthy();
+  });
+});
+
+describe("useResource latest and loadError", () => {
+  it("reads the newest answer and the error in every status, without narrowing", async () => {
+    const first = deferred<string>();
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValueOnce(new Error("boom"));
+    render(
+      <AppQueryProvider>
+        <LatestProbe queryFn={queryFn} />
+      </AppQueryProvider>,
+    );
+    expect(screen.getByText("loading: nothing, error: none")).toBeTruthy();
+
+    await act(async () => first.resolve("tasks"));
+    expect(await screen.findByText("ready: tasks, error: none")).toBeTruthy();
+
+    await act(() => refresh());
+    expect(await screen.findByText("failed: tasks, error: boom")).toBeTruthy();
   });
 });
 

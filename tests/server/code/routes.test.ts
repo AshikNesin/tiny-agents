@@ -351,6 +351,26 @@ describe("Code API", () => {
     }
   });
 
+  it("re-lists the harness's threads after deleting a thread it has a row for", async () => {
+    const id = await ensureThread("fake", "t9", { title: "Old work" });
+    fake.remove = async () => {};
+    await settle();
+    let listed = 0;
+    const list = fake.listThreads.bind(fake);
+    fake.listThreads = async (...args) => {
+      listed += 1;
+      return list(...args);
+    };
+
+    const removed = await api(app, `/api/v1/code/threads/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+    });
+
+    expect(removed.status).toBe(200);
+    await eventually(() => expect(listed).toBeGreaterThan(0));
+  });
+
   it("takes raw uploads and serves assets sandboxed", async () => {
     const received: Array<{ filename: string; bytes: number[] }> = [];
     fake.upload = async (file, filename) => {

@@ -30,7 +30,7 @@ import { QueuedMessages } from "./chat-pane/QueuedMessages";
 import { useHistoryMenu } from "./chat-pane/use-history-menu";
 import { PageKeys, useKeyCommands, type KeyCommand } from "./keys";
 import { groupBots } from "../lib/bot-groups";
-import { lastTurn, type LastTurn } from "../lib/last-turn";
+import { lastTurn, type LastTurn } from "../lib/chat-history";
 import { LastTurnContext } from "./chat-message/last-turn";
 import { LiveBrowserContext } from "./chat-message/LiveBrowserCard";
 import { liveBrowserCall } from "../lib/browser-panel";

@@ -70,13 +70,8 @@ export function PullReview({
     "Could not open the review.",
     { refetchInterval: (query) => (query.state.data?.reviewing ? REVIEWING_POLL_MS : false) },
   );
-  const review =
-    loaded.status === "ready"
-      ? loaded.data
-      : loaded.status === "failed"
-        ? (loaded.last ?? null)
-        : null;
-  const error = loaded.status === "failed" ? loaded.loadError : null;
+  const review = loaded.latest ?? null;
+  const error = loaded.loadError;
   const client = useQueryClient();
   const setReview = (next: PullReviewView) => client.setQueryData(reviewKey, next);
   const [updating, setUpdating] = useState(false);

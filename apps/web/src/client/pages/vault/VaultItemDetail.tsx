@@ -176,12 +176,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   const { run } = useStepUp();
   const resource = useVaultItem(handle);
   const { refresh } = resource;
-  const detail =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const detail = resource.latest ?? null;
   const mutations = useVaultMutations();
   const [policy, setPolicy] = useState<VaultPolicy | null>(null);
   const [policyFrom, setPolicyFrom] = useState<Detail | null>(null);

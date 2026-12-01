@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { lastTurn } from "@/lib/last-turn";
+import { lastTurn } from "@/lib/chat-history";
 import type { ChatMessage } from "@/lib/chat-types";
 
 const msg = (

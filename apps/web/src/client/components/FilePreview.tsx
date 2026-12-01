@@ -20,9 +20,7 @@ export function useUploadStatus(attachment: AttachmentRef): UploadStatus | undef
   const extraction = useUploadExtraction(attachment.uploadId, {
     enabled: attachment.kind === "file",
   });
-  if (extraction.status === "ready") return extraction.data;
-  if (extraction.status === "failed") return extraction.last;
-  return undefined;
+  return extraction.latest;
 }
 
 export function statusLabel(status: UploadStatus | undefined): string | undefined {

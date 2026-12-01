@@ -22,8 +22,9 @@ import { createDeliveries, type DeliveryRuntime } from "../bots/bots.delivery";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
 import { codeHub } from "./code.hub";
 import { listProjects, projectSettings, startProjectThread } from "./code.projects";
-import { archiveCodeThread } from "../pulls/pulls.reconcile";
+import { archiveCodeThread } from "./code.lifecycle";
 import { startRun } from "./code.runs";
+import { recordTurn, withSendLock } from "./code.turns";
 import {
   askedFrom,
   claimHandoff,
@@ -272,6 +273,7 @@ async function sendArmed(
     throw error;
   }
   if (adopted) await follow(target.instance.id, target.nativeId);
+  await recordTurn(threadId, { trigger: "bot" });
   return result;
 }
 
@@ -297,11 +299,12 @@ export const codeStore: CodeStore = {
 
   async send(input) {
     const botId = await botOf(input.conversationId);
-    const hub = codeHub();
-    const target = hub?.resolve(input.threadId);
-    if (!hub || !target) return { error: "not_found" };
+    const target = codeHub()?.resolve(input.threadId);
+    if (!target) return { error: "not_found" };
     const threadId = threadKey(target.instance.id, target.nativeId);
-    return hub.serial(`send:${threadId}`, () => sendArmed(botId, target, threadId, input));
+    return withSendLock(threadId, async (current) =>
+      current ? sendArmed(botId, current, threadId, input) : { error: "not_found" as const },
+    );
   },
 
   async status(input) {

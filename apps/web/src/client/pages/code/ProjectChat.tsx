@@ -65,9 +65,8 @@ export function ProjectChat({
     () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );
-  const opened =
-    chat.status === "ready" ? chat.data : chat.status === "failed" ? (chat.last ?? null) : null;
-  const loadError = chat.status === "failed" ? chat.loadError : null;
+  const opened = chat.latest ?? null;
+  const loadError = chat.loadError;
   const adoptBot = useBotsStore((s) => s.adoptBot);
   const refreshBots = useBotsStore((s) => s.refreshBotsInBackground);
   const bot = useBotsStore((s) => (opened ? (s.fullBots[opened.id] ?? opened) : null));
@@ -148,9 +147,8 @@ export function OpenProjectChat() {
     () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );
-  const opened =
-    chat.status === "ready" ? chat.data : chat.status === "failed" ? (chat.last ?? null) : null;
-  const loadError = chat.status === "failed" ? chat.loadError : null;
+  const opened = chat.latest ?? null;
+  const loadError = chat.loadError;
   const adoptBot = useBotsStore((s) => s.adoptBot);
   useEffect(() => {
     if (opened) adoptBot(opened);

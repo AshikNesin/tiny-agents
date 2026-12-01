@@ -19,13 +19,8 @@ export function TerminalPane({ threadId, place }: { threadId: string; place: str
     "Could not open a terminal.",
     { enabled: !name },
   );
-  const openedName =
-    opened.status === "ready"
-      ? opened.data.name
-      : opened.status === "failed"
-        ? opened.last?.name
-        : undefined;
-  const error = opened.status === "failed" ? opened.loadError : null;
+  const openedName = opened.latest?.name;
+  const error = opened.loadError;
 
   useEffect(() => {
     if (!name && openedName) remember(threadId, openedName);

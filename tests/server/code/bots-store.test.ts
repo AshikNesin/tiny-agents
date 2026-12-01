@@ -7,7 +7,7 @@ import { effectivePermission } from "../../../packages/agent/src/capabilities";
 import { defaultPermission } from "../../../packages/agent/src/wire";
 import { db, bots, codeHandoffs, codeProjects, codeThreads } from "../../../apps/web/src/server/db";
 import { codeStore } from "../../../apps/web/src/server/api/code/code.bots";
-import { threadRef } from "../../../apps/web/src/server/api/code/code.threads";
+import { threadKey, threadRef } from "../../../apps/web/src/server/api/code/code.threads";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { finishHandoffOnce, isFollowed } from "../../../apps/web/src/server/api/code/code.store";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
@@ -187,6 +187,7 @@ describe("code hand-off store", () => {
         message: "continue",
       }),
     ).toEqual({ status: "accepted" });
+    expect((await runsOf(threadKey("pi", "cExisting"))).map((run) => run.trigger)).toEqual(["bot"]);
     expect(await codeStore.list(202)).toMatchObject([
       { threadId: "pi:cExisting", title: "old-work", cwd: "/repo", status: "running" },
     ]);

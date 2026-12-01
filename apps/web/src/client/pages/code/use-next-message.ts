@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { codeApi } from "../../lib/code/api";
 import { useResource } from "../../queries/resource";
-
-export interface LastTurn {
-  user: string;
-  agent: string;
-}
+import type { TurnText } from "../../lib/code/transcript";
 
 const ASK_AFTER_MS = 700;
 const MIN_TYPED = 3;
@@ -21,7 +17,7 @@ function continues(suggestion: string | null, text: string): suggestion is strin
 
 export function useNextMessage(
   threadId: string | undefined,
-  turn: LastTurn | null,
+  turn: TurnText | null,
   text: string,
 ): { ghost: string; full: string | null } {
   const [asked, setAsked] = useState<{ agent: string; typed: string } | null>(null);
@@ -53,8 +49,7 @@ export function useNextMessage(
     "No suggestion.",
     { enabled: live },
   );
-  const answered =
-    answer.status === "ready" ? answer.data : answer.status === "failed" ? answer.last : undefined;
+  const answered = answer.latest;
   const suggestion = live ? (answered?.suggestion ?? null) : null;
   useEffect(() => {
     if (suggestion && agent !== null) setBest({ agent, text: suggestion });

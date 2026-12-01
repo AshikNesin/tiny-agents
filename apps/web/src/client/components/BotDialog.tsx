@@ -195,13 +195,7 @@ export function BotDialog({
                   setToolQuery={setToolQuery}
                   expanded={expanded}
                   setExpanded={setExpanded}
-                  inherited={
-                    ownerPermissions.status === "ready"
-                      ? ownerPermissions.data.permissions
-                      : ownerPermissions.status === "failed"
-                        ? ownerPermissions.last?.permissions
-                        : undefined
-                  }
+                  inherited={ownerPermissions.latest?.permissions}
                 />
               </TabsContent>
               <TabsContent value="skills">

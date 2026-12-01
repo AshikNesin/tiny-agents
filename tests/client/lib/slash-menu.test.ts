@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { slashEntries, toolPickLabel } from "@/lib/slash-menu";
+import { addToolPick, slashEntries, toolPickLabel } from "@/lib/slash-menu";
 import { splitToolPicks } from "../../../apps/web/src/shared/tool-picks";
 
 const github = { slug: "github", name: "GitHub" };
@@ -81,5 +81,27 @@ describe("slash menu", () => {
       tools: [],
       text: "Use these tools for this request: rm -rf.",
     });
+  });
+});
+
+describe("addToolPick", () => {
+  it("lets a connection pick replace that connection's single tools and keep the others", () => {
+    expect(
+      addToolPick(["mcp__github__list_issues", "mcp__linear__search"], "mcp__github__*"),
+    ).toEqual(["mcp__linear__search", "mcp__github__*"]);
+  });
+
+  it("keeps a connection whose slug only starts with the picked one", () => {
+    expect(addToolPick(["mcp__github_enterprise__search"], "mcp__github__*")).toEqual([
+      "mcp__github_enterprise__search",
+      "mcp__github__*",
+    ]);
+  });
+
+  it("appends a single tool beside what is already picked", () => {
+    expect(addToolPick(["mcp__linear__*"], "mcp__github__list_issues")).toEqual([
+      "mcp__linear__*",
+      "mcp__github__list_issues",
+    ]);
   });
 });

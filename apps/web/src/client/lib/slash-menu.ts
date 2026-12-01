@@ -1,4 +1,5 @@
 import type { ToolChoice } from "@tiny-agents/code/contracts";
+import { Command, Plug, Sparkles, Wrench } from "lucide-react";
 import { connectionPick } from "../../shared/tool-picks";
 
 export type SlashKind = "command" | "skill" | "connection" | "tool";
@@ -9,6 +10,8 @@ export interface SlashEntry {
   label: string;
   detail: string;
 }
+
+export const SLASH_ICONS = { command: Command, skill: Sparkles, connection: Plug, tool: Wrench };
 
 interface SlashSources {
   commands?: readonly { command: string; hint: string }[];
@@ -99,4 +102,9 @@ export function sentToolName(value: string): string {
   const match = /^mcp__(.+?)__(.+)$/.exec(value);
   if (!match) return value;
   return match[2] === "*" ? `${match[1]} (all tools)` : `${match[1]}: ${match[2]}`;
+}
+
+export function addToolPick(picked: readonly string[], value: string): string[] {
+  const connection = value.endsWith("__*") ? value.slice(0, -1) : undefined;
+  return [...picked.filter((name) => !connection || !name.startsWith(connection)), value];
 }

@@ -23,9 +23,7 @@ export function usePastChats(
 ): PastChat[] | null {
   const chats = usePastChatList(botId);
   useRefreshOn(`${conversationId}:${view}`, chats.refresh);
-  if (chats.status === "ready") return chats.data;
-  if (chats.status === "failed") return chats.last ?? null;
-  return null;
+  return chats.latest ?? null;
 }
 
 export function PastChatItems({

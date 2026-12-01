@@ -23,12 +23,7 @@ function ModelsSettingsBody() {
   const loadModels = useBotsStore((s) => s.loadModels);
   const settings = useModelSettings(loadModels);
   const reload = settings.refresh;
-  const data =
-    settings.status === "ready"
-      ? settings.data
-      : settings.status === "failed"
-        ? (settings.last ?? null)
-        : null;
+  const data = settings.latest ?? null;
   const accounts = data?.accounts ?? null;
   const templates = useMemo(() => data?.templates ?? [], [data]);
   const roles = data?.roles ?? null;

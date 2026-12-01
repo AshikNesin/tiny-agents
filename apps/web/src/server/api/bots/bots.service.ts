@@ -3,6 +3,7 @@ import { Boom } from "@groot/core/errors";
 import { AgentRuntime } from "@tiny-agents/agent";
 import { db, bots, promptRevisions } from "../../db";
 import { reachBot, setBotReach } from "./bot-reach";
+import { assertBotNameFree, requireBot } from "./bots.identity";
 import { getAgentRuntime } from "./bots.runtime";
 import { releaseBot } from "./bot-resources";
 import {
@@ -52,16 +53,6 @@ export async function getBot(id: string): Promise<Bot> {
   return toBot(await findBotRow(id));
 }
 
-function nameKey(name: string): string {
-  return name.trim().toLowerCase();
-}
-
-async function assertNameFree(name: string, selfId?: string): Promise<void> {
-  const rows = await db.select({ id: bots.id, name: bots.name }).from(bots);
-  const taken = rows.find((row) => row.id !== selfId && nameKey(row.name) === nameKey(name));
-  if (taken) throw Boom.conflict(`A bot named "${taken.name}" already exists`);
-}
-
 export async function createBot(
   data: CreateBotDTO & { projectId?: string },
   rt: BotAgentRuntime = runtime(),
@@ -69,7 +60,7 @@ export async function createBot(
   if (!rt.catalog.get(data.modelId)) {
     throw Boom.badRequest("Unknown model. Pick one set up in Settings → Models.");
   }
-  await assertNameFree(data.name);
+  await assertBotNameFree(data.name);
   const toolPermissions = data.toolPermissions ?? {};
   const conversationId = await startBotConversation(
     {
@@ -119,7 +110,7 @@ export async function updateBot(id: string, data: UpdateBotDTO, rt: BotAgentRunt
   if (data.modelId !== undefined && !rt.catalog.get(data.modelId)) {
     throw Boom.badRequest("Unknown model. Pick one set up in Settings → Models.");
   }
-  if (data.name !== undefined) await assertNameFree(data.name, id);
+  if (data.name !== undefined) await assertBotNameFree(data.name, id);
   await setLinks(id, data.skillIds, data.connectionIds);
   if (data.guestIds !== undefined) await setBotGuests(id, data.guestIds);
   if (data.systemPrompt !== undefined && data.systemPrompt !== before.systemPrompt) {
@@ -152,8 +143,7 @@ export async function updateBotRow(
     Object.entries(data).filter(([, value]) => value !== undefined),
   ) as Partial<typeof bots.$inferInsert>;
   if (Object.keys(changes).length === 0) {
-    const row = await db.query.bots.findFirst({ where: eq(bots.id, id), columns: { id: true } });
-    if (!row) throw Boom.notFound("Record not found");
+    await requireBot(id, () => Boom.notFound("Record not found"));
     return;
   }
   const [updated] = await db

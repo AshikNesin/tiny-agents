@@ -88,16 +88,9 @@ export function ReviewList({
     "Could not read your review list settings.",
   );
   const [showAll, setShowAll] = useState(false);
-  const inboxPulls =
-    inbox.status === "ready" ? inbox.data : inbox.status === "failed" ? inbox.last : undefined;
-  const openReviews =
-    open.status === "ready" ? open.data : open.status === "failed" ? open.last : undefined;
-  const storedSettings =
-    settings.status === "ready"
-      ? settings.data
-      : settings.status === "failed"
-        ? settings.last
-        : undefined;
+  const inboxPulls = inbox.latest;
+  const openReviews = open.latest;
+  const storedSettings = settings.latest;
   const allAsked = (inboxPulls ?? []).filter(asksForYou);
   const limit = storedSettings?.limit ?? allAsked.length;
   const asked = showAll ? allAsked : allAsked.slice(0, limit);

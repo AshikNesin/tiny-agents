@@ -27,13 +27,8 @@ export function useReviewFiles(
     "Could not read the changes.",
     { placeholderData: keepPreviousData },
   );
-  const files =
-    listed.status === "ready"
-      ? listed.data
-      : listed.status === "failed"
-        ? (listed.last ?? null)
-        : null;
-  const error = listed.status === "failed" ? listed.loadError : null;
+  const files = listed.latest ?? null;
+  const error = listed.loadError;
   useRefreshOn(`${String(settledKey)}\u0000${reload}`, listed.refresh);
   const client = useQueryClient();
   const setFiles = (update: (list: ReviewFile[] | undefined) => ReviewFile[] | undefined) =>

@@ -233,12 +233,7 @@ function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id:
     () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
-  const data =
-    archived.status === "ready"
-      ? archived.data
-      : archived.status === "failed"
-        ? archived.last
-        : undefined;
+  const data = archived.latest;
   if (!data) return <Spinner className="mx-2 my-1 size-3.5" />;
   const rows = projectThreads(data, projectId, "");
   if (rows.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">None.</p>;
@@ -256,14 +251,8 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
     "Could not open this thread.",
     { enabled: threads !== null && !listed },
   );
-  const row =
-    listed ??
-    (unlisted.status === "ready"
-      ? unlisted.data
-      : unlisted.status === "failed"
-        ? unlisted.last
-        : undefined);
-  const loadError = unlisted.status === "failed" ? unlisted.loadError : null;
+  const row = listed ?? unlisted.latest;
+  const loadError = unlisted.loadError;
   const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
   return (
     <>
@@ -429,12 +418,7 @@ function Memories({ botId }: { botId: string }) {
     () => memoriesApi.list({ params: { id: botId }, query: { includeArchived: false } }),
     "Could not load the project's memory.",
   );
-  const memories =
-    saved.status === "ready"
-      ? saved.data.memories
-      : saved.status === "failed"
-        ? (saved.last?.memories ?? null)
-        : null;
+  const memories = saved.latest?.memories ?? null;
   return (
     <ContextBlock title="Memory">
       {memories === null ? (

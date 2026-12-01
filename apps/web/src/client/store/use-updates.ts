@@ -24,12 +24,7 @@ export function useUpdates() {
   const [updatingFrom, setUpdatingFrom] = useState<string | null>(null);
   const resource = useUpdateView((latest) => isBusy(latest?.status ?? null, updatingFrom));
   const { refresh } = resource;
-  const view =
-    resource.status === "ready"
-      ? resource.data
-      : resource.status === "failed"
-        ? (resource.last ?? null)
-        : null;
+  const view = resource.latest ?? null;
   const mutations = useUpdateMutations();
   const applying = mutations.apply.isPending;
 

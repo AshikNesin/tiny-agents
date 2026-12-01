@@ -170,14 +170,8 @@ export function CodeWorkspace() {
     "Could not open this thread.",
     { enabled: Boolean(threadId) && threads !== null && !listedRow },
   );
-  const row =
-    listedRow ??
-    (unlisted.status === "ready"
-      ? unlisted.data
-      : unlisted.status === "failed"
-        ? unlisted.last
-        : undefined);
-  const unlistedError = unlisted.status === "failed" ? unlisted.loadError : null;
+  const row = listedRow ?? unlisted.latest;
+  const unlistedError = unlisted.loadError;
   const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const openPane: CodePane | null = threadId && pane && project ? pane : null;
