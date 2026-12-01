@@ -33,13 +33,7 @@ import {
 import { codeDraftKey, prefersCoarsePointer } from "../../lib/composer-browser";
 import { useDraft } from "../../lib/use-draft";
 import { activeMentionToken } from "../../lib/mentions";
-import {
-  canStageMore,
-  stageUploads,
-  unstageUpload,
-  type StagedUpload,
-  type Staging,
-} from "../../lib/staged-uploads";
+import { canStageMore, useStagedUploads } from "../../lib/staged-uploads";
 import { ComposerSendIcon } from "../../components/composer-send-icon";
 import { DictationButton, useDictation } from "../../components/DictationButton";
 import { ComposerChip } from "../../components/ComposerChip";
@@ -123,7 +117,8 @@ export function Composer({
   const commands = harness.commands;
   const name = harness.label;
   const stored = useDraft(codeDraftKey(draftKey), composerTextSchema, EMPTY_TEXT);
-  const [attachments, setAttachments] = useState<StagedUpload<string>[]>([]);
+  const uploads = useStagedUploads<string>({ upload: (file) => uploadFile(harness.id, file) });
+  const attachments = uploads.staged;
   const draft: ComposerDraft<string> = { ...stored.value, staged: attachments };
   const { text } = draft;
   const sending = stored.submitting;
@@ -144,7 +139,7 @@ export function Composer({
   const next = useNextMessage(threadId, working ? null : lastTurn, text);
 
   useEffect(() => {
-    setAttachments([]);
+    uploads.reset();
     setSelectedSkills([]);
     setSelectedTools([]);
   }, [draftKey]);
@@ -218,19 +213,8 @@ export function Composer({
   }, [slashQuery, commands, skills, tools, selectedSkills, selectedTools]);
   const suggestions = slashQuery !== null ? slashSuggestions : token ? fileSuggestions : [];
 
-  const stagedRef = useRef(attachments);
-  useEffect(() => {
-    stagedRef.current = attachments;
-  }, [attachments]);
-  const staging: Staging<string> = {
-    upload: (file) => uploadFile(harness.id, file),
-    current: () => stagedRef.current,
-    update: setAttachments,
-    notify: (message) => toast.error(message),
-  };
-
   const upload = (files: FileList | File[]) => {
-    if (canUpload) void stageUploads(files, staging);
+    if (canUpload) void uploads.stage(files);
   };
 
   const canSend = draftCanSend(draft) && !sending && !dictation.active;
@@ -248,7 +232,7 @@ export function Composer({
         }),
       );
       if (outcome === "busy") return;
-      setAttachments([]);
+      uploads.reset();
       setSelectedSkills([]);
       setSelectedTools([]);
     } catch (error) {
@@ -426,7 +410,7 @@ export function Composer({
               }
               label={a.name}
               tone={a.status === "error" ? "destructive" : undefined}
-              onRemove={() => unstageUpload(a, staging)}
+              onRemove={() => uploads.unstage(a)}
               removeLabel={`Remove ${a.name}`}
             />
           ))}

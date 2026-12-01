@@ -30,7 +30,6 @@ import {
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
 import { cn } from "@groot/ui/lib/utils";
-import { toast } from "sonner";
 import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
 import type { AttachmentRef } from "../lib/chat-types";
@@ -56,16 +55,10 @@ import {
 } from "../lib/composer-browser";
 import { useDraft } from "../lib/use-draft";
 import { activeMentionToken, mentionableBots, resolveMentions } from "../lib/mentions";
-import {
-  canStageMore,
-  stageUploads,
-  unstageUpload,
-  type StagedUpload,
-  type Staging,
-} from "../lib/staged-uploads";
+import { canStageMore, useStagedUploads } from "../lib/staged-uploads";
 import { useBotsStore } from "../store/bots";
 import type { OwnerSendOutcome, OwnerSubmission } from "../store/chats";
-import { StagedAttachment, type StagedItem } from "./Attachments";
+import { StagedAttachment } from "./Attachments";
 import {
   MentionAutocomplete,
   type MentionAutocompleteHandle,
@@ -219,12 +212,21 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   ref,
 ) {
   const stored = useDraft(chatDraftKey(bot.id), composerTextSchema, EMPTY_TEXT);
-  const [staged, setStaged] = useState<StagedUpload<AttachmentRef>[]>([]);
+  const uploads = useStagedUploads<AttachmentRef>({
+    upload: async (file) => {
+      const form = new FormData();
+      form.append("file", file);
+      return (await uploadsApi.upload({ body: form })).ref;
+    },
+    deleteUpload: (ref) => uploadsApi.remove({ params: { id: ref.uploadId } }),
+    previews: true,
+  });
+  const { staged } = uploads;
   const draft: ComposerDraft<AttachmentRef> = { ...stored.value, staged };
   const { text } = draft;
   const clearDraft = () => {
     stored.clear();
-    setStaged([]);
+    uploads.reset();
   };
   const [mentionHint, setMentionHint] = useState<string | null>(null);
   const [caret, setCaret] = useState(0);
@@ -283,39 +285,12 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const showStop = busy && !canSend;
   const stopping = stopRequested && busy;
 
-  const stagedRef = useRef(staged);
-  useEffect(() => {
-    stagedRef.current = staged;
-  }, [staged]);
-  useEffect(
-    () => () => {
-      for (const item of stagedRef.current) {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      }
-    },
-    [],
-  );
-
   useEffect(() => {
     if (!coarsePointer && enabled) textareaRef.current?.focus({ preventScroll: true });
   }, [coarsePointer, enabled]);
 
-  const staging: Staging<AttachmentRef> = {
-    upload: async (file) => {
-      const form = new FormData();
-      form.append("file", file);
-      return (await uploadsApi.upload({ body: form })).ref;
-    },
-    deleteUpload: (ref) => uploadsApi.remove({ params: { id: ref.uploadId } }),
-    current: () => stagedRef.current,
-    update: setStaged,
-    notify: (message) => toast.error(message),
-    previewUrl: (file) => URL.createObjectURL(file),
-    releasePreview: (url) => URL.revokeObjectURL(url),
-  };
-
   const stageFiles = (files: FileList | File[]) => {
-    void stageUploads(files, staging);
+    void uploads.stage(files);
     textareaRef.current?.focus({ preventScroll: true });
   };
 
@@ -328,8 +303,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
       textareaRef.current?.focus({ preventScroll: true });
     },
   }));
-
-  const unstage = (item: StagedItem) => unstageUpload(item, staging);
 
   const send = async (whenBusy: "steer" | "followUp" = "steer") => {
     if (!canSend) return;
@@ -349,7 +322,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     clearDraft();
     setTools([]);
     setMentionClosed(false);
-    for (const item of staged) if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     const outcome = await onSend({
       body: sent.body,
       attachments: sent.attachments,
@@ -361,14 +333,14 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
       setTools((current) => [...new Set([...picked, ...current])]);
       stored.update((current) => {
         const restored = restoreRefused(
-          { ...current, staged: stagedRef.current },
+          { ...current, staged: uploads.current() },
           sent,
           (attachment) => ({
             name: attachment.name,
             previewUrl: attachment.kind === "image" ? uploadUrl(attachment.uploadId) : undefined,
           }),
         );
-        setStaged(restored.staged);
+        uploads.replace(restored.staged);
         return { text: restored.text, picked: restored.picked };
       });
       textareaRef.current?.focus({ preventScroll: true });
@@ -460,7 +432,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
         {staged.length > 0 && (
           <div className="mb-2 flex flex-wrap justify-end gap-1.5 px-1" data-testid="staged-strip">
             {staged.map((item) => (
-              <StagedAttachment key={item.key} attachment={item} onRemove={() => unstage(item)} />
+              <StagedAttachment
+                key={item.key}
+                attachment={item}
+                onRemove={() => uploads.unstage(item)}
+              />
             ))}
           </div>
         )}
