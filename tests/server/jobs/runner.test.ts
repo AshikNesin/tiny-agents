@@ -243,6 +243,69 @@ describe("inline tick", () => {
   });
 });
 
+describe("a handler that never settles", () => {
+  const saved = { ...config.jobs };
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    vi.setSystemTime(FIXED_NOW);
+  });
+
+  afterEach(() => {
+    Object.assign(config.jobs, saved);
+    vi.useRealTimers();
+    vi.setSystemTime(FIXED_NOW);
+  });
+
+  it("marks the job timed out and keeps the queue moving", async () => {
+    const ran: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    Object.assign(config.jobs, { activeTimeoutSeconds: 1 });
+    registerJobHandler("hung", async () => {
+      await held;
+    });
+    registerJobHandler<string>("after", (job) => {
+      ran.push(job.data);
+      return "ran";
+    });
+    const hung = await addJob("hung", null, { retryLimit: 0, retryDelaySeconds: 0 });
+    const next = await addJob("after", "second");
+
+    const tick = runTick({ housekeeping: false });
+    await vi.advanceTimersByTimeAsync(2_000);
+    try {
+      expect(ran).toEqual(["second"]);
+      expect(await load(hung)).toMatchObject({
+        state: "failed",
+        retryCount: 0,
+        error: JOB_TIMEOUT_ERROR,
+      });
+      expect(await load(next)).toMatchObject({ state: "completed", output: "ran" });
+    } finally {
+      release();
+      await tick;
+    }
+  });
+
+  it("lets a handler finish inside the deadline", async () => {
+    Object.assign(config.jobs, { activeTimeoutSeconds: 5 });
+    registerJobHandler("slow-but-fine", async () => {
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      return "done";
+    });
+    const id = await addJob("slow-but-fine", null);
+
+    const tick = runTick({ housekeeping: false });
+    await vi.advanceTimersByTimeAsync(4_000);
+    await tick;
+
+    expect(await load(id)).toMatchObject({ state: "completed", output: "done" });
+  });
+});
+
 describe("tick scheduling", () => {
   it("runs one more pass after a tick when a tick is asked for mid-tick", async () => {
     let started!: () => void;

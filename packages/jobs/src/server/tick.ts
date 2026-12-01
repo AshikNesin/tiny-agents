@@ -8,7 +8,7 @@ import { kv, purgeExpiredKv } from "@groot/core/kv";
 import { jobs, jobSchedules, type Job } from "./schema";
 import { createJobLogger, flushJobLogs } from "./logger";
 import { createJobTransitions, deleteJobsWhere, type JobTransitions } from "./transitions";
-import type { JobHandler, TickOptions, TickResult } from "./types";
+import type { JobContext, JobHandler, TickOptions, TickResult } from "./types";
 
 const HOUSEKEEPING_INTERVAL_MS = 10 * 60 * 1000;
 const HOUSEKEEPING_RECHECK_MS = 60 * 1000;
@@ -17,6 +17,12 @@ const HOUSEKEEPING_KEY = "jobs:housekeeping:lastRunAt";
 let nextHousekeepingCheck = 0;
 
 const INLINE_TICK: TickOptions = { schedules: false, housekeeping: false };
+
+const scheduleTimeout = (fn: () => void, ms: number): (() => void) => {
+  const timer = setTimeout(fn, ms);
+  timer.unref?.();
+  return () => clearTimeout(timer);
+};
 
 function emptyResult(): TickResult {
   return { scheduled: 0, claimed: 0, completed: 0, retried: 0, failed: 0 };
@@ -195,30 +201,80 @@ export class JobRunner {
     const startTime = Date.now();
     const attempt = job.retryCount + 1;
     jobLogger.info({ data: job.data, attempt }, `Starting job ${job.name}`);
+    const context: JobContext = {
+      id: job.id,
+      name: job.name,
+      data: job.data,
+      attempt,
+      logger: jobLogger,
+    };
+    const running = new Promise((resolve, reject) => {
+      try {
+        resolve(handler(context));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    let cancel: (() => void) | undefined;
+    const expired = new Promise<"timed_out">((resolve) => {
+      cancel = scheduleTimeout(() => resolve("timed_out"), config.jobs.activeTimeoutSeconds * 1000);
+    });
+    const settled = running.then(
+      (value: unknown) => ({ value }),
+      (error: unknown) => ({ error }),
+    );
+    let outcome: { value?: unknown; error?: unknown } | "timed_out";
     try {
-      const output = await handler({
-        id: job.id,
-        name: job.name,
-        data: job.data,
-        attempt,
-        logger: jobLogger,
-      });
-      const duration = Date.now() - startTime;
-      jobLogger.info({ duration: `${duration}ms` }, `Job ${job.name} completed`);
-      logPerformance({ operation: `job_${job.name}`, duration, data: { jobId: job.id } });
-      await flushJobLogs();
-      await this.transitions.apply(job, { type: "succeed", output });
-      return "completed";
-    } catch (error) {
+      outcome = await Promise.race([settled, expired]);
+    } finally {
+      cancel?.();
+    }
+    if (outcome === "timed_out") {
+      this.#finishAfterDeadline(job, running, jobLogger, startTime);
+      const next = await this.transitions.apply(job, { type: "timeout" });
+      return next?.state === "created" ? "retried" : "failed";
+    }
+    if (outcome.error !== undefined) {
       const duration = Date.now() - startTime;
       logPerformance({
         operation: `job_${job.name}`,
         duration,
         data: { jobId: job.id, failed: true },
       });
-      const next = await this.transitions.apply(job, { type: "fail", error, durationMs: duration });
+      const next = await this.transitions.apply(job, {
+        type: "fail",
+        error: outcome.error,
+        durationMs: duration,
+      });
       return next?.state === "created" ? "retried" : "failed";
     }
+    const duration = Date.now() - startTime;
+    jobLogger.info({ duration: `${duration}ms` }, `Job ${job.name} completed`);
+    logPerformance({ operation: `job_${job.name}`, duration, data: { jobId: job.id } });
+    await flushJobLogs();
+    await this.transitions.apply(job, { type: "succeed", output: outcome.value });
+    return "completed";
+  }
+
+  #finishAfterDeadline(
+    job: Job,
+    running: Promise<unknown>,
+    jobLogger: ReturnType<typeof createJobLogger>,
+    startTime: number,
+  ): void {
+    waitUntil(
+      running
+        .then(() => {
+          jobLogger.warn(
+            { duration: `${Date.now() - startTime}ms` },
+            `Job ${job.name} finished after its deadline`,
+          );
+        })
+        .catch((error: unknown) => {
+          reportError(error, { component: "jobs", jobName: job.name, jobId: job.id });
+        })
+        .then(() => flushJobLogs()),
+    );
   }
 }
 
