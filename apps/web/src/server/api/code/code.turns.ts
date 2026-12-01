@@ -2,7 +2,7 @@ import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
 import { noteOwnerInput } from "../pulls/pulls.service";
-import { codeHub } from "./code.hub";
+import { codeHub, type CodeHub } from "./code.hub";
 import { startRun, type RunTrigger } from "./code.runs";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
@@ -34,12 +34,17 @@ export async function recordTurn(threadId: string, trigger: RunTrigger): Promise
   await bookkeep(threadId, trigger).catch(keepTheSentTurnWhenBookkeepingFails(threadId));
 }
 
-export function withSendLock<T>(threadId: string, work: () => Promise<T>): Promise<T> {
+type SendTarget = NonNullable<ReturnType<CodeHub["resolve"]>>;
+
+export function withSendLock<T>(
+  threadId: string,
+  work: (target: SendTarget | undefined) => Promise<T>,
+): Promise<T> {
   const hub = codeHub();
-  if (!hub) return work();
+  if (!hub) return work(undefined);
   const target = hub.resolve(threadId);
   const key = target ? threadKey(target.instance.id, target.nativeId) : threadId;
-  return hub.serial(`send:${key}`, work);
+  return hub.serial(`send:${key}`, () => work(hub.resolve(threadId)));
 }
 
 export async function sendTurn(
@@ -47,8 +52,7 @@ export async function sendTurn(
   input: SendInput,
   trigger: RunTrigger,
 ): Promise<{ status: "accepted" | "queued" }> {
-  return withSendLock(threadId, async () => {
-    const target = codeHub()?.resolve(threadId);
+  return withSendLock(threadId, async (target) => {
     if (!target) throw Boom.notFound("No harness serves this thread");
     const result = await target.instance.send(target.nativeId, input);
     await recordTurn(threadKey(target.instance.id, target.nativeId), trigger);

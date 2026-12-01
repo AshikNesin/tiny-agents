@@ -7,7 +7,7 @@ import { hashPassword } from "@groot/core/utils/password.utils";
 import { createNamespaceKv } from "@groot/core/kv";
 import { FIXED_NOW } from "../../../test-clock";
 import { api, createTestApp } from "../../helpers";
-import { authToken, eventually, resetAppTables } from "../../fixtures";
+import { authToken, eventually, resetAppTables, seedBot } from "../../fixtures";
 import {
   bots,
   codeAutofixPasses,
@@ -27,6 +27,7 @@ import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.w
 import { onTurnEnded } from "../../../../apps/web/src/server/api/pulls/pulls.service";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff, threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
+import { codeStore } from "../../../../apps/web/src/server/api/code/code.bots";
 import { threadIdOf } from "@tiny-agents/code/server";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import type {
@@ -1372,6 +1373,42 @@ describe("editing an earlier turn", () => {
     await codeHub()!.refresh("fake");
     const listed = await call<Array<{ id: string }>>("GET", "/threads");
     expect(listed.body.data!.map((row) => row.id)).toEqual([thread.id]);
+  });
+
+  it("sends a bot's message that waited on the edit to the new conversation", async () => {
+    const { thread, enc } = await twoTurns();
+    const bot = await seedBot();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let forking = false;
+    harness.forkBefore = async (nativeId, at) => {
+      forking = true;
+      await held;
+      return { nativeId: `${nativeId}-before-${at}` };
+    };
+
+    const rewound = call("POST", `/threads/${enc}/rewind`, {
+      at: "u2",
+      turn: 1,
+      turns: 2,
+      text: "do the second thing differently",
+    });
+    await eventually(() => expect(forking).toBe(true));
+    const sent = codeStore.send({
+      conversationId: Number(bot.conversationId),
+      idempotencyKey: "after-edit",
+      threadId: thread.id,
+      message: "and add a test",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+
+    expect((await rewound).status).toBe(200);
+    expect(await sent).toEqual({ status: "accepted" });
+    expect(harness.sent.at(-1)).toMatchObject({
+      nativeId: `${thread.nativeId}-before-u2`,
+      message: "and add a test",
+    });
   });
 
   it("undoes the edit: the old conversation and the files it had come back", async () => {

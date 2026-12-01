@@ -302,7 +302,9 @@ export const codeStore: CodeStore = {
     const target = codeHub()?.resolve(input.threadId);
     if (!target) return { error: "not_found" };
     const threadId = threadKey(target.instance.id, target.nativeId);
-    return withSendLock(threadId, () => sendArmed(botId, target, threadId, input));
+    return withSendLock(threadId, async (current) =>
+      current ? sendArmed(botId, current, threadId, input) : { error: "not_found" as const },
+    );
   },
 
   async status(input) {
