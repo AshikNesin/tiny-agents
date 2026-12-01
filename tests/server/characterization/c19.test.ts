@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import type { WebSocket as WorkerSocket } from "ws";
 import {
   CodingBook,
   DEFAULT_CODING_LIMITS,
@@ -7,6 +8,7 @@ import {
   type QueryFactory,
   type ResumeResult,
 } from "../../../packages/claude-worker/src/index";
+import { Peer } from "../../../packages/claude-worker/src/socket-handler";
 import type { CodingDeps } from "../../../packages/claude-worker/src/coding-session";
 import {
   connectWorker,
@@ -14,6 +16,9 @@ import {
   type WorkerClock,
   type WorkerConnection,
 } from "../../../packages/claude-worker/src/client";
+
+const fakePeer = (): Peer =>
+  new Peer({ readyState: 1, OPEN: 1, send: () => undefined } as unknown as WorkerSocket);
 
 const closers: Array<() => void> = [];
 afterEach(() => {
@@ -97,7 +102,7 @@ describe("C19: the Claude worker's books", () => {
       env: {},
     } as unknown as CodingDeps;
     const book = new CodingBook(deps);
-    for (const id of ["c1", "c2", "c3"]) book.ensure(id, { cwd: "/tmp" }).close();
+    for (const id of ["c1", "c2", "c3"]) book.ensure(id, { cwd: "/tmp" }, fakePeer()).close();
     expect(book.list().map((session) => session.id)).toEqual(["c1", "c2", "c3"]);
     expect(book.get("c1")?.log.lastSeq).toBeGreaterThan(0);
   });

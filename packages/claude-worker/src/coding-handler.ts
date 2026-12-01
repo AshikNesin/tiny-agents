@@ -64,7 +64,7 @@ export function createCodingHandler(deps: {
           })),
         } satisfies CodingHelloResult;
       case "coding.send":
-        return follow(sessions.ensure(message.sessionId, message.session)).send({
+        return follow(sessions.ensure(message.sessionId, message.session, peer)).send({
           uuid: message.uuid,
           text: message.text,
           mode: message.mode,
@@ -80,10 +80,12 @@ export function createCodingHandler(deps: {
           }),
         };
       case "coding.respond":
-        existing(message.sessionId).respond(message.approvalId, message.answer);
+        existing(message.sessionId).respond(message.approvalId, message.answer, peer);
         return undefined;
       case "coding.settings":
-        return follow(sessions.ensure(message.sessionId, message.session)).settings(message.change);
+        return follow(sessions.ensure(message.sessionId, message.session, peer)).settings(
+          message.change,
+        );
       case "coding.queue":
         await existing(message.sessionId).manageQueue(message.action, message.queuedId);
         return undefined;
@@ -114,7 +116,10 @@ export function createCodingHandler(deps: {
         });
       case "coding.resume": {
         const session = sessions.get(message.sessionId);
-        if (session) follow(session);
+        if (session) {
+          session.claim(peer);
+          follow(session);
+        }
         return resumeResultOf(session?.log, message.afterSeq);
       }
       case "coding.close":

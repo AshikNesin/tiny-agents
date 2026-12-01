@@ -1,15 +1,21 @@
 bash -c 'PROFILE='\''.tiny-agents/computer-profiles/bot-1'\''
+DISPLAY='\'':91'\''
 [ -f "$PROFILE/.desktop-env" ] || { echo "The desktop is not running" >&2; exit 97; }
-. "$PROFILE/.desktop-env"
 [ -S "/tmp/.X11-unix/X${DISPLAY#:}" ] || { echo "The desktop is not running" >&2; exit 97; }
+export PATH='\''/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export XDG_CONFIG_HOME="$PROFILE/config"
+export XDG_CACHE_HOME="$PROFILE/cache"
+export XDG_DATA_HOME="$PROFILE/data"
+DBUS="$(grep -m1 "^export DBUS_SESSION_BUS_ADDRESS=" "$PROFILE/.desktop-env" | cut -d"'\''" -f2)"
+if [ -n "$DBUS" ]; then export DBUS_SESSION_BUS_ADDRESS="$DBUS"; fi
 ID='\''org.gnome.Calc'\''
 F=""
 for D in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" "$HOME/.local/share/applications" /usr/local/share/applications /usr/share/applications; do
   [ -f "$D/$ID.desktop" ] && { F="$D/$ID.desktop"; break; }
 done
 [ -n "$F" ] || { echo "No application $ID" >&2; exit 95; }
-if command -v gtk-launch >/dev/null 2>&1; then
-  setsid -f gtk-launch "$ID" </dev/null >/dev/null 2>&1
+if [ -x /usr/bin/gtk-launch ]; then
+  setsid -f /usr/bin/gtk-launch "$ID" </dev/null >/dev/null 2>&1
 else
-  setsid -f gio launch "$F" </dev/null >/dev/null 2>&1
+  setsid -f /usr/bin/gio launch "$F" </dev/null >/dev/null 2>&1
 fi'

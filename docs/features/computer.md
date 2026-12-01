@@ -202,6 +202,14 @@ accepted, so the page cannot start a desktop no bot owns.
   its title), checked on the VM in the same exec right before typing; every
   use asks the owner, whose card names the window. Vault items list
   `computer_fill_secret` among a login's tools by default.
+- **The toolchain never comes from the session's env.** A tool exec does not
+  source the agent-writable `$PROFILE/.desktop-env`: it takes the X display
+  from the launch report, sets a root-owned `PATH`, and calls `xdotool`,
+  `wmctrl`, `scrot`, `xclip`, `gtk-launch` and `gio` by their absolute
+  `/usr/bin` paths (`DESKTOP_TOOL_PATHS` in `computer-vm-setup.ts`), so a
+  `run_command`-planted shim in `$PROFILE/bin` or a rewritten `.desktop-env`
+  never sees what is typed. The session env still carries `$PROFILE/bin` for
+  the desktop's own Chrome wrapper.
 
 ## Setup
 

@@ -42,6 +42,7 @@ import {
   type CodingSdkUserMessage,
 } from "./coding-sdk";
 import type { SdkToolResult } from "./sdk";
+import type { Peer } from "./socket-handler";
 import { SessionLog } from "./session-log";
 import { writeSkillsPlugin } from "./coding-skills";
 import { asRateLimitInfo, usagePauseReason } from "./usage";
@@ -99,6 +100,7 @@ export class CodingSession {
   private restartWhenIdle = false;
   private lastEntryUuid: string | undefined;
   private stderrTail = "";
+  private owner: Peer | undefined;
 
   constructor(
     id: string,
@@ -197,8 +199,19 @@ export class CodingSession {
     return { stopped: true };
   }
 
-  respond(approvalId: string, answer: CodingAnswer): void {
+  claim(peer: Peer): void {
+    if (this.owner?.open) return;
+    this.owner = peer;
+  }
+
+  respond(approvalId: string, answer: CodingAnswer, peer: Peer): void {
     this.lastUsed = this.deps.now();
+    if (this.owner !== peer) {
+      throw new CodingError(
+        "forbidden",
+        "Only the connection that owns this Claude Code session can answer its approvals.",
+      );
+    }
     this.approvals.respond(approvalId, answer);
   }
 

@@ -98,32 +98,30 @@ export function ensureWorkerCommand(sha: string, port: number): string {
     [
       "set -e",
       ...PRELUDE,
+      'TOKEN="$(cat)"',
       `[ -f "$DIR/${MARKER}" ] && [ -n "$NODE" ] && [ -x "$CLAUDE" ] || { echo missing; exit 0; }`,
       `[ -f "$DIR/worker.mjs" ] && [ "$(cat "$DIR/worker.sha" 2>/dev/null)" = ${expected} ] || { echo upload; exit 0; }`,
       'exec 9>"$DIR/start.lock"',
       `flock -w ${START_WAIT_SECONDS} 9`,
-      '[ -s "$DIR/token" ] || ( umask 077; head -c 32 /dev/urandom | base64 | tr -d "\\n" > "$DIR/token" )',
       'mkdir -p "$HOME/.local/bin"',
       'command -v claude >/dev/null 2>&1 || [ -e "$HOME/.local/bin/claude" ] || ln -s "$CLAUDE" "$HOME/.local/bin/claude"',
       'PID="$(cat "$DIR/worker.pid" 2>/dev/null || true)"',
-      `if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && [ "$(cat "$DIR/running.sha" 2>/dev/null)" = ${expected} ] && (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null; then`,
-      '  echo "ok $(cat "$DIR/token")"',
+      `if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && [ "$(cat "$DIR/running.sha" 2>/dev/null)" = ${expected} ] && [ "$(cat "$DIR/token.sha" 2>/dev/null)" = "$(printf '%s' "$TOKEN" | sha256sum | cut -d" " -f1)" ] && (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null; then`,
+      "  echo ok",
       "  exit 0",
       "fi",
       '[ -n "$PID" ] && kill "$PID" 2>/dev/null || true',
       'pkill -f -- "$DIR/worker.mjs" 2>/dev/null || true',
       'for _ in $(seq 50); do pgrep -f -- "$DIR/worker.mjs" >/dev/null 2>&1 || break; sleep 0.1; done',
       'NODEBIN="$(dirname "$NODE")"',
-      'CLAUDE_WORKER_TOKEN="$(cat "$DIR/token")" CLAUDE_WORKER_PORT=' +
-        port +
-        ' CLAUDE_CODE_COMMAND="$CLAUDE" PATH="$NODEBIN:$PATH" setsid nohup ' +
+      `printf '%s' "$TOKEN" | CLAUDE_WORKER_PORT=${port} CLAUDE_CODE_COMMAND="$CLAUDE" PATH="$NODEBIN:$PATH" setsid nohup ` +
         stripOverrides() +
-        ' "$NODE" "$DIR/worker.mjs" </dev/null >"$DIR/worker.log" 2>&1 9>&- &',
+        ' "$NODE" "$DIR/worker.mjs" >"$DIR/worker.log" 2>&1 9>&- &',
       'echo "$!" > "$DIR/worker.pid"',
       `printf '%s\\n' ${expected} > "$DIR/running.sha"`,
       `WAIT=$((SECONDS + ${START_WAIT_SECONDS}))`,
       'while [ "$SECONDS" -lt "$WAIT" ]; do',
-      `  if (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null; then echo "ok $(cat "$DIR/token")"; exit 0; fi`,
+      `  if (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null; then printf '%s' "$TOKEN" | sha256sum | cut -d" " -f1 > "$DIR/token.sha"; echo ok; exit 0; fi`,
       '  kill -0 "$(cat "$DIR/worker.pid")" 2>/dev/null || break',
       "  sleep 0.2",
       "done",
@@ -134,17 +132,13 @@ export function ensureWorkerCommand(sha: string, port: number): string {
   );
 }
 
-export type EnsureResult =
-  | { state: "missing" }
-  | { state: "upload" }
-  | { state: "ok"; token: string };
+export type EnsureResult = { state: "missing" } | { state: "upload" } | { state: "ok" };
 
 export function parseEnsureOutput(output: string): EnsureResult {
   const line = output.trim().split("\n").at(-1)?.trim() ?? "";
   if (line === "missing") return { state: "missing" };
   if (line === "upload") return { state: "upload" };
-  const match = /^ok (\S+)$/.exec(line);
-  if (match) return { state: "ok", token: match[1]! };
+  if (line === "ok") return { state: "ok" };
   throw new Error(
     `The sandbox gave an unexpected answer while starting the Claude worker: ${line}`,
   );

@@ -53,6 +53,25 @@ const SCRIPT_TIMEOUT_MS = 15 * 60_000;
 
 const githubUrl = (repo: RepoRef) => `https://github.com/${repo.owner}/${repo.name}.git`;
 
+const GITHUB_CREDENTIAL_HOST = "github.com";
+
+export function authedGitCommand(git: string): string {
+  const helper = [
+    "!h() {",
+    'proto=""; host="";',
+    'while IFS= read -r line; do case "$line" in protocol=*) proto="${line#protocol=}";; host=*) host="${line#host=}";; esac; done;',
+    `if [ "$proto" = https ] && [ "$host" = ${q(GITHUB_CREDENTIAL_HOST)} ]; then IFS= read -r value <&9; printf "username=x-access-token\\npassword=%s\\n" "$value"; fi;`,
+    "}; h",
+  ].join(" ");
+  const script = [
+    "IFS= read -r TA_GH",
+    `exec 9< <(printf '%s\\n' "$TA_GH")`,
+    "unset TA_GH",
+    `git -c credential.helper= -c credential.helper=${q(helper)} ${git}`,
+  ].join("\n");
+  return `bash -c ${q(script)}`;
+}
+
 const tail = (result: ExecResult, chars = 2000) =>
   (result.stderr.trim() || result.stdout.trim()).slice(-chars);
 
@@ -199,11 +218,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       );
     }
     const token = await options.credential.token();
-    const helper = `credential.helper=!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f`;
-    return exec(
-      `IFS= read -r GH_TOKEN; export GH_TOKEN; git -c credential.helper= -c ${q(helper)} ${git}`,
-      { stdin: `${token}\n`, timeoutMs: GIT_TIMEOUT_MS },
-    );
+    return exec(authedGitCommand(git), {
+      stdin: `${token}\n`,
+      timeoutMs: GIT_TIMEOUT_MS,
+    });
   }
 
   const git = (path: string) => `git -C ${q(path)}`;

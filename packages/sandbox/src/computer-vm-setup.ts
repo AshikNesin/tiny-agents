@@ -46,14 +46,25 @@ export const COMPUTER_PACKAGES = [
   "fonts-noto-color-emoji",
 ] as const;
 
+export const DESKTOP_TOOL_PATHS = {
+  xdotool: "/usr/bin/xdotool",
+  wmctrl: "/usr/bin/wmctrl",
+  scrot: "/usr/bin/scrot",
+  xclip: "/usr/bin/xclip",
+  gtkLaunch: "/usr/bin/gtk-launch",
+  gio: "/usr/bin/gio",
+} as const;
+
+export const DESKTOP_TOOL_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
 const REQUIRED_COMMANDS = [
   "Xtigervnc",
   "xfce4-session",
   "xfwm4",
-  "xdotool",
-  "scrot",
-  "xclip",
-  "wmctrl",
+  DESKTOP_TOOL_PATHS.xdotool,
+  DESKTOP_TOOL_PATHS.scrot,
+  DESKTOP_TOOL_PATHS.xclip,
+  DESKTOP_TOOL_PATHS.wmctrl,
   "dbus-launch",
 ];
 

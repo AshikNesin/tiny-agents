@@ -1,5 +1,13 @@
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +35,13 @@ import { until } from "../../fixtures/until";
 const FAKE_WORKER = `
 import { createServer } from "node:net";
 import { writeFileSync } from "node:fs";
+const token = await new Promise((resolve) => {
+  let text = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => (text += chunk));
+  process.stdin.on("end", () => resolve(text.trim()));
+});
+writeFileSync(new URL("./token.txt", import.meta.url), token);
 writeFileSync(new URL("./env.json", import.meta.url), JSON.stringify(process.env));
 createServer((s) => s.pipe(s)).listen(Number(process.env.CLAUDE_WORKER_PORT), "127.0.0.1");
 `;
@@ -132,40 +147,49 @@ describe("the sandbox worker scripts", () => {
   it("parses the ensure answers", () => {
     expect(parseEnsureOutput("missing\n")).toEqual({ state: "missing" });
     expect(parseEnsureOutput("upload")).toEqual({ state: "upload" });
-    expect(parseEnsureOutput("noise\nok abc+/=")).toEqual({ state: "ok", token: "abc+/=" });
+    expect(parseEnsureOutput("noise\nok")).toEqual({ state: "ok" });
     expect(() => parseEnsureOutput("what")).toThrow(/unexpected/);
+    expect(() => parseEnsureOutput("ok still-not-a-token")).toThrow(/unexpected/);
   });
 
   it("asks for the install, then the upload, then starts the worker once", async () => {
     const port = await freePort();
-    expect(run(ensureWorkerCommand("v1", port)).stdout.trim()).toBe("missing");
+    const token = Buffer.alloc(32, 9).toString("base64");
+    expect(run(ensureWorkerCommand("v1", port), token).stdout.trim()).toBe("missing");
     fakeInstall();
-    expect(run(ensureWorkerCommand("v1", port)).stdout.trim()).toBe("upload");
+    expect(run(ensureWorkerCommand("v1", port), token).stdout.trim()).toBe("upload");
 
     const upload = run(uploadWorkerCommand("v1"), FAKE_WORKER);
     expect(upload.stdout.trim()).toBe("uploaded");
 
-    const first = run(ensureWorkerCommand("v1", port), undefined, {
+    const first = run(ensureWorkerCommand("v1", port), token, {
       ANTHROPIC_API_KEY: "sk-ant-api-should-not-pass",
       CLAUDE_CODE_USE_BEDROCK: "1",
     });
     expect(first.stderr).toBe("");
-    const started = parseEnsureOutput(first.stdout);
-    expect(started.state).toBe("ok");
-    const token = started.state === "ok" ? started.token : "";
-    expect(Buffer.from(token, "base64")).toHaveLength(32);
+    expect(parseEnsureOutput(first.stdout)).toEqual({ state: "ok" });
     expect(await echo(port, "hi")).toBe("hi");
 
+    expect(readFileSync(join(dir, "token.txt"), "utf8")).toBe(token);
+    expect(existsSync(join(dir, "token"))).toBe(false);
     const env = JSON.parse(readFileSync(join(dir, "env.json"), "utf8")) as Record<string, string>;
-    expect(env.CLAUDE_WORKER_TOKEN).toBe(token);
+    expect(env.CLAUDE_WORKER_TOKEN).toBeUndefined();
+    expect("CLAUDE_WORKER_TOKEN" in env).toBe(false);
     expect(env.CLAUDE_CODE_COMMAND).toBe(join(dir, "node_modules/.bin/claude"));
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.CLAUDE_CODE_USE_BEDROCK).toBeUndefined();
 
     const pid = readFileSync(join(dir, "worker.pid"), "utf8");
-    expect(parseEnsureOutput(run(ensureWorkerCommand("v1", port)).stdout)).toEqual(started);
+    expect(parseEnsureOutput(run(ensureWorkerCommand("v1", port), token).stdout)).toEqual({
+      state: "ok",
+    });
     expect(readFileSync(join(dir, "worker.pid"), "utf8")).toBe(pid);
-    expect(run(ensureWorkerCommand("v2", port)).stdout.trim()).toBe("upload");
+
+    const rotated = Buffer.alloc(32, 10).toString("base64");
+    expect(run(ensureWorkerCommand("v1", port), rotated).stdout.trim()).toBe("ok");
+    expect(readFileSync(join(dir, "worker.pid"), "utf8")).not.toBe(pid);
+    expect(readFileSync(join(dir, "token.txt"), "utf8")).toBe(rotated);
+    expect(run(ensureWorkerCommand("v2", port), token).stdout.trim()).toBe("upload");
   });
 
   it("types the sign-in into a shell, through Claude Code's own command", () => {
@@ -187,6 +211,8 @@ describe("the sandbox worker locator", () => {
       const target = await locator.resolve();
       expect(target.url).toMatch(/^ws:\/\/127\.0\.0\.1:\d+$/);
       expect(Buffer.from(target.token, "base64")).toHaveLength(32);
+      expect(readFileSync(join(dir, "token.txt"), "utf8")).toBe(target.token);
+      expect(existsSync(join(dir, "token"))).toBe(false);
       const local = Number(new URL(target.url).port);
       expect(await echo(local, "through the tunnel")).toBe("through the tunnel");
 
@@ -194,33 +220,37 @@ describe("the sandbox worker locator", () => {
       await until(() => refuses(port), "the stopped worker to free its port");
       expect(await echo(local, "again")).toBe("again");
       expect((await locator.resolve()).token).toBe(target.token);
+      expect(readFileSync(join(dir, "token.txt"), "utf8")).toBe(target.token);
     } finally {
       locator.close();
     }
   });
 
-  it("re-ensures the worker and picks up a new token after invalidate()", async () => {
+  it("restarts the worker with a fresh token for a fresh app boot", async () => {
     fakeInstall();
     const port = await freePort();
-    const locator = createSandboxClaudeWorker({
+    const first = createSandboxClaudeWorker({
       connection: fakeSandbox(),
       script: async () => FAKE_WORKER,
       port,
     });
     try {
-      const first = await locator.resolve();
-      run(stopWorkerCommand());
-      rmSync(join(dir, "token"));
-      await until(() => refuses(port), "the stopped worker to free its port");
-      expect((await locator.resolve()).token).toBe(first.token);
-
-      locator.invalidate();
-      const second = await locator.resolve();
-      expect(second.token).not.toBe(first.token);
-      const local = Number(new URL(second.url).port);
+      const boot = await first.resolve();
+      const pid = readFileSync(join(dir, "worker.pid"), "utf8");
+      const second = createSandboxClaudeWorker({
+        connection: fakeSandbox(),
+        script: async () => FAKE_WORKER,
+        port,
+      });
+      const target = await second.resolve();
+      expect(target.token).not.toBe(boot.token);
+      expect(readFileSync(join(dir, "worker.pid"), "utf8")).not.toBe(pid);
+      expect(readFileSync(join(dir, "token.txt"), "utf8")).toBe(target.token);
+      const local = Number(new URL(target.url).port);
       expect(await echo(local, "fresh")).toBe("fresh");
+      second.close();
     } finally {
-      locator.close();
+      first.close();
     }
   });
 

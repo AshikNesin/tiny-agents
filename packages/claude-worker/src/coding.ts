@@ -2,6 +2,7 @@ import { CodingError } from "./coding-error";
 import type { CodingCatalog, CodingSessionConfig } from "./coding-protocol";
 import type { CodingQuery } from "./coding-sdk";
 import { CodingSession, type CodingDeps, type CodingPartial } from "./coding-session";
+import type { Peer } from "./socket-handler";
 import { warnedAs } from "./failures";
 
 export class CodingBook {
@@ -21,13 +22,15 @@ export class CodingBook {
     return [...this.sessions.values()];
   }
 
-  ensure(id: string, config: CodingSessionConfig): CodingSession {
+  ensure(id: string, config: CodingSessionConfig, peer: Peer): CodingSession {
     const existing = this.sessions.get(id);
     if (existing) {
       existing.configure(config);
+      existing.claim(peer);
       return existing;
     }
     const session = new CodingSession(id, config, this, this.deps);
+    session.claim(peer);
     this.sessions.set(id, session);
     return session;
   }

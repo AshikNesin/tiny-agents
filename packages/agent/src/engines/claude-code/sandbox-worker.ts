@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { Server } from "node:net";
 import type { Duplex } from "node:stream";
 import { isSubscriptionLogin, parseAuthStatus, LOGIN_HINT } from "@tiny-agents/claude-worker";
@@ -93,8 +93,9 @@ async function execOn(
 export function createSandboxClaudeWorker(options: SandboxWorkerOptions): ClaudeWorkerLocator {
   const port = options.port ?? DEFAULT_SANDBOX_WORKER_PORT;
   const { connection } = options;
+  const token = randomBytes(32).toString("base64");
   let script: Promise<{ body: string; sha: string }> | undefined;
-  let ensured: Promise<string> | undefined;
+  let ensured: Promise<void> | undefined;
   let installing = false;
   let lastError: string | undefined;
   let server: Server | undefined;
@@ -107,7 +108,7 @@ export function createSandboxClaudeWorker(options: SandboxWorkerOptions): Claude
       sha: createHash("sha256").update(body).digest("hex").slice(0, 32),
     })));
 
-  const ensureOnce = async (): Promise<string> => {
+  const ensureOnce = async (): Promise<void> => {
     const { body, sha } = await bundle();
     for (let step = 0; step < 4; step++) {
       const result = parseEnsureOutput(
@@ -116,9 +117,10 @@ export function createSandboxClaudeWorker(options: SandboxWorkerOptions): Claude
           ensureWorkerCommand(sha, port),
           EXEC_TIMEOUT_MS,
           "start the Claude worker",
+          token,
         ),
       );
-      if (result.state === "ok") return result.token;
+      if (result.state === "ok") return;
       if (result.state === "missing") {
         installing = true;
         try {
@@ -158,7 +160,7 @@ export function createSandboxClaudeWorker(options: SandboxWorkerOptions): Claude
         },
       );
     }
-    return ensured;
+    return ensured.then(() => token);
   };
 
   const forward = async (): Promise<Duplex> => {

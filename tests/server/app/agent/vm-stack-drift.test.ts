@@ -77,12 +77,13 @@ const SCRIPTS: Record<string, () => string> = {
     }),
   "computer-teardown": () => teardownDesktopCommand(QUOTED_DIR),
   "computer-wipe": () => wipeDesktopCommand(QUOTED_DIR),
-  "desktop-screenshot": () => desktopCommand(QUOTED_DIR, screenshotBody()),
-  "desktop-open-app": () => desktopCommand(DESKTOP_DIR, openAppBody("org.gnome.Calc")),
+  "desktop-screenshot": () => desktopCommand(QUOTED_DIR, screenshotBody(), 91),
+  "desktop-open-app": () => desktopCommand(DESKTOP_DIR, openAppBody("org.gnome.Calc"), 91),
   "desktop-type-secret": () =>
     desktopCommand(
       DESKTOP_DIR,
       typeSecretBody({ windowClass: "Firefox", title: "Log in — it's $HOME" }),
+      91,
     ),
   "worker-install": () => installWorkerCommand(),
   "worker-upload": () => uploadWorkerCommand("abc'123"),

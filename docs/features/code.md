@@ -267,7 +267,10 @@ the foot of the list opens Projects, and the Android app's
 - **GitHub** (`/settings/github`). Either save a fine-grained token
   for the project's repositories (kept as an `app` vault item for the
   `github` sink; API calls go from this server, and only `git push` runs on
-  the sandbox, with the token on that command's stdin), or sign `gh` in with
+  the sandbox, with the token on that command's stdin, never in its
+  environment, on its command line or in a file, and the credential helper
+  answering `github.com` only, so a rewritten remote or `insteadOf` gets no
+  credential at all), or sign `gh` in with
   `gh auth login` from the Terminal page. The page says which is active and
   whom it acts as, and sets up the optional GitHub App (below).
 - **Projects** (`/settings/projects`). **Add a project:** `owner/name`

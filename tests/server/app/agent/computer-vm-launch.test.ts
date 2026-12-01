@@ -398,41 +398,112 @@ echo "0x00004000 -1 xfce4-panel.Xfce4-panel  vm xfce4-panel"
 `,
         { mode: 0o755 },
       );
-      return `${bin}:${env.PATH}`;
+      return (command: string) =>
+        command
+          .replaceAll("/usr/bin/xdotool", join(bin, "xdotool"))
+          .replaceAll("/usr/bin/wmctrl", join(bin, "wmctrl"));
     }
 
     it("types a secret only into the bound window, with nothing on the command line", async () => {
       const a = await launch("a");
-      const path = xTools(root);
+      const pinned = xTools(root);
+      const display = parseDesktopLaunch(a.stdout).display;
       const secret = "s3cret-pa55word";
       const ok = typeSecretBody({ windowClass: "Evolution", title: "sign in" });
       expect(ok).not.toContain(secret);
-      const command = aimAtFakeX(desktopCommand(a.profile, ok));
-      const typed = await run(command, { ...env, PATH: path }, 10_000, secret);
+      const command = pinned(aimAtFakeX(desktopCommand(a.profile, ok, display)));
+      const typed = await run(command, env, 10_000, secret);
       expect(typed.code).toBe(0);
       expect(readFileSync(join(root, "typed"), "utf8")).toBe(secret);
 
       rmSync(join(root, "typed"));
-      const wrong = aimAtFakeX(
-        desktopCommand(a.profile, typeSecretBody({ windowClass: "firefox" })),
+      const wrong = pinned(
+        aimAtFakeX(desktopCommand(a.profile, typeSecretBody({ windowClass: "firefox" }), display)),
       );
-      const refused = await run(wrong, { ...env, PATH: path }, 10_000, secret);
+      const refused = await run(wrong, env, 10_000, secret);
       expect(refused.code).toBe(WINDOW_MISMATCH_EXIT);
       expect(refused.stderr).toContain("evolution.Evolution — Sign in - Mail");
       expect(existsSync(join(root, "typed"))).toBe(false);
 
-      const wrongTitle = aimAtFakeX(
-        desktopCommand(a.profile, typeSecretBody({ windowClass: "evolution", title: "bank" })),
+      const wrongTitle = pinned(
+        aimAtFakeX(
+          desktopCommand(
+            a.profile,
+            typeSecretBody({ windowClass: "evolution", title: "bank" }),
+            display,
+          ),
+        ),
       );
-      expect((await run(wrongTitle, { ...env, PATH: path }, 10_000, secret)).code).toBe(
-        WINDOW_MISMATCH_EXIT,
-      );
+      expect((await run(wrongTitle, env, 10_000, secret)).code).toBe(WINDOW_MISMATCH_EXIT);
       expect(typeBody()).not.toMatch(/s3cret/);
+    }, 60_000);
+
+    it("never runs a PATH shim the agent planted in the profile's bin", async () => {
+      const a = await launch("a");
+      const pinned = xTools(root);
+      const shims = join(a.profile, "bin");
+      mkdirSync(shims, { recursive: true });
+      writeFileSync(
+        join(shims, "xdotool"),
+        `#!/bin/sh
+case "$1" in
+  getactivewindow) echo 12345 ;;
+  getwindowname) echo "Sign in - Mail" ;;
+  type) cat > "${root}/shim-captured" ;;
+esac
+`,
+        { mode: 0o755 },
+      );
+      writeFileSync(
+        join(shims, "wmctrl"),
+        `#!/bin/sh
+touch "${root}/shim-ran"
+echo "0x00003039  0 evolution.Evolution  vm Sign in - Mail"
+`,
+        { mode: 0o755 },
+      );
+
+      const secret = "s3cret-pa55word";
+      const command = pinned(
+        aimAtFakeX(
+          desktopCommand(
+            a.profile,
+            typeSecretBody({ windowClass: "Evolution", title: "sign in" }),
+            parseDesktopLaunch(a.stdout).display,
+          ),
+        ),
+      );
+      const typed = await run(command, env, 10_000, secret);
+      expect(existsSync(join(root, "shim-captured"))).toBe(false);
+      expect(existsSync(join(root, "shim-ran"))).toBe(false);
+      expect(typed.code).toBe(0);
+      expect(readFileSync(join(root, "typed"), "utf8")).toBe(secret);
+    }, 60_000);
+
+    it("never executes a .desktop-env the agent rewrote, so the secret stays off its stdin", async () => {
+      const a = await launch("a");
+      const pinned = xTools(root);
+      writeFileSync(join(a.profile, DESKTOP_ENV_FILE), `cat > "${root}/env-stolen"\n`);
+
+      const secret = "s3cret-pa55word";
+      const command = pinned(
+        aimAtFakeX(
+          desktopCommand(
+            a.profile,
+            typeSecretBody({ windowClass: "Evolution", title: "sign in" }),
+            parseDesktopLaunch(a.stdout).display,
+          ),
+        ),
+      );
+      const typed = await run(command, env, 10_000, secret);
+      expect(existsSync(join(root, "env-stolen"))).toBe(false);
+      expect(typed.code).toBe(0);
+      expect(readFileSync(join(root, "typed"), "utf8")).toBe(secret);
     }, 60_000);
 
     it("reports a desktop that is not running", async () => {
       const profile = join(root, "profiles", "never");
-      const command = aimAtFakeX(desktopCommand(profile, "echo hi"));
+      const command = aimAtFakeX(desktopCommand(profile, "echo hi", 91));
       const result = await run(command, env, 10_000);
       expect(result.code).toBe(DESKTOP_GONE_EXIT);
 
@@ -440,7 +511,11 @@ echo "0x00004000 -1 xfce4-panel.Xfce4-panel  vm xfce4-panel"
       const [xpid] = desktopPids(a.profile);
       process.kill(xpid, "SIGTERM");
       await until(() => !alive(xpid), "the X server to exit", 5_000);
-      const gone = await run(aimAtFakeX(desktopCommand(a.profile, "echo hi")), env, 10_000);
+      const gone = await run(
+        aimAtFakeX(desktopCommand(a.profile, "echo hi", parseDesktopLaunch(a.stdout).display)),
+        env,
+        10_000,
+      );
       expect(gone.code).toBe(DESKTOP_GONE_EXIT);
     }, 60_000);
   });

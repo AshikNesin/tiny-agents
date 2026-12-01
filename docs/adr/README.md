@@ -22,7 +22,7 @@ that the code alone cannot show.
 | 0003 | [Revert Kumo adoption; reinstate own DLS](0003-revert-kumo-adoption.md)                                                                | accepted                                                       |
 | 0004 | [Every bot has every built-in toolkit](0004-every-bot-has-every-toolkit.md)                                                            | accepted                                                       |
 | 0005 | [Secrets bots use live outside the app](0005-secrets-live-outside-the-app.md)                                                          | accepted (amended by 0015, 0017, 0027, 0045)                   |
-| 0006 | [The computer is a desktop on the sandbox VM](0006-computer-is-a-desktop-on-the-sandbox-vm.md)                                         | accepted                                                       |
+| 0006 | [The computer is a desktop on the sandbox VM](0006-computer-is-a-desktop-on-the-sandbox-vm.md)                                         | accepted (amended by 0058)                                     |
 | 0007 | [A local sandbox container for machines off the tailnet](0007-local-sandbox-container.md)                                              | accepted                                                       |
 | 0008 | [Claude subscription inference goes through Claude Code](0008-claude-code-engine.md)                                                   | accepted (amended by 0010, 0014, 0016, 0018)                   |
 | 0009 | [Coding goes to Shelley; tiny-agents is a client of its API](0009-shelley-is-the-coding-agent.md)                                      | superseded by 0057                                             |
@@ -38,7 +38,7 @@ that the code alone cannot show.
 | 0019 | [Vault values live in a table, opened under their row's policy](0019-vault-values-table.md)                                            | accepted (amends 0015, 0017)                                   |
 | 0020 | [A native Code harness on the agent runtime](0020-native-code-harness.md)                                                              | accepted                                                       |
 | 0021 | [Code projects: a repository on the sandbox, a worktree per thread](0021-code-projects-and-worktrees.md)                               | accepted (amends 0012; amended by 0025)                        |
-| 0022 | [GitHub through `gh` or a vault token; the app publishes](0022-github-through-gh-or-a-token.md)                                        | accepted (amends 0015)                                         |
+| 0022 | [GitHub through `gh` or a vault token; the app publishes](0022-github-through-gh-or-a-token.md)                                        | accepted (amends 0015; amended by 0058)                        |
 | 0023 | [Auto-fix: a pure decision, claimed passes, explicit trust and limits](0023-auto-fix.md)                                               | accepted                                                       |
 | 0024 | [The GitHub App transport, auto-merge, checkpoints and the rest of phase 6](0024-code-github-app-and-checkpoints.md)                   | accepted (amends 0021, 0022, 0023; amended by 0025)            |
 | 0025 | [Steady diffs: one git reader, plumbing reads, pushed change versions](0025-steady-code-diffs.md)                                      | accepted (amends 0021, 0024)                                   |
@@ -73,6 +73,7 @@ that the code alone cannot show.
 | 0055 | [The sandbox can run on an AWS Lambda MicroVM](0055-aws-lambda-microvm-sandbox.md)                                                     | accepted                                                       |
 | 0056 | [An endpoint is declared once, as a descriptor in `shared/api`](0056-an-endpoint-is-declared-once.md)                                  | accepted                                                       |
 | 0057 | [Code drops Shelley; Native and Claude Code are the harnesses](0057-drop-shelley.md)                                                   | accepted (supersedes 0009)                                     |
+| 0058 | [Secrets reach the sandbox through trusted paths only](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md)                   | accepted (amends 0006, 0022)                                   |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

@@ -236,7 +236,7 @@ describe("Claude Code harness", () => {
       systemPrompt: { type: "preset", preset: "claude_code" },
       includePartialMessages: true,
     });
-    expect(query.options.settingSources).toContain("project");
+    expect(query.options.settingSources).toEqual(["user"]);
     expect(query.options.resume).toBeUndefined();
     expect(query.options.allowDangerouslySkipPermissions).toBeUndefined();
     expect("ANTHROPIC_BASE_URL" in query.options.env).toBe(false);

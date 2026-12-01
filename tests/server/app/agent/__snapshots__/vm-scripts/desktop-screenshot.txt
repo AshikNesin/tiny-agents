@@ -1,8 +1,14 @@
 bash -c 'PROFILE='\''profiles/it'\''\'\'''\''s a; touch pwned #'\''
+DISPLAY='\'':91'\''
 [ -f "$PROFILE/.desktop-env" ] || { echo "The desktop is not running" >&2; exit 97; }
-. "$PROFILE/.desktop-env"
 [ -S "/tmp/.X11-unix/X${DISPLAY#:}" ] || { echo "The desktop is not running" >&2; exit 97; }
+export PATH='\''/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export XDG_CONFIG_HOME="$PROFILE/config"
+export XDG_CACHE_HOME="$PROFILE/cache"
+export XDG_DATA_HOME="$PROFILE/data"
+DBUS="$(grep -m1 "^export DBUS_SESSION_BUS_ADDRESS=" "$PROFILE/.desktop-env" | cut -d"'\''" -f2)"
+if [ -n "$DBUS" ]; then export DBUS_SESSION_BUS_ADDRESS="$DBUS"; fi
 F="$(mktemp /tmp/ta-shot-XXXXXX.jpg)"
-scrot -o -p -q 80 "$F" >/dev/null 2>&1 || { rm -f "$F"; echo "scrot failed" >&2; exit 1; }
+/usr/bin/scrot -o -p -q 80 "$F" >/dev/null 2>&1 || { rm -f "$F"; echo "scrot failed" >&2; exit 1; }
 cat "$F"
 rm -f "$F"'

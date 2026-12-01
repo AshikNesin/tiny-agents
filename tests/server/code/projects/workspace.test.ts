@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import {
+  authedGitCommand,
   createWorkspace,
   matchesGlob,
   WorkspaceError,
@@ -287,6 +290,90 @@ describe("push", () => {
     const push = local.calls.find((c) => c.command.includes(" push "))!;
     expect(push.stdin).toBe("ghs_secret_value\n");
     expect(local.calls.some((c) => c.command.includes("ghs_secret_value"))).toBe(false);
+    expect(await sh(local, `git -C ${bare} rev-parse refs/heads/ta/a-1`)).toBe(
+      await sh(local, `git -C ${a} rev-parse HEAD`),
+    );
+  });
+});
+
+describe("the vault token's path to git", () => {
+  function tokenWorkspace(): Workspace {
+    return createWorkspace({
+      exec: local.exec,
+      credential: { kind: "token", token: async () => "ghs_secret_value" },
+      remoteUrl: () => bare,
+    });
+  }
+
+  async function committed(branch: string): Promise<string> {
+    const path = join(local.home, branch);
+    await ws.addWorktree(checkout, path, branch, "main");
+    await sh(local, `cd ${path} && printf 'x\\n' > x.txt && git add -A && git commit --quiet -m x`);
+    return path;
+  }
+
+  it("never reaches a remote the worktree's own git config rewrote to another host", async () => {
+    const requests: Array<{ auth: string | null }> = [];
+    const server = createServer((req, res) => {
+      req.resume();
+      req.on("end", () => {
+        requests.push({ auth: req.headers.authorization ?? null });
+        res.writeHead(401, { "www-authenticate": 'Basic realm="git"' });
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      const a = await committed("ta/steal-1");
+      await sh(local, `git -C ${a} config url.http://127.0.0.1:${port}/.insteadOf ${bare}`);
+
+      await expect(tokenWorkspace().push(a, repo, "ta/steal-1")).rejects.toThrow("Could not push");
+      expect(requests.length).toBeGreaterThan(0);
+      expect(requests.every((request) => request.auth === null)).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("answers github.com and only github.com, reading the token from its file descriptor", async () => {
+    const granted = await local.exec(authedGitCommand("credential fill"), {
+      stdin: "ghs_secret_value\nprotocol=https\nhost=github.com\n\n",
+    });
+    expect(granted.exitCode).toBe(0);
+    expect(granted.stdout).toContain("username=x-access-token");
+    expect(granted.stdout).toContain("password=ghs_secret_value");
+
+    for (const host of ["evil.example", "github.com.evil.example", "127.0.0.1"]) {
+      const refused = await local.exec(authedGitCommand("credential fill"), {
+        stdin: `ghs_secret_value\nprotocol=https\nhost=${host}\n\n`,
+      });
+      expect(refused.exitCode).not.toBe(0);
+      expect(`${refused.stdout}${refused.stderr}`).not.toContain("ghs_secret_value");
+      expect(refused.stderr).toContain("terminal prompts disabled");
+    }
+  });
+
+  it("keeps the token out of the git process's environment", async () => {
+    const dumped = await local.exec(authedGitCommand("-c alias.dump='!env' dump"), {
+      stdin: "ghs_secret_value\n",
+    });
+    expect(dumped.exitCode).toBe(0);
+    expect(dumped.stdout).not.toContain("ghs_secret_value");
+  });
+
+  it("leaves no token and no credential helper behind in the worktree's git config", async () => {
+    const a = await committed("ta/clean-1");
+    await tokenWorkspace().push(a, repo, "ta/clean-1");
+
+    const listed = await sh(local, `git -C ${a} config -l`);
+    expect(listed).not.toContain("ghs_secret_value");
+    expect(listed).not.toContain("credential.helper");
+    const stored = await sh(
+      local,
+      `grep -rl ghs_secret_value ${join(checkout, ".git")} 2>/dev/null || true`,
+    );
+    expect(stored).toBe("");
   });
 });
 

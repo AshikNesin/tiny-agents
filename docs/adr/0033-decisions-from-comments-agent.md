@@ -286,9 +286,10 @@ Streaming text (`coding.partial`) and the command catalog are not
 sequenced: they are ephemeral, and a reconnect starts from a fresh snapshot.
 Reply payloads are not validated on the client, which trusts its worker.
 Attachments travel as file paths in the prompt and Claude Code reads them
-with its own Read tool. The SDK needs `settingSources` to include `project`
-for the repo's `CLAUDE.md`, and `allowDangerouslySkipPermissions` only at
-process start, so switching into `bypassPermissions` waits for a restart. A
+with its own Read tool. Coding sessions set `settingSources: ["user"]`, so
+the worktree's settings, hooks and `CLAUDE.md` never load, and
+`allowDangerouslySkipPermissions` only at process start, so switching into
+`bypassPermissions` waits for a restart. A
 stop that lands before the turn arms is sent again on the turn's first
 output, because an older CLI drops it. History reads each tool's patch back
 from Claude Code's own session file (`session-patches.ts`), best effort,

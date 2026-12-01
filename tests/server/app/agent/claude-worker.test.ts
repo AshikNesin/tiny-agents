@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { until } from "../../fixtures/until";
 import { WebSocket } from "ws";
+import { Readable } from "node:stream";
 import { Type } from "typebox";
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { secretRedactor } from "../../../../packages/agent/src/redact";
+import { readWorkerToken } from "../../../../packages/claude-worker/src/bin";
 import {
   ClaudeWorkerClient,
   type WebSocketLike,
@@ -593,6 +595,15 @@ describe("SDK lockdown", () => {
         toolNames: [],
       }),
     ).toThrow(OverrideRefusal);
+  });
+});
+
+describe("the worker's boot token", () => {
+  it("reads the token the app pipes to the worker's stdin", async () => {
+    expect(await readWorkerToken(Readable.from([Buffer.from("  abc"), Buffer.from("def\n")]))).toBe(
+      "abcdef",
+    );
+    expect(await readWorkerToken(Readable.from([]))).toBe("");
   });
 });
 

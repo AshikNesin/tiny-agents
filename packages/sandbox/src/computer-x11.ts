@@ -18,12 +18,16 @@ import {
   COMPUTER_PROFILES_DIR,
   computerVmStack,
   DESKTOP_ENV_FILE,
+  DESKTOP_TOOL_PATH,
+  DESKTOP_TOOL_PATHS,
   launchedDesktop,
 } from "./computer-vm-setup";
 
 export const DESKTOP_GONE_EXIT = 97;
 export const WINDOW_MISMATCH_EXIT = 96;
 const NO_SUCH_APP_EXIT = 95;
+
+const TOOLS = DESKTOP_TOOL_PATHS;
 
 const DESKTOP_EXITS = {
   desktopGone: DESKTOP_GONE_EXIT,
@@ -39,12 +43,21 @@ export function desktopProfileDir(profile: string): string {
   return `${COMPUTER_PROFILES_DIR}/${profile}`;
 }
 
-export function desktopCommand(profileDir: string, body: string): string {
+export function desktopCommand(profileDir: string, body: string, display: number): string {
+  if (!Number.isInteger(display) || display < 0 || display > 999) {
+    throw new Error(`Not a display number: ${display}`);
+  }
   const script = [
     `PROFILE=${shQuote(profileDir)}`,
+    `DISPLAY=${shQuote(`:${display}`)}`,
     `[ -f "$PROFILE/${DESKTOP_ENV_FILE}" ] || ${exitWith(DESKTOP_GONE_EXIT, "The desktop is not running")}`,
-    `. "$PROFILE/${DESKTOP_ENV_FILE}"`,
     `[ -S "/tmp/.X11-unix/X\${DISPLAY#:}" ] || ${exitWith(DESKTOP_GONE_EXIT, "The desktop is not running")}`,
+    `export PATH=${shQuote(DESKTOP_TOOL_PATH)}`,
+    'export XDG_CONFIG_HOME="$PROFILE/config"',
+    'export XDG_CACHE_HOME="$PROFILE/cache"',
+    'export XDG_DATA_HOME="$PROFILE/data"',
+    `DBUS="$(grep -m1 "^export DBUS_SESSION_BUS_ADDRESS=" "$PROFILE/${DESKTOP_ENV_FILE}" | cut -d"'" -f2)"`,
+    'if [ -n "$DBUS" ]; then export DBUS_SESSION_BUS_ADDRESS="$DBUS"; fi',
     body,
   ];
   return bashScript(script);
@@ -66,14 +79,14 @@ export function screenshotBody(region?: {
     : "";
   return [
     'F="$(mktemp /tmp/ta-shot-XXXXXX.jpg)"',
-    `scrot -o -p -q 80${area} "$F" >/dev/null 2>&1 || { rm -f "$F"; echo "scrot failed" >&2; exit 1; }`,
+    `${TOOLS.scrot} -o -p -q 80${area} "$F" >/dev/null 2>&1 || { rm -f "$F"; echo "scrot failed" >&2; exit 1; }`,
     'cat "$F"',
     'rm -f "$F"',
   ].join("\n");
 }
 
 function cursorBody(): string {
-  return "xdotool getmouselocation --shell";
+  return `${TOOLS.xdotool} getmouselocation --shell`;
 }
 
 function modifierArgs(modifiers: KeyModifier[], down: boolean): string {
@@ -86,7 +99,7 @@ export function clickBody(
   options: { button: MouseButton; count: number; modifiers: KeyModifier[] },
 ): string {
   const parts = [
-    `xdotool mousemove ${int(x, "x")} ${int(y, "y")} sleep 0.05`,
+    `${TOOLS.xdotool} mousemove ${int(x, "x")} ${int(y, "y")} sleep 0.05`,
     modifierArgs(options.modifiers, true),
     `click --repeat ${int(options.count, "count")} --delay 80 ${BUTTONS[options.button]}`,
     modifierArgs(options.modifiers, false),
@@ -95,14 +108,14 @@ export function clickBody(
 }
 
 function moveBody(x: number, y: number): string {
-  return `xdotool mousemove ${int(x, "x")} ${int(y, "y")}`;
+  return `${TOOLS.xdotool} mousemove ${int(x, "x")} ${int(y, "y")}`;
 }
 
 function dragBody(from: { x: number; y: number }, to: { x: number; y: number }): string {
   const midX = Math.round((from.x + to.x) / 2);
   const midY = Math.round((from.y + to.y) / 2);
   return (
-    `xdotool mousemove ${int(from.x, "x")} ${int(from.y, "y")} sleep 0.05 mousedown 1 sleep 0.1 ` +
+    `${TOOLS.xdotool} mousemove ${int(from.x, "x")} ${int(from.y, "y")} sleep 0.05 mousedown 1 sleep 0.1 ` +
     `mousemove ${midX} ${midY} sleep 0.05 mousemove ${int(to.x, "x")} ${int(to.y, "y")} sleep 0.1 mouseup 1`
   );
 }
@@ -113,24 +126,26 @@ export function scrollBody(
   direction: ScrollDirection,
   amount: number,
 ): string {
-  return `xdotool mousemove ${int(x, "x")} ${int(y, "y")} sleep 0.05 click --repeat ${int(amount, "amount")} --delay 30 ${SCROLL_BUTTONS[direction]}`;
+  return `${TOOLS.xdotool} mousemove ${int(x, "x")} ${int(y, "y")} sleep 0.05 click --repeat ${int(amount, "amount")} --delay 30 ${SCROLL_BUTTONS[direction]}`;
 }
 
 export function typeBody(): string {
-  return "xdotool type --clearmodifiers --delay 12 --file -";
+  return `${TOOLS.xdotool} type --clearmodifiers --delay 12 --file -`;
 }
 
 export function keyBody(chords: string[], repeat: number): string {
   for (const chord of chords) {
     if (!/^[A-Za-z0-9_+]+$/.test(chord)) throw new Error(`Not a key name: ${chord}`);
   }
-  return `xdotool key --clearmodifiers --repeat ${int(repeat, "repeat")} --delay 80 -- ${chords.join(" ")}`;
+  return `${TOOLS.xdotool} key --clearmodifiers --repeat ${int(repeat, "repeat")} --delay 80 -- ${chords.join(" ")}`;
 }
 
 function listWindowsBody(): string {
-  return ["wmctrl -l -x", 'echo "--active"', "xdotool getactivewindow 2>/dev/null || true"].join(
-    "\n",
-  );
+  return [
+    `${TOOLS.wmctrl} -l -x`,
+    'echo "--active"',
+    `${TOOLS.xdotool} getactivewindow 2>/dev/null || true`,
+  ].join("\n");
 }
 
 const WINDOW_ID = /^0x[0-9a-f]{1,8}$/i;
@@ -141,11 +156,11 @@ export function checkWindowId(id: string): string {
 }
 
 function focusWindowBody(id: string): string {
-  return `wmctrl -i -a ${checkWindowId(id)}`;
+  return `${TOOLS.wmctrl} -i -a ${checkWindowId(id)}`;
 }
 
 function closeWindowBody(id: string): string {
-  return `wmctrl -i -c ${checkWindowId(id)}`;
+  return `${TOOLS.wmctrl} -i -c ${checkWindowId(id)}`;
 }
 
 function listAppsBody(): string {
@@ -178,31 +193,31 @@ export function openAppBody(id: string): string {
     '  [ -f "$D/$ID.desktop" ] && { F="$D/$ID.desktop"; break; }',
     "done",
     `[ -n "$F" ] || ${exitWith(NO_SUCH_APP_EXIT, "No application $ID")}`,
-    "if command -v gtk-launch >/dev/null 2>&1; then",
-    '  setsid -f gtk-launch "$ID" </dev/null >/dev/null 2>&1',
+    `if [ -x ${TOOLS.gtkLaunch} ]; then`,
+    `  setsid -f ${TOOLS.gtkLaunch} "$ID" </dev/null >/dev/null 2>&1`,
     "else",
-    '  setsid -f gio launch "$F" </dev/null >/dev/null 2>&1',
+    `  setsid -f ${TOOLS.gio} launch "$F" </dev/null >/dev/null 2>&1`,
     "fi",
   ].join("\n");
 }
 
 function clipboardGetBody(): string {
-  return "xclip -selection clipboard -o 2>/dev/null || true";
+  return `${TOOLS.xclip} -selection clipboard -o 2>/dev/null || true`;
 }
 
 function clipboardSetBody(): string {
-  return "xclip -selection clipboard -i >/dev/null 2>&1";
+  return `${TOOLS.xclip} -selection clipboard -i >/dev/null 2>&1`;
 }
 
 export function typeSecretBody(binding: WindowBinding): string {
   return [
     `WANT_CLASS=${shQuote(binding.windowClass.toLowerCase())}`,
     `WANT_TITLE=${shQuote((binding.title ?? "").toLowerCase())}`,
-    'WID="$(xdotool getactivewindow 2>/dev/null || true)"',
+    `WID="$(${TOOLS.xdotool} getactivewindow 2>/dev/null || true)"`,
     `[ -n "$WID" ] || ${exitWith(WINDOW_MISMATCH_EXIT, "no window")}`,
     'HEX="$(printf "0x%08x" "$WID")"',
-    `CLASS="$(wmctrl -l -x | awk -v id="$HEX" '$1 == id { print $3; exit }')"`,
-    'TITLE="$(xdotool getwindowname "$WID" 2>/dev/null || true)"',
+    `CLASS="$(${TOOLS.wmctrl} -l -x | awk -v id="$HEX" '$1 == id { print $3; exit }')"`,
+    `TITLE="$(${TOOLS.xdotool} getwindowname "$WID" 2>/dev/null || true)"`,
     'LC_CLASS="${CLASS,,}"',
     'LC_TITLE="${TITLE,,}"',
     "MATCH=0",
@@ -336,7 +351,7 @@ export function createX11ComputerTransport(
         stdin?: string,
       ): Promise<ExecResult & { exit: "ok" | "windowMismatch" | "noSuchApp" }> => {
         if (closed) throw new DesktopGoneError();
-        const result = await run(desktopCommand(dir, body), { stdin });
+        const result = await run(desktopCommand(dir, body, launched.display), { stdin });
         const exit = exitSentinel(result.code, DESKTOP_EXITS);
         if (exit === "desktopGone") {
           gone();

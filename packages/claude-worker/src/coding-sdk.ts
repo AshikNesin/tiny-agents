@@ -143,7 +143,7 @@ export function buildCodingSdkOptions(input: {
     cwd: input.cwd,
     tools: { type: "preset", preset: "claude_code" },
     systemPrompt: { type: "preset", preset: "claude_code" },
-    settingSources: ["user", "project", "local"],
+    settingSources: ["user"],
     permissionMode,
     ...(permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     canUseTool: input.canUseTool,

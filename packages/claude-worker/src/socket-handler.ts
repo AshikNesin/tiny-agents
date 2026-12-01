@@ -11,6 +11,10 @@ export type EventFrame<E> = (event: Sequenced<E>) => OutboundMessage;
 export class Peer {
   constructor(private readonly socket: WebSocket) {}
 
+  get open(): boolean {
+    return this.socket.readyState === this.socket.OPEN;
+  }
+
   send(message: OutboundMessage): void {
     if (this.socket.readyState === this.socket.OPEN) this.socket.send(JSON.stringify(message));
   }

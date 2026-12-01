@@ -66,7 +66,7 @@ describe("computer x11 commands", () => {
 
   it("builds clicks with held modifiers around the click", () => {
     expect(clickBody(10, 20, { button: "right", count: 1, modifiers: ["ctrl", "shift"] })).toBe(
-      "xdotool mousemove 10 20 sleep 0.05 keydown ctrl keydown shift click --repeat 1 --delay 80 3 keyup ctrl keyup shift",
+      "/usr/bin/xdotool mousemove 10 20 sleep 0.05 keydown ctrl keydown shift click --repeat 1 --delay 80 3 keyup ctrl keyup shift",
     );
     expect(() => clickBody(1.5, 2, { button: "left", count: 1, modifiers: [] })).toThrow();
     expect(scrollBody(5, 6, "down", 3)).toContain("click --repeat 3 --delay 30 5");
@@ -154,6 +154,9 @@ describe("the x11 transport over the sandbox connection", () => {
     const typed = connection.execs.at(-1)!;
     expect(typed.options.stdin).toBe("hunter2 is the password");
     expect(typed.command).not.toContain("hunter2");
+    expect(typed.command).toContain("/usr/bin/xdotool type --clearmodifiers --delay 12 --file -");
+    expect(typed.command).toContain(`DISPLAY=${"'\\'':91'\\''"}`);
+    expect(typed.command).not.toContain('. "$PROFILE/.desktop-env"');
   });
 
   it("reports a desktop that stopped, once, to its listeners", async () => {
