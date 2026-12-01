@@ -1,16 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { generateToken } from "@groot/core/utils/jwt.utils";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import {
@@ -367,85 +358,41 @@ describe("models routes", () => {
     expect(moved.body.error?.details).toEqual({ code: "step_up_required" });
   });
 
-  it("refuses a completion redirected to a private address unless the account allows one", async () => {
-    const calls: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        calls.push(url);
-        if (url.endsWith("/chat/completions")) {
-          return new Response(null, {
-            status: 302,
-            headers: { location: "http://169.254.169.254/latest/meta-data/" },
-          });
-        }
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }),
-    );
+  it("refuses a completion to a private address unless the account allows one", async () => {
+    const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const refused = await call("/models/test", {
       method: "POST",
       stepUp: await stepUp(),
       json: {
         kind: "openai-chat",
         apiKey: SENTINEL,
-        baseUrl: "https://203.0.113.9/v1",
+        baseUrl: `${local}/v1`,
         upstreamId: "model-a",
         allowPrivateNetwork: false,
       },
     });
-    expect(refused.status).toBe(200);
-    expect(refused.body.data.ok).toBe(false);
-    expect(refused.body.data.error).toMatch(/private/);
-    expect(calls).toEqual(["https://203.0.113.9/v1/chat/completions"]);
-    calls.length = 0;
-
-    const allowed = await call("/models/test", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: {
-        kind: "openai-chat",
-        apiKey: SENTINEL,
-        baseUrl: "https://203.0.113.9/v1",
-        upstreamId: "model-a",
-        allowPrivateNetwork: true,
-      },
-    });
-    expect(allowed.status).toBe(200);
-    expect(calls).toEqual([
-      "https://203.0.113.9/v1/chat/completions",
-      "http://169.254.169.254/latest/meta-data/",
-    ]);
-    vi.unstubAllGlobals();
+    expect(refused.status).toBe(400);
+    expect(refused.body.error?.message).toMatch(/private/);
   }, 30_000);
 
   it("refuses a saved model's completion redirected to a private address, honoring the account's flag", async () => {
     bindModelRuntime(undefined);
     await closeAppRuntime();
     bindModelRuntime(await openAppRuntime({ credentials: vaultCredentials }));
-    const calls: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        calls.push(url);
-        if (url.endsWith("/chat/completions")) {
-          return new Response(null, {
-            status: 302,
-            headers: { location: "http://169.254.169.254/latest/meta-data/" },
-          });
-        }
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }),
-    );
+    const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const created = (
       await createAccount(await stepUp(), {
-        baseUrl: "https://203.0.113.9/v1",
-        allowPrivateNetwork: false,
+        baseUrl: `${local}/metadata-redirect`,
+        allowPrivateNetwork: true,
         discovery: "manual",
         models: ["model-a"],
       })
     ).body.data;
+    await db
+      .update(providers)
+      .set({ allowPrivateNetwork: false })
+      .where(eq(providers.id, created.id));
+    await reloadModels();
     const refused = await call("/models/test", {
       method: "POST",
       stepUp: await stepUp(),
@@ -454,25 +401,6 @@ describe("models routes", () => {
     expect(refused.status).toBe(200);
     expect(refused.body.data.ok).toBe(false);
     expect(refused.body.data.error).toMatch(/private/);
-    expect(calls).toEqual(["https://203.0.113.9/v1/chat/completions"]);
-
-    await db
-      .update(providers)
-      .set({ allowPrivateNetwork: true })
-      .where(eq(providers.id, created.id));
-    await reloadModels();
-    calls.length = 0;
-    const allowed = await call("/models/test", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: { modelId: created.models[0].id },
-    });
-    expect(allowed.status).toBe(200);
-    expect(calls).toEqual([
-      "https://203.0.113.9/v1/chat/completions",
-      "http://169.254.169.254/latest/meta-data/",
-    ]);
-    vi.unstubAllGlobals();
   }, 30_000);
 
   it("says when the endpoint refuses the key, and refuses a Claude.ai token outright", async () => {

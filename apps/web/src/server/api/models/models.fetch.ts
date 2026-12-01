@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { lookup as dnsLookupCallback, type LookupAddress } from "node:dns";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
@@ -134,7 +134,10 @@ const CREDENTIAL_HEADERS = [
 type HostResolver = (hostname: string) => Promise<string[]>;
 
 const defaultSend = (url: string, init: RequestInit, dispatcher: unknown): Promise<Response> =>
-  fetch(url, { ...init, ...(dispatcher ? { dispatcher } : {}) } as RequestInit);
+  undiciFetch(url, {
+    ...(init as Parameters<typeof undiciFetch>[1]),
+    ...(dispatcher ? { dispatcher: dispatcher as never } : {}),
+  }) as unknown as Promise<Response>;
 
 const defaultResolve: HostResolver = async (hostname) =>
   (await dnsLookup(hostname, { all: true })).map((entry) => entry.address);
