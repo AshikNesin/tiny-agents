@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
@@ -83,8 +83,8 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
   const [title, setTitle] = useState("");
   const [website, setWebsite] = useState("");
   const [values, setValues] = useState<Partial<Record<ValueField, string>>>({});
-  const [policy, setPolicy] = useState<VaultPolicy>(defaultPolicy(kind));
-  const [handleTouched, setHandleTouched] = useState(false);
+  const [policy, setPolicy] = useState<VaultPolicy>(() => defaultPolicy(kind));
+  const handleTouched = useRef(false);
   const [saving, setSaving] = useState(false);
   const usesWebsite = kind === "login" || kind === "card";
 
@@ -123,7 +123,7 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
                 value={title}
                 onChange={(event) => {
                   setTitle(event.target.value);
-                  if (!handleTouched)
+                  if (!handleTouched.current)
                     setPolicy((prev) => ({ ...prev, handle: suggestHandle(event.target.value) }));
                 }}
                 placeholder={kind === "card" ? "Amex personal" : "GitHub"}
@@ -166,7 +166,7 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
               kind={kind}
               value={policy}
               onChange={(next) => {
-                if (next.handle !== policy.handle) setHandleTouched(true);
+                if (next.handle !== policy.handle) handleTouched.current = true;
                 setPolicy(next);
               }}
               defaultTools={KIND_DEFAULT_TOOLS[kind]}

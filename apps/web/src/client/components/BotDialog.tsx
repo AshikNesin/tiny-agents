@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -66,17 +66,17 @@ export function BotDialog({
   const [toolQuery, setToolQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (open && !wasOpen.current) {
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
       setDraft(draftFrom(bot, fallbackModel));
       setNameError(null);
       setTab("profile");
       setToolQuery("");
       setExpanded({});
     }
-    wasOpen.current = open;
-  }, [open, bot, fallbackModel]);
+  }
 
   useEffect(() => {
     if (!open || fallbackModel === undefined) return;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -48,7 +48,9 @@ export function ImportSkillDialog({
   const [installing, setInstalling] = useState(false);
   const mutations = useSkillMutations();
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setMode("paste");
       setContent("");
@@ -57,7 +59,7 @@ export function ImportSkillDialog({
       setLoading(false);
       setInstalling(false);
     }
-  }, [open]);
+  }
 
   const submit = async () => {
     setLoading(true);

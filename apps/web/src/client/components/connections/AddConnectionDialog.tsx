@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { PlugZap } from "lucide-react";
 import {
@@ -68,7 +68,9 @@ export function AddConnectionDialog({
   const [saving, setSaving] = useState(false);
   const mutations = useConnectionMutations();
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setForm(EMPTY_FORM);
       setTouched({ name: false, url: false, secret: false });
@@ -77,7 +79,7 @@ export function AddConnectionDialog({
       setTesting(false);
       setSaving(false);
     }
-  }, [open]);
+  }
 
   const setField = <K extends keyof typeof EMPTY_FORM>(key: K, value: (typeof EMPTY_FORM)[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));

@@ -7,7 +7,9 @@ const DEFAULT_ANDROID_PACKAGE = "io.nesin.tinyagents";
 function fingerprint(raw: string): string | null {
   const hex = raw.replace(/[:\s]/g, "").toUpperCase();
   if (!/^[0-9A-F]{64}$/.test(hex)) return null;
-  return hex.match(/../g)!.join(":");
+  const pairs = hex.match(/../g);
+  if (!pairs) return null;
+  return pairs.join(":");
 }
 
 interface AssetLinkStatement {

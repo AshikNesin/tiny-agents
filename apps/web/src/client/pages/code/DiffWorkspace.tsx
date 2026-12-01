@@ -143,13 +143,17 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     path: string;
     lines: LineSelection;
   } | null>(null);
+  const [selectionScope, setSelectionScope] = useState(scopeKey);
+  if (selectionScope !== scopeKey) {
+    setSelectionScope(scopeKey);
+    setSelection(null);
+  }
   const [dragging, setDragging] = useState(false);
   const [draft, setDraft] = useState("");
   const current = useRef(selection);
   useEffect(() => {
     current.current = selection;
   }, [selection]);
-  useEffect(() => setSelection(null), [scopeKey]);
   const rows = useRef(new WeakMap<ReviewFileDiff, Row[] | null>());
   const rowsFor = useCallback(
     (path: string): Row[] | null => {

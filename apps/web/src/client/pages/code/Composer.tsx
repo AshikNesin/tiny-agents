@@ -63,6 +63,8 @@ interface Suggestion {
   kind?: SlashKind;
 }
 
+const NO_FILE_SUGGESTIONS: Suggestion[] = [];
+
 function quoteRef(path: string): string {
   return /[\s,:()"]/.test(path) ? `"${path.replace(/"/g, '\\"')}"` : path;
 }
@@ -128,6 +130,7 @@ export function Composer({
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [selectedTools, setSelectedTools] = useState<string[]>([]);
   const [fileSuggestions, setFileSuggestions] = useState<Suggestion[]>([]);
+  const [seenFiles, setSeenFiles] = useState<Suggestion[] | null>(null);
   const [active, setActive] = useState(0);
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>();
   const [dragging, setDragging] = useState(false);
@@ -192,15 +195,20 @@ export function Composer({
     structuralSharing: false,
     ...RESOURCE_QUERY,
   });
-  useEffect(() => {
-    if (fileQuery === null) {
-      setFileSuggestions([]);
-      return;
+  const incomingFiles =
+    fileQuery === null
+      ? NO_FILE_SUGGESTIONS
+      : !files.data || files.isPlaceholderData
+        ? null
+        : files.data;
+  if (incomingFiles !== seenFiles) {
+    setSeenFiles(incomingFiles);
+    if (incomingFiles === NO_FILE_SUGGESTIONS) setFileSuggestions(NO_FILE_SUGGESTIONS);
+    else if (incomingFiles) {
+      setFileSuggestions(incomingFiles);
+      setActive(0);
     }
-    if (!files.data || files.isPlaceholderData) return;
-    setFileSuggestions(files.data);
-    setActive(0);
-  }, [fileQuery, files.data, files.isPlaceholderData]);
+  }
   const slashQuery = token?.kind === "/" ? token.query : null;
   const slashSuggestions = useMemo<Suggestion[]>(() => {
     if (slashQuery === null) return [];

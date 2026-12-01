@@ -39,6 +39,8 @@ const editorLoaded: Promise<EditorLoad> = loadEditorModules().then(
   },
 );
 
+const EMPTY_LINK_RANGES: CodeMirrorLinkRange[] = [];
+
 interface CodeMirrorEditorProps {
   value: string;
   onChange?: (value: string) => void;
@@ -57,7 +59,7 @@ export function CodeMirrorEditor({
   editable = true,
   lineWrapping = false,
   basicSetup,
-  linkRanges = [],
+  linkRanges = EMPTY_LINK_RANGES,
   onLinkClick,
 }: CodeMirrorEditorProps) {
   const [load, setLoad] = useState(() => editorLoad);

@@ -58,9 +58,9 @@ export function PolicyForm({
   idPrefix?: string;
 }) {
   const bots = useBotsStore((s) => s.bots);
-  const [originsText, setOriginsText] = useState(value.origins.join("\n"));
-  const [hostsText, setHostsText] = useState(value.hosts.join("\n"));
-  const [toolsText, setToolsText] = useState(value.tools.join(", "));
+  const [originsText, setOriginsText] = useState(() => value.origins.join("\n"));
+  const [hostsText, setHostsText] = useState(() => value.hosts.join("\n"));
+  const [toolsText, setToolsText] = useState(() => value.tools.join(", "));
 
   const set = <K extends keyof VaultPolicy>(key: K, next: VaultPolicy[K]) =>
     onChange({ ...value, [key]: next });

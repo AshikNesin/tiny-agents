@@ -344,8 +344,10 @@ export async function finishPass(pass: CodeAutofixPass, outcome?: TurnOutcome): 
   try {
     if (finalOnly) {
     } else if (report) {
+      const itemById = new Map<string, (typeof items)[number]>();
+      for (const item of items) if (!itemById.has(item.id)) itemById.set(item.id, item);
       for (const entry of report) {
-        const item = items.find((i) => i.id === entry.id);
+        const item = itemById.get(entry.id);
         if (item?.kind !== "thread") continue;
         const threadId = entry.id.split(":")[1]!;
         const body =

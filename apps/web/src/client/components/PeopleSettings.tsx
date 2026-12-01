@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Trash2, UserPlus } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -20,6 +20,7 @@ export function PeopleSettings() {
   const loadError = list.loadError;
   const [form, setForm] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
+  const addingGuard = useRef(false);
   const bots = useBotsStore((s) => s.bots);
   const confirm = useConfirm();
 
@@ -29,6 +30,8 @@ export function PeopleSettings() {
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
+    if (addingGuard.current) return;
+    addingGuard.current = true;
     setAdding(true);
     try {
       await addGuest.mutateAsync({
@@ -44,6 +47,7 @@ export function PeopleSettings() {
     } catch (error) {
       toast.error(errorMessage(error, "Failed to add guest"));
     } finally {
+      addingGuard.current = false;
       setAdding(false);
     }
   };

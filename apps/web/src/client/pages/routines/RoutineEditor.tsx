@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -55,25 +55,20 @@ export function RoutineEditor({
   const [form, setForm] = useState<EditorForm>(() => defaultForm());
   const [saving, setSaving] = useState(false);
   const [loadedId, setLoadedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open || !bots) return;
-    const pick = landingBotId(bots);
-    if (pick) setForm((current) => (current.botId ? current : { ...current, botId: pick }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bots]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (routine) {
-      if (routine.id === loadedId) return;
-      setLoadedId(routine.id);
-      setForm(formFromRoutine(routine));
-    } else {
-      setLoadedId(null);
-      setForm(defaultForm());
+  const [botsSeen, setBotsSeen] = useState(bots);
+  if (bots !== botsSeen) {
+    setBotsSeen(bots);
+    if (open && bots) {
+      const pick = landingBotId(bots);
+      if (pick && !form.botId) setForm({ ...form, botId: pick });
     }
-  }, [open, routine, loadedId]);
+  }
+
+  const routineKey = open ? (routine?.id ?? null) : loadedId;
+  if (open && routineKey !== loadedId) {
+    setLoadedId(routineKey);
+    setForm(routine ? formFromRoutine(routine) : defaultForm());
+  }
 
   const compiled = compileSchedule(form);
   const preview = useMemo(() => {
