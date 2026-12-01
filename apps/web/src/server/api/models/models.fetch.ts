@@ -5,6 +5,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { isPrivateAddress } from "@tiny-agents/sandbox";
+import { pinnedLookup } from "@tiny-agents/std";
 
 export class OutboundRefusedError extends Error {
   constructor(message: string) {
@@ -130,7 +131,7 @@ const CREDENTIAL_HEADERS = [
   "cf-aig-authorization",
 ];
 
-export type HostResolver = (hostname: string) => Promise<string[]>;
+type HostResolver = (hostname: string) => Promise<string[]>;
 
 const defaultSend = (url: string, init: RequestInit, dispatcher: unknown): Promise<Response> =>
   fetch(url, { ...init, ...(dispatcher ? { dispatcher } : {}) } as RequestInit);
@@ -160,26 +161,6 @@ async function resolvePinned(
     );
   }
   return addresses;
-}
-
-function pinnedLookup(addresses: readonly string[]): LookupFunction {
-  const entries = addresses.map((address) => ({ address, family: isIP(address) }));
-  return (hostname, options, callback) => {
-    const family = options.family;
-    const wanted = entries.filter(
-      (entry) => !family || family === entry.family || family === `IPv${entry.family}`,
-    );
-    if (wanted.length === 0) {
-      const error = Object.assign(new Error(`No checked address for ${hostname}.`), {
-        code: "ENOTFOUND",
-      });
-      callback(error, "", 0);
-    } else if (options.all) {
-      callback(null, wanted);
-    } else {
-      callback(null, wanted[0]!.address, wanted[0]!.family);
-    }
-  };
 }
 
 function closingFailed(): void {}

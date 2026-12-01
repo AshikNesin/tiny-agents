@@ -1,7 +1,8 @@
 import { lookup } from "node:dns/promises";
-import { isIP, type LookupFunction } from "node:net";
+import { isIP } from "node:net";
 import { Agent, fetch as undiciFetch } from "undici";
 import { Type } from "typebox";
+import { pinnedLookup } from "@tiny-agents/std";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
@@ -402,26 +403,6 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
     offered: (name) => configured || name === "http_request",
     ...(configured ? {} : { setupHint: "Set TINYFISH_API_KEY to enable web search." }),
   });
-}
-
-function pinnedLookup(addresses: readonly string[]): LookupFunction {
-  const entries = addresses.map((address) => ({ address, family: isIP(address) }));
-  return (hostname, options, callback) => {
-    const family = options.family;
-    const wanted = entries.filter(
-      (entry) => !family || family === entry.family || family === `IPv${entry.family}`,
-    );
-    if (wanted.length === 0) {
-      const error = Object.assign(new Error(`No checked address for ${hostname}.`), {
-        code: "ENOTFOUND",
-      });
-      callback(error, "", 0);
-    } else if (options.all) {
-      callback(null, wanted);
-    } else {
-      callback(null, wanted[0]!.address, wanted[0]!.family);
-    }
-  };
 }
 
 export const pinnedFetch: PinnedFetch = async (url, addresses, init) => {
