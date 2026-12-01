@@ -1387,6 +1387,14 @@ describe("editing an earlier turn", () => {
       return { nativeId: `${nativeId}-before-${at}` };
     };
 
+    const hub = codeHub()!;
+    const serial = hub.serial.bind(hub);
+    let queued = 0;
+    hub.serial = (key, work) => {
+      if (key === `send:${thread.id}`) queued += 1;
+      return serial(key, work);
+    };
+
     const rewound = call("POST", `/threads/${enc}/rewind`, {
       at: "u2",
       turn: 1,
@@ -1400,7 +1408,7 @@ describe("editing an earlier turn", () => {
       threadId: thread.id,
       message: "and add a test",
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await eventually(() => expect(queued).toBe(2));
     release();
 
     expect((await rewound).status).toBe(200);
