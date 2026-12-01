@@ -5,7 +5,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { isPrivateAddress } from "@tiny-agents/sandbox";
-import { pinnedLookup } from "@tiny-agents/std";
+import { pinnedLookup } from "../../node/pinned-lookup";
 
 export class OutboundRefusedError extends Error {
   constructor(message: string) {
