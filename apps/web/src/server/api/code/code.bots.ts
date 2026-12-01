@@ -24,6 +24,7 @@ import { codeHub } from "./code.hub";
 import { listProjects, projectSettings, startProjectThread } from "./code.projects";
 import { archiveCodeThread } from "./code.lifecycle";
 import { startRun } from "./code.runs";
+import { recordTurn } from "./code.turns";
 import {
   askedFrom,
   claimHandoff,
@@ -272,6 +273,7 @@ async function sendArmed(
     throw error;
   }
   if (adopted) await follow(target.instance.id, target.nativeId);
+  await recordTurn(threadId, { trigger: "bot" });
   return result;
 }
 

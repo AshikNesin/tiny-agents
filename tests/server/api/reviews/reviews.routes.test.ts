@@ -9,6 +9,7 @@ import { codePullRequests, codeThreads, db } from "../../../../apps/web/src/serv
 import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { createCodeHub, setCodeHub } from "../../../../apps/web/src/server/api/code/code.hub";
 import { threadRef } from "../../../../apps/web/src/server/api/code/code.threads";
+import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
 import type { TerminalService } from "../../../../packages/sandbox/src/terminal/terminal";
@@ -248,6 +249,12 @@ describe("PR reviews", () => {
     await call("POST", `/reviews/${review.id}/ask`, { message: "And the tests?" });
     expect(harness.created).toHaveLength(1);
     expect(harness.sent).toEqual([{ nativeId: "t1", message: "And the tests?" }]);
+    expect(
+      (await runsOf(asked.body.data!.threadId)).map((run) => [run.trigger, run.workflow]),
+    ).toEqual([
+      ["workflow", "review_pr"],
+      ["workflow", "review_pr"],
+    ]);
   });
 
   it("starts the assistant on the model the owner picks, the project's harness named", async () => {

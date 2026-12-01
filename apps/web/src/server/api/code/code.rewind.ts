@@ -7,7 +7,8 @@ import { codeCheckpoints, codeThreads, db } from "../../db";
 import { takeCheckpoint } from "./code.checkpoints";
 import type { CodeHub } from "./code.hub";
 import { threadWorktree } from "./code.projects";
-import { runsOf, startRun } from "./code.runs";
+import { recordTurn } from "./code.turns";
+import { runsOf } from "./code.runs";
 
 function parsed(data: string): Record<string, unknown> {
   return record(parseJson("A code thread's stored data", data, z.unknown())) ?? {};
@@ -106,7 +107,7 @@ export async function rewindThread(
   });
   if (instance.capabilities().threads.archive) await instance.archive?.(nativeId, true);
   await instance.send(forked.nativeId, { message: input.text });
-  await startRun(threadId, { trigger: "owner" });
+  await recordTurn(threadId, { trigger: "owner" });
   await hub.refresh(instance.id);
   return { filesRestored: Boolean(checkpoint), replaced };
 }

@@ -18,7 +18,7 @@ import { openSse } from "../bots/bots.sse";
 import { checkToolPicks } from "../bots/tool-choices";
 import { TOOL_PICK, TOOL_PICKS_MAX, withToolPicks } from "../../../shared/tool-picks";
 import { codeHub, type CodeHub } from "./code.hub";
-import { follow, markSeen } from "./code.store";
+import { markSeen } from "./code.store";
 import {
   getProject,
   projectThread,
@@ -28,9 +28,9 @@ import {
 import { codeChanges } from "./code.changes";
 import { editorSshTarget } from "./code.editor";
 import { codeGitHub } from "./code.github";
-import { noteOwnerInput } from "../pulls/pulls.service";
 import { archiveCodeThread, deleteCodeThread } from "./code.lifecycle";
 import { threadReview } from "./code.review";
+import { sendTurn } from "./code.turns";
 import { rewindThread, undoRewind } from "./code.rewind";
 import { startRun, stopRun } from "./code.runs";
 import { decorateThreads, setAttention, threadKey, withThreadKeys } from "./code.threads";
@@ -300,25 +300,24 @@ const sendSchema = z.object({
 });
 
 router.on(E.send, "signedIn", async (c) => {
-  const { instance, nativeId, id } = thread(c);
+  const { instance, id } = thread(c);
   const { withReview, tools: picks, ...body } = await parseBody(c, sendSchema);
   const tools = await pickedTools(instance, picks);
   const submit = (review: string | null) =>
     run(() =>
-      instance.send(nativeId, {
-        ...body,
-        message: withToolPicks(
-          review ? `${review}\n\n---\n\n${body.message}` : body.message,
-          tools,
-        ),
-      }),
+      sendTurn(
+        id,
+        {
+          ...body,
+          message: withToolPicks(
+            review ? `${review}\n\n---\n\n${body.message}` : body.message,
+            tools,
+          ),
+        },
+        { trigger: "owner" },
+      ),
     );
   const result = withReview ? (await threadReview(id).send(submit)).result : await submit(null);
-  const followed = await follow(instance.id, nativeId);
-  await startRun(followed, { trigger: "owner" });
-  await setAttention(followed, null);
-  await noteOwnerInput(followed);
-  hub().listChanged();
   return reply(c, result);
 });
 

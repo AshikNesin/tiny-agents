@@ -106,7 +106,7 @@ A project thread's worktree at its start or at the end of a turn, uncommitted fi
 _Avoid_: snapshot (a PR snapshot is GitHub's state), save point
 
 **Run**:
-One turn of a Code thread and who started it (`code_runs`, ADR 0039): the owner, a workflow (Fix CI, Address comments, Resolve conflicts, Fix issue, Review PR) or a bot. A thread's place in the list is derived from its last run and other facts (`threadStatus`), never stored.
+One turn of a Code thread and who started it (`code_runs`, ADR 0039): the owner, a workflow (Fix CI, Address comments, Resolve conflicts, Fix issue, Review PR) or a bot. Every send records it through `code/code.turns.ts` (`sendTurn`, or `recordTurn` for a caller that already sent), which also clears attention and counts as owner input on an owner turn. A thread's place in the list is derived from its last run and other facts (`threadStatus`), never stored.
 _Avoid_: job, task (a bot's tasks), pass (an Auto-fix pass also records a run)
 
 **Rewind**:

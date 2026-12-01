@@ -30,10 +30,10 @@ import { setFlowCookie } from "./code.webhook";
 import { openProjectChat } from "./code.chat";
 import { threadReview } from "./code.review";
 import { checkpointRange, checkpointsOf, revertTo } from "./code.checkpoints";
-import { codeHub } from "./code.hub";
 import { saying } from "./code.workspace";
 import { cleanBranchPrefix } from "./code.branches";
 import { threadParam } from "./code.threads";
+import { sendTurn } from "./code.turns";
 import {
   createProject,
   deleteProject,
@@ -347,9 +347,7 @@ router.on(P.sendDrafts, "signedIn", async (c) => {
   const id = threadParam(c.req.param("id"));
   const { result, sent } = await threadReview(id).send(async (review) => {
     if (review === null) throw Boom.badRequest("No comments to send.");
-    const target = codeHub()?.resolve(id);
-    if (!target) throw Boom.notFound("No harness serves this thread");
-    return target.instance.send(target.nativeId, { message: review });
+    return sendTurn(id, { message: review }, { trigger: "owner" });
   });
   return reply(c, { sent, status: result.status });
 });

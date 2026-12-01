@@ -1065,6 +1065,26 @@ describe("Auto-fix", () => {
     expect((await pr(thread.id)).active?.loop.status).toBe("watching");
   });
 
+  it("goes on when the owner sends line comments instead of a message", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    await pr(thread.id);
+    await agentFinishes(thread, "I could not reproduce it.");
+    expect((await pr(thread.id)).active?.loop.status).toBe("needs_input");
+    const enc = encodeURIComponent(thread.id);
+    const draft = await call("POST", `/threads/${enc}/review/drafts`, {
+      path: "a.txt",
+      startLine: 1,
+      endLine: 1,
+      body: "Log the retry count here",
+    });
+    expect(draft.status).toBe(201);
+
+    const sent = await call("POST", `/threads/${enc}/review/send`);
+    expect(sent.status).toBe(200);
+    expect((await pr(thread.id)).active?.loop.status).toBe("watching");
+  });
+
   it("ignores comments from authors it does not trust, and says so in the tab", async () => {
     const thread = await publishedThread();
     github.pull(1).threads = [

@@ -42,11 +42,15 @@ import { applyTitle } from "../code/code.naming";
 import { projectModel, repoOf } from "../code/code.projects";
 import { threadReview, type DraftInput } from "../code/code.review";
 import { follow } from "../code/code.store";
+import { recordTurn, sendTurn } from "../code/code.turns";
+import type { RunTrigger } from "../code/code.runs";
 import { saying, type Workspace } from "../code/code.workspace";
 
 const KEY_PREFIX = "review:";
 
 const reviewKey = (id: string) => `${KEY_PREFIX}${id}`;
+
+const REVIEW_RUN: RunTrigger = { trigger: "workflow", workflow: "review_pr" };
 
 export const reviewIdOfKey = (key: string) =>
   key.startsWith(KEY_PREFIX) ? key.slice(KEY_PREFIX.length) : undefined;
@@ -309,11 +313,12 @@ export async function askReview(
     const known = row.threadId ? hub.resolve(row.threadId) : undefined;
     const { result } = await threadReview(reviewKey(id)).send(async (comments) => {
       const message = comments ? `${comments}\n\n---\n\n${question}` : question;
-      if (known) {
-        await known.instance.send(known.nativeId, { message });
-        return row.threadId!;
-      }
-      return startAssistant(row, project, worktree, message, model);
+      const threadId = known
+        ? row.threadId!
+        : await startAssistant(row, project, worktree, message, model);
+      if (known) await sendTurn(threadId, { message }, REVIEW_RUN);
+      else await recordTurn(threadId, REVIEW_RUN);
+      return threadId;
     });
     return { threadId: result };
   });
@@ -447,11 +452,12 @@ export async function sendCommentsToThread(
 ): Promise<{ threadId: string; sent: number }> {
   const { row, project } = await findReview(id);
   const threadId = await codingThreadOf(project.id, row.number);
-  const target = threadId ? codeHub()?.resolve(threadId) : undefined;
-  if (!threadId || !target) throw Boom.notFound("No Code thread opened this pull request.");
+  if (!threadId || !codeHub()?.resolve(threadId)) {
+    throw Boom.notFound("No Code thread opened this pull request.");
+  }
   const { sent } = await threadReview(reviewKey(id), "github").send(async (message) => {
     if (message === null) throw Boom.badRequest("No comments to send.");
-    await target.instance.send(target.nativeId, { message });
+    await sendTurn(threadId, { message }, { trigger: "owner" });
   });
   return { threadId, sent };
 }
