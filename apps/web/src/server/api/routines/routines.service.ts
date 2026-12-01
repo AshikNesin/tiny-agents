@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { bots, db, routineRuns, routines } from "../../db";
+import { db, routineRuns, routines } from "../../db";
 import { routineRunMachine } from "../../../shared/machines/routine-run";
 import { conversationRef } from "../bots/bots.conversation";
+import { requireBot } from "../bots/bots.identity";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import {
   armRoutine,
@@ -115,13 +116,7 @@ async function retireConversation(conversationId: string | null): Promise<void> 
   }
 }
 
-async function assertBotExists(botId: string): Promise<void> {
-  const bot = await db.query.bots.findFirst({
-    where: eq(bots.id, botId),
-    columns: { id: true },
-  });
-  if (!bot) throw Boom.badRequest("Bot not found");
-}
+const unknownBot = () => Boom.badRequest("Bot not found");
 
 export async function list(): Promise<ReturnType<typeof toApi>[]> {
   const rows = await db.query.routines.findMany({
@@ -151,7 +146,7 @@ function assertCanArm(schedule: Schedule): void {
 export async function create(
   input: CreateRoutineDTO & { sourceKey?: string },
 ): Promise<ReturnType<typeof toApi>> {
-  await assertBotExists(input.botId);
+  await requireBot(input.botId, unknownBot);
   assertFutureOnce(input.schedule);
   const count = await db.$count(routines);
   if (count >= MAX_ROUTINES) {
@@ -177,7 +172,7 @@ export async function update(
   const row = await findRoutine(id);
   if (input.schedule !== undefined) assertFutureOnce(input.schedule);
   const botChanged = input.botId !== undefined && input.botId !== row.botId;
-  if (botChanged) await assertBotExists(input.botId!);
+  if (botChanged) await requireBot(input.botId!, unknownBot);
   await db
     .update(routines)
     .set({

@@ -9,6 +9,10 @@ paired with a durable conversation in agent.db (pi-durable).
 A contact the owner chats with: persona, model, tool permissions and links, stored as the `Bot` row.
 _Avoid_: agent, assistant, contact
 
+**Bot name key**:
+A bot's name trimmed and lowercased: two bots never share one, and a bot-to-bot message finds its target by it. `bots.identity.ts` owns it and every name and existence check on a bot.
+_Avoid_: display name, handle
+
 **Bot conversation**:
 The durable pi-durable conversation a bot runs on, linked by `Bot.conversationId`. It runs on the config from its last configure, so it is reconciled from the row before every submit. It holds the transcript on either engine: pi's entries, or the Claude plan transcript.
 _Avoid_: thread, session, chat (for the durable side)

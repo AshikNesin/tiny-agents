@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { bots, db, memories } from "../../db";
+import { db, memories } from "../../db";
+import { requireBot } from "../bots/bots.identity";
 import { type MemoryCategory, type MemoryRecord } from "./memories.domain";
 import type { MemoryStatus } from "../../../shared/machines/memory";
 import { memoryLedger, type MemoryRow } from "./memories.ledger";
@@ -22,12 +23,6 @@ function toRecord(row: MemoryRow): MemoryRecord {
   };
 }
 
-async function findBotId(id: string): Promise<string> {
-  const bot = await db.query.bots.findFirst({ where: eq(bots.id, id), columns: { id: true } });
-  if (!bot) throw Boom.notFound("Bot not found");
-  return bot.id;
-}
-
 async function findMemory(id: string): Promise<MemoryRow> {
   const row = await db.query.memories.findFirst({ where: eq(memories.id, id) });
   if (!row) throw Boom.notFound("Memory not found");
@@ -35,7 +30,7 @@ async function findMemory(id: string): Promise<MemoryRow> {
 }
 
 export async function list(id: string, includeArchived = false): Promise<MemoryRecord[]> {
-  const botId = await findBotId(id);
+  const botId = await requireBot(id);
   const statuses: MemoryStatus[] = includeArchived
     ? ["active", "superseded", "archived", "expired"]
     : ["active", "superseded"];
@@ -43,7 +38,7 @@ export async function list(id: string, includeArchived = false): Promise<MemoryR
 }
 
 export async function create(id: string, data: CreateMemoryDTO): Promise<MemoryRecord> {
-  const botId = await findBotId(id);
+  const botId = await requireBot(id);
   const { rows } = await memoryLedger(botId).add(
     [{ text: data.text, category: data.category, until: data.until ?? null }],
     { source: "manual" },
