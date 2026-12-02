@@ -81,26 +81,20 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     await page.getByLabel("Sent only to").fill("api.example.com");
   });
 
-  await step(
-    "Save asks to confirm it's you; the password saves the item and opens it",
-    async () => {
-      await page.getByRole("button", { name: "Save", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
-      await expect(dialog).toContainText("You stay confirmed for 5 minutes");
-      await proof("step-up");
-      const stepUpRes = page.waitForResponse(
-        (r) => r.url().endsWith("/api/v1/vault/step-up") && r.ok(),
-      );
-      await dialog.getByLabel("Password").fill(DEMO.password);
-      await dialog.getByRole("button", { name: "Confirm" }).click();
-      token = (await (await stepUpRes).json()).data.token;
-      expect(token, "step-up token").toBeTruthy();
-      cleanup(purge(keyHandle));
-      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/vault/items/${keyHandle}$`));
-      await expect(page.getByRole("heading", { name: keyTitle })).toBeVisible();
-    },
-  );
+  await step("Save stores the item without asking for a password and opens it", async () => {
+    const res = await page.request.post("/api/v1/vault/step-up", {
+      data: { password: DEMO.password },
+    });
+    expect(res.ok(), `step-up ${res.status()}`).toBe(true);
+    token = (await res.json()).data.token;
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    cleanup(purge(keyHandle));
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/vault/items/${keyHandle}$`));
+    await expect(page.getByRole("heading", { name: keyTitle })).toBeVisible();
+  });
+  await proof("saved");
 
   await step("detail shows the key masked; page, API reads and list never carry it", async () => {
     const values = page.getByRole("listitem").filter({ hasText: /^Key/ });
@@ -118,8 +112,13 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
   });
   await proof("api-key-masked");
 
-  await step("Reveal shows the value, Hide masks it again", async () => {
+  await step("Reveal asks to confirm it's you, then shows the value; Hide masks it", async () => {
     await page.getByRole("button", { name: "Reveal" }).click();
+    const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
+    await expect(dialog).toContainText("You stay confirmed for 5 minutes");
+    await proof("step-up");
+    await dialog.getByLabel("Password").fill(DEMO.password);
+    await dialog.getByRole("button", { name: "Confirm" }).click();
     await expect(page.getByText(secret)).toBeVisible();
     await proof("api-key-revealed");
     await page.getByRole("button", { name: "Hide" }).click();
@@ -142,6 +141,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     await expect(dialog.getByLabel("New value")).toHaveAttribute("type", "password");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Key saved")).toBeVisible();
+    await expect(dialog).toBeHidden();
     expect(await revealApi(keyHandle, "value")).toBe(rotated);
     noSecretIn(await page.content(), "item page after edit");
     await expect(
@@ -154,7 +154,8 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
 
   await step("policy: When to use saves and survives a reload", async () => {
     await page.getByLabel("When to use").fill(`for verify ${stamp}`);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // The closing Key dialog's Save stays in the page while it fades out: take the page's own.
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     // Toasts stack here (Key saved, copied, Saved); assert the stored policy instead.
     await expect
       .poll(async () => (await detail(keyHandle)).item.whenToUse)

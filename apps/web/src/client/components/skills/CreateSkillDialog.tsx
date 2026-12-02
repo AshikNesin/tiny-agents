@@ -19,6 +19,12 @@ import { errorMessage } from "../../lib/errors";
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+const typedName = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-");
+
 const EMPTY_FORM = { name: "", description: "", body: "" };
 
 function nameProblem(name: string): string | null {
@@ -52,7 +58,7 @@ export function CreateSkillDialog({
     }
   }
 
-  const name = form.name.trim();
+  const name = form.name.replace(/-+/g, "-").replace(/^-|-$/g, "");
   const nameError = nameProblem(name);
   const descriptionError = form.description.trim().length > 0 ? null : "Description is required.";
   const valid = nameError === null && descriptionError === null;
@@ -99,7 +105,7 @@ export function CreateSkillDialog({
                 id="new-skill-name"
                 value={form.name}
                 maxLength={64}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => setForm({ ...form, name: typedName(e.target.value) })}
                 onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                 placeholder="pdf-form-filler"
                 aria-invalid={showNameError}

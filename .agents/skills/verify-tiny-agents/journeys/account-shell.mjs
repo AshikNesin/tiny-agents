@@ -124,15 +124,21 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
       .getByRole("dialog")
       .getByRole("option", { name: /Toggle sidebar/ })
       .click();
-    await expect(sidebar.getByText("Demo User")).toBeHidden();
+    await expect(
+      sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
+    ).toBeHidden();
     await expect(sidebar.getByRole("link", { name: "Tasks" })).toHaveAttribute("title", "Tasks");
     await page.reload();
-    await expect(sidebar.getByText("Demo User")).toBeHidden();
+    await expect(
+      sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
+    ).toBeHidden();
   });
   await proof("sidebar-rail");
   await step("expand the sidebar again with Ctrl+B", async () => {
     await page.keyboard.press("Control+b");
-    await expect(sidebar.getByText("Demo User")).toBeVisible();
+    await expect(
+      sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
+    ).toBeVisible();
   });
   await step(
     "Settings sections: the Claude plan lives in Models, not a section of its own",
@@ -144,10 +150,14 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
         "Appearance",
         "Security",
         "Models",
+        "Tools",
         "Notifications",
         "People",
         "Configuration",
         "Updates",
+        "Projects",
+        "GitHub",
+        "Reviews",
       ]);
     },
   );

@@ -681,8 +681,9 @@ export function ThreadView({
                       <ModelPicker
                         bare
                         models={models}
-                        value={settings.model || row?.model || ""}
-                        onChange={(m) => changeSetting({ model: m })}
+                        value={settings.model || row?.model || DEFAULT}
+                        onChange={(m) => changeSetting({ model: m === DEFAULT ? null : m })}
+                        withDefault
                       />
                     )}
                     {caps.settings.modelSwitch && settings && canReason && (

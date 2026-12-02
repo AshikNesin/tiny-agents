@@ -39,9 +39,9 @@ export function ScheduleFields({
     <div className="space-y-2">
       <Label>Schedule</Label>
       <Tabs value={form.kind} onValueChange={(v) => set("kind", v as ScheduleKind)}>
-        <TabsList className="flex w-full">
+        <TabsList className="grid w-full grid-cols-3 group-data-horizontal/tabs:h-auto sm:flex sm:group-data-horizontal/tabs:h-9">
           {SCHEDULE_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger key={tab.value} value={tab.value} className="h-8 sm:h-[calc(100%-1px)]">
               {tab.label}
             </TabsTrigger>
           ))}

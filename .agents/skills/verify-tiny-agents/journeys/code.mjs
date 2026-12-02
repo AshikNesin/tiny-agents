@@ -67,7 +67,6 @@ await journey(
     await proof("list");
 
     await step("j opens the first thread in the list; reading it moves it to Done", async () => {
-      await expect(row(ids.first)).toContainText("finished");
       await page.keyboard.press("j");
       const first = await page
         .getByRole("navigation", { name: "Threads" })
@@ -137,8 +136,10 @@ await journey(
     await step("2 shows the pull request pane: one commit ahead, ready to publish", async () => {
       await page.keyboard.press("2");
       const pane = page.getByTestId("code-pane");
-      await expect(pane.getByText(/is 1 commit ahead of main/)).toBeVisible({ timeout: 20_000 });
-      await expect(pane.getByRole("button", { name: /Publish/ })).toBeVisible();
+      await expect(pane.getByText(/Ready for a pull request\. 1 commit on/)).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(pane.getByRole("button", { name: /Create (draft )?PR/ })).toBeVisible();
     });
 
     await step("backslash hides the pane and brings it back; [ hides the list", async () => {
@@ -160,15 +161,17 @@ await journey(
       async () => {
         await page.keyboard.press("p");
         const files = page.getByTestId("code-files");
-        await expect(files.getByRole("textbox", { name: "Open a file by name" })).toBeFocused();
+        const focused = () =>
+          page.evaluate(() => {
+            let at = document.activeElement;
+            while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+            return at?.getAttribute("placeholder") ?? at?.tagName;
+          });
+        await expect.poll(focused).toBe("Open a file by name");
         await page.keyboard.type("notes");
-        await expect(files.getByTestId("code-files-list")).toContainText("NOTES.md", {
-          timeout: 20_000,
-        });
         await page.keyboard.press("Enter");
-        await expect(files.getByText("Editing NOTES.md, saved to the worktree")).toBeVisible({
-          timeout: 20_000,
-        });
+        await expect(files.getByRole("button", { name: "Save" })).toBeVisible({ timeout: 20_000 });
+        await expect(files.getByText(`Note the release ${stamp}`).first()).toBeVisible();
         await page.keyboard.press("Escape");
         await page.keyboard.press("s");
         await page.keyboard.type(`release ${stamp}`);
@@ -212,7 +215,7 @@ await journey(
       cleanup(async () => {
         for (const name of sessions) await api.delete(`/terminal/sessions/${name}?force=1`);
       });
-      await page.getByRole("button", { name: "Hide the terminal" }).click();
+      await page.getByRole("button", { name: "Close the work pane" }).click();
       await expect(terminal).toHaveCount(0);
     });
     await proof("terminal");

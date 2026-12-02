@@ -78,4 +78,18 @@ describe("CreateSkillDialog validation (issue #122)", () => {
       ]),
     );
   });
+
+  it("turns a typed title into the skill name", async () => {
+    api.post("/skills", () => skill({ name: "daily-notes" }));
+    const user = userEvent.setup();
+    mount();
+    await user.type(screen.getByLabelText("Name"), "Daily Notes ");
+    await user.type(screen.getByLabelText("Description"), "Writes notes");
+    await user.click(screen.getByRole("button", { name: "Create skill" }));
+    await vi.waitFor(() =>
+      expect(api.sent("POST", "/skills").map((request) => request.body)).toEqual([
+        { name: "daily-notes", description: "Writes notes", body: "" },
+      ]),
+    );
+  });
 });
