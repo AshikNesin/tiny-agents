@@ -126,7 +126,8 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     await page.goto("/skills");
     const row = page.getByRole("button", { name: new RegExp(`^${name}\\b`) });
     await expect(row).toBeVisible();
-    await expect(row).toContainText(/used by \d+ bots?/);
+    const users = (await api.get(`/skills/${skillId}`)).botIds.length;
+    await expect(row).toContainText(`used by ${users} bot${users === 1 ? "" : "s"}`);
     await expect(row).toContainText("manual");
     await page.getByRole("searchbox", { name: "Search skills" }).fill(`zz-no-such-${stamp}`);
     await expect(page.getByText("No matching skills")).toBeVisible();

@@ -1,6 +1,6 @@
 # Vault
 
-A user keeps the secrets bots may use (logins, cards, contacts, API keys) on `/vault`. Bots only ever see a handle. The page shows the backends (Local, encrypted with `SECRETS_KEY`; 1Password only when `OP_SERVICE_ACCOUNT_TOKEN` or `OP_SERVICE_ACCOUNT_ADMIN_TOKEN` is set), lists items by kind, and creates, edits, reveals, copies, unlinks, re-links and deletes them. A reveal, and a write that re-points or removes an item, first asks the owner to confirm their password (step-up, valid 5 minutes, held in page memory only); creating an item does not. Values stay masked unless revealed and never appear in page HTML, list or detail API reads, or the server log.
+A user keeps the secrets bots may use (logins, cards, contacts, API keys) on `/vault`. Bots only ever see a handle. The page shows the backends (Local, encrypted with `SECRETS_KEY`; 1Password only when `OP_SERVICE_ACCOUNT_TOKEN` or `OP_SERVICE_ACCOUNT_ADMIN_TOKEN` is set), lists items by kind, and creates, edits, reveals, copies, unlinks, re-links and deletes them. A reveal, and a write that changes an item's value, policy (`When to use`, `Let bots use this item`) or removes it, first asks the owner to confirm their password (step-up, valid 5 minutes, held in page memory only); creating an item does not. Values stay masked unless revealed and never appear in page HTML, list or detail API reads, or the server log.
 
 ## Sub-features
 

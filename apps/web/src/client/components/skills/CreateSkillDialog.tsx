@@ -19,7 +19,11 @@ import { errorMessage } from "../../lib/errors";
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-const typedName = (value: string) => value.toLowerCase().replace(/[\s_]+/g, "-");
+const typedName = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-");
 
 const EMPTY_FORM = { name: "", description: "", body: "" };
 

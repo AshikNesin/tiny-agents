@@ -82,15 +82,15 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
   });
 
   await step("Save stores the item without asking for a password and opens it", async () => {
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
     const res = await page.request.post("/api/v1/vault/step-up", {
       data: { password: DEMO.password },
     });
+    expect(res.ok(), `step-up ${res.status()}`).toBe(true);
     token = (await res.json()).data.token;
-    expect(token, "step-up token").toBeTruthy();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     cleanup(purge(keyHandle));
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/vault/items/${keyHandle}$`));
     await expect(page.getByRole("heading", { name: keyTitle })).toBeVisible();
   });

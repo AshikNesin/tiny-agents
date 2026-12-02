@@ -1,7 +1,7 @@
 // Feature: tool-permissions (features/tool-permissions.md). Per-bot Allow/Ask/Off
 // toggles in Edit bot → Tools, the approval card an Ask tool raises, Deny,
 // Approve, Always allow (writes Allow back), and Off hiding the tool.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, caps } from "../scripts/lib.mjs";
 
 await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Perm Bot ${stamp}`;
@@ -128,10 +128,12 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await expect(card).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
-    // It really ran: a verify run has no browser, so the tool's own error comes back.
-    await expect(
-      page.getByText(/No browser is installed on the server|Echo: fetch failed/).first(),
-    ).toBeVisible({
+    // It really ran: a verify run has no browser, so the tool's own error comes back. With
+    // --local-sandbox the browser call goes to that sandbox, which has no browser service.
+    const ran = caps.has("local-sandbox")
+      ? /^Echo: fetch failed$/
+      : /No browser is installed on the server/;
+    await expect(page.getByText(ran).first()).toBeVisible({
       timeout: 30_000,
     });
     await settled();

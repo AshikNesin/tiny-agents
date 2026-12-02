@@ -8,7 +8,7 @@ A user keeps a library of skills on `/skills`: reusable markdown instructions a 
 - `skills-search` filters by name or description (searchbox `Search skills`, shown once a skill exists); `No matching skills` when nothing matches.
 - `skills-create` adds a skill from dialog `New skill` (Name, Description, Instructions). The name is validated inline (lowercase letters, digits, single hyphens) and `Create skill` stays disabled until it is valid.
 - `skills-edit` edits Description and `Skill instructions (markdown)` on `/skills/:id`; `Preview` tab renders the markdown; `Save changes` (enabled only when dirty) shows `Skill saved`. The name is read-only.
-- `skills-attach`: a new skill reaches every bot (`Every bot` on); the bot unticked and ticked again (`Use <skill> with <bot>`) on the skill page; the bot's `Edit <bot>` dialog → tab `Skills` has the same link as switch `Assign <skill>`.
+- `skills-attach`: a new skill reaches every bot that is not a project chat (`Every bot` on); untick and tick the bot again (`Use <skill> with <bot>`) on the skill page; the bot's `Edit <bot>` dialog → tab `Skills` has the same link as switch `Assign <skill>`.
 - `skills-import` pastes a `SKILL.md` (frontmatter `name` + `description`) in dialog `Import skill` → `Preview` → `Install`; a name that already exists cannot be installed.
 - `skills-delete` deletes through dialog `Delete skill?`, which says `N bot uses "<name>"` when attached; the bot loses the link.
 
@@ -29,7 +29,7 @@ Preconditions:
 - **Edit.** Fill `Description` and `Skill instructions (markdown)` (`# Edited heading <stamp>`), tab `Preview` shows that heading, `Save changes` → `Skill saved`. Reload: values return; `GET /api/v1/skills/<id>` agrees.
 - **Attach (skill side).** Check `Use <skill> with <bot>`. `botIds` on the skill and `skillIds` on `GET /api/v1/bots/<id>` both contain the other.
 - **Attach (bot side).** `/chats/<botId>` → `<bot> actions` → `Edit bot` → tab `Skills`: switch `Assign <skill>` is on. Turn it off, `Save changes` → link gone in both APIs; turn it on again, save → back.
-- **List + search.** Row button starting with the name contains `used by N bots` and `manual`; searching nonsense shows `No matching skills`.
+- **List + search.** Row button starting with the name contains `used by N bot(s)` (N from the skill's `botIds`) and `manual`; searching nonsense shows `No matching skills`.
 - **Import.** `Import` (exact) → `SKILL.md content` → `Preview` → name and rendered body heading → `Install` → toast `Skill installed`, opens the new skill. Importing the same name again: `Install` disabled.
 - **Delete.** On the skill, `Delete` → dialog `Delete skill?` says how many bots use it → `Delete` (exact). Toast `Skill deleted`, back on `/skills`, row gone, not in the API, bot's `skillIds` no longer has it.
 - **Proof.** `ta-verify drive $S/journeys/skills.mjs` → `skills/created`, `edited-preview`, `attached`, `bot-dialog-skills`, `list`, `import-preview`, `deleted`.
