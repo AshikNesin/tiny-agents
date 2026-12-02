@@ -430,6 +430,23 @@ describe("the Code workspace", () => {
     vi.unstubAllGlobals();
   });
 
+  it("names the agent's default model in a thread that never picked one", async () => {
+    const switching = {
+      ...agent,
+      capabilities: {
+        ...agent.capabilities,
+        settings: { ...agent.capabilities.settings, modelSwitch: true },
+      },
+    };
+    useCodeStore.setState({ harnesses: [switching] });
+    api.get("/code/harnesses/:instanceId/models", (): ModelOption[] => [
+      { id: "sonnet", label: "Sonnet", isDefault: true, ready: true },
+    ]);
+    renderAt("/code/t/demo%3Adddd");
+    open(done);
+    expect(await screen.findByTestId("code-model")).toHaveTextContent("Sonnet");
+  });
+
   it("the composer says what Enter does while the agent works", () => {
     renderAt("/code/t/demo%3Abb");
     open(running);
