@@ -193,6 +193,9 @@ describe("inline live browser card", () => {
     });
     await screen.findByText("Clicking Get started:");
     expect(screen.getAllByTestId("live-browser-card")).toHaveLength(1);
+    expect(
+      (fakes.rfbs[0] as unknown as { disconnect: () => void }).disconnect,
+    ).not.toHaveBeenCalled();
     expect(fakes.rfbs).toHaveLength(1);
   });
 

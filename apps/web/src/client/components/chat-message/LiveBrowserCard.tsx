@@ -66,7 +66,7 @@ function LiveBrowserCard({ botId }: { botId: string }) {
   return (
     <MessageScrollerItem messageId="live-browser">
       <Message>
-        <Card size="sm" className="my-2 max-w-lg gap-0 py-0" data-testid="live-browser-card">
+        <Card size="sm" className="my-2 w-full max-w-lg gap-0 py-0" data-testid="live-browser-card">
           <div className="flex items-center gap-2.5 px-3 py-2">
             <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <div className="min-w-0">
