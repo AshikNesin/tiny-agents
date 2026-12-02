@@ -71,6 +71,10 @@ const initialAttributes =
 afterEach(() => {
   cleanup();
   toast.dismiss();
+  if (typeof window !== "undefined") {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  }
   for (const [el, attributes] of initialAttributes) {
     for (const { name } of Array.from(el.attributes)) {
       if (!attributes.has(name)) el.removeAttribute(name);
