@@ -33,7 +33,7 @@ import { groupBots } from "../lib/bot-groups";
 import { lastTurn, type LastTurn } from "../lib/chat-history";
 import { LastTurnContext } from "./chat-message/last-turn";
 import { LiveBrowserContext } from "./chat-message/LiveBrowserCard";
-import { liveBrowserCall } from "../lib/browser-panel";
+import { browserUsedThisTurn } from "../lib/browser-panel";
 import { EditingBanner } from "./chat-pane/ChatPaneNotices";
 
 interface ChatPaneProps {
@@ -102,11 +102,7 @@ function ChatPaneBody({
   }, [canReset]);
 
   const live = useLiveViews(bot, messages);
-  const liveCallId = owner && !live.showBrowser ? liveBrowserCall(messages) : null;
-  const liveBrowser = useMemo(
-    () => (liveCallId ? { botId: bot.id, callId: liveCallId } : null),
-    [bot.id, liveCallId],
-  );
+  const liveBrowser = owner && !live.showBrowser && browserUsedThisTurn(messages) ? bot.id : null;
   useArtifactFollow(bot.id, messages, chat.health !== "loading");
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 

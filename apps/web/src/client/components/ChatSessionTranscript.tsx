@@ -6,6 +6,7 @@ import type { ChatView } from "../lib/chat-session";
 import { useHttpOwnerActions } from "../lib/owner-actions";
 import { useOnline } from "../lib/online";
 import { BotAvatar } from "./BotAvatar";
+import { LiveBrowserSlot } from "./chat-message/LiveBrowserCard";
 import { Transcript, type TranscriptPages } from "./Transcript";
 import { Message } from "./ui/message";
 import { MessageScrollerItem, MessageScrollerProvider } from "./ui/message-scroller";
@@ -119,14 +120,16 @@ export function ChatSessionTranscript({ bot, chat, mode }: ChatSessionTranscript
           )
         }
         tail={
-          mode.typing &&
-          chat.typing && (
-            <MessageScrollerItem messageId="typing">
-              <Message>
-                <TypingIndicator label={`${bot.name} is typing`} />
-              </Message>
-            </MessageScrollerItem>
-          )
+          <>
+            <LiveBrowserSlot />
+            {mode.typing && chat.typing && (
+              <MessageScrollerItem messageId="typing">
+                <Message>
+                  <TypingIndicator label={`${bot.name} is typing`} />
+                </Message>
+              </MessageScrollerItem>
+            )}
+          </>
         }
         contentTestId={mode.contentTestId}
       />

@@ -169,6 +169,33 @@ describe("inline live browser card", () => {
     expect(api.sent("POST", "/bots/host/browser/resize")).toHaveLength(0);
   });
 
+  it("keeps one card and one stream while the bot takes more browser steps", async () => {
+    await renderPane([searching, browsing]);
+    await screen.findByTestId("live-browser-card");
+    await waitFor(() => expect(fakes.rfbs).toHaveLength(1));
+    const clicking: ChatMessage = {
+      id: "a2",
+      role: "assistant",
+      text: "Clicking Get started:",
+      status: "streaming",
+      createdAt: 2,
+      toolCalls: [{ id: "t2", name: "browser_click", args: { ref: "f1" }, status: "running" }],
+    };
+    act(() => {
+      botStream("host").send({
+        type: "snapshot",
+        state: {
+          messages: [searching, { ...browsing, text: "Opened it.", status: "done" }, clicking],
+          busy: true,
+          queued: [],
+        },
+      });
+    });
+    await screen.findByText("Clicking Get started:");
+    expect(screen.getAllByTestId("live-browser-card")).toHaveLength(1);
+    expect(fakes.rfbs).toHaveLength(1);
+  });
+
   it("takes control and opens the browser panel docked for the owner to drive", async () => {
     localStorage.setItem("tiny-agents:live-view-layout", "pip");
     await renderPane([browsing]);

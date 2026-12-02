@@ -20,7 +20,6 @@ import { TypingIndicator } from "../ui/transcript-parts";
 import { Message } from "../ui/message";
 import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
 import { ToolGroupRow, ToolRow } from "./ToolRow";
-import { LiveBrowserSlot } from "./LiveBrowserCard";
 
 function Reasoning({ text, running }: { text: string; running: boolean }) {
   const [open, setOpen] = useState(running);
@@ -102,7 +101,6 @@ export function assistantView(
         ) : (
           work
         )}
-        <LiveBrowserSlot message={message} />
         {(message.text || (hasNotice && !streaming)) && (
           <MessageEnter
             fresh={isFresh(message)}

@@ -15,14 +15,17 @@ export function browserInUse(messages: ChatMessage[]): boolean {
   );
 }
 
-export function liveBrowserCall(messages: ChatMessage[]): string | null {
+export function browserUsedThisTurn(messages: ChatMessage[]): boolean {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message.role === "user") return null;
-    const call = message.toolCalls?.findLast((c) => c.name.startsWith("browser_"));
-    if (message.role === "assistant" && call) return call.id;
+    if (message.role === "user") return false;
+    if (
+      message.role === "assistant" &&
+      message.toolCalls?.some((c) => c.name.startsWith("browser_"))
+    )
+      return true;
   }
-  return null;
+  return false;
 }
 
 export function computerInUse(messages: ChatMessage[]): boolean {
