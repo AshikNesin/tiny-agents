@@ -1,6 +1,6 @@
 // Feature: code (features/code.md). How threads are found from anywhere: the chat
-// sidebar lists the threads that need you or still work, a row opens the thread, All
-// threads opens Code, and on a phone the drawer shows them and the project chat's menu
+// sidebar lists the threads that need you or still work, a row opens the thread, Code in
+// the sidebar opens the list, and on a phone the drawer shows them and the project chat's menu
 // button leads back to the list (`ta-verify up --demo-agent --fake-github`).
 import { devices } from "@playwright/test";
 import { journey, expect, login } from "../scripts/lib.mjs";
@@ -52,7 +52,7 @@ await journey("code-threads", async ({ page, step, proof, cleanup, api, stamp })
       .toBe(true);
   });
 
-  const inChat = (p) => p.getByRole("region", { name: "Threads" });
+  const inChat = (p) => p.getByRole("region", { name: "Active" });
 
   await step("desktop: the chat sidebar lists the threads that need you", async () => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -73,12 +73,13 @@ await journey("code-threads", async ({ page, step, proof, cleanup, api, stamp })
   await proof("desktop-thread");
   await shot(page, "desktop-thread");
 
-  await step("desktop: All threads opens the Code list", async () => {
+  await step("desktop: Code in the sidebar opens the Code list", async () => {
     await page.goto("/chats", LOADED);
-    await inChat(page)
-      .getByRole("link", { name: /All threads/ })
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("link", { name: "Code" })
       .click();
-    await expect(page).toHaveURL(/\/code$/);
+    await expect(page).toHaveURL(/\/code(\/new)?$/);
     await expect(page.locator(`[data-thread="${threads[2]}"]`)).toBeVisible({ timeout: 20_000 });
   });
   await proof("desktop-home");

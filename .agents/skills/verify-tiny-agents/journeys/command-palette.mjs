@@ -123,8 +123,6 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
       ...dupes(labels.map((l) => l.replace(/ ✓$/, "").replace(/ theme$/, ""))).map(
         (l) => `command listed twice: ${l}`,
       ),
-      // Claude Code is not configured in the baseline: no Code destination.
-      ...(labels.includes("Code") ? ["Code listed without Claude Code"] : []),
     ];
     expect(problems).toEqual([]);
   });

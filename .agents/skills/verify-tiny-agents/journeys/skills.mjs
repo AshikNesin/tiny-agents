@@ -31,7 +31,7 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
   await step("New skill dialog rejects a bad name, then creates", async () => {
     await page.getByRole("button", { name: "New skill" }).click();
     const dialog = page.getByRole("dialog", { name: "New skill" });
-    await dialog.getByLabel("Name").fill("Bad Name");
+    await dialog.getByLabel("Name").fill("Bad Name!");
     await dialog.getByLabel("Description").click(); // blur the name
     await expect(dialog.getByText(/lowercase letters, digits and single hyphens/i)).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Create skill" })).toBeDisabled();
@@ -73,13 +73,23 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     expect(row.body).toContain(`# Edited heading ${stamp}`);
   });
 
-  await step("attach the skill to the bot from the skill page", async () => {
-    const box = page.getByRole("checkbox", { name: `Use ${name} with ${botName}` });
-    await box.click();
-    await expect(box).toBeChecked();
-    await expect.poll(async () => (await api.get(`/skills/${skillId}`)).botIds).toContain(botId);
-    expect((await api.get(`/bots/${botId}`)).skillIds).toContain(skillId);
-  });
+  await step(
+    "a new skill reaches every bot; untick and tick the bot on the skill page",
+    async () => {
+      await expect(page.getByRole("switch", { name: "Every bot" })).toBeChecked();
+      const box = page.getByRole("checkbox", { name: `Use ${name} with ${botName}` });
+      await expect(box).toBeChecked();
+      await box.click();
+      await expect(box).not.toBeChecked();
+      await expect
+        .poll(async () => (await api.get(`/skills/${skillId}`)).botIds)
+        .not.toContain(botId);
+      await box.click();
+      await expect(box).toBeChecked();
+      await expect.poll(async () => (await api.get(`/skills/${skillId}`)).botIds).toContain(botId);
+      expect((await api.get(`/bots/${botId}`)).skillIds).toContain(skillId);
+    },
+  );
   await proof("attached");
 
   await step("the bot's Edit dialog shows it under Skills; detach and save there", async () => {
@@ -116,7 +126,7 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     await page.goto("/skills");
     const row = page.getByRole("button", { name: new RegExp(`^${name}\\b`) });
     await expect(row).toBeVisible();
-    await expect(row).toContainText("used by 1 bot");
+    await expect(row).toContainText(/used by \d+ bots?/);
     await expect(row).toContainText("manual");
     await page.getByRole("searchbox", { name: "Search skills" }).fill(`zz-no-such-${stamp}`);
     await expect(page.getByText("No matching skills")).toBeVisible();
@@ -166,7 +176,7 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog", { name: "Delete skill?" });
-    await expect(dialog).toContainText("1 bot uses");
+    await expect(dialog).toContainText(/\d+ bots? uses?/);
     await dialog.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.getByText("Skill deleted")).toBeVisible();
     await expect(page).toHaveURL(/\/skills$/);

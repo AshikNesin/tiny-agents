@@ -233,8 +233,12 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
   });
   await proof("reset-off");
 
-  await step("Used by bots: tick the bot", async () => {
+  await step("Used by bots: every bot has it; untick and tick the bot", async () => {
     const box = page.getByRole("checkbox", { name: `Use ${name} tools in ${botName}` });
+    await expect(box).toBeChecked();
+    await box.click();
+    await expect(box).not.toBeChecked();
+    await expect.poll(async () => (await conn()).botIds).not.toContain(botId);
     await box.click();
     await expect(box).toBeChecked();
     await expect.poll(async () => (await conn()).botIds).toContain(botId);

@@ -24,6 +24,9 @@ await journey("traces", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByText("Here is where things stand").first()).toBeVisible({
       timeout: 30_000,
     });
+    await expect(page.getByRole("status", { name: "Replying" })).toHaveCount(0, {
+      timeout: 60_000,
+    });
   });
 
   await step("open Traces from the account menu", async () => {
