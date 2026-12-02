@@ -1,5 +1,13 @@
 # @groot/web
 
+## 0.5.9
+
+### Patch Changes
+
+- Updated dependencies [[`5f7195d`](https://github.com/AshikNesin/tiny-agents/commit/5f7195d270677a7f6c2f4ac793520dd0a87f3009)]:
+  - @tiny-agents/sandbox@0.3.1
+  - @tiny-agents/agent@1.3.2
+
 ## 0.5.8
 
 ### Patch Changes
