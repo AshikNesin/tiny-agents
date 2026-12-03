@@ -126,9 +126,9 @@ export function describeBrowserError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/Executable doesn't exist|playwright install|browserType\.launch/.test(message)) {
     return (
-      "No browser is installed on the server. Install one and redeploy: " +
-      'either add "chromium" to railpack.json aptPackages (self-hosted deploys), ' +
-      "or run `pnpm exec playwright install chromium --with-deps` in the build, " +
+      "No browser is installed on the server. Turn on Sandbox in Settings → Features to " +
+      "browse on the sandbox VM, or install Chromium on this server and redeploy: " +
+      "set RAILPACK_DEPLOY_APT_PACKAGES=chromium in the build env (Railpack), " +
       "or set BROWSER_EXECUTABLE_PATH to an existing system binary."
     );
   }

@@ -23,8 +23,10 @@ external) and copies `apps/web/drizzle` to `dist/server/drizzle`, where the
 server's migration lookup finds it next to the bundle. `pnpm start`
 boots the bundle with `NODE_ENV=production`; there is no `prestart` step, the
 server migrates itself before it listens. `better-sqlite3` and `ssh2` are
-native modules installed on the host by `pnpm install`. `railpack.json` adds
-the `chromium` apt package to the runtime image for the browser toolkit.
+native modules installed on the host by `pnpm install`. The image has no
+Chromium: Browser runs it on the sandbox VM. To run Browser on this server
+with no sandbox, set `RAILPACK_DEPLOY_APT_PACKAGES=chromium` in the build
+environment (about 300 MB more image and 450 MB more RAM per page).
 CI checks this layout by booting the bundle from a
 `pnpm install --prod` copy and waiting for `/health`.
 

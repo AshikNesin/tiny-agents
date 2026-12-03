@@ -403,7 +403,8 @@ tools and no Chromium starts.
   (pids are recorded in the profile dir).
 - `BROWSER_EXECUTABLE_PATH` set: a local binary (dev overrides).
 - Neither: local fallbacks — `/headless-shell/headless-shell` (exe.dev VM),
-  `/usr/bin/chromium` (Debian apt, via `railpack.json` `aptPackages`), then
+  `/usr/bin/chromium` (Debian apt; on Railpack set the build variable
+  `RAILPACK_DEPLOY_APT_PACKAGES=chromium`, as the default image has none), then
   Playwright's bundled Chromium (`pnpm exec playwright install chromium`).
 
 Without any of these, `browser_navigate` returns a setup hint naming the

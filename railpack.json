@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.railpack.com",
   "deploy": {
-    "startCommand": "pnpm start",
-    "aptPackages": ["chromium"]
+    "startCommand": "pnpm start"
   }
 }

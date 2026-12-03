@@ -28,7 +28,7 @@ const FEATURES: FeatureInfo[] = [
     name: "browser",
     title: "Browser",
     description:
-      "Bots open and use web pages. Without the sandbox, Chromium runs on this server and needs a lot of memory.",
+      "Bots open and use web pages. Without the sandbox, Chromium must be installed on this server and needs a lot of memory.",
     keys: ["browserAllowedPrivateHosts", "browserLocale", "browserTimezone"],
   },
   {
