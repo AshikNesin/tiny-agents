@@ -96,14 +96,32 @@ Keep one machine: do not scale it out.
 
 Railpack builds the repo with no Dockerfile. See [Deploy on Node](./deploy.md).
 
+## Sandbox on the same server
+
+Terminal, Browser and Computer run on a sandbox: a Linux machine with a
+desktop. To run it next to the app, also copy
+[`compose.sandbox.yaml`](../../compose.sandbox.yaml) and start both files:
+
+```bash
+docker compose -f compose.yaml -f compose.sandbox.yaml --profile https up -d
+```
+
+The app writes its SSH key where the sandbox reads it, so there is no host,
+key or Tailscale to set up. Then turn on **Sandbox**, **Browser** and
+**Computer** in **Settings → Features**. Plan for 2 vCPU and 8 GB of RAM in all
+for two desktops, and about 3 GB more disk for the sandbox image. To keep the second
+file for later runs, put
+`COMPOSE_FILE=compose.yaml:compose.sandbox.yaml` in the `.env` file.
+
 ## Turn on features
 
 Open **Settings → Features**. Each switch shows its own settings:
 
 - **Sandbox:** a Linux VM where bots run commands and the terminal opens.
-  Set its host. Reach it over Tailscale SSH, or add the SSH key the card
-  shows to `~/.ssh/authorized_keys` on the VM. To try it on one machine, run
-  the [local sandbox](./local-sandbox.md).
+  With [`compose.sandbox.yaml`](#sandbox-on-the-same-server) it is set
+  already. For a VM of your own, set its host, and reach it over Tailscale
+  SSH or add the SSH key the card shows to `~/.ssh/authorized_keys` on the
+  VM.
 - **Browser:** runs on the sandbox VM. With no sandbox, the server needs
   Chromium, and the published image has none. Build your own with
   `docker build --build-arg CHROMIUM=true -t tiny-agents .`, then set

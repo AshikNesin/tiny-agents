@@ -20,6 +20,7 @@ const appEnvSchema = z.object({
   SANDBOX_USER: z.string().optional(),
   SANDBOX_SSH_KEY: z.string().optional(),
   SANDBOX_SSH_KEY_FILE: z.string().optional(),
+  SANDBOX_PUBLIC_KEY_FILE: z.string().optional(),
   SANDBOX_EGRESS_ALLOWLIST: z.string().optional(),
   SANDBOX_PROVIDER: z.enum(["ssh", "microvm"]).optional(),
   SANDBOX_MICROVM_IMAGE: z.string().optional(),
