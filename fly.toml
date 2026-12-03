@@ -1,4 +1,4 @@
-app = "tiny-agents"
+app = "my-tiny-agents"
 primary_region = "iad"
 
 [build]

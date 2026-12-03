@@ -70,14 +70,16 @@ fly.io has no one-click button. With
 command does it:
 
 ```bash
-fly launch --from https://github.com/AshikNesin/tiny-agents
+fly launch --from https://github.com/AshikNesin/tiny-agents --name my-tiny-agents
 ```
 
-Say yes when it asks to copy the configuration, and pick an app name. It
+Pick your own app name for `--name`, and say yes when it asks to copy the
+configuration. It
 reads [`fly.toml`](../../fly.toml): the published image, a 1 GB volume at
 `/data`, a health check on `/health`, and a 256 MB machine with the heap cap
-from [Small instances](./deploy.md#small-instances). Change `memory` in
-`fly.toml` before you turn on Browser or Voice input.
+from [Small instances](./deploy.md#small-instances). Set `memory` to 2 GB
+before you turn on Voice input. Browser needs a sandbox VM, or an image built
+with Chromium and 1.5 to 2 GB.
 
 Keep one machine: do not scale it out.
 
