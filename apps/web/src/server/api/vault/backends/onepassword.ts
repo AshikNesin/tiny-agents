@@ -1,12 +1,4 @@
-import {
-  AuthExpiredError,
-  RateLimitExceededError,
-  createClient,
-  type Item,
-  type ItemCreateParams,
-  type ItemOverview,
-  type VaultOverview,
-} from "@1password/sdk";
+import type { Item, ItemCreateParams, ItemOverview, VaultOverview } from "@1password/sdk";
 import { SecretValue } from "@tiny-agents/agent";
 import { parseTotp, totpCode } from "../vault.totp";
 import { applyDraft, fieldValue, otpOf, summarize, toCreateParams } from "./onepassword-mapping";
@@ -43,13 +35,20 @@ const GUARD_TTL_MS = 6 * 60 * 60_000;
 
 const UNSENT = /error sending request|request library/i;
 
-const sdkConnector: OnePasswordConnector = (token) =>
-  createClient({ auth: token, integrationName: "tiny-agents", integrationVersion: "v1" });
+const sdkConnector: OnePasswordConnector = async (token) => {
+  const sdk = await import("@1password/sdk");
+  return sdk.createClient({
+    auth: token,
+    integrationName: "tiny-agents",
+    integrationVersion: "v1",
+  });
+};
 
 function classify(error: unknown): BackendError["code"] {
   if (error instanceof BackendError) return error.code;
-  if (error instanceof AuthExpiredError) return "unauthorized";
-  if (error instanceof RateLimitExceededError) return "failed";
+  const sdkError = error instanceof Error ? error.constructor.name : "";
+  if (sdkError === "AuthExpiredError") return "unauthorized";
+  if (sdkError === "RateLimitExceededError") return "failed";
   const message = error instanceof Error ? error.message : String(error);
   if (UNSENT.test(message)) return "unreachable";
   if (/rate limit|too many requests|\b429\b/i.test(message)) return "failed";
