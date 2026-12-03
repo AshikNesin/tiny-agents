@@ -1,5 +1,21 @@
 # tiny-agents
 
+## 1.11.0
+
+### Minor Changes
+
+- [#679](https://github.com/AshikNesin/tiny-agents/pull/679) [`98452db`](https://github.com/AshikNesin/tiny-agents/commit/98452db5f332fef54d5014f921114205e1fd5b0f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Docker image. Each push to `main` publishes `ghcr.io/ashiknesin/tiny-agents` for amd64 and arm64, and `compose.yaml` runs it with a `/data` volume. A server now needs only Docker and `ORIGIN`.
+
+- [#674](https://github.com/AshikNesin/tiny-agents/pull/674) [`c095e87`](https://github.com/AshikNesin/tiny-agents/commit/c095e87f609504129ba08c16b49ac428a5394734) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fewer env variables. Pushover keys, the TinyFish key, the browser's private hosts, language and time zone, the sandbox outbound allowlist, the desktop size and packages and the bots' time zone move to Settings (Notifications and Features), sealed with `SECRETS_KEY`; their old env variables still work and win. `TZ` is now only the fallback for the bots' time zone. `RP_ID` defaults to the host of `ORIGIN`, so it no longer needs to be set. **Breaking.** `BROWSER_IDLE_MINUTES` and `COMPUTER_IDLE_MINUTES` are gone (fixed at 10 minutes), and the unused `CLOUDFLARE_*` and `DEFAULT_MODEL` are no longer read. Core adds `readPushoverCredentials()`; shell's `NotificationSettings` takes a `pushoverSetup` node.
+
+- [#676](https://github.com/AshikNesin/tiny-agents/pull/676) [`f04a166`](https://github.com/AshikNesin/tiny-agents/commit/f04a166af55bfd71d235c110f1b811b46f518ef2) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Secrets made on first boot. When `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` or `SECRETS_KEY` is not set, the server makes a random value once and keeps it in `secrets.json` in the data folder (only `SECRETS_KEY` in development). A set value still wins, so existing deploys do not change. A new production deploy now needs only `ORIGIN`.
+
+- [#678](https://github.com/AshikNesin/tiny-agents/pull/678) [`a4db268`](https://github.com/AshikNesin/tiny-agents/commit/a4db268dcc1ae679d632283c817a6db5a3b52f4b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The Railpack image no longer installs Chromium. Browser runs it on the sandbox VM, so most servers never used it. To run Browser on the server with no sandbox, set `RAILPACK_DEPLOY_APT_PACKAGES=chromium` in the build environment. The "no browser" hint now says so.
+
+- [#675](https://github.com/AshikNesin/tiny-agents/pull/675) [`b34fd01`](https://github.com/AshikNesin/tiny-agents/commit/b34fd015c50a1ee9943dd17bab47ca1333624fe4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Opt-in features for small servers. Sandbox, Browser, Computer, Web search and Voice input are switches in Settings → Features, all off on a new install. When one is off, its tools are not loaded, their routes say where to turn them on, and nothing starts. The sandbox host, user and port move there too (`SANDBOX_HOST`, `SANDBOX_USER` and `SANDBOX_PORT` still work and win). On the first boot of a server that ran before, the app turns on Browser and Voice input, Sandbox and Computer when a sandbox host is set or `SANDBOX_PROVIDER=microvm`, and Web search when a TinyFish key is set, and saves `tiny-agents-vm` as the sandbox host where production used that default. **Breaking.** Production no longer falls back to the sandbox host `tiny-agents-vm` or to a built-in Sentry DSN: Sentry starts only when `SENTRY_DSN` is set. The Android app hides the mic when Voice input is off.
+
+- [#677](https://github.com/AshikNesin/tiny-agents/pull/677) [`652bdba`](https://github.com/AshikNesin/tiny-agents/commit/652bdba98d4d2ef54608681b148ad4b1be5fba20) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Sandbox SSH key in Settings. With no `SANDBOX_SSH_KEY_FILE` or `SANDBOX_SSH_KEY`, the app makes its own SSH key, sealed with `SECRETS_KEY`. Settings → Features → Sandbox shows the public key to add to `~/.ssh/authorized_keys` on the VM. Tailscale SSH still works with no key.
+
 ## 1.10.1
 
 ### Patch Changes

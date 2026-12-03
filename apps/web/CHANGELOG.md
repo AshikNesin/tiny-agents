@@ -1,5 +1,14 @@
 # @groot/web
 
+## 0.5.10
+
+### Patch Changes
+
+- Updated dependencies [[`c095e87`](https://github.com/AshikNesin/tiny-agents/commit/c095e87f609504129ba08c16b49ac428a5394734), [`5a711bf`](https://github.com/AshikNesin/tiny-agents/commit/5a711bfbb3a0cd8fa6958c92d92729d05f214bde)]:
+  - @groot/core@2.5.0
+  - @groot/shell@3.3.0
+  - @groot/jobs@3.0.6
+
 ## 0.5.9
 
 ### Patch Changes
