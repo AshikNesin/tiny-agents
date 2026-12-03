@@ -105,6 +105,16 @@ describe("options routes", () => {
     vi.unstubAllEnvs();
   });
 
+  it("stop the re-seal when the new SECRETS_KEY is too weak", async () => {
+    const oldKey = process.env.SECRETS_KEY!;
+    await save("tinyfishApiKey", "tf-key");
+    vi.stubEnv("SECRETS_KEY", "short");
+    vi.stubEnv("SECRETS_KEY_PREVIOUS", oldKey);
+    expect(() => resealOptions()).toThrow(expect.objectContaining({ reason: "weak_key" }));
+    vi.unstubAllEnvs();
+    expect(option("tinyfishApiKey")).toBe("tf-key");
+  });
+
   it("answer 404 for a name that is not a setting", async () => {
     expect((await save("nope", "x")).status).toBe(404);
   });
