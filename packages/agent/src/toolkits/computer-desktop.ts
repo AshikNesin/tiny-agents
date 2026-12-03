@@ -33,7 +33,7 @@ export function computerDesktop(options: ComputerToolkitOptions) {
   const unavailable = () =>
     fail(
       options.setupHint ??
-        "The computer is not configured: turn on Computer in Settings → Features.",
+        "The computer is not configured: turn on Sandbox and Computer in Settings → Features.",
     );
 
   const describe = (error: unknown): string => {

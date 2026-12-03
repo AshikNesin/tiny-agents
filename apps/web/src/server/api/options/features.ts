@@ -49,6 +49,10 @@ export function isFeatureName(value: string): value is FeatureName {
 }
 
 export function seedFeatures(env: AppEnv): void {
+  db.transaction(() => seedOnce(env));
+}
+
+function seedOnce(env: AppEnv): void {
   const claimed = db
     .insert(kv)
     .values({ key: SEEDED, value: "true", expiresAt: null })
@@ -65,7 +69,7 @@ export function seedFeatures(env: AppEnv): void {
     sandbox,
     browser: true,
     computer: sandbox,
-    webSearch: option("tinyfishApiKey", env) !== undefined,
+    webSearch: Boolean(option("tinyfishApiKey", env)?.trim()),
     voice: true,
   };
   for (const name of FEATURE_NAMES) write(ROW_PREFIX + name, JSON.stringify(on[name]));

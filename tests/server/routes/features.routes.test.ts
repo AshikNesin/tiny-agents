@@ -10,6 +10,7 @@ import {
   setFeature,
 } from "../../../apps/web/src/server/api/options/features";
 import { sandboxConnection } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
 import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { FEATURE_NAMES, type FeaturesData } from "../../../apps/web/src/shared/api/options";
 import { api, createTestApp } from "../helpers";
@@ -42,6 +43,14 @@ describe("feature switches", () => {
     expect(sandboxConnection()).toBeUndefined();
   });
 
+  it("give the terminal the sandbox once it is turned on, with no restart", async () => {
+    vi.stubEnv("SANDBOX_HOST", "vm.example");
+    await turn("sandbox", false);
+    const before = getTerminalService();
+    await turn("sandbox", true);
+    expect(getTerminalService()).not.toBe(before);
+  });
+
   it("refuse Computer while the sandbox is off", async () => {
     await turn("sandbox", false);
     await turn("computer", false);
@@ -64,7 +73,9 @@ describe("feature switches", () => {
     await turn("sandbox", false);
     const res = await api(app, "/api/v1/code/reviews/inbox", { token });
     expect(res.status).toBe(409);
-    expect(JSON.stringify(res.body)).toContain("Turn on Sandbox in Settings → Features");
+    expect(JSON.stringify(res.body)).toContain(
+      "Turn on Sandbox and set its host in Settings → Features",
+    );
   });
 
   it("answer 404 for a name that is not a feature", async () => {

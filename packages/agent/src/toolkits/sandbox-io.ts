@@ -17,7 +17,9 @@ export const errorText = (error: unknown) =>
 
 export function sandboxOrThrow(connection: SandboxConnection | undefined): SandboxConnection {
   if (!connection)
-    throw new Error("Sandbox is not configured: turn on Sandbox in Settings → Features.");
+    throw new Error(
+      "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
+    );
   return connection;
 }
 

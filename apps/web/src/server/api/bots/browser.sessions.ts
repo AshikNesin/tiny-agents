@@ -37,7 +37,7 @@ export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined 
     return "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM.";
   }
   if (!sandboxConfigured(env)) {
-    return "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox in Settings → Features for a live browser on the sandbox VM.";
+    return "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.";
   }
   return undefined;
 }

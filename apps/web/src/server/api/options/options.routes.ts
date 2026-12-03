@@ -4,6 +4,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { optionEndpoints as E, type OptionKey } from "../../../shared/api/options";
 import { closeSandboxConnections } from "../sandbox/sandbox-host";
+import { resetTerminalService } from "../terminal/terminal.instance";
 import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
 import { restartBrowserSessions } from "../bots/browser.sessions";
@@ -17,7 +18,10 @@ const saveSchema = z.object({ value: z.string().max(10_000) });
 const featureSchema = z.object({ on: z.boolean() });
 
 async function restartTools(sandbox: boolean): Promise<void> {
-  if (sandbox) closeSandboxConnections();
+  if (sandbox) {
+    closeSandboxConnections();
+    resetTerminalService();
+  }
   await restartBrowserSessions();
   await restartComputerSessions();
   await reinstallOptionCapabilities();
@@ -55,7 +59,8 @@ router.on(E.saveFeature, "signedIn", async (c) => {
   if (!isFeatureName(name)) throw Boom.notFound(`No feature named ${name}`);
   const { on } = await parseBody(c, featureSchema);
   setFeature(name, on);
-  await restartTools(name === "sandbox");
+  if (name === "webSearch" || name === "voice") await reinstallOptionCapabilities();
+  else await restartTools(name === "sandbox");
   return reply(c, { features: features() });
 });
 

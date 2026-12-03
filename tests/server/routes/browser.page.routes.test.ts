@@ -168,7 +168,9 @@ describe("browser page routes", () => {
     vi.stubEnv("SANDBOX_HOST", "");
     const res = await call("/api/v1/browser");
     expect(res.body.data.liveView).toBe(false);
-    expect(res.body.data.setupHint).toMatch(/Settings → Features/);
+    expect(res.body.data.setupHint).toMatch(
+      /Turn on Sandbox and set its host in Settings → Features/,
+    );
   });
 
   it("opens a browser on the owner's own tab, and refuses profiles no bot has", async () => {

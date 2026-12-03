@@ -40,6 +40,9 @@ export function useSaveFeature() {
         FEATURES_KEY,
         await optionsApi.saveFeature({ params: { name }, body: { on } }),
       );
+    } catch (error) {
+      await client.invalidateQueries({ queryKey: FEATURES_KEY });
+      throw error;
     } finally {
       await client.invalidateQueries({ queryKey: OPTIONS_KEY });
     }

@@ -61,13 +61,16 @@ test switches, each with a comment in [`.env.example`](../.env.example),
 validated in `apps/web/src/server/env.ts`. All are optional in development.
 
 Optional features are off on a new install, so a small server runs only chat.
-Turn them on in **Settings → Features**, with no restart: Sandbox (with its
-host, user and port), Browser, Computer, Web search and Voice input. Each
+Turn them on in **Settings → Features**, with no restart (only the Code page
+follows the Sandbox switch after a restart): Sandbox (with its host, user and
+port), Browser, Computer (needs Sandbox), Web search and Voice input. Each
 switch shows its own keys and limits: the TinyFish key, the browser's private
 hosts, language and time zone, the sandbox outbound allowlist, the desktop
 size and packages. The bots' time zone is there too, and the Pushover keys
-are in **Settings → Notifications**. A server that ran before this change
-keeps the features it used: on its first boot the app turns them on. Keys are sealed with `SECRETS_KEY`. The list is
+are in **Settings → Notifications**. On the first boot of a server that ran
+before this change, the app turns on Browser and Voice input, Sandbox and
+Computer when a sandbox host is set (or was the production default), and Web
+search when a TinyFish key is set. Keys are sealed with `SECRETS_KEY`. The list is
 `OPTIONS` in `apps/web/src/server/api/options/options.ts`. An old env variable
 for one of them (for example `PUSHOVER_API_TOKEN`) still works and wins; the
 field then shows it is set in the server environment.

@@ -7000,7 +7000,7 @@ describe("one declaration per tool (3.2)", () => {
           "id": "sandbox",
           "kind": "toolkit",
           "name": "Sandbox",
-          "setupHint": "Turn on Sandbox in Settings → Features.",
+          "setupHint": "Turn on Sandbox and set its host in Settings → Features.",
           "tools": [
             {
               "askLabel": "run a command",

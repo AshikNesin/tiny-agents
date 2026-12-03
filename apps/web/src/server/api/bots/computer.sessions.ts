@@ -14,6 +14,8 @@ import { featureOn } from "../options/features";
 import { app } from "../../app-root";
 
 export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
+  if (!featureOn("sandbox"))
+    return "Turn on Sandbox in Settings → Features to give bots a computer.";
   if (!featureOn("computer")) return "Turn on Computer in Settings → Features.";
   if (!sandboxConfigured(env)) return "Set the sandbox host in Settings → Features.";
   const size = parseDesktopSize(option("computerDesktopSize", env));

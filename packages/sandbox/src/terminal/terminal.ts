@@ -94,7 +94,7 @@ export function createTerminalService(
   const exec = async (command: string): Promise<TerminalExecResult> => {
     if (!connection) {
       throw new TerminalUnreachableError(
-        "Sandbox is not configured: turn on Sandbox in Settings → Features.",
+        "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
       );
     }
     try {
@@ -148,7 +148,7 @@ export function createTerminalService(
       throw new TerminalUnreachableError(
         status.kind === "unreachable"
           ? status.message
-          : "Sandbox is not configured: turn on Sandbox in Settings → Features.",
+          : "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
       );
     }
     return sessions;
@@ -202,7 +202,7 @@ export function createTerminalService(
     async attach(name, init) {
       if (!connection) {
         throw new TerminalUnreachableError(
-          "Sandbox is not configured: turn on Sandbox in Settings → Features.",
+          "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
         );
       }
       try {

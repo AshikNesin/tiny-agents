@@ -318,6 +318,6 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
         ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Features (or SANDBOX_EGRESS_ALLOWLIST).`
         : connection
           ? undefined
-          : "Turn on Sandbox in Settings → Features.",
+          : "Turn on Sandbox and set its host in Settings → Features.",
   });
 }

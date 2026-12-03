@@ -134,7 +134,6 @@
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - button "Web Add a TinyFish API key in Settings → Tools to enable web search." [disabled]
     - button "Vault 1 tool · 1 allow" [expanded]
     - paragraph: List vault items
     - paragraph: List the vault items the bot may use (handles only)
