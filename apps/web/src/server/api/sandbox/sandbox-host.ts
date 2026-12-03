@@ -79,7 +79,8 @@ function appSandboxKey(env: AppEnv): string | undefined {
   const saved = option("sandboxSshKey", env);
   if (saved) return `${saved}\n`;
   if (hasStoredOption("sandboxSshKey")) return undefined;
-  if (!env.SECRETS_KEY || secretKeyProblem(env.SECRETS_KEY)) return undefined;
+  const sealing = appEnv().SECRETS_KEY;
+  if (!sealing || secretKeyProblem(sealing)) return undefined;
   const made = generateSshKey();
   saveOption("sandboxSshKey", made, env);
   return made;
