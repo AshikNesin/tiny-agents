@@ -9,10 +9,18 @@ import {
   seedFeatures,
   setFeature,
 } from "../../../apps/web/src/server/api/options/features";
-import { sandboxConnection } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import {
+  sandboxConnection,
+  sandboxEndpoint,
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { generateSshKey, sshPublicKey } from "../../../packages/sandbox/src/ssh/keys";
 import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
 import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
-import { FEATURE_NAMES, type FeaturesData } from "../../../apps/web/src/shared/api/options";
+import {
+  FEATURE_NAMES,
+  type FeaturesData,
+  type SandboxKeyData,
+} from "../../../apps/web/src/shared/api/options";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 
@@ -112,5 +120,45 @@ describe("seedFeatures", () => {
     expect(Object.values(features())).toEqual([false, false, false, false, false]);
     seedFeatures(appEnv());
     expect(features().browser).toBe(false);
+  });
+});
+
+describe("sandbox SSH key", () => {
+  const key = () => api<SandboxKeyData>(app, "/api/v1/features/sandbox/key", { token });
+
+  it("makes one key pair, keeps it, and gives the SSH endpoint its private half", async () => {
+    const first = await key();
+    expect(first.status).toBe(200);
+    const publicKey = first.body.data?.publicKey;
+    expect(publicKey).toMatch(/^ssh-ed25519 [A-Za-z0-9+/=]+ tiny-agents$/);
+    expect((await key()).body.data?.publicKey).toBe(publicKey);
+    vi.stubEnv("SANDBOX_HOST", "vm.example");
+    expect(sshPublicKey(sandboxEndpoint()?.privateKey ?? "")).toBe(publicKey);
+  });
+
+  it("shows the public half of a key set in SANDBOX_SSH_KEY instead", async () => {
+    const own = generateSshKey();
+    vi.stubEnv("SANDBOX_SSH_KEY", own.replaceAll("\n", "\\n"));
+    expect((await key()).body.data?.publicKey).toBe(sshPublicKey(own));
+  });
+
+  it("keeps a saved key it can't read instead of replacing it", async () => {
+    await key();
+    const saved = db.select().from(kv).where(like(kv.key, "OPTION:sandboxSshKey")).get();
+    vi.stubEnv("SECRETS_KEY", "b3RoZXIta2V5LW9mLWF0LWxlYXN0LXRoaXJ0eS10d28tYnl0ZXM");
+    expect((await key()).body.data?.publicKey).toBeNull();
+    expect(db.select().from(kv).where(like(kv.key, "OPTION:sandboxSshKey")).get()).toEqual(saved);
+  });
+
+  it("makes no key while SECRETS_KEY is too short to seal it, and none for MicroVM", async () => {
+    vi.stubEnv("SECRETS_KEY", "short");
+    expect((await key()).body.data?.publicKey).toBeNull();
+    vi.stubEnv("SECRETS_KEY", undefined);
+    vi.stubEnv("SANDBOX_PROVIDER", "microvm");
+    expect((await key()).body.data?.publicKey).toBeNull();
+  });
+
+  it("refuses a public key pasted as the private key", () => {
+    expect(sshPublicKey(sshPublicKey(generateSshKey()) ?? "")).toBeUndefined();
   });
 });

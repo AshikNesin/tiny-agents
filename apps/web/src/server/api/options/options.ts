@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import { parseEgressList } from "@tiny-agents/agent";
 import { parseDesktopSize, parseExtraPackages } from "@tiny-agents/sandbox/computer";
+import { sshPublicKey } from "@tiny-agents/sandbox";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { db, kv } from "../../db";
@@ -68,6 +69,12 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
         ? undefined
         : `"${value}" is not a port, e.g. 22.`,
   },
+  sandboxSshKey: {
+    env: "SANDBOX_SSH_KEY",
+    secret: true,
+    problem: (value) =>
+      sshPublicKey(value) ? undefined : "This is not an SSH private key without a passphrase.",
+  },
   sandboxEgressAllowlist: {
     env: "SANDBOX_EGRESS_ALLOWLIST",
     problem: (value) => {
@@ -124,6 +131,16 @@ function write(key: OptionKey, text: string): void {
 function envValue(key: OptionKey, env: AppEnv): string | undefined {
   const name = OPTIONS[key].env;
   return name ? env[name] : undefined;
+}
+
+export function hasStoredOption(key: OptionKey): boolean {
+  return Boolean(
+    db
+      .select({ key: kv.key })
+      .from(kv)
+      .where(eq(kv.key, ROW_PREFIX + key))
+      .get(),
+  );
 }
 
 export function option(key: OptionKey, env: AppEnv = appEnv()): string | undefined {

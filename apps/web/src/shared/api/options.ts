@@ -10,6 +10,7 @@ export const OPTION_KEYS = [
   "sandboxHost",
   "sandboxUser",
   "sandboxPort",
+  "sandboxSshKey",
   "sandboxEgressAllowlist",
   "computerDesktopSize",
   "computerExtraPackages",
@@ -48,9 +49,14 @@ export interface SaveFeatureBody {
   on: boolean;
 }
 
+export interface SandboxKeyData {
+  publicKey: string | null;
+}
+
 export const optionEndpoints = {
   list: endpoint<OptionsData>()("get", "/options"),
   save: endpoint<OptionsData, SaveOptionBody>()("put", "/options/:key"),
   features: endpoint<FeaturesData>()("get", "/features"),
   saveFeature: endpoint<FeaturesData, SaveFeatureBody>()("put", "/features/:name"),
+  sandboxKey: endpoint<SandboxKeyData>()("get", "/features/sandbox/key"),
 };

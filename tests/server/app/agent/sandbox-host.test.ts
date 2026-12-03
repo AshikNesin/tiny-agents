@@ -10,6 +10,8 @@ import {
   sandboxPrivateKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { appEnv } from "../../../../apps/web/src/server/env";
+import { db, kv } from "../../../../apps/web/src/server/db";
+import { eq } from "drizzle-orm";
 
 describe("sandboxHost", () => {
   it("uses an explicit host anywhere, unquoted", () => {
@@ -64,9 +66,11 @@ describe("sandboxPrivateKey", () => {
   const PEM =
     "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==\n-----END OPENSSH PRIVATE KEY-----\n";
 
-  it("is unset by default: keyless Tailscale SSH", () => {
-    expect(sandboxPrivateKey(appEnv({ SANDBOX_HOST: "vm" }))).toBeUndefined();
-    expect(sandboxEndpoint(appEnv({ SANDBOX_HOST: "vm" }))?.privateKey).toBeUndefined();
+  it("uses a key the app made when none is set, which Tailscale SSH also accepts", () => {
+    const made = sandboxPrivateKey(appEnv({ SANDBOX_HOST: "vm" }));
+    expect(made).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----/);
+    expect(sandboxEndpoint(appEnv({ SANDBOX_HOST: "vm" }))?.privateKey).toBe(made);
+    db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
   });
 
   it("takes an inline key, with \\n escapes from a one-line env file", () => {

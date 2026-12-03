@@ -188,8 +188,8 @@ accepted, so the page cannot start a desktop no bot owns.
 
 - **Nothing new is reachable.** Xtigervnc binds to localhost on the VM with no
   password and is reached only through SSH channels the app opens; the app's
-  login and one-time tickets are the boundary. Tool execs use the same keyless
-  Tailscale SSH and pinned host key as the sandbox.
+  login and one-time tickets are the boundary. Tool execs use the same SSH
+  (Tailscale, or the app's own key) and pinned host key as the sandbox.
 - **The VM is the bots' machine.** Prompt injection from screen content lands
   in a disposable VM behind the sandbox egress rules, not on the owner's
   computer. Approval on every effect plus the prompt stance is the mitigation;
@@ -217,7 +217,7 @@ There is nothing to set up beyond the sandbox itself.
 
 1. **Prerequisites** are the **Sandbox** and **Computer** switches in
    Settings → Features, the sandbox host (and port and user) there or in
-   `SANDBOX_HOST`, `SANDBOX_PORT` and `SANDBOX_USER`, keyless SSH from the app host (or the local sandbox
+   `SANDBOX_HOST`, `SANDBOX_PORT` and `SANDBOX_USER`, SSH from the app host (Tailscale, or the app's key from the Sandbox card, or the local sandbox
    container, [`guides/local-sandbox.md`](../guides/local-sandbox.md)),
    passwordless sudo on the VM,
    and memory for a desktop per profile: budget 300 MB per desktop plus its

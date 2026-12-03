@@ -47,6 +47,7 @@ const ALL_ON: Features = {
 beforeEach(() => {
   api = fakeApi();
   api.get("/features", () => ({ features: ALL_ON }));
+  api.get("/features/sandbox/key", () => ({ publicKey: "ssh-ed25519 AAAAC3Nza tiny-agents" }));
 });
 
 describe("FeatureSettings", () => {
@@ -112,5 +113,14 @@ describe("FeatureSettings", () => {
     expect(field.value).toBe("de-DE");
     expect(field.disabled).toBe(true);
     expect(screen.getByText("Set in the server environment as BROWSER_LOCALE.")).toBeTruthy();
+  });
+
+  it("shows the sandbox's SSH public key to put on the VM", async () => {
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    expect(await screen.findByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy SSH key" })).toBeTruthy();
+    expect(screen.getByText(/authorized_keys/)).toBeTruthy();
   });
 });

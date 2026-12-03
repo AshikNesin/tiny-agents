@@ -3,7 +3,7 @@ import { Boom } from "@groot/core/errors";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { optionEndpoints as E, type OptionKey } from "../../../shared/api/options";
-import { closeSandboxConnections } from "../sandbox/sandbox-host";
+import { closeSandboxConnections, sandboxPublicKey } from "../sandbox/sandbox-host";
 import { resetTerminalService } from "../terminal/terminal.instance";
 import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
@@ -63,5 +63,7 @@ router.on(E.saveFeature, "signedIn", async (c) => {
   else await restartTools(name === "sandbox");
   return reply(c, { features: features() });
 });
+
+router.on(E.sandboxKey, (c) => reply(c, { publicKey: sandboxPublicKey() }));
 
 export default router.hono;
