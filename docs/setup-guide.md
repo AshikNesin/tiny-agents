@@ -30,8 +30,9 @@ To override, copy `.env.example` to `.env` (git-ignored); `pnpm dev`,
 Validated once at boot by `parseEnv()` in `packages/core/src/env.ts`; the same
 schema reads `process.env`. Empty strings count
 as unset. In production (`NODE_ENV=production`) the development fallbacks
-are refused; the app makes its missing secrets and learns `ORIGIN` on first
-setup.
+are refused; the app makes its missing secrets and learns `ORIGIN` when a
+browser on the same host makes the first account. Set `ORIGIN` yourself for a
+scripted setup.
 
 | Variable                                                             | Dev default                                     | Production                    | Notes                                                                                                                                             |
 | -------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

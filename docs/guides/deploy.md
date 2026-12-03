@@ -16,12 +16,14 @@ Each push to `main` publishes an image for amd64 and arm64 to
 `/data`:
 
 ```bash
-docker compose up -d
+DOMAIN=agents.example.com docker compose --profile https up -d
 ```
 
-Open the app at its public URL and make the first account: the app keeps
-that URL as `ORIGIN`, which passkeys use. Set `ORIGIN` to choose it yourself. The port is
-published on `127.0.0.1` only: put a reverse proxy with HTTPS in front of it. The image keeps the databases,
+The `https` profile adds Caddy, which gets a certificate for `DOMAIN`.
+Without it, the app listens on `127.0.0.1:3000` only, for a proxy you
+already run. Open the app at its public URL and make the first account: the
+app keeps that URL as `ORIGIN`, which passkeys use. Set `ORIGIN` to choose
+it yourself. The image keeps the databases,
 uploads and `secrets.json` in `/data`, so keep that volume. To build it
 yourself, `docker build -t tiny-agents .`; add `--build-arg CHROMIUM=true` to
 run Browser in the container with no sandbox.

@@ -30,11 +30,15 @@ So:
 ## Docker
 
 1. Copy [`compose.yaml`](../../compose.yaml) to your server.
-2. Start it:
+2. Point your domain's DNS at the server, then start the app with HTTPS:
 
    ```bash
-   docker compose up -d
+   DOMAIN=agents.example.com docker compose --profile https up -d
    ```
+
+   The `https` profile adds Caddy, which gets a certificate for `DOMAIN` and
+   serves the app on ports 80 and 443. Put `DOMAIN=agents.example.com` in a
+   `.env` file beside `compose.yaml` to keep it for later runs.
 
 3. Open the app at the URL people will use. With no users yet, it sends you
    to `/setup`, where you make the first account. The app keeps that URL as
@@ -44,11 +48,11 @@ So:
    you add it.
 4. Add a model in **Settings → Models**.
 
-The compose file publishes port 3000 on `127.0.0.1` only. Put a reverse
-proxy with HTTPS in front of it (Caddy, Traefik or your host's proxy). Run
-one container only: SQLite and the job poller assume one process.
+Already have a proxy (Traefik, Coolify, your host's)? Leave out
+`--profile https`: the app listens on `127.0.0.1:3000` only. Run one app
+container only: SQLite and the job poller assume one process.
 
-**Update:** `docker compose pull && docker compose up -d`. The app migrates
+**Update:** `docker compose --profile https pull && docker compose --profile https up -d`. The app migrates
 its database on boot.
 
 ## fly.io

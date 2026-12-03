@@ -9,5 +9,18 @@ services:
     volumes:
       - data:/data
 
+  caddy:
+    image: caddy:2.10
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to tiny-agents:3000
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy:/data
+
 volumes:
   data:
+  caddy:
