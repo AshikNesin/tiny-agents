@@ -54,8 +54,8 @@ Set these on the host; defaults and the full list are in the
 - **Made on first boot**: `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` (the
   `X-Admin-Auth-Key` header for user management) and `SECRETS_KEY` (seals
   every key you save in the app). When one is unset, the app makes a random
-  value and keeps it in `secrets.json` on the data volume. Back the volume up
-  with it: the databases need that `SECRETS_KEY`. Set them yourself to keep
+  value and keeps it in `secrets.json` beside `app.db` (the folder of
+  `DATABASE_URL`, else `DATA_DIR`). Back the volume up with it: the databases need that `SECRETS_KEY`. Set them yourself to keep
   them in your secret store instead; a set value always wins.
 - **Not needed**: `NODE_ENV` (`pnpm start` sets it), `DATABASE_URL`,
   `AGENT_DB_PATH` and `UPLOADS_DIR` (they default onto the `/data` volume;

@@ -39,7 +39,7 @@ as unset. In production (`NODE_ENV=production`) the variables marked
 | `UPLOADS_DIR`                                                        | `./local/uploads`                               | `/data/uploads` (default)     | Uploads folder. Production default sits beside the database                                                                              |
 | `DATA_DIR`                                                           | unused                                          | `/data` (default)             | Production folder for `app.db`, `agent.db` and `uploads/` when their own variables are unset                                             |
 | `PORT`                                                               | `3000`                                          | injected by the host          | Node only                                                                                                                                |
-| `JWT_SECRET_KEY`                                                     | dev-only fallback                               | made on first boot            | HS256 signing key, ≥ 32 characters. Unset, the app keeps a random one in `secrets.json` in the data folder                               |
+| `JWT_SECRET_KEY`                                                     | dev-only fallback                               | made on first boot            | HS256 signing key, ≥ 32 characters. Unset, the app keeps a random one in `secrets.json` beside the database                              |
 | `ADMIN_AUTH_KEY`                                                     | dev-only fallback                               | made on first boot            | Value of the `X-Admin-Auth-Key` header, ≥ 32 characters in production. Unset, it is in `secrets.json`                                    |
 | `RP_NAME`                                                            | `Tiny Agents`                                   | optional                      | Passkey display name                                                                                                                     |
 | `RP_ID`                                                              | host of `ORIGIN`                                | optional                      | Passkey relying party id; set it only for a parent domain. Under portless see [Portless & HTTPS](./guides/portless-https.md)             |
@@ -76,8 +76,8 @@ for one of them (for example `PUSHOVER_API_TOKEN`) still works and wins; the
 field then shows it is set in the server environment.
 
 `SECRETS_KEY` seals every key you save. Unset, the app makes one on first
-boot and keeps it in `secrets.json` in the data folder (`./data` in
-development), next to the databases it unlocks. `applyGeneratedSecrets` in
+boot and keeps it in `secrets.json` beside the database it unlocks (the
+folder of `DATABASE_URL`, else `DATA_DIR`, else `./data` in development). `applyGeneratedSecrets` in
 `apps/web/src/server/env.ts` lists what it makes.
 
 Models are not env: add provider accounts and their keys in **Settings →

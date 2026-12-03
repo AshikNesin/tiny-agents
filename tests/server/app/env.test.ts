@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -58,6 +58,7 @@ describe("generated secrets", () => {
     applyGeneratedSecrets(first);
     expect(first.JWT_SECRET_KEY?.length).toBeGreaterThanOrEqual(32);
     expect(first.ADMIN_AUTH_KEY?.length).toBeGreaterThanOrEqual(32);
+    expect(first.SECRETS_KEY).toBeDefined();
     expect(secretKeyProblem(first.SECRETS_KEY)).toBeUndefined();
     expect(statSync(path.join(dir, "secrets.json")).mode & 0o777).toBe(0o600);
     expect(() => parseEnv({ ...first, ORIGIN: "https://app.example.com" })).not.toThrow();
@@ -84,12 +85,40 @@ describe("generated secrets", () => {
     rmSync(dir, { recursive: true });
   });
 
-  it("keeps a secret set in the environment and does not save it", () => {
+  it("keeps secrets set in the environment and makes no file for them", () => {
     const dir = dataDir();
-    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, SECRETS_KEY: '"mine"' };
+    const set = {
+      JWT_SECRET_KEY: "j".repeat(40),
+      ADMIN_AUTH_KEY: "a".repeat(40),
+      SECRETS_KEY: '"mine"',
+    };
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, ...set };
     applyGeneratedSecrets(env);
-    expect(env.SECRETS_KEY).toBe('"mine"');
-    expect(readFileSync(path.join(dir, "secrets.json"), "utf8")).not.toContain("SECRETS_KEY");
+    expect(env).toEqual({ NODE_ENV: "production", DATA_DIR: dir, ...set });
+    expect(existsSync(path.join(dir, "secrets.json"))).toBe(false);
+    rmSync(dir, { recursive: true });
+  });
+
+  it("keeps the file beside the database when DATABASE_URL puts it on another volume", () => {
+    const dir = dataDir();
+    const env: NodeJS.ProcessEnv = {
+      NODE_ENV: "production",
+      DATABASE_URL: `file:${path.join(dir, "app.db")}`,
+      DATA_DIR: path.join(dir, "elsewhere"),
+    };
+    applyGeneratedSecrets(env);
+    expect(existsSync(path.join(dir, "secrets.json"))).toBe(true);
+    expect(existsSync(path.join(dir, "elsewhere"))).toBe(false);
+    rmSync(dir, { recursive: true });
+  });
+
+  it("makes an older file private when it adds a secret to it", () => {
+    const dir = dataDir();
+    writeFileSync(path.join(dir, "secrets.json"), '{"SECRETS_KEY":"x"}', { mode: 0o644 });
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir };
+    applyGeneratedSecrets(env);
+    expect(env.SECRETS_KEY).toBe("x");
+    expect(statSync(path.join(dir, "secrets.json")).mode & 0o777).toBe(0o600);
     rmSync(dir, { recursive: true });
   });
 
@@ -98,9 +127,12 @@ describe("generated secrets", () => {
     const dev: NodeJS.ProcessEnv = { NODE_ENV: "development", DATA_DIR: dir };
     applyGeneratedSecrets(dev);
     expect(Object.keys(dev).sort()).toEqual(["DATA_DIR", "NODE_ENV", "SECRETS_KEY"]);
-    const test: NodeJS.ProcessEnv = { NODE_ENV: "test", DATA_DIR: dir };
+    const quiet = dataDir();
+    const test: NodeJS.ProcessEnv = { NODE_ENV: "test", DATA_DIR: quiet };
     applyGeneratedSecrets(test);
     expect(test.SECRETS_KEY).toBeUndefined();
+    expect(existsSync(path.join(quiet, "secrets.json"))).toBe(false);
     rmSync(dir, { recursive: true });
+    rmSync(quiet, { recursive: true });
   });
 });

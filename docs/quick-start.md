@@ -120,7 +120,7 @@ Every `pnpm` script is listed in
 
 - [ ] `NODE_ENV=production`
 - [ ] `ORIGIN` set to your public URL (required in production; passkeys use its host name)
-- [ ] The data volume is kept: the app makes `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` and `SECRETS_KEY` on first boot and keeps them in `secrets.json` there, unless you set them
+- [ ] The volume that holds the database is kept: the app makes `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` and `SECRETS_KEY` on first boot and keeps them in `secrets.json` beside `app.db`. To set them yourself, use random values of 32 characters or more (`openssl rand -base64 32`)
 - [ ] Node: a persistent volume at `/data` (the production default is `file:/data/app.db`; `DATA_DIR` moves it) or `DATABASE_URL` pointing at one, and one replica
 - [ ] `CORS_ALLOWED_ORIGINS` set if the API is called from another origin
 - [ ] `SENTRY_DSN` (optional)
