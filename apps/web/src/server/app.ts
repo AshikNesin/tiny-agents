@@ -7,12 +7,18 @@ import appLinksRouter from "./api/system/app-links";
 import oidcRouter from "./api/system/oidc";
 import { guestGuard } from "./api/people/guest.guard";
 import { FEATURES } from "./api/features";
+import { readPushoverCredentials } from "@groot/core/notification/notification.service";
+import { option } from "./api/options/options";
 
 export function registerJobHandlers(): void {
   for (const feature of FEATURES) feature.jobs?.();
 }
 
 export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
+  readPushoverCredentials(() => ({
+    token: option("pushoverApiToken"),
+    user: option("pushoverUserKey"),
+  }));
   return createApp({
     ...options,
     routes(app) {

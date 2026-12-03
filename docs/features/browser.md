@@ -105,7 +105,7 @@ the agent can browse, but there is nothing to stream (the panel says so)
   so tabs the owner opened or switched to are not lost. If the agent's tab is
   closed, it moves to the most recent remaining tab.
 - Sessions: lazy start on the first browser tool call or "Open browser",
-  idle-closed after 10 minutes (`BROWSER_IDLE_MINUTES`; an open viewer counts
+  idle-closed after 10 minutes (an open viewer counts
   as activity), `DELETE /bots/:id/browser/profile` wipes the profile for a
   fresh identity. Concurrent opens of the same profile share one launch.
 - **A dead browser is dropped, not kept.** If Chrome goes away (killed, the VM
@@ -334,8 +334,8 @@ another bot) and `url` is the bot's own tab, `null` until it has one.
   The viewer is already trusted with the whole browser (it is you); the agent
   absorbs whatever changed at its next snapshot.
 - Navigation by the agent passes the same private-address rules as `web_fetch`
-  (`checkPublicUrl`); `BROWSER_ALLOWED_PRIVATE_HOSTS` exempts named hosts and
-  addresses. The guard (`navigation-guard.ts`) checks every main-frame request
+  (`checkPublicUrl`); "Private hosts the browser may open" in Settings → Tools exempts named
+  hosts and addresses. The guard (`navigation-guard.ts`) checks every main-frame request
   of a tab while an agent holds it, before the request is sent: the URL, each
   redirect hop, and what the page does later on its own (a meta refresh, a
   script setting `location`, a click). Popups such a tab opens are guarded the
@@ -351,7 +351,7 @@ another bot) and `url` is the bot's own tab, `null` until it has one.
   checked, so DNS rebinding has no second lookup to fool. It covers
   subframes, subresources, `fetch` and WebSockets, and the owner's tabs too:
   in the live view a private or tailnet address opens only when it is in
-  `BROWSER_ALLOWED_PRIVATE_HOSTS`.
+  the private hosts list.
 - On the local transport, where Chrome's proxy uses the server's resolver,
   the guard also refuses a name that resolves to a private address, unless
   the name or that address is exempt. On the VM transport the guard checks
@@ -375,18 +375,22 @@ another bot) and `url` is the bot's own tab, `null` until it has one.
 - All agent action tools are approval-gated like every effectful capability
   (default ask, per-conversation always-allow).
 
-## Env
+## Settings
 
-`BROWSER_EXECUTABLE_PATH`, `BROWSER_IDLE_MINUTES`, `BROWSER_SCALE`,
-`BROWSER_ALLOWED_PRIVATE_HOSTS`, `BROWSER_LOCALE` (default `en-IN`),
-`BROWSER_TIMEZONE` (default `Asia/Kolkata`) (all optional; see `.env.schema`).
+**Settings → Tools → Browser** holds the private hosts the browser may open,
+its language (default `en-IN`) and its time zone (default `Asia/Kolkata`). A
+change closes open browsers; they start again with the new values. The old
+env variables `BROWSER_ALLOWED_PRIVATE_HOSTS`, `BROWSER_LOCALE` and
+`BROWSER_TIMEZONE` still work and win. Dev and demo only:
+`BROWSER_EXECUTABLE_PATH` (a headless browser on this server) and
+`BROWSER_SCALE` (1 or 2).
 
 **Bot checks.** Sites behind AWS WAF (Amazon) or Cloudflare first answer a
 browser they have not seen with a challenge page (an empty 202 on amazon.in)
 whose script sets a token cookie and reloads. `browser_navigate` waits up to
 15 s for that reload and returns the real page. Checks also compare what the
-browser says with where its IP is, so Chrome reports `BROWSER_LOCALE` and
-`BROWSER_TIMEZONE` rather than the VM's UTC and en-US, and the local headless
+browser says with where its IP is, so Chrome reports the browser language and
+time zone from Settings rather than the VM's UTC and en-US, and the local headless
 browser drops `navigator.webdriver` and the `HeadlessChrome` user agent. A
 CAPTCHA is left for you to solve in the live view.
 

@@ -53,8 +53,8 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 | `jobs.keepCompletedDays`    | `7` — completed/cancelled jobs + logs deleted after |                                                |
 | `jobs.runInline`            | `true` — a job queued due runs a tick right away    |                                                |
 | `logging.level`             | `debug` dev / `info` prod / `silent` test           | `LOG_LEVEL`                                    |
-| `passkey.rpName`            | `"Groot"`                                           | `RP_NAME`                                      |
-| `passkey.rpId`              | `"localhost"`                                       | `RP_ID`                                        |
+| `passkey.rpName`            | `"Groot"` (tiny-agents: `"Tiny Agents"`)            | `RP_NAME`                                      |
+| `passkey.rpId`              | the host name of `ORIGIN`                           | `RP_ID`                                        |
 | `passkey.origin`            | `"http://localhost:3000"`                           | `ORIGIN`                                       |
 | `rateLimits.auth`           | 20 requests / 15 min per IP                         | tiny-agents: `AUTH_RATE_LIMIT_MAX` (max only)  |
 | `rateLimits.admin`          | 10 requests / 15 min per IP (user management)       |                                                |

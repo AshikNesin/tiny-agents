@@ -60,6 +60,7 @@ export {
 } from "./toolkits/code";
 export { createTodayCapability } from "./toolkits/today";
 export { createSandboxToolkit } from "./toolkits/sandbox";
+export { parseEgressList } from "./toolkits/sandbox-egress";
 export { codingSelection, createCodingToolkit, type CodingPermissionMode } from "./toolkits/coding";
 export { createBotsToolkit, type BotMessagingStore } from "./toolkits/bots";
 export {

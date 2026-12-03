@@ -89,8 +89,10 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
   with a persistent volume ([guide](docs/guides/deploy.md)).
 
 The terminal, the desktop and the live browser view need a sandbox VM; you
-can [run one in Docker](docs/guides/local-sandbox.md). Every setting is in
-[`.env.example`](.env.example) and the [setup guide](docs/setup-guide.md).
+can [run one in Docker](docs/guides/local-sandbox.md). A server needs only a
+few env variables (see [`.env.example`](.env.example) and the
+[setup guide](docs/setup-guide.md)). Optional features, such as web search,
+Pushover and browser limits, are turned on in **Settings**.
 
 ## Android app
 

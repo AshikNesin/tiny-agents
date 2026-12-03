@@ -51,13 +51,16 @@ Set these on the host; defaults and the full list are in the
 
 - **Required**: `JWT_SECRET_KEY` (≥ 32 random characters), `ADMIN_AUTH_KEY`
   (≥ 32 random characters; the `X-Admin-Auth-Key` header for user management),
-  `RP_ID` and `ORIGIN`
-  (`app.example.com`, `https://app.example.com`; passkeys depend on them).
+  `ORIGIN` (`https://app.example.com`; passkeys use its host name) and
+  `SECRETS_KEY` (`openssl rand -base64 32`; seals every key you save in the
+  app).
 - **Not needed**: `NODE_ENV` (`pnpm start` sets it), `DATABASE_URL`,
   `AGENT_DB_PATH` and `UPLOADS_DIR` (they default onto the `/data` volume;
   tiny-agents keeps the database at `/data/app.db`, the pi-durable store at
   `/data/agent.db`). Do not set `PORT`; the platform injects it.
-- **Optional**: `RP_NAME`, `CORS_ALLOWED_ORIGINS` (only when another origin
+- **In Settings, not env**: Pushover, the TinyFish key and the browser,
+  sandbox and desktop limits (Settings → Notifications and Settings → Tools).
+- **Optional**: `RP_ID` (only for a parent domain), `CORS_ALLOWED_ORIGINS` (only when another origin
   calls the API), `SENTRY_DSN` and `SENTRY_RELEASE` (see
   [Sentry source maps](./sentry-source-maps.md); in production `SENTRY_DSN`
   defaults to the tiny-agents project DSN, and the SDK costs ~50 MB of

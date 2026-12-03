@@ -1,11 +1,11 @@
 # Notifications
 
-Settings → Notifications has one `Send notifications to` choice (`Phone app`, `Pushover`, `Off`; never two at once) and shows only the chosen channel's details: for Pushover, whether it is connected (here: `Not configured`, naming the two env vars to set), lets the owner choose which events push, set quiet hours, timing and a device, and lists recent notifications. Inside the app, a bot waiting on the owner is signalled everywhere: the sidebar row says `1 question for you`, the tab title gains a `(1)` count and the favicon gets a badge, all clearing once answered.
+Settings → Notifications has one `Send notifications to` choice (`Phone app`, `Pushover`, `Off`; never two at once) and shows only the chosen channel's details: for Pushover, whether it is connected (here: `Not configured`, with the two key fields), lets the owner choose which events push, set quiet hours, timing and a device, and lists recent notifications. Inside the app, a bot waiting on the owner is signalled everywhere: the sidebar row says `1 question for you`, the tab title gains a `(1)` count and the favicon gets a badge, all clearing once answered.
 
 ## Sub-features
 
-- `notify-off-state` shows badge `Not configured`, names `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY`, and hides `Send test` / `Re-check Pushover`. With nothing set up, `Phone app` is the checked radio; the journey picks `Pushover` to see this.
-- `notify-phone-chosen`: choosing `Off` says `Nothing is sent. Bots work the same.` and hides `What to send`; choosing `Phone app` shows `No phones yet` and no Pushover env vars; each saves `deliverTo` (`off`, `webpush`).
+- `notify-off-state` shows badge `Not configured`, the `Pushover application token` and `Pushover user key` fields, and hides `Send test` / `Re-check Pushover`. With nothing set up, `Phone app` is the checked radio; the journey picks `Pushover` to see this.
+- `notify-phone-chosen`: choosing `Off` says `Nothing is sent. Bots work the same.` and hides `What to send`; choosing `Phone app` shows `No phones yet` and no Pushover key fields; each saves `deliverTo` (`off`, `webpush`).
 - `notify-events` groups event switches (`Needs you`, `Updates`, `Security`, `System`); `Vault alerts` is locked on.
 - `notify-preferences` saves an event switch, quiet hours (`From`, `Until`, time zone), timing (`Long reply (minutes)`, `Reminder (minutes)`, `Grouping window (seconds)`) and `Pushover device (optional)` (shown only with Pushover chosen); toast `Notification settings saved`; persists across reload.
 - `notify-log` shows `Nothing sent yet.` while Pushover is off.
@@ -23,7 +23,7 @@ Preconditions:
 
 - Baseline run, doctor OK (doctor fails unless push notifications are `not_configured`), signed in. The journey saves the original settings and restores them (`PUT /api/v1/notifications/settings`) in cleanup.
 
-- **Off state.** `/settings/notifications`: heading `Notifications`, radio `Phone app` checked; pick `Pushover`: text `Not configured`, both env var names; no `Send test` or `Re-check Pushover`. `GET /api/v1/notifications/status` → `state: "not_configured"`.
+- **Off state.** `/settings/notifications`: heading `Notifications`, radio `Phone app` checked; pick `Pushover`: text `Not configured`, the two Pushover key fields; no `Send test` or `Re-check Pushover`. `GET /api/v1/notifications/status` → `state: "not_configured"`.
 - **Events.** Regions `Needs you`, `Updates`, `Security`; checkbox `Vault alerts` checked and disabled; `Nothing sent yet.`.
 - **Save.** Uncheck `Long reply finished`; check `Hold updates during quiet hours`; `From` 22:30, `Until` 07:15; `Long reply (minutes)` 12; `Pushover device (optional)` `verify-device-<stamp>`; `Save`. Toast `Notification settings saved`.
 - **Persist.** Reload: every value is back; `GET /api/v1/notifications/settings` has `events["run.long_done"] = false`, the quiet hours, `longRunMinutes: 12`, the device.

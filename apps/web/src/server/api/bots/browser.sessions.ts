@@ -7,6 +7,7 @@ import {
 } from "@tiny-agents/sandbox/browser";
 import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
+import { isLocale, isTimeZone, option } from "../options/options";
 import { app } from "../../app-root";
 
 function browserTransport(env: AppEnv = appEnv()): BrowserTransport {
@@ -21,29 +22,12 @@ function browserTransport(env: AppEnv = appEnv()): BrowserTransport {
 const DEFAULT_REGION = { locale: "en-IN", timezone: "Asia/Kolkata" };
 
 function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: string } {
-  const locale = env.BROWSER_LOCALE;
-  const timezone = env.BROWSER_TIMEZONE;
+  const locale = option("browserLocale", env);
+  const timezone = option("browserTimezone", env);
   return {
     locale: locale && isLocale(locale) ? locale : DEFAULT_REGION.locale,
     timezone: timezone && isTimeZone(timezone) ? timezone : DEFAULT_REGION.timezone,
   };
-}
-
-function isLocale(value: string): boolean {
-  try {
-    return Intl.getCanonicalLocales(value).length === 1;
-  } catch {
-    return false;
-  }
-}
-
-function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined {
@@ -58,12 +42,18 @@ export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined 
 
 export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {
   return (app().browserSessions ??= createBrowserSessions({
-    profilesDir: env.BROWSER_PROFILES_DIR ?? undefined,
-    idleMinutes: env.BROWSER_IDLE_MINUTES ? Number(env.BROWSER_IDLE_MINUTES) : undefined,
+    profilesDir: env.BROWSER_PROFILES_DIR,
     scale: Number(env.BROWSER_SCALE) === 1 ? 1 : 2,
-    allowedPrivateHosts: env.BROWSER_ALLOWED_PRIVATE_HOSTS ?? undefined,
+    allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
     transport: browserTransport(env),
   }));
+}
+
+export async function restartBrowserSessions(): Promise<void> {
+  const root = app();
+  const current = root.browserSessions;
+  root.browserSessions = undefined;
+  await current?.closeAll();
 }
 
 export function setBrowserSessionsForTests(fake: BrowserSessions | undefined): void {

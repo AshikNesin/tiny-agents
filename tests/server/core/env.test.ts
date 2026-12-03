@@ -28,16 +28,16 @@ describe("env", () => {
 
   it("refuses development fallbacks in production", () => {
     expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(
-      /JWT_SECRET_KEY, ADMIN_AUTH_KEY, ORIGIN, RP_ID/,
+      /JWT_SECRET_KEY, ADMIN_AUTH_KEY, ORIGIN$/,
     );
     const env = parseEnv({
       NODE_ENV: "production",
       JWT_SECRET_KEY: "x".repeat(40),
       ADMIN_AUTH_KEY: "a-strong-admin-key-with-enough-entropy",
       ORIGIN: "https://app.example.com",
-      RP_ID: "app.example.com",
     });
     expect(env.ORIGIN).toBe("https://app.example.com");
+    expect(env.RP_ID).toBe("app.example.com");
     expect(env.DATABASE_URL).toBe("file:/data/prod.db");
   });
 
@@ -63,9 +63,16 @@ describe("env", () => {
       port: 1,
     });
     expect(Object.keys(vars)).toEqual(
-      expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "RP_ID", "ORIGIN"]),
+      expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "ORIGIN"]),
     );
     expect(parseEnv(vars).NODE_ENV).toBe("production");
+  });
+
+  it("keeps an explicit RP_ID over the one taken from ORIGIN", () => {
+    expect(parseEnv({ ORIGIN: "https://agents.example.com" }).RP_ID).toBe("agents.example.com");
+    expect(parseEnv({ ORIGIN: "https://agents.example.com", RP_ID: "example.com" }).RP_ID).toBe(
+      "example.com",
+    );
   });
 
   it("keeps an explicit DATABASE_URL in every environment", () => {

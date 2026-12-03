@@ -145,8 +145,9 @@ one sink where model-written code holds the secret, so it is the strictest:
   the allowed names, so there is no DNS to tunnel through. Output is scrubbed
   like every tool result.
 
-**Egress allowlist.** `SANDBOX_EGRESS_ALLOWLIST` (hostnames, IPs or CIDRs,
-comma-separated) confines **every** `run_command` the same way; commands with
+**Egress allowlist.** The sandbox outbound allowlist in **Settings → Tools**
+(hostnames, IPs or CIDRs, comma-separated; env `SANDBOX_EGRESS_ALLOWLIST`
+still wins) confines **every** `run_command` the same way; commands with
 secrets may reach their items' hosts plus this list. Unset, only commands with
 secrets are confined. The browser and the terminal are not affected.
 
@@ -163,8 +164,8 @@ the full command. Read it before approving.
 
 When no item exists (or a code arrives by SMS or email), the bot calls
 `request_credentials({title, purpose, fields})`. The server binds the request
-to the page's **current top-level origin** (https only, except hosts in
-`BROWSER_ALLOWED_PRIVATE_HOSTS`), validates the form (1–8 fields, slug keys,
+to the page's **current top-level origin** (https only, except the private hosts the browser may open, set in Settings →
+Tools), validates the form (1–8 fields, slug keys,
 short labels; text, email and select fields need an identifier `autocomplete`
 such as `username`, `email` or `postal-code` — no free text, so the form
 can't become a side channel), and waits like an approval. One request may be

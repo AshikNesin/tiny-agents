@@ -74,8 +74,8 @@ The container restarts with Docker (`restart: unless-stopped`).
 - **Another port:** `SANDBOX_LOCAL_PORT=2223 pnpm sandbox:up`, then set
   `SANDBOX_PORT=2223` in `.env`.
 - **More apps on the desktop:** `SANDBOX_EXTRA_PACKAGES="libreoffice-calc gimp"
-  pnpm sandbox:up` bakes them into the image. `COMPUTER_EXTRA_PACKAGES` in
-  `.env` still works too; the app installs those over SSH on first use.
+  pnpm sandbox:up` bakes them into the image. The extra desktop packages in
+  Settings → Tools still work too; the app installs those over SSH on first use.
 - **The key inline** instead of a file (for an env that can't hold files):
   `SANDBOX_SSH_KEY` takes the private key, with `\n` for newlines.
 
@@ -174,9 +174,9 @@ Docker reads the mounts when it creates the container, so run
 ## Differences from the VM
 
 - **Confined commands need systemd.** `run_command` with vault `secrets`, and
-  every command when `SANDBOX_EGRESS_ALLOWLIST` is set, runs in a transient
-  systemd unit (`sandbox-egress.ts`). The container has no systemd, so those
-  fail. Leave `SANDBOX_EGRESS_ALLOWLIST` unset with the local sandbox, and use
+  every command when the sandbox outbound allowlist (Settings → Tools) is set,
+  runs in a transient systemd unit (`sandbox-egress.ts`). The container has no
+  systemd, so those fail. Leave the allowlist empty with the local sandbox, and use
   the browser's vault fill rather than secrets in commands.
 - **Chromium on Apple Silicon.** The image builds for your machine's
   architecture, so it runs natively everywhere. Google Chrome has no Linux

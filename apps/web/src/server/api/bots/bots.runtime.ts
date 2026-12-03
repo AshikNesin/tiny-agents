@@ -61,6 +61,7 @@ import { sandboxConnection } from "../sandbox/sandbox-host";
 import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
+import { option } from "../options/options";
 import {
   bindModelRuntime,
   loadModelConfig,
@@ -79,7 +80,7 @@ export function appStoreCapabilities(env: AppEnv = appEnv()) {
     routines: createRoutinesToolkit(createRoutineStore()),
     skills: createSkillsCapability(skillStore),
     memory: createMemoryCapability(memoryStore),
-    today: createTodayCapability({ timeZone: env.TZ }),
+    today: createTodayCapability({ timeZone: option("timeZone", env) ?? env.TZ }),
   } satisfies Record<string, Capability>;
 }
 
@@ -107,7 +108,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     own.routines,
     own.artifacts,
     createWebToolkit({
-      apiKey: env.TINYFISH_API_KEY,
+      apiKey: option("tinyfishApiKey", env),
       vault,
     }),
     createVaultToolkit({ broker: vault }),
@@ -115,7 +116,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     createSandboxToolkit({
       connection: sandboxConnection(env),
       vault,
-      egressAllowlist: env.SANDBOX_EGRESS_ALLOWLIST,
+      egressAllowlist: option("sandboxEgressAllowlist", env),
     }),
     createCodingToolkit({ connection: sandboxConnection(env) }),
     createAttachmentsToolkit(
@@ -125,7 +126,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     createBrowserToolkit({
       sessions: getBrowserSessions(env),
       resolveTarget: browserTargetForConversation,
-      allowedPrivateHosts: env.BROWSER_ALLOWED_PRIVATE_HOSTS ?? undefined,
+      allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
       vault,
       ownerWaits: app().ownerWaits,
     }),
@@ -139,6 +140,25 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
       ownerWaits: app().ownerWaits,
     }),
   ];
+}
+
+const OPTION_CAPABILITIES: ReadonlySet<string> = new Set([
+  "web",
+  "sandbox",
+  "browser",
+  "computer",
+  "today",
+]);
+
+export async function reinstallOptionCapabilities(): Promise<void> {
+  const runtime = app().runtime;
+  if (!runtime) return;
+  const config = await loadModelConfig();
+  for (const capability of builtinCapabilities(appEnv(), config)) {
+    if (!OPTION_CAPABILITIES.has(capability.id)) continue;
+    runtime.uninstallCapability(capability.id);
+    runtime.installCapability(capability);
+  }
 }
 
 export function botsCapability(rt: AgentRuntime): Capability {

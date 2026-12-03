@@ -9,17 +9,18 @@ import { DEFAULT_BROWSER_PROFILES_DIR } from "@tiny-agents/sandbox/browser";
 import { browserTargetForBot, browserTargetForConversation } from "./browser.targets";
 import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
+import { option } from "../options/options";
 import { app } from "../../app-root";
 
 export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
   if (!sandboxConfigured(env)) return "Set SANDBOX_HOST to give bots a computer on the sandbox VM.";
-  const size = parseDesktopSize(env.COMPUTER_DESKTOP_SIZE);
+  const size = parseDesktopSize(option("computerDesktopSize", env));
   if (size.invalid) {
-    return `COMPUTER_DESKTOP_SIZE "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200.`;
+    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Tools (or COMPUTER_DESKTOP_SIZE).`;
   }
-  const extra = parseExtraPackages(env.COMPUTER_EXTRA_PACKAGES);
+  const extra = parseExtraPackages(option("computerExtraPackages", env));
   if (extra.invalid.length > 0) {
-    return `COMPUTER_EXTRA_PACKAGES has entries that aren't package names: ${extra.invalid.join(", ")}`;
+    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Tools (or COMPUTER_EXTRA_PACKAGES).`;
   }
   return undefined;
 }
@@ -29,22 +30,27 @@ export function getComputerSessions(env: AppEnv = appEnv()): ComputerSessions | 
   if (root.computerSessions !== undefined) return root.computerSessions;
   const connection = sandboxConnection(env);
   if (!connection || computerSetupHint(env)) return (root.computerSessions = null);
-  const size = parseDesktopSize(env.COMPUTER_DESKTOP_SIZE);
-  const idle = Number(env.COMPUTER_IDLE_MINUTES);
+  const size = parseDesktopSize(option("computerDesktopSize", env));
   const instance = createComputerSessions({
     transport: createX11ComputerTransport({
       connection,
-      extraPackages: parseExtraPackages(env.COMPUTER_EXTRA_PACKAGES).packages,
+      extraPackages: parseExtraPackages(option("computerExtraPackages", env)).packages,
       browserProfilesDir: env.BROWSER_EXECUTABLE_PATH
         ? undefined
         : (env.BROWSER_PROFILES_DIR ?? DEFAULT_BROWSER_PROFILES_DIR),
     }),
     width: size.width,
     height: size.height,
-    idleMinutes: Number.isFinite(idle) && idle > 0 ? idle : undefined,
   });
   root.computerSessions = instance;
   return instance;
+}
+
+export async function restartComputerSessions(): Promise<void> {
+  const root = app();
+  const current = root.computerSessions;
+  root.computerSessions = undefined;
+  await current?.closeAll();
 }
 
 export function setComputerSessionsForTests(fake: ComputerSessions | null | undefined): void {

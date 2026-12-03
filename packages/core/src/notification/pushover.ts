@@ -59,7 +59,7 @@ async function readBody(response: Response): Promise<PushoverBody | undefined> {
 }
 
 export function createPushoverChannel(options: PushoverOptions): NotificationChannel {
-  const doFetch = options.fetch ?? fetch;
+  const doFetch: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const credentials = () => {
     const token = options.token()?.trim();

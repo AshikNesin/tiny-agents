@@ -7,7 +7,7 @@ never two at once (Settings → Notifications, `deliverTo`):
 
 - **Phone app** (Web Push, issue #306): the Android app registers itself after
   sign-in. Nothing to set up on the server. Approvals carry buttons.
-- **Pushover** (issue #57): two env vars and the paid Pushover app.
+- **Pushover** (issue #57): two keys in Settings → Notifications and the paid Pushover app.
 - **Off**: nothing is sent or logged.
 
 Until the owner chooses (`deliverTo: "auto"`), the phone app delivers once a
@@ -58,18 +58,23 @@ app registers again.
 
 ## Pushover setup
 
-Set two env vars in the server environment (Coolify) and restart:
+Set `SECRETS_KEY` on the server first. Then pick **Pushover** in **Settings →
+Notifications** and paste two keys. They take effect at once, sealed with
+`SECRETS_KEY`:
 
-| Var                  | Pushover's name | Where to find it                                                  |
-| -------------------- | --------------- | ----------------------------------------------------------------- |
-| `PUSHOVER_API_TOKEN` | `token`         | The application you register at <https://pushover.net/apps/build> |
-| `PUSHOVER_USER_KEY`  | `user`          | Your user key on the pushover.net dashboard (or a group key)      |
+| Field                      | Pushover's name | Where to find it                                                  |
+| -------------------------- | --------------- | ----------------------------------------------------------------- |
+| Pushover application token | `token`         | The application you register at <https://pushover.net/apps/build> |
+| Pushover user key          | `user`          | Your user key on the pushover.net dashboard (or a group key)      |
+
+The env variables `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` still work and
+win over the fields, which then show they are set in the server environment.
 
 `ORIGIN` (already required in production) is the base of every deep link; with
 it unset, notifications carry no link.
 
-Without both vars the feature is off: nothing is logged or sent, and
-**Settings → Notifications** says what to set. With them, boot checks the
+Without both keys the feature is off: nothing is logged or sent. With them,
+a save (and boot) checks the
 credentials (`users/validate.json`) and Settings shows **Connected**, the
 device names and the month's remaining quota. **Send test notification**
 sends one at once and shows Pushover's request id; **Re-check** validates
