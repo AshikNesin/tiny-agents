@@ -17,7 +17,7 @@ export async function precompress(dir) {
   await Promise.all(
     files.map(async (file) => {
       const source = await readFile(file);
-      if (source.length < MIN_BYTES) return;
+      if (source.length <= MIN_BYTES) return;
       const [br, gz] = await Promise.all([
         brotli(source, {
           params: {
