@@ -5,7 +5,9 @@ WORKDIR /app
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm build \
-    && mkdir /out && tar cf - --exclude=node_modules . | tar xf - -C /out
+    && mkdir /out \
+    && tar cf - --exclude=node_modules --exclude=./docs --exclude=./tests \
+      --exclude='./dist/client/assets/*.map' . | tar xf - -C /out
 
 FROM ${NODE_IMAGE}
 ARG CHROMIUM=false
@@ -15,12 +17,13 @@ RUN if [ "$CHROMIUM" = "true" ]; then \
 WORKDIR /app
 RUN corepack enable
 COPY --from=build /out /app
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter tiny-agents \
     && pnpm rebuild \
     && pnpm store prune \
     && rm -rf /root/.cache /root/.local/share/pnpm \
     && mkdir -p /data /sandbox-keys && chown node:node /data /sandbox-keys
-ENV NODE_ENV=production DATA_DIR=/data PORT=3000 HOME=/home/node
+ENV NODE_ENV=production DATA_DIR=/data PORT=3000 HOME=/home/node \
+    NODE_OPTIONS="--max-semi-space-size=2 --optimize-for-size"
 VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \

@@ -177,19 +177,25 @@ bots, routines, tasks and memory. Keep these off:
 The only env you need is the [production environment](#production-environment) list.
 Then cap the heap:
 
+`pnpm start` and the Docker image already run Node with
+`--max-semi-space-size=2 --optimize-for-size`. On Node 24 this cuts the memory
+peak at boot from about 300 MB to about 135 MB, and boot takes about 0.2 s
+longer.
+
 Node sizes its default heap from the memory it sees on the host, not from a
-container limit, so cap it explicitly on hosts with a small memory quota
-(`pnpm start` passes `NODE_OPTIONS` through to `node`):
+container limit, so on hosts with a small memory quota also cap the old space.
+`NODE_OPTIONS` replaces the Docker image's value, so keep the other flags:
 
 ```bash
-NODE_OPTIONS="--max-old-space-size=160 --max-semi-space-size=16"
+NODE_OPTIONS="--max-old-space-size=160 --max-semi-space-size=2 --optimize-for-size"
 ```
 
 - `--max-old-space-size` caps the JS heap and forces earlier GC. Leave
   headroom for memory outside the heap (native addons, buffers, the job
-  poller) — on a 256 MB instance, 160 is a reasonable starting point.
-- `--max-semi-space-size` shrinks the young generation for further savings,
-  trading more frequent minor GCs.
+  poller). On a 256 MB instance, 160 is a reasonable starting point.
+- `--max-semi-space-size` shrinks the young generation, trading more frequent
+  minor GCs.
+- `--optimize-for-size` makes V8 prefer less memory over speed.
 
 ### Why not pointer-compressed Node
 
