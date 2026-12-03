@@ -1,8 +1,12 @@
 **/node_modules
 .git
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars*
+**/*.pem
+**/*.key
+**/secrets
 dist
 data
 local

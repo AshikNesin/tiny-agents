@@ -83,7 +83,7 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
 - **On your laptop:** `pnpm local` runs the production build and updates
   itself from **Settings → Updates**
   ([guide](docs/guides/local-updates.md)).
-- **On a server:** `docker compose up -d` with the
+- **On a server:** `ORIGIN=https://your.host docker compose up -d` with the
   [`compose.yaml`](compose.yaml) here, or Railpack on Coolify or Railway: one
   replica with a persistent volume ([guide](docs/guides/deploy.md)).
 

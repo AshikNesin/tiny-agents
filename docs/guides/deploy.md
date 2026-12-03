@@ -16,10 +16,11 @@ Each push to `main` publishes an image for amd64 and arm64 to
 `/data`:
 
 ```bash
-docker compose up -d
+ORIGIN=https://agents.example.com docker compose up -d
 ```
 
-Set `ORIGIN` in it to your public URL. The image keeps the databases,
+`ORIGIN` is the URL people open; passkeys use its host name. The port is
+published on `127.0.0.1` only: put a reverse proxy with HTTPS in front of it. The image keeps the databases,
 uploads and `secrets.json` in `/data`, so keep that volume. To build it
 yourself, `docker build -t tiny-agents .`; add `--build-arg CHROMIUM=true` to
 run Browser in the container with no sandbox.
