@@ -63,7 +63,7 @@ validated in `apps/web/src/server/env.ts`. All are optional in development.
 Optional features are off on a new install, so a small server runs only chat.
 Turn them on in **Settings → Features**, with no restart (only the Code page
 follows the Sandbox switch after a restart): Sandbox (with its host, user and
-port), Browser, Computer (needs Sandbox), Web search and Voice input. Each
+port, and the public half of the SSH key the app makes, to add to the VM), Browser, Computer (needs Sandbox), Web search and Voice input. Each
 switch shows its own keys and limits: the TinyFish key, the browser's private
 hosts, language and time zone, the sandbox outbound allowlist, the desktop
 size and packages. The bots' time zone is there too, and the Pushover keys

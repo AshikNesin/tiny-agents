@@ -217,7 +217,7 @@ There is nothing to set up beyond the sandbox itself.
 
 1. **Prerequisites** are the **Sandbox** and **Computer** switches in
    Settings → Features, the sandbox host (and port and user) there or in
-   `SANDBOX_HOST`, `SANDBOX_PORT` and `SANDBOX_USER`, keyless SSH from the app host (or the local sandbox
+   `SANDBOX_HOST`, `SANDBOX_PORT` and `SANDBOX_USER`, SSH from the app host (Tailscale, or the app's key from the Sandbox card, or the local sandbox
    container, [`guides/local-sandbox.md`](../guides/local-sandbox.md)),
    passwordless sudo on the VM,
    and memory for a desktop per profile: budget 300 MB per desktop plus its

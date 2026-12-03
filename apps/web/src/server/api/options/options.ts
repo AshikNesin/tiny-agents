@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import { parseEgressList } from "@tiny-agents/agent";
 import { parseDesktopSize, parseExtraPackages } from "@tiny-agents/sandbox/computer";
+import { sshPublicKey } from "@tiny-agents/sandbox";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { db, kv } from "../../db";
@@ -67,6 +68,12 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
       /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65_535
         ? undefined
         : `"${value}" is not a port, e.g. 22.`,
+  },
+  sandboxSshKey: {
+    env: "SANDBOX_SSH_KEY",
+    secret: true,
+    problem: (value) =>
+      sshPublicKey(value) ? undefined : "This is not an SSH private key without a passphrase.",
   },
   sandboxEgressAllowlist: {
     env: "SANDBOX_EGRESS_ALLOWLIST",

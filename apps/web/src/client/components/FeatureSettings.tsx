@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groo
 import { Switch } from "@groot/ui/switch";
 import type { FeatureName, OptionKey } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
-import { useFeatures, useSaveFeature } from "../queries/options";
+import { useFeatures, useSandboxKey, useSaveFeature } from "../queries/options";
+import { CopyButton } from "./CopyButton";
 import { OptionFields } from "./OptionFields";
 
 interface FeatureInfo {
@@ -130,10 +131,34 @@ function FeatureCard({
         </div>
       </CardHeader>
       {on && feature.keys.length > 0 && (
-        <CardContent>
+        <CardContent className="space-y-4">
           <OptionFields keys={feature.keys} />
+          {feature.name === "sandbox" && <SandboxKey />}
         </CardContent>
       )}
     </Card>
+  );
+}
+
+function SandboxKey() {
+  const key = useSandboxKey();
+  if (key.status === "failed") {
+    return <p className="text-muted-foreground text-sm">{key.loadError}</p>;
+  }
+  if (key.status === "loading" || !key.data.publicKey) return null;
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <p className="text-sm font-medium">SSH key</p>
+      <div className="flex min-w-0 items-start gap-2">
+        <code className="bg-muted min-w-0 flex-1 rounded-md p-2 text-xs break-all">
+          {key.data.publicKey}
+        </code>
+        <CopyButton text={key.data.publicKey} label="Copy SSH key" />
+      </div>
+      <p className="text-muted-foreground text-sm">
+        Add this line to ~/.ssh/authorized_keys for the sandbox user on the VM. Tailscale SSH needs
+        no key.
+      </p>
+    </div>
   );
 }

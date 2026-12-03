@@ -5,12 +5,16 @@ import { useResource } from "./resource";
 
 const OPTIONS_KEY = ["options"] as const;
 const FEATURES_KEY = ["features"] as const;
+const SANDBOX_KEY = ["features", "sandbox", "key"] as const;
 
 export const useOptions = () =>
   useResource(OPTIONS_KEY, () => optionsApi.list(), "Failed to load settings");
 
 export const useFeatures = () =>
   useResource(FEATURES_KEY, () => optionsApi.features(), "Failed to load features");
+
+export const useSandboxKey = () =>
+  useResource(SANDBOX_KEY, () => optionsApi.sandboxKey(), "Failed to load the sandbox SSH key");
 
 export function useFeatureOn(name: FeatureName): boolean {
   const features = useFeatures();

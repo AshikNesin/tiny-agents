@@ -43,7 +43,7 @@ const LABELS: Record<OptionKey, OptionLabel> = {
   },
   sandboxHost: {
     label: "Sandbox host",
-    hint: "The VM's host name or IP, reached over SSH (Tailscale or a key from SANDBOX_SSH_KEY_FILE).",
+    hint: "The VM's host name or IP, reached over SSH.",
     placeholder: "tiny-agents-vm",
   },
   sandboxUser: {
@@ -55,6 +55,10 @@ const LABELS: Record<OptionKey, OptionLabel> = {
     label: "Sandbox SSH port",
     hint: "Empty uses 22.",
     placeholder: "22",
+  },
+  sandboxSshKey: {
+    label: "Sandbox SSH private key",
+    hint: "Empty uses the key this app made.",
   },
   sandboxEgressAllowlist: {
     label: "Sandbox outbound allowlist",

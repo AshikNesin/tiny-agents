@@ -80,6 +80,13 @@ The container restarts with Docker (`restart: unless-stopped`).
 - **The key inline** instead of a file (for an env that can't hold files):
   `SANDBOX_SSH_KEY` takes the private key, with `\n` for newlines.
 
+## A VM of your own without Tailscale
+
+With no `SANDBOX_SSH_KEY_FILE` or `SANDBOX_SSH_KEY`, the app makes its own SSH
+key. Turn on Sandbox in Settings → Features: the card shows the public key.
+Add that line to `~/.ssh/authorized_keys` for the sandbox user on the VM, and
+set the host there.
+
 ## Open worktrees in Cursor or Zed
 
 Code's **Open in editor** (`o` in a thread) reaches the container over SSH.
