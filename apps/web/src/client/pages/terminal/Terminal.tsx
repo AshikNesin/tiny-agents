@@ -191,8 +191,7 @@ export function TerminalPage() {
           title="Sandbox not configured"
           description={
             <span>
-              The terminal runs on the sandbox VM. Set{" "}
-              <span className={monoClass}>SANDBOX_HOST</span> on the server to point at it.
+              The terminal runs on the sandbox VM. Turn on Sandbox in Settings → Features.
             </span>
           }
         />

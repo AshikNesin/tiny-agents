@@ -90,7 +90,7 @@ describe("computer routes", () => {
     const status = await call(`/api/v1/bots/${botId}/computer`);
     expect(status.status).toBe(200);
     expect(status.body.data).toMatchObject({ configured: false, active: false });
-    expect(status.body.data.setupHint).toMatch(/SANDBOX_HOST/);
+    expect(status.body.data.setupHint).toMatch(/Settings → Features/);
     const start = await call(`/api/v1/bots/${botId}/computer/start`, { method: "POST" });
     expect(start.status).toBe(409);
   });

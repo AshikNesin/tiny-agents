@@ -1,0 +1,98 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { like } from "drizzle-orm";
+import { users } from "@groot/core/database/schema";
+import { db, kv } from "../../../apps/web/src/server/db";
+import { appEnv } from "../../../apps/web/src/server/env";
+import { option } from "../../../apps/web/src/server/api/options/options";
+import {
+  features,
+  seedFeatures,
+  setFeature,
+} from "../../../apps/web/src/server/api/options/features";
+import { sandboxConnection } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { FEATURE_NAMES, type FeaturesData } from "../../../apps/web/src/shared/api/options";
+import { api, createTestApp } from "../helpers";
+import { authToken } from "../fixtures";
+
+const app = createTestApp();
+let token: string;
+
+beforeAll(async () => {
+  token = await authToken("features-test@example.com");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  db.delete(kv).where(like(kv.key, "OPTION:%")).run();
+  db.delete(kv).where(like(kv.key, "FEATURE:%")).run();
+  for (const name of FEATURE_NAMES) setFeature(name, true);
+});
+
+const turn = (name: string, on: boolean) =>
+  api<FeaturesData>(app, `/api/v1/features/${name}`, { method: "PUT", token, json: { on } });
+
+describe("feature switches", () => {
+  it("turn the sandbox off even with a host saved", async () => {
+    vi.stubEnv("SANDBOX_HOST", "vm.example");
+    expect(sandboxConnection()).toBeDefined();
+    const res = await turn("sandbox", false);
+    expect(res.status).toBe(200);
+    expect(res.body.data?.features).toMatchObject({ sandbox: false, computer: false });
+    expect(sandboxConnection()).toBeUndefined();
+  });
+
+  it("refuse Computer while the sandbox is off", async () => {
+    await turn("sandbox", false);
+    await turn("computer", false);
+    expect((await turn("computer", true)).status).toBe(409);
+  });
+
+  it("say where to turn the browser on when it is off", async () => {
+    await turn("browser", false);
+    expect(browserLiveViewHint()).toBe("Turn on Browser in Settings → Features.");
+  });
+
+  it("refuse a voice input ticket while Voice input is off", async () => {
+    await turn("voice", false);
+    const res = await api(app, "/api/v1/dictation/ticket", { method: "POST", token });
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(res.body)).toContain("Settings → Features");
+  });
+
+  it("answer 404 for a name that is not a feature", async () => {
+    expect((await turn("nope", true)).status).toBe(404);
+  });
+});
+
+describe("seedFeatures", () => {
+  const reseed = () => {
+    db.delete(kv).where(like(kv.key, "FEATURE:%")).run();
+    seedFeatures(appEnv());
+  };
+
+  it("keeps an existing production server's sandbox, browser and voice on", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SANDBOX_HOST", "");
+    vi.stubEnv("TINYFISH_API_KEY", "");
+    reseed();
+    expect(features()).toEqual({
+      sandbox: true,
+      browser: true,
+      computer: true,
+      webSearch: false,
+      voice: true,
+    });
+    expect(option("sandboxHost")).toBe("tiny-agents-vm");
+  });
+
+  it("leaves every feature off on a new install, and runs once", () => {
+    const people = db.select().from(users).all();
+    db.delete(users).run();
+    reseed();
+    db.insert(users).values(people).run();
+    expect(Object.values(features())).toEqual([false, false, false, false, false]);
+    seedFeatures(appEnv());
+    expect(features().browser).toBe(false);
+  });
+});

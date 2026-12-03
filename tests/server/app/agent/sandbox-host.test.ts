@@ -19,11 +19,9 @@ describe("sandboxHost", () => {
     expect(sandboxHost(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" }))).toBe("my-vm");
   });
 
-  it("keeps the MagicDNS default in production, even for an empty value", () => {
-    expect(sandboxHost(appEnv({ NODE_ENV: "production" }))).toBe("tiny-agents-vm");
-    expect(sandboxHost(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" }))).toBe(
-      "tiny-agents-vm",
-    );
+  it("has no default host in production: the host is set in Settings → Features", () => {
+    expect(sandboxHost(appEnv({ NODE_ENV: "production" }))).toBeUndefined();
+    expect(sandboxHost(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" }))).toBeUndefined();
   });
 
   it("means no sandbox elsewhere when unset or empty", () => {

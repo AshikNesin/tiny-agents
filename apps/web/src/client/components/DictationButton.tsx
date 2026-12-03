@@ -7,6 +7,7 @@ import { dictationApi } from "../lib/dictation-api";
 import { readDictationEvent, spliceTranscript, toPcm16 } from "../lib/dictation";
 import { Spinner } from "./ui/spinner";
 import { socketUrl } from "../lib/socket-url";
+import { useFeatureOn } from "../queries/options";
 
 type DictationState = "idle" | "starting" | "recording" | "finishing";
 
@@ -173,7 +174,8 @@ export function DictationButton({
   disabled?: boolean;
 }) {
   const [supported] = useState(() => Boolean(navigator.mediaDevices?.getUserMedia));
-  if (!supported) return null;
+  const voice = useFeatureOn("voice");
+  if (!supported || !voice) return null;
   const { state, label, note, toggle } = dictation;
   const recording = state === "recording";
   return (

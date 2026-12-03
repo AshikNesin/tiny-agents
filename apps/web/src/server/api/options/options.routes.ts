@@ -3,19 +3,33 @@ import { Boom } from "@groot/core/errors";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { optionEndpoints as E, type OptionKey } from "../../../shared/api/options";
+import { closeSandboxConnections } from "../sandbox/sandbox-host";
 import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
 import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { isOptionKey, listOptions, saveOption } from "./options";
+import { features, isFeatureName, setFeature } from "./features";
 
 const router = routes();
 
 const saveSchema = z.object({ value: z.string().max(10_000) });
+const featureSchema = z.object({ on: z.boolean() });
+
+async function restartTools(sandbox: boolean): Promise<void> {
+  if (sandbox) closeSandboxConnections();
+  await restartBrowserSessions();
+  await restartComputerSessions();
+  await reinstallOptionCapabilities();
+}
 
 async function applyOption(key: OptionKey): Promise<void> {
   if (key.startsWith("pushover")) {
     await notificationService.validate();
+    return;
+  }
+  if (key.startsWith("sandbox") && key !== "sandboxEgressAllowlist") {
+    await restartTools(true);
     return;
   }
   if (key.startsWith("browser")) await restartBrowserSessions();
@@ -32,6 +46,17 @@ router.on(E.save, "signedIn", async (c) => {
   saveOption(key, value);
   await applyOption(key);
   return reply(c, { options: listOptions() });
+});
+
+router.on(E.features, (c) => reply(c, { features: features() }));
+
+router.on(E.saveFeature, "signedIn", async (c) => {
+  const name = c.req.param("name");
+  if (!isFeatureName(name)) throw Boom.notFound(`No feature named ${name}`);
+  const { on } = await parseBody(c, featureSchema);
+  setFeature(name, on);
+  await restartTools(name === "sandbox");
+  return reply(c, { features: features() });
 });
 
 export default router.hono;

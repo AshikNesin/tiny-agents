@@ -20,7 +20,7 @@ import { AgentRuntime } from "@tiny-agents/agent";
 import { closeAllBrowserSessions } from "@tiny-agents/sandbox/browser";
 import { closeAllComputerSessions } from "@tiny-agents/sandbox/computer";
 import { appConfig } from "./config";
-import { agentDbPath, fauxMode } from "./env";
+import { agentDbPath, appEnv, fauxMode } from "./env";
 import { createWebApp, registerJobHandlers } from "./app";
 import { app as appRoot } from "./app-root";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "./db/open";
@@ -52,6 +52,7 @@ import { closeSandboxConnections } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
 import { attachDictationWs } from "./api/dictation/dictation.ws";
 import { startCode } from "./api/code/code.boot";
+import { seedFeatures } from "./api/options/features";
 import { isAssetRequest } from "./static-assets";
 import { processChannel, startUpdates, SUPERVISED_ENV } from "./api/system/updates.service";
 import { installFixedClock } from "./fixed-clock";
@@ -90,6 +91,7 @@ if (config.sentry.dsn) {
   appRoot().errorReporter = (error, extra) => Sentry.captureException(error, { extra });
 }
 
+seedFeatures(appEnv());
 registerJobHandlers();
 const app = createWebApp({
   clientAddress: peerClientAddress((c) => getConnInfo(c).remote.address),

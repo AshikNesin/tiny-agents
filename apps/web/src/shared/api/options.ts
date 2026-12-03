@@ -7,6 +7,9 @@ export const OPTION_KEYS = [
   "browserAllowedPrivateHosts",
   "browserLocale",
   "browserTimezone",
+  "sandboxHost",
+  "sandboxUser",
+  "sandboxPort",
   "sandboxEgressAllowlist",
   "computerDesktopSize",
   "computerExtraPackages",
@@ -31,7 +34,23 @@ export interface SaveOptionBody {
   value: string;
 }
 
+export const FEATURE_NAMES = ["sandbox", "browser", "computer", "webSearch", "voice"] as const;
+
+export type FeatureName = (typeof FEATURE_NAMES)[number];
+
+export type Features = Record<FeatureName, boolean>;
+
+export interface FeaturesData {
+  features: Features;
+}
+
+export interface SaveFeatureBody {
+  on: boolean;
+}
+
 export const optionEndpoints = {
   list: endpoint<OptionsData>()("get", "/options"),
   save: endpoint<OptionsData, SaveOptionBody>()("put", "/options/:key"),
+  features: endpoint<FeaturesData>()("get", "/features"),
+  saveFeature: endpoint<FeaturesData, SaveFeatureBody>()("put", "/features/:name"),
 };

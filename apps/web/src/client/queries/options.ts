@@ -1,12 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { OptionKey, OptionsData } from "../../shared/api/options";
+import type { FeatureName, FeaturesData, OptionKey, OptionsData } from "../../shared/api/options";
 import { optionsApi } from "../lib/options-api";
 import { useResource } from "./resource";
 
 const OPTIONS_KEY = ["options"] as const;
+const FEATURES_KEY = ["features"] as const;
 
 export const useOptions = () =>
   useResource(OPTIONS_KEY, () => optionsApi.list(), "Failed to load settings");
+
+export const useFeatures = () =>
+  useResource(FEATURES_KEY, () => optionsApi.features(), "Failed to load features");
+
+export function useFeatureOn(name: FeatureName): boolean {
+  const features = useFeatures();
+  return features.status === "ready" && features.data.features[name];
+}
 
 export function useSaveOption() {
   const client = useQueryClient();
@@ -19,6 +28,20 @@ export function useSaveOption() {
     } catch (error) {
       await client.invalidateQueries({ queryKey: OPTIONS_KEY });
       throw error;
+    }
+  };
+}
+
+export function useSaveFeature() {
+  const client = useQueryClient();
+  return async (name: FeatureName, on: boolean) => {
+    try {
+      client.setQueryData<FeaturesData>(
+        FEATURES_KEY,
+        await optionsApi.saveFeature({ params: { name }, body: { on } }),
+      );
+    } finally {
+      await client.invalidateQueries({ queryKey: OPTIONS_KEY });
     }
   };
 }

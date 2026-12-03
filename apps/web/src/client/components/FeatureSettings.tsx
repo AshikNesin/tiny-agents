@@ -1,0 +1,139 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
+import { Switch } from "@groot/ui/switch";
+import type { FeatureName, OptionKey } from "../../shared/api/options";
+import { errorMessage } from "../lib/errors";
+import { useFeatures, useSaveFeature } from "../queries/options";
+import { OptionFields } from "./OptionFields";
+
+interface FeatureInfo {
+  name: FeatureName;
+  title: string;
+  description: string;
+  keys: OptionKey[];
+  needs?: FeatureName;
+}
+
+const FEATURES: FeatureInfo[] = [
+  {
+    name: "sandbox",
+    title: "Sandbox",
+    description:
+      "Bots run commands, use files and the terminal on a VM you connect. Code needs it too; Code starts or stops after a restart.",
+    keys: ["sandboxHost", "sandboxUser", "sandboxPort", "sandboxEgressAllowlist"],
+  },
+  {
+    name: "browser",
+    title: "Browser",
+    description:
+      "Bots open and use web pages. Without the sandbox, Chromium runs on this server and needs a lot of memory.",
+    keys: ["browserAllowedPrivateHosts", "browserLocale", "browserTimezone"],
+  },
+  {
+    name: "computer",
+    title: "Computer",
+    description: "A desktop on the sandbox that bots see and click.",
+    keys: ["computerDesktopSize", "computerExtraPackages"],
+    needs: "sandbox",
+  },
+  {
+    name: "webSearch",
+    title: "Web search",
+    description: "Bots search and read the web through TinyFish.",
+    keys: ["tinyfishApiKey"],
+  },
+  {
+    name: "voice",
+    title: "Voice input",
+    description:
+      "A mic button in the composers. The first use downloads a speech model of about 730 MB.",
+    keys: [],
+  },
+];
+
+export function FeatureSettings() {
+  const features = useFeatures();
+  if (features.status === "failed") {
+    return <p className="text-muted-foreground text-sm">{features.loadError}</p>;
+  }
+  if (features.status === "loading") {
+    return <p className="text-muted-foreground text-sm">Loading…</p>;
+  }
+  const on = features.data.features;
+  return (
+    <div className="space-y-6">
+      <p className="text-muted-foreground text-sm">
+        Every feature is off on a new install, so a small server runs only chat. Turn on what you
+        need.
+      </p>
+      {FEATURES.map((feature) => (
+        <FeatureCard
+          key={feature.name}
+          feature={feature}
+          on={on[feature.name]}
+          blocked={feature.needs !== undefined && !on[feature.needs]}
+        />
+      ))}
+      <Card>
+        <CardHeader>
+          <CardTitle aria-level={2}>Clock</CardTitle>
+          <CardDescription>What bots read as now.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <OptionFields keys={["timeZone"]} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function FeatureCard({
+  feature,
+  on,
+  blocked,
+}: {
+  feature: FeatureInfo;
+  on: boolean;
+  blocked: boolean;
+}) {
+  const save = useSaveFeature();
+  const [saving, setSaving] = useState(false);
+  const toggle = async (next: boolean) => {
+    setSaving(true);
+    try {
+      await save(feature.name, next);
+      toast.success(`${feature.title} turned ${next ? "on" : "off"}`);
+    } catch (error) {
+      toast.error(errorMessage(error, `Failed to change ${feature.title.toLowerCase()}`));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <CardTitle aria-level={2}>{feature.title}</CardTitle>
+            <CardDescription>
+              {blocked ? "Turn on Sandbox first. " : ""}
+              {feature.description}
+            </CardDescription>
+          </div>
+          <Switch
+            checked={on}
+            disabled={saving || (blocked && !on)}
+            onCheckedChange={(next) => void toggle(next)}
+            aria-label={feature.title}
+          />
+        </div>
+      </CardHeader>
+      {on && feature.keys.length > 0 && (
+        <CardContent>
+          <OptionFields keys={feature.keys} />
+        </CardContent>
+      )}
+    </Card>
+  );
+}

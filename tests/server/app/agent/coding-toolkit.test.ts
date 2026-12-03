@@ -476,10 +476,12 @@ describe("coding toolkit (in-memory connection)", () => {
 
     const result = await run(toolkit, "bash", { command: "ls" });
 
-    expect(toolkit.setupHint).toBe("Set SANDBOX_HOST to give the coding agent a sandbox.");
+    expect(toolkit.setupHint).toBe(
+      "Turn on Sandbox in Settings → Features to give the coding agent a sandbox.",
+    );
     expect(result).toMatchObject({
       isError: true,
-      text: "Sandbox is not configured: set SANDBOX_HOST on the server.",
+      text: "Sandbox is not configured: turn on Sandbox in Settings → Features.",
     });
   });
 

@@ -62,6 +62,8 @@ import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
+import { featureOn } from "../options/features";
+import type { FeatureName } from "../../../shared/api/options";
 import {
   bindModelRuntime,
   loadModelConfig,
@@ -88,7 +90,24 @@ function claudePlanOn(config: ModelConfig): boolean {
   return config.providers.some((p) => p.kind === "claude-plan" && p.enabled);
 }
 
+const FEATURE_OF: ReadonlyMap<string, FeatureName> = new Map([
+  ["web", "webSearch"],
+  ["sandbox", "sandbox"],
+  ["coding", "sandbox"],
+  ["browser", "browser"],
+  ["computer", "computer"],
+]);
+
+function featureAllows(capability: Capability): boolean {
+  const feature = FEATURE_OF.get(capability.id);
+  return feature === undefined || featureOn(feature);
+}
+
 function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
+  return allBuiltinCapabilities(env, config).filter(featureAllows);
+}
+
+function allBuiltinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
   setScrubber((text) => secretRedactor.scrub(text));
   const vault = createVaultBroker(getAgentRuntime);
   const own = appStoreCapabilities(env);
@@ -97,7 +116,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
       ? { store: codeStore }
       : {
           setupHint:
-            "Set SANDBOX_HOST, or turn on the Claude plan, to hand coding work to a coding agent.",
+            "Turn on Sandbox in Settings → Features to hand coding work to a coding agent.",
         };
   return [
     own.skills,
@@ -145,19 +164,23 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
 const OPTION_CAPABILITIES: ReadonlySet<string> = new Set([
   "web",
   "sandbox",
+  "coding",
   "browser",
   "computer",
   "today",
+  "attachments",
+  "code",
+  "project",
 ]);
 
 export async function reinstallOptionCapabilities(): Promise<void> {
   const runtime = app().runtime;
   if (!runtime) return;
   const config = await loadModelConfig();
-  for (const capability of builtinCapabilities(appEnv(), config)) {
+  for (const capability of allBuiltinCapabilities(appEnv(), config)) {
     if (!OPTION_CAPABILITIES.has(capability.id)) continue;
     runtime.uninstallCapability(capability.id);
-    runtime.installCapability(capability);
+    if (featureAllows(capability)) runtime.installCapability(capability);
   }
 }
 

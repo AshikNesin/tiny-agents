@@ -48,8 +48,9 @@ You need Docker (Docker Desktop, OrbStack, Colima or Docker Engine) and about
    SANDBOX_SSH_KEY_FILE=data/sandbox/id_ed25519
    ```
 
-3. Restart `pnpm dev`. The browser panel, "Open computer" and the Terminal
-   page now use the container.
+3. Restart `pnpm dev`, then turn on **Sandbox** (and **Browser** and
+   **Computer** if you want them) in Settings → Features. The browser panel,
+   "Open computer" and the Terminal page now use the container.
 
 4. Optional: to let bots answer on your Claude plan, also set
    add the Claude plan account in Settings → Models and sign in from
@@ -75,7 +76,7 @@ The container restarts with Docker (`restart: unless-stopped`).
   `SANDBOX_PORT=2223` in `.env`.
 - **More apps on the desktop:** `SANDBOX_EXTRA_PACKAGES="libreoffice-calc gimp"
   pnpm sandbox:up` bakes them into the image. The extra desktop packages in
-  Settings → Tools still work too; the app installs those over SSH on first use.
+  Settings → Features still work too; the app installs those over SSH on first use.
 - **The key inline** instead of a file (for an env that can't hold files):
   `SANDBOX_SSH_KEY` takes the private key, with `\n` for newlines.
 
@@ -174,7 +175,7 @@ Docker reads the mounts when it creates the container, so run
 ## Differences from the VM
 
 - **Confined commands need systemd.** `run_command` with vault `secrets`, and
-  every command when the sandbox outbound allowlist (Settings → Tools) is set,
+  every command when the sandbox outbound allowlist (Settings → Features) is set,
   runs in a transient systemd unit (`sandbox-egress.ts`). The container has no
   systemd, so those fail. Leave the allowlist empty with the local sandbox, and use
   the browser's vault fill rather than secrets in commands.

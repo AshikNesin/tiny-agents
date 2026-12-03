@@ -315,9 +315,9 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
     tools: [runCommand, readFile, writeFile],
     setupHint:
       egress.invalid.length > 0
-        ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Tools (or SANDBOX_EGRESS_ALLOWLIST).`
+        ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Features (or SANDBOX_EGRESS_ALLOWLIST).`
         : connection
           ? undefined
-          : "Set SANDBOX_HOST to enable the sandbox.",
+          : "Turn on Sandbox in Settings → Features.",
   });
 }

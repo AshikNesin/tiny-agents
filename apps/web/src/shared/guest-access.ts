@@ -17,7 +17,7 @@ const READ: readonly string[] = ["GET", "HEAD"];
 export const GUEST_ACCESS: Record<string, GuestFeature> = {
   account: { page: "/settings", api: [{ methods: READ, path: /^\/people\/me$/ }] },
   app: {
-    api: [{ methods: READ, path: /^\/(models|capabilities|claude-code\/status|events)$/ }],
+    api: [{ methods: READ, path: /^\/(models|capabilities|claude-code\/status|events|features)$/ }],
   },
   chats: {
     page: "/chats",

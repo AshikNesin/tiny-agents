@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+### Minor Changes
+
+- Voice input shows only when it is on in Settings, Features. Sandbox hints point there.
+
 ## 0.22.2
 
 ### Patch Changes

@@ -60,11 +60,14 @@ the secrets key, the sandbox VM, 1Password service accounts, and a few dev and
 test switches, each with a comment in [`.env.example`](../.env.example),
 validated in `apps/web/src/server/env.ts`. All are optional in development.
 
-Keys and limits for optional features are not env. Set them in the app, with
-no restart: the Pushover keys in **Settings → Notifications**, and the
-TinyFish key, the browser's private hosts, language and time zone, the sandbox
-outbound allowlist, the desktop size and packages and the bots' time zone in
-**Settings → Tools**. Keys are sealed with `SECRETS_KEY`. The list is
+Optional features are off on a new install, so a small server runs only chat.
+Turn them on in **Settings → Features**, with no restart: Sandbox (with its
+host, user and port), Browser, Computer, Web search and Voice input. Each
+switch shows its own keys and limits: the TinyFish key, the browser's private
+hosts, language and time zone, the sandbox outbound allowlist, the desktop
+size and packages. The bots' time zone is there too, and the Pushover keys
+are in **Settings → Notifications**. A server that ran before this change
+keeps the features it used: on its first boot the app turns them on. Keys are sealed with `SECRETS_KEY`. The list is
 `OPTIONS` in `apps/web/src/server/api/options/options.ts`. An old env variable
 for one of them (for example `PUSHOVER_API_TOKEN`) still works and wins; the
 field then shows it is set in the server environment.
@@ -73,7 +76,7 @@ Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault, so
 set `SECRETS_KEY` first. See [Models](./features/models.md).
 
-Coding agents (optional): a sandbox (`SANDBOX_HOST`) adds the Native harness to
+Coding agents (optional): the Sandbox switch with a host adds the Native harness to
 the Code page, and a Claude plan account (Settings → Models) with a sandbox adds
 Claude Code. Without a sandbox, the Code page and the bots' `code_*` tools stay off. See [Code](./features/code.md).
 

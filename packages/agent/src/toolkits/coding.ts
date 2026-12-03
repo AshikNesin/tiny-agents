@@ -301,6 +301,6 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     sections: [prompt],
     setupHint: options.connection
       ? undefined
-      : "Set SANDBOX_HOST to give the coding agent a sandbox.",
+      : "Turn on Sandbox in Settings → Features to give the coding agent a sandbox.",
   });
 }

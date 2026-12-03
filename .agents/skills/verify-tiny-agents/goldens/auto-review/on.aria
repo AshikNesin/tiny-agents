@@ -142,7 +142,6 @@
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - button "Sandbox Set SANDBOX_HOST to enable the sandbox." [disabled]
     - button "Attachments 3 tools · 3 allow" [expanded]
     - radiogroup "All Attachments tools":
       - radio "Allow" [checked]
@@ -172,8 +171,7 @@
       - radio "Allow"
       - radio "Ask"
       - radio "Off"
-    - button "Code Set SANDBOX_HOST, or turn on the Claude plan, to hand coding work to a coding agent." [disabled]
-    - button "Computer Set SANDBOX_HOST to give bots a computer on the sandbox VM." [disabled]
+    - button "Code Turn on Sandbox in Settings → Features to hand coding work to a coding agent." [disabled]
     - button "Questions 1 tool · 1 allow" [expanded]
     - paragraph: Ask you questions
     - paragraph: Ask you clarifying questions and wait for your answers

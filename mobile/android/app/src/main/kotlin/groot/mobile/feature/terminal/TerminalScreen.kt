@@ -150,7 +150,7 @@ fun TerminalRoute(container: AppContainer, onBack: () -> Unit) {
             state.status == "unconfigured" -> EmptyState(
                 "The terminal is not set up",
                 icon = AppIcons.Terminal,
-                body = "This server has no sandbox to open a shell on. Set SANDBOX_HOST on the server.",
+                body = "This server has no sandbox to open a shell on. Turn on Sandbox in the web app under Settings, Features.",
             )
             state.status == "unreachable" -> EmptyState(
                 "The sandbox is unreachable",

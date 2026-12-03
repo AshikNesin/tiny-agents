@@ -13,7 +13,7 @@ const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
 
 describe("Code page without a coding agent", () => {
-  it("offers a way back to the app and a link to Settings → Models", async () => {
+  it("offers a way back to the app and a link to Settings → Features", async () => {
     const api = fakeApi();
     api.get("/code/status", () => ({ harnesses: [] }));
     api.get("/code/projects", (): ProjectView[] => []);
@@ -29,9 +29,9 @@ describe("Code page without a coding agent", () => {
     );
     expect(await screen.findByText("No coding agent is connected")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Back to/ })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Settings → Models" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Settings → Features" })).toHaveAttribute(
       "href",
-      "/settings/models",
+      "/settings/features",
     );
   });
 });

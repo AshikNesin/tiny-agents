@@ -46,6 +46,9 @@ export function isTimeZone(value: string): boolean {
 const timeZoneProblem = (value: string) =>
   isTimeZone(value) ? undefined : `"${value}" is not a time zone, e.g. Asia/Kolkata.`;
 
+const oneWord = (what: string) => (value: string) =>
+  /^[^\s]+$/.test(value) ? undefined : `"${value}" is not ${what}: remove the spaces.`;
+
 const OPTIONS: Record<OptionKey, OptionDef> = {
   pushoverApiToken: { env: "PUSHOVER_API_TOKEN", secret: true },
   pushoverUserKey: { env: "PUSHOVER_USER_KEY", secret: true },
@@ -56,6 +59,15 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
     problem: (value) => (isLocale(value) ? undefined : `"${value}" is not a language, e.g. en-IN.`),
   },
   browserTimezone: { env: "BROWSER_TIMEZONE", problem: timeZoneProblem },
+  sandboxHost: { env: "SANDBOX_HOST", problem: oneWord("a host name") },
+  sandboxUser: { env: "SANDBOX_USER", problem: oneWord("a user name") },
+  sandboxPort: {
+    env: "SANDBOX_PORT",
+    problem: (value) =>
+      /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65_535
+        ? undefined
+        : `"${value}" is not a port, e.g. 22.`,
+  },
   sandboxEgressAllowlist: {
     env: "SANDBOX_EGRESS_ALLOWLIST",
     problem: (value) => {
