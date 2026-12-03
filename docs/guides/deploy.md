@@ -7,6 +7,24 @@ tiny-agents also runs the pi-durable agent store in the same process (a second
 SQLite file) and drives Chromium, so it deploys on Node only; groot's Workers
 target does not apply.
 
+## Docker
+
+Each push to `main` publishes an image for amd64 and arm64 to
+`ghcr.io/ashiknesin/tiny-agents` (`latest`, the version and `sha-<commit>`;
+[`.github/workflows/docker.yml`](../../.github/workflows/docker.yml)). The
+[`compose.yaml`](../../compose.yaml) at the repo root runs it with a volume at
+`/data`:
+
+```bash
+ORIGIN=https://agents.example.com docker compose up -d
+```
+
+`ORIGIN` is the URL people open; passkeys use its host name. The port is
+published on `127.0.0.1` only: put a reverse proxy with HTTPS in front of it. The image keeps the databases,
+uploads and `secrets.json` in `/data`, so keep that volume. To build it
+yourself, `docker build -t tiny-agents .`; add `--build-arg CHROMIUM=true` to
+run Browser in the container with no sandbox.
+
 ## What Railpack detects
 
 | Signal          | Source                                                 |
