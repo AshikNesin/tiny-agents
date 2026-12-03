@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
-import { TranscribeModel } from "transcribe-cpp";
+import type { TranscribeModel } from "transcribe-cpp";
 import { agentDbPath } from "../../env";
 import { app } from "../../app-root";
 
@@ -82,7 +82,9 @@ function startModelLoad(): DictationModelLoad {
     for (const watcher of progress.watchers) watcher(percent);
   };
   const model = ensureModelFile(report)
-    .then((path) => TranscribeModel.load(path, { backend: "cpu" }))
+    .then(async (path) =>
+      (await import("transcribe-cpp")).TranscribeModel.load(path, { backend: "cpu" }),
+    )
     .catch((error: unknown) => {
       app().dictationModel = undefined;
       throw error;
