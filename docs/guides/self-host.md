@@ -100,16 +100,20 @@ Open **Settings → Features**. Each switch shows its own settings:
   shows to `~/.ssh/authorized_keys` on the VM. To try it on one machine, run
   the [local sandbox](./local-sandbox.md).
 - **Browser:** runs on the sandbox VM. With no sandbox, the server needs
-  Chromium: build the image with `--build-arg CHROMIUM=true`.
+  Chromium, and the published image has none. Build your own with
+  `docker build --build-arg CHROMIUM=true -t tiny-agents .`, then set
+  `image: tiny-agents` in `compose.yaml`.
 - **Computer:** a desktop on the sandbox VM.
 - **Web search:** paste a TinyFish key.
 - **Voice input:** a mic in the composers.
 
 ## Back up
 
-Everything lives in the `/data` volume: `app.db`, `agent.db`, `uploads/` and
-`secrets.json`. Back up the whole folder. `secrets.json` holds the
+Everything lives in the `/data` volume: `app.db`, `agent.db`, `uploads/`,
+`secrets.json` and `speech/` (the Voice input model). Back up the whole folder. `secrets.json` holds the
 `SECRETS_KEY` that opens every key saved in the app, so a backup without it
 cannot read those keys. To keep the secrets in your own secret store
 instead, set `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` and `SECRETS_KEY` in the
-environment; a set value always wins.
+environment; a set value always wins. Copy the values from `secrets.json`:
+a new `SECRETS_KEY` cannot read the keys saved under the old one. To change
+it, follow the rotation steps in [Vault](../features/vault.md).
