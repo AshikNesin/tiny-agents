@@ -350,6 +350,7 @@ async function createProductionServer(): Promise<http.Server> {
     "/*",
     serveStatic({
       root: path.relative(process.cwd(), clientDist) || ".",
+      precompressed: true,
       onFound: (filePath, c) => {
         c.header(
           "Cache-Control",
