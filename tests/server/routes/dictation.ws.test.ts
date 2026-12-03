@@ -8,6 +8,7 @@ import {
 } from "../../../apps/web/src/server/api/dictation/dictation.ws";
 import type { DictationEngine } from "../../../apps/web/src/server/api/dictation/dictation.engine";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
+import { setFeature } from "../../../apps/web/src/server/api/options/features";
 import { authToken } from "../fixtures";
 
 await authToken("dictation-owner@example.com", 1);
@@ -94,6 +95,38 @@ describe("dictation WS", () => {
       { type: "done", text: "Hello world." },
     ]);
     await vi.waitFor(() => expect(fake.closed).toBe(true));
+  });
+
+  const upgradeStatus = (port: number, ticket: string) =>
+    new Promise<number>((resolve, reject) => {
+      const req = request({
+        port,
+        path: `/api/v1/dictation/ws?ticket=${ticket}`,
+        headers: {
+          Connection: "Upgrade",
+          Upgrade: "websocket",
+          "Sec-WebSocket-Version": "13",
+          "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+        },
+      });
+      req.on("response", (res) => {
+        res.resume();
+        resolve(res.statusCode!);
+      });
+      req.on("error", reject);
+      req.end();
+    });
+
+  it("refuses a socket with a valid ticket while Voice input is off", async () => {
+    installAppForTests({ dictationEngine: fakeEngine().engine });
+    const port = await listen();
+    const ticket = issueDictationTicket(1);
+    setFeature("voice", false);
+    try {
+      expect(await upgradeStatus(port, ticket)).toBe(409);
+    } finally {
+      setFeature("voice", true);
+    }
   });
 
   it("refuses a socket without a valid ticket", async () => {
