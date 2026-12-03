@@ -156,6 +156,7 @@ export class AgentRuntime {
   readonly #capabilities = new Map<string, Capability>();
   #busy = new Set<ConversationRef>();
   #closed = false;
+  #cancelStops: () => void = () => {};
 
   get models(): MutableModels {
     return this.#models;
@@ -273,12 +274,17 @@ export class AgentRuntime {
       registry.install(createFitImagesExtension(images));
       registry.install(createContextTrimExtension());
       for (const extension of options.extensions ?? []) registry.install(extension);
+      const stops = new Map<number, ReturnType<typeof setTimeout>>();
+      let stopping = true;
       const gate = new ToolGate({
         approvals,
         stop: (conversation) => {
-          setTimeout(() => {
+          if (!stopping || stops.has(conversation)) return;
+          const timer = setTimeout(() => {
+            stops.delete(conversation);
             runtime?.abort(conversation).catch(report);
           }, 0);
+          stops.set(conversation, timer);
         },
         ...(options.reviewer ? { reviewer: options.reviewer } : {}),
         ...(options.ownerUserId ? { ownerUserId: options.ownerUserId } : {}),
@@ -350,6 +356,11 @@ export class AgentRuntime {
       );
       opened.applyModelConfig(options.modelConfig ?? EMPTY_MODEL_CONFIG);
       runtime = opened;
+      opened.#cancelStops = () => {
+        stopping = false;
+        for (const timer of stops.values()) clearTimeout(timer);
+        stops.clear();
+      };
       pi = opened.#pi;
       harness.closed.then((end) => {
         if (end.kind === "failed" && !opened.#closed) options.onFatal?.(end.error);
@@ -700,6 +711,7 @@ export class AgentRuntime {
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
+    this.#cancelStops();
     await Promise.allSettled(this.#engines.map((engine) => engine.close()));
     try {
       await this.#store.close();

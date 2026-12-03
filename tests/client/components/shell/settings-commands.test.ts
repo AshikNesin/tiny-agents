@@ -19,6 +19,7 @@ describe("the ⌘K Settings group", () => {
       "Notifications",
       "People",
       "Configuration",
+      "Backup",
       "Updates",
       "Check for updates",
     ]);
@@ -39,6 +40,7 @@ describe("the ⌘K Settings group", () => {
       "Notifications",
       "People",
       "Configuration",
+      "Backup",
       "Updates",
       "Projects",
       "GitHub",

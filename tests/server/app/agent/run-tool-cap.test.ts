@@ -47,10 +47,11 @@ function pingToolkit(runs: { count: number }) {
   });
 }
 
-async function runLoop(wrapUpWhenRefused: boolean) {
+async function runLoop(wrapUpWhenRefused: boolean, onReport?: (error: unknown) => void) {
   const runs = { count: 0 };
   const runtime = await openTestRuntime({
     storePath: ":memory:",
+    ...(onReport ? { onReport } : {}),
     capabilities: [pingToolkit(runs)],
     respondWith: (context) => {
       const last = lastToolResult(context);
@@ -114,5 +115,15 @@ describe("run tool-call cap", () => {
     } finally {
       await runtime.close();
     }
+  }, 60_000);
+
+  it("closes without stopping the reply after the store is gone", async () => {
+    const reports: unknown[] = [];
+    const { runtime, ref, runs } = await runLoop(false, (error) => reports.push(error));
+    await runtime.submit(ref, { requestId: "stuck", text: "ping forever" });
+    await until(() => runs.count >= 150, "the cap to be reached", 20_000);
+    await runtime.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reports).toEqual([]);
   }, 60_000);
 });
