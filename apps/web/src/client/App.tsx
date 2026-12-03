@@ -6,36 +6,45 @@ import {
   createBrowserRouter,
   type RouteObject,
 } from "react-router-dom";
-import { useEffect, useMemo } from "react";
+import { Suspense, lazy, useEffect, useMemo, type ComponentType } from "react";
 import { NuqsAdapter } from "nuqs/adapters/react-router";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { ProtectedRoute } from "@groot/shell/components/ProtectedRoute";
-import { Tasks } from "./pages/tasks/Tasks";
-import { Routines } from "./pages/routines/Routines";
 import { ChatWorkspace } from "./pages/chats/ChatsLayout";
-import { Storage } from "@groot/shell/pages/storage/Storage";
-import { Jobs, JobDetail } from "@groot/jobs/client";
-import { SettingsPage } from "./pages/settings/SettingsPage";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
 import { GrootUIProvider } from "@groot/ui";
 import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { BotMessageSquare, History, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
-import { SkillsPage } from "./pages/skills/Skills";
-import { MemoryPage } from "./pages/memory";
-import { TraceDetailPage, TracesPage } from "./pages/traces";
-import { ConnectionsPage } from "./pages/connections/Connections";
-import { VaultPage } from "./pages/vault/Vault";
-import { TerminalPage } from "./pages/terminal";
-import { ComputerPage } from "./pages/computer";
-import { BrowserPage } from "./pages/browser";
-import { CodeWorkspace, OpenProjectChat, OpenReviewLink } from "./pages/code";
 import { AppShell } from "./components/shell/AppShell";
 import { BrandMark } from "./components/shell/BrandMark";
 import { APP_NAV, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { useUiStore } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
+
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(() => load().then((module) => ({ default: module[name] })));
+}
+
+const Tasks = page(() => import("./pages/tasks/Tasks"), "Tasks");
+const Routines = page(() => import("./pages/routines/Routines"), "Routines");
+const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storage");
+const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
+const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
+const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
+const SkillsPage = page(() => import("./pages/skills/Skills"), "SkillsPage");
+const MemoryPage = page(() => import("./pages/memory"), "MemoryPage");
+const TracesPage = page(() => import("./pages/traces"), "TracesPage");
+const TraceDetailPage = page(() => import("./pages/traces"), "TraceDetailPage");
+const ConnectionsPage = page(() => import("./pages/connections/Connections"), "ConnectionsPage");
+const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
+const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
+const ComputerPage = page(() => import("./pages/computer"), "ComputerPage");
+const BrowserPage = page(() => import("./pages/browser"), "BrowserPage");
+const CodeWorkspace = page(() => import("./pages/code"), "CodeWorkspace");
+const OpenProjectChat = page(() => import("./pages/code"), "OpenProjectChat");
+const OpenReviewLink = page(() => import("./pages/code"), "OpenReviewLink");
 
 const SHELL_CONFIG: ShellConfig = {
   brand: { label: "tiny-agents", icon: BrandMark, to: "/chats" },
@@ -111,7 +120,13 @@ function Root() {
 function GuestGate() {
   const role = viewerRole(useViewer());
   const { pathname } = useLocation();
-  if (role === "owner" || isGuestPage(pathname)) return <Outlet />;
+  if (role === "owner" || isGuestPage(pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
+    );
+  }
   if (role === "guest") return <Navigate to="/chats" replace />;
   return null;
 }
