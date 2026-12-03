@@ -1,5 +1,16 @@
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { agentDbPath, appEnv, productionDataDir } from "../../../apps/web/src/server/env";
+import { parseEnv } from "@groot/core/env";
+import {
+  agentDbPath,
+  appEnv,
+  applyGeneratedSecrets,
+  productionDataDir,
+} from "../../../apps/web/src/server/env";
+import { bootEnv } from "../../../scripts/prod-smoke.mjs";
+import { secretKeyProblem } from "../../../apps/web/src/server/crypto/secret-box";
 
 describe("appEnv", () => {
   it("reads a value an env file wrapped in quotes as the value inside them", () => {
@@ -35,5 +46,61 @@ describe("agent database path", () => {
 
   it("reads a quoted DATA_DIR as the production data directory", () => {
     expect(productionDataDir({ DATA_DIR: '"/mnt/volume"' })).toBe("/mnt/volume");
+  });
+});
+
+describe("generated secrets", () => {
+  const dataDir = () => mkdtempSync(path.join(tmpdir(), "secrets-"));
+
+  it("makes the production secrets once, keeps them in the data folder, and boots with them", () => {
+    const dir = dataDir();
+    const first: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir };
+    applyGeneratedSecrets(first);
+    expect(first.JWT_SECRET_KEY?.length).toBeGreaterThanOrEqual(32);
+    expect(first.ADMIN_AUTH_KEY?.length).toBeGreaterThanOrEqual(32);
+    expect(secretKeyProblem(first.SECRETS_KEY)).toBeUndefined();
+    expect(statSync(path.join(dir, "secrets.json")).mode & 0o777).toBe(0o600);
+    expect(() => parseEnv({ ...first, ORIGIN: "https://app.example.com" })).not.toThrow();
+
+    const second: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir };
+    applyGeneratedSecrets(second);
+    expect(second.JWT_SECRET_KEY).toBe(first.JWT_SECRET_KEY);
+    expect(second.ADMIN_AUTH_KEY).toBe(first.ADMIN_AUTH_KEY);
+    expect(second.SECRETS_KEY).toBe(first.SECRETS_KEY);
+    rmSync(dir, { recursive: true });
+  });
+
+  it("boots the production smoke's env, which sets no secrets, with the ones it makes", () => {
+    const dir = dataDir();
+    const vars: NodeJS.ProcessEnv = bootEnv({
+      work: dir,
+      data: dir,
+      base: "http://localhost:1",
+      port: 1,
+    });
+    expect(vars.JWT_SECRET_KEY).toBeUndefined();
+    applyGeneratedSecrets(vars);
+    expect(parseEnv(vars).NODE_ENV).toBe("production");
+    rmSync(dir, { recursive: true });
+  });
+
+  it("keeps a secret set in the environment and does not save it", () => {
+    const dir = dataDir();
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "production", DATA_DIR: dir, SECRETS_KEY: '"mine"' };
+    applyGeneratedSecrets(env);
+    expect(env.SECRETS_KEY).toBe('"mine"');
+    expect(readFileSync(path.join(dir, "secrets.json"), "utf8")).not.toContain("SECRETS_KEY");
+    rmSync(dir, { recursive: true });
+  });
+
+  it("makes only the secrets key in development, and nothing in tests", () => {
+    const dir = dataDir();
+    const dev: NodeJS.ProcessEnv = { NODE_ENV: "development", DATA_DIR: dir };
+    applyGeneratedSecrets(dev);
+    expect(Object.keys(dev).sort()).toEqual(["DATA_DIR", "NODE_ENV", "SECRETS_KEY"]);
+    const test: NodeJS.ProcessEnv = { NODE_ENV: "test", DATA_DIR: dir };
+    applyGeneratedSecrets(test);
+    expect(test.SECRETS_KEY).toBeUndefined();
+    rmSync(dir, { recursive: true });
   });
 });

@@ -27,6 +27,7 @@ const unquote = (value) => (fault === "literal-quotes" ? value : value.replace(/
 const agentDb = unquote(process.env.AGENT_DB_PATH);
 fs.mkdirSync(path.dirname(agentDb), { recursive: true });
 fs.writeFileSync(agentDb, "");
+fs.writeFileSync(path.join(path.dirname(agentDb), "secrets.json"), "{}");
 fs.writeFileSync(process.env.DATABASE_URL.slice("file:".length), "");
 const index = '<div id="root"></div><script type="module" src="/assets/index-abc.js"></script>';
 const server = http.createServer((req, res) => {

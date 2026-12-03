@@ -107,8 +107,6 @@ export function bootEnv({ work, data, base, port }) {
     PORT: String(port),
     RP_NAME: "Smoke",
     ORIGIN: base,
-    JWT_SECRET_KEY: "ci-boot-secret-key-0123456789abcdef0123456789",
-    ADMIN_AUTH_KEY: "ci-admin-key-0123456789abcdef0123456789",
     DATABASE_URL: `file:${path.join(data, "app.db")}`,
     DATA_DIR: quoted(data),
     AGENT_DB_PATH: quoted(path.join(data, "agent.db")),
@@ -227,7 +225,7 @@ async function smoke({ dir, routesFile }) {
   const errors = errorLines(log);
   for (const line of errors.slice(0, 8)) console.log(`  ${line.slice(0, 400)}`);
   check(errors.length === 0, `${errors.length} error lines in the server log`);
-  for (const file of ["app.db", "agent.db"]) {
+  for (const file of ["app.db", "agent.db", "secrets.json"]) {
     check(existsSync(path.join(data, file)), `${file} created inside DATA_DIR`);
   }
   const stray = readdirSync(dir).filter((entry) => !before.has(entry));

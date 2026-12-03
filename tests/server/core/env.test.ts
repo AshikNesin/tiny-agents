@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { DEV_DEFAULTS, defaultDatabaseUrl, parseEnv } from "@groot/core/env";
-import { bootEnv } from "../../../scripts/prod-smoke.mjs";
 
 describe("env", () => {
   it("boots with development defaults when nothing is set", () => {
@@ -53,19 +52,6 @@ describe("env", () => {
         }),
       ).toThrow(/ADMIN_AUTH_KEY/);
     }
-  });
-
-  it("boots in production with the keys the production smoke ships for it", () => {
-    const vars = bootEnv({
-      work: "/tmp/w",
-      data: "/tmp/w/data",
-      base: "http://localhost:1",
-      port: 1,
-    });
-    expect(Object.keys(vars)).toEqual(
-      expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "ORIGIN"]),
-    );
-    expect(parseEnv(vars).NODE_ENV).toBe("production");
   });
 
   it("keeps an explicit RP_ID over the one taken from ORIGIN", () => {
