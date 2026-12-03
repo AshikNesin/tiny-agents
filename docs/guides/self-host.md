@@ -65,37 +65,19 @@ instance and a 1 GB disk at `/data`. Render serves it over HTTPS on an
 
 ## fly.io
 
-A `fly.toml` for the image, with a 1 GB volume and the heap cap for a 256 MB
-machine:
-
-```toml
-app = "my-tiny-agents"
-
-[build]
-image = "ghcr.io/ashiknesin/tiny-agents:latest"
-
-[env]
-NODE_OPTIONS = "--max-old-space-size=160 --max-semi-space-size=16"
-
-[mounts]
-source = "data"
-destination = "/data"
-
-[http_service]
-internal_port = 3000
-force_https = true
-auto_stop_machines = "off"
-min_machines_running = 1
-
-[[vm]]
-memory = "256mb"
-```
+fly.io has no one-click button. With
+[`flyctl`](https://fly.io/docs/flyctl/install/) installed and signed in, one
+command does it:
 
 ```bash
-fly apps create my-tiny-agents
-fly volumes create data --size 1
-fly deploy
+fly launch --from https://github.com/AshikNesin/tiny-agents
 ```
+
+Say yes when it asks to copy the configuration, and pick an app name. It
+reads [`fly.toml`](../../fly.toml): the published image, a 1 GB volume at
+`/data`, a health check on `/health`, and a 256 MB machine with the heap cap
+from [Small instances](./deploy.md#small-instances). Change `memory` in
+`fly.toml` before you turn on Browser or Voice input.
 
 Keep one machine: do not scale it out.
 
