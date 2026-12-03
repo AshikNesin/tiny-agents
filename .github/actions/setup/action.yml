@@ -101,21 +101,25 @@ runs:
         echo "${GITLEAKS_SHA256_linux_x64}  $gl_asset" | sha256sum -c -
         tar -xzf "$gl_asset" -C ~/.ci-tools/bin gitleaks
 
-    # Playwright's headless Chromium, keyed by the lockfile that pins
-    # Playwright. The runner image carries the libraries Chrome links against
-    # (it is the hosted Ubuntu image), so only the browser build downloads.
+    # Playwright's pinned Chromium, keyed by the lockfile that pins Playwright.
+    # Tests launch chromium.executablePath(), which only the full build
+    # provides; with the headless shell alone they fell back to the runner's
+    # Google Chrome, which Playwright does not pin, and real-Chromium tests
+    # timed out at random.
+    # The runner image carries the libraries Chrome links against, so only the
+    # browser build downloads.
     - name: Restore Playwright Chromium
       if: inputs.browser == 'true'
       id: browser
       uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
 
     - name: Install Playwright Chromium
       if: inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true'
       shell: bash
-      run: pnpm exec playwright install --only-shell chromium
+      run: pnpm exec playwright install chromium
 
     # A missed cache means a cold install or download: the setup budget
     # (scripts/ci-budget.mjs) uses its cold allowance only then.
