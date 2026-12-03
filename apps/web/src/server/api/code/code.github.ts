@@ -91,7 +91,7 @@ function sandboxExec(connection: SandboxConnection): ExecPort {
 function requireSandbox(): ExecPort {
   const connection = sandboxConnection();
   if (!connection) {
-    throw Boom.unavailable("Code projects need a sandbox. Turn on Sandbox in Settings → Features.");
+    throw Boom.conflict("Code projects need a sandbox. Turn on Sandbox in Settings → Features.");
   }
   return sandboxExec(connection);
 }
