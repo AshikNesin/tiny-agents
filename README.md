@@ -83,8 +83,9 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
 - **On your laptop:** `pnpm local` runs the production build and updates
   itself from **Settings → Updates**
   ([guide](docs/guides/local-updates.md)).
-- **On a server:** deploy with Railpack on Coolify or Railway, one replica
-  with a persistent volume ([guide](docs/guides/deploy.md)).
+- **On a server:** `docker compose up -d` with the
+  [`compose.yaml`](compose.yaml) here, or Railpack on Coolify or Railway: one
+  replica with a persistent volume ([guide](docs/guides/deploy.md)).
 
 The terminal, the desktop and the live browser view need a sandbox VM; you
 can [run one in Docker](docs/guides/local-sandbox.md). A server needs only a

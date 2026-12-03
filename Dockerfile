@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1.7
+ARG NODE_IMAGE=node:24-bookworm-slim
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
+WORKDIR /app
+RUN corepack enable
+COPY . .
+RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm build \
+    && mkdir /out && tar cf - --exclude=node_modules . | tar xf - -C /out
+
+FROM ${NODE_IMAGE}
+ARG CHROMIUM=false
+RUN if [ "$CHROMIUM" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*; \
+    fi
+WORKDIR /app
+RUN corepack enable
+COPY --from=build /out /app
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
+    && pnpm rebuild \
+    && pnpm store prune \
+    && rm -rf /root/.cache /root/.local/share/pnpm \
+    && mkdir -p /data && chown node:node /data
+ENV NODE_ENV=production DATA_DIR=/data PORT=3000
+VOLUME /data
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+  CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+CMD ["sh", "-c", "if [ \"$(id -u)\" = 0 ]; then chown -R node:node /data && exec setpriv --reuid=node --regid=node --init-groups node dist/server/bundle.js; fi; exec node dist/server/bundle.js"]
