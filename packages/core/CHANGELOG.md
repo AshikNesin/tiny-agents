@@ -1,5 +1,11 @@
 # @groot/core
 
+## 2.5.0
+
+### Minor Changes
+
+- [#674](https://github.com/AshikNesin/tiny-agents/pull/674) [`c095e87`](https://github.com/AshikNesin/tiny-agents/commit/c095e87f609504129ba08c16b49ac428a5394734) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fewer env variables. Pushover keys, the TinyFish key, the browser's private hosts, language and time zone, the sandbox outbound allowlist, the desktop size and packages and the bots' time zone move to Settings (Notifications and Features), sealed with `SECRETS_KEY`; their old env variables still work and win. `TZ` is now only the fallback for the bots' time zone. `RP_ID` defaults to the host of `ORIGIN`, so it no longer needs to be set. **Breaking.** `BROWSER_IDLE_MINUTES` and `COMPUTER_IDLE_MINUTES` are gone (fixed at 10 minutes), and the unused `CLOUDFLARE_*` and `DEFAULT_MODEL` are no longer read. Core adds `readPushoverCredentials()`; shell's `NotificationSettings` takes a `pushoverSetup` node.
+
 ## 2.4.2
 
 ### Patch Changes
