@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   pullfrog:
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
