@@ -2,4 +2,4 @@
 "tiny-agents": patch
 ---
 
-The web app loads each page except Chats, Login and Setup on first visit. The first page load drops from 4.8 MB to 3.0 MB before compression.
+The web app loads most pages on first visit instead of in the first download. `apps/web/src/client/App.tsx` lists the pages it loads at once.

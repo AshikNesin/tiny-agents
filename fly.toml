@@ -5,7 +5,7 @@ primary_region = "iad"
 image = "ghcr.io/ashiknesin/tiny-agents:latest"
 
 [env]
-NODE_OPTIONS = "--max-old-space-size=160 --max-semi-space-size=2 --optimize-for-size"
+NODE_OPTIONS = "--max-old-space-size=160"
 
 [mounts]
 source = "data"

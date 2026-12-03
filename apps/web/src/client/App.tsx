@@ -13,7 +13,7 @@ import { ProtectedRoute } from "@groot/shell/components/ProtectedRoute";
 import { ChatWorkspace } from "./pages/chats/ChatsLayout";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider, LoadingState } from "@groot/ui";
 import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { BotMessageSquare, History, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
 import { AppShell } from "./components/shell/AppShell";
@@ -122,7 +122,7 @@ function GuestGate() {
   const { pathname } = useLocation();
   if (role === "owner" || isGuestPage(pathname)) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingState />}>
         <Outlet />
       </Suspense>
     );
