@@ -83,7 +83,7 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
 - **On your laptop:** `pnpm local` runs the production build and updates
   itself from **Settings → Updates**
   ([guide](docs/guides/local-updates.md)).
-- **On a server:** `ORIGIN=https://your.host docker compose up -d` with the
+- **On a server:** `docker compose up -d` with the
   [`compose.yaml`](compose.yaml) here. Basic chat needs about 512 MB of RAM.
   See [Self-host](docs/guides/self-host.md) for fly.io, Coolify, resources
   and backups.

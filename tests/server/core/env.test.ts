@@ -26,9 +26,7 @@ describe("env", () => {
   });
 
   it("refuses development fallbacks in production", () => {
-    expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(
-      /JWT_SECRET_KEY, ADMIN_AUTH_KEY, ORIGIN$/,
-    );
+    expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(/JWT_SECRET_KEY, ADMIN_AUTH_KEY$/);
     const env = parseEnv({
       NODE_ENV: "production",
       JWT_SECRET_KEY: "x".repeat(40),

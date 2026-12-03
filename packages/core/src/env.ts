@@ -99,7 +99,6 @@ export function parseEnv(source: EnvSource): Env {
   };
 
   if (isProduction) {
-    if (!cleaned.ORIGIN) missing.push("ORIGIN");
     if (missing.length > 0) {
       throw new Error(
         `Missing required environment variables in production: ${missing.join(", ")}`,

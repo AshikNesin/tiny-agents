@@ -70,8 +70,8 @@ Notifications** and paste two keys. They take effect at once, sealed with
 The env variables `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` still work and
 win over the fields, which then show they are set in the server environment.
 
-`ORIGIN` (already required in production) is the base of every deep link; with
-it unset, notifications carry no link.
+`ORIGIN` is the base of every deep link. Until it is set or learned at first
+setup, notifications carry no link.
 
 Without both keys the feature is off: nothing is logged or sent. With them,
 a save (and boot) checks the

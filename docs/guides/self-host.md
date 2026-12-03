@@ -2,8 +2,9 @@
 
 Run your own tiny-agents on one small server. You need Docker, a persistent
 disk and a public URL. Nothing else is required: the app makes its own
-secrets on first boot, and every optional feature is off until you turn it on
-in **Settings → Features**.
+secrets on first boot, learns its URL when you make the first account, and
+every optional feature is off until you turn it on in **Settings →
+Features**.
 
 ## What it needs
 
@@ -29,23 +30,23 @@ So:
 ## Docker
 
 1. Copy [`compose.yaml`](../../compose.yaml) to your server.
-2. Start it with `ORIGIN` set to the URL people open, for example
-   `https://agents.example.com`. Passkeys use its host name.
+2. Start it:
 
    ```bash
-   ORIGIN=https://agents.example.com docker compose up -d
+   docker compose up -d
    ```
 
-3. Open the URL. With no users yet, the app sends you to `/setup`, where you
-   make the first account.
+3. Open the app at the URL people will use. With no users yet, it sends you
+   to `/setup`, where you make the first account. The app keeps that URL as
+   `ORIGIN`, which passkeys use. To choose it yourself, put
+   `ORIGIN=https://agents.example.com` in a `.env` file beside
+   `compose.yaml` before step 2, or run `docker compose up -d` again after
+   you add it.
 4. Add a model in **Settings → Models**.
 
 The compose file publishes port 3000 on `127.0.0.1` only. Put a reverse
 proxy with HTTPS in front of it (Caddy, Traefik or your host's proxy). Run
 one container only: SQLite and the job poller assume one process.
-
-To keep `ORIGIN` for later runs, put `ORIGIN=https://agents.example.com` in a
-`.env` file beside `compose.yaml`; Docker Compose reads it.
 
 **Update:** `docker compose pull && docker compose up -d`. The app migrates
 its database on boot.

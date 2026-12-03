@@ -33,6 +33,7 @@ import { registerRoutineJobs } from "./routines/routines.jobs";
 import { registerMemoryTidyJob } from "./memories/memories.tidy";
 import { registerReviewPruneJob } from "./reviews/reviews.prune";
 import { kitRoutes, type Routes } from "./routes";
+import { learnOriginOnSetup } from "./system/setup-origin";
 import {
   AUTH_ACCESS,
   JOBS_ACCESS,
@@ -52,7 +53,7 @@ export interface Feature {
 }
 
 export const FEATURES: readonly Feature[] = [
-  { name: "auth", open: kitRoutes(authRoutes, AUTH_ACCESS), openAt: "/auth" },
+  { name: "auth", open: learnOriginOnSetup(kitRoutes(authRoutes, AUTH_ACCESS)), openAt: "/auth" },
   { name: "passkey", open: kitRoutes(passkeyRoutes, PASSKEY_ACCESS), openAt: "/passkey" },
   { name: "people", routes: peopleRoutes },
   { name: "bots", routes: botsRoutes },

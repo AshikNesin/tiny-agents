@@ -16,10 +16,11 @@ Each push to `main` publishes an image for amd64 and arm64 to
 `/data`:
 
 ```bash
-ORIGIN=https://agents.example.com docker compose up -d
+docker compose up -d
 ```
 
-`ORIGIN` is the URL people open; passkeys use its host name. The port is
+Open the app at its public URL and make the first account: the app keeps
+that URL as `ORIGIN`, which passkeys use. Set `ORIGIN` to choose it yourself. The port is
 published on `127.0.0.1` only: put a reverse proxy with HTTPS in front of it. The image keeps the databases,
 uploads and `secrets.json` in `/data`, so keep that volume. To build it
 yourself, `docker build -t tiny-agents .`; add `--build-arg CHROMIUM=true` to
@@ -69,8 +70,9 @@ CI checks this layout by booting the bundle from a
 Set these on the host; defaults and the full list are in the
 [setup guide](../setup-guide.md#environment-variables).
 
-- **Required**: `ORIGIN` (`https://app.example.com`; passkeys use its host
-  name).
+- **Learned on first setup**: `ORIGIN` (`https://app.example.com`; passkeys
+  use its host name). When it is unset, the app keeps the URL of the browser
+  that makes the first account in `secrets.json`. A set value wins.
 - **Made on first boot**: `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` (the
   `X-Admin-Auth-Key` header for user management) and `SECRETS_KEY` (seals
   every key you save in the app). When one is unset, the app makes a random
@@ -108,8 +110,8 @@ limited to one dedicated vault (read-only, and read and write) and set
 to 1Password through its SDK, so there is no second service to deploy (see
 the vault guide's [1Password section](../features/vault.md#1password)).
 
-The server refuses to start in production without `ORIGIN`, and lists what
-is wrong. `ADMIN_AUTH_KEY` is in `secrets.json` when the app made it.
+The server refuses to start in production when a value is wrong, and lists
+what is wrong. `ADMIN_AUTH_KEY` is in `secrets.json` when the app made it.
 tiny-agents' own variables (sandbox, models' vault key, browser, computer) are listed in
 `.env.example`. To run the sandbox on an AWS Lambda MicroVM instead of a VM of
 your own, see [the MicroVM sandbox guide](./microvm-sandbox.md).
