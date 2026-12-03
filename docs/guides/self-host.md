@@ -132,6 +132,10 @@ Open **Settings → Features**. Each switch shows its own settings:
 
 ## Back up
 
+**Settings → Backup → Download backup** saves all of it as one zip, after
+you confirm it's you. To restore, stop the app, unzip the file into the
+`/data` volume and start it again.
+
 Everything lives in the `/data` volume: `app.db`, `agent.db`, `uploads/`,
 `secrets.json` and `speech/` (the Voice input model). Back up the whole folder. `secrets.json` holds the
 `SECRETS_KEY` that opens every key saved in the app, so a backup without it

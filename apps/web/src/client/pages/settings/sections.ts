@@ -1,5 +1,6 @@
 import type { SettingsSection } from "@groot/shell/pages/settings/Settings";
 import {
+  Archive,
   Bell,
   Cpu,
   Download,
@@ -120,6 +121,14 @@ const OWNER_SECTIONS = defineSections([
     description: "App-wide settings, shared by every user.",
     keywords: ["app settings", "json", "config", "key", "value", "feature flags"],
     wide: true,
+  },
+  {
+    id: "backup",
+    label: "Backup",
+    group: "App",
+    icon: Archive,
+    description: "Download everything this server keeps as one zip.",
+    keywords: ["backup", "export", "restore", "download", "data", "zip"],
   },
   {
     id: "updates",

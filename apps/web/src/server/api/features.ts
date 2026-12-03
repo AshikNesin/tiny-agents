@@ -27,6 +27,7 @@ import { registerPullJobs } from "./pulls/pulls.reconcile";
 import reviewsRoutes from "./reviews/reviews.routes";
 import peopleRoutes from "./people/people.routes";
 import updatesRoutes from "./system/updates.routes";
+import backupRoutes from "./backup/backup.routes";
 import pushRoutes from "./notifications/push.routes";
 import optionsRoutes from "./options/options.routes";
 import { registerRoutineJobs } from "./routines/routines.jobs";
@@ -79,6 +80,7 @@ export const FEATURES: readonly Feature[] = [
   { name: "reviews", routes: reviewsRoutes, jobs: registerReviewPruneJob },
   { name: "models", routes: modelsRoutes },
   { name: "updates", routes: updatesRoutes },
+  { name: "backup", routes: backupRoutes },
   { name: "vault", routes: vaultRoutes },
   { name: "jobs", routes: kitRoutes(jobRoutes, JOBS_ACCESS), at: "/jobs" },
   { name: "storage", routes: kitRoutes(storageRoutes, STORAGE_ACCESS), at: "/storage" },
