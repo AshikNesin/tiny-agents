@@ -55,6 +55,14 @@ container only: SQLite and the job poller assume one process.
 **Update:** `docker compose --profile https pull && docker compose --profile https up -d`. The app migrates
 its database on boot.
 
+## Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AshikNesin/tiny-agents)
+
+The button reads [`render.yaml`](../../render.yaml): the published image, one
+instance and a 1 GB disk at `/data`. Render serves it over HTTPS on an
+`onrender.com` address. A disk needs a paid instance type (Starter or up).
+
 ## fly.io
 
 A `fly.toml` for the image, with a 1 GB volume and the heap cap for a 256 MB
@@ -67,7 +75,6 @@ app = "my-tiny-agents"
 image = "ghcr.io/ashiknesin/tiny-agents:latest"
 
 [env]
-ORIGIN = "https://my-tiny-agents.fly.dev"
 NODE_OPTIONS = "--max-old-space-size=160 --max-semi-space-size=16"
 
 [mounts]
