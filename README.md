@@ -84,8 +84,9 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
   itself from **Settings → Updates**
   ([guide](docs/guides/local-updates.md)).
 - **On a server:** `ORIGIN=https://your.host docker compose up -d` with the
-  [`compose.yaml`](compose.yaml) here, or Railpack on Coolify or Railway: one
-  replica with a persistent volume ([guide](docs/guides/deploy.md)).
+  [`compose.yaml`](compose.yaml) here. Basic chat needs about 512 MB of RAM.
+  See [Self-host](docs/guides/self-host.md) for fly.io, Coolify, resources
+  and backups.
 
 The terminal, the desktop and the live browser view need a sandbox VM; you
 can [run one in Docker](docs/guides/local-sandbox.md). A server needs only a
