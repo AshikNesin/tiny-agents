@@ -1,4 +1,5 @@
 import esbuild from "esbuild";
+import { asciiOnly } from "./lib/ascii-only.mjs";
 import { sentryEsbuildPlugin } from "@sentry/esbuild-plugin";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -88,6 +89,8 @@ async function build() {
   if (release) options.define = { "process.env.SENTRY_RELEASE": JSON.stringify(release) };
   const result = await esbuild.build(options);
   await esbuild.build(workerBuildOptions());
+  const bundle = await fs.readFile("dist/server/bundle.js", "utf8");
+  await fs.writeFile("dist/server/bundle.js", asciiOnly(bundle));
 
   await fs.mkdir("tmp", { recursive: true });
   await fs.writeFile("tmp/metafile.json", JSON.stringify(result.metafile));
