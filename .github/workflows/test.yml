@@ -111,7 +111,7 @@ jobs:
           (
             cd ../pruned-boot
             # --offline: from the store the setup restored, never the network.
-            pnpm install --frozen-lockfile --prod --ignore-scripts --offline
+            pnpm install --frozen-lockfile --prod --ignore-scripts --offline --filter tiny-agents
             pnpm rebuild
           )
           node scripts/prod-smoke.mjs ../pruned-boot

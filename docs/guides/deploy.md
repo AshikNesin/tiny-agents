@@ -177,19 +177,21 @@ bots, routines, tasks and memory. Keep these off:
 The only env you need is the [production environment](#production-environment) list.
 Then cap the heap:
 
+`pnpm start` (`package.json`) and the Docker image (`CMD` in `Dockerfile`)
+already run Node with flags that trade a little speed for a much lower memory
+peak at boot. Node does not accept `--optimize-for-size` in `NODE_OPTIONS`,
+so those flags are on the `node` command line.
+
 Node sizes its default heap from the memory it sees on the host, not from a
-container limit, so cap it explicitly on hosts with a small memory quota
-(`pnpm start` passes `NODE_OPTIONS` through to `node`):
+container limit, so on hosts with a small memory quota also cap the heap:
 
 ```bash
-NODE_OPTIONS="--max-old-space-size=160 --max-semi-space-size=16"
+NODE_OPTIONS="--max-old-space-size=160"
 ```
 
-- `--max-old-space-size` caps the JS heap and forces earlier GC. Leave
-  headroom for memory outside the heap (native addons, buffers, the job
-  poller) — on a 256 MB instance, 160 is a reasonable starting point.
-- `--max-semi-space-size` shrinks the young generation for further savings,
-  trading more frequent minor GCs.
+`--max-old-space-size` caps the JS heap and forces earlier GC. Leave headroom
+for memory outside the heap (native addons, buffers, the job poller). On a
+256 MB instance, 160 is a reasonable starting point.
 
 ### Why not pointer-compressed Node
 

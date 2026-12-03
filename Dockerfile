@@ -5,7 +5,9 @@ WORKDIR /app
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm build \
-    && mkdir /out && tar cf - --exclude=node_modules . | tar xf - -C /out
+    && mkdir /out \
+    && tar cf - --exclude=node_modules --exclude=./docs --exclude=./tests \
+      --exclude='./dist/client/assets/*.map' . | tar xf - -C /out
 
 FROM ${NODE_IMAGE}
 ARG CHROMIUM=false
@@ -15,7 +17,7 @@ RUN if [ "$CHROMIUM" = "true" ]; then \
 WORKDIR /app
 RUN corepack enable
 COPY --from=build /out /app
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter tiny-agents \
     && pnpm rebuild \
     && pnpm store prune \
     && rm -rf /root/.cache /root/.local/share/pnpm \
@@ -25,4 +27,4 @@ VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-CMD ["sh", "-c", "if [ \"$(id -u)\" = 0 ]; then chown -R node:node /data || exit 1; exec setpriv --reuid=node --regid=node --init-groups node dist/server/bundle.js; fi; exec node dist/server/bundle.js"]
+CMD ["sh", "-c", "if [ \"$(id -u)\" = 0 ]; then chown -R node:node /data || exit 1; exec setpriv --reuid=node --regid=node --init-groups node --max-semi-space-size=2 --optimize-for-size dist/server/bundle.js; fi; exec node --max-semi-space-size=2 --optimize-for-size dist/server/bundle.js"]
