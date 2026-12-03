@@ -203,6 +203,11 @@ class ApiClient {
     return response.blob();
   }
 
+  async postBlob(url: string, headers?: Record<string, string>): Promise<Blob> {
+    const response = await this.send("POST", url, { headers });
+    return response.blob();
+  }
+
   url(path: string, params?: Params): string {
     return buildUrl(path, params);
   }

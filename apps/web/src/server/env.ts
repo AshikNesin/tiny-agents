@@ -123,6 +123,10 @@ function savedFile(read: AppEnv, env: NodeJS.ProcessEnv): string {
   return path.join(secretsDir(read, env), "secrets.json");
 }
 
+export function secretsFile(env: NodeJS.ProcessEnv = process.env): string {
+  return savedFile(appEnv(env), env);
+}
+
 export function applyGeneratedSecrets(env: NodeJS.ProcessEnv = process.env): void {
   const read = appEnv(env);
   const missing = GENERATED_SECRETS[read.NODE_ENV].filter((name) => !read[name]);

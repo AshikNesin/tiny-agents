@@ -11,6 +11,7 @@ import { ToolDefaultsSettings } from "../../components/ToolDefaultsSettings";
 import { FeatureSettings } from "../../components/FeatureSettings";
 import { PushoverKeys } from "../../components/PushoverKeys";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
+import { BackupSettings } from "../../components/BackupSettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { useCodeStore } from "../../store/code";
 import { CodeSettingsSection } from "../code/CodeSettings";
@@ -32,6 +33,7 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   people: <PeopleSettings />,
   configuration: <AppSettings />,
+  backup: <BackupSettings />,
   updates: <UpdatesSettings />,
   projects: <CodeSettingsSection section="projects" />,
   github: <CodeSettingsSection section="github" />,
