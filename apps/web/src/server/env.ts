@@ -3,11 +3,14 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
+import { config } from "@groot/core/config";
 import { env, envSchema } from "@groot/core/env";
 
 const appEnvSchema = z.object({
   NODE_ENV: envSchema.shape.NODE_ENV,
   DATABASE_URL: z.string().optional(),
+  ORIGIN: z.string().optional(),
+  RP_ID: z.string().optional(),
   JWT_SECRET_KEY: z.string().optional(),
   ADMIN_AUTH_KEY: z.string().optional(),
   SECRETS_KEY: z.string().optional(),
@@ -102,22 +105,60 @@ function secretsDir(read: AppEnv, env: NodeJS.ProcessEnv): string {
   return read.NODE_ENV === "production" ? productionDataDir(env) : (read.DATA_DIR ?? "./data");
 }
 
+function readSaved(file: string): Record<string, string> {
+  return existsSync(file)
+    ? parseJson(file, readFileSync(file, "utf8"), z.record(z.string(), z.string()))
+    : {};
+}
+
+function writeSaved(file: string, saved: Record<string, string>): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const next = `${file}.${process.pid}.tmp`;
+  writeFileSync(next, `${JSON.stringify(saved, null, 2)}\n`, { mode: 0o600 });
+  renameSync(next, file);
+}
+
+function savedFile(read: AppEnv, env: NodeJS.ProcessEnv): string {
+  return path.join(secretsDir(read, env), "secrets.json");
+}
+
 export function applyGeneratedSecrets(env: NodeJS.ProcessEnv = process.env): void {
   const read = appEnv(env);
   const missing = GENERATED_SECRETS[read.NODE_ENV].filter((name) => !read[name]);
   if (missing.length === 0) return;
-  const file = path.join(secretsDir(read, env), "secrets.json");
-  const saved = existsSync(file)
-    ? parseJson(file, readFileSync(file, "utf8"), z.record(z.string(), z.string()))
-    : {};
+  const file = savedFile(read, env);
+  const saved = readSaved(file);
   const made = missing.filter((name) => !saved[name]);
   for (const name of made) saved[name] = randomBytes(32).toString("base64");
-  if (made.length > 0) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    const next = `${file}.${process.pid}.tmp`;
-    writeFileSync(next, `${JSON.stringify(saved, null, 2)}\n`, { mode: 0o600 });
-    renameSync(next, file);
-  }
+  if (made.length > 0) writeSaved(file, saved);
   chmodSync(file, 0o600);
   for (const name of missing) env[name] = saved[name];
+}
+
+export function applySavedOrigin(env: NodeJS.ProcessEnv = process.env): void {
+  const read = appEnv(env);
+  if (read.ORIGIN || read.NODE_ENV !== "production") return;
+  const saved = readSaved(savedFile(read, env)).ORIGIN;
+  if (saved) env.ORIGIN = saved;
+}
+
+function browserOrigin(header: string | undefined): URL | undefined {
+  if (!header || !URL.canParse(header)) return undefined;
+  const url = new URL(header);
+  return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
+}
+
+export function learnOrigin(
+  header: string | undefined,
+  source: NodeJS.ProcessEnv = process.env,
+): void {
+  const read = appEnv(source);
+  const url = browserOrigin(header);
+  if (read.ORIGIN || read.NODE_ENV !== "production" || !url) return;
+  const file = savedFile(read, source);
+  writeSaved(file, { ...readSaved(file), ORIGIN: url.origin });
+  source.ORIGIN = url.origin;
+  env.ORIGIN = url.origin;
+  if (!read.RP_ID) env.RP_ID = url.hostname;
+  config.passkey = { ...config.passkey, origin: url.origin, rpId: env.RP_ID };
 }

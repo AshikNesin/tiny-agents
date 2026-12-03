@@ -5,7 +5,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      ORIGIN: ${ORIGIN:-http://localhost:3000}
+      ORIGIN: ${ORIGIN:-}
     volumes:
       - data:/data
 
