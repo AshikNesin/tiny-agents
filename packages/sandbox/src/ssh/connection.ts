@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import type { Duplex } from "node:stream";
-import ssh2, { type ClientChannel, type ConnectConfig, type SFTPWrapper } from "ssh2";
+import type Ssh2 from "ssh2";
+import type { ClientChannel, ConnectConfig, SFTPWrapper } from "ssh2";
+import { loadSsh2 } from "./keys";
 
-const { Client } = ssh2;
-export type SshClientClass = typeof Client;
+export type SshClientClass = typeof Ssh2.Client;
 
 export interface HostKeyStore {
   get(host: string): Promise<string | undefined>;
@@ -79,8 +80,8 @@ export function describeSandboxError(error: unknown): string {
 
 export function dialSsh(
   endpoint: SshEndpoint,
-  ClientClass: SshClientClass = Client,
-): Promise<ssh2.Client> {
+  ClientClass: SshClientClass = loadSsh2().Client,
+): Promise<Ssh2.Client> {
   return new Promise((resolve, reject) => {
     const client = new ClientClass();
     let settled = false;
@@ -167,7 +168,7 @@ function boundedOpen<T>(
 }
 
 export function openExecChannel(
-  client: ssh2.Client,
+  client: Ssh2.Client,
   command: string,
   options: OpenOptions<ClientChannel> & { pty?: { term: string; cols: number; rows: number } } = {},
 ): Promise<ClientChannel> {
@@ -180,7 +181,7 @@ export function openExecChannel(
 }
 
 export function openSftpChannel(
-  client: ssh2.Client,
+  client: Ssh2.Client,
   options: OpenOptions<SFTPWrapper> = {},
 ): Promise<SFTPWrapper> {
   return boundedOpen<SFTPWrapper>(
@@ -191,7 +192,7 @@ export function openSftpChannel(
 }
 
 export function openForwardChannel(
-  client: ssh2.Client,
+  client: Ssh2.Client,
   port: number,
   options: OpenOptions<ClientChannel> = {},
 ): Promise<ClientChannel> {

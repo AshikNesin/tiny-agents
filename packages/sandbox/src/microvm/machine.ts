@@ -1,6 +1,6 @@
 import type { Duplex } from "node:stream";
-import ssh2 from "ssh2";
 import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
+import { loadSsh2 } from "../ssh/keys";
 import type { SandboxMachine } from "../ssh/machine";
 import { MICROVM_BRIDGE_PORT } from "./bridge";
 
@@ -82,7 +82,7 @@ function websocketUrl(endpoint: string): string {
 }
 
 function newKeyPair(): { privateKey: string; publicKey: string } {
-  const pair = ssh2.utils.generateKeyPairSync("ed25519", { comment: "tiny-agents-microvm" });
+  const pair = loadSsh2().utils.generateKeyPairSync("ed25519", { comment: "tiny-agents-microvm" });
   return { privateKey: pair.private, publicKey: pair.public };
 }
 

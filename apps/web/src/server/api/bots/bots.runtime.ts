@@ -34,8 +34,7 @@ import {
   fauxText,
   fauxThinking,
   fauxToolCall,
-  TEST_MODEL,
-} from "@tiny-agents/agent/testing";
+} from "@earendil-works/pi-ai/providers/faux";
 import { logger, setScrubber } from "@groot/core/logger";
 import { recordLlmCall } from "../traces/traces.calls";
 import { taskStore } from "../tasks/tasks.store";
@@ -303,6 +302,8 @@ export async function closeAgentRuntime(): Promise<void> {
   await instance?.close();
 }
 
+const FAUX_MODEL = "test-model";
+
 const FAUX_ASK: ToolCall["arguments"] = {
   questions: [
     {
@@ -482,7 +483,7 @@ export async function openFauxAgentRuntime(
   const tokensPerSecond = Number(appVars.TINY_AGENTS_FAUX_TOKENS_PER_SECOND);
   const faux = fauxProvider({
     provider: "faux",
-    models: [{ id: TEST_MODEL, name: "Test Model (faux)", reasoning: true }],
+    models: [{ id: FAUX_MODEL, name: "Test Model (faux)", reasoning: true }],
     ...(Number.isFinite(tokensPerSecond) && tokensPerSecond > 0 ? { tokensPerSecond } : {}),
   });
   faux.setResponses(Array.from({ length: 1000 }, () => echo));

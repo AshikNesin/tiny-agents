@@ -1,15 +1,15 @@
-import {
-  type AuthenticationResponseJSON,
-  type AuthenticatorTransport,
-  type RegistrationResponseJSON,
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
+import type {
+  AuthenticationResponseJSON,
+  AuthenticatorTransport,
+  RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { config } from "../config";
 import type { Passkey } from "../database";
 import type { PasskeyKind } from "./passkey.schema";
+
+function webauthn() {
+  return import("@simplewebauthn/server");
+}
 
 function transports(passkey: Passkey): AuthenticatorTransport[] {
   return passkey.transports as AuthenticatorTransport[];
@@ -19,7 +19,7 @@ export async function generatePasskeyRegistrationOptions(
   user: { id: number; email: string },
   existingCredentials: Passkey[] = [],
 ) {
-  return generateRegistrationOptions({
+  return (await webauthn()).generateRegistrationOptions({
     rpName: config.passkey.rpName,
     rpID: config.passkey.rpId,
     userName: user.email,
@@ -42,7 +42,7 @@ export async function verifyPasskeyRegistration(
   response: RegistrationResponseJSON,
   expectedChallenge: string,
 ) {
-  return verifyRegistrationResponse({
+  return (await webauthn()).verifyRegistrationResponse({
     response,
     expectedChallenge,
     expectedOrigin: config.passkey.origin,
@@ -51,7 +51,7 @@ export async function verifyPasskeyRegistration(
 }
 
 export async function generatePasskeyAuthenticationOptions() {
-  return generateAuthenticationOptions({
+  return (await webauthn()).generateAuthenticationOptions({
     rpID: config.passkey.rpId,
 
     allowCredentials: [],
@@ -64,7 +64,7 @@ export async function verifyPasskeyAuthentication(
   expectedChallenge: string,
   passkey: Passkey,
 ) {
-  return verifyAuthenticationResponse({
+  return (await webauthn()).verifyAuthenticationResponse({
     response,
     expectedChallenge,
     expectedOrigin: config.passkey.origin,
