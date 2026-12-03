@@ -631,6 +631,10 @@ export class NotificationService {
   async validate(): Promise<NotificationStatus> {
     if (!this.#channel.configured()) {
       this.#state = "not_configured";
+      this.#devices = [];
+      this.#checkedAt = undefined;
+      this.#lastError = undefined;
+      this.#quota = undefined;
       return this.status();
     }
     const settings = await this.getSettings();

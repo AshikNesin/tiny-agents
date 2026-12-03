@@ -80,6 +80,12 @@ describe("options routes", () => {
     expect((await save("pushoverUserKey", "u".repeat(30))).status).toBe(200);
     const status = await api<{ state: string }>(app, "/api/v1/notifications/status", { token });
     expect(status.body.data?.state).toBe("connected");
+    expect((await save("pushoverUserKey", "")).status).toBe(200);
+    const cleared = await api<Record<string, unknown>>(app, "/api/v1/notifications/status", {
+      token,
+    });
+    expect(cleared.body.data).toMatchObject({ state: "not_configured", devices: [] });
+    expect(cleared.body.data).not.toHaveProperty("checkedAt");
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
