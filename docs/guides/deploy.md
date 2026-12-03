@@ -49,11 +49,14 @@ CI checks this layout by booting the bundle from a
 Set these on the host; defaults and the full list are in the
 [setup guide](../setup-guide.md#environment-variables).
 
-- **Required**: `JWT_SECRET_KEY` (≥ 32 random characters), `ADMIN_AUTH_KEY`
-  (≥ 32 random characters; the `X-Admin-Auth-Key` header for user management),
-  `ORIGIN` (`https://app.example.com`; passkeys use its host name) and
-  `SECRETS_KEY` (`openssl rand -base64 32`; seals every key you save in the
-  app).
+- **Required**: `ORIGIN` (`https://app.example.com`; passkeys use its host
+  name).
+- **Made on first boot**: `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` (the
+  `X-Admin-Auth-Key` header for user management) and `SECRETS_KEY` (seals
+  every key you save in the app). When one is unset, the app makes a random
+  value and keeps it in `secrets.json` beside `app.db` (the folder of
+  `DATABASE_URL`, else `DATA_DIR`). Back the volume up with it: the databases need that `SECRETS_KEY`. Set them yourself to keep
+  them in your secret store instead; a set value always wins.
 - **Not needed**: `NODE_ENV` (`pnpm start` sets it), `DATABASE_URL`,
   `AGENT_DB_PATH` and `UPLOADS_DIR` (they default onto the `/data` volume;
   tiny-agents keeps the database at `/data/app.db`, the pi-durable store at
@@ -85,8 +88,8 @@ limited to one dedicated vault (read-only, and read and write) and set
 to 1Password through its SDK, so there is no second service to deploy (see
 the vault guide's [1Password section](../features/vault.md#1password)).
 
-The server refuses to start in production with the development fallbacks or
-with any of the required variables missing, and lists what is wrong.
+The server refuses to start in production without `ORIGIN`, and lists what
+is wrong. `ADMIN_AUTH_KEY` is in `secrets.json` when the app made it.
 tiny-agents' own variables (sandbox, models' vault key, browser, computer) are listed in
 `.env.example`. To run the sandbox on an AWS Lambda MicroVM instead of a VM of
 your own, see [the MicroVM sandbox guide](./microvm-sandbox.md).

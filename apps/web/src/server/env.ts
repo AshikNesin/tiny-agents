@@ -1,8 +1,15 @@
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { z } from "zod";
+import { parseJson } from "@tiny-agents/std";
 import { env, envSchema } from "@groot/core/env";
 
 const appEnvSchema = z.object({
   NODE_ENV: envSchema.shape.NODE_ENV,
+  DATABASE_URL: z.string().optional(),
+  JWT_SECRET_KEY: z.string().optional(),
+  ADMIN_AUTH_KEY: z.string().optional(),
   SECRETS_KEY: z.string().optional(),
   SECRETS_KEY_PREVIOUS: z.string().optional(),
   SANDBOX_HOST: z.string().optional(),
@@ -81,4 +88,36 @@ export function agentDbPath(source: Record<string, string | undefined> = process
 
 export function fauxMode(): boolean {
   return appEnv().TINY_AGENTS_FAUX === "1";
+}
+
+const GENERATED_SECRETS = {
+  production: ["JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "SECRETS_KEY"],
+  development: ["SECRETS_KEY"],
+  test: [],
+} as const;
+
+function secretsDir(read: AppEnv, env: NodeJS.ProcessEnv): string {
+  const database = read.DATABASE_URL?.replace(/^file:/, "");
+  if (database && database !== ":memory:") return path.dirname(database);
+  return read.NODE_ENV === "production" ? productionDataDir(env) : (read.DATA_DIR ?? "./data");
+}
+
+export function applyGeneratedSecrets(env: NodeJS.ProcessEnv = process.env): void {
+  const read = appEnv(env);
+  const missing = GENERATED_SECRETS[read.NODE_ENV].filter((name) => !read[name]);
+  if (missing.length === 0) return;
+  const file = path.join(secretsDir(read, env), "secrets.json");
+  const saved = existsSync(file)
+    ? parseJson(file, readFileSync(file, "utf8"), z.record(z.string(), z.string()))
+    : {};
+  const made = missing.filter((name) => !saved[name]);
+  for (const name of made) saved[name] = randomBytes(32).toString("base64");
+  if (made.length > 0) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    const next = `${file}.${process.pid}.tmp`;
+    writeFileSync(next, `${JSON.stringify(saved, null, 2)}\n`, { mode: 0o600 });
+    renameSync(next, file);
+  }
+  chmodSync(file, 0o600);
+  for (const name of missing) env[name] = saved[name];
 }

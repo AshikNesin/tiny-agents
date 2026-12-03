@@ -58,7 +58,7 @@ app registers again.
 
 ## Pushover setup
 
-Set `SECRETS_KEY` on the server first. Then pick **Pushover** in **Settings →
+Pick **Pushover** in **Settings →
 Notifications** and paste two keys. They take effect at once, sealed with
 `SECRETS_KEY`:
 

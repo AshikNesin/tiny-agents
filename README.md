@@ -68,11 +68,9 @@ runs a built-in test model that echoes you, so no API key is needed.
 
 ## Use a real model
 
-Model keys live in the encrypted vault, so give it a key, then restart
-without the test model:
+Restart without the test model:
 
 ```sh
-echo "SECRETS_KEY=$(openssl rand -base64 32)" >> .env
 pnpm dev
 ```
 

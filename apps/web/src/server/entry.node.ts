@@ -20,7 +20,7 @@ import { AgentRuntime } from "@tiny-agents/agent";
 import { closeAllBrowserSessions } from "@tiny-agents/sandbox/browser";
 import { closeAllComputerSessions } from "@tiny-agents/sandbox/computer";
 import { appConfig } from "./config";
-import { agentDbPath, appEnv, fauxMode } from "./env";
+import { agentDbPath, appEnv, applyGeneratedSecrets, fauxMode } from "./env";
 import { createWebApp, registerJobHandlers } from "./app";
 import { app as appRoot } from "./app-root";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "./db/open";
@@ -65,6 +65,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === "production";
 
 applyDatabaseDefaults();
+applyGeneratedSecrets();
 
 bootstrap({
   env: process.env,

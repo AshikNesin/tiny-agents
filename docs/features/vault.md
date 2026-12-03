@@ -357,8 +357,12 @@ UI.
 - **Wrong key.** Losing or changing `SECRETS_KEY` makes stored values
   unreadable: the item reports "stored under a different SECRETS_KEY" and has
   to be re-entered. Boot is unaffected.
-- **Rotation.** Move the old key to `SECRETS_KEY_PREVIOUS`, set a new
-  `SECRETS_KEY` and run `pnpm secrets:rotate`. It re-seals local items and
+- **Rotation.** Move the old key (the env value, or `SECRETS_KEY` in
+  `secrets.json` beside the database when the app made it) to
+  `SECRETS_KEY_PREVIOUS`, set a new
+  `SECRETS_KEY` in the environment and run `pnpm secrets:rotate`. Keep the
+  new key in the environment afterwards (it wins over `secrets.json`), or
+  write it into `secrets.json`. It re-seals local items and
   connection OAuth state under the new key; then remove `SECRETS_KEY_PREVIOUS`.
   An item it can't read is named and left as it was, and the script exits
   non-zero: keep `SECRETS_KEY_PREVIOUS` until that item is re-entered or
