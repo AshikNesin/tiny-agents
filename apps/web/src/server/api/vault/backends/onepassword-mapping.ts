@@ -12,11 +12,12 @@ import type { VaultKind } from "@tiny-agents/agent";
 import { cardBrand } from "./local";
 import type { BackendItemSummary, ItemDraft, ValueField } from "./types";
 
-function sdkEnum<T>(names: string[]): T {
-  return Object.fromEntries(names.map((name) => [name, name])) as T;
+function sdkEnum<E>() {
+  return <K extends keyof E & string>(names: readonly K[]): Pick<E, K> =>
+    Object.fromEntries(names.map((name) => [name, name])) as Pick<E, K>;
 }
 
-const Category = sdkEnum<typeof ItemCategory>([
+const Category = sdkEnum<typeof ItemCategory>()([
   "Login",
   "CreditCard",
   "Identity",
@@ -24,7 +25,7 @@ const Category = sdkEnum<typeof ItemCategory>([
   "ApiCredentials",
 ]);
 
-const FieldType = sdkEnum<typeof ItemFieldType>([
+const FieldType = sdkEnum<typeof ItemFieldType>()([
   "Text",
   "Concealed",
   "CreditCardType",
@@ -36,7 +37,7 @@ const FieldType = sdkEnum<typeof ItemFieldType>([
   "Address",
 ]);
 
-const Autofill = sdkEnum<typeof AutofillBehavior>(["AnywhereOnWebsite"]);
+const Autofill = sdkEnum<typeof AutofillBehavior>()(["AnywhereOnWebsite"]);
 
 export type OnePasswordItem = Pick<Item, "id" | "title" | "category" | "vaultId"> &
   Partial<Pick<Item, "fields" | "sections" | "notes" | "tags" | "websites" | "updatedAt">>;

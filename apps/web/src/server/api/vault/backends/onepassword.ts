@@ -44,11 +44,15 @@ const sdkConnector: OnePasswordConnector = async (token) => {
   });
 };
 
-function classify(error: unknown): BackendError["code"] {
+type SdkErrors = Pick<
+  typeof import("@1password/sdk"),
+  "AuthExpiredError" | "RateLimitExceededError"
+>;
+
+function classify(error: unknown, sdk?: SdkErrors): BackendError["code"] {
   if (error instanceof BackendError) return error.code;
-  const sdkError = error instanceof Error ? error.constructor.name : "";
-  if (sdkError === "AuthExpiredError") return "unauthorized";
-  if (sdkError === "RateLimitExceededError") return "failed";
+  if (sdk && error instanceof sdk.AuthExpiredError) return "unauthorized";
+  if (sdk && error instanceof sdk.RateLimitExceededError) return "failed";
   const message = error instanceof Error ? error.message : String(error);
   if (UNSENT.test(message)) return "unreachable";
   if (/rate limit|too many requests|\b429\b/i.test(message)) return "failed";
@@ -73,9 +77,9 @@ function sdkMessage(error: unknown): string {
   return text.trim().replace(/\.$/, "") || "no details";
 }
 
-function toBackendError(error: unknown, step?: string): BackendError {
+function toBackendError(error: unknown, step?: string, sdk?: SdkErrors): BackendError {
   if (error instanceof BackendError) return error;
-  const code = classify(error);
+  const code = classify(error, sdk);
   const message = sdkMessage(error);
   switch (code) {
     case "unauthorized":
@@ -139,7 +143,8 @@ export function createOnePasswordBackend(options: OnePasswordOptions): VaultBack
     try {
       return await withTimeout(sdk().then(run));
     } catch (error) {
-      throw toBackendError(error, step);
+      if (error instanceof BackendError) throw error;
+      throw toBackendError(error, step, await import("@1password/sdk"));
     }
   }
 
