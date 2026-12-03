@@ -635,6 +635,8 @@ export class NotificationService {
       this.#checkedAt = undefined;
       this.#lastError = undefined;
       this.#quota = undefined;
+      this.#overQuotaUntil = 0;
+      this.#quotaWarned = false;
       return this.status();
     }
     const settings = await this.getSettings();

@@ -14,6 +14,8 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   db.delete(kv).where(like(kv.key, "OPTION:%")).run();
 });
 
@@ -86,8 +88,6 @@ describe("options routes", () => {
     });
     expect(cleared.body.data).toMatchObject({ state: "not_configured", devices: [] });
     expect(cleared.body.data).not.toHaveProperty("checkedAt");
-    vi.restoreAllMocks();
-    vi.unstubAllEnvs();
   });
 
   it("answer 400, naming SECRETS_KEY, when a key cannot be sealed", async () => {
