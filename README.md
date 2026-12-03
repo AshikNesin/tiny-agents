@@ -86,7 +86,8 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
 - **On a server:** `DOMAIN=your.host docker compose --profile https up -d` with the
   [`compose.yaml`](compose.yaml) here. Basic chat needs about 512 MB of RAM.
   See [Self-host](docs/guides/self-host.md) for fly.io, Coolify, resources
-  and backups.
+  and backups, or deploy in one click:
+  [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AshikNesin/tiny-agents)
 
 The terminal, the desktop and the live browser view need a sandbox VM; you
 can [run one in Docker](docs/guides/local-sandbox.md). A server needs only a
