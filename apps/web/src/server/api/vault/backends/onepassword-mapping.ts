@@ -1,39 +1,66 @@
-import {
+import type {
   AutofillBehavior,
+  Item,
   ItemCategory,
+  ItemCreateParams,
+  ItemField,
   ItemFieldType,
-  type Item,
-  type ItemCreateParams,
-  type ItemField,
-  type ItemSection,
-  type Website,
+  ItemSection,
+  Website,
 } from "@1password/sdk";
 import type { VaultKind } from "@tiny-agents/agent";
 import { cardBrand } from "./local";
 import type { BackendItemSummary, ItemDraft, ValueField } from "./types";
 
+function sdkEnum<E>() {
+  return <K extends keyof E & string>(names: readonly K[]): Pick<E, K> =>
+    Object.fromEntries(names.map((name) => [name, name])) as Pick<E, K>;
+}
+
+const Category = sdkEnum<typeof ItemCategory>()([
+  "Login",
+  "CreditCard",
+  "Identity",
+  "Password",
+  "ApiCredentials",
+]);
+
+const FieldType = sdkEnum<typeof ItemFieldType>()([
+  "Text",
+  "Concealed",
+  "CreditCardType",
+  "CreditCardNumber",
+  "Phone",
+  "Totp",
+  "Email",
+  "MonthYear",
+  "Address",
+]);
+
+const Autofill = sdkEnum<typeof AutofillBehavior>()(["AnywhereOnWebsite"]);
+
 export type OnePasswordItem = Pick<Item, "id" | "title" | "category" | "vaultId"> &
   Partial<Pick<Item, "fields" | "sections" | "notes" | "tags" | "websites" | "updatedAt">>;
 
 const CATEGORY: Record<VaultKind, ItemCategory> = {
-  login: ItemCategory.Login,
-  card: ItemCategory.CreditCard,
-  identity: ItemCategory.Identity,
-  api_key: ItemCategory.ApiCredentials,
+  login: Category.Login,
+  card: Category.CreditCard,
+  identity: Category.Identity,
+  api_key: Category.ApiCredentials,
 };
 
 const OTP_SECTION: ItemSection = { id: "tiny-agents", title: "tiny-agents" };
 
 function kindOfCategory(category: ItemCategory): VaultKind | "other" {
   switch (category) {
-    case ItemCategory.Login:
-    case ItemCategory.Password:
+    case Category.Login:
+    case Category.Password:
       return "login";
-    case ItemCategory.CreditCard:
+    case Category.CreditCard:
       return "card";
-    case ItemCategory.Identity:
+    case Category.Identity:
       return "identity";
-    case ItemCategory.ApiCredentials:
+    case Category.ApiCredentials:
       return "api_key";
     default:
       return "other";
@@ -54,14 +81,14 @@ const FIELDS: Record<VaultKind, FieldSpecs> = {
   login: {
     username: {
       id: "username",
-      type: ItemFieldType.Text,
+      type: FieldType.Text,
       title: "username",
       titlePattern: /^(user ?name|login|e-?mail)$/i,
     },
-    password: { id: "password", type: ItemFieldType.Concealed, title: "password" },
+    password: { id: "password", type: FieldType.Concealed, title: "password" },
     totp: {
       id: "onetimepassword",
-      type: ItemFieldType.Totp,
+      type: FieldType.Totp,
       title: "one-time password",
       sectionId: OTP_SECTION.id,
     },
@@ -69,31 +96,31 @@ const FIELDS: Record<VaultKind, FieldSpecs> = {
   card: {
     card_holder: {
       id: "cardholder",
-      type: ItemFieldType.Text,
+      type: FieldType.Text,
       title: "cardholder name",
       titlePattern: /holder|name on card/i,
     },
     card_number: {
       id: "ccnum",
-      type: ItemFieldType.CreditCardNumber,
+      type: FieldType.CreditCardNumber,
       title: "number",
       titlePattern: /^number$|card number/i,
     },
     card_expiry: {
       id: "expiry",
-      type: ItemFieldType.MonthYear,
+      type: FieldType.MonthYear,
       title: "expiry date",
       titlePattern: /expir/i,
     },
     card_cvc: {
       id: "cvv",
-      type: ItemFieldType.Concealed,
+      type: FieldType.Concealed,
       title: "verification number",
       titlePattern: /cvv|cvc|verification|security code/i,
     },
     card_billing_address: {
       id: "address",
-      type: ItemFieldType.Text,
+      type: FieldType.Text,
       title: "billing address",
       titlePattern: /billing|address/i,
     },
@@ -101,25 +128,25 @@ const FIELDS: Record<VaultKind, FieldSpecs> = {
   identity: {
     identity_name: {
       id: "firstname",
-      type: ItemFieldType.Text,
+      type: FieldType.Text,
       title: "first name",
       titlePattern: /^(first )?name$/i,
     },
     identity_email: {
       id: "email",
-      type: ItemFieldType.Email,
+      type: FieldType.Email,
       title: "email",
       titlePattern: /e-?mail/i,
     },
     identity_phone: {
       id: "defphone",
-      type: ItemFieldType.Phone,
+      type: FieldType.Phone,
       title: "phone",
       titlePattern: /phone/i,
     },
     identity_address: {
       id: "address",
-      type: ItemFieldType.Text,
+      type: FieldType.Text,
       title: "address",
       titlePattern: /address/i,
     },
@@ -127,11 +154,11 @@ const FIELDS: Record<VaultKind, FieldSpecs> = {
   api_key: {
     value: {
       id: "credential",
-      type: ItemFieldType.Concealed,
+      type: FieldType.Concealed,
       title: "credential",
       titlePattern: /credential|api.?key|token|secret/i,
     },
-    username: { id: "username", type: ItemFieldType.Text, title: "username" },
+    username: { id: "username", type: FieldType.Text, title: "username" },
   },
 };
 
@@ -144,7 +171,7 @@ function findField(item: OnePasswordItem, field: ValueField): ItemField | undefi
   if (kind === "other" || field === "notes") return undefined;
   const fields = item.fields ?? [];
   if (kind === "login" && field === "totp") {
-    return fields.find((f) => f.fieldType === ItemFieldType.Totp);
+    return fields.find((f) => f.fieldType === FieldType.Totp);
   }
   const spec = FIELDS[kind][field];
   if (!spec) return undefined;
@@ -152,7 +179,7 @@ function findField(item: OnePasswordItem, field: ValueField): ItemField | undefi
     fields.find((f) => f.id === spec.id) ??
     (spec.titlePattern ? fields.find((f) => spec.titlePattern!.test(f.title)) : undefined) ??
     (kind === "login" && field === "password"
-      ? fields.find((f) => f.fieldType === ItemFieldType.Concealed)
+      ? fields.find((f) => f.fieldType === FieldType.Concealed)
       : undefined)
   );
 }
@@ -169,7 +196,7 @@ export function fieldValue(item: OnePasswordItem, field: ValueField): string | u
   }
   const found = findField(item, field);
   if (!found) return undefined;
-  const raw = found.fieldType === ItemFieldType.Address ? addressText(found) : found.value;
+  const raw = found.fieldType === FieldType.Address ? addressText(found) : found.value;
   return raw ? fromOnePasswordValue(field, raw) : undefined;
 }
 
@@ -209,8 +236,7 @@ export function summarize(item: OnePasswordItem): BackendItemSummary {
   const expiry = kind === "card" ? fieldValue(item, "card_expiry") : undefined;
   const brand =
     kind === "card"
-      ? item.fields?.find((f) => f.fieldType === ItemFieldType.CreditCardType || f.id === "type")
-          ?.value
+      ? item.fields?.find((f) => f.fieldType === FieldType.CreditCardType || f.id === "type")?.value
       : undefined;
   return {
     externalId: item.id,
@@ -249,12 +275,12 @@ function websites(urls: string[]): Website[] {
   return urls.map((url) => ({
     url,
     label: "website",
-    autofillBehavior: AutofillBehavior.AnywhereOnWebsite,
+    autofillBehavior: Autofill.AnywhereOnWebsite,
   }));
 }
 
 function takesWebsites(category: ItemCategory): boolean {
-  return category === ItemCategory.Login || category === ItemCategory.Password;
+  return category === Category.Login || category === Category.Password;
 }
 
 export function toCreateParams(draft: ItemDraft, vaultId: string): ItemCreateParams {
@@ -279,7 +305,7 @@ export function toCreateParams(draft: ItemDraft, vaultId: string): ItemCreatePar
 }
 
 function setFieldValue(existing: ItemField, field: ValueField, value: string): void {
-  if (existing.fieldType === ItemFieldType.Address) {
+  if (existing.fieldType === FieldType.Address) {
     existing.details = {
       type: "Address",
       content: { street: value, city: "", state: "", zip: "", country: "" },
