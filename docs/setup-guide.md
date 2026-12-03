@@ -41,7 +41,7 @@ as unset. In production (`NODE_ENV=production`) the variables marked
 | `PORT`                                                               | `3000`                                          | injected by the host          | Node only                                                                                                                                |
 | `JWT_SECRET_KEY`                                                     | dev-only fallback                               | **required**, ≥ 32 characters | HS256 signing key                                                                                                                        |
 | `ADMIN_AUTH_KEY`                                                     | dev-only fallback                               | **required**                  | Value of the `X-Admin-Auth-Key` header                                                                                                   |
-| `RP_NAME`                                                            | `Groot`                                         | optional                      | Passkey display name                                                                                                                     |
+| `RP_NAME`                                                            | `Tiny Agents`                                   | optional                      | Passkey display name                                                                                                                     |
 | `RP_ID`                                                              | `localhost`                                     | **required**, your domain     | Passkey relying party id; under portless see [Portless & HTTPS](./guides/portless-https.md)                                              |
 | `ORIGIN`                                                             | `http://localhost:3000`                         | **required**, `https://…`     | Passkey origin; must be a URL                                                                                                            |
 | `CORS_ALLOWED_ORIGINS`                                               | empty (reflects the requesting origin)          | comma-separated list          | Only needed for cross-origin callers                                                                                                     |
@@ -49,20 +49,25 @@ as unset. In production (`NODE_ENV=production`) the variables marked
 | `LOG_LEVEL`                                                          | `debug` (dev) / `info` (prod) / `silent` (test) | optional                      | `trace` `debug` `info` `warn` `error` `fatal` `silent`                                                                                   |
 | `SENTRY_DSN`, `SENTRY_RELEASE`                                       | unset                                           | optional                      | Error reporting through `config.sentry`; see [Sentry source maps](./guides/sentry-source-maps.md)                                        |
 | `SENTRY_ORG`, `SENTRY_AUTH_TOKEN`, `SENTRY_PROJECT`, `SOURCE_COMMIT` | unset                                           | build-time only               | Source map upload and the release name; not part of `envSchema`                                                                          |
-| `PUSHOVER_USER_KEY`, `PUSHOVER_API_TOKEN`                            | unset                                           | optional                      | Push notification when the Node server starts in production                                                                              |
 
 Non-secret settings (rate limits, job tuning, ...) are derived from these in
 `packages/core/src/config.ts` and overridden in `apps/web/src/server/config.ts`;
 [Config](./reference/config.md#env-vs-config) covers that split and what adding
 a variable involves.
 
-The table above covers the core (groot) variables. tiny-agents adds its own —
-the sandbox VM, the browser and computer toolkits, the secrets key, 1Password
-service accounts, TinyFish
-web search, the faux model, `AUTH_RATE_LIMIT_MAX` for test
-servers — each with a comment in
-[`.env.example`](../.env.example), validated in `apps/web/src/server/env.ts`.
-All are optional in development.
+The table above covers the core (groot) variables. tiny-agents adds its own:
+the secrets key, the sandbox VM, 1Password service accounts, and a few dev and
+test switches, each with a comment in [`.env.example`](../.env.example),
+validated in `apps/web/src/server/env.ts`. All are optional in development.
+
+Keys and limits for optional features are not env. Set them in the app, with
+no restart: the Pushover keys in **Settings → Notifications**, and the
+TinyFish key, the browser's private hosts, language and time zone, the sandbox
+outbound allowlist, the desktop size and packages and the bots' time zone in
+**Settings → Tools**. Keys are sealed with `SECRETS_KEY`. The list is
+`OPTIONS` in `apps/web/src/server/api/options/options.ts`. An old env variable
+for one of them (for example `PUSHOVER_API_TOKEN`) still works and wins; the
+field then shows it is set in the server environment.
 
 Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault, so

@@ -55,7 +55,7 @@ const CATEGORY_LABEL: Record<NotificationCategory, string> = {
   system: "System",
 };
 
-function PushoverDetails() {
+function PushoverDetails({ setup }: { setup?: ReactNode }) {
   const queryClient = useQueryClient();
   const { data: status, isLoading } = useQuery({
     queryKey: STATUS_KEY,
@@ -121,18 +121,20 @@ function PushoverDetails() {
           </div>
         )}
       </div>
-      {!configured && (
-        <Text variant="body" tone="muted" className="block">
-          Set{" "}
-          {status.requiredEnv.map((name, index) => (
-            <span key={name}>
-              {index > 0 && " and "}
-              <Text variant="code">{name}</Text>
-            </span>
-          ))}{" "}
-          in the server environment (a Pushover application token and your user key), then restart.
-        </Text>
-      )}
+      {setup ??
+        (!configured && (
+          <Text variant="body" tone="muted" className="block">
+            Set{" "}
+            {status.requiredEnv.map((name, index) => (
+              <span key={name}>
+                {index > 0 && " and "}
+                <Text variant="code">{name}</Text>
+              </span>
+            ))}{" "}
+            in the server environment (a Pushover application token and your user key), then
+            restart.
+          </Text>
+        ))}
       {status.lastError && (
         <Text variant="meta" tone="destructive" className="block">
           Last error: {status.lastError.detail ?? status.lastError.reason}
@@ -148,7 +150,13 @@ export interface NotificationDestination {
   details: ReactNode;
 }
 
-function DeliveryCard({ destinations }: { destinations: NotificationDestination[] }) {
+function DeliveryCard({
+  destinations,
+  pushoverSetup,
+}: {
+  destinations: NotificationDestination[];
+  pushoverSetup?: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: SETTINGS_KEY, queryFn: notificationsService.settings });
   const choose = useToastMutation(
@@ -162,7 +170,7 @@ function DeliveryCard({ destinations }: { destinations: NotificationDestination[
   );
   const options: NotificationDestination[] = [
     ...destinations,
-    { id: "pushover", label: "Pushover", details: <PushoverDetails /> },
+    { id: "pushover", label: "Pushover", details: <PushoverDetails setup={pushoverSetup} /> },
     {
       id: "off",
       label: "Off",
@@ -523,12 +531,14 @@ function LogCard() {
 
 export function NotificationSettings({
   destinations = [],
+  pushoverSetup,
 }: {
   destinations?: NotificationDestination[];
+  pushoverSetup?: ReactNode;
 }) {
   return (
     <div className="space-y-6">
-      <DeliveryCard destinations={destinations} />
+      <DeliveryCard destinations={destinations} pushoverSetup={pushoverSetup} />
       <PreferencesCard />
       <LogCard />
     </div>

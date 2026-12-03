@@ -15,7 +15,7 @@ the VM, nothing new reachable from the network.
 ```
 Sandbox VM (SANDBOX_HOST, Tailscale SSH, passwordless sudo)
    per profile (shared | bot-<id>), beside the browser's display:
-   Xtigervnc :N (-localhost, SecurityTypes None, geometry COMPUTER_DESKTOP_SIZE)
+   Xtigervnc :N (-localhost, SecurityTypes None, geometry = desktop size)
       ├─ vncconfig -nowin            (clipboard bridge)
       ├─ dbus-launch                 (the desktop's session bus)
       └─ xfce4-session               (xfwm4, panel, desktop, Thunar, terminal, apps as windows)
@@ -53,15 +53,15 @@ App ──────┴──────────────────�
   Browser panel. See [browser profiles](./browser.md#profiles). With
   `BROWSER_EXECUTABLE_PATH` set the browser runs off the VM, so the desktop's
   Chrome keeps a profile of its own.
-- **Fixed geometry, scaled viewer.** The desktop is `COMPUTER_DESKTOP_SIZE`
-  (default `1280x800`) for its whole life. Screenshots are taken at that size
+- **Fixed geometry, scaled viewer.** The desktop is the desktop size from
+  Settings → Tools (default `1280x800`) for its whole life. Screenshots are taken at that size
   and coordinates go to `xdotool` unchanged, so what the model sees and where
   it clicks are the same pixels. The viewer scales the desktop to the panel
   (and to the screen in full screen) and never resizes it.
 - **Pixels only.** No accessibility tree in v1: the model reads screenshots
   and zooms (`computer_zoom`) for small text, like the reference stack.
 - **Sessions.** Lazy start on the first `computer_*` call or "Open computer";
-  idle-closed after `COMPUTER_IDLE_MINUTES` (default 10; an open viewer and a
+  idle-closed after 10 minutes (an open viewer and a
   takeover count as activity); concurrent starts of a profile share one
   launch; graceful shutdown stops every desktop. A desktop left running by a
   crash is **reattached** by the next launch for its profile (the launch
@@ -224,17 +224,19 @@ There is nothing to set up beyond the sandbox itself.
    or three desktops beside Chrome.
 2. **First run.** The first `computer_*` call or "Open computer" installs the
    stack with `apt` (XFCE, xdotool, scrot, xclip, wmctrl, dbus-x11, fonts,
-   plus `COMPUTER_EXTRA_PACKAGES`), writes the marker
+   plus the extra desktop packages from Settings → Tools), writes the marker
    `~/.tiny-agents/computer-stack-v1`, and starts the desktop. The panel shows
    "Setting up the computer on the VM" meanwhile. Bump
    `COMPUTER_STACK_VERSION` in `computer-vm-setup.ts` to re-run it on every VM.
 3. **Adding apps.** From the terminal page: `sudo apt install libreoffice-calc
    gimp`; they appear in the XFCE menu and in `computer_list_apps` on the next
-   call. Or set `COMPUTER_EXTRA_PACKAGES=libreoffice-calc,gimp` before the
-   first run (a later addition installs on the next start).
-4. **Env (all optional):** `COMPUTER_DESKTOP_SIZE=1280x800` (640x480 to
-   1920x1200; 1024x768 and 1280x800 suit models best),
-   `COMPUTER_IDLE_MINUTES=10`, `COMPUTER_EXTRA_PACKAGES`.
+   call. Or add `libreoffice-calc, gimp` to the extra desktop packages in
+   Settings → Tools (a later addition installs on the next start).
+4. **Settings (all optional), in Settings → Tools:** the desktop size
+   (`1280x800`; 640x480 to 1920x1200; 1024x768 and 1280x800 suit models best)
+   and the extra desktop packages. A change closes open desktops. The old env
+   variables `COMPUTER_DESKTOP_SIZE` and `COMPUTER_EXTRA_PACKAGES` still work
+   and win.
 5. **Reset.** The panel's Reset closes the desktop and wipes
    `~/.tiny-agents/computer-profiles/<profile>/` (XFCE settings, app state);
    the next call starts a fresh desktop. Files in `~` are untouched.

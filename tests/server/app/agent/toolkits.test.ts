@@ -146,7 +146,7 @@ describe("web toolkit", () => {
     expect(blocked.isError).toBe(true);
     expect(calls).toEqual([]);
     const unconfigured = createWebToolkit({});
-    expect(unconfigured.setupHint).toMatch(/TINYFISH_API_KEY/);
+    expect(unconfigured.setupHint).toMatch(/TinyFish API key in Settings/);
     expect(unconfigured.extension.tools).toEqual([]);
   });
 });

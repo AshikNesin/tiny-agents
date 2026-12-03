@@ -20,7 +20,7 @@ export const envSchema = z.object({
   JWT_SECRET_KEY: z.string().min(32, "must be at least 32 characters").optional(),
   ADMIN_AUTH_KEY: z.string().min(1).optional(),
   RP_NAME: z.string().default("Groot"),
-  RP_ID: z.string().default("localhost"),
+  RP_ID: z.string().optional(),
   ORIGIN: z.url().default("http://localhost:3000"),
   CORS_ALLOWED_ORIGINS: z.string().default(""),
   TRUSTED_PROXIES: z
@@ -43,18 +43,18 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
   SENTRY_DSN: z.string().optional(),
   SENTRY_RELEASE: z.string().optional(),
-  CLOUDFLARE_API_KEY: z.string().optional(),
-  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
-  CLOUDFLARE_GATEWAY_ID: z.string().optional(),
-  DEFAULT_MODEL: z.string().optional(),
   PUSHOVER_USER_KEY: z.string().optional(),
   PUSHOVER_API_TOKEN: z.string().optional(),
 });
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
-export type Env = Omit<ParsedEnv, "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY"> & {
+export type Env = Omit<
+  ParsedEnv,
+  "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY" | "RP_ID"
+> & {
   DATABASE_URL: string;
+  RP_ID: string;
   JWT_SECRET_KEY: string;
   ADMIN_AUTH_KEY: string;
 
@@ -92,6 +92,7 @@ export function parseEnv(source: EnvSource): Env {
   const env: Env = {
     ...parsed,
     DATABASE_URL: parsed.DATABASE_URL ?? defaultDatabaseUrl(parsed.NODE_ENV),
+    RP_ID: parsed.RP_ID ?? new URL(parsed.ORIGIN).hostname,
     JWT_SECRET_KEY: secret("JWT_SECRET_KEY"),
     ADMIN_AUTH_KEY: secret("ADMIN_AUTH_KEY"),
     isDevelopment: cleaned.NODE_ENV === "development",
@@ -99,7 +100,6 @@ export function parseEnv(source: EnvSource): Env {
 
   if (isProduction) {
     if (!cleaned.ORIGIN) missing.push("ORIGIN");
-    if (!cleaned.RP_ID) missing.push("RP_ID");
     if (missing.length > 0) {
       throw new Error(
         `Missing required environment variables in production: ${missing.join(", ")}`,

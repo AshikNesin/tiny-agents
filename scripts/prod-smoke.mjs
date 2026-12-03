@@ -106,7 +106,6 @@ export function bootEnv({ work, data, base, port }) {
     NODE_ENV: "production",
     PORT: String(port),
     RP_NAME: "Smoke",
-    RP_ID: "localhost",
     ORIGIN: base,
     JWT_SECRET_KEY: "ci-boot-secret-key-0123456789abcdef0123456789",
     ADMIN_AUTH_KEY: "ci-admin-key-0123456789abcdef0123456789",
@@ -114,7 +113,7 @@ export function bootEnv({ work, data, base, port }) {
     DATA_DIR: quoted(data),
     AGENT_DB_PATH: quoted(path.join(data, "agent.db")),
     TZ: quoted("UTC"),
-    BROWSER_IDLE_MINUTES: quoted("5"),
+    BROWSER_LOCALE: quoted("en-IN"),
     SANDBOX_HOST: quoted("127.0.0.1"),
     SANDBOX_USER: quoted("smoke"),
   };

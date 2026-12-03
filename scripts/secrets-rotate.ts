@@ -5,6 +5,7 @@ import { applyDatabaseDefaults, openNodeAppDatabase } from "../apps/web/src/serv
 import { resealConnectionSecrets } from "../apps/web/src/server/api/connections/connection-secrets";
 import { resealLocalItems } from "../apps/web/src/server/api/vault/backends/local";
 import { importStoredSecrets } from "../apps/web/src/server/api/vault/vault.import";
+import { resealOptions } from "../apps/web/src/server/api/options/options";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (!process.env.SECRETS_KEY?.trim()) {
@@ -20,7 +21,8 @@ bootstrap({
 importStoredSecrets();
 const vault = resealLocalItems();
 const connections = await resealConnectionSecrets();
-const done = `Re-sealed ${vault.resealed} local vault item(s) and ${connections} connection secret(s).`;
+const options = resealOptions();
+const done = `Re-sealed ${vault.resealed} local vault item(s), ${connections} connection secret(s) and ${options} saved setting key(s).`;
 if (vault.skipped.length > 0) {
   console.error(
     `✗ ${done} ${vault.skipped.length} vault item(s) couldn't be read and were left as they ` +

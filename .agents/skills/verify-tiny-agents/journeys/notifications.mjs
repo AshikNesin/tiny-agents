@@ -27,7 +27,7 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     await expect(choice.getByRole("radio")).toHaveText(["Phone app", "Pushover", "Off"]);
   });
   await step(
-    "Pushover off state: Not configured, names the env vars, no test/re-check buttons",
+    "Pushover off state: Not configured, shows the key fields, no test/re-check buttons",
     async () => {
       await page
         .getByRole("radiogroup", { name: "Send notifications to" })
@@ -36,8 +36,8 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
       // The settings screen's own content column, inside the app's main.
       const panel = page.getByRole("main").getByRole("main");
       await expect(panel.getByText("Not configured", { exact: true })).toBeVisible();
-      await expect(panel).toContainText("PUSHOVER_API_TOKEN");
-      await expect(panel).toContainText("PUSHOVER_USER_KEY");
+      await expect(panel.getByLabel("Pushover application token")).toBeVisible();
+      await expect(panel.getByLabel("Pushover user key")).toBeVisible();
       await expect(panel.getByRole("button", { name: "Send test" })).toHaveCount(0);
       await expect(panel.getByRole("button", { name: "Re-check Pushover" })).toHaveCount(0);
       const status = await api.get("/notifications/status");
@@ -61,7 +61,7 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     expect((await api.get("/notifications/settings")).settings.deliverTo).toBe("off");
     await choice.getByRole("radio", { name: "Phone app" }).click();
     await expect(page.getByText(/No phones yet/)).toBeVisible();
-    await expect(page.getByText("PUSHOVER_API_TOKEN")).toHaveCount(0);
+    await expect(page.getByLabel("Pushover application token")).toHaveCount(0);
     expect((await api.get("/notifications/settings")).settings.deliverTo).toBe("webpush");
   });
   await proof("phone-chosen");

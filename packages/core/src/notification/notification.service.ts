@@ -860,11 +860,25 @@ export class NotificationHub {
   }
 }
 
+export interface PushoverCredentials {
+  token: string | undefined;
+  user: string | undefined;
+}
+
+let pushoverCredentials = (): PushoverCredentials => ({
+  token: env.PUSHOVER_API_TOKEN,
+  user: env.PUSHOVER_USER_KEY,
+});
+
+export function readPushoverCredentials(read: () => PushoverCredentials): void {
+  pushoverCredentials = read;
+}
+
 export const notificationService = new NotificationHub(
   new NotificationService({
     channel: createPushoverChannel({
-      token: () => env.PUSHOVER_API_TOKEN,
-      user: () => env.PUSHOVER_USER_KEY,
+      token: () => pushoverCredentials().token,
+      user: () => pushoverCredentials().user,
     }),
     log: createDbLogStore(),
     settings: createKvSettingsStore(),

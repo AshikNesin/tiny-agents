@@ -110,7 +110,8 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
     return json;
   }
 
-  const notConfigured = () => fail("Web tools are not configured: set TINYFISH_API_KEY.");
+  const notConfigured = () =>
+    fail("Web tools are not configured: add a TinyFish API key in Settings → Tools.");
 
   const webSearch = tool({
     name: "web_search",
@@ -401,7 +402,9 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
     description: "Search and read web pages",
     tools: [webSearch, webFetch, httpRequest],
     offered: (name) => configured || name === "http_request",
-    ...(configured ? {} : { setupHint: "Set TINYFISH_API_KEY to enable web search." }),
+    ...(configured
+      ? {}
+      : { setupHint: "Add a TinyFish API key in Settings → Tools to enable web search." }),
   });
 }
 

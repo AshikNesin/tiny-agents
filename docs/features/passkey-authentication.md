@@ -40,9 +40,10 @@ passkeys; the last one cannot be deleted.
 
 The relying party comes from `RP_NAME`, `RP_ID` and `ORIGIN` through
 `config.passkey`; defaults are in the [setup guide](../setup-guide.md).
-`RP_ID` is the bare domain (no scheme or port) and `ORIGIN` the full origin
-the browser shows (`https://your-domain`); production refuses to boot without
-both. Under portless set `RP_ID=tiny-agents.localhost` and
+`ORIGIN` is the full origin the browser shows (`https://your-domain`), and
+production refuses to boot without it. `RP_ID` is the bare domain (no scheme
+or port) and defaults to the host name of `ORIGIN`; set it only to share
+passkeys with a parent domain. Under portless set
 `ORIGIN=https://tiny-agents.localhost` in `.env` (see
 [portless](../guides/portless-https.md)). WebAuthn needs HTTPS everywhere except `localhost`.
 

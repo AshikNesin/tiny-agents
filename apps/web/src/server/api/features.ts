@@ -28,6 +28,7 @@ import reviewsRoutes from "./reviews/reviews.routes";
 import peopleRoutes from "./people/people.routes";
 import updatesRoutes from "./system/updates.routes";
 import pushRoutes from "./notifications/push.routes";
+import optionsRoutes from "./options/options.routes";
 import { registerRoutineJobs } from "./routines/routines.jobs";
 import { registerMemoryTidyJob } from "./memories/memories.tidy";
 import { registerReviewPruneJob } from "./reviews/reviews.prune";
@@ -82,6 +83,7 @@ export const FEATURES: readonly Feature[] = [
   { name: "storage", routes: kitRoutes(storageRoutes, STORAGE_ACCESS), at: "/storage" },
   { name: "settings", routes: kitRoutes(appSettingsRoutes, SETTINGS_ACCESS), at: "/settings" },
   { name: "push", routes: pushRoutes },
+  { name: "options", routes: optionsRoutes },
   {
     name: "notifications",
     routes: kitRoutes(notificationRoutes, NOTIFICATIONS_ACCESS),

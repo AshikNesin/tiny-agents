@@ -667,7 +667,7 @@ describe("one declaration per tool (3.1)", () => {
           "id": "web",
           "kind": "toolkit",
           "name": "Web",
-          "setupHint": "Set TINYFISH_API_KEY to enable web search.",
+          "setupHint": "Add a TinyFish API key in Settings → Tools to enable web search.",
           "tools": [
             {
               "askLabel": "search the web",
@@ -715,7 +715,7 @@ describe("one declaration per tool (3.1)", () => {
           "id": "web",
           "kind": "toolkit",
           "name": "Web",
-          "setupHint": "Set TINYFISH_API_KEY to enable web search.",
+          "setupHint": "Add a TinyFish API key in Settings → Tools to enable web search.",
           "tools": [
             {
               "askLabel": "search the web",
@@ -7512,7 +7512,7 @@ describe("one declaration per tool (3.2)", () => {
             "id": "sandbox",
             "kind": "toolkit",
             "name": "Sandbox",
-            "setupHint": "SANDBOX_EGRESS_ALLOWLIST has entries that aren't hosts, IPs or CIDRs: not_a_host!",
+            "setupHint": "The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: not_a_host!. Change it in Settings → Tools.",
             "tools": [
               {
                 "askLabel": "run a command",
@@ -7664,7 +7664,7 @@ describe("one declaration per tool (3.2)", () => {
             "id": "sandbox",
             "kind": "toolkit",
             "name": "Sandbox",
-            "setupHint": "SANDBOX_EGRESS_ALLOWLIST has entries that aren't hosts, IPs or CIDRs: bad!entry",
+            "setupHint": "The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: bad!entry. Change it in Settings → Tools.",
             "tools": [
               {
                 "askLabel": "run a command",

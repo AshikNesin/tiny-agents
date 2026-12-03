@@ -4,8 +4,8 @@ Settings → Notifications has one `Send notifications to` choice (`Phone app`, 
 
 ## Sub-features
 
-- `notify-off-state` shows badge `Not configured`, names `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY`, and hides `Send test` / `Re-check Pushover`. With nothing set up, `Phone app` is the checked radio; the journey picks `Pushover` to see this.
-- `notify-phone-chosen`: choosing `Off` says `Nothing is sent. Bots work the same.` and hides `What to send`; choosing `Phone app` shows `No phones yet` and no Pushover env vars; each saves `deliverTo` (`off`, `webpush`).
+- `notify-off-state` shows badge `Not configured`, the `Pushover application token` and `Pushover user key` fields, and hides `Send test` / `Re-check Pushover`. With nothing set up, `Phone app` is the checked radio; the journey picks `Pushover` to see this.
+- `notify-phone-chosen`: choosing `Off` says `Nothing is sent. Bots work the same.` and hides `What to send`; choosing `Phone app` shows `No phones yet` and no Pushover key fields; each saves `deliverTo` (`off`, `webpush`).
 - `notify-events` groups event switches (`Needs you`, `Updates`, `Security`, `System`); `Vault alerts` is locked on.
 - `notify-preferences` saves an event switch, quiet hours (`From`, `Until`, time zone), timing (`Long reply (minutes)`, `Reminder (minutes)`, `Grouping window (seconds)`) and `Pushover device (optional)` (shown only with Pushover chosen); toast `Notification settings saved`; persists across reload.
 - `notify-log` shows `Nothing sent yet.` while Pushover is off.
