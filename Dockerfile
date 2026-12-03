@@ -19,7 +19,7 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
     && pnpm rebuild \
     && pnpm store prune \
     && rm -rf /root/.cache /root/.local/share/pnpm \
-    && mkdir -p /data && chown node:node /data
+    && mkdir -p /data /sandbox-keys && chown node:node /data /sandbox-keys
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000 HOME=/home/node
 VOLUME /data
 EXPOSE 3000

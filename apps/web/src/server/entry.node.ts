@@ -48,7 +48,7 @@ import { scheduleMemoryTidy, setMemoryTidier } from "./api/memories/memories.tid
 import { scheduleReviewPrune } from "./api/reviews/reviews.prune";
 import { attachBrowserVnc } from "./api/live/browser.vnc";
 import { attachComputerVnc } from "./api/live/computer.vnc";
-import { closeSandboxConnections } from "./api/sandbox/sandbox-host";
+import { closeSandboxConnections, writeSandboxPublicKey } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
 import { attachDictationWs } from "./api/dictation/dictation.ws";
 import { startCode } from "./api/code/code.boot";
@@ -94,6 +94,7 @@ if (config.sentry.dsn) {
 }
 
 seedFeatures(appEnv());
+writeSandboxPublicKey();
 registerJobHandlers();
 const app = createWebApp({
   clientAddress: peerClientAddress((c) => getConnInfo(c).remote.address),

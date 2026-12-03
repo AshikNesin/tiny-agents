@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -8,6 +8,8 @@ import {
   sandboxEndpoint,
   sandboxHost,
   sandboxPrivateKey,
+  sandboxPublicKey,
+  writeSandboxPublicKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import { db, kv } from "../../../../apps/web/src/server/db";
@@ -110,6 +112,22 @@ describe("sandboxPrivateKey", () => {
       expect(String(error.mock.calls[0]![0])).toContain("pnpm sandbox:up");
     } finally {
       error.mockRestore();
+    }
+  });
+});
+
+describe("writeSandboxPublicKey", () => {
+  it("writes the app's public key where a sandbox container reads it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sandbox-pub-"));
+    try {
+      const file = join(dir, "keys", "authorized_keys");
+      writeSandboxPublicKey(appEnv({ SANDBOX_PUBLIC_KEY_FILE: file }));
+      const written = readFileSync(file, "utf8");
+      expect(written).toMatch(/^ssh-ed25519 \S+ tiny-agents\n$/);
+      expect(written.trim()).toBe(sandboxPublicKey(appEnv({})));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
     }
   });
 });

@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { createNamespaceKv } from "@groot/core/kv";
 import { fromWebToken, type FromWebTokenInit } from "@aws-sdk/credential-provider-web-identity";
 import {
@@ -90,6 +91,21 @@ export function sandboxPublicKey(env: AppEnv = appEnv()): string | null {
   if (sandboxProvider(env) === "microvm") return null;
   const key = sandboxPrivateKey(env);
   return (key && sshPublicKey(key)) ?? null;
+}
+
+export function writeSandboxPublicKey(env: AppEnv = appEnv()): void {
+  const file = env.SANDBOX_PUBLIC_KEY_FILE;
+  const key = file ? sandboxPublicKey(env) : null;
+  if (!file || !key) return;
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${key}\n`);
+  } catch (error) {
+    console.error(
+      `SANDBOX_PUBLIC_KEY_FILE ${file} can't be written (${(error as Error).message}). ` +
+        "The sandbox container waits for this key, so it will not accept the app's SSH key.",
+    );
+  }
 }
 
 export function sandboxEndpoint(env: AppEnv = appEnv()): SshEndpoint | undefined {
