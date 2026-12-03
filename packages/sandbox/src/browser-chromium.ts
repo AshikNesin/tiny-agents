@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
-import { chromium } from "playwright-core";
 import type { BrowserContext, Locator, Page, Response } from "playwright-core";
 import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./browser-agent-cue";
 import { fillSecretFields, pageOrigin, refOrigin } from "./browser-fill";
@@ -108,9 +107,14 @@ function resolveExecutable(explicit?: string): string | undefined {
   return undefined;
 }
 
+export async function loadChromium() {
+  return (await import("playwright-core")).chromium;
+}
+
 export function createChromiumTransport(options: ChromiumTransportOptions = {}) {
   return async (profileDir: string, open: OpenBrowserOptions): Promise<BrowserSession> => {
     const executablePath = resolveExecutable(options.executablePath);
+    const chromium = await loadChromium();
     const userAgent = await personUserAgent(executablePath ?? chromium.executablePath());
     const resolveHost = options.resolveHost ? { resolveHost: options.resolveHost } : {};
     const proxy = await startEgressProxy({

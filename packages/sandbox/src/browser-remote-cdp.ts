@@ -1,10 +1,9 @@
 import { createServer, type Server, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import type { BrowserContext, CDPSession, Page } from "playwright-core";
-import { chromium } from "playwright-core";
 import { SandboxTimeoutError } from "./ssh/connection";
 import type { SandboxConnection } from "./ssh/sandbox-connection";
-import { pageSession } from "./browser-chromium";
+import { loadChromium, pageSession } from "./browser-chromium";
 import { navigationGuard } from "./navigation-guard";
 import { alreadyClosed, callerSeesRejection, reportFailure, survived } from "./failures";
 import { failureDetail } from "./shell";
@@ -263,6 +262,7 @@ export function createRemoteCdpTransport(options: RemoteCdpTransportOptions): Br
       const version = await fetchJsonVersion(localPort, token);
       const wsUrl = version.webSocketDebuggerUrl?.replace(/:(\d+)\//, `:${localPort}/`);
       if (!wsUrl) throw new Error("Chromium on the VM did not report a debugger URL");
+      const chromium = await loadChromium();
       const browser = await chromium.connectOverCDP(wsUrl, {
         headers: { "x-cdp-token": token },
       });
