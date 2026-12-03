@@ -209,7 +209,7 @@ export function resealOptions(): { resealed: number; skipped: string[] } {
 }
 
 function unreadableKey(key: OptionKey, error: unknown): OptionKey {
-  if (!(error instanceof SecretLockedError)) throw error;
+  if (!(error instanceof SecretLockedError) || error.reason === "weak_key") throw error;
   return key;
 }
 

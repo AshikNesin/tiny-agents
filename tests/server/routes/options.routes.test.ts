@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 import { db, kv } from "../../../apps/web/src/server/db";
-import { option } from "../../../apps/web/src/server/api/options/options";
+import { option, resealOptions } from "../../../apps/web/src/server/api/options/options";
 import type { OptionsData, OptionView } from "../../../apps/web/src/shared/api/options";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
@@ -89,6 +89,19 @@ describe("options routes", () => {
     const res = await save("tinyfishApiKey", "tf-key");
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain("SECRETS_KEY");
+    vi.unstubAllEnvs();
+  });
+
+  it("re-seal saved keys under a new SECRETS_KEY and name the ones it can't read", async () => {
+    const oldKey = process.env.SECRETS_KEY!;
+    await save("tinyfishApiKey", "tf-key");
+    vi.stubEnv("SECRETS_KEY", "Xfrp6IDmk82w_uq-1-nk63YauElKDQ8D3G8h6lzhTZw-");
+    await save("pushoverUserKey", "lost-user-key");
+    vi.stubEnv("SECRETS_KEY", "k4VectorLongKey3W9tZQbGe7Yd2Rm5Tu8Hi1OxPv6Cj4Nf");
+    vi.stubEnv("SECRETS_KEY_PREVIOUS", oldKey);
+    expect(resealOptions()).toEqual({ resealed: 1, skipped: ["pushoverUserKey"] });
+    vi.stubEnv("SECRETS_KEY_PREVIOUS", "");
+    expect(option("tinyfishApiKey")).toBe("tf-key");
     vi.unstubAllEnvs();
   });
 
