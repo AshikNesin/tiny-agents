@@ -188,8 +188,8 @@ accepted, so the page cannot start a desktop no bot owns.
 
 - **Nothing new is reachable.** Xtigervnc binds to localhost on the VM with no
   password and is reached only through SSH channels the app opens; the app's
-  login and one-time tickets are the boundary. Tool execs use the same keyless
-  Tailscale SSH and pinned host key as the sandbox.
+  login and one-time tickets are the boundary. Tool execs use the same SSH
+  (Tailscale, or the app's own key) and pinned host key as the sandbox.
 - **The VM is the bots' machine.** Prompt injection from screen content lands
   in a disposable VM behind the sandbox egress rules, not on the owner's
   computer. Approval on every effect plus the prompt stance is the mitigation;

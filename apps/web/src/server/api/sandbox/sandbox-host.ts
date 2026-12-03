@@ -23,8 +23,8 @@ import {
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
-import { option, saveOption } from "../options/options";
-import { hasSecretsKey } from "../../crypto/secret-box";
+import { hasStoredOption, option, saveOption } from "../options/options";
+import { secretKeyProblem } from "../../crypto/secret-box";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
 
 function sandboxProvider(env: AppEnv = appEnv()): "ssh" | "microvm" {
@@ -78,13 +78,15 @@ export function sandboxPrivateKey(env: AppEnv = appEnv()): string | undefined {
 function appSandboxKey(env: AppEnv): string | undefined {
   const saved = option("sandboxSshKey", env);
   if (saved) return `${saved}\n`;
-  if (!hasSecretsKey()) return undefined;
+  if (hasStoredOption("sandboxSshKey")) return undefined;
+  if (!env.SECRETS_KEY || secretKeyProblem(env.SECRETS_KEY)) return undefined;
   const made = generateSshKey();
   saveOption("sandboxSshKey", made, env);
   return made;
 }
 
 export function sandboxPublicKey(env: AppEnv = appEnv()): string | null {
+  if (sandboxProvider(env) === "microvm") return null;
   const key = sandboxPrivateKey(env);
   return (key && sshPublicKey(key)) ?? null;
 }

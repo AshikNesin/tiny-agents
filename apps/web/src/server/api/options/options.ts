@@ -133,6 +133,16 @@ function envValue(key: OptionKey, env: AppEnv): string | undefined {
   return name ? env[name] : undefined;
 }
 
+export function hasStoredOption(key: OptionKey): boolean {
+  return Boolean(
+    db
+      .select({ key: kv.key })
+      .from(kv)
+      .where(eq(kv.key, ROW_PREFIX + key))
+      .get(),
+  );
+}
+
 export function option(key: OptionKey, env: AppEnv = appEnv()): string | undefined {
   return envValue(key, env) ?? safeStored(key);
 }

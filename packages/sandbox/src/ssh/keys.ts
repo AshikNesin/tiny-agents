@@ -9,6 +9,6 @@ export function generateSshKey(): string {
 export function sshPublicKey(privateKey: string): string | undefined {
   const parsed = ssh2.utils.parseKey(privateKey);
   const key = Array.isArray(parsed) ? parsed[0] : parsed;
-  if (!key || key instanceof Error) return undefined;
+  if (!key || key instanceof Error || !key.isPrivateKey()) return undefined;
   return `${key.type} ${key.getPublicSSH().toString("base64")} ${KEY_COMMENT}`;
 }
