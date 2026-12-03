@@ -25,6 +25,7 @@ How to work on and ship the app.
 | [`guides/testing.md`](./guides/testing.md)                         | In-process Hono tests on in-memory SQLite, Playwright, CI        |
 | [`guides/portless-https.md`](./guides/portless-https.md)           | Local HTTPS via portless, certificate trust                      |
 | [`guides/precommit-hooks.md`](./guides/precommit-hooks.md)         | gitleaks secret detection + Vite+ staged lint/format             |
+| [`guides/self-host.md`](./guides/self-host.md)                     | Run your own: Docker, fly.io, resources, features, backups       |
 | [`guides/deploy.md`](./guides/deploy.md)                           | Node deploy with Railpack (Coolify/Railway), volume, env vars    |
 | [`guides/local-sandbox.md`](./guides/local-sandbox.md)             | The sandbox VM as a Docker container, for machines off Tailscale |
 | [`guides/microvm-sandbox.md`](./guides/microvm-sandbox.md)         | The sandbox on an AWS Lambda MicroVM, signed in with OIDC        |

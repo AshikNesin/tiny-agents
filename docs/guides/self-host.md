@@ -1,0 +1,115 @@
+# Self-host tiny-agents
+
+Run your own tiny-agents on one small server. You need Docker, a persistent
+disk and a public URL. Nothing else is required: the app makes its own
+secrets on first boot, and every optional feature is off until you turn it on
+in **Settings → Features**.
+
+## What it needs
+
+Measured on the production build (Linux, one process, SQLite on local disk):
+
+| Setup                                | RAM                                                     | Disk                                  |
+| ------------------------------------ | ------------------------------------------------------- | ------------------------------------- |
+| Basic: chat, bots, routines, tasks   | about 150 MB idle in Docker, about 260 MB under load    | image about 260 MB, data from 1 MB    |
+| + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two | about 300 MB more (Chromium)          |
+| + Voice input                        | about 730 MB more while it transcribes (estimate)       | 731 MB model, downloaded on first use |
+| + Sandbox, Computer                  | almost nothing here: they run on a separate VM          | on the VM                             |
+| + Web search                         | nothing extra: it calls the TinyFish API                | none                                  |
+
+So:
+
+- **Basic:** 512 MB RAM and one shared vCPU. 256 MB works with the heap cap
+  in [Small instances](./deploy.md#small-instances), with little headroom.
+- **With Browser on the server:** 1.5 to 2 GB.
+- **With Voice input:** 2 GB or more.
+- **A sandbox VM with Computer:** 2 vCPU and 8 GB run two desktops
+  ([Computer](../features/computer.md)).
+
+## Docker
+
+1. Copy [`compose.yaml`](../../compose.yaml) to your server.
+2. Start it with `ORIGIN` set to the URL people open, for example
+   `https://agents.example.com`. Passkeys use its host name.
+
+   ```bash
+   ORIGIN=https://agents.example.com docker compose up -d
+   ```
+
+3. Open the URL. With no users yet, the app sends you to `/setup`, where you
+   make the first account.
+4. Add a model in **Settings → Models**.
+
+The compose file publishes port 3000 on `127.0.0.1` only. Put a reverse
+proxy with HTTPS in front of it (Caddy, Traefik or your host's proxy). Run
+one container only: SQLite and the job poller assume one process.
+
+To keep `ORIGIN` for later runs, put `ORIGIN=https://agents.example.com` in a
+`.env` file beside `compose.yaml`; Docker Compose reads it.
+
+**Update:** `docker compose pull && docker compose up -d`. The app migrates
+its database on boot.
+
+## fly.io
+
+A `fly.toml` for the image, with a 1 GB volume and the heap cap for a 256 MB
+machine:
+
+```toml
+app = "my-tiny-agents"
+
+[build]
+image = "ghcr.io/ashiknesin/tiny-agents:latest"
+
+[env]
+ORIGIN = "https://my-tiny-agents.fly.dev"
+NODE_OPTIONS = "--max-old-space-size=160 --max-semi-space-size=16"
+
+[mounts]
+source = "data"
+destination = "/data"
+
+[http_service]
+internal_port = 3000
+force_https = true
+auto_stop_machines = "off"
+min_machines_running = 1
+
+[[vm]]
+memory = "256mb"
+```
+
+```bash
+fly apps create my-tiny-agents
+fly volumes create data --size 1
+fly deploy
+```
+
+Keep one machine: do not scale it out.
+
+## Coolify, Railway and other Node hosts
+
+Railpack builds the repo with no Dockerfile. See [Deploy on Node](./deploy.md).
+
+## Turn on features
+
+Open **Settings → Features**. Each switch shows its own settings:
+
+- **Sandbox:** a Linux VM where bots run commands and the terminal opens.
+  Set its host. Reach it over Tailscale SSH, or add the SSH key the card
+  shows to `~/.ssh/authorized_keys` on the VM. To try it on one machine, run
+  the [local sandbox](./local-sandbox.md).
+- **Browser:** runs on the sandbox VM. With no sandbox, the server needs
+  Chromium: build the image with `--build-arg CHROMIUM=true`.
+- **Computer:** a desktop on the sandbox VM.
+- **Web search:** paste a TinyFish key.
+- **Voice input:** a mic in the composers.
+
+## Back up
+
+Everything lives in the `/data` volume: `app.db`, `agent.db`, `uploads/` and
+`secrets.json`. Back up the whole folder. `secrets.json` holds the
+`SECRETS_KEY` that opens every key saved in the app, so a backup without it
+cannot read those keys. To keep the secrets in your own secret store
+instead, set `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` and `SECRETS_KEY` in the
+environment; a set value always wins.
