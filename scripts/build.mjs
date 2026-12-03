@@ -1,5 +1,6 @@
 import esbuild from "esbuild";
 import { asciiOnly } from "./lib/ascii-only.mjs";
+import { precompress } from "./lib/precompress.mjs";
 import { sentryEsbuildPlugin } from "@sentry/esbuild-plugin";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -94,11 +95,12 @@ async function build() {
 
   await fs.mkdir("tmp", { recursive: true });
   await fs.writeFile("tmp/metafile.json", JSON.stringify(result.metafile));
+  const compressed = await precompress("dist/client");
 
   await fs.rm("dist/server/drizzle", { recursive: true, force: true });
   await fs.cp("apps/web/drizzle", "dist/server/drizzle", { recursive: true });
   console.log(
-    "✓ Server bundle written to dist/server/bundle.js (+ claude-worker.mjs, drizzle migrations)",
+    `✓ Server bundle written to dist/server/bundle.js (+ claude-worker.mjs, drizzle migrations); ${compressed} client files precompressed`,
   );
 }
 
