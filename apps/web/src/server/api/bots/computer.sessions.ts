@@ -16,11 +16,11 @@ export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
   if (!sandboxConfigured(env)) return "Set SANDBOX_HOST to give bots a computer on the sandbox VM.";
   const size = parseDesktopSize(option("computerDesktopSize", env));
   if (size.invalid) {
-    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Tools.`;
+    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Tools (or COMPUTER_DESKTOP_SIZE).`;
   }
   const extra = parseExtraPackages(option("computerExtraPackages", env));
   if (extra.invalid.length > 0) {
-    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Tools.`;
+    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Tools (or COMPUTER_EXTRA_PACKAGES).`;
   }
   return undefined;
 }
@@ -35,7 +35,9 @@ export function getComputerSessions(env: AppEnv = appEnv()): ComputerSessions | 
     transport: createX11ComputerTransport({
       connection,
       extraPackages: parseExtraPackages(option("computerExtraPackages", env)).packages,
-      browserProfilesDir: env.BROWSER_EXECUTABLE_PATH ? undefined : DEFAULT_BROWSER_PROFILES_DIR,
+      browserProfilesDir: env.BROWSER_EXECUTABLE_PATH
+        ? undefined
+        : (env.BROWSER_PROFILES_DIR ?? DEFAULT_BROWSER_PROFILES_DIR),
     }),
     width: size.width,
     height: size.height,

@@ -106,7 +106,10 @@ function OptionField({ option, onSaved }: { option: OptionView; onSaved?: () => 
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-1.5">
+    <form
+      onSubmit={(event) => (changed ? void submit(event) : event.preventDefault())}
+      className="space-y-1.5"
+    >
       <Label htmlFor={id}>{label}</Label>
       <div className="flex min-w-0 gap-2">
         <Input

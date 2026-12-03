@@ -7512,7 +7512,7 @@ describe("one declaration per tool (3.2)", () => {
             "id": "sandbox",
             "kind": "toolkit",
             "name": "Sandbox",
-            "setupHint": "The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: not_a_host!. Change it in Settings → Tools.",
+            "setupHint": "The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: not_a_host!. Change it in Settings → Tools (or SANDBOX_EGRESS_ALLOWLIST).",
             "tools": [
               {
                 "askLabel": "run a command",
@@ -7664,7 +7664,7 @@ describe("one declaration per tool (3.2)", () => {
             "id": "sandbox",
             "kind": "toolkit",
             "name": "Sandbox",
-            "setupHint": "The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: bad!entry. Change it in Settings → Tools.",
+            "setupHint": "The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: bad!entry. Change it in Settings → Tools (or SANDBOX_EGRESS_ALLOWLIST).",
             "tools": [
               {
                 "askLabel": "run a command",

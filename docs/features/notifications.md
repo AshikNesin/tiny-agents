@@ -7,7 +7,7 @@ never two at once (Settings → Notifications, `deliverTo`):
 
 - **Phone app** (Web Push, issue #306): the Android app registers itself after
   sign-in. Nothing to set up on the server. Approvals carry buttons.
-- **Pushover** (issue #57): two env vars and the paid Pushover app.
+- **Pushover** (issue #57): two keys in Settings → Notifications and the paid Pushover app.
 - **Off**: nothing is sent or logged.
 
 Until the owner chooses (`deliverTo: "auto"`), the phone app delivers once a
@@ -58,8 +58,9 @@ app registers again.
 
 ## Pushover setup
 
-Pick **Pushover** in **Settings → Notifications** and paste two keys. They
-take effect at once, sealed with `SECRETS_KEY`:
+Set `SECRETS_KEY` on the server first. Then pick **Pushover** in **Settings →
+Notifications** and paste two keys. They take effect at once, sealed with
+`SECRETS_KEY`:
 
 | Field                      | Pushover's name | Where to find it                                                  |
 | -------------------------- | --------------- | ----------------------------------------------------------------- |

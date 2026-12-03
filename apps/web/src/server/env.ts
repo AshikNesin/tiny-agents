@@ -20,6 +20,7 @@ const appEnvSchema = z.object({
   SANDBOX_AWS_AUTH: z.enum(["oidc", "default"]).optional(),
   SANDBOX_OIDC_ISSUER: z.url().optional(),
   BROWSER_EXECUTABLE_PATH: z.string().optional(),
+  BROWSER_PROFILES_DIR: z.string().optional(),
   BROWSER_SCALE: z.string().optional(),
   BROWSER_ALLOWED_PRIVATE_HOSTS: z.string().optional(),
   BROWSER_LOCALE: z.string().optional(),

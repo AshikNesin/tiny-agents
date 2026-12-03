@@ -11,7 +11,14 @@ export const useOptions = () =>
 export function useSaveOption() {
   const client = useQueryClient();
   return async (key: OptionKey, value: string) => {
-    const saved = await optionsApi.save({ params: { key }, body: { value } });
-    client.setQueryData<OptionsData>(OPTIONS_KEY, saved);
+    try {
+      client.setQueryData<OptionsData>(
+        OPTIONS_KEY,
+        await optionsApi.save({ params: { key }, body: { value } }),
+      );
+    } catch (error) {
+      await client.invalidateQueries({ queryKey: OPTIONS_KEY });
+      throw error;
+    }
   };
 }

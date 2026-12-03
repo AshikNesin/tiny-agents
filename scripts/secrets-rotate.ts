@@ -22,7 +22,13 @@ importStoredSecrets();
 const vault = resealLocalItems();
 const connections = await resealConnectionSecrets();
 const options = resealOptions();
-const done = `Re-sealed ${vault.resealed} local vault item(s), ${connections} connection secret(s) and ${options} saved setting key(s).`;
+const done = `Re-sealed ${vault.resealed} local vault item(s), ${connections} connection secret(s) and ${options.resealed} saved setting key(s).`;
+if (options.skipped.length > 0) {
+  console.error(
+    `✗ ${done} ${options.skipped.length} saved setting key(s) couldn't be read (` +
+      `${options.skipped.join(", ")}); re-enter them in Settings, then run this again.`,
+  );
+}
 if (vault.skipped.length > 0) {
   console.error(
     `✗ ${done} ${vault.skipped.length} vault item(s) couldn't be read and were left as they ` +

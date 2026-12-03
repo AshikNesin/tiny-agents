@@ -42,6 +42,7 @@ export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined 
 
 export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {
   return (app().browserSessions ??= createBrowserSessions({
+    profilesDir: env.BROWSER_PROFILES_DIR,
     scale: Number(env.BROWSER_SCALE) === 1 ? 1 : 2,
     allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
     transport: browserTransport(env),

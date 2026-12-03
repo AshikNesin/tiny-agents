@@ -71,14 +71,25 @@ describe("options routes", () => {
   });
 
   it("turn Pushover on with the keys saved here", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    vi.stubEnv("PUSHOVER_API_TOKEN", "");
+    vi.stubEnv("PUSHOVER_USER_KEY", "");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
       Response.json({ status: 1, devices: ["phone"] }),
     );
-    await save("pushoverApiToken", "a".repeat(30));
-    await save("pushoverUserKey", "u".repeat(30));
+    expect((await save("pushoverApiToken", "a".repeat(30))).status).toBe(200);
+    expect((await save("pushoverUserKey", "u".repeat(30))).status).toBe(200);
     const status = await api<{ state: string }>(app, "/api/v1/notifications/status", { token });
-    expect(status.body.data?.state).not.toBe("not_configured");
+    expect(status.body.data?.state).toBe("connected");
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("answer 400, naming SECRETS_KEY, when a key cannot be sealed", async () => {
+    vi.stubEnv("SECRETS_KEY", "");
+    const res = await save("tinyfishApiKey", "tf-key");
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain("SECRETS_KEY");
+    vi.unstubAllEnvs();
   });
 
   it("answer 404 for a name that is not a setting", async () => {

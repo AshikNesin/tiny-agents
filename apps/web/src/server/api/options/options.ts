@@ -1,4 +1,4 @@
-import { eq, like } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import { parseEgressList } from "@tiny-agents/agent";
@@ -165,25 +165,52 @@ export function saveOption(key: OptionKey, raw: string, env: AppEnv = appEnv()):
   }
   const problem = def.problem?.(value);
   if (problem) throw Boom.badRequest(problem);
-  write(key, def.secret ? seal(value, binding(key)) : value);
+  write(key, def.secret ? sealed(key, value) : value);
 }
 
-export function resealOptions(): number {
+function sealed(key: OptionKey, value: string): string {
+  try {
+    return seal(value, binding(key));
+  } catch (error) {
+    if (error instanceof SecretLockedError)
+      throw Boom.badRequest(`${error.message} Set SECRETS_KEY to save keys.`);
+    throw error;
+  }
+}
+
+export function resealOptions(): { resealed: number; skipped: string[] } {
   const rows = db
     .select({ key: kv.key, value: kv.value })
     .from(kv)
     .where(like(kv.key, `${ROW_PREFIX}%`))
     .all();
+  const skipped: string[] = [];
   let resealed = 0;
   for (const row of rows) {
-    const key = row.key.slice(ROW_PREFIX.length) as OptionKey;
-    if (!OPTIONS[key]?.secret) continue;
+    const key = row.key.slice(ROW_PREFIX.length);
+    if (!isOptionKey(key) || !OPTIONS[key].secret) continue;
     const text = parseJson(`option ${key}`, row.value, z.string());
-    if (!needsReseal(text, "option")) continue;
-    write(key, seal(open(text, binding(key)), binding(key)));
-    resealed += 1;
+    let next: string;
+    try {
+      if (!needsReseal(text, "option")) continue;
+      next = JSON.stringify(seal(open(text, binding(key)), binding(key)));
+    } catch (error) {
+      skipped.push(unreadableKey(key, error));
+      continue;
+    }
+    const swapped = db
+      .update(kv)
+      .set({ value: next })
+      .where(and(eq(kv.key, row.key), eq(kv.value, row.value)))
+      .run();
+    if (swapped.changes > 0) resealed += 1;
   }
-  return resealed;
+  return { resealed, skipped };
+}
+
+function unreadableKey(key: OptionKey, error: unknown): OptionKey {
+  if (!(error instanceof SecretLockedError)) throw error;
+  return key;
 }
 
 export function isOptionKey(value: string): value is OptionKey {
