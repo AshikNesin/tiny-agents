@@ -411,7 +411,7 @@ describe("computer, by bot", () => {
       success: true,
       data: {
         configured: false,
-        setupHint: "Set SANDBOX_HOST to give bots a computer on the sandbox VM.",
+        setupHint: "Set the sandbox host in Settings → Features.",
         active: false,
         profile: "shared",
         driver: null,
@@ -461,7 +461,7 @@ describe("computer, by bot", () => {
   it("answers 409 with the setup hint without a computer, after the bot lookup", async () => {
     setComputerSessionsForTests(null);
     vi.stubEnv("SANDBOX_HOST", "");
-    const hint = refused("CONFLICT", "Set SANDBOX_HOST to give bots a computer on the sandbox VM.");
+    const hint = refused("CONFLICT", "Set the sandbox host in Settings → Features.");
     const bot = `/api/v1/bots/${id}/computer`;
     expect((await post(`${bot}/start`)).body).toEqual(hint);
     expect((await post(`${bot}/vnc-ticket`)).body).toEqual(hint);
@@ -763,7 +763,7 @@ describe("computer, by profile", () => {
       success: true,
       data: {
         configured: false,
-        setupHint: "Set SANDBOX_HOST to give bots a computer on the sandbox VM.",
+        setupHint: "Set the sandbox host in Settings → Features.",
         width: null,
         height: null,
         desktops: desktops(idle),
@@ -783,7 +783,7 @@ describe("computer, by profile", () => {
       expect((await call(`${base}/apps`)).status).toBe(404);
       expect((await del(base)).status).toBe(404);
     }
-    const hint = refused("CONFLICT", "Set SANDBOX_HOST to give bots a computer on the sandbox VM.");
+    const hint = refused("CONFLICT", "Set the sandbox host in Settings → Features.");
     expect((await post("/api/v1/computer/shared/vnc-ticket")).body).toEqual(hint);
     expect((await post("/api/v1/computer/shared/driver", { driver: "human" })).body).toEqual(hint);
     expect((await call("/api/v1/computer/shared/apps")).body).toEqual(hint);

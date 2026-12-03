@@ -41,6 +41,21 @@ const LABELS: Record<OptionKey, OptionLabel> = {
     hint: "The time zone the browser tells sites.",
     placeholder: "Asia/Kolkata",
   },
+  sandboxHost: {
+    label: "Sandbox host",
+    hint: "The VM's host name or IP, reached over SSH (Tailscale or a key from SANDBOX_SSH_KEY_FILE).",
+    placeholder: "tiny-agents-vm",
+  },
+  sandboxUser: {
+    label: "Sandbox user",
+    hint: "The SSH user on the VM. Empty uses the default.",
+    placeholder: "exedev",
+  },
+  sandboxPort: {
+    label: "Sandbox SSH port",
+    hint: "Empty uses 22.",
+    placeholder: "22",
+  },
   sandboxEgressAllowlist: {
     label: "Sandbox outbound allowlist",
     hint: "Hosts, IPs or CIDRs that sandbox commands may reach, comma-separated. Empty allows all.",

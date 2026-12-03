@@ -28,6 +28,9 @@ const seedModels = async () => {
       ["bot-model", "Bot Model"],
     ].map(([id, name]) => ({ id: id!, name: name!, imageInput: id === "vision-model" })),
   );
+  const { setFeature } = await import("../../apps/web/src/server/api/options/features");
+  const { FEATURE_NAMES } = await import("../../apps/web/src/shared/api/options");
+  for (const name of FEATURE_NAMES) setFeature(name, true);
 };
 
 await freshTestDatabase(

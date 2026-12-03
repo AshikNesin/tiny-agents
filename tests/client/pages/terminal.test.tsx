@@ -132,7 +132,7 @@ describe("Terminal page", () => {
     sessionsAre({ status: { kind: "unconfigured" }, sessions: [] });
     mount();
     expect(await screen.findByText("Sandbox not configured")).toBeTruthy();
-    expect(screen.getByText(/SANDBOX_HOST/)).toBeTruthy();
+    expect(screen.getByText(/Settings → Features/)).toBeTruthy();
     expect(screen.queryByTestId("terminal-create")).toBeNull();
   });
 

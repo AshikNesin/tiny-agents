@@ -3,6 +3,7 @@ import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { logger } from "@groot/core/logger";
 import type { DictationServerEvent } from "../../../shared/api/dictation";
 import { createTicketStore, isOriginAllowed, onUpgrade, rejectUpgrade } from "../ws/upgrade";
+import { featureOn } from "../options/features";
 import { DICTATION_SAMPLE_RATE, dictationEngine, type DictationStream } from "./dictation.engine";
 
 const PATH = /^\/api\/v1\/dictation\/ws$/;
@@ -27,6 +28,7 @@ export function attachDictationWs(
 ): { close(): void } {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
   onUpgrade(httpServer, PATH, originAllowed, ({ req, socket, head, url }) => {
+    if (!featureOn("voice")) return rejectUpgrade(socket, "409 Conflict");
     if (!tickets.redeem(url.searchParams.get("ticket") ?? "", () => true)) {
       return rejectUpgrade(socket, "401 Unauthorized");
     }

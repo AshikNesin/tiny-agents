@@ -10,17 +10,21 @@ import { browserTargetForBot, browserTargetForConversation } from "./browser.tar
 import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
+import { featureOn } from "../options/features";
 import { app } from "../../app-root";
 
 export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
-  if (!sandboxConfigured(env)) return "Set SANDBOX_HOST to give bots a computer on the sandbox VM.";
+  if (!featureOn("sandbox"))
+    return "Turn on Sandbox in Settings → Features to give bots a computer.";
+  if (!featureOn("computer")) return "Turn on Computer in Settings → Features.";
+  if (!sandboxConfigured(env)) return "Set the sandbox host in Settings → Features.";
   const size = parseDesktopSize(option("computerDesktopSize", env));
   if (size.invalid) {
-    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Tools (or COMPUTER_DESKTOP_SIZE).`;
+    return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Features (or COMPUTER_DESKTOP_SIZE).`;
   }
   const extra = parseExtraPackages(option("computerExtraPackages", env));
   if (extra.invalid.length > 0) {
-    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Tools (or COMPUTER_EXTRA_PACKAGES).`;
+    return `The extra packages have entries that aren't package names: ${extra.invalid.join(", ")}. Change them in Settings → Features (or COMPUTER_EXTRA_PACKAGES).`;
   }
   return undefined;
 }
@@ -28,6 +32,7 @@ export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
 export function getComputerSessions(env: AppEnv = appEnv()): ComputerSessions | null {
   const root = app();
   if (root.computerSessions !== undefined) return root.computerSessions;
+  if (!featureOn("computer")) return null;
   const connection = sandboxConnection(env);
   if (!connection || computerSetupHint(env)) return (root.computerSessions = null);
   const size = parseDesktopSize(option("computerDesktopSize", env));

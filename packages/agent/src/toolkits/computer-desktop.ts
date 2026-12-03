@@ -31,7 +31,10 @@ export function computerDesktop(options: ComputerToolkitOptions) {
     (await options.resolveProfile?.(conversationId)) ?? SHARED_COMPUTER_PROFILE;
 
   const unavailable = () =>
-    fail(options.setupHint ?? "The computer is not configured: set SANDBOX_HOST on the server.");
+    fail(
+      options.setupHint ??
+        "The computer is not configured: turn on Sandbox and Computer in Settings → Features.",
+    );
 
   const describe = (error: unknown): string => {
     if (error instanceof DesktopGoneError) {

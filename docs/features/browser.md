@@ -334,7 +334,7 @@ another bot) and `url` is the bot's own tab, `null` until it has one.
   The viewer is already trusted with the whole browser (it is you); the agent
   absorbs whatever changed at its next snapshot.
 - Navigation by the agent passes the same private-address rules as `web_fetch`
-  (`checkPublicUrl`); "Private hosts the browser may open" in Settings → Tools exempts named
+  (`checkPublicUrl`); "Private hosts the browser may open" in Settings → Features exempts named
   hosts and addresses. The guard (`navigation-guard.ts`) checks every main-frame request
   of a tab while an agent holds it, before the request is sent: the URL, each
   redirect hop, and what the page does later on its own (a meta refresh, a
@@ -377,7 +377,7 @@ another bot) and `url` is the bot's own tab, `null` until it has one.
 
 ## Settings
 
-**Settings → Tools → Browser** holds the private hosts the browser may open,
+**Settings → Features → Browser** holds the private hosts the browser may open,
 its language (default `en-IN`) and its time zone (default `Asia/Kolkata`). A
 change closes open browsers; they start again with the new values. The old
 env variables `BROWSER_ALLOWED_PRIVATE_HOSTS`, `BROWSER_LOCALE` and
@@ -394,7 +394,9 @@ time zone from Settings rather than the VM's UTC and en-US, and the local headle
 browser drops `navigator.webdriver` and the `HeadlessChrome` user agent. A
 CAPTCHA is left for you to solve in the live view.
 
-**Where Chrome runs** — on deploys, not in the app container:
+**Where Chrome runs** — on deploys, not in the app container. The browser is
+off until **Browser** is on in Settings → Features; off, bots get no browser
+tools and no Chromium starts.
 
 - `SANDBOX_HOST` set (production): the browser runs **on that VM** with a VNC
   display, as above. Closing a session kills the remote Chrome and VNC server

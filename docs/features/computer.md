@@ -54,7 +54,7 @@ App ──────┴──────────────────�
   `BROWSER_EXECUTABLE_PATH` set the browser runs off the VM, so the desktop's
   Chrome keeps a profile of its own.
 - **Fixed geometry, scaled viewer.** The desktop is the desktop size from
-  Settings → Tools (default `1280x800`) for its whole life. Screenshots are taken at that size
+  Settings → Features (default `1280x800`) for its whole life. Screenshots are taken at that size
   and coordinates go to `xdotool` unchanged, so what the model sees and where
   it clicks are the same pixels. The viewer scales the desktop to the panel
   (and to the screen in full screen) and never resizes it.
@@ -215,8 +215,9 @@ accepted, so the page cannot start a desktop no bot owns.
 
 There is nothing to set up beyond the sandbox itself.
 
-1. **Prerequisites** are the sandbox's: `SANDBOX_HOST` (and `SANDBOX_PORT`,
-   `SANDBOX_USER`), keyless SSH from the app host (or the local sandbox
+1. **Prerequisites** are the **Sandbox** and **Computer** switches in
+   Settings → Features, the sandbox host (and port and user) there or in
+   `SANDBOX_HOST`, `SANDBOX_PORT` and `SANDBOX_USER`, keyless SSH from the app host (or the local sandbox
    container, [`guides/local-sandbox.md`](../guides/local-sandbox.md)),
    passwordless sudo on the VM,
    and memory for a desktop per profile: budget 300 MB per desktop plus its
@@ -224,15 +225,15 @@ There is nothing to set up beyond the sandbox itself.
    or three desktops beside Chrome.
 2. **First run.** The first `computer_*` call or "Open computer" installs the
    stack with `apt` (XFCE, xdotool, scrot, xclip, wmctrl, dbus-x11, fonts,
-   plus the extra desktop packages from Settings → Tools), writes the marker
+   plus the extra desktop packages from Settings → Features), writes the marker
    `~/.tiny-agents/computer-stack-v1`, and starts the desktop. The panel shows
    "Setting up the computer on the VM" meanwhile. Bump
    `COMPUTER_STACK_VERSION` in `computer-vm-setup.ts` to re-run it on every VM.
 3. **Adding apps.** From the terminal page: `sudo apt install libreoffice-calc
    gimp`; they appear in the XFCE menu and in `computer_list_apps` on the next
    call. Or add `libreoffice-calc, gimp` to the extra desktop packages in
-   Settings → Tools (a later addition installs on the next start).
-4. **Settings (all optional), in Settings → Tools:** the desktop size
+   Settings → Features (a later addition installs on the next start).
+4. **Settings (all optional), in Settings → Features:** the desktop size
    (`1280x800`; 640x480 to 1920x1200; 1024x768 and 1280x800 suit models best)
    and the extra desktop packages. A change closes open desktops. The old env
    variables `COMPUTER_DESKTOP_SIZE` and `COMPUTER_EXTRA_PACKAGES` still work
@@ -241,8 +242,8 @@ There is nothing to set up beyond the sandbox itself.
    `~/.tiny-agents/computer-profiles/<profile>/` (XFCE settings, app state);
    the next call starts a fresh desktop. Files in `~` are untouched.
 
-Without `SANDBOX_HOST` nothing changes: the toolkit offers the model no
-tools, the bot editor shows its setup hint, the chat shows no Computer
+With the Computer switch off (the default) nothing changes: the toolkit is
+not loaded, so the model sees no tools, the bot editor shows its setup hint, the chat shows no Computer
 toggle, and boot needs no new variable.
 
 ## Tests

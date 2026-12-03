@@ -51,7 +51,7 @@ export const noWorkerLocator: ClaudeWorkerLocator = {
   resolve: () =>
     Promise.reject(
       new Error(
-        "Claude subscription engine has no sandbox to run on. Set SANDBOX_HOST (or run `pnpm sandbox:up`).",
+        "Claude subscription engine has no sandbox to run on. Turn on Sandbox and set its host in Settings → Features.",
       ),
     ),
   prepare: () => {},

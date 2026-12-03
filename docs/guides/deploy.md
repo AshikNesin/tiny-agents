@@ -58,13 +58,15 @@ Set these on the host; defaults and the full list are in the
   `AGENT_DB_PATH` and `UPLOADS_DIR` (they default onto the `/data` volume;
   tiny-agents keeps the database at `/data/app.db`, the pi-durable store at
   `/data/agent.db`). Do not set `PORT`; the platform injects it.
-- **In Settings, not env**: Pushover, the TinyFish key and the browser,
-  sandbox and desktop limits (Settings → Notifications and Settings → Tools).
+- **In Settings, not env**: Pushover (Settings → Notifications), and the
+  opt-in features with their keys and limits: Sandbox (and its host),
+  Browser, Computer, Web search and Voice input (Settings → Features). All
+  of them are off on a new install.
 - **Optional**: `RP_ID` (only for a parent domain), `CORS_ALLOWED_ORIGINS` (only when another origin
   calls the API), `SENTRY_DSN` and `SENTRY_RELEASE` (see
-  [Sentry source maps](./sentry-source-maps.md); in production `SENTRY_DSN`
-  defaults to the tiny-agents project DSN, and the SDK costs ~50 MB of
-  RSS — see [Memory](#memory)).
+  [Sentry source maps](./sentry-source-maps.md); Sentry is off unless
+  `SENTRY_DSN` is set, and the SDK costs ~50 MB of RSS — see
+  [Memory](#memory)).
 - **Behind a reverse proxy** (Coolify's Traefik, Railway's edge, the exe.dev
   HTTPS proxy): the server reads `X-Forwarded-For` only from a trusted proxy.
   By default that is loopback and the private networks, which covers a proxy
@@ -135,6 +137,18 @@ macOS for the same workload), Node version and allocator behaviour (±5% run
 to run here).
 
 ### Small instances
+
+A small server (for example a fly.io free machine with 256 MB) runs chat,
+bots, routines, tasks and memory. Keep these off:
+
+- **Every switch in Settings → Features.** They start off on a new install.
+  Browser starts Chromium on this server when no sandbox is set (hundreds of
+  MB); Voice input loads a speech model of about 730 MB on first use; Sandbox
+  and Computer need a separate VM.
+- **`SENTRY_DSN`** unset (saves ~50 MB).
+
+The only env you need is the [production environment](#production-environment) list.
+Then cap the heap:
 
 Node sizes its default heap from the memory it sees on the host, not from a
 container limit, so cap it explicitly on hosts with a small memory quota

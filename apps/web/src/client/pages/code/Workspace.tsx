@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Code2, Maximize2, Minimize2, X } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, monoClass } from "@groot/ui";
+import { EmptyState } from "@groot/ui";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
@@ -626,12 +626,14 @@ function NotConfigured({ brand }: { brand: { to: string; label: string } }) {
           title="No coding agent is connected"
           description={
             <>
-              Connect a sandbox with <code className={monoClass}>SANDBOX_HOST</code> and restart, or
-              add the Claude plan in{" "}
-              <Link to="/settings/models" className="text-foreground underline underline-offset-2">
-                Settings → Models
-              </Link>
-              . See docs/features/code.md.
+              Turn on Sandbox in{" "}
+              <Link
+                to="/settings/features"
+                className="text-foreground underline underline-offset-2"
+              >
+                Settings → Features
+              </Link>{" "}
+              and restart. See docs/features/code.md.
             </>
           }
         />

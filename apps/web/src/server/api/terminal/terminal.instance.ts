@@ -9,6 +9,10 @@ export function getTerminalService(): TerminalService {
   return (app().terminalService = service);
 }
 
+export function resetTerminalService(): void {
+  app().terminalService = undefined;
+}
+
 export function setTerminalServiceForTests(fake: TerminalService | undefined): void {
   app().terminalService = fake;
 }

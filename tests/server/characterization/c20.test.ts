@@ -40,7 +40,7 @@ describe("C20: the sandbox toolkit with no sandbox", () => {
     const connection = sandboxConnection(appEnv({}));
     expect(connection).toBeUndefined();
     const sandbox = createSandboxToolkit({ connection });
-    expect(sandbox.setupHint).toBe("Set SANDBOX_HOST to enable the sandbox.");
+    expect(sandbox.setupHint).toBe("Turn on Sandbox and set its host in Settings → Features.");
 
     const offered: string[][] = [];
     const runtime = await openTestRuntime({
@@ -72,6 +72,8 @@ describe("C20: the sandbox toolkit with no sandbox", () => {
     expect(offered[0]).toEqual(expect.arrayContaining(["read_file", "run_command", "write_file"]));
     expect(offered[0]).not.toContain("web_search");
     expect(offered[0]).not.toContain("web_fetch");
-    expect(reply).toBe("RESULT:Sandbox is not configured: set SANDBOX_HOST on the server.");
+    expect(reply).toBe(
+      "RESULT:Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
+    );
   }, 15_000);
 });

@@ -1,5 +1,4 @@
 import { Globe, Monitor } from "lucide-react";
-import { monoClass } from "@groot/ui";
 import type {
   BrowserStatus,
   ComputerStatus,
@@ -92,8 +91,8 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       title: "No live view for this browser.",
       note: (bot) => (
         <>
-          {bot} is using a headless browser on this server. Point{" "}
-          <span className={monoClass}>SANDBOX_HOST</span> at a VM to watch it and take control.
+          {bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features
+          to watch it and take control.
         </>
       ),
     },

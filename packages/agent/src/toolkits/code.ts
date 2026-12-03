@@ -148,7 +148,7 @@ function codeTools(options: CodeToolkitOptions) {
   const notConfigured = () =>
     fail(
       options.setupHint ??
-        "No coding agent is configured: set SANDBOX_HOST, or turn on the Claude plan.",
+        "No coding agent is configured: turn on Sandbox and set its host in Settings → Features.",
     );
 
   async function startTool(

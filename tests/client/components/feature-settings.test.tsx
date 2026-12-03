@@ -1,17 +1,19 @@
 /**
  * @vitest-environment jsdom
  *
- * Settings → Tools: keys and limits that were env variables. A saved key is
- * never shown back, and a value the server environment sets is read-only.
+ * Settings → Features: switches for the opt-in features, and the keys and
+ * limits each one uses. A saved key is never shown back, and a value the
+ * server environment sets is read-only.
  */
 import React from "react";
 import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { ToolSetupSettings } from "@/components/ToolSetupSettings";
+import { FeatureSettings } from "@/components/FeatureSettings";
 import { fakeApi } from "../fakes/api";
 import {
   OPTION_KEYS,
+  type Features,
   type OptionsData,
   type OptionView,
 } from "../../../apps/web/src/shared/api/options";
@@ -34,11 +36,50 @@ function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): Opt
   };
 }
 
+const ALL_ON: Features = {
+  sandbox: true,
+  browser: true,
+  computer: true,
+  webSearch: true,
+  voice: true,
+};
+
 beforeEach(() => {
   api = fakeApi();
+  api.get("/features", () => ({ features: ALL_ON }));
 });
 
-describe("ToolSetupSettings", () => {
+describe("FeatureSettings", () => {
+  it("turns a feature on and then shows its settings", async () => {
+    let features: Features = { ...ALL_ON, browser: false };
+    api.get("/features", () => ({ features }));
+    api.get("/options", () => data());
+    const sent: unknown[] = [];
+    api.put("/features/:name", (request) => {
+      sent.push([request.params.name, request.body]);
+      features = { ...features, browser: true };
+      return { features };
+    });
+    render(<FeatureSettings />);
+
+    await screen.findByLabelText("Sandbox host");
+    expect(screen.queryByLabelText("Browser language")).toBeNull();
+    await userEvent.click(screen.getByRole("switch", { name: "Browser" }));
+
+    expect(sent).toEqual([["browser", { on: true }]]);
+    expect(await screen.findByLabelText("Browser language")).toBeTruthy();
+  });
+
+  it("keeps Computer off until the sandbox is on", async () => {
+    api.get("/features", () => ({ features: { ...ALL_ON, sandbox: false, computer: false } }));
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    const computer = await screen.findByRole("switch", { name: "Computer" });
+    expect(computer.hasAttribute("data-disabled")).toBe(true);
+    expect(screen.getByText(/Turn on Sandbox first/)).toBeTruthy();
+  });
+
   it("saves a key and then shows it only as saved", async () => {
     let state = data();
     api.get("/options", () => state);
@@ -48,7 +89,7 @@ describe("ToolSetupSettings", () => {
       state = data({ tinyfishApiKey: { set: true } });
       return state;
     });
-    render(<ToolSetupSettings />);
+    render(<FeatureSettings />);
 
     await userEvent.type(await screen.findByLabelText("TinyFish API key"), "tf-123");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -65,7 +106,7 @@ describe("ToolSetupSettings", () => {
         browserLocale: { value: "de-DE", set: true, env: "BROWSER_LOCALE" },
       }),
     );
-    render(<ToolSetupSettings />);
+    render(<FeatureSettings />);
 
     const field = (await screen.findByLabelText("Browser language")) as HTMLInputElement;
     expect(field.value).toBe("de-DE");

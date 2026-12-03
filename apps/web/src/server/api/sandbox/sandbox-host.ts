@@ -20,6 +20,8 @@ import {
 } from "@tiny-agents/sandbox/microvm";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
+import { featureOn } from "../options/features";
+import { option } from "../options/options";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
 
 function sandboxProvider(env: AppEnv = appEnv()): "ssh" | "microvm" {
@@ -27,8 +29,8 @@ function sandboxProvider(env: AppEnv = appEnv()): "ssh" | "microvm" {
 }
 
 export function sandboxHost(env: AppEnv = appEnv()): string | undefined {
-  if (sandboxProvider(env) === "microvm") return undefined;
-  return env.SANDBOX_HOST ?? (env.NODE_ENV === "production" ? "tiny-agents-vm" : undefined);
+  if (!featureOn("sandbox") || sandboxProvider(env) === "microvm") return undefined;
+  return option("sandboxHost", env);
 }
 
 function sandboxHostKeys(): HostKeyStore {
@@ -73,17 +75,19 @@ export function sandboxPrivateKey(env: AppEnv = appEnv()): string | undefined {
 export function sandboxEndpoint(env: AppEnv = appEnv()): SshEndpoint | undefined {
   const host = sandboxHost(env);
   if (!host) return undefined;
+  const port = option("sandboxPort", env);
   return {
     host,
-    port: env.SANDBOX_PORT ? Number(env.SANDBOX_PORT) : undefined,
-    user: env.SANDBOX_USER,
+    port: port ? Number(port) : undefined,
+    user: option("sandboxUser", env),
     hostKeys: sandboxHostKeys(),
     privateKey: sandboxPrivateKey(env),
   };
 }
 
 export function sandboxConfigured(env: AppEnv = appEnv()): boolean {
-  return sandboxProvider(env) === "microvm" ? true : Boolean(sandboxHost(env));
+  if (sandboxProvider(env) === "microvm") return featureOn("sandbox");
+  return Boolean(sandboxHost(env));
 }
 
 interface MicrovmSettings {
@@ -114,7 +118,7 @@ export function microvmSettings(env: AppEnv = appEnv()): MicrovmSettings {
     image,
     imageVersion: env.SANDBOX_MICROVM_IMAGE_VERSION,
     egressConnectors: egress ? [egress] : undefined,
-    user: env.SANDBOX_USER,
+    user: option("sandboxUser", env),
     auth,
     roleArn,
     issuer: oidcIssuer(env),
@@ -175,6 +179,7 @@ function microvmSettingsOrProblem(env: AppEnv): MicrovmSettings | Error {
 }
 
 function sandboxMachine(env: AppEnv): { key: string; machine: SandboxMachine } | undefined {
+  if (!featureOn("sandbox")) return undefined;
   if (sandboxProvider(env) === "microvm") {
     const settings = microvmSettingsOrProblem(env);
     if (settings instanceof Error) {

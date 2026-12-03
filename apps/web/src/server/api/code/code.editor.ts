@@ -4,6 +4,7 @@ import { DEFAULT_SSH_USER } from "@tiny-agents/sandbox";
 import type { EditorSshTarget } from "../../../shared/api/code";
 import { appEnv, type AppEnv } from "../../env";
 import { sandboxHost } from "../sandbox/sandbox-host";
+import { option } from "../options/options";
 
 function remoteHost(host: string | undefined): string | null {
   if (!host) return null;
@@ -13,11 +14,11 @@ function remoteHost(host: string | undefined): string | null {
 function sandboxTarget(env: AppEnv): EditorSshTarget | null {
   const host = sandboxHost(env);
   if (!host) return null;
-  const port = Number(env.SANDBOX_PORT);
+  const port = Number(option("sandboxPort", env));
   const keyFile = env.SANDBOX_SSH_KEY_FILE;
   return {
     host: remoteHost(host),
-    user: env.SANDBOX_USER ?? DEFAULT_SSH_USER,
+    user: option("sandboxUser", env) ?? DEFAULT_SSH_USER,
     port: Number.isInteger(port) && port > 0 && port !== 22 ? port : null,
     keyFile: keyFile ? resolve(keyFile) : null,
   };

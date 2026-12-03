@@ -8,6 +8,7 @@ import {
 import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { isLocale, isTimeZone, option } from "../options/options";
+import { featureOn } from "../options/features";
 import { app } from "../../app-root";
 
 function browserTransport(env: AppEnv = appEnv()): BrowserTransport {
@@ -31,11 +32,12 @@ function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: stri
 }
 
 export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined {
+  if (!featureOn("browser")) return "Turn on Browser in Settings → Features.";
   if (env.BROWSER_EXECUTABLE_PATH) {
-    return "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and set SANDBOX_HOST for a live browser on the sandbox VM.";
+    return "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM.";
   }
   if (!sandboxConfigured(env)) {
-    return "Bots browse headless on this server, so there is nothing to show. Set SANDBOX_HOST for a live browser on the sandbox VM.";
+    return "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.";
   }
   return undefined;
 }

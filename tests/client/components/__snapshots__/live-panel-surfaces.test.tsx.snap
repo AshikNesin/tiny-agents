@@ -1491,13 +1491,7 @@ exports[`BrowserPanel states > headless > markup 1`] = `
                 <span
                   class="mx-auto block max-w-sm"
                 >
-                  Surfer is using a headless browser on this server. Point 
-                  <span
-                    class="font-mono text-[0.9em]"
-                  >
-                    SANDBOX_HOST
-                  </span>
-                   at a VM to watch it and take control.
+                  Surfer is using a headless browser on this server. Turn on Sandbox in Settings → Features to watch it and take control.
                 </span>
               </p>
             </div>
@@ -1530,9 +1524,7 @@ exports[`BrowserPanel states > headless > outline 1`] = `
     div [testid=browser-headless]
       icon lucide-monitor-off
       "No live view for this browser."
-      "Surfer is using a headless browser on this server. Point"
-      "SANDBOX_HOST"
-      "at a VM to watch it and take control.""
+      "Surfer is using a headless browser on this server. Turn on Sandbox in Settings → Features to watch it and take control.""
 `;
 
 exports[`BrowserPanel states > live, a bot with its own browser > markup 1`] = `

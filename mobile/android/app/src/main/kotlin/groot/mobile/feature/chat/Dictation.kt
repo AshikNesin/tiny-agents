@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -149,6 +150,10 @@ fun DictationButton(draft: String, onDraftChange: (String) -> Unit, enabled: Boo
     }
 
     DisposableEffect(Unit) { onDispose { run?.let { it.recording.set(false); it.socket?.close(1000, null) } } }
+
+    var voiceOn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { voiceOn = runCatching { container.api.featureOn("voice") }.getOrDefault(false) }
+    if (!voiceOn) return
 
     val label = when (state) {
         DictationState.Idle -> "Voice input"

@@ -8,7 +8,7 @@ import { Settings, type SettingsSection } from "@groot/shell/pages/settings/Sett
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
 import { ToolDefaultsSettings } from "../../components/ToolDefaultsSettings";
-import { ToolSetupSettings } from "../../components/ToolSetupSettings";
+import { FeatureSettings } from "../../components/FeatureSettings";
 import { PushoverKeys } from "../../components/PushoverKeys";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
 import { useViewer, viewerRole } from "../../queries/viewer";
@@ -22,12 +22,8 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   appearance: <ThemeSettings />,
   security: <PasskeyManager />,
   models: <ModelsSettings />,
-  tools: (
-    <div className="space-y-8">
-      <ToolDefaultsSettings />
-      <ToolSetupSettings />
-    </div>
-  ),
+  features: <FeatureSettings />,
+  tools: <ToolDefaultsSettings />,
   notifications: (
     <NotificationSettings
       destinations={[{ id: "webpush", label: "Phone app", details: <PhoneNotificationSettings /> }]}
