@@ -27,16 +27,16 @@ concurrency:
 
 jobs:
   react-doctor:
-    # Never execute fork pull requests on the persistent, privileged runner.
+    # Never execute fork pull requests with this repository's token.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     steps:
       # fetch-depth: 0 gives React Doctor the full git history it needs to find the merge base with the target branch. Without it a shallow checkout has no merge base, so PR runs can't compare against the base and fall back to reporting every issue in the changed files (pre-existing ones included) instead of only the ones the PR introduced.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
 
-      # Pinned to the commit behind v2: third-party code on a privileged runner.
+      # Pinned to the commit behind v2: third-party code with this repository's token.
       # Bump deliberately after reviewing the new release.
       - uses: millionco/react-doctor@695e46eee203a5d1855020191aa7e9c010a1250e # v2
         # Advisory by default: React Doctor reports findings on every PR — a
