@@ -40,7 +40,8 @@ So:
    to `/setup`, where you make the first account. The app keeps that URL as
    `ORIGIN`, which passkeys use. To choose it yourself, put
    `ORIGIN=https://agents.example.com` in a `.env` file beside
-   `compose.yaml`.
+   `compose.yaml` before step 2, or run `docker compose up -d` again after
+   you add it.
 4. Add a model in **Settings → Models**.
 
 The compose file publishes port 3000 on `127.0.0.1` only. Put a reverse

@@ -29,8 +29,9 @@ To override, copy `.env.example` to `.env` (git-ignored); `pnpm dev`,
 
 Validated once at boot by `parseEnv()` in `packages/core/src/env.ts`; the same
 schema reads `process.env`. Empty strings count
-as unset. In production (`NODE_ENV=production`) the variables marked
-**required** must be set and the development fallbacks are refused.
+as unset. In production (`NODE_ENV=production`) the development fallbacks
+are refused; the app makes its missing secrets and learns `ORIGIN` on first
+setup.
 
 | Variable                                                             | Dev default                                     | Production                    | Notes                                                                                                                                             |
 | -------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

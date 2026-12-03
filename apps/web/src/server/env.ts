@@ -148,15 +148,29 @@ function browserOrigin(header: string | undefined): URL | undefined {
   return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
 }
 
-export function learnOrigin(
-  header: string | undefined,
-  source: NodeJS.ProcessEnv = process.env,
-): void {
+interface SetupRequest {
+  origin: string | undefined;
+  hosts: (string | undefined)[];
+}
+
+function reportUnsavedOrigin(origin: string, error: unknown): void {
+  console.error(
+    `ORIGIN ${origin} is in use but can't be saved (${(error as Error).message}). ` +
+      "Set ORIGIN in the environment to keep it after a restart.",
+  );
+}
+
+export function learnOrigin(request: SetupRequest, source: NodeJS.ProcessEnv = process.env): void {
   const read = appEnv(source);
-  const url = browserOrigin(header);
+  const url = browserOrigin(request.origin);
   if (read.ORIGIN || read.NODE_ENV !== "production" || !url) return;
+  if (!request.hosts.includes(url.host)) return;
   const file = savedFile(read, source);
-  writeSaved(file, { ...readSaved(file), ORIGIN: url.origin });
+  try {
+    writeSaved(file, { ...readSaved(file), ORIGIN: url.origin });
+  } catch (error) {
+    reportUnsavedOrigin(url.origin, error);
+  }
   source.ORIGIN = url.origin;
   env.ORIGIN = url.origin;
   if (!read.RP_ID) env.RP_ID = url.hostname;
