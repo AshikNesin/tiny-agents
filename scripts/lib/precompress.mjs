@@ -21,7 +21,7 @@ export async function precompress(dir) {
       const [br, gz] = await Promise.all([
         brotli(source, {
           params: {
-            [zlib.constants.BROTLI_PARAM_QUALITY]: 11,
+            [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
             [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
           },
         }),
