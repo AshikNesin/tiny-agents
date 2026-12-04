@@ -326,12 +326,18 @@ export function pageSession(
         const onPopup = (tab: Page) => {
           opened ??= tab;
         };
+        let lateTab: Promise<Page | undefined> | undefined;
         current.on("popup", onPopup);
         try {
-          await cued(current, ref, () => settleAfter(current, () => clickRef(current, ref)));
-          opened ??= await current
-            .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
-            .catch(waitTimedOut);
+          await cued(current, ref, () =>
+            settleAfter(current, async () => {
+              await clickRef(current, ref);
+              lateTab = current
+                .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
+                .catch(waitTimedOut);
+            }),
+          );
+          opened ??= await lateTab;
         } finally {
           current.off("popup", onPopup);
         }
