@@ -483,7 +483,13 @@ export function CodeWorkspace() {
   if (harnessList.length === 0) return <NotConfigured brand={brand} />;
   if (reviewId) {
     return (
-      <Suspense fallback={<Spinner />}>
+      <Suspense
+        fallback={
+          <div className="flex h-dvh items-center justify-center">
+            <Spinner />
+          </div>
+        }
+      >
         <PullReview reviewId={reviewId} harnesses={harnesses} rows={rows} />
       </Suspense>
     );
