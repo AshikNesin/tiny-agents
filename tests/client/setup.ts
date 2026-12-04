@@ -1,4 +1,4 @@
-import { expect, afterEach, beforeEach } from "vite-plus/test";
+import { expect, afterEach, beforeAll, beforeEach } from "vite-plus/test";
 import { cleanup, configure } from "@testing-library/react";
 import * as matchers from "@testing-library/jest-dom/matchers";
 import { MotionGlobalConfig } from "motion/react";
@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { pinClockWhileLoadingAndBeforeEachTest } from "../test-clock";
 
 pinClockWhileLoadingAndBeforeEachTest();
+
+beforeAll(() => import("@/lib/markdown-view"));
 
 const FAIL_BEFORE_TEST_TIMEOUT_MS = 200;
 

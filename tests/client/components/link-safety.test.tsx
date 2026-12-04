@@ -10,7 +10,7 @@ import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vite-plus/test";
-import { markdownComponents } from "@/lib/markdown";
+import { markdownComponents } from "@/lib/markdown-view";
 import { ToolRow } from "@/components/chat-message/ToolRow";
 import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
 import type { ChatToolCall } from "@/lib/chat-types";

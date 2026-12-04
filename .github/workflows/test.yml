@@ -113,6 +113,7 @@ jobs:
             # --offline: from the store the setup restored, never the network.
             pnpm install --frozen-lockfile --prod --ignore-scripts --offline --filter tiny-agents
             pnpm rebuild
+            scripts/prune-runtime.sh
           )
           node scripts/prod-smoke.mjs ../pruned-boot
       - if: matrix.part == 2

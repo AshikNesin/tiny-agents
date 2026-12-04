@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { markdownComponents } from "@/lib/markdown";
+import { markdownComponents } from "@/lib/markdown-view";
 
 const P = markdownComponents.p;
 const Img = ({ node }: { node: { tagName: string } }) => (
