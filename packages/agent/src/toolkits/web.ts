@@ -1,6 +1,5 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
 import { Type } from "typebox";
 import { pinnedLookup } from "../node/pinned-lookup";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
@@ -409,6 +408,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
 }
 
 export const pinnedFetch: PinnedFetch = async (url, addresses, init) => {
+  const { Agent, fetch: undiciFetch } = await import("undici");
   const dispatcher = new Agent({ connect: { lookup: pinnedLookup(addresses) } });
   try {
     const response = await undiciFetch(url.href, {

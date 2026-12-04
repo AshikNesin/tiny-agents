@@ -1,6 +1,5 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { lookup as dnsLookupCallback, type LookupAddress } from "node:dns";
-import { Agent, fetch as undiciFetch } from "undici";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
@@ -133,11 +132,17 @@ const CREDENTIAL_HEADERS = [
 
 type HostResolver = (hostname: string) => Promise<string[]>;
 
-const defaultSend = (url: string, init: RequestInit, dispatcher: unknown): Promise<Response> =>
-  undiciFetch(url, {
+const defaultSend = async (
+  url: string,
+  init: RequestInit,
+  dispatcher: unknown,
+): Promise<Response> => {
+  const { fetch: undiciFetch } = await import("undici");
+  return (await undiciFetch(url, {
     ...(init as Parameters<typeof undiciFetch>[1]),
     ...(dispatcher ? { dispatcher: dispatcher as never } : {}),
-  }) as unknown as Promise<Response>;
+  })) as unknown as Response;
+};
 
 const defaultResolve: HostResolver = async (hostname) =>
   (await dnsLookup(hostname, { all: true })).map((entry) => entry.address);
@@ -181,6 +186,7 @@ export async function guardedFetch(
   const send = options.send ?? defaultSend;
   for (let hop = 0; ; hop++) {
     const addresses = await resolvePinned(url, options.allowPrivateNetwork, options.resolveHost);
+    const { Agent } = await import("undici");
     const dispatcher = new Agent({ connect: { lookup: pinnedLookup(addresses) } });
     let response: Response;
     try {
