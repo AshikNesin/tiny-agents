@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Code2, Maximize2, Minimize2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -23,18 +23,26 @@ import { useResource } from "../../queries/resource";
 import { harnessOf, useCodeStore } from "../../store/code";
 import { useUiStore, type CodePane } from "../../store/ui";
 import { PageKeys, Kbd, useKeyCommands, type KeyCommand } from "../../components/keys";
-import { FilesPane, type FilesFocus } from "./FilesPane";
+import type { FilesFocus } from "./FilesPane";
 import { NewThread } from "./NewThread";
 import { TerminalPane } from "./TerminalPane";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { PullPanel } from "./PullPanel";
 import { useArchive } from "./controls";
 import { NextSteps } from "./NextSteps";
-import { PullReview } from "./PullReview";
 import { ResizablePane } from "./ResizablePane";
-import { ReviewPanel } from "./ReviewPanel";
 import { ThreadList } from "./ThreadList";
 import { ThreadView } from "./ThreadView";
+
+const FilesPane = lazy(() =>
+  import("./FilesPane").then((module) => ({ default: module.FilesPane })),
+);
+const PullReview = lazy(() =>
+  import("./PullReview").then((module) => ({ default: module.PullReview })),
+);
+const ReviewPanel = lazy(() =>
+  import("./ReviewPanel").then((module) => ({ default: module.ReviewPanel })),
+);
 
 const PANES: Array<{ id: CodePane; label: string; keys: string }> = [
   { id: "changes", label: "Changes", keys: "1" },
@@ -473,7 +481,19 @@ export function CodeWorkspace() {
     );
   }
   if (harnessList.length === 0) return <NotConfigured brand={brand} />;
-  if (reviewId) return <PullReview reviewId={reviewId} harnesses={harnesses} rows={rows} />;
+  if (reviewId) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex h-dvh items-center justify-center">
+            <Spinner />
+          </div>
+        }
+      >
+        <PullReview reviewId={reviewId} harnesses={harnesses} rows={rows} />
+      </Suspense>
+    );
+  }
 
   const full = Boolean(threadId) || composing;
   return (
@@ -565,39 +585,41 @@ export function CodeWorkspace() {
             onClose={() => setPane(null)}
           />
           <div className="min-h-0 flex-1" data-testid="code-pane">
-            {openPane === "pr" ? (
-              <PullPanel
-                threadId={threadId}
-                refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
-                onAttach={(text) => {
-                  setInsert({ text, nonce: Date.now() });
-                  if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
-                }}
-                onReview={async (url) => {
-                  const review = await reviewsApi.open({ body: { pr: url } });
-                  navigate(reviewPath(review.id));
-                }}
-                onArchive={archive}
-              />
-            ) : openPane === "files" ? (
-              <FilesPane
-                threadId={threadId}
-                refreshKey={changesKey}
-                focus={filesFocus}
-                onFocused={clearFilesFocus}
-                editor={harness && row?.cwd ? { harness, folder: row.cwd } : undefined}
-              />
-            ) : openPane === "terminal" && project ? (
-              <TerminalPane threadId={threadId} place={row?.cwd ?? project.name} />
-            ) : project ? (
-              <ReviewPanel
-                threadId={threadId}
-                baseBranch={project.baseBranch}
-                refreshKey={changesKey}
-                editable
-                commenting={commenting}
-              />
-            ) : null}
+            <Suspense fallback={<Spinner />}>
+              {openPane === "pr" ? (
+                <PullPanel
+                  threadId={threadId}
+                  refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
+                  onAttach={(text) => {
+                    setInsert({ text, nonce: Date.now() });
+                    if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
+                  }}
+                  onReview={async (url) => {
+                    const review = await reviewsApi.open({ body: { pr: url } });
+                    navigate(reviewPath(review.id));
+                  }}
+                  onArchive={archive}
+                />
+              ) : openPane === "files" ? (
+                <FilesPane
+                  threadId={threadId}
+                  refreshKey={changesKey}
+                  focus={filesFocus}
+                  onFocused={clearFilesFocus}
+                  editor={harness && row?.cwd ? { harness, folder: row.cwd } : undefined}
+                />
+              ) : openPane === "terminal" && project ? (
+                <TerminalPane threadId={threadId} place={row?.cwd ?? project.name} />
+              ) : project ? (
+                <ReviewPanel
+                  threadId={threadId}
+                  baseBranch={project.baseBranch}
+                  refreshKey={changesKey}
+                  editable
+                  commenting={commenting}
+                />
+              ) : null}
+            </Suspense>
           </div>
         </ResizablePane>
       )}

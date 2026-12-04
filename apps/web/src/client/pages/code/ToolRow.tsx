@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -30,9 +30,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@groot/ui/c
 import { threadPath, type ToolItem } from "../../lib/code/api";
 import { describeTools, type ToolGroup } from "../../lib/code/transcript";
 import { formatDuration } from "../../lib/format";
-import { PatchView, diffStats } from "./UnifiedDiff";
+import { diffStats } from "./diff-stats";
 import { Images, Output } from "./ToolOutput";
 import type { TranscriptContext } from "./transcript-context";
+
+const PatchView = lazy(() =>
+  import("./UnifiedDiff").then((module) => ({ default: module.PatchView })),
+);
 
 export const failedTool = (call: ToolItem) =>
   call.status === "error" ||
@@ -282,11 +286,13 @@ export function ToolRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext 
                   <CodeBlockHeader>
                     <CodeBlockTitle>{call.diff.path}</CodeBlockTitle>
                   </CodeBlockHeader>
-                  <PatchView
-                    patch={call.diff.diff}
-                    path={call.diff.path}
-                    className="max-h-96 overflow-y-auto"
-                  />
+                  <Suspense fallback={<Spinner />}>
+                    <PatchView
+                      patch={call.diff.diff}
+                      path={call.diff.path}
+                      className="max-h-96 overflow-y-auto"
+                    />
+                  </Suspense>
                 </CodeBlock>
               )}
               {call.output && !call.diff && (
