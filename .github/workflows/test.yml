@@ -53,7 +53,7 @@ jobs:
         with:
           deps: ${{ matrix.part == 2 && 'store' || 'node_modules' }}
           tools: "true"
-          browser: ${{ matrix.part == 2 }}
+          browser: "true"
           github-token: ${{ github.token }}
       # tsc's incremental state from the latest run, keyed by content so a
       # fresh checkout reuses it. A miss means a cold check, on its cold budget.

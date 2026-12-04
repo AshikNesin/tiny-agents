@@ -322,11 +322,19 @@ export function pageSession(
     fillSecret: (fill) => guarded((current) => fillSecretFields(current, fill)),
     click: (ref) =>
       guarded(async (current) => {
-        const popup = current
-          .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
-          .catch(waitTimedOut);
-        await cued(current, ref, () => settleAfter(current, () => clickRef(current, ref)));
-        const opened = await popup;
+        let opened: Page | undefined;
+        const onPopup = (tab: Page) => {
+          opened ??= tab;
+        };
+        current.on("popup", onPopup);
+        try {
+          await cued(current, ref, () => settleAfter(current, () => clickRef(current, ref)));
+          opened ??= await current
+            .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
+            .catch(waitTimedOut);
+        } finally {
+          current.off("popup", onPopup);
+        }
         if (!opened) return { url: current.url() };
         await opened
           .waitForLoadState("domcontentloaded", { timeout: SETTLE_MS })

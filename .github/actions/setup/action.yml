@@ -17,8 +17,9 @@ inputs:
     default: "false"
   browser:
     description: >
-      Set to "true" for Playwright's headless Chromium (the layout scan,
-      scripts/layout-scan.mjs). Needs deps other than none.
+      Set to "true" for Playwright's pinned Chromium (the layout scan,
+      scripts/layout-scan.mjs, and the real-Chromium server tests in every
+      shard). Needs deps other than none.
     default: "false"
   github-token:
     description: Token for the gh fallback when a release download fails.
@@ -104,8 +105,9 @@ runs:
     # Playwright's pinned Chromium, keyed by the lockfile that pins Playwright.
     # Tests launch chromium.executablePath(), which only the full build
     # provides; with the headless shell alone they fell back to the runner's
-    # Google Chrome, which Playwright does not pin, and real-Chromium tests
-    # timed out at random.
+    # Google Chrome, which Playwright does not pin, whose cold first launch
+    # took about 28 s, so real-Chromium tests timed out at random. Every shard
+    # runs those tests, so every shard installs it.
     # The runner image carries the libraries Chrome links against, so only the
     # browser build downloads.
     - name: Restore Playwright Chromium
