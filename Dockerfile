@@ -19,7 +19,7 @@ RUN corepack enable
 COPY --from=build /out /app
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter tiny-agents \
     && pnpm rebuild \
-    && rm -f node_modules/.pnpm/@transcribe-cpp+*/node_modules/@transcribe-cpp/*/libggml-vulkan.so \
+    && scripts/prune-runtime.sh \
     && pnpm store prune \
     && rm -rf /root/.cache /root/.local/share/pnpm \
     && mkdir -p /data /sandbox-keys && chown node:node /data /sandbox-keys

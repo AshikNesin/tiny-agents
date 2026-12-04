@@ -543,6 +543,8 @@ describe("page interaction", () => {
     const noNavigation = () => Promise.reject(new Error("Timeout"));
     const page = {
       once: () => undefined,
+      on: () => undefined,
+      off: () => undefined,
       url: () => "https://example.com/form",
       viewportSize: () => null,
       mainFrame: () => ({}),
