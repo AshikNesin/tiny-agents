@@ -1,5 +1,11 @@
 # @groot/core
 
+## 2.5.1
+
+### Patch Changes
+
+- [#691](https://github.com/AshikNesin/tiny-agents/pull/691) [`cd24d2d`](https://github.com/AshikNesin/tiny-agents/commit/cd24d2d07a908a4b68047cb0f201902bb643b462) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The passkey library loads on the first passkey request, not at boot.
+
 ## 2.5.0
 
 ### Minor Changes

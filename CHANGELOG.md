@@ -1,5 +1,41 @@
 # tiny-agents
 
+## 1.12.0
+
+### Minor Changes
+
+- [#684](https://github.com/AshikNesin/tiny-agents/pull/684) [`a56d8ab`](https://github.com/AshikNesin/tiny-agents/commit/a56d8ababee2d409d30f5da270810fd23c0e9511) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Settings → Backup downloads one zip with copies of both databases, the uploaded files and `secrets.json`, after a step-up. Restore by unzipping it into the data folder while the server is stopped.
+
+- [#683](https://github.com/AshikNesin/tiny-agents/pull/683) [`157be73`](https://github.com/AshikNesin/tiny-agents/commit/157be73e5db63c380dac14326cb3a29dcec45687) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `compose.sandbox.yaml` runs the sandbox next to the app: `docker compose -f compose.yaml -f compose.sandbox.yaml up -d`. The app writes its public SSH key to `SANDBOX_PUBLIC_KEY_FILE` at boot and the sandbox container trusts it, so there is no host or key to set. Each change under `docker/sandbox` publishes `ghcr.io/ashiknesin/tiny-agents-sandbox` for amd64 and arm64.
+
+- [#681](https://github.com/AshikNesin/tiny-agents/pull/681) [`be319ce`](https://github.com/AshikNesin/tiny-agents/commit/be319ce3c16b9b6c955922186ce853b771b9e94b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Production no longer needs `ORIGIN`: when it is unset, the app keeps the URL of the browser that makes the first account at `/setup` in `secrets.json`. A set `ORIGIN` still wins.
+
+### Patch Changes
+
+- [#682](https://github.com/AshikNesin/tiny-agents/pull/682) [`bb34e66`](https://github.com/AshikNesin/tiny-agents/commit/bb34e6679aec8a7ead117caac81bd724eb225416) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `compose.yaml` has an `https` profile: `DOMAIN=your.host docker compose --profile https up -d` adds Caddy, which gets a certificate and serves the app on ports 80 and 443.
+
+- [#694](https://github.com/AshikNesin/tiny-agents/pull/694) [`cff6720`](https://github.com/AshikNesin/tiny-agents/commit/cff6720b63d0fb12c324c5bd46c8afcdda8dc674) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The web app loads the diff viewer, the Files pane and the PR review page only when they open, and it keeps the animation library in one shared chunk, so the first page load is smaller.
+
+- [#696](https://github.com/AshikNesin/tiny-agents/pull/696) [`d53904c`](https://github.com/AshikNesin/tiny-agents/commit/d53904c90830f94365fe86df383e24f39f684070) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The markdown renderer now loads beside the app instead of before it, so the first page load is smaller. The Docker image leaves out the Sentry CLI and the better-sqlite3 source and other-platform binaries, which the server never uses.
+  
+  A bot's click now follows a new tab that the page opens late, for example after a slow click handler, instead of staying on the old tab.
+
+- [#690](https://github.com/AshikNesin/tiny-agents/pull/690) [`aa78145`](https://github.com/AshikNesin/tiny-agents/commit/aa78145fc70a7e04dc93b922b31b3688107af52e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The server loads the 1Password SDK only when it first talks to 1Password, so an idle server without 1Password no longer starts its WASM core.
+
+- [#693](https://github.com/AshikNesin/tiny-agents/pull/693) [`66ec4ae`](https://github.com/AshikNesin/tiny-agents/commit/66ec4aeec1089f43849fbe0143810b7f474c4fb4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The web app loads most pages on first visit instead of in the first download. `apps/web/src/client/App.tsx` lists the pages it loads at once.
+
+- [#689](https://github.com/AshikNesin/tiny-agents/pull/689) [`0e53126`](https://github.com/AshikNesin/tiny-agents/commit/0e531262f0d901c719a6c586fb96d72dca19dd0e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The server loads Playwright only when a browser opens, so an idle server uses about 40 MB less memory.
+
+- [#691](https://github.com/AshikNesin/tiny-agents/pull/691) [`cd24d2d`](https://github.com/AshikNesin/tiny-agents/commit/cd24d2d07a908a4b68047cb0f201902bb643b462) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The server loads ssh2 only when it first opens an SSH connection or makes a key, so an idle server without a sandbox uses less memory.
+
+- [#691](https://github.com/AshikNesin/tiny-agents/pull/691) [`cd24d2d`](https://github.com/AshikNesin/tiny-agents/commit/cd24d2d07a908a4b68047cb0f201902bb643b462) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The server loads the voice library only when it first transcribes, and production no longer loads test helpers.
+
+- [#695](https://github.com/AshikNesin/tiny-agents/pull/695) [`e06f457`](https://github.com/AshikNesin/tiny-agents/commit/e06f4570f7122acf3ef10d9d1258bd32e30f406c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The Docker image leaves out Voice's Vulkan GPU library (about 42 MB). Voice runs on the CPU, so it works the same. The server loads `undici` only when a pinned web or model request first runs, which cuts about 2 MB from idle memory.
+
+- [#692](https://github.com/AshikNesin/tiny-agents/pull/692) [`784173a`](https://github.com/AshikNesin/tiny-agents/commit/784173affb902563a34075cb6c1926fb1d8d473e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The build writes brotli and gzip copies of the web app files, and the server sends them to browsers that accept them. The first page load drops from about 4.8 MB to about 1.1 MB with brotli, or 1.3 MB with gzip.
+
+- [#693](https://github.com/AshikNesin/tiny-agents/pull/693) [`66ec4ae`](https://github.com/AshikNesin/tiny-agents/commit/66ec4aeec1089f43849fbe0143810b7f474c4fb4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The Docker image installs only the server's packages and leaves out docs, tests and the web app's source maps. Its packages drop from about 793 MB to 422 MB. `pnpm start` and the image run Node with flags that lower the memory peak at boot; see "Small instances" in `docs/guides/deploy.md`.
+
 ## 1.11.0
 
 ### Minor Changes
