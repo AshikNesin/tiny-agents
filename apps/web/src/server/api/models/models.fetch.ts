@@ -140,7 +140,7 @@ const defaultSend = async (
   const { fetch: undiciFetch } = await import("undici");
   return (await undiciFetch(url, {
     ...(init as Parameters<typeof undiciFetch>[1]),
-    ...(dispatcher ? { dispatcher: dispatcher as never } : {}),
+    dispatcher: dispatcher as never,
   })) as unknown as Response;
 };
 

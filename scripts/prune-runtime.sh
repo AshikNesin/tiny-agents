@@ -1,6 +1,5 @@
 #!/bin/sh
 set -eu
-cd "${1:-.}"
 store=node_modules/.pnpm
 target="$(node -p 'process.platform + "-" + process.arch')"
 for dir in "$store"/better-sqlite3@*/node_modules/better-sqlite3; do
