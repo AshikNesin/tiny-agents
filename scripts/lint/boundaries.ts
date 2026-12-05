@@ -46,7 +46,7 @@ const bareBuiltins = [
 ].filter((m) => !R2_ALLOWED.includes(m));
 
 const R2_MESSAGE =
-  "R2: packages/core/src stays runtime-neutral (AGENTS.md). Use Web APIs (crypto.subtle, fetch, TextEncoder), or move Node-only code to packages/core/src/database/node.ts, packages/core/src/storage/node.ts or apps/web/src/server/entry.node.ts.";
+  "R2: packages/core/src stays runtime-neutral. Use Web APIs (crypto.subtle, fetch, TextEncoder), or move Node-only code to packages/core/src/database/node.ts, packages/core/src/storage/node.ts or apps/web/src/server/entry.node.ts.";
 
 const DRIZZLE_DRIVERS = [
   "better-sqlite3",
@@ -84,7 +84,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "(^|/)apps/|^@/|^@groot/web(/|$)",
           message:
-            "R1: packages never import from apps/ (AGENTS.md). Move the code into a package, or have the app pass it in.",
+            "R1: packages never import from apps/. Move the code into a package, or have the app pass it in.",
         },
       ],
     },

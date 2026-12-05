@@ -5,7 +5,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { enforcedRuleIds } from "./lint/boundaries";
 
-const AGENTS = "AGENTS.md";
+const AGENTS = "docs/reference/rules.md";
 const BOUNDARIES = "scripts/lint/boundaries.ts";
 const TABLE = "## Rules and their enforcers";
 const RULE_ID = /\bR\d+[a-z]?\b/g;

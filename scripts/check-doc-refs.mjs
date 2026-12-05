@@ -52,7 +52,8 @@ const SYNC_CONFIG = ".groot/boilerplate-sync.json";
 const syncedFromGroot = (() => {
   if (!fileSet.has(SYNC_CONFIG) || !fileSet.has("package.json")) return () => false;
   const config = JSON.parse(read(SYNC_CONFIG));
-  if (JSON.parse(read("package.json")).name === config.boilerplate?.name) return () => false;
+  const pkg = JSON.parse(read("package.json"));
+  if (pkg.name === config.boilerplate?.name || pkg.docRefs?.checkSyncedDocs) return () => false;
   const exclusions = config.additional_exclusions ?? [];
   return (f) => micromatch.isMatch(f, SYNCED_DOCS) && !micromatch.isMatch(f, exclusions);
 })();
@@ -91,6 +92,9 @@ const KNOWN_ABSENT_PATHS = new Set([
   ".plan-state.json",
   ".cursor/skills/",
   "../visual-plan/references/canvas.md",
+  "secrets.json",
+  ".tiny-agents/code.json",
+  "layout.json",
 ]);
 const SYNC_DOC_ONLY_PATHS = new Set([
   "postcss.config.js",

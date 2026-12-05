@@ -285,7 +285,7 @@ function checkRemovedExports(base: string, approved: ApprovedRemoval[]): void {
         if (now.has(name)) continue;
         if (approved.some((a) => a.subpath === subpath && a.name === name)) continue;
         console.error(
-          `${subpath}: export "${name}" is on ${base.slice(0, 7)} but gone now. Removing a kit export is a compatibility break (AGENTS.md): deprecate it in a minor release and remove it in the next major. For an approved removal add {"subpath": "${subpath}", "name": "${name}", "reason": "...", "until": "<the next major version>"} to ${REMOVALS_FILE}.`,
+          `${subpath}: export "${name}" is on ${base.slice(0, 7)} but gone now. Removing a kit export is a compatibility break: deprecate it in a minor release and remove it in the next major. For an approved removal add {"subpath": "${subpath}", "name": "${name}", "reason": "...", "until": "<the next major version>"} to ${REMOVALS_FILE}.`,
         );
         failed = true;
       }

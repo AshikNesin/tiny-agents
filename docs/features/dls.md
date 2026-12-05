@@ -217,7 +217,7 @@ skill, not mechanical patterns.
 `*.ts`, `*.tsx` and `*.css` in every client dir (`packages/*/src` and
 `apps/*/src/client`, so a new package or app is covered without an edit). It
 runs on every commit through the `vp staged` pre-commit hook
-(`vite.config.ts`) and in CI as a step of `.github/workflows/test.yml`, which
+(`vite.config.ts`) and in CI as a gate in `scripts/gates.mjs`, which
 catches `--no-verify` commits.
 
 | Rule                      | Catches                                                | Exempt                                                   |
@@ -232,5 +232,4 @@ catches `--no-verify` commits.
 | `transition-colors-hover` | `transition-colors`, `transition-all`                  | `packages/ui/src/` and `vendor/` (primitives own motion) |
 | `inline-mono-full-step`   | `font-mono text-sm` (or `base`, `lg`, `xl`)            | `typography.tsx`, `command.tsx`, `CommandPalette.tsx`    |
 
-An exemption goes in the rule's `allow` list in the script, with a comment
-saying why.
+An exemption goes in the rule's `allow` list in the script; its commit says why.

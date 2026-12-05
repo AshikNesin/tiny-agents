@@ -86,76 +86,12 @@ Lookup material.
 | [`../scripts/demo/README.md`](../scripts/demo/README.md)           | tiny-agents: the demo video and how to re-record it    |
 | [`demo/README.md`](./demo/README.md)                               | tiny-agents: the demo films, with what each one shows  |
 
-## `@tiny-agents/agent` entry points
+## Entry points and API surface
 
-`packages/agent` is the only module that touches pi-durable. Its root is that
-boundary; the areas that do not use pi-durable have their own subpaths, so a
-change to one does not churn the root. Each subpath is an entry file under
-`packages/agent/src/subpaths/`, listed in the package's `exports` and in the
-root `tsconfig.json` `paths` (which the server build also resolves through).
-No subpath loads pi-durable code.
-
-| Import                             | What it holds                                                                                       |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `@tiny-agents/agent`               | `AgentRuntime`, the conversation and chat types, the toolkits and capabilities, vault and MCP types |
-| `@tiny-agents/agent/claude-worker` | `createSandboxClaudeWorker` and its locator types (ADR 0010), the Claude sign-in shell line         |
-| `@tiny-agents/agent/peer-envelope` | Peer envelope parser; client-safe, imported by the client and the server                            |
-| `@tiny-agents/agent/testing`       | The faux-provider test runtime                                                                      |
-
-`@tiny-agents/agent/sandbox`, `/terminal`, `/browser` and `/computer` only
-re-export what they exported before the sandbox layer moved out, marked
-`@deprecated`; import from `@tiny-agents/sandbox` instead.
-
-The root exports only what something outside the package imports. Tests of
-the package's internals import the source module directly
-(`tests/server/app/agent/*`).
-
-Provider accounts and models are their own package, `@tiny-agents/models`
-(`packages/models`, one root entry): provider kinds and templates,
-discovery, test calls, `buildProviders` and the `ModelCatalog` the runtime
-takes. It uses pi-ai only and imports neither pi-durable nor
-`@tiny-agents/agent` (lint R11). The agent root still re-exports what it
-exported before the move, marked `@deprecated`; code in this repo imports
-from `@tiny-agents/models`.
-
-The sandbox VM layer is its own package too, `@tiny-agents/sandbox`
-(`packages/sandbox`): the SSH connection, terminal tabs, the browser and
-computer sessions and transports, their VM setup scripts and the forwarding
-server. It imports neither pi-durable nor `@tiny-agents/agent` (lint R11);
-the browser, computer and sandbox toolkits stay in `@tiny-agents/agent` and
-drive it ([ADR 0047](./adr/0047-sandbox-and-models-are-their-own-packages.md)). Its subpaths are entry files under
-`packages/sandbox/src/subpaths/`, listed in its `exports` and the root
-`tsconfig.json` `paths`.
-
-| Import                          | What it holds                                                                                                                                                                    |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@tiny-agents/sandbox`          | `createSandboxConnection` and its types (ADR 0013), `sshMachine` (ADR 0054), host keys, the SSH endpoint, the forwarding server, `shQuote`, the public-URL guards, `SecretValue` |
-| `@tiny-agents/sandbox/terminal` | `createTerminalService`, its errors, tmux session names                                                                                                                          |
-| `@tiny-agents/sandbox/browser`  | Browser sessions, the Chromium and remote CDP transports, the URL and ref guards, the secret-fill types                                                                          |
-| `@tiny-agents/sandbox/computer` | Desktop sessions, the X11 transport, desktop settings parsers                                                                                                                    |
-| `@tiny-agents/sandbox/testing`  | `startFakeSandboxServer`, an in-process SSH server for tests                                                                                                                     |
-
-## API surface
-
-| Prefix                                                                        | Purpose                                                | Auth                                   |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
-| `/api/v1/auth`                                                                | Login, logout, current user, users                     | Public login · JWT · admin key (users) |
-| `/api/v1/passkey`                                                             | Passkey registration, login, management                | Public login · JWT                     |
-| `/api/v1/bots`, `/api/v1/events`                                              | tiny-agents: bots, chats (SSE), past chats, browser    | JWT                                    |
-| `/api/v1/models`, `/api/v1/capabilities`                                      | tiny-agents: provider accounts, models, model roles    | JWT (mutating routes need step-up)     |
-| `/api/v1/tasks`, `/api/v1/routines`, `/api/v1/skills`                         | tiny-agents: tasks, routines, the skills library       | JWT                                    |
-| `/api/v1/people`, `/api/v1/memories`                                          | tiny-agents: guests, per-bot memory                    | JWT                                    |
-| `/api/v1/connections`, `/api/v1/vault`, `/api/v1/uploads`, `/api/v1/terminal` | tiny-agents: MCP servers, vault, attachments, terminal | JWT                                    |
-| `/api/v1/code`                                                                | tiny-agents: the Code page, threads, harnesses         | JWT                                    |
-| `/api/v1/notifications`                                                       | tiny-agents: push notification settings and status     | JWT                                    |
-| `/api/v1/jobs`                                                                | Job queue management + dashboard API                   | JWT                                    |
-| `/api/v1/storage`                                                             | File operations                                        | JWT                                    |
-| `/api/v1/settings`                                                            | App key-value settings                                 | JWT                                    |
-| `GET /health`                                                                 | Liveness (503 while shutting down)                     | None                                   |
-| `GET /ready`                                                                  | Readiness                                              | None                                   |
-
-Every JSON response uses the envelope `{ success, data }` or
-`{ success: false, error: { code, message, details } }`.
+Each package's entry points are the `exports` of its `package.json` (for
+example `packages/agent/package.json`). `pnpm routes` lists every API route
+with its access tier. Every JSON response uses the envelope `{ success, data }`
+or `{ success: false, error: { code, message, details } }`.
 
 ## Where new docs go
 

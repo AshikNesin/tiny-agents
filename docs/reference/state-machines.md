@@ -40,8 +40,7 @@ lost.
 | Job           | [`packages/jobs/src/lifecycle.ts`](../../packages/jobs/src/lifecycle.ts)                  | `jobs.state`                     | `packages/jobs` (groot-owned) |
 | Routine       | [`routine.ts`](../../apps/web/src/shared/machines/routine.ts) (derived, `routineState()`) | `enabled`, `paused_reason`, …    | `routines.arming.ts`          |
 
-Each machine file draws its graph in its header comment. The rules that ride
-on the edges:
+The rules that ride on the edges:
 
 - **Routine run.** Only `awaiting` has a way out. The resolver's settle is
   guarded, so a run is resolved, carded and pushed once, even when the idle
@@ -95,8 +94,7 @@ status string.
 
 ## Adding a machine
 
-1. Add `apps/web/src/shared/machines/<name>.ts` with `defineMachine` and its
-   graph in the header comment.
+1. Add `apps/web/src/shared/machines/<name>.ts` with `defineMachine`.
 2. Type the column: `text("status").$type<YourStatus>()`. No migration: the
    SQL does not change, and every stray string write stops compiling.
 3. Guard every write with `inArray(column, machine.sourcesOf(to))`.

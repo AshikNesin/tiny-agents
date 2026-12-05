@@ -1,6 +1,6 @@
 # 0058: Secrets reach the sandbox through trusted paths only
 
-- Status: **accepted** (amends [0006](0006-computer-is-a-desktop-on-the-vm.md), [0022](0022-github-through-gh-or-a-token.md))
+- Status: **accepted** (amends [0006](0006-computer-is-a-desktop-on-the-sandbox-vm.md), [0022](0022-github-through-gh-or-a-token.md))
 - Date: 2026-12-01
 
 ## Context

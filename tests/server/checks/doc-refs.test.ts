@@ -105,4 +105,17 @@ describe("check-doc-refs in a child project", () => {
       "2 dangling references in 2 docs",
     ]);
   });
+
+  it("checks the synced docs too when package.json opts in", () => {
+    writeFileSync(
+      path.join(child, "package.json"),
+      JSON.stringify({ name: "child-app", docRefs: { checkSyncedDocs: true } }),
+    );
+    const result = spawnSync("node", [SCRIPT], { cwd: child, encoding: "utf8" });
+    writeFileSync(path.join(child, "package.json"), CHILD_TREE["package.json"]!);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      "docs/features/todos.md:1  missing path src/todo/Todos.tsx. Fix the path or delete the sentence.",
+    );
+  });
 });
