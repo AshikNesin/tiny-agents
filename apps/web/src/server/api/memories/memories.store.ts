@@ -33,7 +33,7 @@ export function createMemoryStore(): MemoryStore {
         source: "capture",
         conversationId: String(conversationId),
       });
-      return { status: result.created > 0 ? "saved" : "duplicate" };
+      return { status: result.created + result.revived > 0 ? "saved" : "duplicate" };
     },
 
     async forget(conversationId, input) {
