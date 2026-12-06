@@ -56,12 +56,12 @@ More recipes in [API requests](./reference/api-requests.md).
 
 ## 3. Add a feature
 
-Follow [Adding a feature](./guides/development.md#adding-a-feature).
+Follow Adding a feature.
 
 ## Commands
 
 Every `pnpm` script is listed in
-[Development workflow](./guides/development.md#commands).
+Development workflow.
 
 ## Production checklist
 

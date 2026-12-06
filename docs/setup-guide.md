@@ -83,7 +83,7 @@ folder of `DATABASE_URL`, else `DATA_DIR`, else `./data` in development). `apply
 `apps/web/src/server/env.ts` lists what it makes.
 
 Models are not env: add provider accounts and their keys in **Settings →
-Models** after first sign-in, with no restart. Keys are kept in the vault. See [Models](./features/models.md).
+Models** after first sign-in, with no restart. Keys are kept in the vault. See Models.
 
 Coding agents (optional): the Sandbox switch with a host adds the Native harness to
 the Code page, and a Claude plan account (Settings → Models) with a sandbox adds
@@ -132,14 +132,14 @@ from git, with an **Update & restart** button in Settings → Updates. See
 One engine, SQLite, through Drizzle. The schema is TypeScript
 (`packages/core/src/database/schema.ts`, `packages/jobs/src/server/schema.ts`,
 `apps/web/src/server/db/schema.ts`); migrations are generated SQL in
-`apps/web/drizzle/`, applied automatically by the Node server at boot. See [Database migrations](./guides/database-migrations.md).
+`apps/web/drizzle/`, applied automatically by the Node server at boot. See Database migrations.
 
 ## Background jobs
 
 No broker: the `jobs` table is the queue. The Node entry starts a poller
 (`startWorkers()`).
 Tuning lives in `config.jobs` ([Config](./reference/config.md)); the API and handler model
-in [Background jobs](./features/jobs.md).
+in Background jobs.
 
 ## Verify the stack
 

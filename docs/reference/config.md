@@ -66,7 +66,7 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 
 The rate limits count in the app's `RateLimitStore`, in memory on Node
 (`memoryRateLimitStore()` in `entry.node.ts`). See
-[Rate limits and client addresses](../guides/architecture.md#rate-limits-and-client-addresses).
+Rate limits and client addresses.
 
 ## Env vs config
 
@@ -90,7 +90,7 @@ not at module top level (module-level reads see the development defaults).
 ## Claude plan engine
 
 The engine's switch and fallback are the Claude plan account in Settings →
-Models, not env ([Models](../features/models.md)). These tune the worker
+Models, not env (Models). These tune the worker
 connection. See [Use your Claude subscription](../claude-subscription.md).
 
 Each `CLAUDE_WORKER_*` variable and its default is read in

@@ -65,8 +65,7 @@ Explicitly out of scope (see §15 Roadmap):
   (`POST /api/v1/auth/users` with `X-Admin-Auth-Key: $ADMIN_AUTH_KEY`). No seeding from env.
 - Additional users can be created the same way, but **bots and conversations are not user-scoped** — every
   logged-in user sees everything (same as groot's `Todo`). Since shipped: **guests** (issue #145), added in
-  Settings → People, see only the bots shared with them (in the same chat as the owner) and Code; see
-  `docs/features/shared-bots.md`.
+  Settings → People, see only the bots shared with them (in the same chat as the owner) and Code.
 - Every `/api/v1` route (including SSE streams) except groot's public auth/passkey routes and `/health`
   requires a valid JWT.
 
@@ -98,7 +97,7 @@ Explicitly out of scope (see §15 Roadmap):
 
 - Models are owner data (issue #179, ADR 0016): the owner adds provider accounts (Anthropic, OpenAI,
   Gemini, OpenAI-compatible hosts, Cloudflare AI Gateway, the Claude plan) and picks their models in
-  **Settings → Models**, with no restart. See `docs/features/models.md`.
+  **Settings → Models**, with no restart.
 - The model picker lists those models, grouped by account; a model that can't run is greyed out with why.
 - With no model set up, a banner links to Settings → Models and sending is disabled.
 - A bot points at a model row; deleting a model in use asks which model takes over.
@@ -179,8 +178,7 @@ packages/agent  (only module that touches pi-durable)
 - **Ownership rule:** a generic change to a file synced from groot (`packages/{core,shell,ui,jobs}`,
   root `*.config.*` such as `vite.config.ts`, the config schema, `scripts/`, `docs/`) is made in groot first
   (see §12), then synced. tiny-agents does edit synced files for its own needs: `pnpm groot:sync` keeps
-  those edits through a three-way merge and reports a conflict when groot changes the same lines (see
-  `docs/guides/sync.md`). The Workers target and groot's AI package are deleted here.
+  those edits through a three-way merge and reports a conflict when groot changes the same lines. The Workers target and groot's AI package are deleted here.
 - **tiny-agents-owned code:**
   - `apps/web/src/server/api/bots/**`, SSE routes, `apps/web/src/server/app.ts`
   - `apps/web/src/client/pages/**` (+ app components), `apps/web/src/client/App.tsx` (routes, nav items:
@@ -264,7 +262,7 @@ Unread = latest assistant entry newer than `lastReadAt` (server-side, so it is c
 | --------------------------------------- | -------------------------------------------------------------- |
 | groot `auth/*`, `passkey/*`             | Login, logout, `me`, passkeys, admin user creation (unchanged) |
 | `GET /models`                           | Chat models, `defaultModelId`, `canAnswer`, accounts           |
-| `/models/providers`, `/models/roles`, … | Settings → Models (owner only; see `docs/features/models.md`)  |
+| `/models/providers`, `/models/roles`, … | Settings → Models (owner only)                                 |
 | `GET /bots`                             | List bots with bot-list fields (preview, activity, unread)     |
 | `POST /bots`                            | Create bot (+ conversation)                                    |
 | `GET /bots/:id`                         | Bot detail                                                     |
@@ -364,7 +362,7 @@ Uses groot's existing Vitest (server: supertest; client: jsdom) and Playwright s
   providers, issue #216)_
 - **Memory** page (Talorys "Memories"): what bots know about you, grouped by category (Preferences, Facts,
   Goals, Habits) with counts, searchable, add/edit/delete, source line ("Added manually" / "From chat").
-  _(shipped: issue #22, [docs/features/memory.md](features/memory.md))_
+  _(shipped: issue #22, docs/features/memory.md)_
 - **Routines** page (Talorys "Automations"): reminders and AI routines on groot jobs — "Upcoming" cards,
   "Active schedules" list with enable toggle + delete + next run, "Recent executions". _(shipped: issue #18)_
 - Skills; notifications (bell in the nav header, web push); mobile bottom tab bar once there are several

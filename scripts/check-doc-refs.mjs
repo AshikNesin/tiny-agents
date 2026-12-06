@@ -95,6 +95,8 @@ const KNOWN_ABSENT_PATHS = new Set([
   "secrets.json",
   ".tiny-agents/code.json",
   "layout.json",
+  "SKILL.md",
+  ".claude/skills",
 ]);
 const SYNC_DOC_ONLY_PATHS = new Set([
   "postcss.config.js",

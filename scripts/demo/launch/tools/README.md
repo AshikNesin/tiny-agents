@@ -14,9 +14,7 @@ Sample data comes from `../CAST.md`, word for word.
 
 1. **The app renders everything.** A state is real when the app's own client
    rendered it. Ways to get there, best first:
-   - the real flow in a throwaway instance with the fake model (see
-     `.agents/skills/verify-tiny-agents/SKILL.md` for how an instance is
-     launched; `scripts/demo/faux-director.mjs`, `register.mjs`, `hooks.mjs`
+   - the real flow in a throwaway instance with the fake model (`.agents/skills/verify-tiny-agents/scripts/` launches one; `scripts/demo/faux-director.mjs`, `register.mjs`, `hooks.mjs`
      and `seed.mjs` show how the earlier demo scripted the fake model's replies
      and tool calls and seeded history, though they may be stale);
    - seeding the instance's own databases;

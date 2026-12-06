@@ -25,7 +25,7 @@ So:
 - **With Browser on the server:** 1.5 to 2 GB.
 - **With Voice input:** 2 GB or more.
 - **A sandbox VM with Computer:** 2 vCPU and 8 GB run two desktops
-  ([Computer](../features/computer.md)).
+  (Computer).
 
 ## Docker
 

@@ -122,7 +122,7 @@ agent to commit but not push.
   takes skills its skills (a pick joins the message's skills), and, for
   Native and Claude Code, the connections and tools a thread can use (a pick
   is a chip, named at the top of the message; see
-  [Chats](./chats.md#the--menu-commands-skills-and-tools)). The new thread box
+  Chats). The new thread box
   has no `/` menu.
 - **+** attaches files and picks skills, where the harness takes them.
 - The model, reasoning and permission chips sit in the composer.
@@ -439,7 +439,7 @@ review or comment, or a merge conflict, after a quiet period:
 
 The pure decision is `decide` in `code.autofix.ts`; `code.passes.ts` runs a
 pass. Both the loop and the pass are typed machines
-([State machines](../reference/state-machines.md)).
+(State machines).
 
 ## PR reviews
 

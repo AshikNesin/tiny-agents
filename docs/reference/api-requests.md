@@ -4,7 +4,7 @@ Copy-ready `curl` snippets for the core endpoints (auth, users, health,
 routines, jobs, storage, app settings, passkeys), with the status code each
 one returns. Responses use the envelope `{ success: true, data }`; errors are
 `{ success: false, error: { code, message, details } }`. The full API
-surface is in the [docs hub](../README.md#api-surface).
+surface is in the docs hub.
 
 ```bash
 BASE=https://tiny-agents.localhost   # http://localhost:3000 under PORTLESS=0
@@ -139,7 +139,7 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/state/cancell
 Unknown job names are accepted: the job stays `created` until a handler with
 that name is registered. A bad cron expression → `400`. Which action is
 allowed from which state is listed in
-[Background jobs](../features/jobs.md#lifecycle-grootjobslifecycle).
+Background jobs.
 
 ## Storage (JWT)
 
@@ -203,7 +203,7 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/settings/app-name
 
 Passkey flows need the browser (`navigator.credentials`), so drive them from
 `passkeyService` in the client. Endpoints and payloads are listed in
-[Passkey authentication](../features/passkey-authentication.md#api-apiv1passkey);
+Passkey authentication;
 `GET /api/v1/passkey/list` and `DELETE /api/v1/passkey/:id` (`204`) work from
 `curl` with a JWT.
 
