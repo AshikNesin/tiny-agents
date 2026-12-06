@@ -32,6 +32,7 @@ import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
 import {
   bindModelRuntime,
+  onModelsChanged,
   loadModelConfig,
   syncPluginModels,
   seedFauxModels,
@@ -82,6 +83,12 @@ export async function reinstallOptionCapabilities(): Promise<void> {
     runtime.installCapability(capability);
   }
   reinstallPluginToolsets(runtime, { env, config: await loadModelConfig() });
+}
+
+function toolsetsFollowModels(): void {
+  reinstallOptionCapabilities().catch((error: unknown) =>
+    logger.warn({ error }, "Rebuilding toolsets after a model change failed"),
+  );
 }
 
 export function botsCapability(rt: AgentRuntime): Capability {
@@ -198,6 +205,7 @@ function finishOpen(instance: AgentRuntime): AgentRuntime {
   instance.installCapability(botsCapability(instance));
   instance.installCapability(visionCapability(instance));
   bindModelRuntime(instance);
+  onModelsChanged(toolsetsFollowModels);
   const missing = missingToolkits(instance.listCapabilities().map((c) => c.id));
   if (missing.length > 0) {
     logger.warn({ missing }, "Bots select toolkits the runtime has not installed");
