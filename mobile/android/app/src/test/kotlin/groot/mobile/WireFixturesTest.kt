@@ -9,6 +9,7 @@ import groot.mobile.data.api.ChatPage
 import groot.mobile.data.api.CodeHarness
 import groot.mobile.data.api.CodeModel
 import groot.mobile.data.api.CodeProject
+import groot.mobile.data.api.CodeThreadEvent
 import groot.mobile.data.api.CodeThreadSnapshot
 import groot.mobile.data.api.CodeThreadSummary
 import groot.mobile.data.api.Guest
@@ -217,6 +218,27 @@ class WireFixturesTest {
     }
 
     @Test
+    fun `a code thread's event stream parses`() {
+        val events = arr("get-code-threads-id-events").objects().map { CodeThreadEvent.from(it) }
+        val snapshot = events[0] as CodeThreadEvent.Snapshot
+        assertEquals(listOf("u1", "k1", "a1"), snapshot.snapshot.items.map { it.id })
+        val items = events[1] as CodeThreadEvent.Items
+        assertEquals(listOf("a1"), items.items.map { it.id })
+        assertEquals(4, items.cursor)
+        assertEquals(CodeThreadEvent.Partial("Checking", ""), events[2])
+        val state = events[3] as CodeThreadEvent.State
+        assertTrue(state.working)
+        assertEquals(1200L, state.context?.used)
+        assertEquals(200000L, state.context?.max)
+    }
+
+    @Test
+    fun `the served routes list parses`() {
+        val routes = arr("endpoints").objects()
+        assertTrue(routes.any { it.getString("method") == "GET" && it.getString("path") == "/api/v1/code/threads/:id/events" })
+    }
+
+    @Test
     fun `every fixture the server writes has a parser test`() {
         val dir = File(WireFixturesTest::class.java.getResource("/wire")!!.toURI())
         assertEquals(FIXTURES, dir.list()!!.map { it.removeSuffix(".json") }.toSet())
@@ -224,6 +246,7 @@ class WireFixturesTest {
 
     private companion object {
         val FIXTURES = setOf(
+            "endpoints",
             "get-auth-me",
             "get-bots",
             "get-bots-id",
@@ -238,6 +261,7 @@ class WireFixturesTest {
             "get-code-status",
             "get-code-threads",
             "get-code-threads-id",
+            "get-code-threads-id-events",
             "get-models",
             "get-notifications-settings",
             "get-people",

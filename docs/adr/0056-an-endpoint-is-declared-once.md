@@ -58,7 +58,9 @@ without returning a typed app, `FEATURES` types each router as
   its schema, and `tests/server/api/wire-types.test.ts` still checks the body
   type against it.
 - The Android client still repeats each path. Generating it from the
-  descriptors is left for later.
+  descriptors is left for later. `ApiPathsTest.kt` checks every call's method
+  and path against the routes the server serves, which
+  `tests/server/mobile/wire-fixtures.test.ts` writes to `wire/endpoints.json`.
 - A route registered with a computed path is not counted by the ratchet.
 - Every feature is converted. An SSE stream answers with an event stream, not
   a reply, so it stays a hand-written registration, named with its reason

@@ -1,0 +1,1166 @@
+[
+  {
+    "method": "DELETE",
+    "path": "/api/v1/bots/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/bots/:id/browser/profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/bots/:id/chats/:chatId"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/bots/:id/computer/profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/bots/:id/messages/:requestId"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/browser/:profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/code/github/app"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/code/projects/:project"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/code/threads/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/code/threads/:id/pr/yolo"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/code/threads/:id/review/drafts/:draft"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/computer/:profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/connections/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/jobs/:jobId"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/jobs/schedule/:jobName"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/jobs/state/:state"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/memories/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/models/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/models/providers/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/notifications/devices/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/passkey/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/people/:userId"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/routines/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/settings/:key"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/skills/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/storage/files"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/storage/folders/:folderPath{.+}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/tasks/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/terminal/sessions/:name"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/uploads/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/vault/items/:handle"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifact-frame"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/me"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/setup"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/users"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/artifacts/:artifactId"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/artifacts/:artifactId/versions/:seq"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/browser"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/chats"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/chats/:chatId"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/chats/:chatId/messages"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/computer"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/memories"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/messages"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/stream"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/tools"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/browser"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/capabilities"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/events"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/github"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/github/app/repositories"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/github/callback"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/github/installed"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/harnesses/:instance/asset"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/harnesses/:instance/find-files"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/harnesses/:instance/models"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/harnesses/:instance/skills"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/harnesses/:instance/tools"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/projects"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/reviews"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/reviews/:review"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/reviews/:review/threads"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/reviews/inbox"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/reviews/settings"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/status"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/changes"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/checkpoints"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/events"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/files"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/files/content"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/files/search"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/pr"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/pr/checks/:job/log"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/review/drafts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/review/file"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/threads/:id/review/files"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/computer"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/computer/:profile/apps"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/connections"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/connections/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/connections/:id/tools/:tool"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/connections/oauth/callback"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/connections/oauth/client-metadata.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/events"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/features"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/features/sandbox/key"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/jobs"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/jobs/:jobId"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/jobs/:jobId/logs"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/jobs/available"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/jobs/schedule"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/jobs/stats"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/models"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/models/providers"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/models/providers/:id/available"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/models/roles"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications/devices"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications/log"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications/settings"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications/status"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications/vapid-key"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/options"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/passkey/list"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/people"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/people/me"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/routines"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/routines/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/routines/:id/runs"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/routines/runs/recent"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/settings"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/settings/:key"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/storage/files"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/storage/files/download"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/streams"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/update"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/terminal/sessions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tool-permissions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/traces/sessions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/traces/sessions/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/traces/side-calls"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/traces/summary"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/uploads/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/uploads/:id/content"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/uploads/:id/text"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/vault"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/vault/items/:handle"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/vault/requests/:taskId"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/bots/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/code/projects/:project"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/code/threads/:id/pr"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/connections/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/connections/:id/tools/:tool"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/memories/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/models/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/models/providers/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/passkey/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/routines/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/skills/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/tasks/:id"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/vault/items/:handle"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/login"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/logout"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/setup"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/users"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/backup"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/abort"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/approvals/:taskId"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/artifacts/:artifactId/restore"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/browser/driver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/browser/resize"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/browser/start"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/browser/vnc-ticket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/chats/:chatId/continue"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/computer/driver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/computer/start"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/computer/vnc-ticket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/memories"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/messages"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/pin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/questions/:taskId"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/read"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/reset"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/rewind"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/browser/:profile/driver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/browser/:profile/resize"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/browser/:profile/start"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/browser/:profile/vnc-ticket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/github/app/install"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/github/app/manifest"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/github/webhook"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/projects"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/projects/:project/chat"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/agent-review"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/archive"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/ask"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/comments/to-thread"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/discard"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/findings/:finding"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/push"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/submit"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/suggestions"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/terminal"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/threads/:thread/reply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/reviews/:review/threads/:thread/resolve"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/archive"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/checkpoints/:cp/revert"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/interrupt"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/jobs/:job/kill"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/messages"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/pr/autofix"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/pr/draft"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/pr/link"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/pr/merge"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/pr/unlink"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/pr/yolo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/publish"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/push-base"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/queued/:qid/:action"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/recover"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/rename"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/requests/:rid"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/review/drafts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/review/send"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/review/viewed"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/rewind"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/rewind/undo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/seen"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/settings"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/suggest"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/terminal"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/threads/:id/workflows/:name"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/uploads/:instance"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/computer/:profile/apps"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/computer/:profile/driver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/computer/:profile/start"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/computer/:profile/vnc-ticket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections/:id/authorize"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections/:id/reconnect"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections/:id/tools/:tool/call"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections/test"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/dictation/ticket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs/:jobId/cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs/:jobId/rerun"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs/:jobId/resume"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs/:jobId/retry"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs/bulk-rerun"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/jobs/schedule"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/models/discover"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/models/providers"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/models/providers/:id/models"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/models/providers/:id/refresh"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/models/test"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/devices"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/devices/:id/test"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/test"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/validate"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/passkey/login/options"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/passkey/login/verify"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/passkey/register/options"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/passkey/register/verify"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/people"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/routines"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/routines/:id/hook"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/routines/:id/pause"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/routines/:id/resume"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/routines/:id/run"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/routines/hooks/:token"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/settings"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/skills"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/skills/preview"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/storage/files/upload"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/storage/folders"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/update/apply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/update/check"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/terminal/sessions"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/terminal/sessions/:name/ticket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/uploads"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/items"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/items/:handle/reveal"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/links"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/move-to-1password"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/requests/:taskId/cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/requests/:taskId/submit"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/step-up"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vault/step-up/options"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/bots/:id/yolo"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/code/github"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/code/reviews/settings"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/code/threads/:id/review/file"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/features/:name"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/models/providers/:id/connection"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/models/roles"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/notifications/settings"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/options/:key"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/settings/:key"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/storage/files/rename"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/tool-permissions"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/vault/items/:handle"
+  }
+]

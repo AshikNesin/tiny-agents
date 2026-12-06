@@ -1,0 +1,87 @@
+[
+  {
+    "type": "snapshot",
+    "snapshot": {
+      "thread": {
+        "id": "<id10>",
+        "instanceId": "fake",
+        "kind": "fake",
+        "nativeId": "t1",
+        "title": "Fix the login callback",
+        "cwd": "/repo",
+        "model": null,
+        "parentId": null,
+        "createdAt": "2026-11-05T00:00:00Z",
+        "updatedAt": "2026-11-05T00:00:00Z",
+        "working": false,
+        "archived": false,
+        "cursor": 0,
+        "projectId": "<id9>",
+        "branch": "ta/fix-login"
+      },
+      "items": [
+        {
+          "kind": "user",
+          "id": "u1",
+          "text": "Fix the login callback",
+          "attachments": []
+        },
+        {
+          "kind": "tool",
+          "id": "k1",
+          "tool": "bash",
+          "name": "Bash",
+          "input": {
+            "command": "pnpm test"
+          },
+          "summary": "pnpm test",
+          "status": "done",
+          "exitCode": 0,
+          "output": "1 passed",
+          "images": []
+        },
+        {
+          "kind": "assistant",
+          "id": "a1",
+          "text": "The callback is fixed."
+        }
+      ],
+      "settings": {
+        "model": null,
+        "effort": null,
+        "permissionMode": null
+      },
+      "queued": [],
+      "jobs": [],
+      "children": [],
+      "context": {
+        "used": 0
+      },
+      "costUsd": 0
+    }
+  },
+  {
+    "type": "items",
+    "items": [
+      {
+        "kind": "assistant",
+        "id": "a1",
+        "text": "The callback is fixed."
+      }
+    ],
+    "cursor": 4
+  },
+  {
+    "type": "partial",
+    "text": "Checking",
+    "thinking": ""
+  },
+  {
+    "type": "state",
+    "working": true,
+    "context": {
+      "used": 1200,
+      "max": 200000
+    }
+  }
+]
