@@ -1,5 +1,4 @@
 import { asc, eq } from "drizzle-orm";
-import { env } from "@groot/core/env";
 import { Boom } from "@groot/core/errors";
 import { connectMcp, mcpToolName, type McpTransportKind } from "@tiny-agents/agent";
 import { checkPublicUrl } from "@tiny-agents/sandbox";
@@ -17,6 +16,8 @@ import type {
 import { parseDisabledTools, parseTools, type CachedTool } from "../bots/bot-toolkits";
 import { createId } from "@groot/core/utils/id.utils";
 import { appEnv } from "../../env";
+import { app } from "../../app-root";
+import { mcpFetch } from "./mcp-fetch";
 import { hasSecretsKey, secretKeyProblem } from "../../crypto/secret-box";
 import { deleteOwnHeaderSecret, sealOAuthState, writeOwnHeaderSecret } from "./connection-secrets";
 import { vaultItemsChanged } from "../vault/vault.admin.service";
@@ -71,7 +72,7 @@ async function withBotIds(rows: Connection[]): Promise<Row[]> {
 }
 
 function checkUrl(url: string): void {
-  if (env.NODE_ENV !== "production") return;
+  if (app().mcpPrivateNetwork) return;
   try {
     checkPublicUrl(url);
   } catch (error) {
@@ -321,6 +322,7 @@ export async function test(data: TestConnectionDTO): Promise<ConnectionTestResul
     const connection = await connectMcp({
       url: data.url,
       transport: data.transport as McpTransportKind,
+      fetch: mcpFetch(app().mcpPrivateNetwork),
       ...(data.headerName && data.secret ? { headers: { [data.headerName]: data.secret } } : {}),
     });
     await connection.close();

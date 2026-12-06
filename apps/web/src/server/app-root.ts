@@ -1,4 +1,5 @@
 import type { JWK } from "jose";
+import { env } from "@groot/core/env";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
@@ -46,6 +47,7 @@ export interface App {
   codeGitHubApp?: { key: string; auth: AppAuth };
   sideCaller?: SideCaller;
   pushSend?: PinnedFetch;
+  mcpPrivateNetwork: boolean;
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
   sandboxConnections: Map<string, SandboxConnection>;
@@ -98,6 +100,7 @@ function emptyApp(): App {
   return {
     runtime: undefined,
     runtimeReady: false,
+    mcpPrivateNetwork: env.NODE_ENV !== "production",
     codeSuggestions: new Map(),
     reviewCheckouts: new Map(),
     sandboxConnections: new Map(),

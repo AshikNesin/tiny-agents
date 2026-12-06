@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
 import type { Capability } from "./capabilities";
 
@@ -17,6 +17,8 @@ export type {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 
 export type McpTransportKind = "streamable-http" | "sse";
+
+export type McpFetch = FetchLike;
 
 export type McpToolInfo = {
   name: string;
@@ -43,15 +45,20 @@ export interface McpConnection {
   close(): Promise<void>;
 }
 
-export interface ConnectMcpOptions {
+interface ConnectMcpBase {
   url: string;
   transport: McpTransportKind;
   headers?: Record<string, string>;
   authProvider?: OAuthClientProvider;
   onToolsChanged?: (tools: McpToolInfo[]) => void;
   onClose?: () => void;
-  createTransport?: () => Transport;
 }
+
+export type ConnectMcpOptions = ConnectMcpBase &
+  (
+    | { fetch: McpFetch; createTransport?: undefined }
+    | { createTransport: () => Transport; fetch?: undefined }
+  );
 
 function toToolInfo(tool: McpTool): McpToolInfo {
   return {
@@ -84,6 +91,8 @@ async function listAllTools(client: Client): Promise<McpToolInfo[]> {
   return tools;
 }
 
+function connectErrorWins(): void {}
+
 export async function connectMcp(options: ConnectMcpOptions): Promise<McpConnection> {
   const attempt = async (kind: McpTransportKind): Promise<McpConnection> => {
     const client = new Client(
@@ -105,12 +114,19 @@ export async function connectMcp(options: ConnectMcpOptions): Promise<McpConnect
         ? new SSEClientTransport(new URL(options.url), {
             authProvider: options.authProvider,
             requestInit,
+            fetch: options.fetch,
           })
         : new StreamableHTTPClientTransport(new URL(options.url), {
             authProvider: options.authProvider,
             requestInit,
+            fetch: options.fetch,
           }));
-    await client.connect(transport);
+    try {
+      await client.connect(transport);
+    } catch (error) {
+      await transport.close().catch(connectErrorWins);
+      throw error;
+    }
     client.onclose = () => options.onClose?.();
     const tools = await listAllTools(client);
     return {

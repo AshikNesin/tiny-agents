@@ -29,6 +29,17 @@ import { issueStepUp } from "../../../apps/web/src/server/api/vault/vault.stepup
 import { readOAuthState } from "../../../apps/web/src/server/api/connections/oauth";
 import { FIXED_NOW } from "../../test-clock";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
+import { installAppForTests } from "../../../apps/web/src/server/app-root";
+
+const dnsAnswers = vi.hoisted(() => new Map<string, string>());
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:dns/promises")>();
+  const lookup = (async (host: string, options: unknown) => {
+    const address = dnsAnswers.get(host);
+    return address ? [{ address, family: 4 }] : real.lookup(host, options as never);
+  }) as typeof real.lookup;
+  return { ...real, lookup, default: { ...real, lookup } };
+});
 
 let token: string;
 beforeAll(async () => {
@@ -431,6 +442,44 @@ describe("MCP connections (header auth, streamable http)", () => {
       expect(refused.error?.message).toContain("used by the app");
     } finally {
       await db.delete(vaultItems);
+    }
+  });
+
+  it("connects to the address the server's name resolved to when it was checked", async () => {
+    dnsAnswers.set("mcp.rebind.test", "127.0.0.1");
+    try {
+      const url = mcpServer.url.replace("127.0.0.1", "mcp.rebind.test");
+      const test = await call(buildApp(), "/api/v1/connections/test", 200, {
+        method: "POST",
+        json: { url, headerName: "x-api-key", secret: "secret123" },
+      });
+      expect(test.data.tools.map((t: { name: string }) => t.name)).toEqual(["echo", "reset"]);
+    } finally {
+      dnsAnswers.clear();
+    }
+  });
+
+  it("refuses a server whose name resolves to a private address when private servers are off", async () => {
+    dnsAnswers.set("mcp.rebind.test", "127.0.0.1");
+    installAppForTests({ mcpPrivateNetwork: false });
+    try {
+      const app = buildApp();
+      const url = mcpServer.url.replace("127.0.0.1", "mcp.rebind.test");
+      const test = await call(app, "/api/v1/connections/test", 400, {
+        method: "POST",
+        json: { url, headerName: "x-api-key", secret: "secret123" },
+      });
+      expect(test.error?.message).toContain("mcp.rebind.test resolves to a private address.");
+
+      const created = await call(app, "/api/v1/connections", 201, {
+        method: "POST",
+        json: { ...DEMO, url },
+      });
+      expect(created.data).toMatchObject({ status: "error", tools: [] });
+      expect(created.data.error).toContain("mcp.rebind.test resolves to a private address.");
+    } finally {
+      installAppForTests({ mcpPrivateNetwork: true });
+      dnsAnswers.clear();
     }
   });
 
