@@ -1,6 +1,7 @@
 import {
   claudeCodeHarness,
   claudeLoginShellLine,
+  discoverClaudePlan,
   listClaudeCodeModels,
 } from "@tiny-agents/claude-code";
 import { definePlugin } from "@tiny-agents/plugin";
@@ -18,11 +19,21 @@ export const claudeCodePlugin: AppPlugin = definePlugin({
   surface: {
     routes: claudeCodeRoutes,
     codeHarness: claudeCodeCodeHarness,
-    listClaudePlan: () => () => {
-      const locator = sharedClaudeWorkerLocator();
-      if (!locator) throw new Error("There is no sandbox to run Claude Code on.");
-      return listClaudeCodeModels(() => locator.resolve());
-    },
+    providerKinds: [
+      {
+        kind: "claude-plan",
+        connectionless: true,
+        singleAccount: true,
+        fallback: true,
+        maxTurns: true,
+        listModels: () =>
+          discoverClaudePlan(() => {
+            const locator = sharedClaudeWorkerLocator();
+            if (!locator) throw new Error("There is no sandbox to run Claude Code on.");
+            return listClaudeCodeModels(() => locator.resolve());
+          }),
+      },
+    ],
     terminalLines: () => ({ "claude-login": claudeLoginShellLine() }),
   },
   start({ runtime }) {

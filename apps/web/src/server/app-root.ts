@@ -16,6 +16,7 @@ import type { CodeGitHub } from "./api/code/code.github";
 import type { CodeBranchNamer } from "./api/code/code.naming";
 import type { CodeHub } from "./api/code/code.hub";
 import type { HarnessInstance } from "@tiny-agents/code/server";
+import type { ProviderKindOwner } from "./plugins";
 import type { CodeChanges } from "./api/code/code.changes";
 import type { CodeReviewRow } from "./db";
 import type { ConnectionManager } from "./api/connections/connections.manager";
@@ -85,6 +86,7 @@ export interface App {
   errorReporter?: ErrorReporter;
   modelRuntime?: Pick<AgentRuntime, "applyModelConfig">;
   modelListeners: Set<() => void>;
+  providerKinds?: readonly ProviderKindOwner[];
   updatesChannel?: SupervisorChannel;
   updateStatus: UpdateStatus | null;
   updatesUnlisten: () => void;

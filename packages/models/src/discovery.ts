@@ -42,7 +42,15 @@ export interface DiscoverInput {
   apiKey?: string;
   headers?: Record<string, string>;
   get: DiscoveryGet;
-  listClaudePlan?: () => Promise<ClaudeCodeModel[]>;
+}
+
+export interface ProviderKindRules {
+  kind: ProviderKind;
+  connectionless?: boolean;
+  singleAccount?: boolean;
+  fallback?: boolean;
+  maxTurns?: boolean;
+  listModels?: () => Promise<DiscoveredModel[]>;
 }
 
 export class DiscoveryError extends Error {
@@ -261,23 +269,6 @@ function gatewayModel(baseUrl: string | null, model: Model<Api>): DiscoveredMode
 
 export async function discoverModels(input: DiscoverInput): Promise<DiscoveredModel[]> {
   const { kind } = input;
-  if (kind === "claude-plan") {
-    if (!input.listClaudePlan) {
-      throw new DiscoveryError("unreachable", "There is no sandbox to run Claude Code on.");
-    }
-    let listed: ClaudeCodeModel[];
-    try {
-      listed = await input.listClaudePlan();
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new DiscoveryError("unreachable", `Claude Code could not list its models: ${detail}`);
-    }
-    const models = claudePlanModels(listed);
-    if (models.length === 0) {
-      throw new DiscoveryError("invalid", "Claude Code listed no models.");
-    }
-    return models;
-  }
   if (kind === "faux") return [];
   if (kind === "cloudflare-ai-gateway") {
     return [

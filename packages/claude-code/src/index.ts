@@ -9,4 +9,4 @@ export {
   type SandboxWorkerOptions,
 } from "./sandbox-worker";
 export { claudeLoginShellLine } from "./sandbox-setup";
-export { listClaudeCodeModels, type ClaudeCodeModel } from "./models";
+export { discoverClaudePlan, listClaudeCodeModels, type ClaudeCodeModel } from "./models";

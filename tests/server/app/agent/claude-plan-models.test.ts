@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { listClaudeCodeModels } from "../../../../packages/claude-code/src/models";
 import {
-  claudePlanModels,
-  discoverModels,
-  DiscoveryError,
-  resolveCapabilities,
-} from "../../../../packages/models/src/discovery";
+  discoverClaudePlan,
+  listClaudeCodeModels,
+} from "../../../../packages/claude-code/src/models";
+import { claudePlanModels, resolveCapabilities } from "../../../../packages/models/src/discovery";
 import {
   DEFAULT_TIMINGS,
   createClaudeWorkerServer,
@@ -29,8 +27,6 @@ const LISTED: ClaudeCodeModel[] = [
   { value: "haiku", displayName: "Haiku", resolvedModel: "claude-haiku-5-5" },
   { value: "claude-nova-6", displayName: "Nova 6" },
 ];
-
-const noGet = async () => ({ status: 500, body: "" });
 
 describe("naming what Claude Code lists", () => {
   it("lists each model under its resolved id, named from pi-ai's catalog", () => {
@@ -80,26 +76,17 @@ describe("naming what Claude Code lists", () => {
 
 describe("discovering a Claude plan account", () => {
   it("asks Claude Code instead of returning a fixed list", async () => {
-    const found = await discoverModels({
-      kind: "claude-plan",
-      baseUrl: null,
-      get: noGet,
-      listClaudePlan: async () => LISTED,
-    });
+    const found = await discoverClaudePlan(async () => LISTED);
     expect(found.map((m) => m.upstreamId)).toContain("claude-opus-5-5");
   });
 
-  it("fails unreachable with no sandbox to ask, or when Claude Code can't answer", async () => {
+  it("fails unreachable when Claude Code can't answer, and invalid when it lists nothing", async () => {
+    await expect(discoverClaudePlan(async () => [])).rejects.toMatchObject({
+      code: "invalid",
+      message: "Claude Code listed no models.",
+    });
     await expect(
-      discoverModels({ kind: "claude-plan", baseUrl: null, get: noGet }),
-    ).rejects.toThrow(DiscoveryError);
-    await expect(
-      discoverModels({
-        kind: "claude-plan",
-        baseUrl: null,
-        get: noGet,
-        listClaudePlan: () => Promise.reject(new Error("Not signed in")),
-      }),
+      discoverClaudePlan(() => Promise.reject(new Error("Not signed in"))),
     ).rejects.toMatchObject({
       code: "unreachable",
       message: expect.stringMatching(/Not signed in/),

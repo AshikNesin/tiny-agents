@@ -139,5 +139,8 @@ extensions do. Later, a plugin should be installable from npm.
   toolsets and the `defaults` bots select, and one `turnLifecycle()`
   (`apps/web/src/server/api/bots/bots.settled.ts`) emits every turn event,
   replacing the `app().pluginListeners` global.
+- **The Claude plan's account rules** moved off the models feature's name
+  checks in ADR 0069: the plugin declares its provider kind's rules
+  (`providerKinds`, replacing `listClaudePlan`) and the core reads them.
 - **Not built, on purpose: a database file per npm plugin.** No npm plugin
   exists yet. Build it with the first one that needs storage of its own.

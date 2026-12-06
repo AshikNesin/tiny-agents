@@ -5,12 +5,19 @@ import {
   resolveCapabilities,
   type DiscoveredModel,
 } from "@tiny-agents/models";
-import { pluginClaudePlanLister } from "../../plugins";
 import { guardedGet } from "./models.fetch";
 import type { DiscoverDTO } from "./models.schema";
 import type { DiscoveredModels } from "../../../shared/api/models";
 import { accountOrThrow, parseObject, storedKey } from "./models.records";
-import { canonicalEndpoint, outbound, refuseClaudeToken, type Endpoint } from "./models.endpoint";
+import {
+  canonicalEndpoint,
+  kindLabel,
+  kindOwner,
+  kindRules,
+  outbound,
+  refuseClaudeToken,
+  type Endpoint,
+} from "./models.endpoint";
 
 async function discoverThroughGateway(input: Endpoint): Promise<DiscoveredModel[]> {
   const gateway = await accountOrThrow(input.viaProviderId!);
@@ -89,7 +96,7 @@ export async function discoverAt(input: Endpoint): Promise<DiscoveredModel[]> {
 }
 
 export async function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
-  if (input.kind !== "claude-plan") return discoverAt(input);
+  if (!kindRules(input.kind).listModels) return discoverAt(input);
   try {
     return await discoverAt(input);
   } catch {
@@ -97,26 +104,23 @@ export async function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
   }
 }
 
-function claudePlanLister() {
-  const list = pluginClaudePlanLister();
-  if (!list) {
-    throw new DiscoveryError(
-      "unreachable",
-      "Claude plan models need the claude-code plugin: add claude-code to PLUGINS and restart.",
-    );
-  }
-  return list;
-}
-
 async function discoverDirect(input: Endpoint): Promise<DiscoveredModel[]> {
   const baseUrl = canonicalEndpoint(input);
+  const owner = kindOwner(input.kind);
   try {
-    const listClaudePlan = input.kind === "claude-plan" ? claudePlanLister() : undefined;
+    if (owner?.rules.listModels) {
+      if (!owner.on) {
+        throw new DiscoveryError(
+          "unreachable",
+          `${kindLabel(input.kind)} models need the ${owner.plugin} plugin: add ${owner.plugin} to PLUGINS and restart.`,
+        );
+      }
+      return await owner.rules.listModels();
+    }
     return await discoverModels({
       kind: input.kind,
       baseUrl,
       ...(input.apiKey ? { apiKey: input.apiKey } : {}),
-      ...(listClaudePlan ? { listClaudePlan } : {}),
       get: (url, headers) =>
         guardedGet(url, headers, {
           allowPrivateNetwork: input.allowPrivateNetwork,

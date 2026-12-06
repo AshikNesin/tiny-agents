@@ -1,4 +1,5 @@
 import { createCodeToolkit, createProjectToolkit } from "@tiny-agents/agent";
+import { PROVIDER_KINDS } from "@tiny-agents/models";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import { sandboxConnection } from "../sandbox/sandbox-host";
@@ -15,9 +16,11 @@ export const codePlugin: AppPlugin = definePlugin({
   id: "code",
   defaults: { bots: ["code"], projectBots: ["project"] },
   toolsets: ({ env, config }) => {
-    const claudePlan = config.providers.some((p) => p.kind === "claude-plan" && p.enabled);
+    const harnessAccount = config.providers.some(
+      (p) => p.enabled && PROVIDER_KINDS[p.kind].engine !== "pi",
+    );
     const code =
-      claudePlan || sandboxConnection(env) ? { store: codeStore } : { setupHint: SETUP_HINT };
+      harnessAccount || sandboxConnection(env) ? { store: codeStore } : { setupHint: SETUP_HINT };
     return [createCodeToolkit(code), createProjectToolkit(code)];
   },
   surface: { routes: [codeRoutes, codeProjectRoutes], open: codeWebhookRoutes },

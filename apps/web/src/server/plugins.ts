@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { logger } from "@groot/core/logger";
 import type { AgentHooks, AgentRuntime, Capability, HarnessPlugin } from "@tiny-agents/agent";
-import type { DiscoverInput, ModelConfig, ModelProvider } from "@tiny-agents/models";
+import type { ModelConfig, ModelProvider, ProviderKindRules } from "@tiny-agents/models";
 import type { HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
 import {
   checkPlugins,
@@ -47,7 +47,7 @@ export interface CodeHarnessInput {
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
   codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined;
-  listClaudePlan?: () => NonNullable<DiscoverInput["listClaudePlan"]>;
+  providerKinds?: readonly ProviderKindRules[];
   terminalLines?: () => Readonly<Record<string, string>>;
   attach?: (server: Server) => { close(): void };
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
@@ -82,7 +82,11 @@ function chosenOptIns(env: AppEnv): AppPlugin[] {
 }
 
 export function plugins(env: AppEnv = appEnv()): readonly AppPlugin[] {
-  return checkPlugins([
+  return checkPlugins([...builtInPlugins(), ...chosenOptIns(env)]);
+}
+
+function builtInPlugins(): readonly AppPlugin[] {
+  return [
     skillsPlugin,
     memoryPlugin,
     tasksPlugin,
@@ -96,8 +100,7 @@ export function plugins(env: AppEnv = appEnv()): readonly AppPlugin[] {
     pullsPlugin,
     reviewsPlugin,
     connectionsPlugin,
-    ...chosenOptIns(env),
-  ]);
+  ];
 }
 
 export function pluginIds(list: readonly AppPlugin[] = plugins()): string[] {
@@ -183,14 +186,24 @@ export function pluginCodeHarnesses(
   return list.flatMap((plugin) => plugin.surface?.codeHarness?.(input) ?? []);
 }
 
-export function pluginClaudePlanLister(
-  list: readonly AppPlugin[] = plugins(),
-): NonNullable<DiscoverInput["listClaudePlan"]> | undefined {
-  for (const plugin of list) {
-    const lister = plugin.surface?.listClaudePlan?.();
-    if (lister) return lister;
-  }
-  return undefined;
+export interface ProviderKindOwner {
+  plugin: string;
+  on: boolean;
+  rules: ProviderKindRules;
+}
+
+export function pluginProviderKinds(
+  known: readonly AppPlugin[] = [...builtInPlugins(), ...optInPlugins()],
+  running: readonly AppPlugin[] = plugins(),
+): ProviderKindOwner[] {
+  const on = new Set(running.map((plugin) => plugin.id));
+  return known.flatMap((plugin) =>
+    (plugin.surface?.providerKinds ?? []).map((rules) => ({
+      plugin: plugin.id,
+      on: on.has(plugin.id),
+      rules,
+    })),
+  );
 }
 
 export function pluginTerminalLine(

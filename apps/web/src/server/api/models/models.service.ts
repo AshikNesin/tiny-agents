@@ -30,7 +30,10 @@ import {
 } from "./models.records";
 import {
   canonicalEndpoint,
+  kindLabel,
+  kindRules,
   refuseClaudeToken,
+  runsOnPi,
   settingsFor,
   type Endpoint,
   type Kind,
@@ -39,7 +42,7 @@ import { discoverAt, discoverNew } from "./models.discovery";
 
 const WORKERS_AI_HOST = "api.cloudflare.com";
 
-const INJECT: Record<Exclude<Kind, "claude-plan">, { name: string; format: string }> = {
+const INJECT: Partial<Record<Kind, { name: string; format: string }>> = {
   anthropic: { name: "x-api-key", format: "{value}" },
   "openai-chat": { name: "Authorization", format: "Bearer {value}" },
   "openai-responses": { name: "Authorization", format: "Bearer {value}" },
@@ -70,7 +73,8 @@ export async function listAccounts(): Promise<AccountListData> {
 }
 
 async function storeKey(kind: Kind, name: string, baseUrl: string | null, key: string) {
-  if (kind === "claude-plan") throw Boom.badRequest("The Claude plan takes no key.");
+  const inject = INJECT[kind];
+  if (!inject) throw Boom.badRequest(`The ${kindLabel(kind)} account takes no key.`);
   const host = providerHost({ kind, baseUrl });
   if (!host) throw Boom.badRequest("Set the endpoint before the key.");
   const hosts = kind === "cloudflare-ai-gateway" ? [host, WORKERS_AI_HOST] : [host];
@@ -84,7 +88,7 @@ async function storeKey(kind: Kind, name: string, baseUrl: string | null, key: s
     label: `Model provider: ${name}`,
     value: key,
     hosts,
-    inject: { as: "header", ...INJECT[kind] },
+    inject: { as: "header", ...inject },
   });
 }
 
@@ -121,11 +125,13 @@ function modelValues(
 export async function createAccount(input: CreateAccountDTO): Promise<AccountData> {
   refuseClaudeToken(input.apiKey);
   const kind = input.kind;
-  if (kind === "claude-plan") {
+  const rules = kindRules(kind);
+  const onlyOne = `There is already a ${kindLabel(kind)} account.`;
+  if (rules.singleAccount) {
     const existing = await db.query.providers.findFirst({
       where: eq(providers.kind, kind),
     });
-    if (existing) throw Boom.conflict("There is already a Claude plan account.");
+    if (existing) throw Boom.conflict(onlyOne);
   }
   if (input.viaProviderId) {
     if (kind !== "openai-chat")
@@ -142,7 +148,7 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
     baseUrl: input.baseUrl ?? null,
   });
   const keyNeeded =
-    kind !== "claude-plan" &&
+    !rules.connectionless &&
     !input.viaProviderId &&
     !PROVIDER_TEMPLATES.some((t) => t.keyless && t.baseUrl === baseUrl) &&
     !input.allowPrivateNetwork;
@@ -173,13 +179,13 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
     (baseUrl ? new URL(baseUrl).host : PROVIDER_KINDS[kind].label);
   const item = input.apiKey ? await storeKey(kind, name, baseUrl, input.apiKey) : undefined;
   const account = db.transaction((tx) => {
-    if (kind === "claude-plan") {
-      const plan = tx
+    if (rules.singleAccount) {
+      const other = tx
         .select({ id: providers.id })
         .from(providers)
         .where(eq(providers.kind, kind))
         .get();
-      if (plan) throw Boom.conflict("There is already a Claude plan account.");
+      if (other) throw Boom.conflict(onlyOne);
     }
     return tx
       .insert(providers)
@@ -229,18 +235,18 @@ export async function patchAccount(
   }
   const settings = parseObject(row.settingsJson);
   if (input.fallbackModelId !== undefined) {
-    if (row.kind !== "claude-plan") throw Boom.badRequest("Only the Claude plan has a fallback.");
+    if (!kindRules(row.kind).fallback) throw Boom.badRequest("This account has no fallback.");
     if (input.fallbackModelId) {
       const target = await modelOrThrow(input.fallbackModelId);
       const owner = await accountOrThrow(target.providerId);
-      if (owner.kind === "claude-plan" || target.type !== "chat") {
+      if (!runsOnPi(owner.kind) || target.type !== "chat") {
         throw Boom.badRequest("The fallback must be a chat model that runs on pi.");
       }
       settings.fallbackModelId = input.fallbackModelId;
     } else delete settings.fallbackModelId;
   }
   if (input.maxTurns !== undefined) {
-    if (row.kind !== "claude-plan") throw Boom.badRequest("Only the Claude plan has max turns.");
+    if (!kindRules(row.kind).maxTurns) throw Boom.badRequest("This account has no max turns.");
     if (input.maxTurns) settings.maxTurns = input.maxTurns;
     else delete settings.maxTurns;
   }
@@ -288,7 +294,9 @@ export async function updateConnection(
   refuseClaudeToken(input.apiKey);
   const row = await accountOrThrow(id);
   const kind = row.kind as Kind;
-  if (kind === "claude-plan") throw Boom.badRequest("The Claude plan has no connection to edit.");
+  if (kindRules(kind).connectionless) {
+    throw Boom.badRequest(`The ${kindLabel(kind)} account has no connection to edit.`);
+  }
   const allowPrivateNetwork = input.allowPrivateNetwork ?? row.allowPrivateNetwork;
   const baseUrl =
     input.baseUrl !== undefined
@@ -415,7 +423,7 @@ export async function refreshAccount(id: string): Promise<AccountRefreshData> {
     .set({ status: "ok", statusDetail: null, checkedAt: new Date() })
     .where(eq(providers.id, id));
   if (row.discovery === "auto") await markListed(id, found);
-  if (row.kind === "claude-plan") await addListed(id, found);
+  if (kindRules(row.kind).listModels) await addListed(id, found);
   await reloadModels();
   const have = await savedUpstreamIds(id);
   return {
@@ -440,12 +448,12 @@ async function usage(modelIds: readonly string[]) {
 }
 
 async function moveOrRefuse(from: readonly string[], moveTo: string | undefined) {
-  const [users, plan] = await Promise.all([
-    usage(from),
-    db.query.providers.findFirst({ where: eq(providers.kind, "claude-plan") }),
-  ]);
-  const fallback = parseObject(plan?.settingsJson).fallbackModelId;
-  const fallsBack = typeof fallback === "string" && from.includes(fallback);
+  const [users, accounts] = await Promise.all([usage(from), db.select().from(providers)]);
+  const fallingBack = accounts.filter((account) => {
+    const fallback = parseObject(account.settingsJson).fallbackModelId;
+    return typeof fallback === "string" && from.includes(fallback);
+  });
+  const fallsBack = fallingBack.length > 0;
   if (users.bots.length === 0 && users.roles.length === 0 && !fallsBack) return;
   if (!moveTo) {
     throw Boom.conflict("In use", {
@@ -464,7 +472,7 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
     throw Boom.badRequest("The classifier role needs a classifier model.");
   }
   if (chatUsers && target.type !== "chat") throw Boom.badRequest("Move them to a chat model.");
-  if (fallsBack && (await accountOrThrow(target.providerId)).kind === "claude-plan") {
+  if (fallsBack && !runsOnPi((await accountOrThrow(target.providerId)).kind)) {
     throw Boom.badRequest("The fallback must be a chat model that runs on pi.");
   }
   await db
@@ -475,13 +483,13 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
     .update(modelRoles)
     .set({ modelId: moveTo })
     .where(inArray(modelRoles.modelId, [...from]));
-  if (fallsBack && plan) {
-    const settings = parseObject(plan.settingsJson);
+  for (const account of fallingBack) {
+    const settings = parseObject(account.settingsJson);
     settings.fallbackModelId = moveTo;
     await db
       .update(providers)
       .set({ settingsJson: JSON.stringify(settings) })
-      .where(eq(providers.id, plan.id));
+      .where(eq(providers.id, account.id));
   }
 }
 
