@@ -29,10 +29,11 @@ describe("mcpFetch", () => {
     expect(sent).toEqual(["https://93.184.216.34/.well-known/oauth-authorization-server"]);
   });
 
-  it("drops the connection's own secret header when a redirect leaves the server", async () => {
-    const seen: Array<[string, string | null]> = [];
+  it("drops the authorization and the connection's own secret header when a redirect leaves the server", async () => {
+    const seen: Array<[string, string | null, string | null]> = [];
     const send: PinnedFetch = async (url, _addresses, init) => {
-      seen.push([url.href, new Headers(init.headers).get("x-api-key")]);
+      const headers = new Headers(init.headers);
+      seen.push([url.href, headers.get("x-api-key"), headers.get("authorization")]);
       const first = seen.length === 1;
       return {
         status: first ? 302 : 200,
@@ -47,11 +48,13 @@ describe("mcpFetch", () => {
     };
     const fetch = mcpFetch({ allowPrivateNetwork: false, secretHeader: "X-API-Key" }, send);
 
-    await fetch("https://93.184.216.34/sse", { headers: { "X-API-Key": "sk-secret" } });
+    await fetch("https://93.184.216.34/sse", {
+      headers: { "X-API-Key": "sk-secret", Authorization: "Bearer at-secret" },
+    });
 
     expect(seen).toEqual([
-      ["https://93.184.216.34/sse", "sk-secret"],
-      ["https://93.184.216.35/", null],
+      ["https://93.184.216.34/sse", "sk-secret", "Bearer at-secret"],
+      ["https://93.184.216.35/", null, null],
     ]);
   });
 
