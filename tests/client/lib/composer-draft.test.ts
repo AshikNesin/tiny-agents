@@ -2,11 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   canSend,
   editText,
-  emptyDraft,
   hasContent,
   insertMention,
   outgoing,
-  restoreRefused,
+  putBackRefused,
   startMention,
   type ComposerDraft,
 } from "@/lib/composer-draft";
@@ -98,51 +97,37 @@ describe("sending", () => {
   });
 });
 
-describe("restoring a refused send", () => {
-  const restage = (ref: Ref) => ({ name: ref.name, previewUrl: `/preview/${ref.id}` });
-
-  it("puts the body back ahead of text typed meanwhile, both sets of picks pointing at their names", () => {
-    const sent = outgoing(
-      draft("  ping @Ada", [{ start: 7, botId: "ada-2", name: "Ada" }], [done("a")]),
-    );
-    const typedMeanwhile = draft(
+describe("putting back a queued message the server refused", () => {
+  it("puts the body ahead of text typed since, both sets of picks pointing at their names", () => {
+    const sent = outgoing(draft("  ping @Ada", [{ start: 7, botId: "ada-2", name: "Ada" }]));
+    const typedSince = draft(
       "and @Bob too",
       [{ start: 4, botId: "bob", name: "Bob" }],
       [done("b")],
     );
-    const restored = restoreRefused(typedMeanwhile, sent, restage);
-    expect(restored.text).toBe("ping @Ada\n\nand @Bob too");
-    expect(restored.picked.map((pick) => pick.botId)).toEqual(["ada-2", "bob"]);
-    expect(pickedText(restored)).toEqual(["@Ada", "@Bob"]);
-    expect(restored.staged.map((item) => [item.name, item.status, item.previewUrl])).toEqual([
-      ["a.txt", "done", "/preview/a"],
-      ["b.txt", "done", undefined],
-    ]);
-    expect(restored.staged[0]!.key).not.toBe("k-a");
-    const again = outgoing(restored);
+    const back = putBackRefused(typedSince, sent);
+    expect(back.text).toBe("ping @Ada\n\nand @Bob too");
+    expect(pickedText(back)).toEqual(["@Ada", "@Bob"]);
+    expect(back.staged.map((item) => item.name)).toEqual(["b.txt"]);
+    const again = outgoing(back);
     expect(resolveMentions(again.body, [ada1, ada2, bob], "host", again.picked).ids).toEqual([
       "ada-2",
       "bob",
     ]);
   });
 
-  it("restores the body alone when nothing (or only whitespace) was typed meanwhile", () => {
-    const sent = outgoing(draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]));
-    expect(restoreRefused(emptyDraft<Ref>(), sent, restage)).toEqual(
-      draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]),
-    );
-    expect(restoreRefused(draft(" \n "), sent, restage).text).toBe("ping @Ada");
+  it("keeps text typed since as it is when the refused message had only attachments", () => {
+    const sent = outgoing(draft("", [], [done("a")]));
+    const back = putBackRefused(draft("@Bob hi", [{ start: 0, botId: "bob", name: "Bob" }]), sent);
+    expect(back.text).toBe("@Bob hi");
+    expect(pickedText(back)).toEqual(["@Bob"]);
+    expect(back.staged).toEqual([]);
   });
 
-  it("leaves text typed meanwhile in place when the refused send had no text", () => {
-    const sent = outgoing(draft("", [], [done("a")]));
-    const restored = restoreRefused(
-      draft("@Bob hi", [{ start: 0, botId: "bob", name: "Bob" }]),
-      sent,
-      restage,
+  it("puts the body back alone when nothing but whitespace was typed since", () => {
+    const sent = outgoing(draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]));
+    expect(putBackRefused(draft(" \n "), sent)).toEqual(
+      draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]),
     );
-    expect(restored.text).toBe("@Bob hi");
-    expect(pickedText(restored)).toEqual(["@Bob"]);
-    expect(restored.staged.map((item) => item.name)).toEqual(["a.txt"]);
   });
 });

@@ -217,11 +217,20 @@ describe("ChatPane transcript", () => {
 
   it("draws an Echo in the transcript and a held message over the composer, with its cancel", async () => {
     seedStore();
-    api.post("/bots/host/messages", () => new Promise(() => undefined));
+    let accept: () => void = () => undefined;
+    api.post(
+      "/bots/host/messages",
+      () => new Promise((resolve) => (accept = () => resolve({ submitted: true }))),
+    );
     const composer = await renderPane();
     snapshot([done("u1", "user", "hi", 1_000)], true);
     await user.type(composer, "also this{Enter}");
-    expect(await screen.findByText("also this")).toBeInTheDocument();
+    expect(
+      await screen.findByText("also this", {
+        ignore: "textarea, script, style",
+      }),
+    ).toBeInTheDocument();
+    expect(composer.value).toBe("also this");
     expect(screen.queryByTestId("queued-bubble")).toBeNull();
 
     const requestId = sends()[0]!.body.requestId;
@@ -234,6 +243,9 @@ describe("ChatPane transcript", () => {
     expect(row).toHaveTextContent("Steeringalso this");
     await user.click(screen.getByRole("button", { name: "Cancel this message" }));
     expect(api.sent("DELETE", `/bots/host/messages/${requestId}`)).toHaveLength(1);
+
+    await act(async () => accept());
+    await waitFor(() => expect(composer.value).toBe(""));
   });
 });
 
@@ -313,6 +325,94 @@ describe("ChatPane composer — one action button", () => {
 
     const again = await renderPane();
     await waitFor(() => expect(again.value).toBe("do not lose me"));
+  });
+
+  it("queues messages sent offline as Echoes with the box clear, and gives a refused one back once online", async () => {
+    seedStore();
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      api.post("/uploads", () => ({
+        ref: {
+          uploadId: "u1",
+          kind: "file",
+          name: "notes.txt",
+          mimeType: "text/plain",
+          size: 5,
+        },
+      }));
+      api.post("/bots/host/messages", (request) => {
+        if (!navigator.onLine) throw new TypeError("Failed to fetch");
+        if ((request.body as SendMessageBody).text === "first") {
+          throw new ApiFailure(409, "The bot is busy");
+        }
+        return { submitted: true };
+      });
+      const composer = await renderPane();
+
+      await user.upload(
+        screen.getByLabelText("Attach files"),
+        new File(["notes"], "notes.txt", { type: "text/plain" }),
+      );
+      await waitFor(() => expect(api.sent("POST", "/uploads")).toHaveLength(1));
+      await user.type(composer, "first{Enter}");
+      expect(
+        await screen.findByText("first", { ignore: "textarea, script, style" }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(composer.value).toBe(""));
+      expect(screen.queryByTestId("staged-strip")).toBeNull();
+      await user.type(composer, "second{Enter}");
+      expect(
+        await screen.findByText("second", {
+          ignore: "textarea, script, style",
+        }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(composer.value).toBe(""));
+      expect(sends().map((sent) => sent.body.text)).toEqual(["first", "second"]);
+
+      await user.type(composer, "typed since");
+      online.mockReturnValue(true);
+      await act(async () => window.dispatchEvent(new Event("online")));
+
+      await waitFor(() => expect(composer.value).toBe("first\n\ntyped since"));
+      expect(screen.getByTestId("staged-strip")).toHaveTextContent("notes.txt");
+      expect(sends().map((sent) => sent.body.text)).toEqual(["first", "second", "first", "second"]);
+      expect(sends()[2]!.body.attachments).toEqual(["u1"]);
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it("puts a refused queued message back only after a newer send in flight is accepted, so the newer one is not left to send twice", async () => {
+    seedStore();
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      let accept: (value: { submitted: true }) => void = () => undefined;
+      api.post("/bots/host/messages", (request) => {
+        if (!navigator.onLine) throw new TypeError("Failed to fetch");
+        const { text } = request.body as SendMessageBody;
+        if (text === "first") throw new ApiFailure(409, "The bot is busy");
+        return new Promise<{ submitted: true }>((resolve) => (accept = resolve));
+      });
+      const composer = await renderPane();
+
+      await user.type(composer, "first{Enter}");
+      await waitFor(() => expect(composer.value).toBe(""));
+      online.mockReturnValue(true);
+      await user.type(composer, "newer{Enter}");
+      await waitFor(() =>
+        expect(sends().map((sent) => sent.body.text)).toEqual(["first", "newer"]),
+      );
+      await act(async () => window.dispatchEvent(new Event("online")));
+      await waitFor(() =>
+        expect(sends().map((sent) => sent.body.text)).toEqual(["first", "newer", "first"]),
+      );
+
+      await act(async () => accept({ submitted: true }));
+
+      await waitFor(() => expect(composer.value).toBe("first"));
+    } finally {
+      online.mockRestore();
+    }
   });
 });
 
@@ -435,7 +535,13 @@ describe("ChatPane header", () => {
     cleanup();
     await act(async () =>
       land({
-        ref: { uploadId: "u1", kind: "file", name: "notes.txt", mimeType: "text/plain", size: 5 },
+        ref: {
+          uploadId: "u1",
+          kind: "file",
+          name: "notes.txt",
+          mimeType: "text/plain",
+          size: 5,
+        },
       }),
     );
 

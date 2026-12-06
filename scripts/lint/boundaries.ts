@@ -338,7 +338,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-code/claude-code\\.",
           message:
-            "R11: Only the claude-code plugin (apps/web/src/server/api/claude-code/) knows Claude Code (ADR 0060). Another feature reads what it needs from the plugin surface through plugins.ts (pluginCodeHarnesses, pluginClaudePlanLister, pluginTerminalLine), so it keeps working with the plugin off.",
+            "R11: Only the claude-code plugin (apps/web/src/server/api/claude-code/) knows Claude Code (ADR 0060). Another feature reads what it needs from the plugin surface through plugins.ts (pluginCodeHarnesses, pluginProviderKinds, pluginTerminalLine), so it keeps working with the plugin off.",
         },
       ],
     },

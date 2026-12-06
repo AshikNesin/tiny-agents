@@ -19,11 +19,12 @@ import { useUiStore } from "@/store/ui";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type {
-  CheckpointView,
-  ProjectView,
-  ReviewFile,
-  ReviewTerminal,
+import {
+  codeStreams,
+  type CheckpointView,
+  type ProjectView,
+  type ReviewFile,
+  type ReviewTerminal,
 } from "../../../apps/web/src/shared/api/code";
 import type { ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
 import type {
@@ -182,7 +183,7 @@ const press = (key: string, init: KeyboardEventInit = {}) =>
     fireEvent.keyDown(document.body, { key, ...init });
   });
 const open = (summary: ThreadSummary) =>
-  streamAt(`/api/v1/code/threads/${encodeURIComponent(summary.id)}/events`).send({
+  streamAt(codeStreams.threadEvents, { id: summary.id }).send({
     type: "snapshot",
     snapshot: snapshot(summary),
   });
@@ -724,7 +725,7 @@ describe("the Code workspace", () => {
 
   it("suggests the next message after a turn, Tab takes it, and typing asks for a completion", async () => {
     renderAt("/code/t/demo%3Adddd");
-    streamAt(`/api/v1/code/threads/${encodeURIComponent(done.id)}/events`).send({
+    streamAt(codeStreams.threadEvents, { id: done.id }).send({
       type: "snapshot",
       snapshot: {
         ...snapshot(done),

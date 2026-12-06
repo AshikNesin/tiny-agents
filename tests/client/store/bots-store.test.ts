@@ -1,20 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const listeners = new Map<string, (event: unknown) => void>();
-
-vi.mock("../../../apps/web/src/client/lib/sse", () => ({
-  subscribeSse: vi.fn((path: string, onEvent: (e: unknown) => void) => {
-    listeners.set(path, onEvent);
-    return { close: () => listeners.delete(path) };
-  }),
-}));
+vi.mock(
+  "../../../apps/web/src/client/lib/sse",
+  async () => (await import("../fakes/sse")).sseModule,
+);
 
 import { onConnectionChange, useBotsStore } from "../../../apps/web/src/client/store/bots";
 import { chatSessions } from "../../../apps/web/src/client/store/chats";
-import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import { chatView } from "../../../apps/web/src/client/lib/chat-session";
+import { botStreams, type Bot, type BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { EventsFeedEvent } from "../../../apps/web/src/client/lib/chat-types";
 import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";
+import { botStream, streamAt } from "../fakes/sse";
 
 function listEntry(id: string, conversationId: string, overrides: Partial<BotListEntry> = {}) {
   return {
@@ -107,14 +105,13 @@ afterEach(listsLanded);
 
 describe("bots store — activity feed", () => {
   beforeEach(() => {
-    listeners.clear();
     useBotsStore.getState().disconnectActivity();
     useBotsStore.setState({ bots: [listEntry("b1", "7")], loading: false });
   });
 
   const feed = () => {
     useBotsStore.getState().connectActivity();
-    return listeners.get("/api/v1/events") as (event: EventsFeedEvent) => void;
+    return (event: EventsFeedEvent) => streamAt(botStreams.events).send(event);
   };
   const activity = (
     conversation: string,
@@ -213,12 +210,13 @@ describe("bots store — full bots", () => {
     useBotsStore.setState({ fullBots: {}, bots: [listEntry("b1", "7")] });
     chatSessions.store.setState({ sessions: {} });
   });
+  afterEach(() => chatSessions.drop("b1"));
 
   const row = (conversationId: string) => bot(conversationId);
 
   function openChat(text: string) {
     chatSessions.open("b1", null);
-    listeners.get("/api/v1/bots/b1/stream")!({
+    botStream("b1").send({
       type: "snapshot",
       state: {
         messages: [{ id: "e1", role: "user", text, status: "done", createdAt: 1 }],
@@ -246,7 +244,7 @@ describe("bots store — full bots", () => {
     openChat("still here");
     useBotsStore.getState().adoptBot({ ...row("7"), name: "Renamed" });
     expect(chatSessions.store.getState().sessions.b1!.messages).toHaveLength(1);
-    expect(listeners.has("/api/v1/bots/b1/stream")).toBe(true);
+    expect(botStream("b1").isOpen).toBe(true);
     await listsLanded();
     expect(listRequests()).toHaveLength(2);
   });
@@ -256,10 +254,20 @@ describe("bots store — full bots", () => {
     openChat("old conversation");
     useBotsStore.getState().adoptBot(row("8"));
     expect(chatSessions.store.getState().sessions.b1).toBeUndefined();
-    expect(listeners.has("/api/v1/bots/b1/stream")).toBe(false);
+    expect(botStream("b1").isOpen).toBe(false);
     expect(useBotsStore.getState().fullBots.b1!.conversationId).toBe("8");
     await listsLanded();
     expect(listRequests()).toHaveLength(2);
+  });
+
+  it("stops calling the chat live when the server refuses its stream", () => {
+    openChat("hello");
+    const health = () => chatView(chatSessions.store.getState().sessions.b1!).health;
+    expect(health()).toBe("live");
+
+    botStream("b1").refuse(404);
+
+    expect(health()).toBe("reconnecting");
   });
 
   it("forgets a bot that is gone: its rows, its chat, and the list refreshes", async () => {
@@ -276,7 +284,6 @@ describe("bots store — full bots", () => {
 
 describe("bots store — loadBots resolves with the landed list (issue #119)", () => {
   beforeEach(() => {
-    listeners.clear();
     useBotsStore.getState().disconnectActivity();
     useBotsStore.setState({ bots: [], loading: false });
   });

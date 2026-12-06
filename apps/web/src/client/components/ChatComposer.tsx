@@ -4,7 +4,6 @@ import {
   type MouseEvent,
   useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -35,35 +34,23 @@ import type { CatalogModel } from "../../shared/api/models";
 import type { AttachmentRef } from "../lib/chat-types";
 import { uploadsApi, uploadUrl } from "../lib/uploads-api";
 import {
-  canSend as draftCanSend,
-  composerTextSchema,
   editText,
-  EMPTY_TEXT,
   insertMention as draftInsertMention,
-  activeSkillToken,
   isNewChatCommand,
-  outgoing,
-  restoreRefused,
   startMention as draftStartMention,
-  type ComposerDraft,
 } from "../lib/composer-draft";
 import {
   chatDraftKey,
   markMentionTipSeen,
   mentionTipSeen as readMentionTipSeen,
-  prefersCoarsePointer,
 } from "../lib/composer-browser";
-import { useDraft } from "../lib/use-draft";
-import { activeMentionToken, mentionableBots, resolveMentions } from "../lib/mentions";
-import { canStageMore, useStagedUploads } from "../lib/staged-uploads";
+import { useComposer } from "../lib/use-composer";
+import { mentionableBots, resolveMentions } from "../lib/mentions";
+import { canStageMore } from "../lib/staged-uploads";
 import { useBotsStore } from "../store/bots";
 import type { OwnerSendOutcome, OwnerSubmission } from "../store/chats";
 import { StagedAttachment } from "./Attachments";
-import {
-  MentionAutocomplete,
-  type MentionAutocompleteHandle,
-  type MentionableBot,
-} from "./MentionAutocomplete";
+import { MentionAutocomplete, type MentionableBot } from "./MentionAutocomplete";
 import { SearchSelect, type SearchSelectOption } from "@groot/ui/search-select";
 import { ComposerSendIcon } from "./composer-send-icon";
 import { DictationButton, useDictation } from "./DictationButton";
@@ -76,9 +63,16 @@ function ambiguousMentionHint(names: string[]): string {
   return `More than one bot is named ${quoted}. Type @ and pick the one you mean from the list.`;
 }
 
-function draftComesBackWhenSendThrows(error: unknown): OwnerSendOutcome {
-  console.warn("Sending the message threw; its text is back in the composer.", error);
-  return "restored";
+function restageAttachment(attachment: AttachmentRef) {
+  return {
+    name: attachment.name,
+    previewUrl: attachment.kind === "image" ? uploadUrl(attachment.uploadId) : undefined,
+  };
+}
+
+function draftStaysWhenSendThrows(error: unknown): OwnerSendOutcome {
+  console.warn("Sending the message threw; its text stays in the composer.", error);
+  return "kept";
 }
 
 export interface ChatComposerHandle {
@@ -211,36 +205,28 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   },
   ref,
 ) {
-  const stored = useDraft(chatDraftKey(bot.id), composerTextSchema, EMPTY_TEXT);
-  const uploads = useStagedUploads<AttachmentRef>({
-    upload: async (file) => {
-      const form = new FormData();
-      form.append("file", file);
-      return (await uploadsApi.upload({ body: form })).ref;
+  const composer = useComposer<AttachmentRef>({
+    draftKey: chatDraftKey(bot.id),
+    uploads: {
+      upload: async (file) => {
+        const form = new FormData();
+        form.append("file", file);
+        return (await uploadsApi.upload({ body: form })).ref;
+      },
+      deleteUpload: (ref) => uploadsApi.remove({ params: { id: ref.uploadId } }),
+      previews: true,
     },
-    deleteUpload: (ref) => uploadsApi.remove({ params: { id: ref.uploadId } }),
-    previews: true,
   });
+  const { draft, uploads, tools, coarsePointer, textarea: textareaRef } = composer;
   const { staged } = uploads;
-  const draft: ComposerDraft<AttachmentRef> = { ...stored.value, staged };
   const { text } = draft;
-  const clearDraft = () => {
-    stored.clear();
-    uploads.reset();
-  };
   const [mentionHint, setMentionHint] = useState<string | null>(null);
-  const [caret, setCaret] = useState(0);
-  const [mentionClosed, setMentionClosed] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(textareaRef, (spoken) =>
-    stored.update((current) => editText(current, spoken)),
+    composer.update((current) => editText(current, spoken)),
   );
-  const pendingCaret = useRef<number | null>(null);
   const mentionFromMenu = useRef(false);
-  const mentionRef = useRef<MentionAutocompleteHandle>(null);
-  const coarsePointer = useMemo(prefersCoarsePointer, []);
 
   const roster = useBotsStore((s) => s.bots);
   const mentionCandidates = useMemo(() => mentionableBots(roster, bot.id), [roster, bot.id]);
@@ -251,8 +237,17 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     setMentionTipSeen(true);
     markMentionTipSeen();
   }, [text, mentionTipSeen]);
-  const mention = activeMentionToken(text, caret);
-  const mentionOpen = mention !== null && !mentionClosed;
+  const mention = composer.token?.kind === "@" ? composer.token : null;
+  const mentionQuery = mention?.query.toLowerCase() ?? null;
+  const mentionMatches = useMemo(
+    () =>
+      mentionQuery === null
+        ? []
+        : mentionCandidates.filter((candidate) =>
+            candidate.name.toLowerCase().startsWith(mentionQuery),
+          ),
+    [mentionCandidates, mentionQuery],
+  );
   const owner = viewerRole(useViewer()) === "owner";
   const skillLibrary = useSkills({ enabled: owner });
   const library = skillLibrary.latest ?? null;
@@ -262,9 +257,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   );
   const botTools = useBotTools(bot.id, { enabled: owner });
   const toolChoices = botTools.latest ?? null;
-  const [tools, setTools] = useState<string[]>([]);
-  const skillToken = owner ? activeSkillToken(text, caret) : null;
-  const slashQuery = skillToken?.query ?? null;
+  const slashQuery = owner && composer.token?.kind === "/" ? composer.token.query : null;
   const slash = useMemo(
     () =>
       slashQuery !== null
@@ -277,17 +270,23 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
         : [],
     [slashQuery, onNewChat, botSkills, toolChoices, tools],
   );
-  const skillOpen = skillToken !== null && !mentionClosed && slash.length > 0;
+  const suggestions: MentionableBot[] = mention
+    ? mentionMatches
+    : slash.map((entry) => ({
+        id: slashId(entry),
+        name: entry.label,
+        description: entry.detail,
+      }));
 
   const modelKnown = model !== undefined;
   const enabled = canAnswer && modelKnown;
-  const canSend = enabled && draftCanSend(draft) && !dictation.active;
+  const canSend = enabled && composer.canSend && !dictation.active;
   const showStop = busy && !canSend;
   const stopping = stopRequested && busy;
 
   useEffect(() => {
     if (!coarsePointer && enabled) textareaRef.current?.focus({ preventScroll: true });
-  }, [coarsePointer, enabled]);
+  }, [coarsePointer, enabled, textareaRef]);
 
   const stageFiles = (files: FileList | File[]) => {
     void uploads.stage(files);
@@ -298,8 +297,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     stageFiles,
     focus: () => textareaRef.current?.focus({ preventScroll: true }),
     setText: (next: string) => {
-      stored.update((current) => ({ ...current, text: next }));
-      pendingCaret.current = next.length;
+      composer.setText(next, next.length);
       textareaRef.current?.focus({ preventScroll: true });
     },
   }));
@@ -308,43 +306,30 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     if (!canSend) return;
     if (onNewChat && isNewChatCommand(draft)) {
       if (!onNewChat()) return;
-      clearDraft();
+      composer.clear();
       setMentionHint(null);
       return;
     }
-    const sent = outgoing(draft);
-    const mentions = resolveMentions(sent.body, mentionCandidates, bot.id, sent.picked);
-    if (mentions.ambiguous.length > 0) {
-      setMentionHint(ambiguousMentionHint(mentions.ambiguous));
-      return;
-    }
-    const picked = tools;
-    clearDraft();
-    setTools([]);
-    setMentionClosed(false);
-    const outcome = await onSend({
-      body: sent.body,
-      attachments: sent.attachments,
-      mentions: mentions.ids,
-      ...(picked.length > 0 ? { tools: picked } : {}),
-      whenBusy,
-    }).catch(draftComesBackWhenSendThrows);
-    if (outcome === "restored") {
-      setTools((current) => [...new Set([...picked, ...current])]);
-      stored.update((current) => {
-        const restored = restoreRefused(
-          { ...current, staged: uploads.current() },
-          sent,
-          (attachment) => ({
-            name: attachment.name,
-            previewUrl: attachment.kind === "image" ? uploadUrl(attachment.uploadId) : undefined,
-          }),
-        );
-        uploads.replace(restored.staged);
-        return { text: restored.text, picked: restored.picked };
+    await composer.send(async (sent, picked) => {
+      const mentions = resolveMentions(sent.body, mentionCandidates, bot.id, sent.picked);
+      if (mentions.ambiguous.length > 0) {
+        setMentionHint(ambiguousMentionHint(mentions.ambiguous));
+        return "kept";
+      }
+      const outcome = await onSend({
+        body: sent.body,
+        attachments: sent.attachments,
+        mentions: mentions.ids,
+        ...(picked.length > 0 ? { tools: picked } : {}),
+        whenBusy,
+      }).catch(draftStaysWhenSendThrows);
+      if (typeof outcome === "string") return outcome;
+      const putBack = composer.putBack;
+      void outcome.queued.then((later) => {
+        if (later === "kept") putBack(sent, picked, restageAttachment);
       });
-      textareaRef.current?.focus({ preventScroll: true });
-    }
+      return "sent";
+    });
   };
 
   const stop = async () => {
@@ -359,53 +344,57 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
 
   const insertMention = (chosen: MentionableBot) => {
     if (!mention) return;
-    const next = draftInsertMention(stored.value, mention, caret, chosen);
-    stored.update(() => next.draft);
+    const next = draftInsertMention(
+      { text, picked: draft.picked },
+      mention,
+      composer.caret,
+      chosen,
+    );
+    composer.update(() => next.draft);
     setMentionHint(null);
-    setCaret(next.caret);
-    pendingCaret.current = next.caret;
+    composer.placeCaret(next.draft.text, next.caret);
   };
 
-  const replaceSlash = (start: string) => {
-    stored.update((current) => editText(current, start + current.text.slice(caret)));
-    setCaret(start.length);
-    pendingCaret.current = start.length;
-  };
+  const replaceSlash = (start: string) =>
+    composer.setText(start + text.slice(composer.caret), start.length);
 
   const pickSlash = (chosen: MentionableBot) => {
     const entry = slash.find((candidate) => slashId(candidate) === chosen.id);
     if (!entry) return;
     if (entry.kind === "command") {
       replaceSlash("");
-      if (onNewChat?.()) setTools([]);
+      if (onNewChat?.()) composer.setTools([]);
       return;
     }
     if (entry.kind === "skill") {
       replaceSlash(`/${entry.value} `);
       return;
     }
-    setTools((current) => addToolPick(current, entry.value));
+    composer.setTools((current) => addToolPick(current, entry.value));
     replaceSlash("");
   };
 
+  const menu = composer.menu(
+    suggestions.map((item) => item.id),
+    (index) => {
+      const chosen = suggestions[index];
+      if (!chosen) return;
+      if (mention) insertMention(chosen);
+      else pickSlash(chosen);
+    },
+  );
+
   const startMention = () => {
     const el = textareaRef.current;
-    const next = draftStartMention(stored.value, el?.selectionStart ?? text.length);
-    stored.update(() => next.draft);
-    setCaret(next.caret);
-    setMentionClosed(false);
-    pendingCaret.current = next.caret;
+    const next = draftStartMention(
+      { text, picked: draft.picked },
+      el?.selectionStart ?? text.length,
+    );
+    composer.update(() => next.draft);
+    composer.placeCaret(next.draft.text, next.caret);
     mentionFromMenu.current = true;
     requestAnimationFrame(() => el?.focus({ preventScroll: true }));
   };
-
-  useLayoutEffect(() => {
-    const target = pendingCaret.current;
-    if (target === null || !textareaRef.current) return;
-    pendingCaret.current = null;
-    textareaRef.current.selectionStart = target;
-    textareaRef.current.selectionEnd = target;
-  }, [text]);
 
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 
@@ -449,7 +438,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                   key={name}
                   icon={<Wrench className="size-3" />}
                   label={label}
-                  onRemove={() => setTools((current) => current.filter((n) => n !== name))}
+                  onRemove={() => composer.setTools((current) => current.filter((n) => n !== name))}
                   removeLabel={`Remove tool ${label}`}
                 />
               );
@@ -495,18 +484,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           }}
         >
           <textarea
-            ref={textareaRef}
-            value={text}
+            {...composer.bind}
             onChange={(e) => {
-              const next = e.target.value;
-              stored.update((current) => editText(current, next));
+              composer.bind.onChange(e);
               setMentionHint(null);
-              setCaret(e.target.selectionStart ?? e.target.value.length);
-              setMentionClosed(false);
             }}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
-            onClick={() => setMentionClosed(false)}
-            onBlur={() => setMentionClosed(true)}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData?.files ?? []);
               if (files.length > 0) {
@@ -515,18 +497,13 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
               }
             }}
             onKeyDown={(e) => {
-              if (mentionRef.current?.handleKeyDown(e)) return;
+              if (menu.keyDown(e)) return;
               if (e.key === "Escape" && busy) {
                 e.preventDefault();
                 void stop();
                 return;
               }
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !coarsePointer &&
-                !e.nativeEvent.isComposing
-              ) {
+              if (composer.isSendKey(e)) {
                 e.preventDefault();
                 void send(e.altKey ? "followUp" : "steer");
               }
@@ -648,34 +625,27 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             {busy ? "Enter steers · Alt+Enter queues · Esc stops" : "Type @ to tag another bot"}
           </p>
         )}
-        {skillOpen && skillToken && (
-          <MentionAutocomplete
-            ref={mentionRef}
-            bots={slash.map((entry) => ({
-              id: slashId(entry),
-              name: entry.label,
-              description: entry.detail,
-            }))}
-            query={skillToken.query}
-            onSelect={pickSlash}
-            onClose={() => setMentionClosed(true)}
-            label="Commands, skills and tools"
-            icon={(item) => {
-              const Icon = SLASH_ICONS[item.id.slice(0, item.id.indexOf(":")) as SlashKind];
-              return <Icon className="text-muted-foreground size-4" />;
-            }}
-            filtered
-          />
-        )}
-        {mentionOpen && mention && (
-          <MentionAutocomplete
-            ref={mentionRef}
-            bots={mentionCandidates}
-            query={mention.query}
-            onSelect={insertMention}
-            onClose={() => setMentionClosed(true)}
-          />
-        )}
+        {menu.open &&
+          (mention ? (
+            <MentionAutocomplete
+              items={suggestions}
+              active={menu.active}
+              onPick={menu.pick}
+              onHover={menu.hover}
+            />
+          ) : (
+            <MentionAutocomplete
+              items={suggestions}
+              active={menu.active}
+              onPick={menu.pick}
+              onHover={menu.hover}
+              label="Commands, skills and tools"
+              icon={(item) => {
+                const Icon = SLASH_ICONS[item.id.slice(0, item.id.indexOf(":")) as SlashKind];
+                return <Icon className="text-muted-foreground size-4" />;
+              }}
+            />
+          ))}
       </div>
     </div>
   );

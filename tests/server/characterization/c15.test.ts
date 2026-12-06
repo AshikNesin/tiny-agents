@@ -114,9 +114,7 @@ describe("C15: interrupted tool calls on resume", () => {
     { timeout: 30_000 },
     async () => {
       const death = dieOnce();
-      const real = createInstructionsStore(() => ({
-        readChat: async () => ({ messages: [{ role: "user", text: "do it" }] }) as never,
-      }));
+      const real = createInstructionsStore();
       const capability = () =>
         createSelfImproveCapability({
           read: real.read,
@@ -158,9 +156,7 @@ describe("C15: interrupted tool calls on resume", () => {
     async () => {
       const app = installFakeRuntime();
       const death = dieOnce();
-      const real = createRoutineStore(() => ({
-        readChat: async () => ({ messages: [{ role: "user", text: "do it" }] }) as never,
-      }));
+      const real = createRoutineStore();
       const capability = () =>
         createRoutinesToolkit({
           ...real,

@@ -4,7 +4,7 @@ import { runTick } from "@groot/jobs/server/tick";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { TranscriptItem } from "@tiny-agents/code/contracts";
-import { api, createTestApp } from "../helpers";
+import { api, createTestApp, type TestApp } from "../helpers";
 import { codeProjects, db } from "../../../apps/web/src/server/db";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
@@ -189,7 +189,30 @@ async function record(): Promise<TraceStep[]> {
   await r.http("get-code-threads", "/api/v1/code/threads");
   await r.http("get-code-threads-id", `/api/v1/code/threads/${threadId}`);
   await r.http("get-code-harnesses-id-models", "/api/v1/code/harnesses/fake/models");
+  let pushed = false;
+  await r.sse("get-code-threads-id-events", `/api/v1/code/threads/${threadId}/events`, (f) => {
+    if (f.length === 1 && !pushed) {
+      pushed = true;
+      fake.push("t1", {
+        type: "items",
+        items: [{ kind: "assistant", id: "a2", text: "The tests pass now." }],
+        cursor: 4,
+      });
+      fake.push("t1", { type: "partial", text: "Checking", thinking: "" });
+      fake.push("t1", { type: "state", working: true, context: { used: 1200, max: 200000 } });
+    }
+    return f.length >= 4;
+  });
   return steps;
+}
+
+function endpointsOf(routes: TestApp["routes"]): Array<{ method: string; path: string }> {
+  const rows = new Map<string, { method: string; path: string }>();
+  for (const { method, path } of routes) {
+    if (method !== "ALL" && path.startsWith("/api/v1/"))
+      rows.set(`${method} ${path}`, { method, path });
+  }
+  return [...rows].toSorted(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
 }
 
 function fixturesOf(steps: TraceStep[]): Map<string, unknown> {
@@ -200,7 +223,7 @@ function fixturesOf(steps: TraceStep[]): Map<string, unknown> {
       out.set(step.http, (step.body as { data: unknown }).data);
     } else if ("sse" in step) {
       expect(step.frames.length, `frames from ${step.path}`).toBeGreaterThan(0);
-      out.set(step.sse, step.frames[0]);
+      out.set(step.sse, step.sse === "get-code-threads-id-events" ? step.frames : step.frames[0]);
     }
   }
   return out;
@@ -209,6 +232,7 @@ function fixturesOf(steps: TraceStep[]): Map<string, unknown> {
 describe("Android wire fixtures", () => {
   it("match what the server sends for each endpoint the app parses", async () => {
     const fixtures = fixturesOf(await record());
+    fixtures.set("endpoints", endpointsOf(app.routes));
     const written = new Map(
       [...fixtures].map(([name, body]) => [`${name}.json`, `${JSON.stringify(body, null, 2)}\n`]),
     );

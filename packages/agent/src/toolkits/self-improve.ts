@@ -3,27 +3,20 @@ import { section } from "@earendil-works/pi-durable";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 
-type InstructionsRefusal = "disabled" | "unattended" | "shared";
-
 export interface InstructionsStore {
   read(conversationId: number): Promise<string>;
   update(
     conversationId: number,
     input: { instructions?: string; append?: string },
-  ): Promise<{ status: "updated" | InstructionsRefusal; prompt?: string }>;
+  ): Promise<{ status: "updated" | "disabled"; prompt?: string }>;
 }
 
-const REFUSED = {
-  disabled: "Self-editing is not available for this bot. Nothing was changed.",
-  unattended:
-    "Instructions can only change in the owner's own turns, not in a routine run or another bot's message. Nothing was changed.",
-  shared:
-    "Instructions can't change from a chat shared with guests. Ask the owner to edit the bot in its settings. Nothing was changed.",
-} as const;
+const DISABLED = "Self-editing is not available for this bot. Nothing was changed.";
 
 export function createSelfImproveCapability(store: InstructionsStore): Capability {
   const update = tool({
     name: "update_instructions",
+    ownerOnly: true,
     label: "Updated own instructions",
     askLabel: "update own instructions",
     summary: "Edit this bot's system prompt",
@@ -53,7 +46,7 @@ export function createSelfImproveCapability(store: InstructionsStore): Capabilit
       const result = await store.update(Number(api.conversationId), args);
       if (result.status !== "updated") {
         return {
-          output: [{ type: "text" as const, text: REFUSED[result.status] }],
+          output: [{ type: "text" as const, text: DISABLED }],
           isError: true,
         };
       }

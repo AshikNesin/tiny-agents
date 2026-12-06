@@ -7,29 +7,11 @@ import type {
 } from "@tiny-agents/agent";
 import { HttpError } from "@groot/core/errors";
 import { db, routines } from "../../db";
-import {
-  conversationOwner,
-  ownerTurnOf,
-  type ChatReader,
-  type OwnerTurn,
-} from "../bots/bots.owner";
-import { getAgentRuntime } from "../bots/bots.runtime";
+import { conversationOwner } from "../bots/bots.owner";
 import { describeSchedule, formatIst, parseSchedule, scheduleSchema } from "./routines.schedule";
 import * as service from "./routines.service";
 
 const FIRE_TIMES = 3;
-
-export const RECURSION_MSG =
-  "This turn is routine-fired: a scheduled routine run cannot create or manage routines. " +
-  "Finish the routine's own work instead.";
-
-const SHARED_MSG =
-  "Routines are the owner's: they can't be created or managed from a chat shared with guests. " +
-  "Ask the owner to do it from one of their own chats. Nothing was changed.";
-
-const UNATTENDED_MSG =
-  "Routines can only be managed in the owner's own turns, not in a routine run or another " +
-  "bot's message. Nothing was changed.";
 
 const NO_BOT_MSG = "No bot owns this conversation.";
 
@@ -63,21 +45,10 @@ function checkedSchedule(schedule: RoutineSchedule): RoutineSchedule {
   throw new Error(`Invalid schedule. ${notes.join(" ")}`);
 }
 
-function refusalOf(turn: OwnerTurn): string {
-  if (turn.status === "disabled") return NO_BOT_MSG;
-  if (turn.status === "shared") return SHARED_MSG;
-  if (turn.owner.kind === "routine") return RECURSION_MSG;
-  return UNATTENDED_MSG;
-}
-
-function ownerTurnOfBot(
-  conversationId: number,
-  runtime: () => ChatReader,
-): Promise<Exclude<OwnerTurn, { status: "disabled" }>> {
-  return ownerTurnOf(conversationId, runtime).then((turn) => {
-    if (turn.status === "disabled") throw new Error(NO_BOT_MSG);
-    return turn;
-  });
+async function ownBot(conversationId: number): Promise<string> {
+  const owner = await conversationOwner(conversationId);
+  if (!owner) throw new Error(NO_BOT_MSG);
+  return owner.bot.id;
 }
 
 async function botIdOfRoutine(id: string): Promise<string | undefined> {
@@ -88,15 +59,7 @@ async function botIdOfRoutine(id: string): Promise<string | undefined> {
   return row?.botId;
 }
 
-export function createRoutineStore(
-  runtime: () => ChatReader = () => getAgentRuntime(),
-): RoutineStore {
-  const ownBot = (conversationId: number) =>
-    ownerTurnOfBot(conversationId, runtime).then((turn) => {
-      if (turn.status !== "owner") throw new Error(refusalOf(turn));
-      return turn.owner.bot.id;
-    });
-
+export function createRoutineStore(): RoutineStore {
   return {
     async create(conversationId, input) {
       const botId = await ownBot(conversationId);

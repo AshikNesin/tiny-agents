@@ -18,14 +18,12 @@ const KEY: Partial<Record<NextStepId, string>> = { "create-pr": "P", push: "P", 
 
 export function NextSteps({
   threadId,
-  refreshKey,
   onStep,
 }: {
   threadId: string;
-  refreshKey: unknown;
   onStep(step: NextStepId): void;
 }) {
-  const { view } = useThreadPulls(threadId, { refreshKey, fresh: false });
+  const { view } = useThreadPulls(threadId, { fresh: false });
   const steps = view ? nextSteps(pullStage(view)) : [];
   if (steps.length === 0) return null;
   return (

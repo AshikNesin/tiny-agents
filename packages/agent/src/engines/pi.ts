@@ -16,7 +16,7 @@ import { gateHooksOf } from "../approvals";
 import { loadHistory, type ConversationStore } from "../conversation-store";
 import type { AgentEngine, EngineSubmission } from "../engine";
 import { toJson } from "../durable-json";
-import type { ToolGate } from "../gate";
+import { ownerOnlyOf, type ToolGate } from "../gate";
 import type { GateUserMessage } from "../policy";
 import { ChatProjection, unansweredOf, type ProjectionSnapshot } from "../projection";
 import { REVIEW_ENTRY_LOOKBACK } from "../reviewer";
@@ -300,6 +300,7 @@ function gateTool(
           name: tool.name,
           args,
           replaySafe: tool.replay === "safe",
+          ownerOnly: ownerOnlyOf(tool),
           hooks,
           api,
           context,

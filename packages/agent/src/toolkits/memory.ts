@@ -64,25 +64,21 @@ export interface MemoryStore {
       category: "preference" | "fact" | "goal" | "habit";
       until?: string;
     },
-  ): Promise<{ status: "saved" | "duplicate" | "disabled" | "unattended" }>;
+  ): Promise<{ status: "saved" | "duplicate" | "disabled" }>;
   forget?(
     conversationId: number,
     input: { text: string },
   ): Promise<{
-    status: "forgotten" | "none" | "vague" | "disabled" | "unattended";
+    status: "forgotten" | "none" | "vague" | "disabled";
     removed: string[];
   }>;
 }
 
-const REFUSED = {
-  disabled: "Memory is disabled for this bot. Nothing was changed.",
-  unattended:
-    "Memories can only change in the owner's own turns, not in a routine run or another bot's message. Nothing was changed.",
-} as const;
-
-function refused(why: keyof typeof REFUSED) {
+function disabled() {
   return {
-    output: [{ type: "text" as const, text: REFUSED[why] }],
+    output: [
+      { type: "text" as const, text: "Memory is disabled for this bot. Nothing was changed." },
+    ],
     isError: true,
   };
 }
@@ -91,6 +87,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
   const save = store.remember?.bind(store);
   const remember = tool({
     name: "remember",
+    ownerOnly: true,
     label: "Saved memory",
     askLabel: "save a memory",
     summary: "Remember a fact about the owner",
@@ -114,10 +111,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
     replay: "safe",
     execute: async (args, api) => {
       const result = await save?.(Number(api.conversationId), args);
-      if (!result) return refused("disabled");
-      if (result.status === "disabled" || result.status === "unattended") {
-        return refused(result.status);
-      }
+      if (!result || result.status === "disabled") return disabled();
       return {
         output: [
           {
@@ -135,6 +129,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
   const drop = store.forget?.bind(store);
   const forget = tool({
     name: "forget",
+    ownerOnly: true,
     label: "Forgot memory",
     askLabel: "forget a memory",
     summary: "Forget a fact about the owner",
@@ -145,10 +140,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
     }),
     execute: async (args, api) => {
       const result = await drop?.(Number(api.conversationId), args);
-      if (!result) return refused("disabled");
-      if (result.status === "disabled" || result.status === "unattended") {
-        return refused(result.status);
-      }
+      if (!result || result.status === "disabled") return disabled();
       const text =
         result.status === "vague"
           ? "Too vague: those words would match memories in general. Name the memory's distinctive words."

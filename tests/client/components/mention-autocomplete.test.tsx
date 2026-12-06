@@ -1,19 +1,14 @@
 /**
  * @vitest-environment jsdom
  *
- * Mention autocomplete overlay (issue #12): filtering, keyboard selection,
- * and close-on-Escape. The trigger rules (when the composer opens it) live
- * in lib/mentions and are covered by mentions.test.ts; this renders only
- * the popover itself, so no SSE store or router is needed.
+ * The mention and slash list in the chat composer. It only draws rows: which
+ * rows show, which one is active and what the keys do belong to useComposer
+ * (tests/client/lib/use-composer.test.tsx) and the ChatPane wiring tests.
  */
 import React from "react";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  MentionAutocomplete,
-  type MentionAutocompleteHandle,
-  type MentionableBot,
-} from "@/components/MentionAutocomplete";
+import { MentionAutocomplete, type MentionableBot } from "@/components/MentionAutocomplete";
 
 const BOTS: MentionableBot[] = [
   { id: "b1", name: "Ada", description: "Loves proofs" },
@@ -21,112 +16,42 @@ const BOTS: MentionableBot[] = [
   { id: "b3", name: "Pi", description: "Math sidekick" },
 ];
 
-function renderOverlay(props: Partial<Parameters<typeof MentionAutocomplete>[0]> = {}) {
-  const onSelect = vi.fn();
-  const onClose = vi.fn();
-  const handle = React.createRef<MentionAutocompleteHandle>();
-  const { rerender } = render(
-    <MentionAutocomplete
-      ref={handle}
-      bots={BOTS}
-      query=""
-      onSelect={onSelect}
-      onClose={onClose}
-      {...props}
-    />,
-  );
-  const press = (key: string) =>
-    act(() => {
-      expect(
-        handle.current!.handleKeyDown(
-          new KeyboardEvent("keydown", { key }) as unknown as React.KeyboardEvent,
-        ),
-      ).toBe(true);
-    });
-  return { onSelect, onClose, press, rerender, handle };
+function renderList(items = BOTS, active = 0) {
+  const onPick = vi.fn();
+  const onHover = vi.fn();
+  render(<MentionAutocomplete items={items} active={active} onPick={onPick} onHover={onHover} />);
+  return { onPick, onHover };
 }
 
 const options = () => screen.getAllByRole("option");
 
 describe("MentionAutocomplete", () => {
-  it("renders every row when the query is empty", () => {
-    renderOverlay();
+  it("renders every row with its description", () => {
+    renderList();
     expect(options()).toHaveLength(3);
     expect(screen.getByText("Ada")).toBeInTheDocument();
     expect(screen.getByText("Loves proofs")).toBeInTheDocument();
   });
 
-  it("filters rows by prefix, case-insensitively", () => {
-    renderOverlay({ query: "gr" });
-    const rows = options();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("Grace");
+  it("marks the active row selected", () => {
+    renderList(BOTS, 2);
+    expect(options().map((row) => row.getAttribute("aria-selected"))).toEqual([
+      "false",
+      "false",
+      "true",
+    ]);
   });
 
-  it("renders nothing when no name matches", () => {
-    const { onClose } = renderOverlay({ query: "zz" });
+  it("renders nothing for an empty list", () => {
+    renderList([]);
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("moves the selection with the arrow keys and wraps", () => {
-    const { press } = renderOverlay();
-    const first = options()[0];
-    expect(first).toHaveAttribute("aria-selected", "true");
-
-    press("ArrowDown");
-    press("ArrowDown");
-    expect(options()[2]).toHaveAttribute("aria-selected", "true");
-
-    press("ArrowDown");
-    expect(options()[0]).toHaveAttribute("aria-selected", "true");
-
-    press("ArrowUp");
-    expect(options()[2]).toHaveAttribute("aria-selected", "true");
-  });
-
-  it("resets the selection to the first row when the query changes", () => {
-    const { press, rerender, handle } = renderOverlay();
-    press("ArrowDown");
-    expect(options()[1]).toHaveAttribute("aria-selected", "true");
-
-    rerender(
-      <MentionAutocomplete
-        ref={handle}
-        bots={BOTS}
-        query="p"
-        onSelect={() => {}}
-        onClose={() => {}}
-      />,
-    );
-    expect(options()[0]).toHaveAttribute("aria-selected", "true");
-  });
-
-  it("inserts the highlighted row on Enter and closes", () => {
-    const { onSelect, onClose, press } = renderOverlay();
-    press("ArrowDown");
-    press("Enter");
-    expect(onSelect).toHaveBeenCalledWith(BOTS[1]);
-    expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it("inserts with Tab too", () => {
-    const { onSelect, press } = renderOverlay();
-    press("Tab");
-    expect(onSelect).toHaveBeenCalledWith(BOTS[0]);
-  });
-
-  it("closes on Escape without inserting", () => {
-    const { onSelect, onClose, press } = renderOverlay();
-    press("Escape");
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it("inserts the clicked row", () => {
-    const { onSelect, onClose } = renderOverlay();
-    fireEvent.click(options()[2]);
-    expect(onSelect).toHaveBeenCalledWith(BOTS[2]);
-    expect(onClose).toHaveBeenCalledOnce();
+  it("picks the clicked row by its index and reports the hovered one", () => {
+    const { onPick, onHover } = renderList();
+    fireEvent.mouseEnter(options()[1]!);
+    fireEvent.click(options()[2]!);
+    expect(onHover).toHaveBeenCalledWith(1);
+    expect(onPick).toHaveBeenCalledWith(2);
   });
 });

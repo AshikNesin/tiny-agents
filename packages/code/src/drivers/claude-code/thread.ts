@@ -19,7 +19,7 @@ import {
   type TurnOutcome,
 } from "../../contracts";
 import { badRequest } from "../../server/errors";
-import type { ThreadFeed } from "../../server/feed";
+import type { Booked } from "../../server/book";
 import { record } from "../../server/items";
 import { turnOutcome } from "../../server/outcome";
 import {
@@ -60,9 +60,7 @@ export interface ThreadData {
   contextMax?: number;
 }
 
-export interface Runtime {
-  nativeId: string;
-  row: IndexedThread;
+export interface Runtime extends Booked {
   history: ClaudeEntry[] | undefined;
   loading: Promise<void> | undefined;
   live: ClaudeEntry[];
@@ -74,10 +72,7 @@ export interface Runtime {
   working: boolean;
   ending: boolean;
   queued: QueuedMessage[];
-  feed: ThreadFeed;
   replayUntil: number;
-  chain: Promise<void>;
-  writes: Promise<void>;
 }
 
 export function dataOf(row: IndexedThread): ThreadData {

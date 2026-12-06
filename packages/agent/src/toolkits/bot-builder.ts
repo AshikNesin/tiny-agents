@@ -4,13 +4,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { fail } from "./result";
 
-export type BotCreationRefusal =
-  | "disabled"
-  | "unattended"
-  | "shared"
-  | "name_taken"
-  | "unknown_model"
-  | "invalid";
+export type BotCreationRefusal = "disabled" | "name_taken" | "unknown_model" | "invalid";
 
 export interface NewBotInput {
   name: string;
@@ -45,14 +39,6 @@ function refusal(
   switch (status) {
     case "disabled":
       return fail("Creating bots is not available here. Nothing was created.");
-    case "unattended":
-      return fail(
-        "Bots can only be created in the owner's own turns, not in a routine run or another bot's message. Nothing was created.",
-      );
-    case "shared":
-      return fail(
-        "Bots can't be created from a chat shared with guests. Ask the owner to create it from one of their own bots' chats. Nothing was created.",
-      );
     case "name_taken":
       return fail(
         `A bot named "${input.name}" already exists. Nothing was created. Ask the owner for another name, or message that bot instead.`,
@@ -72,6 +58,7 @@ function refusal(
 export function createBotBuilderCapability(store: BotCreationStore): Capability {
   const createBot = tool({
     name: "create_bot",
+    ownerOnly: true,
     label: "Created bot",
     askLabel: "create a new bot",
     summary: "Create a new bot",

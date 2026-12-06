@@ -6,6 +6,7 @@ import { skillStore } from "./skills.store";
 
 export const skillsPlugin: AppPlugin = definePlugin({
   id: "skills",
+  defaults: { bots: ["skills"], projectBots: ["skills"] },
   toolsets: () => [createSkillsCapability(skillStore)],
   surface: { routes: skillsRoutes },
 });

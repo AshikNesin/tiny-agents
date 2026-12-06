@@ -5,7 +5,6 @@ import { db, botSkills, bots, routines, skills } from "../../../../apps/web/src/
 import {
   chatOwner,
   conversationOwner,
-  isRoutineConversation,
   isUnattended,
 } from "../../../../apps/web/src/server/api/bots/bots.owner";
 import { browserTargetForConversation } from "../../../../apps/web/src/server/api/bots/browser.targets";
@@ -68,8 +67,6 @@ describe("conversationOwner", () => {
     expect(await conversationOwner(chat + 2)).toBeUndefined();
     expect(await chatOwner(chat)).toEqual(fields);
     expect(await chatOwner(routineConversation)).toBeUndefined();
-    expect(await isRoutineConversation(chat)).toBe(false);
-    expect(await isRoutineConversation(routineConversation)).toBe(true);
   });
 });
 

@@ -7,9 +7,7 @@ import { createFakeRuntime, installFakeRuntime, resetAppTables } from "../../fix
 
 const CHAT = 5;
 
-const store = createTaskStore(() => ({
-  readChat: async () => ({ messages: [{ role: "user", text: "please" }] }) as never,
-}));
+const store = createTaskStore();
 
 describe("tasks module", () => {
   beforeEach(async () => {

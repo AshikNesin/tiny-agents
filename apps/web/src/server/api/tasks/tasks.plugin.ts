@@ -6,6 +6,7 @@ import { taskStore } from "./tasks.store";
 
 export const tasksPlugin: AppPlugin = definePlugin({
   id: "tasks",
+  defaults: { bots: ["tasks"], projectBots: ["tasks"] },
   toolsets: () => [createTasksToolkit(taskStore)],
   surface: { routes: tasksRoutes },
 });

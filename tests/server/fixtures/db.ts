@@ -34,6 +34,7 @@ import {
   vaultValues,
 } from "../../../apps/web/src/server/db";
 import { TEST_MODEL, currentAppRuntime } from "./runtime";
+import { sql } from "drizzle-orm";
 
 let seeded = 0;
 let nextFakeConversation = 1_000;
@@ -96,4 +97,13 @@ export async function resetAppTables(): Promise<void> {
   await db.delete(guests);
   await db.delete(bots);
   await db.delete(botReleases);
+}
+
+export async function whileTableIsMissing<T>(table: string, work: () => Promise<T>): Promise<T> {
+  db.run(sql.raw(`ALTER TABLE ${table} RENAME TO ${table}_missing`));
+  try {
+    return await work();
+  } finally {
+    db.run(sql.raw(`ALTER TABLE ${table}_missing RENAME TO ${table}`));
+  }
 }

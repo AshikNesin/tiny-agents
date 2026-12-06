@@ -6,7 +6,6 @@ import {
   type HarnessHost,
   type HarnessInstance,
   type IndexedThread,
-  type InstanceEvent,
   type ModelOption,
   type PermissionMode,
   type RequestAnswer,
@@ -16,9 +15,8 @@ import {
   type ThreadSummary,
   type TurnOutcome,
 } from "../../contracts";
+import { ThreadBook, type Booked } from "../../server/book";
 import { HarnessError, badRequest, capabilityMissing, notFound } from "../../server/errors";
-import { ThreadFeed } from "../../server/feed";
-import { Emitter, firstLine } from "../../server/items";
 import { turnOutcome } from "../../server/outcome";
 import { normalizeChat, queuedOf, requestIdOf, type PiTranscript } from "./normalize";
 import {
@@ -84,23 +82,18 @@ interface ThreadData {
   stopped?: string[];
 }
 
-interface Live {
-  nativeId: string;
+interface Live extends Booked {
   ref: number;
-  row: IndexedThread;
   state: PiChatState | undefined;
   watching: Promise<void> | undefined;
   stopWatch: (() => Promise<void>) | undefined;
   epoch: number;
-  feed: ThreadFeed;
   shown: Set<string>;
   published: string;
   working: boolean;
   stopping: boolean;
   costUsd: number;
   notified: Set<string>;
-  chain: Promise<void>;
-  writes: Promise<void>;
 }
 
 function dataOf(row: IndexedThread): ThreadData {
@@ -138,85 +131,33 @@ function answersFor(call: PiToolCall, answers: Record<string, string>): PiAnswer
 export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
   const instanceId = options.id ?? "pi";
   const { host, port } = options;
-  const log = host.logger;
-  const events = new Emitter<InstanceEvent>((error) =>
-    log.warn("native listener failed", { error: String(error) }),
-  );
-  const threads = new Map<string, Promise<Live | undefined>>();
   const known = new Set<string>();
+  const book = new ThreadBook<Live>({
+    instanceId,
+    host,
+    label: "native",
+    name: "native",
+    open: (row) =>
+      /^\d+$/.test(row.nativeId)
+        ? {
+            ref: Number(row.nativeId),
+            state: undefined,
+            watching: undefined,
+            stopWatch: undefined,
+            epoch: 0,
+            shown: new Set<string>(),
+            published: "",
+            working: false,
+            stopping: false,
+            costUsd: 0,
+            notified: new Set<string>(),
+          }
+        : undefined,
+    onForget: (nativeId) => known.delete(nativeId),
+  });
+  const { events } = book;
   let ready: Promise<void> | undefined;
   let offActivity: (() => void) | undefined;
-
-  const logFailure = (what: string, nativeId: string) => (error: unknown) =>
-    log.warn(`native ${what} failed`, { nativeId, error: String(error) });
-
-  function liveOf(nativeId: string): Promise<Live | undefined> {
-    let pending = threads.get(nativeId);
-    if (!pending) {
-      pending = host.index.get(instanceId, nativeId).then((row) => {
-        if (!row || !/^\d+$/.test(nativeId)) {
-          threads.delete(nativeId);
-          return undefined;
-        }
-        return {
-          nativeId,
-          ref: Number(nativeId),
-          row,
-          state: undefined,
-          watching: undefined,
-          stopWatch: undefined,
-          epoch: 0,
-          feed: new ThreadFeed(logFailure("watcher", nativeId)),
-          shown: new Set<string>(),
-          published: "",
-          working: false,
-          stopping: false,
-          costUsd: 0,
-          notified: new Set<string>(),
-          chain: Promise.resolve(),
-          writes: Promise.resolve(),
-        };
-      });
-      threads.set(nativeId, pending);
-    }
-    return pending;
-  }
-
-  async function threadOf(nativeId: string): Promise<Live> {
-    const live = await liveOf(nativeId);
-    if (!live) throw notFound(`No native thread ${nativeId}.`);
-    return live;
-  }
-
-  function enqueue(live: Live, work: () => unknown): Promise<void> {
-    live.chain = live.chain
-      .then(async () => {
-        await work();
-      })
-      .catch(logFailure("event", live.nativeId));
-    return live.chain;
-  }
-
-  function saveRow(
-    live: Live,
-    patch: (row: IndexedThread) => Partial<IndexedThread> | undefined,
-  ): Promise<void> {
-    const write = live.writes.then(async () => {
-      const next = patch(live.row);
-      if (!next) return;
-      live.row = await host.index.upsert({
-        ...next,
-        instanceId,
-        nativeId: live.nativeId,
-      });
-    });
-    live.writes = write.catch(logFailure("index write", live.nativeId));
-    return write;
-  }
-
-  function saveData(live: Live, patch: Partial<ThreadData>): Promise<void> {
-    return saveRow(live, (row) => ({ data: { ...row.data, ...patch } }));
-  }
 
   function defaultModel(): ModelOption | undefined {
     const models = port.models();
@@ -323,7 +264,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     const stopped = dataOf(live.row).stopped ?? [];
     const fresh = trailingUnanswered(state).filter((id) => !stopped.includes(id));
     if (fresh.length === 0) return;
-    await saveData(live, {
+    await book.saveData(live, {
       stopped: [...stopped, ...fresh].slice(-STOPPED_KEPT),
     });
   }
@@ -339,7 +280,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     live.shown = ids;
     const reported = dataOf(live.row).turnCount ?? 0;
     const ended = !state.busy && (live.working || view.turns > reported);
-    if (ended) await refreshCost(live).catch(logFailure("usage read", live.nativeId));
+    if (ended) await refreshCost(live).catch(book.fail("usage read", live.nativeId));
     if (removed) live.feed.snapshot(snapshotOf(live, state, view));
     else live.feed.items(view.items, view.turns);
     if (state.busy) live.feed.partial(view.partial);
@@ -364,7 +305,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     }
     if (ended) {
       live.working = false;
-      await saveRow(live, (row) => ({
+      await book.save(live, (row) => ({
         updatedAt: host.now(),
         data: { ...row.data, turnCount: view.turns },
       }));
@@ -387,7 +328,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     if (!live.watching) {
       const epoch = ++live.epoch;
       const apply = (changes: PiChatEvent[]) =>
-        enqueue(live, () => {
+        book.run(live, () => {
           if (epoch !== live.epoch) return;
           live.state = applyChatEvents(live.state, changes);
           return sync(live);
@@ -396,12 +337,12 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
         .watch(live.ref, (changes) => void apply(changes))
         .then((subscription) => {
           if (epoch === live.epoch) live.stopWatch = subscription.stop;
-          else void subscription.stop().catch(logFailure("unwatch", live.nativeId));
+          else void subscription.stop().catch(book.fail("unwatch", live.nativeId));
         });
       live.watching = watching;
       watching.catch((error: unknown) => {
         if (live.watching === watching) live.watching = undefined;
-        logFailure("watch", live.nativeId)(error);
+        book.fail("watch", live.nativeId)(error);
       });
     }
     return live.watching.then(() => live.chain);
@@ -416,7 +357,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     live.state = undefined;
     live.shown = new Set();
     live.published = "";
-    await stop().catch(logFailure("unwatch", live.nativeId));
+    await stop().catch(book.fail("unwatch", live.nativeId));
   }
 
   async function stateOf(live: Live): Promise<PiChatState> {
@@ -429,12 +370,12 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     void (ready ?? Promise.resolve())
       .then(async () => {
         if (!known.has(nativeId)) return;
-        const live = await liveOf(nativeId);
+        const live = await book.load(nativeId);
         if (!live) return;
         if (change.busy) await attach(live);
-        else await enqueue(live, () => release(live));
+        else await book.run(live, () => release(live));
       })
-      .catch(logFailure("activity", nativeId));
+      .catch(book.fail("activity", nativeId));
   }
 
   async function openCall(
@@ -470,17 +411,15 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
           for (const row of rows) known.add(row.nativeId);
           events.emit({ type: "connected" });
         })
-        .catch(logFailure("start", instanceId));
+        .catch(book.fail("start", instanceId));
     },
 
     stop() {
       offActivity?.();
       offActivity = undefined;
       ready = undefined;
-      for (const pending of threads.values()) {
-        void pending.then((live) => (live ? detach(live) : undefined));
-      }
-      threads.clear();
+      for (const live of book.loaded()) void detach(live);
+      book.clear();
       known.clear();
     },
 
@@ -489,15 +428,12 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     subscribe: (listener) => events.add(listener),
 
     async listThreads(view) {
-      const rows = await host.index.list(instanceId);
-      return rows
-        .filter((row) => row.archived === (view === "archived"))
-        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-        .map((row) => summaryOf(row, { working: port.isBusy(Number(row.nativeId)) }));
+      const rows = await book.list(view);
+      return rows.map((row) => summaryOf(row, { working: port.isBusy(Number(row.nativeId)) }));
     },
 
     async getThread(nativeId) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const state = await stateOf(live);
       await refreshCost(live);
       const view = transcriptOf(live, state);
@@ -505,50 +441,26 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     },
 
     watchThread(nativeId, listener) {
-      let stopped = false;
-      let leave: (() => void) | undefined;
-      void (async () => {
-        const live = await threadOf(nativeId);
-        if (stopped) return;
-        const unsubscribe = live.feed.subscribe(listener);
-        leave = () => {
-          unsubscribe();
-          void enqueue(live, () => release(live));
-        };
-        try {
+      return book.watch(
+        nativeId,
+        listener,
+        async (live, watching) => {
           await refreshCost(live);
           await attach(live);
-        } catch (error) {
-          live.feed.error(
-            `Could not read the transcript: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          return;
-        }
-        await enqueue(live, () => {
-          const state = live.state;
-          if (stopped || !state || !live.feed.waiting) return;
-          const view = transcriptOf(live, state);
-          live.shown = new Set(view.items.map((item) => item.id));
-          live.feed.snapshot(snapshotOf(live, state, view), "waiting");
-        });
-      })().catch((error: unknown) => {
-        try {
-          listener({
-            type: "error",
-            message: error instanceof Error ? error.message : String(error),
+          await book.run(live, () => {
+            const state = live.state;
+            if (!watching() || !state || !live.feed.waiting) return;
+            const view = transcriptOf(live, state);
+            live.shown = new Set(view.items.map((item) => item.id));
+            live.feed.snapshot(snapshotOf(live, state, view), "waiting");
           });
-        } catch (failure) {
-          logFailure("watcher", nativeId)(failure);
-        }
-      });
-      return () => {
-        stopped = true;
-        leave?.();
-      };
+        },
+        (live) => void book.run(live, () => release(live)),
+      );
     },
 
     async outcome(nativeId) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const state = await stateOf(live);
       return outcomeOf(live, state, transcriptOf(live, state));
     },
@@ -567,53 +479,26 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
       const permissionMode = input.permissionMode ?? DEFAULT_PERMISSION_MODE;
       const ref = await port.create(configOf({ model, cwd, permissionMode }));
       const nativeId = String(ref);
-      const now = host.now();
-      await host.index.upsert({
-        instanceId,
+      return book.create(
         nativeId,
-        title: firstLine(input.message.trim(), 100) || "New thread",
-        cwd,
-        parentNativeId: null,
-        model,
-        effort: null,
-        permissionMode,
-        archived: false,
-        createdAt: now,
-        updatedAt: now,
-        data: {},
-      });
-      known.add(nativeId);
-      try {
-        await instance.send(nativeId, { message: input.message });
-      } catch (error) {
-        await host.index.remove(instanceId, nativeId);
-        known.delete(nativeId);
-        threads.delete(nativeId);
-        throw error;
-      }
-      events.emit({ type: "threads" });
-      return { nativeId };
+        { message: input.message, cwd, model, effort: null, permissionMode },
+        () => {
+          known.add(nativeId);
+          return instance.send(nativeId, { message: input.message });
+        },
+      );
     },
 
-    async archive(nativeId, archived) {
-      const live = await threadOf(nativeId);
-      await saveRow(live, () => ({ archived }));
-      events.emit({ type: "threads" });
-      return { moved: [nativeId] };
-    },
+    archive: (nativeId, archived) => book.archive(nativeId, archived),
 
-    async rename(nativeId, title) {
-      const live = await threadOf(nativeId);
-      const clean = title.trim();
-      if (!clean) throw badRequest("A title cannot be empty.");
-      await saveRow(live, () => ({ title: clean.slice(0, 200) }));
-      const state = await stateOf(live);
-      live.feed.thread(threadNow(live, state, transcriptOf(live, state)));
-      events.emit({ type: "threads" });
-    },
+    rename: (nativeId, title) =>
+      book.rename(nativeId, title, async (live) => {
+        const state = await stateOf(live);
+        return threadNow(live, state, transcriptOf(live, state));
+      }),
 
     async forkBefore(nativeId, at) {
-      const state = await stateOf(await threadOf(nativeId));
+      const state = await stateOf(await book.get(nativeId));
       const index = state.messages.findIndex((message) => message.id === at);
       const before = index > 0 ? state.messages[index - 1]?.id : undefined;
       if (!before) {
@@ -623,7 +508,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     },
 
     async fork(nativeId, at) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const state = await stateOf(live);
       const point = at || state.messages.findLast((message) => /^e\d+$/.test(message.id))?.id;
       if (!point) throw badRequest("There is nothing to fork yet.");
@@ -652,7 +537,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     },
 
     async send(nativeId, input) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const compact = COMPACT.exec(input.message.trim());
       if (compact) {
         await port.compact(live.ref, compact[1]?.trim() || undefined);
@@ -669,15 +554,15 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
           whenBusy: input.queue ? "followUp" : "steer",
         });
       } catch (error) {
-        await enqueue(live, () => release(live));
+        await book.run(live, () => release(live));
         throw error;
       }
-      await saveRow(live, () => ({ updatedAt: host.now() }));
+      await book.save(live, () => ({ updatedAt: host.now() }));
       return { status: busy && input.queue ? "queued" : "accepted" };
     },
 
     async interrupt(nativeId) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       await attach(live);
       live.stopping = live.state?.busy ?? false;
       try {
@@ -686,12 +571,12 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
         live.stopping = false;
         throw error;
       } finally {
-        await enqueue(live, () => release(live));
+        await book.run(live, () => release(live));
       }
     },
 
     async respond(nativeId, requestId, answer: RequestAnswer) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const { call, taskId } = await openCall(live, requestId);
       if ("decision" in answer) {
         await port.decideApproval(
@@ -706,14 +591,14 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
 
     async recover(nativeId, action) {
       if (action !== "continue") throw capabilityMissing(action);
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       await port.configure(live.ref, configOf(live.row));
       await attach(live);
       await port.continueReply(live.ref);
     },
 
     async queued(nativeId, action, queuedId) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const item = (await stateOf(live)).queued.find((queued) => queued.requestId === queuedId);
       if (!item) throw notFound("That message is no longer queued.");
       if (action === "send" && item.mode === "steer") return;
@@ -727,7 +612,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     },
 
     async updateSettings(nativeId, change) {
-      const live = await threadOf(nativeId);
+      const live = await book.get(nativeId);
       const patch: Partial<IndexedThread> = {};
       if (change.model !== undefined) {
         const model = change.model?.trim() || null;
@@ -746,7 +631,7 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
         patch.permissionMode = change.permissionMode;
       }
       await port.configure(live.ref, configOf({ ...live.row, ...patch }));
-      await saveRow(live, () => patch);
+      await book.save(live, () => patch);
       if (live.state) emitState(live, live.state);
       return settingsOf(live.row);
     },

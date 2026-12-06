@@ -1,5 +1,6 @@
 import { logger } from "@groot/core/logger";
-import type { AgentRuntime, ChatState } from "@tiny-agents/agent";
+import type { AgentHooks, AgentRuntime, ChatState } from "@tiny-agents/agent";
+import type { ListenerEvent, Listeners } from "@tiny-agents/plugin";
 import { conversationOwner, type ConversationOwner } from "./bots.owner";
 import { createDeliveries } from "./bots.delivery";
 import { botListStep } from "./bots.list";
@@ -45,17 +46,37 @@ export async function settle(
   }
 }
 
-export interface SettledPipelineOptions {
+interface TurnOptions {
   notifier?: Notifier;
   listeners?: readonly PluginListeners[];
 }
 
-export function startSettledPipeline(
-  runtime: AgentRuntime,
-  options: SettledPipelineOptions = {},
-): () => void {
+export interface TurnLifecycle {
+  readonly hooks: AgentHooks;
+  start(runtime: AgentRuntime, options?: TurnOptions): () => void;
+}
+
+type ListenerArgument<E extends ListenerEvent> = Parameters<NonNullable<Listeners[E]>>[0];
+
+function emit<E extends ListenerEvent>(
+  listeners: readonly PluginListeners[],
+  event: E,
+  payload: ListenerArgument<E>,
+): void {
+  for (const { id, on } of listeners) {
+    const listener = on[event] as ((payload: ListenerArgument<E>) => unknown) | undefined;
+    if (!listener) continue;
+    void Promise.resolve()
+      .then(() => listener(payload))
+      .catch((error: unknown) =>
+        logger.warn({ error, plugin: id, event }, "A plugin's listener failed"),
+      );
+  }
+}
+
+function settledSteps(runtime: AgentRuntime, options: TurnOptions): SettledStep[] {
   const deliveries = createDeliveries(runtime);
-  const steps: SettledStep[] = [
+  return [
     {
       name: "deliveries",
       run: ({ conversationId, chat }) => deliveries.answer(conversationId, chat),
@@ -75,30 +96,60 @@ export function startSettledPipeline(
       ];
     }),
   ];
-  const turnBudget = turnBudgetOf(runtime);
+}
 
-  const starts = new Map<number, number>();
-  const unsubscribe = runtime.onActivity((change) => {
-    const conversationId = Number(change.conversation);
-    if (change.busy) {
-      if (!starts.has(conversationId)) starts.set(conversationId, Date.now());
-      return;
-    }
-    turnBudget.reset(conversationId);
-    const startedAt = starts.get(conversationId);
-    starts.delete(conversationId);
-    void settle(runtime, conversationId, steps, startedAt);
-  });
-
-  for (const step of steps) {
-    void step
-      .sweep?.()
-      .catch((error: unknown) =>
-        logger.warn({ error, step: step.name }, "A settled-conversation boot sweep failed"),
-      );
-  }
-
-  return () => {
-    unsubscribe();
+export function turnLifecycle(): TurnLifecycle {
+  let listeners: readonly PluginListeners[] = [];
+  return {
+    hooks: {
+      id: "plugin-listeners",
+      received: (message) => emit(listeners, "message.received", message),
+      after: (call, result) =>
+        emit(listeners, "tool.finished", {
+          conversationId: call.conversationId,
+          name: call.name,
+          isError: result.isError,
+        }),
+    },
+    start(runtime, options = {}) {
+      const heard = options.listeners ?? [];
+      listeners = heard;
+      const steps = settledSteps(runtime, options);
+      const turnBudget = turnBudgetOf(runtime);
+      const starts = new Map<number, number>();
+      const offActivity = runtime.onActivity((change) => {
+        const conversationId = Number(change.conversation);
+        if (change.busy) {
+          if (starts.has(conversationId)) return;
+          starts.set(conversationId, Date.now());
+          emit(heard, "turn.started", { conversationId });
+          return;
+        }
+        turnBudget.reset(conversationId);
+        const startedAt = starts.get(conversationId);
+        starts.delete(conversationId);
+        void settle(runtime, conversationId, steps, startedAt);
+      });
+      const offWait = runtime.onWait((event) => {
+        if (event.kind !== "approval") return;
+        emit(heard, event.change === "added" ? "approval.waiting" : "approval.answered", {
+          conversationId: Number(event.conversation),
+          taskId: event.task,
+          ...(event.tool ? { tool: event.tool } : {}),
+        });
+      });
+      for (const step of steps) {
+        void step
+          .sweep?.()
+          .catch((error: unknown) =>
+            logger.warn({ error, step: step.name }, "A settled-conversation boot sweep failed"),
+          );
+      }
+      return () => {
+        offActivity();
+        offWait();
+        if (listeners === heard) listeners = [];
+      };
+    },
   };
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ChevronDown, FileDiff as FileDiffIcon, GitBranch, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button, EmptyState, monoClass } from "@groot/ui";
@@ -9,6 +9,7 @@ import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
 import { useRefreshOn, useResource } from "../../queries/resource";
 import { useThreadPulls } from "../../lib/code/use-thread-pulls";
+import { codeKeys } from "../../lib/code/keys";
 import type { CheckpointView } from "../../../shared/api/code";
 import type { ThreadCommenting } from "../../lib/code/comments";
 import { DiffViewButtons, FilesButton } from "./DiffViewButtons";
@@ -19,7 +20,6 @@ import { useReviewFiles } from "./use-review-files";
 export function ReviewPanel({
   threadId,
   baseBranch,
-  refreshKey,
   onOtherScopes,
   commenting,
   page = false,
@@ -27,7 +27,6 @@ export function ReviewPanel({
 }: {
   threadId: string;
   baseBranch: string;
-  refreshKey: unknown;
   page?: boolean;
   editable?: boolean;
   commenting?: ThreadCommenting;
@@ -36,21 +35,23 @@ export function ReviewPanel({
   const confirm = useConfirm();
   const [scope, setScope] = useState("base");
   const worktreeScope = scope === "base";
-  const { settledKey, reload, refresh, workspace } = useReviewFiles(threadId, scope, refreshKey);
+  const { reload, refresh, workspace } = useReviewFiles(threadId, scope);
   const checkpointList = useResource(
-    ["code", "checkpoints", threadId],
+    codeKeys.checkpoints(threadId),
     () => projectsApi.checkpoints({ params: { id: threadId } }),
     "",
   );
-  useRefreshOn(`${String(settledKey)}\u0000${reload}`, checkpointList.refresh);
   const checkpoints = checkpointList.latest ?? [];
   const checkpoint = checkpoints.find((c) => c.id === scope);
   const view = useDiffView();
 
-  const pulls = useThreadPulls(threadId, {
-    refreshKey: `${String(settledKey)}:${reload}`,
-    fresh: false,
-  });
+  const pulls = useThreadPulls(threadId, { fresh: false });
+  const { refresh: rereadCheckpoints } = checkpointList;
+  const { reload: rereadPulls } = pulls;
+  const rereadAfterEdit = useCallback(async () => {
+    await Promise.all([rereadCheckpoints(), rereadPulls()]);
+  }, [rereadCheckpoints, rereadPulls]);
+  useRefreshOn(reload, rereadAfterEdit);
   const branch = pulls.view ? { name: pulls.view.branch, ahead: pulls.view.ahead } : null;
 
   const revert = async () => {

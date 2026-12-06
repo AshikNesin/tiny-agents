@@ -57,9 +57,16 @@ export interface Started {
   stop?(): void | Promise<void>;
 }
 
-export interface PluginParts<Host, Surface, Tools = void> {
+export interface ToolsetDefaults {
+  readonly bots?: readonly string[];
+  readonly projectBots?: readonly string[];
+}
+
+export interface PluginParts<Host, Surface, Tools = void, Switch extends string = string> {
   id: string;
   toolsets?(input: Tools): readonly Capability[];
+  feature?: Switch;
+  defaults?: ToolsetDefaults;
   inference?(): readonly ModelProvider[];
   harnesses?(input: Tools): readonly HarnessPlugin[];
   tools?: Omit<ToolHooks, "id">;
@@ -79,13 +86,18 @@ export interface PluginParts<Host, Surface, Tools = void> {
   start?(host: Host): Started | void;
 }
 
-export interface Plugin<Host, Surface, Tools = void> extends PluginParts<Host, Surface, Tools> {
+export interface Plugin<
+  Host,
+  Surface,
+  Tools = void,
+  Switch extends string = string,
+> extends PluginParts<Host, Surface, Tools, Switch> {
   contract: number;
 }
 
-export function definePlugin<Host, Surface, Tools = void>(
-  parts: PluginParts<Host, Surface, Tools>,
-): Plugin<Host, Surface, Tools> {
+export function definePlugin<Host, Surface, Tools = void, Switch extends string = string>(
+  parts: PluginParts<Host, Surface, Tools, Switch>,
+): Plugin<Host, Surface, Tools, Switch> {
   return { ...parts, contract: PLUGIN_CONTRACT };
 }
 

@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ssh2 from "ssh2";
+import { generateSshKeyPair } from "../packages/sandbox/src/ssh/keys";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const compose = path.join(root, "docker/sandbox/compose.yml");
@@ -30,10 +31,10 @@ function docker(args: string[], { quiet = false } = {}): number {
 function ensureKey(): void {
   if (existsSync(keyFile) && existsSync(`${keyFile}.pub`)) return;
   mkdirSync(keyDir, { recursive: true });
-  const pair = ssh2.utils.generateKeyPairSync("ed25519", { comment: "tiny-agents-local-sandbox" });
-  writeFileSync(keyFile, pair.private, { mode: 0o600 });
+  const pair = generateSshKeyPair("tiny-agents-local-sandbox");
+  writeFileSync(keyFile, pair.privateKey, { mode: 0o600 });
   chmodSync(keyFile, 0o600);
-  writeFileSync(`${keyFile}.pub`, `${pair.public}\n`, { mode: 0o644 });
+  writeFileSync(`${keyFile}.pub`, `${pair.publicKey}\n`, { mode: 0o644 });
   console.log(`Created the sandbox SSH key: ${path.relative(root, keyFile)}`);
 }
 

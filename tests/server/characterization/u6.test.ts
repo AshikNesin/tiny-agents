@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { botMessages, db } from "../../../apps/web/src/server/db";
 import { createBotMessagingStore } from "../../../apps/web/src/server/api/bots/bots.messaging";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import {
   createFakeRuntime,
   installFakeRuntime,
@@ -67,7 +67,7 @@ describe("U6: the per-turn message budget lives in memory", () => {
     });
 
     expect(await send(store, 5)).toEqual({ delivered: false, reason: "budget" });
-    stopPipeline = startSettledPipeline(runtime as unknown as AgentRuntime);
+    stopPipeline = turnLifecycle().start(runtime as unknown as AgentRuntime);
     runtime.emitActivity({ busy: false, conversation: SENDER_CHAT });
     for (let t = 5; t < 5 + TURN_LIMIT; t++) {
       expect(await send(store, t)).toMatchObject({ delivered: true });

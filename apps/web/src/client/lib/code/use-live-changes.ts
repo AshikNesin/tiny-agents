@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { subscribeSse } from "../sse";
-import { codeStreams } from "./api";
+import { codeStreams } from "../../../shared/api/code";
 
 export function useLiveChanges(threadId: string | null, enabled: boolean): number | null {
   const [version, setVersion] = useState<number | null>(null);
   useEffect(() => {
     setVersion(null);
     if (!enabled || !threadId) return;
-    const connection = subscribeSse(
-      codeStreams.threadChanges(threadId),
-      (raw) => {
-        const event = raw as { type?: string; version?: unknown };
-        if (event.type === "changes" && typeof event.version === "number") {
-          setVersion(event.version);
-        } else if (event.type === "unavailable") {
-          setVersion(null);
-        }
+    const connection = subscribeSse(codeStreams.threadChanges, {
+      params: { id: threadId },
+      onEvent(event) {
+        if (event.type === "changes") setVersion(event.version);
+        else if (event.type === "unavailable") setVersion(null);
       },
-      { onDrop: () => setVersion(null) },
-    );
+      onDrop: () => setVersion(null),
+      onRefused: () => setVersion(null),
+    });
     return () => connection.close();
   }, [threadId, enabled]);
   return version;

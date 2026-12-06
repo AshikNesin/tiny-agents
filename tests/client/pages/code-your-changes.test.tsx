@@ -98,7 +98,6 @@ function showPanel(answers: Record<string, unknown>, review: PullReviewView = RE
             <ConfirmProvider>
               <PullDiffs
                 review={review}
-                refreshKey="1"
                 view={STILL_VIEW}
                 yourChanges={(done) => <YourChangesActions review={review} onChanged={done} />}
               />
@@ -300,7 +299,7 @@ describe("the light editor in a coding thread", () => {
     });
     render(
       <ConfirmProvider>
-        <ReviewPanel threadId="shelley:t1" baseBranch="main" refreshKey="1" page editable />
+        <ReviewPanel threadId="shelley:t1" baseBranch="main" page editable />
       </ConfirmProvider>,
     );
 

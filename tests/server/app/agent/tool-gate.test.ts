@@ -520,6 +520,7 @@ describe("Tool gate without a permissions doc", () => {
       name: "read_inbox",
       args: {},
       replaySafe: true,
+      ownerOnly: false,
       hooks: undefined,
       api,
       context,
@@ -532,7 +533,7 @@ describe("Tool gate without a permissions doc", () => {
 
   it("asks the owner instead of running the tool", async () => {
     const approvals = new WaitTracker();
-    const gate = new ToolGate({ approvals });
+    const gate = new ToolGate({ approvals, isOwnerTurn: async () => true });
     let executed = false;
     const settled = gate.run(call(apiWith(undefined)), async () => {
       executed = true;
@@ -547,14 +548,14 @@ describe("Tool gate without a permissions doc", () => {
   });
 
   it("still runs the tool at once when the doc allows it by name", async () => {
-    const gate = new ToolGate({ approvals: new WaitTracker() });
+    const gate = new ToolGate({ approvals: new WaitTracker(), isOwnerTurn: async () => true });
     const result = await gate.run(call(apiWith({ allow: ["read_inbox"] })), async () => ran);
     expect(result).toEqual(ran);
     expect(gate.waiting(7)).toBe(0);
   });
 
   it("refuses the tool in a conversation nobody watches", async () => {
-    const gate = new ToolGate({ approvals: new WaitTracker() });
+    const gate = new ToolGate({ approvals: new WaitTracker(), isOwnerTurn: async () => true });
     let executed = false;
     const result = await gate.run(call(apiWith({ allow: [], unattended: true })), async () => {
       executed = true;

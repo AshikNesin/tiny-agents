@@ -27,7 +27,7 @@ that the code alone cannot show.
 | 0008 | [Claude subscription inference goes through Claude Code](0008-claude-code-engine.md)                                                   | accepted (amended by 0010, 0014, 0016, 0018)                   |
 | 0009 | [Coding goes to Shelley; tiny-agents is a client of its API](0009-shelley-is-the-coding-agent.md)                                      | superseded by 0057                                             |
 | 0010 | [The Claude worker runs on the sandbox, set up by the app](0010-claude-worker-runs-on-the-sandbox.md)                                  | accepted (amends 0008; amended by 0013)                        |
-| 0011 | [The Code page talks to coding agents through harness adapters](0011-code-harness-adapters.md)                                         | accepted (generalizes 0009; bare-id rule superseded by 0052)   |
+| 0011 | [The Code page talks to coding agents through harness adapters](0011-code-harness-adapters.md)                                         | accepted (amended by 0063; bare ids superseded by 0052)        |
 | 0012 | [Claude Code's coding mode on the sandbox worker](0012-claude-code-coding-mode.md)                                                     | accepted (amends 0008)                                         |
 | 0013 | [One sandbox connection](0013-one-sandbox-connection.md)                                                                               | accepted (amends 0010)                                         |
 | 0014 | [One Tool gate for both engines, behind a real AgentEngine seam](0014-tool-gate-and-engine-seam.md)                                    | accepted (amends 0008; amended by 0016, 0018)                  |
@@ -42,7 +42,7 @@ that the code alone cannot show.
 | 0023 | [Auto-fix: a pure decision, claimed passes, explicit trust and limits](0023-auto-fix.md)                                               | accepted                                                       |
 | 0024 | [The GitHub App transport, auto-merge, checkpoints and the rest of phase 6](0024-code-github-app-and-checkpoints.md)                   | accepted (amends 0021, 0022, 0023; amended by 0025)            |
 | 0025 | [Steady diffs: one git reader, plumbing reads, pushed change versions](0025-steady-code-diffs.md)                                      | accepted (amends 0021, 0024)                                   |
-| 0026 | [Web Push is the push transport; the server holds no provider credentials](0026-web-push-transport.md)                                 | accepted                                                       |
+| 0026 | [Web Push is the push transport; the server holds no provider credentials](0026-web-push-transport.md)                                 | accepted (amended by 0064)                                     |
 | 0027 | [1Password Connect comes back, and runs inside the app's container](0027-1password-connect-runs-inside-the-app.md)                     | accepted (amends 0005, 0017; Connect parts superseded by 0045) |
 | 0028 | [Code carries no comments; decisions live in ADRs](0028-code-carries-no-comments.md)                                                   | accepted                                                       |
 | 0029 | [Decisions recorded from code comments: client components](0029-decisions-from-comments-client-components.md)                          | accepted                                                       |
@@ -71,12 +71,20 @@ that the code alone cannot show.
 | 0053 | [Artifacts are tool-written versions, rendered in a sandboxed frame](0053-artifacts-are-tool-written-versions-in-a-sandboxed-frame.md) | accepted                                                       |
 | 0054 | [A sandbox machine below the connection](0054-a-sandbox-machine-below-the-connection.md)                                               | accepted (amends 0013)                                         |
 | 0055 | [The sandbox can run on an AWS Lambda MicroVM](0055-aws-lambda-microvm-sandbox.md)                                                     | accepted                                                       |
-| 0056 | [An endpoint is declared once, as a descriptor in `shared/api`](0056-an-endpoint-is-declared-once.md)                                  | accepted                                                       |
+| 0056 | [An endpoint is declared once, as a descriptor in `shared/api`](0056-an-endpoint-is-declared-once.md)                                  | accepted (amended by 0068)                                     |
 | 0057 | [Code drops Shelley; Native and Claude Code are the harnesses](0057-drop-shelley.md)                                                   | accepted (supersedes 0009)                                     |
 | 0058 | [Secrets reach the sandbox through trusted paths only](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md)                   | accepted (amends 0006, 0022)                                   |
 | 0059 | [Agent instructions live in checks, not prose](0059-agent-instructions-live-in-checks.md)                                              | accepted                                                       |
-| 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted                                                       |
-| 0061 | [One connection per tab for every event stream](0061-one-stream-connection-per-tab.md)                                                 | accepted                                                       |
+| 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted (amended by 0062, 0069)                               |
+| 0061 | [One connection per tab for every event stream](0061-one-stream-connection-per-tab.md)                                                 | accepted (amended by 0068)                                     |
+| 0062 | [Plugins declare their feature switch and defaults; one turn lifecycle](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md)   | accepted (amends 0060)                                         |
+| 0063 | [Code drivers share one thread book](0063-code-drivers-share-one-thread-book.md)                                                       | accepted (amends 0011)                                         |
+| 0064 | [One notification pipeline; channels are delivery adapters](0064-one-notification-pipeline.md)                                         | accepted (amends 0026)                                         |
+| 0065 | [A Code thread decides once when its data is stale](0065-a-code-thread-decides-once-when-its-data-is-stale.md)                         | accepted                                                       |
+| 0066 | [A composer keeps its draft until the send is accepted](0066-a-composer-keeps-its-draft-until-the-send-is-accepted.md)                 | accepted                                                       |
+| 0067 | [Owner-only tools are checked once, in the gate](0067-owner-only-tools-are-checked-in-the-gate.md)                                     | accepted                                                       |
+| 0068 | [An event stream is declared once, as a `stream()` descriptor](0068-an-event-stream-is-declared-once.md)                               | accepted (amends 0056, 0061)                                   |
+| 0069 | [A plugin declares its provider kind's rules](0069-a-plugin-declares-its-provider-kind.md)                                             | accepted (amends 0060)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

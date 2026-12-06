@@ -59,11 +59,12 @@ export function streamsRoutes(fetchApp: FetchApp) {
               logger.debug({ error }, "Streams: closed after the client went away");
             }
           };
-          const send = (stream: number, event: string) => {
+          const frame = (stream: number, body: string) => {
             if (stop.signal.aborted) return;
             if (controller.desiredSize !== null && controller.desiredSize <= 0) return finish();
-            controller.enqueue(encoder.encode(`data: {"stream":${stream},"event":${event}}\n\n`));
+            controller.enqueue(encoder.encode(`data: {"stream":${stream},${body}}\n\n`));
           };
+          const send = (stream: number, event: string) => frame(stream, `"event":${event}`);
           const follow = async (path: string, stream: number) => {
             const response = await fetchApp(
               new Request(origin + path, { headers, signal: stop.signal }),
@@ -72,7 +73,7 @@ export function streamsRoutes(fetchApp: FetchApp) {
             const isStream = response.headers.get("content-type")?.startsWith("text/event-stream");
             if (!response.ok || !response.body || !isStream) {
               void response.body?.cancel();
-              send(stream, JSON.stringify({ type: "error", message: `SSE ${response.status}` }));
+              frame(stream, `"refused":${response.status}`);
               if (retried(response.status)) finish();
               return;
             }

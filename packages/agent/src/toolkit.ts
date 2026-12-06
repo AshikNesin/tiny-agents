@@ -32,6 +32,7 @@ interface ToolDeclaration<TParameters extends TSchema> {
   description: string;
   policy?: ToolPolicy;
   vault?: boolean;
+  ownerOnly?: true;
   replay?: "safe" | "unsafe";
   parameters: TParameters;
   gate?: GateHooks<Static<TParameters>>;
@@ -53,7 +54,7 @@ export function tool<TParameters extends TSchema>(
     if (policy[key] !== undefined) info[key] = policy[key];
   }
   if (vault !== undefined) info.vault = vault;
-  const { replay, parameters, gate, execute, cancel } = declaration;
+  const { replay, parameters, gate, execute, cancel, ownerOnly } = declaration;
   return {
     info,
     registration: defineTool({
@@ -64,6 +65,7 @@ export function tool<TParameters extends TSchema>(
       execute,
       ...(cancel ? { cancel } : {}),
       ...(gate ? { gate } : {}),
+      ...(ownerOnly ? { ownerOnly } : {}),
     }),
   };
 }

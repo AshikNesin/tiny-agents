@@ -5,6 +5,7 @@ import type {
   ToolExecutionApi,
   ToolExecutionResult,
   ToolPark,
+  ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { z } from "zod";
 import {
@@ -40,6 +41,7 @@ export interface GateCall {
   readonly name: string;
   readonly args: unknown;
   readonly replaySafe: boolean;
+  readonly ownerOnly: boolean;
   readonly hooks: GateHooks<unknown> | undefined;
   readonly api: ToolExecutionApi;
   readonly context: Context;
@@ -62,6 +64,7 @@ export interface GateStore {
 
 export interface ToolGateOptions {
   approvals: WaitTracker;
+  isOwnerTurn: (conversation: number) => Promise<boolean>;
   stop?: (conversation: number) => void;
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
@@ -75,6 +78,20 @@ interface HeldAnswer {
   grant?: string;
   settle(decision: ApprovalDecision | "expired"): void;
   abandon(): void;
+}
+
+type OwnerOnlyRegistration = ToolRegistration & { readonly ownerOnly?: true };
+
+export function ownerOnlyOf(tool: ToolRegistration): boolean {
+  return (tool as OwnerOnlyRegistration).ownerOnly === true;
+}
+
+function ownerOnlyRefusal(name: string): string {
+  return (
+    `${name} did not run: only the owner can use it, in their own turn, not in a chat shared ` +
+    `with guests, a routine run or another bot's message. Nothing was changed. ` +
+    `Ask the owner to do it from one of their own chats.`
+  );
 }
 
 const text = (value: string) => [{ type: "text" as const, text: value }];
@@ -125,6 +142,7 @@ export class ToolGate {
   readonly #stop: ((conversation: number) => void) | undefined;
   readonly #report: (error: unknown) => void;
   readonly #toolHooks: () => readonly ToolHooks[];
+  readonly #isOwnerTurn: (conversation: number) => Promise<boolean>;
   readonly #held = new Map<string, HeldAnswer>();
   readonly #runCalls = new Map<string, number>();
 
@@ -136,6 +154,7 @@ export class ToolGate {
     this.#store = options.store ?? noStore;
     this.#report = options.report ?? warnGateFailure;
     this.#toolHooks = options.toolHooks ?? (() => []);
+    this.#isOwnerTurn = options.isOwnerTurn;
   }
 
   waiting(conversation: number): number {
@@ -162,6 +181,9 @@ export class ToolGate {
         isError: true,
         details: { runCap: { limit: RUN_TOOL_CALL_LIMIT } },
       };
+    }
+    if (asked.ownerOnly && !(await this.#ownerTurn(asked))) {
+      return { output: text(ownerOnlyRefusal(name)), isError: true, details: { refused: true } };
     }
     const toolHooks = this.#toolHooks();
     const view = { name, args: asked.args, conversationId: Number(api.conversationId) };
@@ -260,6 +282,17 @@ export class ToolGate {
       this.#stop?.(Number(api.conversationId));
     }
     return decided;
+  }
+
+  async #ownerTurn(call: GateCall): Promise<boolean> {
+    const { api, context } = call;
+    const decided = await api.memo<boolean>("gate:owner-turn", context);
+    if (decided !== undefined) return decided;
+    return api.memo(
+      "gate:owner-turn",
+      await this.#isOwnerTurn(Number(api.conversationId)),
+      context,
+    );
   }
 
   async #overRunCap(call: GateCall): Promise<boolean> {

@@ -6,6 +6,7 @@ import { artifactStore } from "./artifacts.store";
 
 export const artifactsPlugin: AppPlugin = definePlugin({
   id: "artifacts",
+  defaults: { bots: ["artifacts"] },
   toolsets: () => [createArtifactsToolkit(artifactStore)],
   surface: { routes: artifactsRoutes, open: artifactFrameRouter },
 });

@@ -5,6 +5,7 @@ import { logger } from "@groot/core/logger";
 import { holdLiveAccess } from "../people/live-access";
 import type { PingEvent, StreamErrorEvent } from "../../../shared/bot-stream";
 import { app } from "../../app-root";
+import type { StreamReply } from "../routes";
 
 const HEARTBEAT_MS = 25_000;
 const PER_USER_STREAM_LIMIT = 20;
@@ -35,7 +36,7 @@ export function openSse<E>(
   c: AppContext,
   start: (sse: SseStream<E>) => void | Promise<void>,
   options: { botId?: string } = {},
-): Response {
+): StreamReply<E> {
   const openStreams = app().openSseStreams;
   const userId = requireUser(c).userId;
   const userStreams = [...openStreams].filter(
@@ -125,7 +126,7 @@ export function openSse<E>(
 
   void (async () => start(sse))().catch((error: unknown) => endSseOnError(sse, error));
 
-  return new Response(body, { status: 200, headers: SSE_HEADERS });
+  return new Response(body, { status: 200, headers: SSE_HEADERS }) as StreamReply<E>;
 }
 
 function endSseOnError(sse: SseStream<StreamErrorEvent>, error: unknown): void {

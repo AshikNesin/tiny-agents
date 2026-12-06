@@ -14,7 +14,14 @@ import { getAgentRuntime } from "../bots/bots.runtime";
 import { checkResolvesPublic, guardedFetch } from "./models.fetch";
 import type { CreateAccountDTO, TestDTO } from "./models.schema";
 import { accountOrThrow, parseObject, storedKey } from "./models.records";
-import { canonicalEndpoint, outbound, refuseClaudeToken, settingsFor } from "./models.endpoint";
+import {
+  canonicalEndpoint,
+  kindLabel,
+  kindRules,
+  outbound,
+  refuseClaudeToken,
+  settingsFor,
+} from "./models.endpoint";
 
 const redacted = (result: TestResult, upstreamId?: string): TestResult =>
   result.error
@@ -86,8 +93,8 @@ export async function testModel(input: TestDTO): Promise<TestResult> {
     );
   }
   refuseClaudeToken(input.apiKey);
-  if (input.kind === "claude-plan")
-    throw Boom.badRequest("Test a Claude plan model once it is saved.");
+  if (kindRules(input.kind).connectionless)
+    throw Boom.badRequest(`Test a ${kindLabel(input.kind)} model once it is saved.`);
   if (input.apiKey) secretRedactor.register(new SecretValue(input.apiKey));
   const kind = input.kind;
   const via = input.viaProviderId ? await accountOrThrow(input.viaProviderId) : undefined;

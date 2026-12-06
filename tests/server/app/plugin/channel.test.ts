@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { finishedReplyTo } from "../../../../packages/agent/src/replies";
 import { definePlugin, type Channel } from "../../../../packages/plugin/src/index";
-import { startSettledPipeline } from "../../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../../apps/web/src/server/api/bots/bots.settled";
 import { startPlugins, type AppPlugin } from "../../../../apps/web/src/server/plugins";
 import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot, until } from "../../fixtures";
 import { useFreshTestDatabase } from "../../fixtures/test-db";
@@ -43,7 +43,7 @@ describe("the plugin channel", () => {
     const replies: string[] = [];
     const relay = relayPlugin(replies);
     const plugins = startPlugins({ runtime, sideCaller: undefined }, [relay.plugin]);
-    const stopSettled = startSettledPipeline(runtime, { listeners: plugins.listeners });
+    const stopSettled = turnLifecycle().start(runtime, { listeners: plugins.listeners });
     cleanup.push(() => plugins.stop(), stopSettled);
 
     const sent = await relay

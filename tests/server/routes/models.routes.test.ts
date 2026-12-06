@@ -39,6 +39,9 @@ import {
   reloadModels,
   vaultCredentials,
 } from "../../../apps/web/src/server/api/models/models.config";
+import { bindProviderKinds } from "../../../apps/web/src/server/api/models/models.endpoint";
+import { pluginProviderKinds, type AppPlugin } from "../../../apps/web/src/server/plugins";
+import { definePlugin } from "../../../packages/plugin/src/index";
 import { api, createTestApp } from "../helpers";
 import { closeAppRuntime, openAppRuntime } from "../fixtures";
 
@@ -154,6 +157,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  bindProviderKinds(undefined);
   bindModelRuntime(undefined);
   await closeAppRuntime();
   await db.delete(bots);
@@ -656,6 +660,130 @@ describe("models routes", () => {
     });
     expect(edited.body.data).toMatchObject({ enabled: false, imageInput: true });
     expect((await call(`/models/${added.body.data.id}`, { method: "DELETE" })).status).toBe(200);
+  });
+
+  it("keeps an account's max turns when its connection is edited, and stores no key for a kind that takes none", async () => {
+    const rules = (connectionless: boolean): AppPlugin =>
+      definePlugin({
+        id: "tiny-kind",
+        surface: {
+          providerKinds: [{ kind: "openai-chat", connectionless, maxTurns: true }],
+        },
+      });
+    const turnsPlugin = rules(false);
+    bindProviderKinds(pluginProviderKinds([turnsPlugin], [turnsPlugin]));
+    const token = await stepUp();
+    const created = (await createAccount(token)).body.data;
+    const turns = await call(`/models/providers/${created.id}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(created.version) },
+      json: { maxTurns: 40 },
+    });
+    expect(turns.status).toBe(200);
+    const edited = await call(`/models/providers/${created.id}/connection`, {
+      method: "PUT",
+      stepUp: token,
+      json: { settings: {} },
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.settings).toMatchObject({ maxTurns: 40 });
+
+    const keyless = rules(true);
+    bindProviderKinds(pluginProviderKinds([keyless], [keyless]));
+    const keyed = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: {
+        kind: "openai-chat",
+        apiKey: SENTINEL,
+        allowPrivateNetwork: false,
+        discovery: "manual",
+        models: ["model-a"],
+      },
+    });
+    expect(keyed.status).toBe(400);
+    expect(keyed.body.error?.message).toBe("The OpenAI Chat account takes no key.");
+    const keylessAccount = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: {
+        kind: "openai-chat",
+        allowPrivateNetwork: false,
+        discovery: "manual",
+        models: ["model-a"],
+      },
+    });
+    expect(keylessAccount.status).toBe(201);
+    const [saved] = await db
+      .select()
+      .from(providers)
+      .where(eq(providers.id, keylessAccount.body.data.id));
+    expect(saved?.credentialItemId).toBeNull();
+  });
+
+  it("gives a provider kind the rules its plugin declares, without the core naming it", async () => {
+    const gemini = { kind: "gemini", allowPrivateNetwork: false, models: [] };
+    const create = async () =>
+      call("/models/providers", { method: "POST", stepUp: await stepUp(), json: gemini });
+    const keyed = await create();
+    expect(keyed.status).toBe(400);
+    expect(keyed.body.error?.message).toBe("Enter the API key.");
+
+    const kindPlugin: AppPlugin = definePlugin({
+      id: "tiny-kind",
+      surface: {
+        providerKinds: [
+          {
+            kind: "gemini",
+            connectionless: true,
+            singleAccount: true,
+            maxTurns: true,
+            listModels: async () => [
+              {
+                upstreamId: "tiny-1",
+                name: "Tiny 1",
+                type: "chat",
+                contextWindow: 8_000,
+                maxOutputTokens: 1_000,
+                imageInput: false,
+                reasoning: false,
+                compat: null,
+                known: false,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    bindProviderKinds(pluginProviderKinds([kindPlugin], [kindPlugin]));
+
+    const account = await create();
+    expect(account.status).toBe(201);
+    expect(account.body.data).toMatchObject({ kind: "gemini", baseUrl: null, models: [] });
+    const second = await create();
+    expect(second.status).toBe(409);
+    expect(second.body.error?.message).toBe("There is already a Gemini account.");
+    const turns = await call(`/models/providers/${account.body.data.id}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(account.body.data.version) },
+      json: { maxTurns: 40 },
+    });
+    expect(turns.status).toBe(200);
+    expect(turns.body.data.settings).toMatchObject({ maxTurns: 40 });
+    const refreshed = await call(`/models/providers/${account.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.account.models.map((m: Data) => m.name)).toEqual(["Tiny 1"]);
+
+    bindProviderKinds(pluginProviderKinds([kindPlugin], []));
+    const off = await call(`/models/providers/${account.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(off.status).toBe(400);
+    expect(off.body.error?.message).toBe(
+      "Gemini models need the tiny-kind plugin: add tiny-kind to PLUGINS and restart.",
+    );
   });
 
   it("rejects unknown fields", async () => {

@@ -23,6 +23,7 @@ async function openBigWindowRuntime() {
   models.setProvider(faux.provider);
   return AgentRuntime.open({
     storePath: ":memory:",
+    isOwnerTurn: async () => true,
     models,
     modelConfig: fauxModelConfig([fauxModelRow(BIG, "Big window")]),
     settings: { retry: { enabled: false } },

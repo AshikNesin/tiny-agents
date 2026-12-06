@@ -7,12 +7,19 @@ import { hookRouter } from "./routines.hooks";
 import { registerRoutineJobs } from "./routines.jobs";
 import routinesRoutes from "./routines.routes";
 import { createRoutineRunResolver } from "./routines.runs";
+import { routineConversationOwner } from "./routines.owner";
 import { createRoutineStore } from "./routines.toolkit-store";
 
 export const routinesPlugin: AppPlugin = definePlugin({
   id: "routines",
+  defaults: { bots: ["routines"], projectBots: ["routines"] },
   toolsets: () => [createRoutinesToolkit(createRoutineStore())],
-  surface: { routes: routinesRoutes, open: hookRouter.hono, jobs: registerRoutineJobs },
+  surface: {
+    routes: routinesRoutes,
+    open: hookRouter.hono,
+    jobs: registerRoutineJobs,
+    ownsConversation: routineConversationOwner,
+  },
   start({ runtime }) {
     void rearmRoutinesOnBoot();
     const runs = createRoutineRunResolver(runtime);

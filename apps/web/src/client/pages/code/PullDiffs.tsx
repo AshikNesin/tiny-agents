@@ -13,7 +13,6 @@ type Scope = "base" | "review" | "mine";
 
 export function PullDiffs({
   review,
-  refreshKey,
   view,
   commenting,
   github,
@@ -22,7 +21,6 @@ export function PullDiffs({
   onAskedAssistant,
 }: {
   review: PullReviewView;
-  refreshKey: unknown;
   view: DiffView;
   commenting?: ThreadCommenting;
   github?: ThreadCommenting;
@@ -37,7 +35,6 @@ export function PullDiffs({
   const { refresh, workspace } = useReviewFiles(
     threadId,
     scope,
-    refreshKey,
     "Saved. It shows under Your changes.",
   );
   const files = workspace.files;

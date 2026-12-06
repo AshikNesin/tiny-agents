@@ -84,10 +84,7 @@ const renderReview = () =>
     <ConfirmProvider>
       <MemoryRouter initialEntries={["/code/reviews/rv1"]}>
         <Routes>
-          <Route
-            path="/code/reviews/:id"
-            element={<PullReview reviewId="rv1" harnesses={[]} rows={[]} />}
-          />
+          <Route path="/code/reviews/:id" element={<PullReview reviewId="rv1" harnesses={[]} />} />
         </Routes>
       </MemoryRouter>
     </ConfirmProvider>,

@@ -133,6 +133,7 @@ export interface AgentRuntimeOptions {
   approvalTracker?: WaitTracker;
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
+  isOwnerTurn: (conversation: number) => Promise<boolean>;
   extensions?: readonly Extension[];
   hooks?: () => readonly AgentHooks[];
   onReport?: (error: unknown) => void;
@@ -306,6 +307,7 @@ export class AgentRuntime {
       let stopping = true;
       const gate = new ToolGate({
         approvals,
+        isOwnerTurn: options.isOwnerTurn,
         stop: (conversation) => {
           if (!stopping || stops.has(conversation)) return;
           const timer = setTimeout(() => {

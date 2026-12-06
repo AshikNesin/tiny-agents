@@ -9,18 +9,21 @@ const from = (file: string) => JSON.stringify(path.join(repoRoot, file));
 
 const PRELUDE = `
 import { ok } from ${from("packages/core/src/utils/api-response.utils.ts")};
-import { endpoint, page } from ${from("apps/web/src/shared/api/endpoint.ts")};
+import { endpoint, page, stream } from ${from("apps/web/src/shared/api/endpoint.ts")};
 import { reply, routes } from ${from("apps/web/src/server/api/routes.ts")};
+import { openSse } from ${from("apps/web/src/server/api/bots/bots.sse.ts")};
 import { client, pageUrl } from ${from("apps/web/src/client/lib/endpoint-client.ts")};
+import { subscribeSse } from ${from("apps/web/src/client/lib/sse.ts")};
 interface Thing { id: string; name: string }
 const things = {
   get: endpoint<Thing>()("get", "/things/:id"),
   rename: endpoint<Thing, { name: string }>()("patch", "/things/:id"),
 };
 const content = page("/things/:id/content");
+const ticks = stream<{ type: "tick"; n: number }>()("/things/:id/ticks");
 const router = routes();
 const api = client(things);
-export { ok, reply, router, api, things, content, pageUrl };
+export { ok, reply, router, api, things, content, pageUrl, ticks, openSse, subscribeSse };
 `;
 
 const FIXTURES: Record<string, string> = {
@@ -34,6 +37,34 @@ export const matched: Promise<Thing> = api.rename({
   params: { id: "t1" },
   body: { name: "n" },
   headers: { "If-Match": "3" },
+});
+`,
+  "stream-agrees.ts": `
+router.on(ticks, (c) => openSse(c, (sse) => sse.write({ type: "tick", n: Number(c.req.param("id")) })));
+export const sub = subscribeSse(ticks, {
+  params: { id: "t1" },
+  onEvent: (event) => {
+    const n: number = event.n;
+    return n;
+  },
+});
+`,
+  "server-wrong-stream-event.ts": `
+router.on(ticks, (c) => openSse(c, (sse) => sse.write({ type: "tock", n: 1 })));
+`,
+  "server-stream-plain-response.ts": `
+router.on(ticks, () => new Response("data: {}\\n\\n"));
+`,
+  "client-stream-missing-param.ts": `
+export const sub = subscribeSse(ticks, { onEvent: () => undefined });
+`,
+  "client-stream-wrong-event.ts": `
+export const sub = subscribeSse(ticks, {
+  params: { id: "t1" },
+  onEvent: (event) => {
+    const text: string = event.text;
+    return text;
+  },
 });
 `,
   "page-url-missing-param.ts": `
@@ -143,6 +174,28 @@ describe("an endpoint descriptor", () => {
     const [error] = errors.get("server-plain-ok.ts") ?? [];
     expect(error).toContain("Property '[replied]' is missing");
     expect(error).toContain("EndpointReply<Thing>");
+  });
+
+  it("compiles a stream whose handler and subscriber agree with its descriptor", () => {
+    expect(errors.get("stream-agrees.ts") ?? []).toEqual([]);
+  });
+
+  it("fails a stream handler that writes an event the descriptor does not declare", () => {
+    expect(errors.get("server-wrong-stream-event.ts")?.[0]).toContain(
+      "Type '\"tock\"' is not assignable",
+    );
+  });
+
+  it("fails a stream handler that answers with a plain Response", () => {
+    expect(errors.get("server-stream-plain-response.ts")?.[0]).toContain("StreamReply<");
+  });
+
+  it("fails a subscriber that leaves a stream's path param out", () => {
+    expect(errors.get("client-stream-missing-param.ts")?.[0]).toContain("'params'");
+  });
+
+  it("fails a subscriber that reads a field its stream's events do not have", () => {
+    expect(errors.get("client-stream-wrong-event.ts")?.[0]).toContain("'text'");
   });
 
   it("fails a write endpoint registered without an access tier", () => {

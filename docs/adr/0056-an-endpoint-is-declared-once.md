@@ -1,6 +1,6 @@
 # ADR 0056: An endpoint is declared once, as a descriptor in `shared/api`
 
-- Status: **accepted**
+- Status: **accepted** (amended by [0068](0068-an-event-stream-is-declared-once.md))
 - Date: 2026-11-29
 
 ## Context

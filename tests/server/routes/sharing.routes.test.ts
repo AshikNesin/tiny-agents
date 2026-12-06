@@ -158,8 +158,8 @@ describe("shared bots", () => {
 
     expect(response.status).toBe(200);
     expect(text).toContain('"stream":0,"event":{"type":"snapshot"');
-    expect(text).toContain('"stream":1,"event":{"type":"error","message":"SSE 404"}');
-    expect(text).toContain('"stream":2,"event":{"type":"error","message":"SSE 403"}');
+    expect(text).toContain('"stream":1,"refused":404');
+    expect(text).toContain('"stream":2,"refused":403');
   });
 
   it("lets a guest see and use only the bots shared with them", async () => {

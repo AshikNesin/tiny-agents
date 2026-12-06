@@ -21,10 +21,6 @@ export interface OutgoingDraft<Ref> {
   attachments: Ref[];
 }
 
-export function emptyDraft<Ref>(text = ""): ComposerDraft<Ref> {
-  return { text, picked: [], staged: [] };
-}
-
 export function editText<Draft extends ComposerText>(draft: Draft, next: string): Draft {
   if (next === draft.text) return draft;
   return {
@@ -93,28 +89,19 @@ export function outgoing<Ref>(draft: ComposerDraft<Ref>): OutgoingDraft<Ref> {
   };
 }
 
-export function restoreRefused<Ref>(
-  current: ComposerDraft<Ref>,
-  sent: OutgoingDraft<Ref>,
-  restage: (ref: Ref) => { name: string; previewUrl?: string },
-): ComposerDraft<Ref> {
+export function putBackRefused<Draft extends ComposerText>(
+  current: Draft,
+  sent: OutgoingDraft<unknown>,
+): Draft {
   const typed = current.text.trim() ? current.text : "";
   const typedPicked = typed ? current.picked : [];
   const shift = sent.body && typed ? sent.body.length + 2 : 0;
   return {
+    ...current,
     text: sent.body && typed ? `${sent.body}\n\n${typed}` : sent.body || typed,
     picked: [
       ...sent.picked,
       ...typedPicked.map((pick) => ({ ...pick, start: pick.start + shift })),
-    ],
-    staged: [
-      ...sent.attachments.map((ref) => ({
-        key: crypto.randomUUID(),
-        status: "done" as const,
-        ref,
-        ...restage(ref),
-      })),
-      ...current.staged,
     ],
   };
 }

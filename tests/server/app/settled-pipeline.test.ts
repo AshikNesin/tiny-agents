@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { createLifecycle, type Lifecycle } from "../../../apps/web/src/server/lifecycle";
 import { createDeliveries } from "../../../apps/web/src/server/api/bots/bots.delivery";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { Notifier } from "../../../apps/web/src/server/api/notifications/notifications.wiring";
 import { db, botMessages, bots } from "../../../apps/web/src/server/db";
 import { closeAppRuntime, openAppRuntime, resetAppTables, seedBot, until } from "../fixtures";
@@ -31,7 +31,7 @@ function boot(): { lifecycle: Lifecycle; runtime: () => AgentRuntime } {
   lifecycle.add({
     name: "settled conversations",
     start: () => {
-      stopSettled = startSettledPipeline(runtime, { notifier: silentNotifier });
+      stopSettled = turnLifecycle().start(runtime, { notifier: silentNotifier });
     },
     stop: () => stopSettled(),
   });
@@ -126,7 +126,7 @@ describe("the settled pipeline's boot sweeps", () => {
       deliveredAt: new Date(),
     });
 
-    const stop = startSettledPipeline(rt, { notifier: silentNotifier });
+    const stop = turnLifecycle().start(rt, { notifier: silentNotifier });
     try {
       await until(async () => (await ledgerRow("left-over"))?.answeredAt != null, "the sweep");
       const hostChat = await rt.readChat(Number(host.conversationId));

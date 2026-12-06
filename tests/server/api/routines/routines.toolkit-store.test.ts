@@ -3,10 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { addJob } from "@groot/jobs/server/queue";
 import { db, jobs, routineRuns, routines } from "../../../../apps/web/src/server/db";
 import { ROUTINE_FIRE_JOB } from "../../../../apps/web/src/server/api/routines/routines.arming";
-import {
-  createRoutineStore,
-  RECURSION_MSG,
-} from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
 import {
   createFakeRuntime,
   installFakeRuntime,
@@ -142,35 +139,6 @@ describe("routines toolkit store adapter", () => {
       }),
     ).rejects.toThrow(/explicit offset/);
     expect(await db.$count(routines)).toBe(0);
-  });
-
-  it("rejects creates from a routine's own conversation (recursion guard)", async () => {
-    const bot = await seedBot();
-    await seedRoutine(bot.id, ROUTINE_CONVERSATION);
-    await expect(
-      store.create(ROUTINE_CONVERSATION, {
-        idempotencyKey: "k",
-        name: "loop",
-        prompt: "no",
-        schedule: { kind: "interval", minutes: 30 },
-      }),
-    ).rejects.toThrow(RECURSION_MSG);
-    expect(await db.$count(routines, eq(routines.name, "loop"))).toBe(0);
-  });
-
-  it("update, delete, run now and list are all guarded in a routine's conversation", async () => {
-    const bot = await seedBot();
-    const routine = await seedRoutine(bot.id, ROUTINE_CONVERSATION);
-
-    await expect(
-      store.update(ROUTINE_CONVERSATION, routine.id, { enabled: false }),
-    ).rejects.toThrow(RECURSION_MSG);
-    await expect(store.remove(ROUTINE_CONVERSATION, routine.id)).rejects.toThrow(RECURSION_MSG);
-    await expect(store.runNow(ROUTINE_CONVERSATION, routine.id)).rejects.toThrow(RECURSION_MSG);
-    expect(await routineRow(routine.id)).toMatchObject({ enabled: true });
-
-    await expect(store.list(ROUTINE_CONVERSATION)).rejects.toThrow(RECURSION_MSG);
-    expect(await db.$count(routines, eq(routines.botId, bot.id))).toBe(1);
   });
 
   it("the owner's chat manages routines while a run is working (issue #63)", async () => {

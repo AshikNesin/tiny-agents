@@ -4,10 +4,11 @@ import {
   openFauxAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
 import { TEST_MODEL } from "../../../../packages/agent/src/testing";
-import { until } from "../../fixtures/until";
+import { resetAppTables, seedBot, until } from "../../fixtures";
 
 afterEach(async () => {
   await closeAgentRuntime();
+  await resetAppTables();
 });
 
 async function fauxWith(toolkit: string) {
@@ -17,6 +18,7 @@ async function fauxWith(toolkit: string) {
     systemPrompt: "Base prompt.",
     capabilities: { enabled: [toolkit, "tool-search"], permissions: {} },
   });
+  await seedBot({ conversationId: String(ref) });
   return async (text: string) => {
     await runtime.submit(ref, { requestId: text, text });
     return until(async () => {

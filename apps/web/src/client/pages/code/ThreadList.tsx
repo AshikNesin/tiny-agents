@@ -35,6 +35,7 @@ import {
   type ThreadSummary,
 } from "../../lib/code/api";
 import { STATUS_DOT, starterOf, statusSections, type StatusSection } from "../../lib/code/list";
+import { codeKeys } from "../../lib/code/keys";
 import type { ProjectView } from "../../../shared/api/code";
 import { useResource } from "../../queries/resource";
 import { PullChip, useArchive } from "./controls";
@@ -190,7 +191,7 @@ function Archived({ activeId, harnesses }: { activeId?: string; harnesses: Harne
 
 function ArchivedRows({ activeId, harnesses }: { activeId?: string; harnesses: HarnessInfo[] }) {
   const archived = useResource(
-    ["code", "threads", "archived"],
+    codeKeys.archived(),
     () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );

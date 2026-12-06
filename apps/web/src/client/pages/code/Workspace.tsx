@@ -9,7 +9,7 @@ import { useConfirm } from "@groot/ui/primitives";
 import { CommandPaletteTrigger } from "@groot/shell/components/CommandPalette";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { Spinner } from "../../components/ui/spinner";
-import { codeApi, threadPath } from "../../lib/code/api";
+import { threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
 import { listOrder, statusSections } from "../../lib/code/list";
 import { reviewPath, useProjects } from "../../lib/code/projects";
@@ -18,9 +18,9 @@ import { reviewsApi } from "../../lib/reviews-api";
 import { usePullActions } from "../../lib/code/use-thread-pulls";
 import { errorMessage } from "../../lib/errors";
 import type { WorkflowName } from "../../../shared/code-status";
-import { useLiveChanges } from "../../lib/code/use-live-changes";
-import { useResource } from "../../queries/resource";
-import { harnessOf, useCodeStore } from "../../store/code";
+import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
+import { useThreadRow } from "../../lib/code/use-thread";
+import { useCodeStore } from "../../store/code";
 import { useUiStore, type CodePane } from "../../store/ui";
 import { PageKeys, Kbd, useKeyCommands, type KeyCommand } from "../../components/keys";
 import type { FilesFocus } from "./FilesPane";
@@ -170,29 +170,12 @@ export function CodeWorkspace() {
     [harnessList, statuses],
   );
   const listed = useMemo(() => threads?.filter((t) => !t.review) ?? null, [threads]);
-  const rows = threads ?? [];
-  const listedRow = rows.find((r) => r.id === threadId);
-  const unlisted = useResource(
-    ["code", "thread", threadId],
-    async () => (await codeApi.get({ params: { id: threadId! } })).thread,
-    "Could not open this thread.",
-    { enabled: Boolean(threadId) && threads !== null && !listedRow },
-  );
-  const row = listedRow ?? unlisted.latest;
-  const unlistedError = unlisted.loadError;
-  const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
+  const { row, harness, error: unlistedError } = useThreadRow(threadId);
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const openPane: CodePane | null = threadId && pane && project ? pane : null;
   const wide = Boolean(openPane) && paneWide;
 
-  const changeVersion = useLiveChanges(
-    threadId ?? null,
-    openPane === "changes" || openPane === "files",
-  );
-  const changesKey =
-    changeVersion === null
-      ? `${row?.working}:${row?.cursor}`
-      : `live:${changeVersion}:${row?.working}`;
+  useThreadFreshness(threadId ?? null, { live: openPane === "changes" || openPane === "files" });
 
   useEffect(() => {
     if (threadId && window.matchMedia("(max-width: 1023px)").matches) setPane(null);
@@ -490,7 +473,7 @@ export function CodeWorkspace() {
           </div>
         }
       >
-        <PullReview reviewId={reviewId} harnesses={harnesses} rows={rows} />
+        <PullReview reviewId={reviewId} harnesses={harnesses} />
       </Suspense>
     );
   }
@@ -534,7 +517,6 @@ export function CodeWorkspace() {
             key={`${threadId}:${epoch}`}
             id={threadId}
             harness={harness}
-            rows={rows}
             onReplaced={() => setEpoch((was) => was + 1)}
             projectName={project?.name}
             branch={row.branch}
@@ -546,7 +528,6 @@ export function CodeWorkspace() {
               project ? (
                 <NextSteps
                   threadId={threadId}
-                  refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
                   onStep={(step) => {
                     if (step === "create-pr" || step === "push") publish();
                     else if (step === "merge") merge();
@@ -589,7 +570,6 @@ export function CodeWorkspace() {
               {openPane === "pr" ? (
                 <PullPanel
                   threadId={threadId}
-                  refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
                   onAttach={(text) => {
                     setInsert({ text, nonce: Date.now() });
                     if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
@@ -603,7 +583,6 @@ export function CodeWorkspace() {
               ) : openPane === "files" ? (
                 <FilesPane
                   threadId={threadId}
-                  refreshKey={changesKey}
                   focus={filesFocus}
                   onFocused={clearFilesFocus}
                   editor={harness && row?.cwd ? { harness, folder: row.cwd } : undefined}
@@ -614,7 +593,6 @@ export function CodeWorkspace() {
                 <ReviewPanel
                   threadId={threadId}
                   baseBranch={project.baseBranch}
-                  refreshKey={changesKey}
                   editable
                   commenting={commenting}
                 />

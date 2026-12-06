@@ -6,8 +6,18 @@ import {
   createMcpCapability,
   createToolSearchCapability,
 } from "../../../../packages/agent/src/index";
+import { definePlugin } from "../../../../packages/plugin/src/index";
+import { EMPTY_MODEL_CONFIG } from "../../../../packages/models/src/index";
+import { appEnv } from "../../../../apps/web/src/server/env";
+import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import {
-  BOT_TOOLKITS,
+  pluginToolsets,
+  reinstallPluginToolsets,
+  type AppPlugin,
+} from "../../../../apps/web/src/server/plugins";
+import { mailCapability } from "../../app/agent/engine-harness";
+import { closeAppRuntime, openAppRuntime } from "../../fixtures";
+import {
   botToolkits,
   connectionCapabilityId,
   connectionTools,
@@ -34,44 +44,98 @@ function connection(slug: string, count: number, off = 0) {
   };
 }
 
+const CORE_BOT = ["bots", "self-improve", "bot-builder", "today", "questions", "vault"];
+
+const notesPlugin: AppPlugin = definePlugin({
+  id: "notes",
+  defaults: { bots: ["notes", "notes-admin"], projectBots: ["notes"] },
+});
+
 describe("botToolkits", () => {
-  it("gives every bot every built-in toolkit and tool search, plus vision for a model that cannot see images", () => {
-    expect(botToolkits({ modelId: "known-model" }, catalog)).toEqual([
-      ...BOT_TOOLKITS,
+  it("gives every bot the plugins' default toolsets, the core's, tool search, and vision for a model that cannot see images", () => {
+    expect(botToolkits({ modelId: "known-model" }, catalog, [notesPlugin])).toEqual([
+      "notes",
+      "notes-admin",
+      ...CORE_BOT,
+      "attachments",
       VISION_TOOLKIT,
       TOOL_SEARCH_TOOLKIT,
     ]);
-    expect(botToolkits({ modelId: "vision-model" }, catalog)).toEqual([
-      ...BOT_TOOLKITS,
-      TOOL_SEARCH_TOOLKIT,
-    ]);
-    expect(botToolkits({ modelId: "gone-model" }, catalog)).toContain(VISION_TOOLKIT);
-  });
-
-  it("gives a project chat a manager's toolkits: its project's threads, no shell, browser or vault", () => {
-    expect(botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog)).toEqual([
-      "project",
-      "tasks",
-      "routines",
-      "web",
-      "skills",
-      "memory",
-      "today",
-      "questions",
+    expect(botToolkits({ modelId: "vision-model" }, catalog, [notesPlugin])).toEqual([
+      "notes",
+      "notes-admin",
+      ...CORE_BOT,
       "attachments",
       TOOL_SEARCH_TOOLKIT,
     ]);
+    expect(botToolkits({ modelId: "gone-model" }, catalog, [])).toContain(VISION_TOOLKIT);
+  });
+
+  it("gives a project chat only what plugins name for project bots, and no vault or bot builder", () => {
+    expect(
+      botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog, [notesPlugin]),
+    ).toEqual(["notes", "today", "questions", "attachments", TOOL_SEARCH_TOOLKIT]);
+  });
+
+  it("gives a project chat its project's threads, but no shell, browser or vault, from the shipped plugins", () => {
+    const project = botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog);
+    expect(project).toContain("project");
+    expect(project).not.toContain("sandbox");
+    expect(project).not.toContain("browser");
+    expect(project).not.toContain("vault");
   });
 
   it("adds each linked connection", () => {
     const small = connection("small", 3);
     const large = connection("large", 40);
-    expect(botToolkits({ modelId: "vision-model", connections: [small, large] }, catalog)).toEqual([
-      ...BOT_TOOLKITS,
-      "mcp:small",
-      "mcp:large",
-      TOOL_SEARCH_TOOLKIT,
-    ]);
+    expect(
+      botToolkits({ modelId: "vision-model", connections: [small, large] }, catalog, []),
+    ).toEqual([...CORE_BOT, "attachments", "mcp:small", "mcp:large", TOOL_SEARCH_TOOLKIT]);
+  });
+});
+
+describe("a plugin's feature switch", () => {
+  const mailer: AppPlugin = definePlugin({
+    id: "mailer",
+    feature: "browser",
+    toolsets: () => [mailCapability([])],
+    defaults: { bots: ["mail"] },
+  });
+  const input = { env: appEnv({}), config: EMPTY_MODEL_CONFIG };
+
+  afterEach(async () => {
+    setFeature("browser", true);
+    await closeAppRuntime();
+  });
+
+  it("leaves the plugin's toolsets out while its switch is off", () => {
+    setFeature("browser", false);
+    expect(pluginToolsets(input, [mailer])).toEqual([]);
+    expect(pluginToolsets(input).map((toolset) => toolset.id)).not.toContain("browser");
+    setFeature("browser", true);
+    expect(pluginToolsets(input, [mailer]).map((toolset) => toolset.id)).toEqual(["mail"]);
+  });
+
+  it("gives bots the plugin's toolsets, and expects them installed, only while its switch is on", () => {
+    setFeature("browser", false);
+    expect(botToolkits({ modelId: "vision-model" }, catalog, [mailer])).not.toContain("mail");
+    expect(missingToolkits([], [mailer])).not.toContain("mail");
+    setFeature("browser", true);
+    expect(botToolkits({ modelId: "vision-model" }, catalog, [mailer])).toContain("mail");
+    expect(missingToolkits([], [mailer])).toContain("mail");
+  });
+
+  it("uninstalls and reinstalls the plugin's toolsets as its switch changes", async () => {
+    const runtime = await openAppRuntime();
+    const installed = () => runtime.listCapabilities().map((capability) => capability.id);
+    reinstallPluginToolsets(runtime, input, [mailer]);
+    expect(installed()).toContain("mail");
+    setFeature("browser", false);
+    reinstallPluginToolsets(runtime, input, [mailer]);
+    expect(installed()).not.toContain("mail");
+    setFeature("browser", true);
+    reinstallPluginToolsets(runtime, input, [mailer]);
+    expect(installed()).toContain("mail");
   });
 });
 
@@ -110,7 +174,9 @@ describe("selected ids match installed ones", () => {
   });
 
   it("reports an id the runtime lacks", () => {
-    expect(missingToolkits(BOT_TOOLKITS)).toEqual(["project", VISION_TOOLKIT, TOOL_SEARCH_TOOLKIT]);
+    expect(
+      missingToolkits([...CORE_BOT, "attachments", "notes", VISION_TOOLKIT], [notesPlugin]),
+    ).toEqual(["notes-admin", TOOL_SEARCH_TOOLKIT]);
   });
 
   it("every built-in a bot selects is installed by the server's runtime", async () => {

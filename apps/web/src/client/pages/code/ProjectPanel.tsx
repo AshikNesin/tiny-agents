@@ -27,7 +27,9 @@ import {
 } from "../../lib/code/list";
 import type { ProjectView } from "../../../shared/api/code";
 import { useResource } from "../../queries/resource";
-import { harnessOf, useCodeStore } from "../../store/code";
+import { useCodeStore } from "../../store/code";
+import { useThreadRow } from "../../lib/code/use-thread";
+import { codeKeys } from "../../lib/code/keys";
 import { PullChip, pullState } from "./controls";
 import { ThreadView } from "./ThreadView";
 import { projectSettingsPath } from "./CodeSettings";
@@ -229,7 +231,7 @@ function Archived({ projectId, onThread }: { projectId: string; onThread(id: str
 
 function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id: string): void }) {
   const archived = useResource(
-    ["code", "threads", "archived"],
+    codeKeys.archived(),
     () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
@@ -241,19 +243,7 @@ function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id:
 }
 
 function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
-  const threads = useCodeStore((s) => s.threads);
-  const harnesses = useCodeStore((s) => s.harnesses);
-  const rows = threads ?? [];
-  const listed = rows.find((row) => row.id === id);
-  const unlisted = useResource(
-    ["code", "thread", id],
-    async () => (await codeApi.get({ params: { id } })).thread,
-    "Could not open this thread.",
-    { enabled: threads !== null && !listed },
-  );
-  const row = listed ?? unlisted.latest;
-  const loadError = unlisted.loadError;
-  const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
+  const { row, harness, error: loadError } = useThreadRow(id);
   return (
     <>
       <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
@@ -283,7 +273,6 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
           <ThreadView
             id={id}
             harness={harness}
-            rows={rows}
             header={false}
             insert={null}
             branch={row.branch}

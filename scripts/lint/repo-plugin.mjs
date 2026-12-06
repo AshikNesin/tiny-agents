@@ -51,7 +51,7 @@ const renderedElements = (node) => {
 };
 
 const LOAD_IN_EFFECT_MESSAGE =
-  "R15: load request/response data with useResource from apps/web/src/client/queries/resource.ts (writes: useMutation), not a fetch, an `xxxApi.` call or a `load…`/`fetch…` helper in useEffect. A hand-rolled load needs its own cancel flag, busy reset and refresh after a change, and agents kept missing one (issue #412). A poll is `refetchInterval` on the resource. A live stream subscribes with subscribeSse, whose path comes from an `xxxApi.…Path()` builder; that is not a load.";
+  "R15: load request/response data with useResource from apps/web/src/client/queries/resource.ts (writes: useMutation), not a fetch, an `xxxApi.` call or a `load…`/`fetch…` helper in useEffect. A hand-rolled load needs its own cancel flag, busy reset and refresh after a change, and agents kept missing one (issue #412). A poll is `refetchInterval` on the resource. A live stream subscribes with subscribeSse to a `stream()` descriptor from apps/web/src/shared/api/<area>.ts; that is not a load.";
 
 const EFFECT_HOOKS = new Set(["useEffect", "useLayoutEffect"]);
 

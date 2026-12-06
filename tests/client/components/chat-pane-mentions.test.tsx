@@ -142,6 +142,20 @@ describe("ChatPane mention wiring", () => {
     expect(rows[0]).toHaveTextContent("Ada");
   });
 
+  it("lists only the bots whose name starts with what was typed, and none for no match", async () => {
+    seedStore([
+      { id: "host", name: "Host Bot", description: "" },
+      { id: "b1", name: "Ada", description: "" },
+      { id: "b2", name: "Grace", description: "" },
+    ]);
+    const composer = renderPane();
+    await user.type(composer, "@gR");
+    expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["Grace"]);
+    await user.clear(composer);
+    await user.type(composer, "@zz");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
   it("sends the mentioned bot ids and not the host", async () => {
     seedStore([
       { id: "host", name: "Host Bot", description: "" },

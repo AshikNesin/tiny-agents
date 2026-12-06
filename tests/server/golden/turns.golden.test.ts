@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe } from "vite-plus/test";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "../../../packages/agent/src/testing";
 import { createTestApp } from "../helpers";
 import { botMessages, tasks } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import {
   authToken,
   closeAppRuntime,
@@ -53,7 +53,7 @@ beforeEach(async () => {
   await useFreshTestDatabase();
   token = await authToken("golden-turns@example.com");
   const runtime = await openAppRuntime({ respondWith: script });
-  stopSettled = startSettledPipeline(runtime);
+  stopSettled = turnLifecycle().start(runtime);
   await resetAppTables();
 });
 afterEach(async () => {

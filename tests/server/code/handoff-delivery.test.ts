@@ -7,7 +7,7 @@ import {
   routineRuns,
   routines,
 } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { AgentRuntime } from "../../../packages/agent/src/index";
 import type { TurnOutcome } from "@tiny-agents/code/contracts";
 import { codeStore, deliverHandoffFinish } from "../../../apps/web/src/server/api/code/code.bots";
@@ -441,7 +441,7 @@ describe("hand-off finishes go back to the conversation that asked", () => {
       deliveredAt: new Date(),
       answeredAt: new Date(),
     });
-    const stopSettled = startSettledPipeline(runtime);
+    const stopSettled = turnLifecycle().start(runtime);
     stops.push(stopSettled);
     watch();
     const nativeId = await startFrom(own, "d1");
