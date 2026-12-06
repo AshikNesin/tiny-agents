@@ -94,8 +94,10 @@ Sandbox and code
 Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from its groups). The shared sandbox and the empty-database setup need their own instances, and parallel groups finish sooner, so it runs these in parallel (the auth rate limit is lifted on every run: `up` sets `AUTH_RATE_LIMIT_MAX=1000`):
 
 1. Plain runs on spaced ports, each driving a share of the non-sandbox journeys. The one with `models` starts with `--plugins claude-code`; `claude-plugin-off` runs on one without it.
-2. One `up --sandbox --plugins claude-code` run for terminal, computer, browser, code and claude-plan.
-3. One `up --empty` run for setup.
+2. One `up --sandbox --plugins claude-code` run for terminal, computer, browser, claude-plan and the bot journeys that use the sandbox.
+3. One `up --demo-agent --fake-github --local-sandbox` run for the code journeys (not with `--aria`).
+4. One run for the journeys that need env values (Cloudflare keys, a speech recording); each reports UNREACHABLE without them.
+5. One `up --empty` run for setup.
 
 Every journey is expected to pass; a failure is a regression or a new bug.
 

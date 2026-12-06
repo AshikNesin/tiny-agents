@@ -114,7 +114,8 @@ extensions do. Later, a plugin should be installable from npm.
   Settings switch, because harnesses are fixed when the runtime opens:
   changing them needs a restart either way. Its data did not move: entries
   keep their `claude.*` kinds and its state document keeps the kind
-  `tiny.claude-plan`, so conversations from before read the same. - **The app's Claude features are behind the plugin too.** The Code page's
+  `tiny.claude-plan`, so conversations from before read the same.
+- **The app's Claude features are behind the plugin too.** The Code page's
   Claude Code harness, Claude plan model discovery and the terminal's sign-in
   preset come from the plugin's surface (`codeHarness`, `listClaudePlan`,
   `terminalLines`), read through `plugins.ts`. With the plugin off, the Code
