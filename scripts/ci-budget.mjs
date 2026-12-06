@@ -17,6 +17,7 @@ export const RUN_BUDGETS = {
   server: 80,
   client: 60,
   "repo-typecheck": 60,
+  e2e: 180,
 };
 
 export const COLD_RUN_BUDGETS = {
