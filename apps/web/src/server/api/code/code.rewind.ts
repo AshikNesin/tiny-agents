@@ -5,7 +5,7 @@ import { Boom } from "@groot/core/errors";
 import { createId } from "@groot/core/utils/id.utils";
 import { codeCheckpoints, codeThreads, db } from "../../db";
 import { takeCheckpoint } from "./code.checkpoints";
-import type { CodeHub } from "./code.hub";
+import type { CodeHub, SendLock } from "./code.hub";
 import { threadWorktree } from "./code.projects";
 import { recordTurn, withSendLock } from "./code.turns";
 import { runsOf } from "./code.runs";
@@ -43,10 +43,11 @@ export function rewindThread(
   threadId: string,
   input: RewindInput,
 ): Promise<RewindResult> {
-  return withSendLock(threadId, () => rewindNow(hub, threadId, input));
+  return withSendLock(threadId, (_target, lock) => rewindNow(lock, hub, threadId, input));
 }
 
 async function rewindNow(
+  lock: SendLock,
   hub: CodeHub,
   threadId: string,
   input: RewindInput,
@@ -64,7 +65,7 @@ async function rewindNow(
   const { thread, worktree, branch, ws } = await threadWorktree(threadId);
   const checkpoint = await checkpointBefore(threadId, input);
   if (checkpoint) {
-    await takeCheckpoint(ws, { id: threadId, branch, worktree }, "before_revert");
+    await takeCheckpoint(lock, ws, { id: threadId, branch, worktree }, "before_revert");
     await ws.restore(worktree, checkpoint.sha);
   }
   const forked = await forkBefore(nativeId, input.at);
