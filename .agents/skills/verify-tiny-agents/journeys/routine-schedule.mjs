@@ -251,7 +251,7 @@ await journey("routine-schedule", async ({ page, step, proof, cleanup, api, stam
     if (Date.now() < fireAt - 5_000) await expect(line).toHaveCount(0);
     const budget = Math.max(0, fireAt - Date.now()) + 120_000;
     await expect(line).toBeVisible({ timeout: budget });
-    await expect(line.getByRole("button")).toContainText("done");
+    await expect(line.getByRole("button")).toContainText("succeeded");
   });
   await proof("chat-line-live");
 

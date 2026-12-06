@@ -2,7 +2,7 @@
 // pressed while on, survives reload, Ask (always) tools run unasked and show
 // "auto-approved (YOLO)", turning it on approves a waiting card, turning it off
 // brings cards back, New chat turns it off.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, openToolGroups } from "../scripts/lib.mjs";
 
 await journey("yolo", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Yolo Bot ${stamp}`;
@@ -61,6 +61,7 @@ await journey("yolo", async ({ page, step, proof, cleanup, api, stamp }) => {
 
   await step("an Ask (always) tool runs without a card and is marked YOLO", async () => {
     await send("/improve");
+    await openToolGroups(page, 1);
     await expect(yoloRows.first()).toBeVisible({ timeout: 30_000 });
     await settled();
     await expect(card).toHaveCount(0);
@@ -84,6 +85,7 @@ await journey("yolo", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     // The waiting call ran. Its row is recorded as an ordinary approval
     // ("waited … for you"), not "auto-approved (YOLO)": see features/yolo.md Gotchas.
+    await openToolGroups(page, 2);
     await expect(page.getByRole("button", { name: /^Updated own instructions/ })).toHaveCount(2, {
       timeout: 30_000,
     });

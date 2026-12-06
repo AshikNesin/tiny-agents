@@ -2,7 +2,7 @@
 // bot call create_bot: the approval card shows the whole new bot (short
 // instructions included), Deny (no bot), Approve (the bot exists, opens and
 // carries the proposed instructions), and the tool offers no Allow.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, openToolGroups } from "../scripts/lib.mjs";
 
 await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Builder Bot ${stamp}`;
@@ -70,6 +70,7 @@ await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) 
   await step("Deny: no bot is created", async () => {
     await page.getByRole("button", { name: "Deny", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
+    await openToolGroups(page, 1);
     await expect(page.getByRole("button", { name: /^Created bot .* denied by you/ })).toBeVisible({
       timeout: 15_000,
     });
@@ -85,6 +86,7 @@ await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) 
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     await settled();
     await expect.poll(childOf, { timeout: 15_000 }).toBeTruthy();
+    await openToolGroups(page, 2);
     const ran = page
       .getByRole("button", { name: new RegExp(`^Created bot “${child}”`) })
       .filter({ hasNotText: "denied" });

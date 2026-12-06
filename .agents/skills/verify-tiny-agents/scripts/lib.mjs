@@ -76,6 +76,17 @@ export async function login(page) {
  * Bring a chat's Browser or Computer live view on screen: the header's one
  * live view button opens the panel, and with a computer its tabs pick which.
  */
+// A turn that loads a deferred tool with tool_search first folds its calls into one
+// "Searched tools, …" row. Waits for `count` such rows and opens each, so the per-call
+// rows ("… denied by you", "auto-approved (YOLO)") are on the page.
+export async function openToolGroups(page, count = 1) {
+  const groups = page.getByRole("button", { name: /^Searched tools, / });
+  await expect(groups).toHaveCount(count, { timeout: 30_000 });
+  for (const group of await groups.all()) {
+    if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
+  }
+}
+
 export async function showLiveView(page, which) {
   const panel = page.getByTestId(`${which}-panel`);
   const other = page.getByTestId(`${which === "browser" ? "computer" : "browser"}-panel`);

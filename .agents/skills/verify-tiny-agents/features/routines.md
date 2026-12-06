@@ -26,7 +26,7 @@ Preconditions:
 - **Cancel.** `Cancel` closes the dialog (saving would arm a real queued fire mid-run).
 - **Paused card.** Setup: `POST /api/v1/routines` with `enabled: false`. Reload. The card (anchored on switch `Resume <name>`) shows `Routine Bot <stamp> · Every 15 minutes` and `Paused`.
 - **Run now.** The card's `Run now`. Under `Recent runs` a list item with the name, `manual` and `succeeded` (or `awaiting`) appears; `GET /api/v1/routines/<id>/runs` returns `{ runs: [≥1] }`.
-- **Chat line.** `/chats/<botId>`: `data-testid=routine-runs` with the name and a button containing `done`; no `**Routine "<name>"` text in the transcript.
+- **Chat line.** `/chats/<botId>`: `data-testid=routine-runs` with the name and a button containing `succeeded`; no `**Routine "<name>"` text in the transcript.
 - **Proof.** `ta-verify drive $S/journeys/routines.mjs` → `routines/editor-preview`, `routines/run-now`, `routines/chat-line`.
 
 ## Gotchas

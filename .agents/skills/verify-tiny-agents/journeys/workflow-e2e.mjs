@@ -108,7 +108,6 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   let slug;
   let routineId;
   let fireAt;
-  let stepUpToken;
   const composer = page.getByPlaceholder(new RegExp(`message ${botName}`, "i"));
   const botLink = () => page.getByRole("link", { name: new RegExp(`^${botName}`) });
   const favicon = () =>
@@ -125,20 +124,15 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     (await api.get("/jobs?name=routine-fire&limit=500")).jobs.filter(
       (j) => j.data?.routineId === routineId,
     );
-  /** Purge the vault item; the UI's step-up token may have expired (5 min) by cleanup time. */
+  /** Purge the vault item: deleting needs a fresh step-up. */
   const purgeVault = async () => {
-    const purge = (token) =>
-      page.request.delete(`/api/v1/vault/items/${handle}?purge=true`, {
-        headers: { "X-Vault-Step-Up": token ?? "" },
-      });
-    let res = await purge(stepUpToken);
-    if (res.status() === 401 || res.status() === 403) {
-      const up = await page.request.post("/api/v1/vault/step-up", {
-        data: { password: DEMO.password },
-      });
-      if (!up.ok()) throw new Error(`vault step-up for cleanup -> ${up.status()}`);
-      res = await purge((await up.json()).data.token);
-    }
+    const up = await page.request.post("/api/v1/vault/step-up", {
+      data: { password: DEMO.password },
+    });
+    if (!up.ok()) throw new Error(`vault step-up for cleanup -> ${up.status()}`);
+    const res = await page.request.delete(`/api/v1/vault/items/${handle}?purge=true`, {
+      headers: { "X-Vault-Step-Up": (await up.json()).data.token },
+    });
     if (!res.ok() && res.status() !== 404) throw new Error(`vault purge -> ${res.status()}`);
   };
   /** Changing where a connection points or what it sends, or deleting it, needs a fresh step-up (S4). */
@@ -216,7 +210,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   });
   await proof("skill-attached");
 
-  await step("3. a local vault API key, saved after the password step-up", async () => {
+  await step("3. a local vault API key, saved without a step-up", async () => {
     await nav("Vault");
     await expect(page).toHaveURL(/\/vault$/);
     await page.getByRole("button", { name: "New item" }).click();
@@ -227,12 +221,8 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await expect(page.getByLabel("Handle")).toHaveValue(handle);
     await page.getByLabel("Key", { exact: true }).fill(vaultSecret);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
-    const stepUp = page.waitForResponse((r) => r.url().endsWith("/api/v1/vault/step-up") && r.ok());
-    await dialog.getByLabel("Password").fill(DEMO.password);
-    await dialog.getByRole("button", { name: "Confirm" }).click();
-    stepUpToken = (await (await stepUp).json()).data.token;
     cleanup(purgeVault);
+    await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/vault/items/${handle}$`));
     await expect(page.getByRole("heading", { name: keyTitle })).toBeVisible();
     await expect(
@@ -244,7 +234,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   await proof("vault-item");
 
   await step(
-    "4. add the connection (header auth); a typed key is refused by the server",
+    "4. add the connection (header auth) after the step-up; a typed key is refused by the server",
     async () => {
       await nav("Connections");
       await page.getByRole("button", { name: "Add connection" }).click();
@@ -258,6 +248,9 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       await dialog.getByRole("button", { name: "Test connection" }).click();
       await expect(dialog.getByRole("alert")).toContainText("Test failed", { timeout: 20_000 });
       await dialog.getByRole("button", { name: "Save" }).click();
+      const stepUp = page.getByRole("dialog", { name: "Confirm it's you" });
+      await stepUp.getByLabel("Password").fill(DEMO.password);
+      await stepUp.getByRole("button", { name: "Confirm" }).click();
       await expect(page.getByText("Connection added")).toBeVisible();
       await expect(page).toHaveURL(/\/connections\/[^/]+$/);
       connId = page.url().split("/").pop();
@@ -295,10 +288,11 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     },
   );
 
-  await step("5. link the connection to the bot (Used by bots)", async () => {
-    const box = page.getByRole("checkbox", { name: `Use ${connName} tools in ${botName}` });
-    await box.click();
-    await expect(box).toBeChecked();
+  await step("5. the connection reaches the bot through Every bot (Used by bots)", async () => {
+    await expect(page.getByRole("switch", { name: "Every bot" })).toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: `Use ${connName} tools in ${botName}` }),
+    ).toBeChecked();
     await expect.poll(async () => (await conn()).botIds).toContain(botId);
     expect((await api.get(`/bots/${botId}`)).connectionIds).toContain(connId);
     await expect
@@ -398,7 +392,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await expect(page).toHaveTitle(`${botName} · tiny-agents`);
     const line = page.getByTestId("routine-runs").filter({ hasText: routineName });
     await expect(line).toBeVisible({ timeout: 30_000 });
-    await expect(line.getByRole("button")).toContainText("done");
+    await expect(line.getByRole("button")).toContainText("succeeded");
     await line.getByRole("button").click();
     const detail = line.getByTestId("routine-run");
     await expect(detail).toHaveAttribute("data-status", "succeeded");

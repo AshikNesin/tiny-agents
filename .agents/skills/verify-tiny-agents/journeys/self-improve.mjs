@@ -2,7 +2,7 @@
 // bot call update_instructions: the approval card, Deny (no change), Approve
 // (instructions really change, seen in Edit bot), Always allow still asks
 // next time (Ask always), "/improve long" folds behind Read more.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, openToolGroups } from "../scripts/lib.mjs";
 
 await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Improve Bot ${stamp}`;
@@ -60,6 +60,7 @@ await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp })
   await step("Deny: instructions stay unchanged", async () => {
     await page.getByRole("button", { name: "Deny", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
+    await openToolGroups(page, 1);
     await expect(
       page.getByRole("button", { name: /^Updated own instructions .* denied by you/ }),
     ).toBeVisible({ timeout: 15_000 });
@@ -74,6 +75,7 @@ await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp })
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     // The denied row plus this one, which ran.
+    await openToolGroups(page, 2);
     await expect(page.getByRole("button", { name: /^Updated own instructions/ })).toHaveCount(2, {
       timeout: 15_000,
     });
