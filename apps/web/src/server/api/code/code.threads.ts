@@ -294,17 +294,21 @@ export function eventWithThreadKeys(event: ThreadEvent): ThreadEvent {
   return event;
 }
 
-export async function recordThreadEvent(
-  instanceId: string,
-  event: InstanceEvent,
-): Promise<boolean> {
-  if (event.type === "attention") {
-    return setAttention(threadKey(instanceId, event.nativeId), event.text);
-  }
+type ThreadScoped = Extract<InstanceEvent, { nativeId: string }>;
+
+export type KeyedInstanceEvent =
+  | Exclude<InstanceEvent, ThreadScoped>
+  | (ThreadScoped & { id: string });
+
+export function keyedEvent(instanceId: string, event: InstanceEvent): KeyedInstanceEvent {
+  return "nativeId" in event ? { ...event, id: threadKey(instanceId, event.nativeId) } : event;
+}
+
+export async function recordThreadEvent(event: KeyedInstanceEvent): Promise<boolean> {
+  if (event.type === "attention") return setAttention(event.id, event.text);
   if (event.type !== "turn_ended" || event.outcome.working) return false;
-  const id = threadKey(instanceId, event.nativeId);
-  if (!(await setAttention(id, null))) return false;
-  await endRun(id, {
+  if (!(await setAttention(event.id, null))) return false;
+  await endRun(event.id, {
     failed: event.outcome.failed,
     ...(event.outcome.endedAt ? { endedAt: new Date(event.outcome.endedAt) } : {}),
   });

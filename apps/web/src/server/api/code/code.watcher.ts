@@ -2,7 +2,6 @@ import { logger } from "@groot/core/logger";
 import type { Notification } from "@groot/core/notification/notifier";
 import { sanitizePeerText } from "@tiny-agents/agent";
 import type { HarnessInstance, TurnOutcome } from "@tiny-agents/code/server";
-import { threadKey } from "./code.threads";
 import { relayText } from "../bots/bots.delivery";
 import { codeUpdate } from "../notifications/notifications.events";
 import type { HandoffFinish } from "./code.bots";
@@ -107,9 +106,8 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
     if (owed.length > 0) await sweep();
   }
 
-  async function onTurnEnd(instance: HarnessInstance, nativeId: string, outcome: TurnOutcome) {
+  async function onTurnEnd(instance: HarnessInstance, id: string, outcome: TurnOutcome) {
     if (outcome.working) return;
-    const id = threadKey(instance.id, nativeId);
     const [handoffs, followed] = await Promise.all([runningHandoffs([id]), isFollowed(id)]);
     if (handoffs.length === 0 && !followed) return;
     await deliverFinished(instance, handoffs, outcome);
@@ -159,11 +157,8 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
 
   async function onAttention(
     instance: HarnessInstance,
-    nativeId: string,
-    text: string,
-    key: string,
+    { id, nativeId, text, key }: { id: string; nativeId: string; text: string; key: string },
   ) {
-    const id = threadKey(instance.id, nativeId);
     const threads = await hub.list().catch((error: unknown) => {
       logError(error, id, "reading the thread's title");
       return [];
@@ -185,9 +180,8 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
 
   const off = hub.onEvent(({ instance, event }) => {
     if (event.type === "turn_ended") {
-      const id = threadKey(instance.id, event.nativeId);
-      void onTurnEnd(instance, event.nativeId, event.outcome).catch((error: unknown) =>
-        logError(error, id, "turn end"),
+      void onTurnEnd(instance, event.id, event.outcome).catch((error: unknown) =>
+        logError(error, event.id, "turn end"),
       );
     } else if (event.type === "connected") {
       void reconcile(instance)
@@ -195,9 +189,8 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
         .then(sweep)
         .catch(logSweep);
     } else if (event.type === "attention") {
-      const id = threadKey(instance.id, event.nativeId);
-      void onAttention(instance, event.nativeId, event.text, event.key).catch((error: unknown) =>
-        logError(error, id, "attention"),
+      void onAttention(instance, event).catch((error: unknown) =>
+        logError(error, event.id, "attention"),
       );
     }
   });

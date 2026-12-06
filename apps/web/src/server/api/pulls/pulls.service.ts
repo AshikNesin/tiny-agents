@@ -11,7 +11,6 @@ import type { CodePullRow, CodeProjectRow, CodeThreadRow } from "../../db";
 import type { ThreadPullsView } from "../../../shared/api/pulls";
 import { actionableItems, stateHash } from "../code/code.autofix";
 import { cancelPendingJob } from "../pending-jobs";
-import { checkpointTurn } from "../code/code.checkpoints";
 import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
 import { pullTitle } from "../code/code.naming";
@@ -377,9 +376,6 @@ const NOTHING_TO_DO: Record<WorkflowName, string> = {
 
 export async function onTurnEnded(threadId: string, outcome: TurnOutcome): Promise<void> {
   if (outcome.working) return;
-  await checkpointTurn(threadId).catch((error: unknown) =>
-    logger.warn({ error, threadId }, "Code: could not checkpoint the turn"),
-  );
   const open = await openPullOf(threadId);
   if (!open) {
     if (await projectThread(threadId)) {

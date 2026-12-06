@@ -42,8 +42,7 @@ export function withSendLock<T>(
 ): Promise<T> {
   const hub = codeHub();
   if (!hub) return work(undefined);
-  const target = hub.resolve(threadId);
-  const key = target ? threadKey(target.instance.id, target.nativeId) : threadId;
+  const key = hub.resolve(threadId)?.id ?? threadId;
   return hub.serial(`send:${key}`, () => work(hub.resolve(threadId)));
 }
 
@@ -55,7 +54,7 @@ export async function sendTurn(
   return withSendLock(threadId, async (target) => {
     if (!target) throw Boom.notFound("No harness serves this thread");
     const result = await target.instance.send(target.nativeId, input);
-    await recordTurn(threadKey(target.instance.id, target.nativeId), trigger);
+    await recordTurn(target.id, trigger);
     return result;
   });
 }

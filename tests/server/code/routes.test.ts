@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { api, createTestApp } from "../helpers";
 import { authToken, eventually, resetAppTables, seedBot } from "../fixtures";
 import { codeProjects, db, guests } from "../../../apps/web/src/server/db";
-import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
+import { codeHub, createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff } from "../../../apps/web/src/server/api/code/code.store";
 import { ensureThread, repointThread } from "../../../apps/web/src/server/api/code/code.threads";
@@ -179,6 +179,12 @@ describe("Code API", () => {
     expect(snapshot.thread).toMatchObject({ id, nativeId: "t10" });
     expect((await post(`/threads/${id}/messages`, { message: "go on" })).status).toBe(200);
     expect(fake.sent.at(-1)).toMatchObject({ nativeId: "t10", message: "go on" });
+  });
+
+  it("resolves a thread's harness address to the thread's own id", async () => {
+    const id = await projectThread("t11");
+    expect(codeHub()!.resolve("fake:t11")).toMatchObject({ id, nativeId: "t11" });
+    expect(codeHub()!.resolve(id)).toMatchObject({ id, nativeId: "t11" });
   });
 
   it("records a run per turn: done, failed, and stopped when it was interrupted", async () => {

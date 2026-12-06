@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
 import { codeFindings, codeReviews, db, type CodeFindingRow } from "../../db";
 import type { FindingView } from "../../../shared/api/reviews";
 import { parseReviewReport, reviewRequest } from "../../../shared/review-report";
@@ -52,7 +53,7 @@ function lastAnswer(items: Array<{ kind: string; text?: string }>): string {
   return texts.join("\n");
 }
 
-export async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise<boolean> {
+async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise<boolean> {
   const [review] = await db
     .select()
     .from(codeReviews)
@@ -77,6 +78,15 @@ export async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise
     }
   });
   return true;
+}
+
+export function readReviewTurns(hub: CodeHub): () => void {
+  return hub.onEvent(({ event }) => {
+    if (event.type !== "turn_ended" || event.outcome.working) return;
+    void onReviewTurnEnded(hub, event.id).catch((error: unknown) =>
+      logger.warn({ error, threadId: event.id }, "Reviews: could not read the agent's review"),
+    );
+  });
 }
 
 export async function decideFinding(

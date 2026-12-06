@@ -2,7 +2,7 @@ import type { MutableModels } from "@earendil-works/pi-ai/models";
 import { logger } from "@groot/core/logger";
 import { secretRedactor } from "@tiny-agents/agent";
 import type { ModelCatalog } from "@tiny-agents/models";
-import { recordLlmCall, type LlmCallRecord } from "../traces/traces.calls";
+import { startLlmCall } from "../traces/traces.calls";
 
 export interface SideCallRuntime {
   catalog: Pick<ModelCatalog, "forRole" | "piModel">;
@@ -47,17 +47,13 @@ export function createSideCaller(runtime: SideCallRuntime): SideCaller {
         return undefined;
       }
 
-      const startedAt = performance.now();
-      const trace = (call: Omit<LlmCallRecord, "purpose">) =>
-        recordLlmCall({
-          purpose: label,
-          botId: request.botId,
-          modelId,
-          provider: model.provider,
-          model: model.id,
-          durationMs: performance.now() - startedAt,
-          ...call,
-        });
+      const trace = startLlmCall({
+        purpose: label,
+        botId: request.botId,
+        modelId,
+        provider: model.provider,
+        model: model.id,
+      });
       const controller = new AbortController();
       const signal = request.signal
         ? AbortSignal.any([controller.signal, request.signal])
@@ -89,16 +85,12 @@ export function createSideCaller(runtime: SideCallRuntime): SideCaller {
         );
         const reply = await Promise.race([call, deadline]);
         if (reply === TIMED_OUT) {
-          await trace({ outcome: "timeout" });
+          await trace.timedOut();
           logger.warn({ ...fields, timeoutMs: request.timeoutMs }, `${label}: timed out`);
           return undefined;
         }
+        await trace.replied(reply);
         const failed = reply.stopReason === "error" || reply.stopReason === "aborted";
-        await trace({
-          usage: reply.usage,
-          outcome: reply.stopReason === "aborted" ? "aborted" : failed ? "error" : "ok",
-          error: reply.errorMessage,
-        });
         if (failed) {
           logger.warn(
             { ...fields, stopReason: reply.stopReason, errorMessage: reply.errorMessage },
@@ -110,10 +102,7 @@ export function createSideCaller(runtime: SideCallRuntime): SideCaller {
           .map((block) => (block.type === "text" ? block.text : ""))
           .join("\n");
       } catch (error) {
-        await trace({
-          outcome: "error",
-          error: error instanceof Error ? error.message : String(error),
-        });
+        await trace.threw(error);
         logger.warn({ ...fields, error }, `${label}: the call failed`);
         return undefined;
       } finally {

@@ -152,6 +152,7 @@ export {
   mcpToolName,
   type McpCallResult,
   type McpConnection,
+  type McpFetch,
   type McpToolInfo,
   type McpTransportKind,
   type OAuthClientInformationMixed,

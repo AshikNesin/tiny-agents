@@ -1308,6 +1308,16 @@ describe("the files of a thread's worktree", () => {
   });
 });
 
+const turnEnds = (nativeId: string) =>
+  new Promise<void>((heard) => {
+    const off = codeHub()!.onEvent(({ event }) => {
+      if (event.type !== "turn_ended") return;
+      off();
+      heard();
+    });
+    harness.endTurn(nativeId);
+  });
+
 describe("editing an earlier turn", () => {
   const ended = { working: false, title: "t", cwd: null, text: "Done.", failed: false, cursor: 1 };
 
@@ -1321,12 +1331,10 @@ describe("editing an earlier turn", () => {
     const thread = await newThread(project.id);
     const enc = encodeURIComponent(thread.id);
     await sh(local, `cd ${thread.worktree} && printf 'one\\n' > notes.txt`);
-    harness.endTurn(thread.nativeId);
-    await onTurnEnded(thread.id, { ...ended, endedAt: NOW });
+    await turnEnds(thread.nativeId);
     await call("POST", `/threads/${enc}/messages`, { message: "now the second thing" });
     await sh(local, `cd ${thread.worktree} && printf 'two\\n' > notes.txt`);
-    harness.endTurn(thread.nativeId);
-    await onTurnEnded(thread.id, { ...ended, endedAt: NOW + 1 });
+    await turnEnds(thread.nativeId);
     await eventually(async () =>
       expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(["done", "done"]),
     );
@@ -1456,26 +1464,16 @@ describe("the Thread-Id trailer and per-turn checkpoints", () => {
     ).toBe(thread.id);
   });
 
-  it("checkpoints each turn, shows what the turn changed, and reverts to it without rewriting history", async () => {
+  it("checkpoints each turn of a thread with no pull request, before the hub's listeners hear it ended, and reverts to it without rewriting history", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const enc = encodeURIComponent(thread.id);
-    const turnEnds = async () =>
-      onTurnEnded(thread.id, {
-        working: false,
-        title: "t",
-        cwd: null,
-        text: "Done.",
-        failed: false,
-        endedAt: NOW,
-        cursor: 1,
-      });
 
     await sh(local, `cd ${thread.worktree} && printf 'turn one\\n' > notes.txt`);
-    await turnEnds();
+    await turnEnds(thread.nativeId);
     await commit(thread.worktree, "notes.txt", "turn two");
-    await turnEnds();
-    await turnEnds();
+    await turnEnds(thread.nativeId);
+    await turnEnds(thread.nativeId);
 
     const list = (await call<CheckpointView[]>("GET", `/threads/${enc}/checkpoints`)).body.data!;
     expect(list.map((c) => [c.seq, c.reason])).toEqual([

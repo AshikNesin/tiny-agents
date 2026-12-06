@@ -32,6 +32,7 @@ import { SecretLockedError } from "../../crypto/secret-box";
 import { ownHeaderHandle } from "./connection-secrets";
 import { resolveConnectionSecret } from "../vault/vault.service";
 import { app } from "../../app-root";
+import { mcpFetch } from "./mcp-fetch";
 import type { ConnectionStatus } from "../../../shared/api/connections";
 
 export interface ConnectionLiveState {
@@ -139,6 +140,7 @@ export class ConnectionManager {
       connection = await connectMcp({
         url: row.url,
         transport: row.transport as McpTransportKind,
+        fetch: mcpFetch(app().mcpPrivateNetwork),
         ...auth,
         onToolsChanged: (tools) => {
           if (live.connection === connection && !stale()) void this.#toolsChanged(id, tools);
@@ -316,7 +318,10 @@ export class ConnectionManager {
       },
       initiator,
     );
-    const result = await mcpAuth(provider, { serverUrl: row.url });
+    const result = await mcpAuth(provider, {
+      serverUrl: row.url,
+      fetchFn: mcpFetch(app().mcpPrivateNetwork),
+    });
     if (result === "AUTHORIZED") {
       await this.connect(id);
       return undefined;
@@ -336,7 +341,11 @@ export class ConnectionManager {
       const row = await findConnection(id);
       if (!row) throw Boom.notFound("Record not found");
       const provider = createOAuthProvider(id, () => undefined);
-      await mcpAuth(provider, { serverUrl: row.url, authorizationCode: code });
+      await mcpAuth(provider, {
+        serverUrl: row.url,
+        authorizationCode: code,
+        fetchFn: mcpFetch(app().mcpPrivateNetwork),
+      });
       await this.rowChanged(id);
       return id;
     } finally {

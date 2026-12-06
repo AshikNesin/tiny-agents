@@ -17,7 +17,7 @@ import {
 } from "@tiny-agents/agent";
 import type { ModelConfig } from "@tiny-agents/models";
 import { logger, setScrubber } from "@groot/core/logger";
-import { recordLlmCall } from "../traces/traces.calls";
+import { startLlmCall } from "../traces/traces.calls";
 import { createBotMessagingStore } from "./bots.messaging";
 import { createScriptedModels } from "./bots.scripted-model";
 import { createAttachmentStore, createVisionStore } from "../uploads/uploads.store";
@@ -142,26 +142,13 @@ async function tracedClassify(
   ...args: Parameters<AgentRuntime["models"]["classify"]>
 ): ReturnType<AgentRuntime["models"]["classify"]> {
   const [model] = args;
-  const startedAt = performance.now();
-  const base = { purpose: "Auto-review", provider: model.provider, model: model.id };
+  const trace = startLlmCall({ purpose: "Auto-review", provider: model.provider, model: model.id });
   try {
     const result = await runtime.models.classify(...args);
-    await recordLlmCall({
-      ...base,
-      usage: result.usage,
-      durationMs: performance.now() - startedAt,
-      outcome:
-        result.stopReason === "stop" ? "ok" : result.stopReason === "aborted" ? "aborted" : "error",
-      error: result.errorMessage,
-    });
+    await trace.replied(result);
     return result;
   } catch (error) {
-    await recordLlmCall({
-      ...base,
-      durationMs: performance.now() - startedAt,
-      outcome: "error",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await trace.threw(error);
     throw error;
   }
 }
