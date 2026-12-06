@@ -19,7 +19,7 @@ import type {
   SendFailureReason,
   SendResult,
 } from "./notifier";
-import { createPushoverChannel, PUSHOVER_CHANNEL } from "./pushover";
+import { createPushoverChannel } from "./pushover";
 import { clamp, plainText, shapeMessage, shapeTitle } from "./scrub";
 
 export type ChannelState =
@@ -377,7 +377,7 @@ export class NotificationService {
   }
 
   #coalesce(item: Accepted, windowMs: number): void {
-    const key = item.n.coalesce!.key;
+    const key = `${item.channel.adapter.id}\0${item.n.coalesce!.key}`;
     const bucket = this.#buckets.get(key);
     if (bucket) {
       bucket.items.push(item);
@@ -414,16 +414,25 @@ export class NotificationService {
       }
       if (live.length === 0) return;
       const settings = await this.#settings();
-      if (live.length === 1) {
-        await this.#dispatch(live, settings);
-        return;
+      for (const channel of new Set(live.map((item) => item.channel))) {
+        await this.#digest(
+          live.filter((item) => item.channel === channel),
+          settings,
+        );
       }
-      const titles = live.map((item) => shapeTitle(item.n.title)).join(" · ");
-      await this.#dispatch(live, settings, {
-        title: `${live.length} updates during quiet hours`,
-        message: titles,
-        path: "/",
-      });
+    });
+  }
+
+  async #digest(items: Accepted[], settings: NotificationSettings): Promise<void> {
+    if (items.length === 1) {
+      await this.#dispatch(items, settings);
+      return;
+    }
+    const titles = items.map((item) => shapeTitle(item.n.title)).join(" · ");
+    await this.#dispatch(items, settings, {
+      title: `${items.length} updates during quiet hours`,
+      message: titles,
+      path: "/",
     });
   }
 
@@ -645,7 +654,7 @@ export class NotificationService {
     }
   }
 
-  status(id = PUSHOVER_CHANNEL): NotificationStatus {
+  status(id = this.#channels[0]!.adapter.id): NotificationStatus {
     const channel = this.#require(id);
     return {
       channel: channel.adapter.id,
@@ -666,7 +675,7 @@ export class NotificationService {
     };
   }
 
-  async validate(id = PUSHOVER_CHANNEL): Promise<NotificationStatus> {
+  async validate(id = this.#channels[0]!.adapter.id): Promise<NotificationStatus> {
     const channel = this.#require(id);
     if (!channel.adapter.configured()) {
       channel.state = "not_configured";
@@ -699,7 +708,7 @@ export class NotificationService {
     return this.status(id);
   }
 
-  async sendTest(id = PUSHOVER_CHANNEL): Promise<TestResult> {
+  async sendTest(id = this.#channels[0]!.adapter.id): Promise<TestResult> {
     const channel = this.#require(id);
     if (!channel.adapter.configured()) {
       channel.state = "not_configured";

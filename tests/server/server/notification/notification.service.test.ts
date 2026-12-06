@@ -583,6 +583,79 @@ describe("one pipeline with two channels", () => {
     expect(service.status().state).toBe("invalid_credentials");
   });
 
+  it("sends a coalescing batch through the channel each request was accepted for, when the owner switches in the window", async () => {
+    const { service, pushover, phone, log } = withPhone({
+      deliverTo: "pushover",
+    });
+    service.notify(approval(1, { coalesce }));
+    service.notify(approval(2, { coalesce }));
+    await flush();
+    await service.saveSettings({ deliverTo: "webpush" });
+    service.notify(approval(3, { coalesce }));
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(pushover.sent).toEqual([
+      expect.objectContaining({
+        title: "Ops needs you",
+        message: "2 approvals waiting",
+      }),
+    ]);
+    expect(phone.sent).toEqual([expect.objectContaining({ title: "Ops needs approval" })]);
+    expect(log.rows.map((row) => [row.channel, row.status])).toEqual([
+      ["pushover", "sent"],
+      ["pushover", "sent"],
+      ["webpush", "sent"],
+    ]);
+  });
+
+  it("sends updates held for quiet hours through the channel each was accepted for", async () => {
+    const { service, pushover, phone } = withPhone({
+      deliverTo: "pushover",
+      quietHours: {
+        enabled: true,
+        start: "11:00",
+        end: "12:00",
+        timezone: "Asia/Kolkata",
+        urgentBypass: false,
+      },
+    });
+    const update = (i: number): Notification => ({
+      event: "routine.succeeded",
+      category: "notify",
+      title: `Routine ${i}`,
+      message: "done",
+      priority: -1,
+      dedupeKey: `routine:${i}`,
+    });
+    service.notify(update(1));
+    service.notify(update(2));
+    await flush();
+    const settings = await service.getSettings();
+    await service.saveSettings({ ...settings, deliverTo: "webpush" });
+    service.notify(update(3));
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+
+    expect(pushover.sent).toEqual([
+      expect.objectContaining({
+        title: "2 updates during quiet hours",
+        message: "Routine 1 · Routine 2",
+      }),
+    ]);
+    expect(phone.sent).toEqual([expect.objectContaining({ title: "Routine 3" })]);
+  });
+
+  it("reports, checks and tests the service's own first channel when no channel is named", async () => {
+    const phoneFirst = fakeChannel(undefined, "webpush");
+    const { service } = build({ channel: phoneFirst });
+    expect(service.status()).toMatchObject({ channel: "webpush" });
+    expect(await service.validate()).toMatchObject({
+      channel: "webpush",
+      state: "connected",
+    });
+    expect(await service.sendTest()).toEqual({ ok: true, providerId: "req" });
+    expect(phoneFirst.sent).toHaveLength(1);
+  });
+
   it("stops offering a channel once it is detached", async () => {
     const settings = settingsStore({ deliverTo: "webpush" });
     const { service } = build({ settings });
