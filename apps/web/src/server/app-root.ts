@@ -1,7 +1,7 @@
 import type { JWK } from "jose";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
-import type { ClaudeWorkerLocator } from "@tiny-agents/agent/claude-worker";
+import type { ClaudeWorkerLocator } from "@tiny-agents/claude-code";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
 import type { TerminalService } from "@tiny-agents/sandbox/terminal";
 import type { ComputerSessions } from "@tiny-agents/sandbox/computer";

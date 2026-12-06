@@ -3,9 +3,9 @@ import { Type } from "typebox";
 import { until } from "../../fixtures/until";
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
-import type { WebSocketLike } from "../../../../packages/agent/src/engines/claude-code/client";
-import { claudeCodeHarness } from "../../../../packages/agent/src/engines/claude-code/harness";
-import type { ClaudeWorkerLocator } from "../../../../packages/agent/src/engines/claude-code/sandbox-worker";
+import type { WebSocketLike } from "../../../../packages/claude-code/src/client";
+import { claudeCodeHarness } from "../../../../packages/claude-code/src/harness";
+import type { ClaudeWorkerLocator } from "../../../../packages/claude-code/src/sandbox-worker";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import {
   fauxAssistantMessage,

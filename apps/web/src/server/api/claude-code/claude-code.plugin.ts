@@ -1,4 +1,4 @@
-import { claudeCodeHarness } from "@tiny-agents/agent/claude-worker";
+import { claudeCodeHarness } from "@tiny-agents/claude-code";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";

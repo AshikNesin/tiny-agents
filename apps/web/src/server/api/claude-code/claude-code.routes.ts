@@ -1,4 +1,4 @@
-import { ClaudePlan, claudePlanState } from "@tiny-agents/agent/claude-worker";
+import { ClaudePlan, claudePlanState } from "@tiny-agents/claude-code";
 import { claudeCodeEndpoints as C } from "../../../shared/api/bots";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import { reply, routes } from "../routes";

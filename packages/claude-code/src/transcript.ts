@@ -1,8 +1,11 @@
-import type { EntryRecord } from "@earendil-works/pi-durable";
+import {
+  NO_REPLY,
+  type ChatMessage,
+  type ChatToolCall,
+  type ChatToolStatus,
+  type HarnessEntry,
+} from "@tiny-agents/agent";
 import { z } from "zod";
-import { toJson } from "../../durable-json";
-import { NO_REPLY } from "../../transcript";
-import type { ChatMessage, ChatToolCall, ChatToolStatus } from "../../types";
 
 const CLAUDE_USER_ENTRY = "claude.user";
 const CLAUDE_REPLY_ENTRY = "claude.assistant";
@@ -82,24 +85,19 @@ export type ClaudeRecord =
   | { kind: "reply"; data: ClaudeReply }
   | { kind: "withdrawn"; requestIds: string[] };
 
-export function userEntry(data: ClaudeUser): { kind: string; data: ReturnType<typeof toJson> } {
-  return { kind: CLAUDE_USER_ENTRY, data: toJson(data) };
+export function userEntry(data: ClaudeUser): HarnessEntry {
+  return { kind: CLAUDE_USER_ENTRY, data };
 }
 
-export function replyEntry(data: ClaudeReply): { kind: string; data: ReturnType<typeof toJson> } {
-  return { kind: CLAUDE_REPLY_ENTRY, data: toJson(data) };
+export function replyEntry(data: ClaudeReply): HarnessEntry {
+  return { kind: CLAUDE_REPLY_ENTRY, data };
 }
 
-export function withdrawnEntry(requestIds: string[]): {
-  kind: string;
-  data: ReturnType<typeof toJson>;
-} {
-  return { kind: CLAUDE_WITHDRAWN_ENTRY, data: toJson({ requestIds }) };
+export function withdrawnEntry(requestIds: string[]): HarnessEntry {
+  return { kind: CLAUDE_WITHDRAWN_ENTRY, data: { requestIds } };
 }
 
-export function claudeRecordOf(
-  entry: Pick<EntryRecord, "kind" | "data">,
-): ClaudeRecord | undefined {
+export function claudeRecordOf(entry: HarnessEntry): ClaudeRecord | undefined {
   if (entry.kind === CLAUDE_USER_ENTRY) {
     return { kind: "user", data: parseEntry(entry.kind, entry.data, userSchema) };
   }
@@ -120,7 +118,7 @@ export function claudeRecordOf(
   return undefined;
 }
 
-export function admittedRequestId(entry: Pick<EntryRecord, "kind" | "data">): string | undefined {
+export function admittedRequestId(entry: HarnessEntry): string | undefined {
   if (entry.kind !== CLAUDE_USER_ENTRY) return undefined;
   const parsed = userSchema.safeParse(entry.data);
   return parsed.success ? parsed.data.requestId : undefined;
@@ -269,10 +267,8 @@ export const legacyFileSchema = z.object({
 
 export type LegacySession = NonNullable<z.infer<typeof legacyFileSchema>["sessions"]>[string];
 
-export function legacyEntries(
-  session: LegacySession,
-): { kind: string; data: ReturnType<typeof toJson> }[] {
-  const out: { kind: string; data: ReturnType<typeof toJson> }[] = [];
+export function legacyEntries(session: LegacySession): HarnessEntry[] {
+  const out: HarnessEntry[] = [];
   const users = new Set<string>();
   const turns = new Set<string>();
   for (const message of session.messages ?? []) {

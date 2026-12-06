@@ -14,7 +14,7 @@ import {
   CLAUDE_WORKER_NODE_VERSION,
   CLAUDE_WORKER_PACKAGES,
   CLAUDE_WORKER_STACK_VERSION,
-} from "../../../../packages/agent/src/engines/claude-code/sandbox-setup";
+} from "../../../../packages/claude-code/src/sandbox-setup";
 
 const dir = join(import.meta.dirname, "../../../../docker/sandbox");
 const dockerfile = readFileSync(join(dir, "Dockerfile"), "utf8");

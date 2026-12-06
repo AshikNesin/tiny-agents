@@ -86,24 +86,37 @@ extensions do. Later, a plugin should be installable from npm.
   stays, marked unreachable, so bots that use it say why.
 - **Harness socket.** A plugin's `harnesses()` returns `HarnessPlugin`s
   (`packages/agent/src/engine.ts`). The runtime opens each with an
-  `EngineHost` (the store, the gate, the catalog, the capabilities, a way to
-  hand a turn to pi) and knows no harness by name: it routes a conversation
-  to the harness whose `runs` claims it, else to pi. A harness compiles its
-  own part of a conversation (`compile`, carried as `CompiledConversation.engine`),
+  `EngineHost` and knows no harness by name: it routes a conversation to the
+  harness whose `runs` claims it, else to pi. A harness compiles its own part
+  of a conversation (`compile`, carried as `CompiledConversation.engine`),
   reads its own trace entries (`traceRecord`) and tests its own models
   (`probe`). The catalog marks a model unavailable (`no_harness`) while no
   harness runs its engine. pi stays in the core: every conversation is a
   pi-durable conversation, and a harness falls back to pi.
-- **Claude Code is an opt-in plugin.** `apps/web/src/server/api/claude-code/claude-code.plugin.ts`
-  installs `claudeCodeHarness` (from `@tiny-agents/agent/claude-worker`) and
-  owns the plan's status and account routes. It loads only when `PLUGINS`
-  names it (`plugins()` in `apps/web/src/server/plugins.ts`), so a new
-  install runs without it. The harness code stays in `packages/agent`
-  because it writes pi-durable documents, and only that package imports
-  pi-durable; the runtime reaches it only through the socket. Opt-in is an
-  environment list, not a Settings switch, because harnesses are fixed when
-  the runtime opens: changing them needs a restart either way. The Code
-  workspace's own Claude harness follows the plan (`catalog.claudePlan()`),
-  which reads off without the plugin.
+- **The host holds no pi-durable types.** `EngineHost`
+  (`packages/agent/src/harness-host.ts`) gives a harness three things:
+  `store`, a journal of its own entries per conversation plus named state
+  documents (`harnessState`), written in atomic `transact` calls; `tools`, the
+  bot's tool surface, whose `run` goes through the same gate, hooks, approvals
+  and secret redaction as a pi turn; and `turnEnded`, which drops what still
+  waits on a finished turn. A harness asks the host to run a tool by name. It
+  never holds a tool's code, so it cannot route around an approval. The cost
+  is a small API to keep stable; the alternative, handing a harness the
+  pi-durable `Harness` and `ToolGate`, made every harness a part of the core.
+- **Claude Code is a third-party-style plugin.** Its harness is its own
+  package, `packages/claude-code` (`@tiny-agents/claude-code`), that imports
+  only `@tiny-agents/agent`'s root, the Claude worker, models and sandbox.
+  Lint R11 holds it there, and holds `packages/agent` to importing neither it
+  nor the Claude worker. `apps/web/src/server/api/claude-code/claude-code.plugin.ts`
+  installs it and owns the plan's status and account routes. It loads only
+  when `PLUGINS` names it (`plugins()` in `apps/web/src/server/plugins.ts`),
+  so a new install runs without it. Opt-in is an environment list, not a
+  Settings switch, because harnesses are fixed when the runtime opens:
+  changing them needs a restart either way. Its data did not move: entries
+  keep their `claude.*` kinds and its state document keeps the kind
+  `tiny.claude-plan`, so conversations from before read the same. The Code
+  workspace, the terminal's sign-in line and model discovery still use the
+  package's Claude worker locator; they are Claude features of the app, not
+  of the core.
 - **Not built, on purpose: a database file per npm plugin.** No npm plugin
   exists yet. Build it with the first one that needs storage of its own.

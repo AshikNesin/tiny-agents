@@ -62,6 +62,7 @@ import type {
   HarnessPlugin,
 } from "./engine";
 import { ToolGate } from "./gate";
+import { harnessStore, harnessTools } from "./harness-host";
 import { createPluginHooksExtension, receiveMessage, type AgentHooks } from "./agent-hooks";
 import { compilePolicy } from "./policy";
 import {
@@ -228,11 +229,16 @@ export class AgentRuntime {
     this.#pi = new PiEngine(this.#store);
     this.#images = images;
     const host: EngineHost = {
-      harness,
-      gate,
+      store: harnessStore(harness),
+      tools: harnessTools({
+        gate,
+        capabilities: () => this.#capabilities,
+        userMessages: (ref) => this.#engineFor(ref).userMessages(ref),
+        docs: harness,
+      }),
+      turnEnded: (ref) => gate.abandon(ref),
       storePath,
       catalog: () => this.#catalog,
-      capabilities: () => this.#capabilities,
       submitToPi: async (ref, input) => {
         await this.#pi.submit(ref, input);
       },

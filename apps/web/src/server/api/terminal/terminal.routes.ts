@@ -2,7 +2,7 @@ import { reply, routes } from "../routes";
 import { z } from "zod";
 import { Boom } from "@groot/core/errors";
 import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/controller.utils";
-import { claudeLoginShellLine } from "@tiny-agents/agent/claude-worker";
+import { claudeLoginShellLine } from "@tiny-agents/claude-code";
 import {
   parseSessionName,
   SessionBusyError,

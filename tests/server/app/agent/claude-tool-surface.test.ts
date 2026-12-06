@@ -1,8 +1,13 @@
 import { Type } from "typebox";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import { claudeToolSurface } from "../../../../packages/agent/src/engines/claude-code/tools";
-import { createToolSearchCapability } from "../../../../packages/agent/src/capabilities";
+import {
+  createToolSearchCapability,
+  type Capability,
+  type CapabilitySelection,
+} from "../../../../packages/agent/src/capabilities";
+import { ToolGate } from "../../../../packages/agent/src/gate";
+import { harnessTools } from "../../../../packages/agent/src/harness-host";
 import { defineToolkit, tool } from "../../../../packages/agent/src/toolkit";
 import { createQuestionsCapability } from "../../../../packages/agent/src/toolkits/questions";
 import { WaitTracker } from "../../../../packages/agent/src/waiting";
@@ -43,7 +48,19 @@ function deskToolkit(configured: boolean) {
   });
 }
 
-describe("claudeToolSurface", () => {
+function claudeToolSurface(
+  catalog: ReadonlyMap<string, Capability>,
+  selection: CapabilitySelection | undefined,
+) {
+  return harnessTools({
+    gate: new ToolGate({ approvals: new WaitTracker() }),
+    capabilities: () => catalog,
+    userMessages: async () => [],
+    docs: { snapshot: async () => undefined },
+  })(selection);
+}
+
+describe("the harness tool surface", () => {
   it("describes each tool with the text the model reads, not the owner's summary", () => {
     const desk = deskToolkit(true);
     const surface = claudeToolSurface(new Map([[desk.id, desk]]), {

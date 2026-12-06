@@ -1,0 +1,12 @@
+export { claudeCodeHarness, type ClaudeCodeHarnessOptions } from "./harness";
+export { ClaudePlan, claudePlanState } from "./plan";
+export {
+  createSandboxClaudeWorker,
+  type ClaudeAccountStatus,
+  type ClaudeWorkerLocator,
+  type ClaudeWorkerMode,
+  type ClaudeWorkerTarget,
+  type SandboxWorkerOptions,
+} from "./sandbox-worker";
+export { claudeLoginShellLine } from "./sandbox-setup";
+export { listClaudeCodeModels, type ClaudeCodeModel } from "./models";

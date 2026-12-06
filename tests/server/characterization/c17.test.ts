@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ClaudeWorkerLocator } from "@tiny-agents/agent/claude-worker";
+import type { ClaudeWorkerLocator } from "@tiny-agents/claude-code";
 import { startCode } from "../../../apps/web/src/server/api/code/code.boot";
 import { buildHarnesses } from "../../../apps/web/src/server/api/code/code.registry";
 import { codeHub } from "../../../apps/web/src/server/api/code/code.hub";

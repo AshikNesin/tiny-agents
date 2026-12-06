@@ -39,7 +39,10 @@ export type HarnessTraceRecord =
   | { kind: "user"; createdAt: number; text: string; peer: boolean }
   | { kind: "reply"; reply: HarnessReply };
 
-export type TraceReader = (entry: EntryRecord) => HarnessTraceRecord | undefined;
+export type TraceReader = (entry: {
+  kind: string;
+  data?: unknown;
+}) => HarnessTraceRecord | undefined;
 
 export type TraceStep =
   | {

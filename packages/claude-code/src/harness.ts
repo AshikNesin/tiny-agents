@@ -1,4 +1,4 @@
-import type { HarnessPlugin } from "../../engine";
+import type { HarnessPlugin } from "@tiny-agents/agent";
 import type { WebSocketLike } from "./client";
 import { ClaudeCodeEngine, legacyTranscriptPath } from "./engine";
 import { claudePlanState } from "./plan";
@@ -14,7 +14,9 @@ export function claudeCodeHarness(options: ClaudeCodeHarnessOptions = {}): Harne
     kind: "claude-code",
     open: (host) =>
       new ClaudeCodeEngine({
-        harness: host.harness,
+        store: host.store,
+        tools: (selection) => host.tools(selection),
+        turnEnded: (ref) => host.turnEnded(ref),
         plan: () => claudePlanState(host.catalog()),
         ...(host.storePath ? { legacyPath: legacyTranscriptPath(host.storePath) } : {}),
         worker: options.worker,
@@ -22,9 +24,7 @@ export function claudeCodeHarness(options: ClaudeCodeHarnessOptions = {}): Harne
         onBusy: (ref) => host.busyChanged(ref),
         fallback: (ref, input) => host.submitToPi(ref, input),
         onReport: (error) => host.report(error),
-        gate: host.gate,
         catalog: () => host.catalog(),
-        capabilities: () => host.capabilities(),
       }),
   };
 }

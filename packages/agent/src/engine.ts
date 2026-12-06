@@ -1,7 +1,7 @@
-import type { AgentChange, EntryRecord, Harness } from "@earendil-works/pi-durable";
+import type { AgentChange } from "@earendil-works/pi-durable";
 import type { AgentEngineKind, ModelCatalog, ModelRoute, TestResult } from "@tiny-agents/models";
-import type { Capability } from "./capabilities";
-import type { ToolGate } from "./gate";
+import type { CapabilitySelection } from "./capabilities";
+import type { HarnessEntry, HarnessStore, HarnessToolSurface } from "./harness-host";
 import type { GateUserMessage, Permissions } from "./policy";
 import type { HarnessTraceRecord } from "./trace";
 import type {
@@ -58,11 +58,11 @@ export interface AgentEngine {
 }
 
 export interface EngineHost {
-  harness: Harness;
-  gate: ToolGate;
+  store: HarnessStore;
+  tools(selection: CapabilitySelection | undefined): HarnessToolSurface;
+  turnEnded(ref: ConversationRef): void;
   storePath: string | undefined;
   catalog(): ModelCatalog;
-  capabilities(): ReadonlyMap<string, Capability>;
   submitToPi(ref: ConversationRef, input: EngineSubmission): Promise<void>;
   busyChanged(ref: ConversationRef): void;
   report(error: unknown): void;
@@ -75,7 +75,7 @@ export interface HarnessCompiled {
 
 export interface HarnessEngine extends AgentEngine {
   compile(config: BotAgentConfig, route: ModelRoute): HarnessCompiled;
-  traceRecord?(entry: EntryRecord): HarnessTraceRecord | undefined;
+  traceRecord?(entry: HarnessEntry): HarnessTraceRecord | undefined;
   probe?(): Promise<TestResult>;
 }
 

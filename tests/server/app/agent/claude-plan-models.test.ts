@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { listClaudeCodeModels } from "../../../../packages/agent/src/engines/claude-code/models";
+import { listClaudeCodeModels } from "../../../../packages/claude-code/src/models";
 import {
   claudePlanModels,
   discoverModels,

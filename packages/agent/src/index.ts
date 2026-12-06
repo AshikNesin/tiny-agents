@@ -7,7 +7,29 @@ export {
   QuestionNotPendingError,
 } from "./runtime";
 export { finishedReplyOf, finishedReplyTo } from "./replies";
-export type { EngineHost, HarnessCompiled, HarnessEngine, HarnessPlugin } from "./engine";
+export type {
+  AgentEngine,
+  CompiledConversation,
+  EngineHost,
+  EngineSubmission,
+  HarnessCompiled,
+  HarnessEngine,
+  HarnessPlugin,
+} from "./engine";
+export {
+  harnessState,
+  type HarnessEntry,
+  type HarnessState,
+  type HarnessStore,
+  type HarnessToolCall,
+  type HarnessToolResult,
+  type HarnessToolSpec,
+  type HarnessToolSurface,
+  type HarnessTx,
+} from "./harness-host";
+export type { HarnessTraceRecord } from "./trace";
+export type { ToolCallRow } from "./tool-call-row";
+export type { GateUserMessage } from "./policy";
 export type {
   ConversationTrace,
   ConversationUsage,
@@ -17,7 +39,12 @@ export type {
   TraceTurn,
   TraceUsage,
 } from "./trace";
-export { createToolSearchCapability, type Capability, type ToolPermission } from "./capabilities";
+export {
+  createToolSearchCapability,
+  type Capability,
+  type CapabilitySelection,
+  type ToolPermission,
+} from "./capabilities";
 export { WaitTracker } from "./waiting";
 export type { ToolBeforeAnswer, ToolCallView, ToolHooks, ToolResultView } from "./tool-hooks";
 export {
@@ -164,7 +191,14 @@ export type {
   ProviderTemplate,
   TestResult,
 } from "@tiny-agents/models";
-export { windowChat, pageBefore, CHAT_WINDOW, authoredText } from "./transcript";
+export {
+  windowChat,
+  pageBefore,
+  CHAT_WINDOW,
+  authoredText,
+  gateUserMessages,
+  NO_REPLY,
+} from "./transcript";
 export { isSkipReply, SKIP_REPLY, MAX_ANSWER_TEXT } from "./wire";
 export type * from "./types";
 export { RUN_TOOL_CALL_LIMIT } from "./gate";

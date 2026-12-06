@@ -20,7 +20,7 @@ import {
   type PiThreadConfig,
 } from "@tiny-agents/code/server";
 import type { ModelOption } from "@tiny-agents/code/contracts";
-import type { ClaudeWorkerLocator } from "@tiny-agents/agent/claude-worker";
+import type { ClaudeWorkerLocator } from "@tiny-agents/claude-code";
 import { appEnv, type AppEnv } from "../../env";
 import { TOOL_SEARCH_TOOLKIT } from "../bots/bot-toolkits";
 import { ownerToolPermissions } from "../bots/tool-permissions";

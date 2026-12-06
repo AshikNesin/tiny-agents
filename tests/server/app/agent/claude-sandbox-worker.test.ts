@@ -22,9 +22,9 @@ import {
   stopWorkerCommand,
   uploadWorkerCommand,
   workerPackageJson,
-} from "../../../../packages/agent/src/engines/claude-code/sandbox-setup";
-import { createSandboxClaudeWorker } from "../../../../packages/agent/src/engines/claude-code/sandbox-worker";
-import { ClaudePlan } from "../../../../packages/agent/src/engines/claude-code/plan";
+} from "../../../../packages/claude-code/src/sandbox-setup";
+import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
+import { ClaudePlan } from "../../../../packages/claude-code/src/plan";
 import {
   FORBIDDEN_BACKEND_FLAGS,
   FORBIDDEN_OVERRIDE_KEYS,

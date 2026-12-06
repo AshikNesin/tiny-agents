@@ -1,9 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import {
-  createSandboxClaudeWorker,
-  type ClaudeWorkerLocator,
-} from "@tiny-agents/agent/claude-worker";
+import { createSandboxClaudeWorker, type ClaudeWorkerLocator } from "@tiny-agents/claude-code";
 import { sandboxConnection } from "./sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";

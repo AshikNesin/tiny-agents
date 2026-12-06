@@ -1,36 +1,25 @@
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type {
-  ConversationId,
-  EntryRecord,
-  Harness,
-  ToolRegistration,
-} from "@earendil-works/pi-durable";
-import type { ToolResultPayload, ToolSpec, WorkerMessage } from "@tiny-agents/claude-worker";
-import type { ToolPermission } from "../../capabilities";
+import {
+  gateUserMessages,
+  type BotAgentConfig,
+  type ChatEvent,
+  type ChatMessage,
+  type ChatState,
+  type ChatSubscription,
+  type ChatToolCall,
+  type CompiledConversation,
+  type ConversationRef,
+  type EngineSubmission,
+  type HarnessCompiled,
+  type HarnessEngine,
+  type HarnessEntry,
+  type HarnessStore,
+  type HarnessToolSurface,
+  type HarnessTraceRecord,
+  type CapabilitySelection,
+  type WithdrawOutcome,
+} from "@tiny-agents/agent";
+import type { WorkerMessage, ToolResultPayload } from "@tiny-agents/claude-worker";
 import type { ModelCatalog, ModelRoute, TestResult } from "@tiny-agents/models";
-import type { Capability } from "../../capabilities";
-import type {
-  CompiledConversation,
-  EngineSubmission,
-  HarnessCompiled,
-  HarnessEngine,
-} from "../../engine";
-import type { HarnessTraceRecord } from "../../trace";
-import { ToolGate } from "../../gate";
-import { gateUserMessages } from "../../transcript";
-import type {
-  BotAgentConfig,
-  ChatEvent,
-  ChatMessage,
-  ChatState,
-  ChatSubscription,
-  ChatToolCall,
-  ConversationRef,
-  WithdrawOutcome,
-} from "../../types";
-import { WaitTracker } from "../../waiting";
-import { loadHistory } from "../../conversation-store";
 import { ClaudeWorkerClient, type ToolUseCall, type WebSocketLike } from "./client";
 import { pauseMessage } from "./errors";
 import { importLegacy } from "./legacy-import";
@@ -50,7 +39,6 @@ import {
 } from "./session";
 import type { ClaudeEngineFallback, ClaudePlanState } from "./plan";
 import { runToolCall } from "./tool-call";
-import { claudeToolSurface } from "./tools";
 import {
   admittedRequestId,
   claudeMessages,
@@ -62,8 +50,6 @@ import {
   type ClaudeRecord,
   type ClaudeReply,
 } from "./transcript";
-
-const ctx: Context = BACKGROUND_CONTEXT;
 
 export const WORKER_RESTARTED =
   "The Claude worker restarted and this reply was cut off. Send your message again to continue.";
@@ -81,23 +67,21 @@ export function legacyTranscriptPath(storePath: string): string {
 interface ClaudeSessionSync {
   model: string;
   system: string;
-  tools: ToolSpec[];
-  permissions: Record<string, ToolPermission>;
-  runners?: ReadonlyMap<string, ToolRegistration>;
+  tools: HarnessToolSurface;
 }
 
 export interface ClaudeCodeEngineOptions {
-  harness?: Harness;
+  store: HarnessStore;
+  tools: (selection: CapabilitySelection | undefined) => HarnessToolSurface;
+  turnEnded: (ref: ConversationRef) => void;
   plan?: () => ClaudePlanState;
   legacyPath?: string;
   onBusy?: (ref: ConversationRef, busy: boolean) => void;
   fallback?: (ref: ConversationRef, input: EngineSubmission) => Promise<void>;
   onReport?: (error: unknown) => void;
-  gate?: ToolGate;
   connect?: (url: string, token: string) => WebSocketLike;
   worker?: ClaudeWorkerLocator;
   catalog?: () => ModelCatalog;
-  capabilities?: () => ReadonlyMap<string, Capability>;
 }
 
 export class ClaudeCodeEngine implements HarnessEngine {
@@ -106,18 +90,15 @@ export class ClaudeCodeEngine implements HarnessEngine {
   private readonly listeners = new Set<Listener>();
   private client: ClaudeWorkerClient | undefined;
   private readonly plan: () => ClaudePlanState;
-  private readonly gate: ToolGate;
   private docWrites: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: ClaudeCodeEngineOptions) {
     this.plan = options.plan ?? (() => ({ enabled: false, fallback: "pause" }));
-    this.gate = options.gate ?? new ToolGate({ approvals: new WaitTracker() });
   }
 
   async start(): Promise<void> {
-    if (!this.options.harness) return;
-    await importLegacy(this.options.legacyPath, this.harness, (error) => this.report(error));
-    const doc = await this.harness.snapshot(ClaudePlanDoc, ctx);
+    await importLegacy(this.options.legacyPath, this.store, (error) => this.report(error));
+    const doc = await this.store.snapshot(ClaudePlanDoc);
     for (const [key, value] of Object.entries(doc?.conversations ?? {})) {
       const ref = Number(key);
       if (!Number.isFinite(ref) || this.sessions.has(ref)) continue;
@@ -143,16 +124,10 @@ export class ClaudeCodeEngine implements HarnessEngine {
     const fallback = (fallbackId && catalog?.route(fallbackId)) || undefined;
     const anyPi = catalog?.list({ type: "chat" }).find((m) => m.available && m.engine === "pi");
     const standIn = fallback ?? (anyPi ? catalog?.route(anyPi.id) : undefined) ?? route;
-    const surface = claudeToolSurface(
-      this.options.capabilities?.() ?? new Map(),
-      config.capabilities,
-    );
     const sync: ClaudeSessionSync = {
       model: route.upstreamId,
       system: config.systemPrompt,
-      tools: surface.tools,
-      permissions: surface.permissions,
-      runners: surface.runners,
+      tools: this.options.tools(config.capabilities),
     };
     return { standIn, config: sync };
   }
@@ -172,7 +147,7 @@ export class ClaudeCodeEngine implements HarnessEngine {
     };
   }
 
-  traceRecord(entry: EntryRecord): HarnessTraceRecord | undefined {
+  traceRecord(entry: HarnessEntry): HarnessTraceRecord | undefined {
     const record = claudeRecordOf(entry);
     if (record?.kind === "user") {
       return {
@@ -203,8 +178,6 @@ export class ClaudeCodeEngine implements HarnessEngine {
     session.model = info.model;
     session.system = info.system;
     session.tools = info.tools;
-    session.permissions = info.permissions;
-    session.runners = info.runners ?? new Map();
     session.configured = true;
     await this.remember(ref, session);
   }
@@ -237,16 +210,13 @@ export class ClaudeCodeEngine implements HarnessEngine {
       }
       const user = submittedUser(input);
       const pause = paused ? pausedReply(input.requestId, paused) : undefined;
-      const appended = await this.harness.commit(async (tx) => {
-        const recent = await tx.scanEntries(
-          { conversationId: ref as ConversationId, order: "descending" },
-          ADMIT_LOOKBACK,
-        );
-        if (recent.items.some((entry) => admittedRequestId(entry) === input.requestId)) return [];
-        const added = [await tx.appendEntry(ref as ConversationId, userEntry(user))];
-        if (pause) added.push(await tx.appendEntry(ref as ConversationId, replyEntry(pause)));
+      const appended = await this.store.transact(async (tx) => {
+        const recent = await tx.recent(ref, ADMIT_LOOKBACK);
+        if (recent.some((entry) => admittedRequestId(entry) === input.requestId)) return [];
+        const added = [await tx.append(ref, userEntry(user))];
+        if (pause) added.push(await tx.append(ref, replyEntry(pause)));
         return added;
-      }, ctx);
+      });
       for (const entry of appended) {
         const record = this.recordOf(entry);
         if (record) records.push(record);
@@ -470,7 +440,7 @@ export class ClaudeCodeEngine implements HarnessEngine {
     session.live = undefined;
     const more = session.queue.length > 0;
     if (!more) session.busy = false;
-    this.gate.abandon(ref);
+    this.options.turnEnded(ref);
     if (!more) this.options.onBusy?.(ref, false);
     this.emit(ref);
     this.pump(ref, session);
@@ -484,10 +454,7 @@ export class ClaudeCodeEngine implements HarnessEngine {
     const snapshot = structuredClone(reply);
     await this.write(ref, session, async (records) => {
       try {
-        const entry = await this.harness.commit(
-          (tx) => tx.appendEntry(ref as ConversationId, replyEntry(snapshot)),
-          ctx,
-        );
+        const entry = await this.store.transact((tx) => tx.append(ref, replyEntry(snapshot)));
         const record = this.recordOf(entry);
         if (record) records.push(record);
       } catch (error) {
@@ -505,10 +472,7 @@ export class ClaudeCodeEngine implements HarnessEngine {
     for (const id of requestIds) session.withdrawing.add(id);
     try {
       await this.write(ref, session, async (records) => {
-        const entry = await this.harness.commit(
-          (tx) => tx.appendEntry(ref as ConversationId, withdrawnEntry(requestIds)),
-          ctx,
-        );
+        const entry = await this.store.transact((tx) => tx.append(ref, withdrawnEntry(requestIds)));
         const record = this.recordOf(entry);
         if (record) records.push(record);
       });
@@ -554,9 +518,6 @@ export class ClaudeCodeEngine implements HarnessEngine {
     }
     return runToolCall(
       {
-        harness: () => this.harness,
-        gate: this.gate,
-        userMessages: (conversation) => this.userMessages(conversation),
         emit: (conversation) => this.emit(conversation),
         appendReply: (conversation, owner, reply) => this.appendReply(conversation, owner, reply),
         ownerWait: (conversation, turn, toolUseId, status) =>
@@ -674,12 +635,10 @@ export class ClaudeCodeEngine implements HarnessEngine {
   }
 
   private async load(ref: ConversationRef): Promise<ClaudeRecord[]> {
-    const conversation = await this.harness.conversation(ref as ConversationId, ctx);
-    if (!conversation) return [];
-    return (await loadHistory(conversation)).flatMap((entry) => this.recordOf(entry) ?? []);
+    return (await this.options.store.history(ref)).flatMap((entry) => this.recordOf(entry) ?? []);
   }
 
-  private recordOf(entry: Pick<EntryRecord, "kind" | "data">): ClaudeRecord | undefined {
+  private recordOf(entry: HarnessEntry): ClaudeRecord | undefined {
     try {
       return claudeRecordOf(entry);
     } catch (error) {
@@ -709,13 +668,13 @@ export class ClaudeCodeEngine implements HarnessEngine {
     }
     session.stored = next;
     const run = this.docWrites.then(() =>
-      this.harness.commit(async (tx) => {
-        const doc = await tx.doc(ClaudePlanDoc);
+      this.store.transact(async (tx) => {
+        const doc = await tx.state(ClaudePlanDoc);
         doc.conversations[String(ref)] = {
           ...(next.left ? { left: true } : {}),
           ...(next.claudeSessionId ? { claudeSessionId: next.claudeSessionId } : {}),
         };
-      }, ctx),
+      }),
     );
     this.docWrites = run.catch(writerSeesFailure);
     try {
@@ -726,10 +685,8 @@ export class ClaudeCodeEngine implements HarnessEngine {
     }
   }
 
-  private get harness(): Harness {
-    const { harness } = this.options;
-    if (!harness) throw new Error("The Claude plan engine has no store.");
-    return harness;
+  private get store(): HarnessStore {
+    return this.options.store;
   }
 
   private setBusy(ref: ConversationRef, session: ClaudeSession, busy: boolean): void {

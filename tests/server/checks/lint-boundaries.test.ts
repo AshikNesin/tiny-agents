@@ -762,6 +762,39 @@ const FIXTURES: Record<string, Fixture> = {
       'import type { HarnessInstance } from "../../contracts";\nexport type H = HarnessInstance;\n',
     rules: [],
   },
+  "packages/claude-code/src/r11-durable-fail.ts": {
+    source:
+      'import type { Harness } from "@earendil-works/pi-durable";\nexport type H = Harness;\n',
+    rules: ["R11"],
+    mentions: "a third-party harness plugin",
+  },
+  "packages/claude-code/src/r11-chord-fail.ts": {
+    source: 'export { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";\n',
+    rules: ["R11"],
+  },
+  "packages/claude-code/src/r11-agent-subpath-fail.ts": {
+    source: 'export { createSandboxConnection } from "@tiny-agents/agent/sandbox";\n',
+    rules: ["R11"],
+  },
+  "packages/claude-code/src/r11-agent-relative-fail.ts": {
+    source: 'import { ToolGate } from "../../agent/src/gate";\nexport const g = ToolGate;\n',
+    rules: ["R11"],
+  },
+  "packages/claude-code/src/r11-pass.ts": {
+    source:
+      'import { harnessState, type HarnessPlugin } from "@tiny-agents/agent";\nimport type { ToolSpec } from "@tiny-agents/claude-worker";\nexport const s = harnessState;\nexport type P = [HarnessPlugin, ToolSpec];\n',
+    rules: [],
+  },
+  "packages/agent/src/r11-claude-code-fail.ts": {
+    source: 'export { claudeCodeHarness } from "@tiny-agents/claude-code";\n',
+    rules: ["R11"],
+    mentions: "The core knows no harness",
+  },
+  "packages/agent/src/r11-claude-worker-fail.ts": {
+    source:
+      'import type { ToolSpec } from "@tiny-agents/claude-worker";\nexport type T = ToolSpec;\n',
+    rules: ["R11"],
+  },
   "packages/sandbox/src/r11-durable-subpath-fail.ts": {
     source: 'export { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";\n',
     rules: ["R11"],

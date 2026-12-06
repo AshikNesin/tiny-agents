@@ -1,30 +1,22 @@
-import { defineDoc, type ToolRegistration } from "@earendil-works/pi-durable";
-import type { ClientMessage, ToolSpec } from "@tiny-agents/claude-worker";
-import type { ToolPermission } from "../../capabilities";
-import type { EngineSubmission } from "../../engine";
+import {
+  harnessState,
+  windowChat,
+  type ChatEvent,
+  type ChatMessage,
+  type ChatState,
+  type ConversationRef,
+  type EngineSubmission,
+  type HarnessToolSurface,
+  type QueuedMessage,
+} from "@tiny-agents/agent";
+import type { ClientMessage } from "@tiny-agents/claude-worker";
 import type { ClaudePlanState } from "./plan";
-import { windowChat } from "../../transcript";
-import type {
-  ChatEvent,
-  ChatMessage,
-  ChatState,
-  ConversationRef,
-  QueuedMessage,
-} from "../../types";
 import type { ClaudeRecord, ClaudeReply, ClaudeUser } from "./transcript";
 
-const TASK_ID_BASE = 2_000_000_000;
-
-export const ClaudePlanDoc = defineDoc<{
+export const ClaudePlanDoc = harnessState<{
   conversations: Record<string, { left?: boolean; claudeSessionId?: string }>;
   imported?: boolean;
-}>({
-  kind: "tiny.claude-plan",
-  version: 1,
-  scope: "session",
-  initial: () => ({ conversations: {} }),
-  checkpointWhen: () => false,
-});
+}>("tiny.claude-plan", () => ({ conversations: {} }));
 
 export interface Listener {
   ref: ConversationRef;
@@ -49,9 +41,7 @@ export interface Stored {
 export interface ClaudeSession {
   model: string;
   system: string;
-  tools: ToolSpec[];
-  permissions: Record<string, ToolPermission>;
-  runners: ReadonlyMap<string, ToolRegistration>;
+  tools: HarnessToolSurface;
   configured: boolean;
   claudeSessionId?: string;
   surface: "claude" | "pi";
@@ -60,23 +50,27 @@ export interface ClaudeSession {
   queue: EngineSubmission[];
   withdrawing: Set<string>;
   live?: LiveTurn;
-  nextTask: number;
   busy: boolean;
   writes: Promise<unknown>;
 }
+
+const NO_TOOLS: HarnessToolSurface = {
+  tools: [],
+  permissions: {},
+  run: async () => {
+    throw new Error("This bot's tools are not loaded yet.");
+  },
+};
 
 export function blankSession(): ClaudeSession {
   return {
     model: "",
     system: "",
-    tools: [],
-    permissions: {},
-    runners: new Map(),
+    tools: NO_TOOLS,
     configured: false,
     surface: "claude",
     queue: [],
     withdrawing: new Set(),
-    nextTask: TASK_ID_BASE,
     busy: false,
     writes: Promise.resolve(),
   };
@@ -154,7 +148,7 @@ export function turnRequest(
     model: session.model,
     system: session.system,
     ...(session.claudeSessionId ? { resume: session.claudeSessionId } : {}),
-    tools: session.tools,
+    tools: session.tools.tools,
     ...(input.images?.length ? { images: input.images } : {}),
     ...(maxTurns ? { maxTurns } : {}),
   };

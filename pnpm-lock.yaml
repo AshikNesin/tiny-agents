@@ -344,6 +344,9 @@ importers:
       '@tiny-agents/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@tiny-agents/claude-code':
+        specifier: workspace:*
+        version: link:../../packages/claude-code
       '@tiny-agents/code':
         specifier: workspace:*
         version: link:../../packages/code
@@ -468,9 +471,6 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
-      '@tiny-agents/claude-worker':
-        specifier: workspace:*
-        version: link:../claude-worker
       '@tiny-agents/models':
         specifier: workspace:*
         version: link:../models
@@ -499,6 +499,28 @@ importers:
       '@types/ws':
         specifier: 8.18.2
         version: 8.18.2
+
+  packages/claude-code:
+    dependencies:
+      '@tiny-agents/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@tiny-agents/claude-worker':
+        specifier: workspace:*
+        version: link:../claude-worker
+      '@tiny-agents/models':
+        specifier: workspace:*
+        version: link:../models
+      '@tiny-agents/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
 
   packages/claude-worker:
     dependencies:

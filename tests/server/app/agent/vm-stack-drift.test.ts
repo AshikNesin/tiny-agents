@@ -9,8 +9,8 @@ import {
   installWorkerCommand,
   stopWorkerCommand,
   uploadWorkerCommand,
-} from "../../../../packages/agent/src/engines/claude-code/sandbox-setup";
-import { createSandboxClaudeWorker } from "../../../../packages/agent/src/engines/claude-code/sandbox-worker";
+} from "../../../../packages/claude-code/src/sandbox-setup";
+import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
 import { createAttachmentsToolkit } from "../../../../packages/agent/src/toolkits/attachments";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
 import { confinedCommand } from "../../../../packages/agent/src/toolkits/sandbox-egress";

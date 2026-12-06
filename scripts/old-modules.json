@@ -138,25 +138,25 @@
     },
     {
       "symbol": "persistPath",
-      "replacedBy": "packages/agent/src/engines/claude-code/transcript.ts",
+      "replacedBy": "packages/claude-code/src/transcript.ts",
       "note": "the Claude plan's JSON transcript file; its messages are durable claude.* entries (ADR 0018)",
       "step": "2.4"
     },
     {
       "symbol": "claudeCodeStatus",
-      "replacedBy": "packages/agent/src/engines/claude-code/plan.ts",
+      "replacedBy": "packages/claude-code/src/plan.ts",
       "note": "runtime.claudePlan.status()",
       "step": "2.5"
     },
     {
       "symbol": "claudeCodeAccount",
-      "replacedBy": "packages/agent/src/engines/claude-code/plan.ts",
+      "replacedBy": "packages/claude-code/src/plan.ts",
       "note": "runtime.claudePlan.account()",
       "step": "2.5"
     },
     {
       "symbol": "prepareClaudeCode",
-      "replacedBy": "packages/agent/src/engines/claude-code/plan.ts",
+      "replacedBy": "packages/claude-code/src/plan.ts",
       "note": "runtime.claudePlan.prepare()",
       "step": "2.5"
     },
@@ -348,27 +348,24 @@
     {
       "pattern": "^\\s+messages: ChatMessage\\[\\];",
       "flags": "m",
-      "files": ["packages/agent/src/engines/claude-code/**"],
+      "files": ["packages/claude-code/src/**"],
       "what": "the Claude plan's in-memory transcript (a session's `messages` field)",
-      "replacedBy": "packages/agent/src/engines/claude-code/transcript.ts",
+      "replacedBy": "packages/claude-code/src/transcript.ts",
       "step": "2.4"
     },
     {
       "pattern": "\\b(writeFile|mkdir)\\b",
-      "files": ["packages/agent/src/engines/claude-code/engine.ts"],
+      "files": ["packages/claude-code/src/engine.ts"],
       "what": "the Claude plan engine writing its JSON transcript file",
-      "replacedBy": "packages/agent/src/engines/claude-code/transcript.ts",
+      "replacedBy": "packages/claude-code/src/transcript.ts",
       "step": "2.4"
     },
     {
       "pattern": "\\.claude\\.json",
       "files": ["packages/**", "apps/**"],
-      "except": [
-        "packages/agent/src/engines/claude-code/engine.ts",
-        "packages/agent/src/engines/claude-code/transcript.ts"
-      ],
+      "except": ["packages/claude-code/src/engine.ts", "packages/claude-code/src/transcript.ts"],
       "what": "the old `<agent.db>.claude.json` transcript store outside its one-time importer (ADR 0018)",
-      "replacedBy": "packages/agent/src/engines/claude-code/transcript.ts",
+      "replacedBy": "packages/claude-code/src/transcript.ts",
       "step": "2.4"
     },
     {

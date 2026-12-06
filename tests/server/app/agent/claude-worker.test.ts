@@ -10,11 +10,11 @@ import { readWorkerToken } from "../../../../packages/claude-worker/src/bin";
 import {
   ClaudeWorkerClient,
   type WebSocketLike,
-} from "../../../../packages/agent/src/engines/claude-code/client";
+} from "../../../../packages/claude-code/src/client";
 import {
   OWNER_WAIT_KEEPALIVE_MS,
   WORKER_RESTARTED,
-} from "../../../../packages/agent/src/engines/claude-code/engine";
+} from "../../../../packages/claude-code/src/engine";
 import type { ChatMessage } from "../../../../packages/agent/src/types";
 import { awaitingApproval, mailCapability, openEngine, watch, VAULT_VALUE } from "./engine-harness";
 import {

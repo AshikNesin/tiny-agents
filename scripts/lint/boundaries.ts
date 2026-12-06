@@ -295,6 +295,37 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "packages/claude-code/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/(pi-durable|chord)(/|$)|^@tiny-agents/agent/|(^|/)agent/src(/|$)",
+          message:
+            "R11: @tiny-agents/claude-code is built as a third-party harness plugin (ADR 0059): it imports @tiny-agents/agent's root only, never pi-durable, chord or the agent's files. Keep its transcript and state through EngineHost.store, and run tools through EngineHost.tools; if it needs more, add it to the harness host in packages/agent/src/harness-host.ts.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "packages/agent/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-(code|worker)/src(/|$)",
+          message:
+            "R11: The core knows no harness (ADR 0059). packages/agent offers the harness socket (EngineHost, HarnessPlugin); Claude Code plugs into it from @tiny-agents/claude-code, which the app installs as a plugin.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox/**",
     enabled: true,
     restrict: {

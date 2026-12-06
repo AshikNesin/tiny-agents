@@ -158,7 +158,7 @@ RUN su exedev -c "mkdir -p ~/.tiny-agents \
  && touch ~/.tiny-agents/browser-stack-${BROWSER_STACK_VERSION} \
           ~/.tiny-agents/computer-stack-${COMPUTER_STACK_VERSION}"
 
-# Claude Code for the Claude plan engine (packages/agent/src/engines/claude-code/
+# Claude Code for the Claude plan engine (packages/claude-code/src/
 # sandbox-setup.ts): Node, the Agent SDK and the Claude Code CLI, pinned, in
 # the directory the app looks in first. The app uploads and starts the
 # worker itself; the owner only signs Claude Code in (Settings → Models → Claude plan).

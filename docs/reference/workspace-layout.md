@@ -6,11 +6,12 @@ Drizzle on SQLite, JWT and passkey auth, Node only) and runs bots on
 [pi-durable](https://earendil.com/posts/pi-durable/).
 
 - `packages/agent`: the only module that touches pi-durable (excluded from
-  groot sync; app-shaped API so pi-durable churn stays contained). The
-  Claude plan client lives under `src/engines/claude-code/`. The Claude
-  worker, which does not use pi-durable, is a subpath
-  (`@tiny-agents/agent/claude-worker`; see
-  [docs/README.md](../README.md#tiny-agentsagent-entry-points)).
+  groot sync; app-shaped API so pi-durable churn stays contained). It offers
+  the harness socket (`packages/agent/src/harness-host.ts`) and knows no harness by name.
+- `packages/claude-code`: the Claude Code harness and the Claude worker
+  locator, built like a third-party plugin: it imports only
+  `@tiny-agents/agent`'s root, never pi-durable (lint R11; ADR 0059). The app
+  installs it when `PLUGINS` names `claude-code`.
 - `packages/models`: provider kinds and templates, discovery, test calls,
   `buildProviders` and the Model catalog, on pi-ai only (it imports neither
   pi-durable nor `packages/agent`, lint R11; excluded from groot sync).

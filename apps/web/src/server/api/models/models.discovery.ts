@@ -4,7 +4,7 @@ import {
   resolveCapabilities,
   type DiscoveredModel,
 } from "@tiny-agents/models";
-import { listClaudeCodeModels } from "@tiny-agents/agent/claude-worker";
+import { listClaudeCodeModels } from "@tiny-agents/claude-code";
 import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { guardedGet } from "./models.fetch";
 import type { DiscoverDTO } from "./models.schema";
