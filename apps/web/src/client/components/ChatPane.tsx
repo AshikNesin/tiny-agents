@@ -118,7 +118,7 @@ function ChatPaneBody({
         await rewindTo(editing.at);
       } catch (error) {
         toast.error(errorMessage(error, "Could not go back to that message"));
-        return "restored" as const;
+        return "kept" as const;
       }
       setEditing(null);
     }

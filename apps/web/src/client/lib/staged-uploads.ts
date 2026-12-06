@@ -75,7 +75,9 @@ export async function stageUploads<Ref>(
       continue;
     }
     staging.update((current) => [...current, { key, name, status: "uploading", previewUrl }]);
-    const named = new File([file], name, { type: file.type || "application/octet-stream" });
+    const named = new File([file], name, {
+      type: file.type || "application/octet-stream",
+    });
     uploads.push(
       staging.upload(named).then(
         (ref) => {
@@ -113,7 +115,7 @@ function releasePreviews<Ref>(staged: StagedUpload<Ref>[]): void {
   for (const item of staged) if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
 }
 
-interface StagedUploadsOptions<Ref> {
+export interface StagedUploadsOptions<Ref> {
   upload(file: File): Promise<Ref>;
   deleteUpload?(ref: Ref): Promise<unknown>;
   previews?: boolean;
@@ -158,10 +160,14 @@ export function useStagedUploads<Ref>({
     current: staging.current,
     stage: (files: Iterable<File>) => stageUploads(files, staging),
     unstage: (item: StagedUpload<Ref>) => unstageUpload(item, staging),
+    forget: (items: StagedUpload<Ref>[]) => {
+      const keys = new Set(items.map((item) => item.key));
+      if (previews) releasePreviews(items);
+      set(mirror.current.filter((item) => !keys.has(item.key)));
+    },
     reset: () => {
       if (previews) releasePreviews(mirror.current);
       set([]);
     },
-    replace: set,
   };
 }

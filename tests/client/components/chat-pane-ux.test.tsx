@@ -217,11 +217,20 @@ describe("ChatPane transcript", () => {
 
   it("draws an Echo in the transcript and a held message over the composer, with its cancel", async () => {
     seedStore();
-    api.post("/bots/host/messages", () => new Promise(() => undefined));
+    let accept: () => void = () => undefined;
+    api.post(
+      "/bots/host/messages",
+      () => new Promise((resolve) => (accept = () => resolve({ submitted: true }))),
+    );
     const composer = await renderPane();
     snapshot([done("u1", "user", "hi", 1_000)], true);
     await user.type(composer, "also this{Enter}");
-    expect(await screen.findByText("also this")).toBeInTheDocument();
+    expect(
+      await screen.findByText("also this", {
+        ignore: "textarea, script, style",
+      }),
+    ).toBeInTheDocument();
+    expect(composer.value).toBe("also this");
     expect(screen.queryByTestId("queued-bubble")).toBeNull();
 
     const requestId = sends()[0]!.body.requestId;
@@ -234,6 +243,9 @@ describe("ChatPane transcript", () => {
     expect(row).toHaveTextContent("Steeringalso this");
     await user.click(screen.getByRole("button", { name: "Cancel this message" }));
     expect(api.sent("DELETE", `/bots/host/messages/${requestId}`)).toHaveLength(1);
+
+    await act(async () => accept());
+    await waitFor(() => expect(composer.value).toBe(""));
   });
 });
 
@@ -435,7 +447,13 @@ describe("ChatPane header", () => {
     cleanup();
     await act(async () =>
       land({
-        ref: { uploadId: "u1", kind: "file", name: "notes.txt", mimeType: "text/plain", size: 5 },
+        ref: {
+          uploadId: "u1",
+          kind: "file",
+          name: "notes.txt",
+          mimeType: "text/plain",
+          size: 5,
+        },
       }),
     );
 

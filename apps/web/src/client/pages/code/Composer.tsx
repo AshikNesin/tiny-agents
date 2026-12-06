@@ -20,21 +20,10 @@ import { Kbd } from "../../components/keys";
 import { errorMessage } from "../../lib/errors";
 import { codeApi, uploadFile, type HarnessInfo, type Skill } from "../../lib/code/api";
 import { RESOURCE_QUERY, wait } from "../../queries/resource";
-import {
-  canSend as draftCanSend,
-  activeSkillToken,
-  editText,
-  composerTextSchema,
-  EMPTY_TEXT,
-  hasContent,
-  outgoing,
-  unsentText,
-  type ComposerDraft,
-} from "../../lib/composer-draft";
-import { codeDraftKey, prefersCoarsePointer } from "../../lib/composer-browser";
-import { useDraft } from "../../lib/use-draft";
-import { activeMentionToken } from "../../lib/mentions";
-import { canStageMore, useStagedUploads } from "../../lib/staged-uploads";
+import { hasContent } from "../../lib/composer-draft";
+import { codeDraftKey } from "../../lib/composer-browser";
+import { useComposer } from "../../lib/use-composer";
+import { canStageMore } from "../../lib/staged-uploads";
 import { ComposerSendIcon } from "../../components/composer-send-icon";
 import { DictationButton, useDictation } from "../../components/DictationButton";
 import { ComposerChip } from "../../components/ComposerChip";
@@ -45,16 +34,6 @@ import {
   toolPickLabel,
   type SlashKind,
 } from "../../lib/slash-menu";
-
-function tokenAt(
-  text: string,
-  cursor: number,
-): { kind: "@" | "/"; start: number; query: string } | undefined {
-  const mention = activeMentionToken(text, cursor);
-  if (mention) return { kind: "@", ...mention };
-  const skill = activeSkillToken(text, cursor);
-  return skill ? { kind: "/", start: 0, query: skill.query } : undefined;
-}
 
 interface Suggestion {
   value: string;
@@ -86,7 +65,12 @@ export interface ComposerProps {
   lastTurn?: TurnText | null;
   onSend(
     message: string,
-    options: { queue: boolean; skills: string[]; tools: string[]; attachments: string[] },
+    options: {
+      queue: boolean;
+      skills: string[];
+      tools: string[];
+      attachments: string[];
+    },
   ): Promise<void>;
 }
 
@@ -119,49 +103,40 @@ export function Composer({
   const steers = caps.turns.steer;
   const commands = harness.commands;
   const name = harness.label;
-  const stored = useDraft(codeDraftKey(draftKey), composerTextSchema, EMPTY_TEXT);
-  const uploads = useStagedUploads<string>({ upload: (file) => uploadFile(harness.id, file) });
-  const attachments = uploads.staged;
-  const draft: ComposerDraft<string> = { ...stored.value, staged: attachments };
+  const composer = useComposer<string>({
+    draftKey: codeDraftKey(draftKey),
+    uploads: { upload: (file) => uploadFile(harness.id, file) },
+  });
+  const { draft, token, tools: selectedTools, textarea: area } = composer;
+  const attachments = composer.uploads.staged;
   const { text } = draft;
-  const sending = stored.submitting;
-  const editDraft = (next: (current: string) => string) =>
-    stored.update((current) => editText(current, next(current.text)));
+  const sending = composer.sending;
   const [skillsWanted, setSkillsWanted] = useState(false);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [selectedTools, setSelectedTools] = useState<string[]>([]);
   const [fileSuggestions, setFileSuggestions] = useState<Suggestion[]>([]);
   const [seenFiles, setSeenFiles] = useState<Suggestion[] | null>(null);
-  const [active, setActive] = useState(0);
-  const [token, setToken] = useState<ReturnType<typeof tokenAt>>();
   const [dragging, setDragging] = useState(false);
-  const area = useRef<HTMLTextAreaElement>(null);
-  const dictation = useDictation(area, (spoken) => editDraft(() => spoken));
-  const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  const dictation = useDictation(area, (spoken) => composer.setText(spoken));
   const fileInput = useRef<HTMLInputElement>(null);
   const next = useNextMessage(threadId, working ? null : lastTurn, text);
 
   useEffect(() => {
-    uploads.reset();
     setSelectedSkills([]);
-    setSelectedTools([]);
   }, [draftKey]);
 
   useEffect(() => {
     if (!insert) return;
-    editDraft((prev) => (prev.trim() ? `${prev.trimEnd()}\n${insert.text}` : insert.text));
-    requestAnimationFrame(() => {
-      area.current?.focus();
-      const end = area.current?.value.length ?? 0;
-      area.current?.setSelectionRange(end, end);
-    });
+    const joined = text.trim() ? `${text.trimEnd()}\n${insert.text}` : insert.text;
+    composer.setText(joined, joined.length);
   }, [insert]);
 
   const skillsQuery = useQuery({
     queryKey: ["code", "skills", harness.id, cwd, threadId],
     queryFn: () =>
-      codeApi.skills({ params: { instance: harness.id }, query: { cwd: cwd!, threadId } }),
+      codeApi.skills({
+        params: { instance: harness.id },
+        query: { cwd: cwd!, threadId },
+      }),
     enabled: Boolean(cwd) && canSkills && (skillsWanted || token?.kind === "/"),
     ...RESOURCE_QUERY,
   });
@@ -185,7 +160,10 @@ export function Composer({
     queryFn: async ({ signal }) => {
       await wait(120, signal);
       return codeApi
-        .findFiles({ params: { instance: harness.id }, query: { dir: cwd!, q: fileQuery! } })
+        .findFiles({
+          params: { instance: harness.id },
+          query: { dir: cwd!, q: fileQuery! },
+        })
         .then((matches) =>
           matches.slice(0, 12).map((m) => ({ value: m.path, label: m.path, dir: m.isDir })),
         )
@@ -204,11 +182,7 @@ export function Composer({
         : files.data;
   if (incomingFiles !== seenFiles) {
     setSeenFiles(incomingFiles);
-    if (incomingFiles === NO_FILE_SUGGESTIONS) setFileSuggestions(NO_FILE_SUGGESTIONS);
-    else if (incomingFiles) {
-      setFileSuggestions(incomingFiles);
-      setActive(0);
-    }
+    if (incomingFiles) setFileSuggestions(incomingFiles);
   }
   const slashQuery = token?.kind === "/" ? token.query : null;
   const slashSuggestions = useMemo<Suggestion[]>(() => {
@@ -223,105 +197,66 @@ export function Composer({
   const suggestions = slashQuery !== null ? slashSuggestions : token ? fileSuggestions : [];
 
   const upload = (files: FileList | File[]) => {
-    if (canUpload) void uploads.stage(files);
+    if (canUpload) void composer.uploads.stage(files);
   };
 
-  const canSend = draftCanSend(draft) && !sending && !dictation.active;
+  const canSend = composer.canSend && !dictation.active;
 
   const send = async (queue: boolean) => {
     if (!canSend) return;
-    const sent = outgoing(draft);
-    try {
-      const outcome = await stored.submit(
-        () =>
-          onSend(sent.body || "(see the attached files)", {
-            queue: queue || (working && !steers && canQueue),
-            skills: selectedSkills,
-            tools: selectedTools,
-            attachments: sent.attachments,
-          }),
-        unsentText,
-      );
-      if (outcome === "busy") return;
-      uploads.reset();
-      setSelectedSkills([]);
-      setSelectedTools([]);
-    } catch (error) {
-      toast.error(errorMessage(error, "Could not send the message."));
-    }
+    const sentSkills = selectedSkills;
+    const outcome = await composer.send(async (sent, sentTools) => {
+      try {
+        await onSend(sent.body || "(see the attached files)", {
+          queue: queue || (working && !steers && canQueue),
+          skills: sentSkills,
+          tools: sentTools,
+          attachments: sent.attachments,
+        });
+        return "sent";
+      } catch (error) {
+        toast.error(errorMessage(error, "Could not send the message."));
+        return "kept";
+      }
+    });
+    if (outcome === "sent")
+      setSelectedSkills((prev) => prev.filter((n) => !sentSkills.includes(n)));
   };
 
   const choose = (index: number) => {
     const pick = suggestions[index];
     if (!pick || !token) return;
-    const cursor = area.current?.selectionStart ?? text.length;
+    const cursor = composer.caret;
     if (pick.kind === "skill" || pick.kind === "tool" || pick.kind === "connection") {
       if (pick.kind === "skill") setSelectedSkills((prev) => [...prev, pick.value]);
-      else setSelectedTools((prev) => addToolPick(prev, pick.value));
-      const rest = text.slice(cursor).trimStart();
-      editDraft(() => rest);
-      setToken(undefined);
-      placeCaretOnceRendered(rest, 0);
+      else composer.setTools((prev) => addToolPick(prev, pick.value));
+      composer.setText(text.slice(cursor).trimStart(), 0);
       return;
     }
     const replacement =
       token.kind === "/" ? `${pick.value} ` : `@${quoteRef(pick.value)}${pick.dir ? "" : " "}`;
-    const next = text.slice(0, token.start) + replacement + text.slice(cursor);
-    editDraft(() => next);
-    setToken(undefined);
-    placeCaretOnceRendered(next, token.start + replacement.length);
+    composer.setText(
+      text.slice(0, token.start) + replacement + text.slice(cursor),
+      token.start + replacement.length,
+    );
   };
 
-  const placeCaretOnceRendered = (expected: string, pos: number) => {
-    requestAnimationFrame(() => {
-      const box = area.current;
-      if (!box || box.value !== expected) return;
-      box.setSelectionRange(pos, pos);
-      box.focus();
-    });
-  };
+  const menu = composer.menu(
+    suggestions.map((s) => s.value),
+    choose,
+  );
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    if (suggestions.length > 0) {
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        setActive((i) => (i + 1) % suggestions.length);
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        setActive((i) => (i - 1 + suggestions.length) % suggestions.length);
-        return;
-      }
-      if (event.key === "Enter" || event.key === "Tab") {
-        event.preventDefault();
-        choose(active);
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setToken(undefined);
-        return;
-      }
-    }
+    if (menu.keyDown(event)) return;
     if (event.key === "Tab" && !event.shiftKey && next.full) {
       event.preventDefault();
-      const full = next.full;
-      editDraft(() => full);
-      requestAnimationFrame(() => area.current?.setSelectionRange(full.length, full.length));
+      composer.setText(next.full, next.full.length);
       return;
     }
-    if (event.key === "Enter" && !event.shiftKey && !prefersCoarsePointer()) {
+    if (composer.isSendKey(event)) {
       event.preventDefault();
       void send(event.altKey && working && canQueue);
     }
-  };
-
-  const updateToken = (value: string, cursor: number) => {
-    const found = tokenAt(value, cursor);
-    if (found?.kind !== token?.kind || found?.query !== token?.query) setActive(0);
-    setToken(found);
   };
 
   const showStop = working && !hasContent(draft) && Boolean(onStop);
@@ -343,7 +278,7 @@ export function Composer({
         upload(e.dataTransfer.files);
       }}
     >
-      {suggestions.length > 0 && (
+      {menu.open && (
         <div
           role="listbox"
           aria-label={token?.kind === "/" ? "Commands" : "Files"}
@@ -354,15 +289,15 @@ export function Composer({
               key={s.value}
               type="button"
               role="option"
-              aria-selected={i === active}
+              aria-selected={i === menu.active}
               onMouseDown={(e) => {
                 e.preventDefault();
-                choose(i);
+                menu.pick(i);
               }}
-              onMouseEnter={() => setActive(i)}
+              onMouseEnter={() => menu.hover(i)}
               className={cn(
                 "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm",
-                i === active ? "bg-muted text-foreground" : "text-muted-foreground",
+                i === menu.active ? "bg-muted text-foreground" : "text-muted-foreground",
               )}
             >
               {s.kind ? (
@@ -404,7 +339,7 @@ export function Composer({
                 key={name}
                 icon={<Wrench className="size-3" />}
                 label={label}
-                onRemove={() => setSelectedTools((prev) => prev.filter((n) => n !== name))}
+                onRemove={() => composer.setTools((prev) => prev.filter((n) => n !== name))}
                 removeLabel={`Remove tool ${label}`}
               />
             );
@@ -421,7 +356,7 @@ export function Composer({
               }
               label={a.name}
               tone={a.status === "error" ? "destructive" : undefined}
-              onRemove={() => uploads.unstage(a)}
+              onRemove={() => composer.uploads.unstage(a)}
               removeLabel={`Remove ${a.name}`}
             />
           ))}
@@ -458,9 +393,8 @@ export function Composer({
             </div>
           )}
           <textarea
-            ref={area}
+            {...composer.bind}
             autoFocus={autoFocus}
-            value={text}
             readOnly={dictation.active}
             rows={1}
             placeholder={
@@ -475,15 +409,6 @@ export function Composer({
                         : `Message ${name}: sent when this turn ends`
                       : "Send a message…"))
             }
-            onChange={(e) => {
-              const typed = e.target.value;
-              editDraft(() => typed);
-              updateToken(e.target.value, e.target.selectionStart);
-            }}
-            onSelect={(e) => updateToken(e.currentTarget.value, e.currentTarget.selectionStart)}
-            onBlur={() => {
-              blurTimer.current = setTimeout(() => setToken(undefined), 100);
-            }}
             onKeyDown={onKeyDown}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files);

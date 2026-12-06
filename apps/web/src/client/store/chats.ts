@@ -23,7 +23,7 @@ export interface OwnerSubmission {
   whenBusy: "steer" | "followUp";
 }
 
-export type OwnerSendOutcome = "sent" | "restored";
+export type OwnerSendOutcome = "sent" | "kept";
 
 export interface ChatPorts {
   stream(
@@ -109,7 +109,7 @@ export function createChatSessions(ports: ChatPorts) {
       }
       dispatch(botId, { type: "echo-refused", requestId: echo.requestId });
       ports.notifyError(errorMessage(error, "Failed to send"));
-      return "restored";
+      return "kept";
     }
   }
 

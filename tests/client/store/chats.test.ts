@@ -155,18 +155,18 @@ describe("chat sessions: owner send", () => {
     expect(new Set(h.send.mock.calls.map((call) => call[1].requestId))).toEqual(new Set(["req-1"]));
   });
 
-  it("withdraws the Echo and restores the draft when the server refuses", async () => {
+  it("withdraws the Echo and keeps the draft when the server refuses", async () => {
     const h = harness([refused]);
     h.chats.open("b1", null);
-    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("restored");
+    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("kept");
     expect(outbox(h)).toEqual([]);
     expect(h.errors).toEqual(["The bot was deleted"]);
   });
 
-  it("restores the draft when no answer came while online", async () => {
+  it("keeps the draft when no answer came while online", async () => {
     const h = harness([lostAnswer]);
     h.chats.open("b1", null);
-    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("restored");
+    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("kept");
     expect(outbox(h)).toEqual([]);
   });
 
