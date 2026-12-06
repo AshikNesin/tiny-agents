@@ -7,7 +7,7 @@ to the ids `scripts/lint/boundaries.ts` enforces.
 
 ## Rules and their enforcers
 
-R1 to R27 and R30 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+Rules with an R id are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
 | Rule                                                                                                                                                                                                                                             | Enforcer                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
