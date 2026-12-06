@@ -121,14 +121,15 @@ export async function connectMcp(options: ConnectMcpOptions): Promise<McpConnect
             requestInit,
             fetch: options.fetch,
           }));
+    let tools: McpToolInfo[];
     try {
       await client.connect(transport);
+      tools = await listAllTools(client);
     } catch (error) {
       await transport.close().catch(connectErrorWins);
       throw error;
     }
     client.onclose = () => options.onClose?.();
-    const tools = await listAllTools(client);
     return {
       transport: kind,
       tools,

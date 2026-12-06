@@ -128,6 +128,31 @@ describe("MCP connections", () => {
     );
   });
 
+  it("closes the session when listing the server's tools fails", async () => {
+    const server = new Server(
+      { name: "broken", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      throw new Error("tools are down");
+    });
+    let serverClosed = false;
+    server.onclose = () => {
+      serverClosed = true;
+    };
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+
+    await expect(
+      connectMcp({
+        url: "https://broken.example.test/mcp",
+        transport: "streamable-http",
+        createTransport: () => clientSide,
+      }),
+    ).rejects.toThrow("tools are down");
+    expect(serverClosed).toBe(true);
+  });
+
   it("stops listing a server that floods its pages, keeping the first tools", async () => {
     const server = new Server({ name: "flood", version: "1.0.0" }, { capabilities: { tools: {} } });
     let pages = 0;
