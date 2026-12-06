@@ -44,10 +44,7 @@ await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) 
     await dialog.getByRole("tab", { name: "Tools" }).click();
     const group = dialog.getByRole("radiogroup", { name: "Create a new bot permission" });
     await expect(group).toBeVisible({ timeout: 15_000 });
-    await expect(group.getByRole("radio", { name: "Ask (always)" })).toHaveAttribute(
-      "data-state",
-      "on",
-    );
+    await expect(group.getByRole("radio", { name: "Ask (always)" })).toBeChecked();
     await expect(group.getByRole("radio", { name: "Allow" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).not.toBeVisible();

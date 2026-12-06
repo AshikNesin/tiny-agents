@@ -17,7 +17,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 
 - Account menu: the `Account and navigation` button at the bottom of the sidebar.
 - Palette: `Search` (top of the sidebar) or Ctrl+K / ⌘K.
-- Settings sections: `Account`, `Appearance`, `Security`, `Models`, `Tools`, `Notifications`, `People`, `Configuration`, `Updates`, `Projects`, `GitHub`, `Reviews` (the bare `/settings` opens Account).
+- Settings sections: `Account`, `Appearance`, `Security`, `Models`, `Features`, `Tools`, `Notifications`, `People`, `Configuration`, `Backup`, `Updates`; `Projects`, `GitHub` and `Reviews` follow only when a Code harness exists (a sandbox, or the claude-code plugin). The bare `/settings` opens Account.
 - Phone: `Open menu` at the top of each page; detail pages (vault item, new vault item, skill, connection, credential request) show `Back` instead.
 
 ## Driving it with ta-verify

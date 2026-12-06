@@ -6,7 +6,7 @@
  *
  *   (anything)  thinks, runs `ls`, edits a file in the thread's directory,
  *               answers. About three seconds.
- *   slow        the same over fifteen seconds, to steer, queue or stop it.
+ *   slow        the same over about forty seconds, to steer, queue or stop it.
  *   commit      also commits what it edited, so Publish has a commit.
  *   ask         stops on an approval card until it is answered.
  *   fail        ends with a retryable error.
@@ -143,7 +143,7 @@ export function createDemoAgent(): HarnessInstance {
     const started = Date.now();
     const live = () => thread.turn === turn && thread.summary.working;
     const cue = message.replace(/----- BEGIN[\s\S]*----- END[^\n]*/, "");
-    const step = /\bslow\b/i.test(cue) ? 3000 : 600;
+    const step = /\bslow\b/i.test(cue) ? 8000 : 600;
     put(thread, { kind: "user", id: `u-${++row}`, text: message, attachments: [] });
     setWorking(thread, true);
 

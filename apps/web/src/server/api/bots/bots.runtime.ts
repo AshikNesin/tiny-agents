@@ -345,6 +345,33 @@ export async function openFauxAgentRuntime(
       const call = fauxAssistantMessage(fauxToolCall("browser_snapshot", {}));
       return { ...call, stopReason: "toolUse" as const };
     }
+    const deferred = (name: string, args: Parameters<typeof fauxToolCall>[1]) => {
+      const call =
+        toolResults === 0
+          ? fauxToolCall("tool_search", { query: name, limit: 1 })
+          : fauxToolCall(name, args);
+      return { ...fauxAssistantMessage(call), stopReason: "toolUse" as const };
+    };
+    const improve = /^\/improve(?:\s+(long))?/.exec(text);
+    if (improve && toolResults < 2) {
+      const append = improve[1]
+        ? "Self-improvement e2e: a deliberately long change so the approval " +
+          "card folds it behind Read more.\n" +
+          "The owner must be able to read the whole proposal before " +
+          "approving it — a 60-character slice of a 700-word rewrite is " +
+          "rubber-stamping.\n" +
+          "This line exists only to push the payload over the fold threshold."
+        : "Self-improvement e2e: append this line.";
+      return deferred("update_instructions", { append });
+    }
+    const newBot = /^\/newbot\s+(.+)/.exec(text);
+    if (newBot && toolResults < 2) {
+      return deferred("create_bot", {
+        name: newBot[1],
+        description: "Made by the bot-builder e2e",
+        instructions: "You help the owner with the bot-builder e2e.",
+      });
+    }
     if (text.startsWith("/trace")) {
       if (toolResults === 0) {
         const call = fauxAssistantMessage([
@@ -373,37 +400,9 @@ export async function openFauxAgentRuntime(
       );
       return { ...call, stopReason: "toolUse" as const };
     }
-    const improve = /^\/improve(?:\s+(long))?/.exec(text);
-    if (improve && toolResults === 0) {
-      const append = improve[1]
-        ? "Self-improvement e2e: a deliberately long change so the approval " +
-          "card folds it behind Read more.\n" +
-          "The owner must be able to read the whole proposal before " +
-          "approving it — a 60-character slice of a 700-word rewrite is " +
-          "rubber-stamping.\n" +
-          "This line exists only to push the payload over the fold threshold."
-        : "Self-improvement e2e: append this line.";
-      const call = fauxAssistantMessage(
-        fauxToolCall("update_instructions", {
-          append,
-        }),
-      );
-      return { ...call, stopReason: "toolUse" as const };
-    }
     const artifact = fauxArtifactCall(text);
     if (artifact && toolResults === 0) {
       return { ...fauxAssistantMessage(artifact), stopReason: "toolUse" as const };
-    }
-    const newBot = /^\/newbot\s+(.+)/.exec(text);
-    if (newBot && toolResults === 0) {
-      const call = fauxAssistantMessage(
-        fauxToolCall("create_bot", {
-          name: newBot[1],
-          description: "Made by the bot-builder e2e",
-          instructions: "You help the owner with the bot-builder e2e.",
-        }),
-      );
-      return { ...call, stopReason: "toolUse" as const };
     }
     return fauxAssistantMessage(fauxText(`Echo: ${text}`));
   };

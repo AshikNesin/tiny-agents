@@ -128,11 +128,13 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await expect(card).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
-    // It really ran: a verify run has no browser, so the tool's own error comes back. With
-    // --local-sandbox the browser call goes to that sandbox, which has no browser service.
+    // It really ran: a verify run has no browser, so the tool's own error comes back. Which
+    // error depends on the host: none installed, or Playwright's Chromium missing from its
+    // cache (containers that ship it elsewhere). With --local-sandbox the browser call goes
+    // to that sandbox, which has no browser service.
     const ran = caps.has("local-sandbox")
       ? /^Echo: fetch failed$/
-      : /No browser is installed on the server/;
+      : /No browser is installed on the server|Could not read the version of \S*chrome/;
     await expect(page.getByText(ran).first()).toBeVisible({
       timeout: 30_000,
     });

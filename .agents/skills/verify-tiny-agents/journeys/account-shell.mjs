@@ -145,19 +145,20 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     async () => {
       await page.goto("/settings");
       await expect(page).toHaveURL(/\/settings\/account$/);
+      // Projects, GitHub and Reviews join only with a Code harness (a sandbox or the
+      // claude-code plugin), which a plain run has neither of.
       await expect(sections.getByRole("link")).toHaveText([
         "Account",
         "Appearance",
         "Security",
         "Models",
+        "Features",
         "Tools",
         "Notifications",
         "People",
         "Configuration",
+        "Backup",
         "Updates",
-        "Projects",
-        "GitHub",
-        "Reviews",
       ]);
     },
   );

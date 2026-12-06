@@ -193,7 +193,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await expect(botLink()).toBeVisible();
   });
 
-  await step("2. create a skill and attach it to the bot from the skill page", async () => {
+  await step("2. create a skill: it reaches the bot through Every bot", async () => {
     await nav("Skills");
     await page.getByRole("button", { name: "New skill" }).click();
     const dialog = page.getByRole("dialog", { name: "New skill" });
@@ -208,9 +208,10 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       const res = await page.request.delete(`/api/v1/skills/${skillId}`);
       if (!res.ok() && res.status() !== 404) throw new Error(`delete skill ${res.status()}`);
     });
-    const box = page.getByRole("checkbox", { name: `Use ${skillName} with ${botName}` });
-    await box.click();
-    await expect(box).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Every bot" })).toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: `Use ${skillName} with ${botName}` }),
+    ).toBeChecked();
     await expect.poll(async () => (await api.get(`/bots/${botId}`)).skillIds).toContain(skillId);
   });
   await proof("skill-attached");

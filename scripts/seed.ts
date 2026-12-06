@@ -31,6 +31,7 @@ export async function seed(): Promise<void> {
       email: SEED_USER.email,
       name: SEED_USER.name,
       password: await hashPassword(SEED_USER.password),
+      isAdmin: true,
     });
     console.log("   ✅ Seed user created");
   }

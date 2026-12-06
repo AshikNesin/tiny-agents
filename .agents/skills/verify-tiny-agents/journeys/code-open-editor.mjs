@@ -66,6 +66,9 @@ await journey(
     await step("Open in Zed remembers the editor and host in a fresh tab", async () => {
       await dialog.getByRole("button", { name: "Open in Zed" }).click();
       await expect(dialog).toHaveCount(0);
+      // Leave the first tab, as switching tabs would: a visible thread page holds several
+      // event streams, and Chromium allows six HTTP/1.1 connections per host across tabs.
+      await page.goto("about:blank");
       const again = await page.context().newPage();
       cleanup(() => again.close());
       await again.goto(`/code/t/${encodeURIComponent(id)}`, LOADED);
