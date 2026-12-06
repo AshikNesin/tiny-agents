@@ -28,7 +28,8 @@ and it has one send policy, Code's:
   accepted. `useDraft().submit` blocks a second send of the same draft while
   one is out.
 - Once accepted, only what was sent goes: `unsentText` keeps text typed
-  meanwhile, and files staged or tools picked meanwhile stay.
+  meanwhile, and files staged, uploads that failed, and tools picked meanwhile
+  (even one removed and picked again) stay.
 - If the send is not accepted, nothing moves: the text is still in the box.
   A send port answers `"kept"` for that (`OwnerSendOutcome` in
   `apps/web/src/client/store/chats.ts`, which said `"restored"` when the
@@ -39,8 +40,11 @@ and it has one send policy, Code's:
   when the connection is back. The box clears, so the owner can queue the next
   one. If the server refuses a queued message once online, `queued` settles
   `"kept"` and the composer puts its text and mentions back ahead of anything
-  typed since (`putBackRefused` in `apps/web/src/client/lib/composer-draft.ts`).
-  This writes through the stored draft, so it works even if the chat was left.
+  typed since (`putBackRefused` in `apps/web/src/client/lib/composer-draft.ts`),
+  and its files and tool picks with them (`useComposer().putBack`). It waits
+  for a newer send still out, so that send's text is taken out first. The text
+  writes through the stored draft, so it comes back even if the chat was left;
+  the files and tools come back only while the same chat is open.
 
 ## Why
 

@@ -161,10 +161,12 @@ export function useStagedUploads<Ref>({
     stage: (files: Iterable<File>) => stageUploads(files, staging),
     unstage: (item: StagedUpload<Ref>) => unstageUpload(item, staging),
     forget: (items: StagedUpload<Ref>[]) => {
-      const keys = new Set(items.map((item) => item.key));
-      if (previews) releasePreviews(items);
+      const sent = items.filter((item) => item.status === "done" && item.ref !== undefined);
+      const keys = new Set(sent.map((item) => item.key));
+      if (previews) releasePreviews(sent);
       set(mirror.current.filter((item) => !keys.has(item.key)));
     },
+    restore: (items: StagedUpload<Ref>[]) => set([...items, ...mirror.current]),
     reset: () => {
       if (previews) releasePreviews(mirror.current);
       set([]);

@@ -116,6 +116,14 @@ describe("putting back a queued message the server refused", () => {
     ]);
   });
 
+  it("keeps text typed since as it is when the refused message had only attachments", () => {
+    const sent = outgoing(draft("", [], [done("a")]));
+    const back = putBackRefused(draft("@Bob hi", [{ start: 0, botId: "bob", name: "Bob" }]), sent);
+    expect(back.text).toBe("@Bob hi");
+    expect(pickedText(back)).toEqual(["@Bob"]);
+    expect(back.staged).toEqual([]);
+  });
+
   it("puts the body back alone when nothing but whitespace was typed since", () => {
     const sent = outgoing(draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]));
     expect(putBackRefused(draft(" \n "), sent)).toEqual(

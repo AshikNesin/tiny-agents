@@ -32,12 +32,11 @@ import { cn } from "@groot/ui/lib/utils";
 import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
 import type { AttachmentRef } from "../lib/chat-types";
-import { uploadsApi } from "../lib/uploads-api";
+import { uploadsApi, uploadUrl } from "../lib/uploads-api";
 import {
   editText,
   insertMention as draftInsertMention,
   isNewChatCommand,
-  putBackRefused,
   startMention as draftStartMention,
 } from "../lib/composer-draft";
 import {
@@ -62,6 +61,13 @@ const ACCEPTED_FILES =
 function ambiguousMentionHint(names: string[]): string {
   const quoted = names.map((name) => `"${name}"`).join(", ");
   return `More than one bot is named ${quoted}. Type @ and pick the one you mean from the list.`;
+}
+
+function restageAttachment(attachment: AttachmentRef) {
+  return {
+    name: attachment.name,
+    previewUrl: attachment.kind === "image" ? uploadUrl(attachment.uploadId) : undefined,
+  };
 }
 
 function draftStaysWhenSendThrows(error: unknown): OwnerSendOutcome {
@@ -318,9 +324,9 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
         whenBusy,
       }).catch(draftStaysWhenSendThrows);
       if (typeof outcome === "string") return outcome;
-      const putBack = composer.update;
+      const putBack = composer.putBack;
       void outcome.queued.then((later) => {
-        if (later === "kept") putBack((current) => putBackRefused(current, sent));
+        if (later === "kept") putBack(sent, picked, restageAttachment);
       });
       return "sent";
     });

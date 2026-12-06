@@ -10,7 +10,7 @@
 import { useEffect } from "react";
 import type { ChangeEvent, KeyboardEvent, SyntheticEvent } from "react";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { tokenAt, useComposer, type Delivery } from "@/lib/use-composer";
 import { useUiStore } from "@/store/ui";
 
@@ -54,6 +54,7 @@ function setup(keys: string[] = ["ada", "grace", "pi"]) {
         draftKey: "test-draft",
         uploads: {
           upload: async (file) => {
+            if (file.name.startsWith("broken")) throw new Error("The upload was refused");
             uploaded.push(file.name);
             return `ref:${file.name}`;
           },
@@ -187,6 +188,26 @@ describe("useComposer caret placement", () => {
   });
 });
 
+describe("useComposer send key", () => {
+  it("reads the pointer when the key is pressed, so a mouse plugged in later sends on Enter", () => {
+    const pointer = { coarse: true };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)" && pointer.coarse,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    try {
+      const { result } = setup();
+      expect(result.current.composer.isSendKey(key("Enter").event)).toBe(false);
+      pointer.coarse = false;
+      expect(result.current.composer.isSendKey(key("Enter").event)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("useComposer send", () => {
   async function stage(result: ReturnType<typeof setup>["result"], name: string) {
     await act(() => result.current.composer.uploads.stage([new File(["x"], name)]));
@@ -267,6 +288,49 @@ describe("useComposer send", () => {
     expect(result.current.composer.draft.text).toBe("and second");
     expect(result.current.composer.draft.staged.map((item) => item.name)).toEqual(["b.txt"]);
     expect(result.current.composer.tools).toEqual(["mcp__slack__*"]);
+  });
+
+  it("keeps a tool removed and picked again while the send was out, and a failed upload that was not sent", async () => {
+    const { result, type } = setup();
+    type("first");
+    act(() => result.current.composer.setTools(["mcp__github__*"]));
+    await stage(result, "a.txt");
+    await stage(result, "broken.txt");
+    expect(result.current.composer.draft.staged.map((item) => item.status)).toEqual([
+      "done",
+      "error",
+    ]);
+
+    let accept: (outcome: Delivery) => void = () => undefined;
+    let sending!: Promise<unknown>;
+    act(() => {
+      sending = result.current.composer.send(() => new Promise((resolve) => (accept = resolve)));
+    });
+    act(() => result.current.composer.setTools([]));
+    act(() => result.current.composer.setTools(["mcp__github__*"]));
+
+    await act(async () => {
+      accept("sent");
+      await sending;
+    });
+    expect(result.current.composer.tools).toEqual(["mcp__github__*"]);
+    expect(result.current.composer.draft.staged.map((item) => item.name)).toEqual(["broken.txt"]);
+  });
+
+  it("clears the text, files and tool picks on clear", async () => {
+    const { result, type } = setup();
+    type("/new");
+    act(() => result.current.composer.setTools(["mcp__github__*"]));
+    await stage(result, "a.txt");
+
+    act(() => result.current.composer.clear());
+
+    expect(result.current.composer.draft).toEqual({
+      text: "",
+      picked: [],
+      staged: [],
+    });
+    expect(result.current.composer.tools).toEqual([]);
   });
 
   it("does not send a second time while the first send is out", async () => {

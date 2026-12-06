@@ -6,6 +6,7 @@ import {
   useState,
   type ChangeEvent,
   type KeyboardEvent,
+  type SetStateAction,
   type SyntheticEvent,
 } from "react";
 import {
@@ -15,13 +16,14 @@ import {
   editText,
   EMPTY_TEXT,
   outgoing,
+  putBackRefused,
   unsentText,
   type ComposerDraft,
   type OutgoingDraft,
 } from "./composer-draft";
 import { prefersCoarsePointer } from "./composer-browser";
 import { activeMentionToken } from "./mentions";
-import { useStagedUploads, type StagedUploadsOptions } from "./staged-uploads";
+import { useStagedUploads, type StagedUpload, type StagedUploadsOptions } from "./staged-uploads";
 import { useDraft } from "./use-draft";
 
 export interface CaretToken {
@@ -57,7 +59,11 @@ const BLUR_CLOSES_AFTER_MS = 100;
 export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions<Ref>) {
   const stored = useDraft(draftKey, composerTextSchema, EMPTY_TEXT);
   const uploads = useStagedUploads(staging);
-  const [tools, setTools] = useState<string[]>([]);
+  const [tools, setToolsState] = useState<string[]>([]);
+  const toolsMirror = useRef(tools);
+  const pickedMeanwhile = useRef<Set<string> | null>(null);
+  const inflight = useRef<Promise<unknown>>(Promise.resolve());
+  const currentKey = useRef(draftKey);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState(false);
@@ -69,7 +75,17 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
 
   useEffect(() => () => clearTimeout(blurTimer.current), []);
 
+  const setTools = (change: SetStateAction<string[]>) => {
+    const before = toolsMirror.current;
+    const next = typeof change === "function" ? change(before) : change;
+    const meanwhile = pickedMeanwhile.current;
+    if (meanwhile) for (const name of next) if (!before.includes(name)) meanwhile.add(name);
+    toolsMirror.current = next;
+    setToolsState(next);
+  };
+
   useEffect(() => {
+    currentKey.current = draftKey;
     uploads.reset();
     setTools([]);
   }, [draftKey]);
@@ -144,13 +160,43 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
   ): Promise<Delivery | "busy"> => {
     const sent = outgoing(draft);
     const sentUploads = uploads.current();
-    const sentTools = tools;
-    const outcome = await stored.submit(() => deliver(sent, sentTools), unsentText);
+    const sentTools = toolsMirror.current;
+    const meanwhile = new Set<string>();
+    pickedMeanwhile.current = meanwhile;
+    const submitted = stored.submit(() => deliver(sent, sentTools), unsentText);
+    inflight.current = submitted;
+    const outcome = await submitted.finally(() => {
+      if (pickedMeanwhile.current === meanwhile) pickedMeanwhile.current = null;
+    });
     if (outcome === "sent") {
       uploads.forget(sentUploads);
-      setTools((current) => current.filter((name) => !sentTools.includes(name)));
+      setTools((current) =>
+        current.filter((name) => !sentTools.includes(name) || meanwhile.has(name)),
+      );
     }
     return outcome;
+  };
+
+  const putBack = (
+    sent: OutgoingDraft<Ref>,
+    sentTools: string[],
+    restage: (ref: Ref) => Pick<StagedUpload<Ref>, "name" | "previewUrl">,
+  ) => {
+    const sentFrom = draftKey;
+    const update = stored.update;
+    void Promise.allSettled([inflight.current]).then(() => {
+      update((current) => putBackRefused(current, sent));
+      if (currentKey.current !== sentFrom) return;
+      setTools((current) => [...new Set([...sentTools, ...current])]);
+      uploads.restore(
+        sent.attachments.map((ref) => ({
+          key: crypto.randomUUID(),
+          status: "done" as const,
+          ref,
+          ...restage(ref),
+        })),
+      );
+    });
   };
 
   return {
@@ -161,6 +207,7 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
     clear: () => {
       stored.clear();
       uploads.reset();
+      setTools([]);
     },
     uploads,
     tools,
@@ -171,10 +218,14 @@ export function useComposer<Ref>({ draftKey, uploads: staging }: ComposerOptions
     menu,
     coarsePointer,
     isSendKey: (event: KeyboardEvent<HTMLTextAreaElement>) =>
-      event.key === "Enter" && !event.shiftKey && !coarsePointer && !event.nativeEvent.isComposing,
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !prefersCoarsePointer() &&
+      !event.nativeEvent.isComposing,
     sending,
     canSend: draftCanSend(draft) && !sending,
     send,
+    putBack,
     bind: {
       ref: textarea,
       value: draft.text,
