@@ -112,24 +112,25 @@ export function createCodeHub(options: HubOptions): CodeHub {
             if (raw.type === "status") emit(changeListeners, "status");
             if (raw.type === "connected") scheduleList(instance);
             const event = keyedEvent(instance.id, raw);
-            void recordThreadEvent(event)
+            const recorded = recordThreadEvent(event)
               .then((changed) => changed && emit(changeListeners, "list"))
               .catch((error: unknown) =>
                 logger.warn({ error, instance: instance.id }, "A thread event was not recorded"),
-              )
-              .then(() =>
-                event.type === "turn_ended" && !event.outcome.working
-                  ? hub
-                      .serial(sendLockKey(event.id), () => checkpointTurn(event.id))
-                      .catch((error: unknown) =>
-                        logger.warn(
-                          { error, threadId: event.id },
-                          "Code: could not checkpoint the turn",
-                        ),
-                      )
-                  : undefined,
-              )
-              .finally(() => emit(eventListeners, { instance, event }));
+              );
+            const settled =
+              event.type === "turn_ended" && !event.outcome.working
+                ? hub
+                    .serial(sendLockKey(event.id), () =>
+                      recorded.then(() => checkpointTurn(event.id)),
+                    )
+                    .catch((error: unknown) =>
+                      logger.warn(
+                        { error, threadId: event.id },
+                        "Code: could not checkpoint the turn",
+                      ),
+                    )
+                : recorded;
+            void settled.finally(() => emit(eventListeners, { instance, event }));
           }),
         );
         try {

@@ -10,6 +10,8 @@ import {
   createWorkspace,
   type Workspace,
 } from "../../../apps/web/src/server/api/code/code.workspace";
+import { sendTurn } from "../../../apps/web/src/server/api/code/code.turns";
+import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "./projects/local-exec";
 import { fakeGitHub, type FakeGitHub } from "./projects/fake-github";
@@ -173,13 +175,38 @@ describe("reverting to a checkpoint while an agent works", () => {
     );
     await reverting;
     harness.endTurn(thread.nativeId);
-    setTimeout(release, 300);
+    await eventually(async () =>
+      expect((await runsOf(thread.id)).at(-1)?.status).not.toBe("running"),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
 
     expect((await revert).status).toBe(200);
     await eventually(async () => {
       const reasons = (await checkpointsOfThread(thread.id)).body.data!.map((c) => c.reason);
       expect(reasons).toEqual(["turn", "before_revert", "start"]);
     });
+  });
+
+  it("checkpoints the ended turn before a send that follows it", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    const order: string[] = [];
+    const checkpoint = ws.checkpoint.bind(ws);
+    ws.checkpoint = async (worktree, ref) => {
+      order.push("checkpoint");
+      return checkpoint(worktree, ref);
+    };
+    const send = harness.send.bind(harness);
+    harness.send = async (nativeId, input) => {
+      order.push("send");
+      return send(nativeId, input);
+    };
+
+    harness.endTurn(thread.nativeId);
+    await sendTurn(thread.id, { message: "Now the tests" }, { trigger: "owner" });
+
+    await eventually(async () => expect(order).toEqual(["checkpoint", "send"]));
   });
 
   it("still reverts once the agent has stopped", async () => {
