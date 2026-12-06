@@ -67,10 +67,28 @@ export async function conversationOwner(
     : undefined;
 }
 
+function ownerUnknown(conversation: number | string, error: unknown): undefined {
+  logger.warn(
+    { error, conversation },
+    "Could not look up a conversation's owner; treating it as disabled",
+  );
+  return undefined;
+}
+
+export async function ownerOrNone(
+  conversation: number | string,
+): Promise<ConversationOwner | undefined> {
+  try {
+    return await conversationOwner(conversation);
+  } catch (error) {
+    return ownerUnknown(conversation, error);
+  }
+}
+
 export async function chatOwner(
   conversation: number | string,
 ): Promise<ConversationBot | undefined> {
-  const owner = await conversationOwner(conversation);
+  const owner = await ownerOrNone(conversation);
   return owner?.kind === "chat" ? owner.bot : undefined;
 }
 
@@ -101,13 +119,7 @@ export async function ownerTurnOf(
   conversation: number,
   runtime: () => ChatReader,
 ): Promise<OwnerTurn> {
-  const owner = await conversationOwner(conversation).catch((error: unknown) => {
-    logger.warn(
-      { error, conversation },
-      "Could not look up a conversation's owner; treating it as disabled",
-    );
-    return undefined;
-  });
+  const owner = await ownerOrNone(conversation);
   if (!owner) return { status: "disabled" };
   const reader: ChatReader = { readChat: (ref) => runtime().readChat(ref) };
   if (await isUnattended(conversation, reader, owner)) return { status: "unattended", owner };

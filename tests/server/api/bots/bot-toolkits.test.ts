@@ -99,6 +99,7 @@ describe("a plugin's feature switch", () => {
     id: "mailer",
     feature: "browser",
     toolsets: () => [mailCapability([])],
+    defaults: { bots: ["mail"] },
   });
   const input = { env: appEnv({}), config: EMPTY_MODEL_CONFIG };
 
@@ -113,6 +114,15 @@ describe("a plugin's feature switch", () => {
     expect(pluginToolsets(input).map((toolset) => toolset.id)).not.toContain("browser");
     setFeature("browser", true);
     expect(pluginToolsets(input, [mailer]).map((toolset) => toolset.id)).toEqual(["mail"]);
+  });
+
+  it("gives bots the plugin's toolsets, and expects them installed, only while its switch is on", () => {
+    setFeature("browser", false);
+    expect(botToolkits({ modelId: "vision-model" }, catalog, [mailer])).not.toContain("mail");
+    expect(missingToolkits([], [mailer])).not.toContain("mail");
+    setFeature("browser", true);
+    expect(botToolkits({ modelId: "vision-model" }, catalog, [mailer])).toContain("mail");
+    expect(missingToolkits([], [mailer])).toContain("mail");
   });
 
   it("uninstalls and reinstalls the plugin's toolsets as its switch changes", async () => {

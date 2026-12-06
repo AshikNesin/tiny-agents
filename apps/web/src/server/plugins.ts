@@ -146,7 +146,7 @@ export function pluginDefaultToolsets(
   chat: keyof ToolsetDefaults,
   list: readonly AppPlugin[] = plugins(),
 ): string[] {
-  return list.flatMap((plugin) => [...(plugin.defaults?.[chat] ?? [])]);
+  return list.filter(pluginOn).flatMap((plugin) => [...(plugin.defaults?.[chat] ?? [])]);
 }
 
 export function attachPlugins(

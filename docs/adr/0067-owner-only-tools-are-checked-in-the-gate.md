@@ -79,6 +79,8 @@ feature knew the routines feature by name.
 - An owner-only tool in a conversation no bot owns is refused with the same
   text, where self-improve, memory and the bot builder used to say they were
   "not available".
-- An owner-only tool costs one owner lookup in the gate and one in its store.
+- An owner-only tool costs one owner lookup in the gate, and one more in a
+  store that works on the bot's own data; the task store is global and looks
+  up no owner.
 - `openTestRuntime` (`packages/agent/src/testing.ts`) treats every turn as the
   owner's unless a test passes `isOwnerTurn`.

@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { createBotCreationStore } from "../../../../apps/web/src/server/api/bots/bot-builder.store";
 import { bots, db } from "../../../../apps/web/src/server/db";
-import { createFakeRuntime, fakeModel, resetAppTables, seedBot } from "../../fixtures";
+import {
+  createFakeRuntime,
+  fakeModel,
+  resetAppTables,
+  seedBot,
+  whileTableIsMissing,
+} from "../../fixtures";
 
 const fake = createFakeRuntime();
 const store = createBotCreationStore(() => fake as never);
@@ -25,6 +31,13 @@ const input = {
 };
 
 describe("createBotCreationStore", () => {
+  it("refuses as disabled when the conversation's owner can't be looked up", async () => {
+    await expect(
+      whileTableIsMissing("routine_runs", () => store.create(424_242, input)),
+    ).resolves.toEqual({ status: "disabled" });
+    expect(await db.$count(bots, eq(bots.name, input.name))).toBe(0);
+  });
+
   it("creates the bot on the owner's turn, on the creator's model by default", async () => {
     const { conversationId } = await chief();
     const result = await store.create(conversationId, input);

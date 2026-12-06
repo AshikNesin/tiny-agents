@@ -1,6 +1,6 @@
 import { CATEGORY_ORDER, extractedMemorySchema, type MemoryCategory } from "./memories.domain";
 import { memoryLedger } from "./memories.ledger";
-import { conversationOwner } from "../bots/bots.owner";
+import { conversationOwner, ownerOrNone } from "../bots/bots.owner";
 import type { MemoryStore } from "@tiny-agents/agent";
 
 function order(category: string): number {
@@ -20,7 +20,7 @@ function wordsOf(text: string): string[] {
 
 export function createMemoryStore(): MemoryStore {
   const writable = async (conversationId: number) => {
-    const owner = await conversationOwner(conversationId);
+    const owner = await ownerOrNone(conversationId);
     return owner?.bot.memoryEnabled ? owner.bot : ("disabled" as const);
   };
 

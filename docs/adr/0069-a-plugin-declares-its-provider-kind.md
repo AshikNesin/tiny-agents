@@ -1,6 +1,6 @@
 # 0069: A plugin declares its provider kind's rules
 
-- Status: **accepted** (amends 0060)
+- Status: **accepted** (amends [0060](0060-a-small-core-and-plugins.md))
 - Date: 2026-12-06
 
 ## Context
@@ -36,7 +36,8 @@ set of name checks.
   owner `on` if `plugins()` runs it. The rules describe a saved account, which
   stays when its plugin is off, so a Claude plan account can still be renamed
   and keeps its fallback with claude-code off, as before. Only `listModels`
-  needs the plugin running; with it off, discovery names the plugin to turn on.
+  needs the plugin running; with it off, refreshing an account names the
+  plugin to turn on, and discovering for a new account finds no models.
 - **Claude Code's listing moved into its package.** `discoverClaudePlan`
   (`packages/claude-code/src/models.ts`) turns what Claude Code lists into
   models and its errors into `DiscoveryError`s. `discoverModels` no longer
@@ -77,9 +78,9 @@ set of name checks.
 
 ## Consequences
 
-- A plugin with an account kind of its own declares rules and gets keyless,
-  single-account, fallback, max-turn and listing behaviour without a core
-  edit. `tests/server/routes/models.routes.test.ts` checks this with a test
+- A plugin declares rules for a provider kind the core already lists and
+  gets keyless, single-account, fallback, max-turn and listing behaviour
+  without a core edit. `tests/server/routes/models.routes.test.ts` checks this with a test
   plugin that declares the rules for `gemini`.
 - Errors take the kind's label: "The Claude plan account takes no key.",
   "This account has no fallback.", "This account has no max turns."

@@ -53,6 +53,14 @@ const INJECT: Partial<Record<Kind, { name: string; format: string }>> = {
   },
 };
 
+function ruleSettings(saved: Record<string, unknown>): Record<string, unknown> {
+  const { fallbackModelId, maxTurns } = saved;
+  return {
+    ...(fallbackModelId !== undefined ? { fallbackModelId } : {}),
+    ...(maxTurns !== undefined ? { maxTurns } : {}),
+  };
+}
+
 function keyHint(key: string): string {
   const tail = key.slice(-4);
   const head = key.match(/^[A-Za-z]+[-_]/)?.[0] ?? "";
@@ -73,7 +81,7 @@ export async function listAccounts(): Promise<AccountListData> {
 }
 
 async function storeKey(kind: Kind, name: string, baseUrl: string | null, key: string) {
-  const inject = INJECT[kind];
+  const inject = kindRules(kind).connectionless ? undefined : INJECT[kind];
   if (!inject) throw Boom.badRequest(`The ${kindLabel(kind)} account takes no key.`);
   const host = providerHost({ kind, baseUrl });
   if (!host) throw Boom.badRequest("Set the endpoint before the key.");
@@ -312,14 +320,18 @@ export async function updateConnection(
   if (before !== after && row.credentialItemId && !input.apiKey) {
     throw Boom.badRequest("The endpoint's host changed: enter the key for the new endpoint.");
   }
+  const saved = parseObject(row.settingsJson);
   const settings = input.settings
-    ? settingsFor({
-        ...input,
-        kind,
-        settings: input.settings,
-        viaProviderId: row.viaProviderId,
-      } as CreateAccountDTO)
-    : parseObject(row.settingsJson);
+    ? {
+        ...ruleSettings(saved),
+        ...settingsFor({
+          ...input,
+          kind,
+          settings: input.settings,
+          viaProviderId: row.viaProviderId,
+        } as CreateAccountDTO),
+      }
+    : saved;
   const key = input.apiKey ?? (await storedKey(row));
   const found =
     row.discovery === "auto"

@@ -662,6 +662,49 @@ describe("models routes", () => {
     expect((await call(`/models/${added.body.data.id}`, { method: "DELETE" })).status).toBe(200);
   });
 
+  it("keeps an account's max turns when its connection is edited, and stores no key for a kind that takes none", async () => {
+    const rules = (connectionless: boolean): AppPlugin =>
+      definePlugin({
+        id: "tiny-kind",
+        surface: {
+          providerKinds: [{ kind: "openai-chat", connectionless, maxTurns: true }],
+        },
+      });
+    const turnsPlugin = rules(false);
+    bindProviderKinds(pluginProviderKinds([turnsPlugin], [turnsPlugin]));
+    const token = await stepUp();
+    const created = (await createAccount(token)).body.data;
+    const turns = await call(`/models/providers/${created.id}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(created.version) },
+      json: { maxTurns: 40 },
+    });
+    expect(turns.status).toBe(200);
+    const edited = await call(`/models/providers/${created.id}/connection`, {
+      method: "PUT",
+      stepUp: token,
+      json: { settings: {} },
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.settings).toMatchObject({ maxTurns: 40 });
+
+    const keyless = rules(true);
+    bindProviderKinds(pluginProviderKinds([keyless], [keyless]));
+    const keyed = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: {
+        kind: "openai-chat",
+        apiKey: SENTINEL,
+        allowPrivateNetwork: false,
+        discovery: "manual",
+        models: ["model-a"],
+      },
+    });
+    expect(keyed.status).toBe(400);
+    expect(keyed.body.error?.message).toBe("The OpenAI Chat account takes no key.");
+  });
+
   it("gives a provider kind the rules its plugin declares, without the core naming it", async () => {
     const gemini = { kind: "gemini", allowPrivateNetwork: false, models: [] };
     const create = async () =>

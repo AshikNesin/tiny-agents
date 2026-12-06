@@ -1,6 +1,6 @@
 # 0062: Plugins declare their feature switch and defaults; one turn lifecycle
 
-- Status: **accepted**
+- Status: **accepted** (amends [0060](0060-a-small-core-and-plugins.md))
 - Date: 2026-12-06
 
 ## Context
@@ -26,16 +26,17 @@ features, but two things still lived outside it.
 
 - **A plugin declares its gate and its defaults** (`PluginParts` in
   `packages/plugin/src/index.ts`): `feature`, the switch that must be on for
-  its toolsets to install, and `defaults`, the toolset ids a bot (`bots`) and
-  a project bot (`projectBots`) select. The app sets the switch type to
+  its toolsets to install and its defaults to be selected, and `defaults`, the
+  toolset ids a bot (`bots`) and a project bot (`projectBots`) select. The app sets the switch type to
   `FeatureName`, so a misspelt switch fails the typecheck. The fields are
   optional, so the contract number stays 1.
 - **The core builds its lists from `plugins()`.** `pluginToolsets` leaves out
   a plugin whose switch is off; `reinstallPluginToolsets` reinstalls every
   plugin's toolsets when a setting changes, and leaves out those switched
-  off; `botToolkits` and `missingToolkits` read `pluginDefaultToolsets`. Only
-  the core's own toolsets stay a core list (`CORE_BOT_TOOLKITS` in
-  `bot-toolkits.ts`).
+  off; `botToolkits` and `missingToolkits` read `pluginDefaultToolsets`, which
+  leaves out the defaults of a plugin whose switch is off. Only the core's own
+  toolsets stay core lists (`CORE_BOT_TOOLKITS` and
+  `CORE_PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`).
 - **A plugin can attach to the HTTP server** through the app's surface field
   `attach`, which `attachPlugins` calls once the server exists. Browser and
   computer use it for their VNC sockets, and close their sessions in their
@@ -88,8 +89,8 @@ features, but two things still lived outside it.
 
 ## Consequences
 
-- A new plugin's toolset reaches bots by adding its id to `defaults`; no
-  core file changes.
+- Once a plugin is registered in `plugins()`, its toolset reaches bots by
+  adding its id to `defaults`; no bot-toolkit list changes.
 - A bot's enabled toolsets are now ordered plugin defaults first, then the
   core's. The order sets the order of prompt sections, not what a bot can do.
 - A runtime opened without `turnLifecycle().hooks` (tests, the default of

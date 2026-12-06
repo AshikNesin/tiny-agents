@@ -84,8 +84,14 @@ describe("the turn lifecycle", () => {
       ]),
     );
     const events = heard.map(([event]) => event);
-    expect(events.filter((event) => event === "turn.started")).toHaveLength(1);
-    expect(events.filter((event) => event === "turn.ended")).toHaveLength(1);
+    expect([...events].sort()).toEqual([
+      "approval.answered",
+      "approval.waiting",
+      "message.received",
+      "tool.finished",
+      "turn.ended",
+      "turn.started",
+    ]);
     expect(events.at(-1)).toBe("turn.ended");
 
     stopTurns();

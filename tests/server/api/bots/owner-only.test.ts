@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { users } from "@groot/core/database/schema";
+import { eq } from "drizzle-orm";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import {
   fauxAssistantMessage,
@@ -25,9 +26,12 @@ const refused = (tool: string) =>
   "Ask the owner to do it from one of their own chats.";
 const REFUSED = refused("list_tasks");
 
+const guestUsers: number[] = [];
+
 afterEach(async () => {
   await closeAgentRuntime();
   await resetAppTables();
+  for (const id of guestUsers.splice(0)) await db.delete(users).where(eq(users.id, id));
 });
 
 async function tasksChat(): Promise<{ runtime: AgentRuntime; ref: number }> {
@@ -59,6 +63,7 @@ async function shareWithGuest(botId: string): Promise<void> {
     .insert(users)
     .values({ email: `${randomUUID()}@example.com`, password: "x" })
     .returning();
+  guestUsers.push(guest!.id);
   await db.insert(botGuests).values({ botId, userId: guest!.id });
 }
 

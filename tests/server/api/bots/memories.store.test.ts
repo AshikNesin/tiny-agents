@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { and, eq, like } from "drizzle-orm";
 import { createMemoryStore } from "../../../../apps/web/src/server/api/memories/memories.store";
 import { bots, db, memories, routines } from "../../../../apps/web/src/server/db";
-import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
+import { resetAppTables, seedBot as seedBotRow, whileTableIsMissing } from "../../fixtures";
 
 const memoryStore = createMemoryStore();
 
@@ -99,6 +99,15 @@ describe("memoryStore.remember", () => {
     expect(await remember(conversationId, input)).toEqual({
       status: "disabled",
     });
+  });
+
+  it("treats a conversation whose owner can't be looked up as disabled", async () => {
+    await expect(
+      whileTableIsMissing("routine_runs", () => remember(424_242, input)),
+    ).resolves.toEqual({ status: "disabled" });
+    await expect(
+      whileTableIsMissing("routine_runs", () => memoryStore.forget!(424_242, { text: "Pune" })),
+    ).resolves.toEqual({ status: "disabled", removed: [] });
   });
 
   it("enforces the active budget and validates memory inputs", async () => {
