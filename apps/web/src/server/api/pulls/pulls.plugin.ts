@@ -1,9 +1,25 @@
+import { logger } from "@groot/core/logger";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
-import { registerPullJobs } from "./pulls.reconcile";
+import { codeHub } from "../code/code.hub";
+import { rearmReconcilers, registerPullJobs } from "./pulls.reconcile";
 import pullsRoutes from "./pulls.routes";
+import { readPullTurns } from "./pulls.service";
 
 export const pullsPlugin: AppPlugin = definePlugin({
   id: "pulls",
   surface: { routes: pullsRoutes, jobs: registerPullJobs },
+  start() {
+    void rearmReconcilers()
+      .then((armed) => armed && logger.info(`Pulls: re-armed ${armed} pull request reconciler(s)`))
+      .catch((error: unknown) => logger.warn({ error }, "Pulls: could not re-arm PR reconcilers"));
+    const hub = codeHub();
+    if (!hub) {
+      logger.warn(
+        "Pulls: no Code hub runs, so turn ends are not read; start the code plugin before pulls",
+      );
+      return undefined;
+    }
+    return { stop: readPullTurns(hub) };
+  },
 });
