@@ -10,32 +10,23 @@ import {
   type BotAgentConfig,
 } from "@tiny-agents/agent";
 import {
-  createClaudeCodeHarness,
   createPiHarness,
   HarnessError,
   type HarnessHost,
   type HarnessInstance,
-  type InstanceStatus,
   type PiPort,
   type PiThreadConfig,
 } from "@tiny-agents/code/server";
 import type { ModelOption } from "@tiny-agents/code/contracts";
-import type { ClaudeWorkerLocator } from "@tiny-agents/claude-code";
 import { appEnv, type AppEnv } from "../../env";
 import { TOOL_SEARCH_TOOLKIT } from "../bots/bot-toolkits";
 import { ownerToolPermissions } from "../bots/tool-permissions";
-import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { agentRuntimeReady, getAgentRuntime } from "../bots/bots.runtime";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { threadIndex } from "./code.store";
-import {
-  claudeCodeSkills,
-  claudeCodeTools,
-  codeToolChoices,
-  nativeSkills,
-  sharedConnectionToolkits,
-} from "./code.tools";
+import { codeToolChoices, nativeSkills, sharedConnectionToolkits } from "./code.tools";
+import { pluginCodeHarnesses } from "../../plugins";
 import { reachedSkills } from "../bots/bot-reach";
 
 const SKILLS_TOOLKIT = "skills";
@@ -56,77 +47,6 @@ export interface RegistryOptions {
   env?: AppEnv;
   host?: HarnessHost;
   extra?: HarnessInstance[];
-}
-
-function claudeCodeHarness(env: AppEnv, host: HarnessHost): HarnessInstance | undefined {
-  if (!agentRuntimeReady() || !getAgentRuntime().catalog.claudePlan()?.enabled) return undefined;
-  const locator = sharedClaudeWorkerLocator(env);
-  if (!locator) return undefined;
-  let hint: InstanceStatus | undefined;
-  let poll: ReturnType<typeof setInterval> | undefined;
-  const readLogin = () =>
-    void locator
-      .account()
-      .then((account) => {
-        hint = claudeSignInHint(account);
-      })
-      .catch(keepTheLastHintWhileTheWorkerIsUnreachable);
-  const harness = createClaudeCodeHarness({
-    host,
-    resolveWorker: () => locator.resolve(),
-    tools: claudeCodeTools(),
-    toolChoices: () => codeToolChoices(),
-    skills: claudeCodeSkills,
-    status: () => hint ?? { state: "connected" },
-    models: claudePlanModels,
-  });
-  return {
-    ...harness,
-    start() {
-      harness.start();
-      if (poll) return;
-      readLogin();
-      poll = setInterval(readLogin, 5 * 60_000);
-      poll.unref?.();
-    },
-    stop() {
-      clearInterval(poll);
-      poll = undefined;
-      harness.stop();
-    },
-  };
-}
-
-function keepTheLastHintWhileTheWorkerIsUnreachable(): void {}
-
-type ClaudeAccount = Awaited<ReturnType<ClaudeWorkerLocator["account"]>>;
-
-function claudeSignInHint(account: ClaudeAccount): InstanceStatus | undefined {
-  if (account.state === "ready" && !account.subscription) {
-    return {
-      state: "reconnecting",
-      detail: "Sign Claude Code in: Settings → Models → Claude plan → Sign in.",
-    };
-  }
-  if (account.state === "installing") {
-    return { state: "connecting", detail: "Setting up Claude Code on the sandbox…" };
-  }
-  if (account.state === "error") return { state: "reconnecting", detail: account.detail };
-  return undefined;
-}
-
-function claudePlanModels(): ModelOption[] {
-  if (!agentRuntimeReady()) return [];
-  return getAgentRuntime()
-    .catalog.list({ type: "chat", enabledOnly: true })
-    .filter((model) => model.providerKind === "claude-plan" && model.available)
-    .map((model) => ({
-      id: model.upstreamId,
-      label: model.name,
-      contextWindow: model.contextWindow,
-      supportsReasoning: model.reasoning,
-      supportsImages: model.vision,
-    }));
 }
 
 function nativeModels(runtime: AgentRuntime): ModelOption[] {
@@ -228,9 +148,7 @@ function nativeHarness(env: AppEnv, host: HarnessHost): HarnessInstance | undefi
 export function buildHarnesses(options: RegistryOptions = {}): HarnessInstance[] {
   const env = options.env ?? appEnv();
   const host = options.host ?? harnessHost();
-  const instances: HarnessInstance[] = [];
-  const claude = claudeCodeHarness(env, host);
-  if (claude) instances.push(claude);
+  const instances: HarnessInstance[] = pluginCodeHarnesses({ env, host });
   const native = nativeHarness(env, host);
   if (native) instances.push(native);
   instances.push(...(options.extra ?? []));

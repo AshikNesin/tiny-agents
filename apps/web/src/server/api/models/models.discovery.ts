@@ -1,11 +1,11 @@
 import {
+  DiscoveryError,
   discoverModels,
   gatewayCustomBaseUrl,
   resolveCapabilities,
   type DiscoveredModel,
 } from "@tiny-agents/models";
-import { listClaudeCodeModels } from "@tiny-agents/claude-code";
-import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
+import { pluginClaudePlanLister } from "../../plugins";
 import { guardedGet } from "./models.fetch";
 import type { DiscoverDTO } from "./models.schema";
 import type { DiscoveredModels } from "../../../shared/api/models";
@@ -88,11 +88,6 @@ export async function discoverAt(input: Endpoint): Promise<DiscoveredModel[]> {
   return discoverDirect(input);
 }
 
-function claudePlanLister(): (() => ReturnType<typeof listClaudeCodeModels>) | undefined {
-  const locator = sharedClaudeWorkerLocator();
-  return locator ? () => listClaudeCodeModels(() => locator.resolve()) : undefined;
-}
-
 export async function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
   if (input.kind !== "claude-plan") return discoverAt(input);
   try {
@@ -102,10 +97,21 @@ export async function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
   }
 }
 
+function claudePlanLister() {
+  const list = pluginClaudePlanLister();
+  if (!list) {
+    throw new DiscoveryError(
+      "unreachable",
+      "Claude plan models need the claude-code plugin: add claude-code to PLUGINS and restart.",
+    );
+  }
+  return list;
+}
+
 async function discoverDirect(input: Endpoint): Promise<DiscoveredModel[]> {
   const baseUrl = canonicalEndpoint(input);
-  const listClaudePlan = input.kind === "claude-plan" ? claudePlanLister() : undefined;
   try {
+    const listClaudePlan = input.kind === "claude-plan" ? claudePlanLister() : undefined;
     return await discoverModels({
       kind: input.kind,
       baseUrl,

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   resetTerminalTicketsForTests,
   redeemTerminalTicket,
@@ -87,7 +87,10 @@ describe("terminal routes", () => {
     resetTerminalTicketsForTests();
     app = createTestApp();
   });
-  afterEach(() => setTerminalServiceForTests(undefined));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    setTerminalServiceForTests(undefined);
+  });
 
   it("requires a JWT", async () => {
     const res = await call(app, "GET", "/api/v1/terminal/sessions", { auth: false });
@@ -146,7 +149,16 @@ describe("terminal routes", () => {
     expect(clamped.status).toBe(400);
   });
 
+  it("refuses the Claude sign-in preset while the claude-code plugin is off", async () => {
+    const login = await call(app, "POST", "/api/v1/terminal/sessions", {
+      json: { run: "claude-login" },
+    });
+    expect(login.status).toBe(400);
+    expect(login.body.error?.message).toBe('No plugin offers the terminal preset "claude-login".');
+  });
+
   it("opens a Claude sign-in tab from a preset, never from free text", async () => {
+    vi.stubEnv("PLUGINS", "claude-code");
     const login = await call(app, "POST", "/api/v1/terminal/sessions", {
       json: { run: "claude-login" },
     });

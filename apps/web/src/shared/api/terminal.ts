@@ -22,7 +22,7 @@ export interface TerminalList {
 export interface TerminalCreateBody {
   cols?: number;
   rows?: number;
-  run?: "claude-login";
+  run?: string;
 }
 
 export interface TerminalTicket {

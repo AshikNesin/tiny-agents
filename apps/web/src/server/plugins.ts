@@ -1,6 +1,7 @@
 import { logger } from "@groot/core/logger";
 import type { AgentHooks, AgentRuntime, Capability, HarnessPlugin } from "@tiny-agents/agent";
-import type { ModelConfig, ModelProvider } from "@tiny-agents/models";
+import type { DiscoverInput, ModelConfig, ModelProvider } from "@tiny-agents/models";
+import type { HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
 import {
   checkPlugins,
   hooksOf,
@@ -35,8 +36,16 @@ export interface PluginHost {
   channel: Channel;
 }
 
+export interface CodeHarnessInput {
+  env: AppEnv;
+  host: HarnessHost;
+}
+
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
+  codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined;
+  listClaudePlan?: () => NonNullable<DiscoverInput["listClaudePlan"]>;
+  terminalLines?: () => Readonly<Record<string, string>>;
 };
 
 export interface ToolsetInput {
@@ -108,6 +117,34 @@ export function pluginHarnesses(
   list: readonly AppPlugin[] = plugins(),
 ): HarnessPlugin[] {
   return list.flatMap((plugin) => [...(plugin.harnesses?.(input) ?? [])]);
+}
+
+export function pluginCodeHarnesses(
+  input: CodeHarnessInput,
+  list: readonly AppPlugin[] = plugins(input.env),
+): HarnessInstance[] {
+  return list.flatMap((plugin) => plugin.surface?.codeHarness?.(input) ?? []);
+}
+
+export function pluginClaudePlanLister(
+  list: readonly AppPlugin[] = plugins(),
+): NonNullable<DiscoverInput["listClaudePlan"]> | undefined {
+  for (const plugin of list) {
+    const lister = plugin.surface?.listClaudePlan?.();
+    if (lister) return lister;
+  }
+  return undefined;
+}
+
+export function pluginTerminalLine(
+  preset: string,
+  list: readonly AppPlugin[] = plugins(),
+): string | undefined {
+  for (const plugin of list) {
+    const line = plugin.surface?.terminalLines?.()[preset];
+    if (line) return line;
+  }
+  return undefined;
 }
 
 export function pluginProviders(list: readonly AppPlugin[] = plugins()): ModelProvider[] {

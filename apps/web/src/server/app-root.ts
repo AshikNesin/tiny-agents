@@ -1,7 +1,6 @@
 import type { JWK } from "jose";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
-import type { ClaudeWorkerLocator } from "@tiny-agents/claude-code";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
 import type { TerminalService } from "@tiny-agents/sandbox/terminal";
 import type { ComputerSessions } from "@tiny-agents/sandbox/computer";
@@ -12,6 +11,7 @@ import type { SseStream } from "./api/bots/bots.sse";
 import type { ChatTitler } from "./api/bots/chats.title";
 import type { SideCaller } from "./api/bots/side-call";
 import type { PluginListeners } from "./plugins";
+import type { ClaudeWorkerSlot } from "./api/claude-code/claude-code.worker";
 import type { AppAuth } from "@tiny-agents/github";
 import type { CodeGitHub } from "./api/code/code.github";
 import type { CodeBranchNamer } from "./api/code/code.naming";
@@ -54,7 +54,7 @@ export interface App {
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
-  claudeWorker?: { connection: SandboxConnection; locator: ClaudeWorkerLocator };
+  claudeWorker?: ClaudeWorkerSlot;
   terminalService?: TerminalService;
   dictationEngine?: DictationEngine;
   dictationModel?: DictationModelLoad;

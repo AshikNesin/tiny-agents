@@ -326,6 +326,26 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "apps/web/src/**",
+    except: [
+      "apps/web/src/server/api/claude-code/**",
+      "apps/web/src/server/plugins.ts",
+      "apps/web/src/server/app-root.ts",
+    ],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-code/claude-code\\.",
+          message:
+            "R11: Only the claude-code plugin (apps/web/src/server/api/claude-code/) knows Claude Code (ADR 0059). Another feature reads what it needs from the plugin surface through plugins.ts (pluginCodeHarnesses, pluginClaudePlanLister, pluginTerminalLine), so it keeps working with the plugin off.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox/**",
     enabled: true,
     restrict: {
@@ -390,14 +410,13 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R14",
     kind: "import",
     scope: "apps/web/src/server/api/code/**",
-    except: ["apps/web/src/server/api/code/code.registry.ts"],
     enabled: true,
     restrict: {
       patterns: [
         {
-          regex: "^@tiny-agents/claude-worker(/|$)|(^|/)sandbox/claude-worker$",
+          regex: "^@tiny-agents/claude-(worker|code)(/|$)|(^|/)claude-code/claude-code\\.worker$",
           message:
-            "R14: the app's Code layer serves every harness (ADR 0011, ADR 0025). Only code.registry.ts names the Claude worker; shared git and diff logic goes in @tiny-agents/git, harness-specific behaviour behind the HarnessInstance contract.",
+            "R14: the app's Code layer serves every harness (ADR 0011, ADR 0025). It names no harness's worker: a plugin adds its Code harness through the codeHarness surface; shared git and diff logic goes in @tiny-agents/git, harness-specific behaviour behind the HarnessInstance contract.",
         },
       ],
     },

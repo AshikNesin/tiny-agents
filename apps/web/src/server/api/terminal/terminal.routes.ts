@@ -2,7 +2,6 @@ import { reply, routes } from "../routes";
 import { z } from "zod";
 import { Boom } from "@groot/core/errors";
 import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/controller.utils";
-import { claudeLoginShellLine } from "@tiny-agents/claude-code";
 import {
   parseSessionName,
   SessionBusyError,
@@ -15,6 +14,7 @@ import {
   type TerminalStatus,
 } from "@tiny-agents/sandbox/terminal";
 import { issueTerminalTicket } from "./terminal.ws";
+import { pluginTerminalLine } from "../../plugins";
 import { getTerminalService } from "./terminal.instance";
 import type { Deleted } from "../../../shared/api/common";
 import {
@@ -29,12 +29,14 @@ const router = routes();
 const createSchema: z.ZodType<TerminalCreateBody> = z.object({
   cols: z.number().int().min(2).max(500).optional(),
   rows: z.number().int().min(2).max(300).optional(),
-  run: z.enum(["claude-login"]).optional(),
+  run: z.string().min(1).optional(),
 });
 
-const RUN_LINES: Record<"claude-login", string> = {
-  "claude-login": claudeLoginShellLine(),
-};
+function presetLine(preset: string): string {
+  const line = pluginTerminalLine(preset);
+  if (!line) throw Boom.badRequest(`No plugin offers the terminal preset "${preset}".`);
+  return line;
+}
 
 const DEFAULT_COLS = 120;
 const DEFAULT_ROWS = 34;
@@ -72,7 +74,7 @@ router.on(E.create, "signedIn", async (c) => {
     const created = await getTerminalService().create(
       body.cols ?? DEFAULT_COLS,
       body.rows ?? DEFAULT_ROWS,
-      body.run ? { typeLine: RUN_LINES[body.run] } : undefined,
+      body.run ? { typeLine: presetLine(body.run) } : undefined,
     );
     return reply(c, sessionDto(created), 201);
   } catch (error) {

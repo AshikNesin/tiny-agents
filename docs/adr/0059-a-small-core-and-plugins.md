@@ -114,9 +114,14 @@ extensions do. Later, a plugin should be installable from npm.
   Settings switch, because harnesses are fixed when the runtime opens:
   changing them needs a restart either way. Its data did not move: entries
   keep their `claude.*` kinds and its state document keeps the kind
-  `tiny.claude-plan`, so conversations from before read the same. The Code
-  workspace, the terminal's sign-in line and model discovery still use the
-  package's Claude worker locator; they are Claude features of the app, not
-  of the core.
+  `tiny.claude-plan`, so conversations from before read the same. - **The app's Claude features are behind the plugin too.** The Code page's
+  Claude Code harness, Claude plan model discovery and the terminal's sign-in
+  preset come from the plugin's surface (`codeHarness`, `listClaudePlan`,
+  `terminalLines`), read through `plugins.ts`. With the plugin off, the Code
+  page offers no Claude Code harness, discovery says the plugin is off, and
+  the sign-in preset is refused. Lint R11 keeps every other app file from
+  importing `@tiny-agents/claude-code` or the plugin's files. Each field has
+  one user today; they are kept because a second coding harness or terminal
+  preset fits them without a new field.
 - **Not built, on purpose: a database file per npm plugin.** No npm plugin
   exists yet. Build it with the first one that needs storage of its own.

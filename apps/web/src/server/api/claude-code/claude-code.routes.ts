@@ -2,7 +2,7 @@ import { ClaudePlan, claudePlanState } from "@tiny-agents/claude-code";
 import { claudeCodeEndpoints as C } from "../../../shared/api/bots";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import { reply, routes } from "../routes";
-import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
+import { sharedClaudeWorkerLocator } from "./claude-code.worker";
 
 const router = routes();
 

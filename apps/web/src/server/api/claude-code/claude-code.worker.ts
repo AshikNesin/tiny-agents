@@ -1,9 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createSandboxClaudeWorker, type ClaudeWorkerLocator } from "@tiny-agents/claude-code";
-import { sandboxConnection } from "./sandbox-host";
+import type { SandboxConnection } from "@tiny-agents/sandbox";
+import { sandboxConnection } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
+
+export interface ClaudeWorkerSlot {
+  connection: SandboxConnection;
+  locator: ClaudeWorkerLocator;
+}
 
 const WORKER_EXTERNALS = ["@anthropic-ai/claude-agent-sdk", "ws", "zod"];
 

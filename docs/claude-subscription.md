@@ -19,7 +19,8 @@ You need a sandbox: `SANDBOX_HOST` (the Tailscale VM) or the local
 container from `pnpm sandbox:up` ([local sandbox](guides/local-sandbox.md)).
 Claude Code is an opt-in plugin: set `PLUGINS=claude-code` and restart.
 Without it, Claude plan models show "its plugin is off" and no bot can use
-them.
+them, the Code page has no Claude Code harness, **Check models** says the
+plugin is off, and **Sign in to Claude** is refused.
 
 1. In **Settings → Models**, choose **Add models**, kind **Claude plan**,
    **Check models** and **Connect**. No key and no restart.

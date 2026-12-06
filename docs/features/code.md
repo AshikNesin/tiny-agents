@@ -681,7 +681,10 @@ points to the thread for the rest.
   the watcher only reads it.
 
 - **App:** `apps/web/src/server/api/code/`:
-  - `code.registry.ts`: which harnesses run, from env.
+  - `code.registry.ts`: which harnesses run: Native from env, and each
+    plugin's `codeHarness` (Claude Code's is in
+    `apps/web/src/server/api/claude-code/claude-code.code.ts`, so it runs
+    only with `PLUGINS=claude-code`).
   - `code.hub.ts`: starts every instance, caches the decorated lists, counts
     viewers.
   - `code.watcher.ts`: delivers hand-off finishes and sends pushes.
@@ -806,7 +809,8 @@ chat bots use, with a working directory and five coding tools.
    - a `ThreadFeed` per watched thread for `watchThread`, fed the full row
      list and state (not diffs);
    - honest capabilities.
-2. Add one entry in `code.registry.ts`, with its config.
+2. Return its instance from a plugin's `codeHarness` surface (see
+   `apps/web/src/server/plugins.ts`), with its config.
 3. Make the tests pass: `capabilityProblems(instance)`,
    `threadEventProblems(events)` (on what a watcher received) and
    `turnOutcomeProblems(snapshot, outcome, ended)` must be empty, the shared

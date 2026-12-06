@@ -785,6 +785,19 @@ const FIXTURES: Record<string, Fixture> = {
       'import { harnessState, type HarnessPlugin } from "@tiny-agents/agent";\nimport type { ToolSpec } from "@tiny-agents/claude-worker";\nexport const s = harnessState;\nexport type P = [HarnessPlugin, ToolSpec];\n',
     rules: [],
   },
+  "apps/web/src/server/api/models/r11-claude-package-fail.ts": {
+    source: 'export { listClaudeCodeModels } from "@tiny-agents/claude-code";\n',
+    rules: ["R11"],
+    mentions: "Only the claude-code plugin",
+  },
+  "apps/web/src/server/api/code/r11-claude-folder-fail.ts": {
+    source: 'export { sharedClaudeWorkerLocator } from "../claude-code/claude-code.worker";\n',
+    rules: ["R11", "R14"],
+  },
+  "apps/web/src/server/api/claude-code/r11-plugin-pass.ts": {
+    source: 'export { claudeLoginShellLine } from "@tiny-agents/claude-code";\n',
+    rules: [],
+  },
   "packages/agent/src/r11-claude-code-fail.ts": {
     source: 'export { claudeCodeHarness } from "@tiny-agents/claude-code";\n',
     rules: ["R11"],

@@ -1,7 +1,16 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { generateToken } from "@groot/core/utils/jwt.utils";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import {
@@ -144,6 +153,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   bindModelRuntime(undefined);
   await closeAppRuntime();
   await db.delete(bots);
@@ -229,7 +239,23 @@ describe("models routes", () => {
     await assertNoSentinel();
   });
 
+  it("says Claude plan models need the claude-code plugin while it is off", async () => {
+    const created = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
+    });
+    const checked = await call(`/models/providers/${created.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(checked.status).toBe(400);
+    expect(checked.body.error?.message).toBe(
+      "Claude plan models need the claude-code plugin: add claude-code to PLUGINS and restart.",
+    );
+  });
+
   it("connects a Claude plan with no models until Claude Code can list them", async () => {
+    vi.stubEnv("PLUGINS", "claude-code");
     const found = await call("/models/discover", {
       method: "POST",
       stepUp: await stepUp(),

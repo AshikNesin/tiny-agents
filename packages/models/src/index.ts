@@ -19,6 +19,7 @@ export {
   PROVIDER_TEMPLATES,
   resolveCapabilities,
   type DiscoveredModel,
+  type DiscoverInput,
   type DiscoveryGet,
   type ProviderTemplate,
 } from "./discovery";

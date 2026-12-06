@@ -144,7 +144,7 @@ empty value there still reaches the VM; elsewhere empty means no sandbox.
 
 ## The Claude worker's dev bundler stays out of production
 
-`apps/web/src/server/api/sandbox/claude-worker.ts`. The dev path imports esbuild
+`apps/web/src/server/api/claude-code/claude-code.worker.ts`. The dev path imports esbuild
 through a variable specifier so the production bundle, which never takes that
 path, does not pull in a dev dependency. Do not turn it into a literal
 import.

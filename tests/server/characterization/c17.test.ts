@@ -9,7 +9,7 @@ import { authToken, installFakeRuntime } from "../fixtures";
 
 const signIn = vi.hoisted(() => ({ reads: 0 }));
 
-vi.mock("../../../apps/web/src/server/api/sandbox/claude-worker", () => {
+vi.mock("../../../apps/web/src/server/api/claude-code/claude-code.worker", () => {
   const locator = {
     mode: "sandbox",
     resolve: () => new Promise(() => undefined),
@@ -27,6 +27,7 @@ const token = await authToken("c17-owner@example.com");
 const app = createTestApp();
 let stop: (() => void) | undefined;
 afterEach(() => {
+  vi.unstubAllEnvs();
   stop?.();
   stop = undefined;
 });
@@ -37,7 +38,15 @@ const statusIds = async () =>
   ).body.data!.harnesses.map((harness) => harness.id);
 
 describe("C17: the Claude plan turned on after boot", () => {
+  it("adds no Claude Code harness while the claude-code plugin is off", () => {
+    const fake = installFakeRuntime();
+    fake.catalog.claudePlan.mockReturnValue({ enabled: true });
+
+    expect(buildHarnesses().map((instance) => instance.id)).toEqual([]);
+  });
+
   it("adds no Claude Code harness until the next boot builds the set again", async () => {
+    vi.stubEnv("PLUGINS", "claude-code");
     const fake = installFakeRuntime();
     fake.catalog.claudePlan.mockReturnValue({ enabled: false });
 
@@ -69,6 +78,7 @@ describe("Claude Code sign-in status", () => {
     const fake = installFakeRuntime();
     fake.catalog.claudePlan.mockReturnValue({ enabled: true });
     signIn.reads = 0;
+    vi.stubEnv("PLUGINS", "claude-code");
 
     const [harness] = buildHarnesses();
     expect(signIn.reads).toBe(0);
