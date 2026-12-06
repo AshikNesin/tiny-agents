@@ -436,7 +436,7 @@ describe("Computer page states", () => {
     await act(async () => answer({ apps: [{ id: "org.xfce.mousepad", name: "Mousepad" }] }));
     expect(outline(await screen.findByRole("menu"))).toMatchSnapshot("listed");
     expect(api.sent("GET", "/computer/shared/apps")).toHaveLength(1);
-    await user().click(screen.getByRole("menuitem", { name: "Mousepad" }));
+    await user().click(await screen.findByRole("menuitem", { name: "Mousepad" }));
     await waitFor(() =>
       expect(api.sent("POST", "/computer/shared/apps").map((request) => request.body)).toEqual([
         { id: "org.xfce.mousepad" },

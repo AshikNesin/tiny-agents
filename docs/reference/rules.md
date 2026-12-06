@@ -7,7 +7,7 @@ to the ids `scripts/lint/boundaries.ts` enforces.
 
 ## Rules and their enforcers
 
-R1 to R27 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+R1 to R29 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
 | Rule                                                                                                                                                                                                                                             | Enforcer                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -69,6 +69,7 @@ R1 to R27 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | The Android parsers read the JSON the server sends; `pnpm mobile:fixtures` rewrites it.                                                                                                                                                          | `tests/server/mobile/wire-fixtures.test.ts`, `WireFixturesTest.kt`               |
 | Every Android HTTP and SSE API call (not a WebSocket) is a method and path the server serves, as listed in `wire/endpoints.json`, which `pnpm mobile:fixtures` writes.                                                                           | `ApiPathsTest.kt`, `tests/server/mobile/wire-fixtures.test.ts`                   |
 | A client test fakes the network with `fakeApi()` (`tests/client/fakes/api.ts`) and renders the real modules; it never mocks or spies on a first-party module.                                                                                    | R21                                                                              |
+| A client test reads an option, menu, listbox or dialog with `await findBy*Role`, or inside `waitFor`, never a bare `getBy*Role`.                                                                                                                 | R29                                                                              |
 | A new test fails before the change and asserts behavior, not a mock of the code it covers.                                                                                                                                                       | Judgment, see Testing                                                            |
 | Turn each operator correction into a lint, type or test, and a row here.                                                                                                                                                                         | Judgment, see below                                                              |
 

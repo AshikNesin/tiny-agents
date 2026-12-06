@@ -114,8 +114,8 @@ describe("ChatPane mention wiring", () => {
     const composer = renderPane();
 
     await user.type(composer, "hey @ad");
-    expect(screen.getByRole("listbox")).toBeInTheDocument();
-    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    expect(await screen.findAllByRole("option")).toHaveLength(1);
 
     await user.type(composer, "{Enter}");
     expect(composer.value).toBe("hey @Ada ");
@@ -137,7 +137,7 @@ describe("ChatPane mention wiring", () => {
     ]);
     const composer = renderPane();
     await user.type(composer, "@");
-    const rows = screen.getAllByRole("option");
+    const rows = await screen.findAllByRole("option");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Ada");
   });
@@ -150,7 +150,7 @@ describe("ChatPane mention wiring", () => {
     ]);
     const composer = renderPane();
     await user.type(composer, "@gR");
-    expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["Grace"]);
+    expect((await screen.findAllByRole("option")).map((row) => row.textContent)).toEqual(["Grace"]);
     await user.clear(composer);
     await user.type(composer, "@zz");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
@@ -181,7 +181,7 @@ describe("ChatPane mention wiring", () => {
     seedStore(twins);
     const composer = renderPane();
     await user.type(composer, "@Ech");
-    await user.click(screen.getByRole("option", { name: /Echoes back/ }));
+    await user.click(await screen.findByRole("option", { name: /Echoes back/ }));
     await user.type(composer, "ping{Enter}");
 
     await waitFor(() => expect(sends()).toHaveLength(1));

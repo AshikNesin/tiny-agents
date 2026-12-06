@@ -116,9 +116,9 @@ describe("ChatPane slash skills", () => {
 
     await user.type(composer, "/s");
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2));
-    expect(screen.getByRole("listbox", { name: "Commands, skills and tools" })).toHaveTextContent(
-      "show-me",
-    );
+    expect(
+      await screen.findByRole("listbox", { name: "Commands, skills and tools" }),
+    ).toHaveTextContent("show-me");
     expect(screen.queryByText("shopping")).not.toBeInTheDocument();
 
     await user.type(composer, "h{Enter}");

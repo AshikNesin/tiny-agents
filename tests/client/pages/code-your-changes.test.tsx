@@ -132,7 +132,7 @@ describe("your changes to a PR", () => {
     );
     expect(screen.getByRole("button", { name: "Fold src/a.ts" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Push to PR" }));
-    const dialog = screen.getByRole("dialog", {
+    const dialog = await screen.findByRole("dialog", {
       name: "Push to the pull request",
     });
     expect(dialog).toHaveTextContent("Adds a commit to @maria's branch retry-webhooks.");
