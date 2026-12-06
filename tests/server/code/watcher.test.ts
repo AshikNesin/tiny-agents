@@ -5,10 +5,10 @@ import { reportToProject } from "../../../apps/web/src/server/api/code/code.repo
 import type { HandoffFinish } from "../../../apps/web/src/server/api/code/code.bots";
 import { createCodeHub, type CodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import {
-  follow,
   recordHandoff,
   runningHandoffs,
-} from "../../../apps/web/src/server/api/code/code.store";
+} from "../../../apps/web/src/server/api/code/code.handoffs";
+import { follow } from "../../../apps/web/src/server/api/code/code.store";
 import {
   handoffFinishText,
   startCodeWatcher,

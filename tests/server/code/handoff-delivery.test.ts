@@ -23,7 +23,7 @@ import {
   owedFinishes,
   recordHandoff,
   runningHandoffs,
-} from "../../../apps/web/src/server/api/code/code.store";
+} from "../../../apps/web/src/server/api/code/code.handoffs";
 import {
   startCodeWatcher,
   type WatcherDeps,
@@ -459,6 +459,31 @@ describe("hand-off finishes go back to the conversation that asked", () => {
         expect.stringMatching(/^\*\*Reply from Coder:\*\* Echo: .*Flaky test fixed\./s),
       ]),
     );
+  });
+
+  it("keeps a refused follow-up's hand-off with the conversation that asked before", async () => {
+    const bot = await seedBot();
+    const run = await routineRunConversation(bot);
+    watch();
+    const nativeId = await startFrom(run, "r3");
+    harness.outcomes.set(nativeId, ended("Flaky test fixed.", 1));
+    harness.endTurn(nativeId);
+    await eventually(async () => expect(await finishesIn(run)).toHaveLength(1));
+    harness.send = async () => {
+      throw new Error("the harness refused it");
+    };
+
+    await expect(
+      codeStore.send({
+        conversationId: Number(bot.conversationId),
+        idempotencyKey: "r3-follow-up",
+        threadId: `fake:${nativeId}`,
+        message: "also add a regression test",
+      }),
+    ).rejects.toThrow("the harness refused it");
+
+    const [handoff] = await db.select().from(codeHandoffs).where(eq(codeHandoffs.botId, bot.id));
+    expect([handoff!.status, handoff!.conversationId]).toEqual(["finished", String(run)]);
   });
 
   it("sends a follow-up's finish to the conversation that sent the follow-up", async () => {

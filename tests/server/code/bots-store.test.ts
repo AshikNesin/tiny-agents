@@ -9,7 +9,8 @@ import { db, bots, codeHandoffs, codeProjects, codeThreads } from "../../../apps
 import { codeStore } from "../../../apps/web/src/server/api/code/code.bots";
 import { threadKey, threadRef } from "../../../apps/web/src/server/api/code/code.threads";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
-import { finishHandoffOnce, isFollowed } from "../../../apps/web/src/server/api/code/code.store";
+import { finishHandoffOnce } from "../../../apps/web/src/server/api/code/code.handoffs";
+import { isFollowed } from "../../../apps/web/src/server/api/code/code.store";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { eventually, resetAppTables, TEST_MODEL } from "../fixtures";
 import { seedProject, type ProjectFixture } from "./projects/project-fixture";

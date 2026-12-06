@@ -2,7 +2,7 @@ import type { CodePullRow } from "../../db";
 import { sanitizePeerText } from "@tiny-agents/agent";
 import { relayText } from "../bots/bots.delivery";
 import type { CodePullKind } from "../notifications/notifications.events";
-import { oweReport, projectHandoffOf } from "./code.store";
+import { oweReport, projectHandoffOf } from "./code.handoffs";
 
 const NOTE_MAX = 300;
 

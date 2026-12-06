@@ -702,7 +702,10 @@ points to the thread for the rest.
     or a bot started.
   - `code.rewind.ts`: edit and retry a turn, and Undo.
   - `code.bots.ts`: the bots' `CodeStore`.
-  - `code.store.ts`: the tables.
+  - `code.store.ts`: the thread index and follow state.
+  - `code.handoffs.ts`: bot hand-offs. `startHandoff` claims a start, then
+    records its thread or drops the claim. `armHandoff` adopts or reopens a
+    thread for a bot's send and returns how to undo that if the send fails.
   - `code.projects.ts`, `code.workspace.ts`: projects, and git on the
     sandbox (worktrees, base-branch diffs, the push rules).
   - `code.github.ts`: the GitHub client and git credential, from Settings.
