@@ -1,6 +1,6 @@
 # 0068: An event stream is declared once, as a `stream()` descriptor
 
-- Status: **accepted**
+- Status: **accepted** (amends [0056](0056-an-endpoint-is-declared-once.md), [0061](0061-one-stream-connection-per-tab.md))
 - Date: 2026-12-06
 
 ## Context

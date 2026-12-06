@@ -1,6 +1,6 @@
 # 0061: One connection per tab for every event stream
 
-- Status: **accepted**
+- Status: **accepted** (amended by [0068](0068-an-event-stream-is-declared-once.md))
 - Date: 2026-12-06
 
 ## Context
@@ -53,11 +53,8 @@ the verify runs.
   snapshot again. Every stream already starts with a snapshot on reconnect, so
   the cost is a re-send, not a new behaviour.
 - One stream refused with 5xx makes the tab's other streams reconnect too.
-- The route is a hand-written SSE registration, an exception to ADR 0056.
-- ADR 0068 changed `subscribeSse` to take a `stream()` descriptor and an
-  `onRefused` callback, and a refused stream is sent as `{"stream": n,
-  "refused": status}` instead of an error event. The single connection per
-  tab is unchanged.
+- The route is a hand-written SSE registration, an exception to ADR 0056 like
+  the streams it carries.
 
 ## Alternatives considered
 

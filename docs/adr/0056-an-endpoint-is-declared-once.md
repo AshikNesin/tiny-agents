@@ -1,6 +1,6 @@
 # ADR 0056: An endpoint is declared once, as a descriptor in `shared/api`
 
-- Status: **accepted**
+- Status: **accepted** (amended by [0068](0068-an-event-stream-is-declared-once.md))
 - Date: 2026-11-29
 
 ## Context
@@ -58,16 +58,12 @@ without returning a typed app, `FEATURES` types each router as
   its schema, and `tests/server/api/wire-types.test.ts` still checks the body
   type against it.
 - The Android client still repeats each path. Generating it from the
-  descriptors is left for later. `ApiPathsTest.kt` checks every call's method
-  and path against the routes the server serves, which
-  `tests/server/mobile/wire-fixtures.test.ts` writes to `wire/endpoints.json`.
+  descriptors is left for later.
 - A route registered with a computed path is not counted by the ratchet.
 - Every feature is converted. An SSE stream answers with an event stream, not
   a reply, so it stays a hand-written registration, named with its reason
   under `exceptions` in `scripts/lint/endpoints.json`; R26 and
   `pnpm check:endpoints` allow those and nothing else.
-- ADR 0068 declares the SSE streams with `stream()` and registers them with
-  `routes().on()`; only `/api/v1/streams` stays an exception.
 
 ## Alternatives considered
 
