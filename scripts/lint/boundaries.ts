@@ -483,6 +483,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     except: ["apps/web/src/server/env.ts"],
     enabled: true,
   },
+  {
+    id: "R27",
+    kind: "import",
+    scope: "apps/web/src/**",
+    except: ["apps/web/src/server/plugins.ts"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "\\.plugin$",
+          message:
+            "R27: only apps/web/src/server/plugins.ts imports a plugin (ADR 0059), so removing a plugin is removing its line there. Reach what a plugin offers through the core's sockets, or move the shared code into the core or a package.",
+        },
+      ],
+    },
+  },
   ...endpointScopes().map(({ scope, allow }): BoundaryRule => ({
     id: "R26",
     kind: "plugin",

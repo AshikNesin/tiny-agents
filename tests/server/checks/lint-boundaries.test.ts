@@ -697,6 +697,16 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'import { db } from "@groot/core/database";\nexport const d = db;\n',
     rules: [],
   },
+  "apps/web/src/server/api/bots/r27-fail.ts": {
+    source:
+      'import { memoryPlugin } from "../memories/memories.plugin";\nexport const p = memoryPlugin;\n',
+    rules: ["R27"],
+    mentions: "only apps/web/src/server/plugins.ts imports a plugin",
+  },
+  "apps/web/src/server/api/memories/r27-own-files-pass.ts": {
+    source: 'import { memoryStore } from "./memories.store";\nexport const s = memoryStore;\n',
+    rules: [],
+  },
   "packages/models/src/r11-durable-fail.ts": {
     source:
       'import { defineTool } from "@earendil-works/pi-durable";\nexport const t = defineTool;\n',

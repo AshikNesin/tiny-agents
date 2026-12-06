@@ -7,7 +7,7 @@ to the ids `scripts/lint/boundaries.ts` enforces.
 
 ## Rules and their enforcers
 
-R1 to R26 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+R1 to R27 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
 | Rule                                                                                                                                                                                                                                 | Enforcer                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -50,6 +50,7 @@ R1 to R26 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | A page or route guests reach is in `GUEST_ACCESS`.                                                                                                                                                                                   | `tests/server/routes/guest-access.routes.test.ts`                                |
 | A write route is declared with `routes()` (`apps/web/src/server/api/routes.ts`), which takes its tier (`public`, `signedIn`, `stepUp`); a kit router is mounted with `kitRoutes()`. `pnpm routes` lists them.                        | `pnpm typecheck`, R20, `tests/server/routes/route-access.routes.test.ts`         |
 | An endpoint is declared once with `endpoint()` in `apps/web/src/shared/api/`, served by `routes().on()` and called through `client()`; hand-written routes and `apiClient` calls only shrink.                                        | R26, `pnpm check:endpoints`                                                      |
+| Only `apps/web/src/server/plugins.ts` imports a plugin module (`*.plugin.ts`).                                                                                                                                                       | R27                                                                              |
 | A folder under `apps/web/src/server/api/` is one feature: its routes are mounted in `FEATURES`, and a file named for another feature lives in that feature's folder.                                                                 | `tests/server/checks/feature-shape.test.ts`                                      |
 | Each kind of resource a bot owns is in `BOT_RESOURCES`.                                                                                                                                                                              | `tests/server/api/bot-resources.test.ts`                                         |
 | Only the session guard throws `sessionInvalid()`.                                                                                                                                                                                    | R9                                                                               |
