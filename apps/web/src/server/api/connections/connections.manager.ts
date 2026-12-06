@@ -140,7 +140,10 @@ export class ConnectionManager {
       connection = await connectMcp({
         url: row.url,
         transport: row.transport as McpTransportKind,
-        fetch: mcpFetch(app().mcpPrivateNetwork),
+        fetch: mcpFetch({
+          allowPrivateNetwork: app().mcpPrivateNetwork,
+          secretHeader: row.authType === "header" ? row.headerName : null,
+        }),
         ...auth,
         onToolsChanged: (tools) => {
           if (live.connection === connection && !stale()) void this.#toolsChanged(id, tools);
@@ -320,7 +323,7 @@ export class ConnectionManager {
     );
     const result = await mcpAuth(provider, {
       serverUrl: row.url,
-      fetchFn: mcpFetch(app().mcpPrivateNetwork),
+      fetchFn: mcpFetch({ allowPrivateNetwork: app().mcpPrivateNetwork, secretHeader: null }),
     });
     if (result === "AUTHORIZED") {
       await this.connect(id);
@@ -344,7 +347,7 @@ export class ConnectionManager {
       await mcpAuth(provider, {
         serverUrl: row.url,
         authorizationCode: code,
-        fetchFn: mcpFetch(app().mcpPrivateNetwork),
+        fetchFn: mcpFetch({ allowPrivateNetwork: app().mcpPrivateNetwork, secretHeader: null }),
       });
       await this.rowChanged(id);
       return id;

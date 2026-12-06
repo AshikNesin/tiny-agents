@@ -322,7 +322,10 @@ export async function test(data: TestConnectionDTO): Promise<ConnectionTestResul
     const connection = await connectMcp({
       url: data.url,
       transport: data.transport as McpTransportKind,
-      fetch: mcpFetch(app().mcpPrivateNetwork),
+      fetch: mcpFetch({
+        allowPrivateNetwork: app().mcpPrivateNetwork,
+        secretHeader: data.headerName ?? null,
+      }),
       ...(data.headerName && data.secret ? { headers: { [data.headerName]: data.secret } } : {}),
     });
     await connection.close();

@@ -12,10 +12,18 @@ import {
 const resolveHost: HostResolver = async (host) =>
   (await lookup(host, { all: true })).map((entry) => entry.address);
 
-export function mcpFetch(allowPrivateNetwork: boolean, send: PinnedFetch = pinnedFetch): McpFetch {
+export interface McpFetchOptions {
+  allowPrivateNetwork: boolean;
+  secretHeader: string | null;
+}
+
+export function mcpFetch(
+  { allowPrivateNetwork, secretHeader }: McpFetchOptions,
+  send: PinnedFetch = pinnedFetch,
+): McpFetch {
   const policy: OutboundPolicy = {
     allowPrivateNetwork,
-    credentialHeaders: ["authorization"],
+    credentialHeaders: secretHeader ? ["authorization", secretHeader] : ["authorization"],
     httpsOnly: !allowPrivateNetwork,
     resolveHost,
     send,
