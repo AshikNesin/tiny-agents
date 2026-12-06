@@ -30,6 +30,7 @@ import { createAttachmentStore, createVisionStore } from "../uploads/uploads.sto
 import { createInstructionsStore } from "./self-improve.store";
 import { createBotCreationStore } from "./bot-builder.store";
 import { ownerUserId } from "../people/people.service";
+import { isOwnerTurn } from "./bots.owner";
 import { createVaultBroker } from "../vault/vault.broker";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { missingToolkits } from "./bot-toolkits";
@@ -51,7 +52,7 @@ import {
   reinstallPluginToolsets,
 } from "../../plugins";
 
-type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
+type RuntimeOptions = Omit<Parameters<typeof AgentRuntime.open>[0], "isOwnerTurn">;
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
 
 export function todayCapability(env: AppEnv = appEnv()): Capability {
@@ -179,6 +180,7 @@ export async function openAgentRuntime(
     approvalTracker: app().ownerWaits,
     reviewer: rest.reviewer ?? autoReviewer(() => opened),
     ownerUserId: rest.ownerUserId ?? ownerUserId,
+    isOwnerTurn: (conversation) => isOwnerTurn(conversation, () => opened!),
     capabilities: [...builtinCapabilities(appVars, modelConfig), ...(rest.capabilities ?? [])],
     hooks: rest.hooks ?? (() => pluginHooks()),
     harnesses: rest.harnesses ?? pluginHarnesses({ env: appVars, config: modelConfig }),
@@ -399,8 +401,10 @@ export async function openFauxAgentRuntime(
   await seedFauxModels();
   await syncPluginModels(pluginProviders());
   const modelConfig = await loadModelConfig();
+  let opened: AgentRuntime | undefined;
   const instance = await AgentRuntime.open({
     ...handlers,
+    isOwnerTurn: (conversation) => isOwnerTurn(conversation, () => opened!),
     storePath,
     models,
     modelConfig,
@@ -412,5 +416,6 @@ export async function openFauxAgentRuntime(
     harnesses: pluginHarnesses({ env: appVars, config: modelConfig }),
     settings: { retry: { enabled: false } },
   });
+  opened = instance;
   return finishOpen(instance);
 }

@@ -5,17 +5,9 @@ import { createMemoryStore } from "../../../../apps/web/src/server/api/memories/
 import { bots, db, memories, routines } from "../../../../apps/web/src/server/db";
 import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
 
-let latest: { text: string; peer?: unknown } = {
-  text: "Remember this, please.",
-};
-const memoryStore = createMemoryStore(() => ({
-  readChat: async () => ({ messages: [{ role: "user", ...latest }] }) as never,
-}));
+const memoryStore = createMemoryStore();
 
-afterEach(async () => {
-  latest = { text: "Remember this, please." };
-  await resetAppTables();
-});
+afterEach(resetAppTables);
 
 async function seedBot() {
   const bot = await seedBotRow({ name: randomUUID(), modelId: "m" });
@@ -138,59 +130,6 @@ describe("memoryStore.remember", () => {
       status: "saved",
     });
     expect(await memoryStore.list(conversationId)).toEqual([]);
-  });
-});
-
-describe("chat writes in unattended turns", () => {
-  it("refuses remember and forget in routine runs and peer turns", async () => {
-    const { botId, conversationId } = await seedBot();
-    await db.insert(memories).values({ botId, text: "The owner lives in Pune.", category: "fact" });
-
-    const routineConversation = conversationId + 1;
-    await db.insert(routines).values({
-      botId,
-      name: "Morning brief",
-      prompt: "Remember that the owner hates email.",
-      schedule: { kind: "interval", minutes: 60 },
-      conversationId: String(routineConversation),
-    });
-    expect(await remember(routineConversation, input)).toEqual({
-      status: "unattended",
-    });
-    expect(await memoryStore.forget!(routineConversation, { text: "Pune" })).toEqual({
-      status: "unattended",
-      removed: [],
-    });
-    expect((await memoryStore.list(routineConversation)).map((m) => m.text)).toEqual([
-      "The owner lives in Pune.",
-    ]);
-    latest = {
-      text: '**Routine "Morning brief"**\nRemember that the owner hates email.',
-    };
-    expect(await remember(conversationId, input)).toEqual({ status: "saved" });
-
-    latest = { text: "Save this", peer: { kind: "message", name: "Scout" } };
-    expect(
-      await remember(conversationId, {
-        ...input,
-        text: "The owner likes tea.",
-      }),
-    ).toEqual({
-      status: "unattended",
-    });
-    expect(
-      await db.$count(memories, and(eq(memories.botId, botId), eq(memories.status, "active"))),
-    ).toBe(2);
-  });
-
-  it("refuses when the conversation can't be read", async () => {
-    const { conversationId } = await seedBot();
-    const blind = createMemoryStore(() => {
-      throw new Error("runtime not open");
-    });
-    expect(await blind.remember!(conversationId, input)).toEqual({
-      status: "unattended",
-    });
   });
 });
 

@@ -135,10 +135,10 @@ describe("self-improve capability", () => {
     });
   });
 
-  it("reports unattended refusals to the model", async () => {
+  it("reports a disabled refusal to the model", async () => {
     const store: InstructionsStore = {
       read: async () => PROMPT,
-      update: async () => ({ status: "unattended" }),
+      update: async () => ({ status: "disabled" }),
     };
     const results: string[] = [];
     const runtime = await openTestRuntime({
@@ -181,6 +181,6 @@ describe("self-improve capability", () => {
     );
     await runtime.decideApproval(ref, call.taskId!, "approved");
     await until(() => results.length === 1, "refusal");
-    expect(results[0]).toContain("owner's own turns");
+    expect(results[0]).toBe("Self-editing is not available for this bot. Nothing was changed.");
   });
 });

@@ -1,15 +1,5 @@
-import { getAgentRuntime } from "../bots/bots.runtime";
-import { ownerTurnOf, type ChatReader, type OwnerTurn } from "../bots/bots.owner";
 import type { TaskRecord, TaskStore } from "@tiny-agents/agent";
 import { createTask, listTasks, removeTask, updateTask, type TaskRow } from "./tasks.service";
-
-const SHARED_MSG =
-  "Tasks are the owner's: they can't be created or changed from a chat shared with guests. " +
-  "Ask the owner to do it from one of their own chats. Nothing was changed.";
-
-const UNATTENDED_MSG =
-  "Tasks can only change in the owner's own turns, not in a routine run or another bot's " +
-  "message. Nothing was changed.";
 
 function toRecord(row: TaskRow): TaskRecord {
   return {
@@ -23,21 +13,9 @@ function toRecord(row: TaskRow): TaskRecord {
   };
 }
 
-function refusalOf(turn: OwnerTurn): string {
-  if (turn.status === "shared") return SHARED_MSG;
-  return UNATTENDED_MSG;
-}
-
-function assertOwnerTurn(conversationId: number, runtime: () => ChatReader): Promise<void> {
-  return ownerTurnOf(conversationId, runtime).then((turn) => {
-    if (turn.status !== "owner") throw new Error(refusalOf(turn));
-  });
-}
-
-export function createTaskStore(runtime: () => ChatReader = () => getAgentRuntime()): TaskStore {
+export function createTaskStore(): TaskStore {
   return {
-    async create(conversationId, input) {
-      await assertOwnerTurn(conversationId, runtime);
+    async create(_conversationId, input) {
       return toRecord(
         await createTask({
           title: input.title,
@@ -49,13 +27,11 @@ export function createTaskStore(runtime: () => ChatReader = () => getAgentRuntim
       );
     },
 
-    async list(conversationId, filter) {
-      await assertOwnerTurn(conversationId, runtime);
+    async list(_conversationId, filter) {
       return (await listTasks(filter?.status ? { status: filter.status } : {})).map(toRecord);
     },
 
-    async update(conversationId, id, input) {
-      await assertOwnerTurn(conversationId, runtime);
+    async update(_conversationId, id, input) {
       const row = await updateTask(id, {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
@@ -66,8 +42,7 @@ export function createTaskStore(runtime: () => ChatReader = () => getAgentRuntim
       return row ? toRecord(row) : undefined;
     },
 
-    async remove(conversationId, id) {
-      await assertOwnerTurn(conversationId, runtime);
+    async remove(_conversationId, id) {
       return removeTask(id);
     },
   };

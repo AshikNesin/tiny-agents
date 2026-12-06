@@ -53,7 +53,7 @@ function claudeToolSurface(
   selection: CapabilitySelection | undefined,
 ) {
   return harnessTools({
-    gate: new ToolGate({ approvals: new WaitTracker() }),
+    gate: new ToolGate({ approvals: new WaitTracker(), isOwnerTurn: async () => true }),
     capabilities: () => catalog,
     userMessages: async () => [],
     docs: { snapshot: async () => undefined },

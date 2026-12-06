@@ -1,7 +1,6 @@
 import { CATEGORY_ORDER, extractedMemorySchema, type MemoryCategory } from "./memories.domain";
 import { memoryLedger } from "./memories.ledger";
-import { getAgentRuntime } from "../bots/bots.runtime";
-import { conversationOwner, ownerTurnOf, type ChatReader } from "../bots/bots.owner";
+import { conversationOwner } from "../bots/bots.owner";
 import type { MemoryStore } from "@tiny-agents/agent";
 
 function order(category: string): number {
@@ -19,14 +18,10 @@ function wordsOf(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
 }
 
-export function createMemoryStore(
-  runtime: () => ChatReader = () => getAgentRuntime(),
-): MemoryStore {
+export function createMemoryStore(): MemoryStore {
   const writable = async (conversationId: number) => {
-    const turn = await ownerTurnOf(conversationId, runtime);
-    if (turn.status === "disabled" || !turn.owner.bot.memoryEnabled) return "disabled" as const;
-    if (turn.status === "unattended") return "unattended" as const;
-    return turn.owner.bot;
+    const owner = await conversationOwner(conversationId);
+    return owner?.bot.memoryEnabled ? owner.bot : ("disabled" as const);
   };
 
   return {

@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import { logger } from "@groot/core/logger";
-import { db, botMessages, bots, routineRuns, routines } from "../../db";
+import { db, botMessages, bots } from "../../db";
+import { pluginConversationOwner } from "../../plugins";
 
 export interface ConversationBot {
   id: string;
@@ -29,7 +30,9 @@ const botColumns = {
 
 const sharedWith = { guests: { columns: { userId: true }, limit: 1 } } as const;
 
-function conversationBot(row: {
+export const ownerBot = { columns: botColumns, with: sharedWith } as const;
+
+export function conversationBot(row: {
   id: string;
   name: string;
   modelId: string | null;
@@ -49,24 +52,15 @@ export async function conversationOwner(
   const ref = String(conversation);
   const bot = await db.query.bots.findFirst({
     where: eq(bots.conversationId, ref),
-    columns: botColumns,
-    with: sharedWith,
+    ...ownerBot,
   });
   if (bot) return { kind: "chat", bot: conversationBot(bot) };
-  const run = await db.query.routineRuns.findFirst({
-    where: eq(routineRuns.conversationId, ref),
-    columns: { routineId: true },
-  });
-  const routine = await db.query.routines.findFirst({
-    where: run ? eq(routines.id, run.routineId) : eq(routines.conversationId, ref),
-    columns: { id: true },
-    with: { bot: { columns: botColumns, with: sharedWith } },
-  });
-  if (routine) return { kind: "routine", bot: conversationBot(routine.bot), routineId: routine.id };
+  const owned = await pluginConversationOwner(ref);
+  if (owned) return owned;
   const delivery = await db.query.botMessages.findFirst({
     where: and(eq(botMessages.conversationId, ref), eq(botMessages.ownConversation, true)),
     columns: { id: true },
-    with: { to: { columns: botColumns, with: sharedWith } },
+    with: { to: ownerBot },
   });
   return delivery
     ? { kind: "delivery", bot: conversationBot(delivery.to), deliveryId: delivery.id }
@@ -78,10 +72,6 @@ export async function chatOwner(
 ): Promise<ConversationBot | undefined> {
   const owner = await conversationOwner(conversation);
   return owner?.kind === "chat" ? owner.bot : undefined;
-}
-
-export async function isRoutineConversation(conversation: number | string): Promise<boolean> {
-  return (await conversationOwner(conversation))?.kind === "routine";
 }
 
 export type ChatReader = Pick<AgentRuntime, "readChat">;
@@ -123,4 +113,11 @@ export async function ownerTurnOf(
   if (await isUnattended(conversation, reader, owner)) return { status: "unattended", owner };
   if (owner.bot.shared) return { status: "shared", owner };
   return { status: "owner", owner };
+}
+
+export async function isOwnerTurn(
+  conversation: number,
+  runtime: () => ChatReader,
+): Promise<boolean> {
+  return (await ownerTurnOf(conversation, runtime)).status === "owner";
 }

@@ -1,24 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { users } from "@groot/core/database/schema";
 import { createBotCreationStore } from "../../../../apps/web/src/server/api/bots/bot-builder.store";
-import { botGuests, bots, db, routines } from "../../../../apps/web/src/server/db";
+import { bots, db } from "../../../../apps/web/src/server/db";
 import { createFakeRuntime, fakeModel, resetAppTables, seedBot } from "../../fixtures";
 
-let latest: { text: string; peer?: unknown } = { text: "Make me a bot for my project." };
 const fake = createFakeRuntime();
-fake.readChat.mockImplementation(
-  async () => ({ messages: [{ role: "user", ...latest }] }) as never,
-);
 const store = createBotCreationStore(() => fake as never);
 
-const made: number[] = [];
 afterEach(async () => {
-  latest = { text: "Make me a bot for my project." };
   fake.catalog.get.mockImplementation((id) => fakeModel(id));
   await resetAppTables();
-  for (const id of made.splice(0)) await db.delete(users).where(eq(users.id, id));
 });
 
 async function chief() {
@@ -69,38 +61,6 @@ describe("createBotCreationStore", () => {
     await expect(
       store.create(conversationId, { ...input, name: "engineer - limitless" }),
     ).resolves.toEqual({ status: "name_taken" });
-  });
-
-  it("refuses when nobody is there to approve (routine or peer turn)", async () => {
-    const { bot, conversationId } = await chief();
-    latest = { text: "create a bot", peer: { from: "Other Bot" } };
-    await expect(store.create(conversationId, input)).resolves.toEqual({ status: "unattended" });
-
-    latest = { text: "Make me a bot for my project." };
-    await db.insert(routines).values({
-      botId: bot.id,
-      name: "Daily",
-      schedule: { kind: "daily", at: "09:00" },
-      prompt: "hi",
-      sourceKey: randomUUID(),
-      conversationId: String(conversationId + 10_000),
-    });
-    await expect(store.create(conversationId + 10_000, input)).resolves.toEqual({
-      status: "unattended",
-    });
-    expect(await db.$count(bots, eq(bots.name, input.name))).toBe(0);
-  });
-
-  it("refuses in a chat shared with guests", async () => {
-    const { bot, conversationId } = await chief();
-    const [user] = await db
-      .insert(users)
-      .values({ email: `${randomUUID()}@example.com`, password: "x" })
-      .returning();
-    made.push(user!.id);
-    await db.insert(botGuests).values({ botId: bot.id, userId: user!.id });
-    await expect(store.create(conversationId, input)).resolves.toEqual({ status: "shared" });
-    expect(await db.$count(bots, eq(bots.name, input.name))).toBe(0);
   });
 
   it("refuses a blank name with the New bot dialog's message, creating nothing", async () => {

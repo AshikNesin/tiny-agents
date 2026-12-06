@@ -125,8 +125,7 @@ describe("bot-builder capability", () => {
   });
 
   it.each([
-    ["unattended", "owner's own turns"],
-    ["shared", "shared with guests"],
+    ["disabled", "not available here"],
     ["name_taken", "already exists"],
   ] as const)("reports a %s refusal to the model", async (status, text) => {
     const store: BotCreationStore = { create: async () => ({ status }) };

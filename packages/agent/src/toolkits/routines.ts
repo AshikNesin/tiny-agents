@@ -132,6 +132,7 @@ export function createRoutinesToolkit(
   const now = options.now ?? (() => new Date());
   const createRoutine = tool({
     name: "create_routine",
+    ownerOnly: true,
     label: "Created routine",
     askLabel: "create a routine",
     summary: "Create a routine",
@@ -158,6 +159,7 @@ export function createRoutinesToolkit(
 
   const listRoutines = tool({
     name: "list_routines",
+    ownerOnly: true,
     label: "Listed routines",
     askLabel: "list routines",
     summary: "List routines",
@@ -174,6 +176,7 @@ export function createRoutinesToolkit(
 
   const updateRoutine = tool({
     name: "update_routine",
+    ownerOnly: true,
     label: "Updated routine",
     askLabel: "update a routine",
     summary: "Update a routine",
@@ -200,6 +203,7 @@ export function createRoutinesToolkit(
     removed ? ok(`Deleted routine ${id}.`) : notFound(id);
   const deleteRoutine = tool({
     name: "delete_routine",
+    ownerOnly: true,
     label: "Deleted routine",
     askLabel: "delete a routine",
     summary: "Delete a routine",
@@ -219,6 +223,7 @@ export function createRoutinesToolkit(
 
   const runRoutineNow = tool({
     name: "run_routine_now",
+    ownerOnly: true,
     label: "Ran routine now",
     askLabel: "run a routine now",
     summary: "Run a routine now",

@@ -31,7 +31,7 @@ it(
   async () => {
     const text = "The owner prefers TypeScript, never JavaScript.";
     let rt: AgentRuntime | undefined;
-    const store = createMemoryStore(() => rt!);
+    const store = createMemoryStore();
     const capability = createMemoryCapability(store);
     expect(capability.tools).toContainEqual({
       name: "remember",

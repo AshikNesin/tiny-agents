@@ -25,7 +25,7 @@ import {
 } from "./capabilities";
 import { loadHistory } from "./conversation-store";
 import { toJson } from "./durable-json";
-import { ranToResult, type ToolGate } from "./gate";
+import { ownerOnlyOf, ranToResult, type ToolGate } from "./gate";
 import type { GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
 import { finishedToolRow, liveToolRow, type ToolCallRow } from "./tool-call-row";
@@ -245,6 +245,7 @@ async function runTool(
           name: call.name,
           args: call.args,
           replaySafe: runner?.replay === "safe",
+          ownerOnly: runner ? ownerOnlyOf(runner) : false,
           hooks: runner ? gateHooksOf(runner) : undefined,
           api,
           context: ctx,

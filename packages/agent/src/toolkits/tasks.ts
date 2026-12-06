@@ -80,6 +80,7 @@ export async function toolIdempotencyKey(api: ToolExecutionApi, context: Context
 export function createTasksToolkit(store: TaskStore): Capability {
   const createTask = tool({
     name: "create_task",
+    ownerOnly: true,
     label: "Added task",
     askLabel: "add a task",
     summary: "Create a task",
@@ -107,6 +108,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
 
   const listTasks = tool({
     name: "list_tasks",
+    ownerOnly: true,
     label: "Listed tasks",
     askLabel: "list tasks",
     summary: "List tasks",
@@ -131,6 +133,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
 
   const updateTask = tool({
     name: "update_task",
+    ownerOnly: true,
     label: "Updated task",
     askLabel: "update a task",
     summary: "Update a task",
@@ -154,6 +157,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
 
   const completeTask = tool({
     name: "complete_task",
+    ownerOnly: true,
     label: "Completed task",
     askLabel: "complete a task",
     summary: "Mark a task done",
@@ -170,6 +174,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
     removed ? ok(`Deleted task ${id}.`) : fail(`No task with id "${id}".`);
   const deleteTask = tool({
     name: "delete_task",
+    ownerOnly: true,
     label: "Deleted task",
     askLabel: "delete a task",
     summary: "Delete a task",

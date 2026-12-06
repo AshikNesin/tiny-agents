@@ -16,6 +16,7 @@ import type { FeatureName } from "../shared/api/options";
 import { featureOn } from "./api/options/features";
 import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
+import type { ConversationOwner } from "./api/bots/bots.owner";
 import { botChannel } from "./api/bots/bots.channel";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
@@ -49,6 +50,7 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   listClaudePlan?: () => NonNullable<DiscoverInput["listClaudePlan"]>;
   terminalLines?: () => Readonly<Record<string, string>>;
   attach?: (server: Server) => { close(): void };
+  ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
 };
 
 export interface ToolsetInput {
@@ -154,6 +156,17 @@ export function attachPlugins(
       for (const one of attached) one.close();
     },
   };
+}
+
+export async function pluginConversationOwner(
+  conversation: string,
+  list: readonly AppPlugin[] = plugins(),
+): Promise<ConversationOwner | undefined> {
+  for (const plugin of list) {
+    const owner = await plugin.surface?.ownsConversation?.(conversation);
+    if (owner) return owner;
+  }
+  return undefined;
 }
 
 export function pluginHarnesses(
