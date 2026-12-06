@@ -52,13 +52,15 @@ export class ThreadBook<T extends Booked> {
   }
 
   load(nativeId: string): Promise<T | undefined> {
-    let pending = this.pending.get(nativeId);
-    if (!pending) {
-      const { instanceId, host, open } = this.options;
-      pending = host.index.get(instanceId, nativeId).then((row) => {
-        const own = row ? open(row) : undefined;
+    const known = this.pending.get(nativeId);
+    if (known) return known;
+    const { instanceId, host, open } = this.options;
+    const current = () => this.pending.get(nativeId) === pending;
+    const pending: Promise<T | undefined> = host.index.get(instanceId, nativeId).then(
+      (row) => {
+        const own = row && current() ? open(row) : undefined;
         if (!row || !own) {
-          this.pending.delete(nativeId);
+          if (current()) this.pending.delete(nativeId);
           return undefined;
         }
         const record = {
@@ -71,9 +73,13 @@ export class ThreadBook<T extends Booked> {
         } as T;
         this.ready.set(nativeId, record);
         return record;
-      });
-      this.pending.set(nativeId, pending);
-    }
+      },
+      (error: unknown) => {
+        if (current()) this.pending.delete(nativeId);
+        throw error;
+      },
+    );
+    this.pending.set(nativeId, pending);
     return pending;
   }
 

@@ -22,6 +22,10 @@ describe("useLiveChanges", () => {
     changesOf().send({ type: "changes", version: 4 });
     changesOf().drop();
     expect(result.current).toBeNull();
+
+    changesOf().send({ type: "changes", version: 5 });
+    changesOf().refuse(404);
+    expect(result.current).toBeNull();
   });
 
   it("opens no stream while the panel is closed, and closes it when the panel closes", () => {

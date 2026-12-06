@@ -96,13 +96,17 @@ describe("a Code thread handle", () => {
     expect(useCodeStore.getState().threads?.[0]).toMatchObject({ unread: false, followed: true });
 
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    events().send({ type: "thread", thread: { ...row, cursor: 5 } });
-    await act(async () => vi.advanceTimersByTime(600));
-    expect(seen()).toHaveLength(1);
+    try {
+      events().send({ type: "thread", thread: { ...row, cursor: 5 } });
+      await act(async () => vi.advanceTimersByTime(600));
+      expect(seen()).toHaveLength(1);
 
-    visibility.mockReturnValue("visible");
-    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-    expect(seen().map((request) => request.body)).toEqual([{ cursor: 4 }, { cursor: 5 }]);
+      visibility.mockReturnValue("visible");
+      await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+      expect(seen().map((request) => request.body)).toEqual([{ cursor: 4 }, { cursor: 5 }]);
+    } finally {
+      visibility.mockRestore();
+    }
   });
 
   it("rewinds to before a turn and the toast's Undo puts it back", async () => {

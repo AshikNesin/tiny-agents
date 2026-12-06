@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useCodeStore } from "../../store/code";
 import { codeKeys } from "./keys";
 import { useLiveChanges, useSteadyKey } from "./use-live-changes";
+import { useThreadRow } from "./use-thread";
 
 const SEP = "\u0000";
 
@@ -39,9 +39,7 @@ export interface FreshnessOptions {
 export function useThreadFreshness(threadId: string | null, options: FreshnessOptions = {}): void {
   const { live = false, version = "" } = options;
   const worktree = options.worktree ?? threadId;
-  const row = useCodeStore((s) =>
-    threadId ? s.threads?.find((thread) => thread.id === threadId) : undefined,
-  );
+  const { row } = useThreadRow(threadId ?? undefined);
   const changeVersion = useLiveChanges(threadId, live);
   const turn = `${row?.working}:${row?.cursor}:${row?.pr?.loop}`;
   const changes =

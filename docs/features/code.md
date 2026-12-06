@@ -599,8 +599,9 @@ coordinates instead of coding: its `project` toolkit
 (`createProjectToolkit` in `packages/agent/src/toolkits/code.ts`) starts and
 follows up threads of that project only, lists them with their state,
 branch and PR (`code_list`), and archives finished ones (`code_resolve`).
-Its toolkits are `PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`, so it has no
-browser or computer.
+Its toolkits are the plugins' `projectBots` defaults (the code plugin gives
+it `project`) and `CORE_PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`, so it has
+no browser or computer.
 
 A side panel sits beside the chat (`ProjectPanel.tsx`), shown or hidden
 with the header's Threads button. Its **Threads** tab lists the project's
@@ -666,7 +667,8 @@ points to the thread for the rest.
   the per-thread record and its `ThreadFeed`, one work chain and one row
   write chain per thread, list, create (taken back when the first send
   fails), archive, rename and the watch scaffolding. The driver adds only
-  what its engine does: load history, send, stop, answer, snapshot.
+  what its engine does: load history, send, stop, answer, snapshot, fork and
+  its turn-end handling.
 - **Turn outcome:** `packages/code/src/server/outcome.ts`. Both `outcome()`
   and the `turn_ended` event are `turnOutcome(thread, rows, endedAt)`, so a
   hand-off finish, `code_status` and a push read the same thing for every

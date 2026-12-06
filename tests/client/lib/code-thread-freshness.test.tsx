@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { codeKeys } from "@/lib/code/keys";
 import { useThreadFreshness } from "@/lib/code/use-thread-freshness";
@@ -7,6 +7,7 @@ import { useCodeStore } from "@/store/code";
 import type { ThreadSummary } from "@/lib/code/api";
 import { codeStreams } from "../../../apps/web/src/shared/api/code";
 import { streamAt } from "../fakes/sse";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
 vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
@@ -42,7 +43,7 @@ function useWatched(threadId: string, live: boolean) {
     queryKey: [...codeKeys.threadPulls(threadId), { fresh: false }],
     queryFn: () => ++reads.pulls,
   });
-  return { listings, pulls };
+  return { listings, pulls, client: useQueryClient() };
 }
 
 const reads = { files: 0, pulls: 0 };
@@ -93,6 +94,25 @@ describe("a Code thread's freshness", () => {
     expect(reads).toEqual({ files: 1, pulls: 2 });
     await settle(750);
     expect(reads).toEqual({ files: 2, pulls: 2 });
+  });
+
+  it("follows the row of a thread the list does not hold, as the workspace reads it", async () => {
+    const api = fakeApi();
+    api.get("/code/threads/:id", () => ({ thread: row("t9") }));
+    const { result } = watch("t9", false);
+    await settle(0);
+    await vi.waitFor(() => expect(api.sent("GET", "/code/threads/t9")).toHaveLength(1));
+    await settle(0);
+    const before = reads.pulls;
+
+    act(() =>
+      result.current.client.setQueryData(
+        codeKeys.thread("t9"),
+        row("t9", { working: false, cursor: 2 }),
+      ),
+    );
+    await settle(0);
+    expect(reads.pulls).toBe(before + 1);
   });
 
   it("does not re-read anything when you switch to another thread", async () => {

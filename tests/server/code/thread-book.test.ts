@@ -80,6 +80,49 @@ describe("the thread book", () => {
     expect((await book.get("t2")).nativeId).toBe("t2");
   });
 
+  it("looks a thread up again after the index failed to answer", async () => {
+    const index = memoryIndex();
+    await index.upsert(row("t1"));
+    let failures = 1;
+    const flaky = {
+      ...index,
+      get: async (instanceId: string, nativeId: string) => {
+        if (failures-- > 0) throw new Error("database is locked");
+        return index.get(instanceId, nativeId);
+      },
+    };
+    const { book } = setup({ index: flaky as typeof index });
+
+    await expect(book.load("t1")).rejects.toThrow("database is locked");
+    expect((await book.get("t1")).nativeId).toBe("t1");
+  });
+
+  it("keeps a thread forgotten or cleared while it was loading out of the book", async () => {
+    const index = memoryIndex();
+    await index.upsert(row("t1"));
+    await index.upsert(row("t2"));
+    const answers: Array<() => void> = [];
+    const slow = {
+      ...index,
+      get: (instanceId: string, nativeId: string) =>
+        new Promise<IndexedThread | undefined>((resolve) =>
+          answers.push(() => resolve(index.rows.get(`${instanceId}:${nativeId}`))),
+        ),
+    };
+    const { book, opened } = setup({ index: slow as typeof index });
+
+    const forgotten = book.load("t1");
+    const cleared = book.load("t2");
+    book.forget("t1");
+    book.clear();
+    for (const answer of answers) answer();
+
+    expect(await forgotten).toBeUndefined();
+    expect(await cleared).toBeUndefined();
+    expect(book.loaded()).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
   it("runs a thread's work one at a time, and goes on after a failure", async () => {
     const { book, index, host } = setup();
     await index.upsert(row("t1"));

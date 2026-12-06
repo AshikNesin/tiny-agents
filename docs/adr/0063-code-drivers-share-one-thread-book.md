@@ -18,7 +18,8 @@ as logging a failed row write, did not reach the other.
 
 `packages/code/src/server/book.ts` holds that bookkeeping once, as
 `ThreadBook`. A driver builds one with its instance id, two words for its
-messages, and `open(row)`, which returns the engine's own part of a record
+messages (`label`, which starts its log lines, and `name`, which names its
+threads in a not-found error), and `open(row)`, which returns the engine's own part of a record
 (or nothing for a row it does not run). The book adds the shared part
 (`nativeId`, `row`, `feed`, the two chains) and owns the instance's event
 emitter.

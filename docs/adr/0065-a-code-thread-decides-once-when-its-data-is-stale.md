@@ -20,8 +20,8 @@ same templates were copied between call sites, and query keys such as
 
 - `useThreadFreshness` in `apps/web/src/client/lib/code/use-thread-freshness.ts`
   is the one place that decides a thread's data is stale. It watches the
-  thread's list row and, while a pane needs it, the thread's changes stream,
-  and invalidates that thread's queries: the pull request view at once when a
+  thread's list row and, while the workspace's Changes or Files pane is open,
+  the thread's changes stream, and invalidates that thread's queries: the pull request view at once when a
   turn moves, the changed files, checkpoints and file list once the changes
   settle (`useSteadyKey`, 750 ms).
 - Panes take no `refreshKey`. They query by a stable key from `codeKeys` in
@@ -30,13 +30,16 @@ same templates were copied between call sites, and query keys such as
   mark viewed).
 - A page mounts the hook once: the workspace for the open thread, the pull
   request review for its assistant thread, with the review's checkout as the
-  `worktree` and its head commit as an extra `version`.
+  `worktree` and its head commit as an extra `version`. The review page does
+  not watch the changes stream: its files follow the assistant's turns and the
+  head commit, as they did before.
 
 ## Consequences
 
-- The Files pane now re-reads once the changes settle, not on every disk
-  write, and keeps its list on screen while it re-reads instead of starting a
-  new cache entry per key.
+- The Files pane's file list and changed files now re-read once the changes
+  settle, not on every disk write, and stay on screen while they re-read
+  instead of starting a new cache entry per key. An open file and a search
+  are not in the lists, so they keep what they read, as before.
 - The branch line in the Changes pane follows turns (as next steps did), not
   settled disk changes; a commit by the agent moves the thread's cursor, so it
   still updates.

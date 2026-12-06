@@ -14,6 +14,7 @@ export function useLiveChanges(threadId: string | null, enabled: boolean): numbe
         else if (event.type === "unavailable") setVersion(null);
       },
       onDrop: () => setVersion(null),
+      onRefused: () => setVersion(null),
     });
     return () => connection.close();
   }, [threadId, enabled]);
