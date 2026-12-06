@@ -37,7 +37,7 @@ test.describe("Terminal auth + navigation", () => {
     await login(page);
 
     await expect(
-      page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Terminal" }),
+      page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: "Terminal" }),
     ).toBeVisible();
 
     await page.keyboard.press("ControlOrMeta+k");

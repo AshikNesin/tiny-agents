@@ -32,16 +32,16 @@ test("Allow/Ask/Off toggle changes on click and the selection is visible", async
   const off = group.getByRole("radio", { name: "Off" });
   const ask = group.getByRole("radio", { name: "Ask" });
 
-  await expect(ask).toHaveAttribute("data-state", "on");
+  await expect(ask).toBeChecked();
 
   const [onBg, offBg] = await ask.evaluate((el) => {
     const on = getComputedStyle(el).backgroundColor;
-    const sibling = el.parentElement!.querySelector('[data-state="off"]')!;
+    const sibling = el.parentElement!.querySelector('[role="radio"][aria-checked="false"]')!;
     return [on, getComputedStyle(sibling).backgroundColor];
   });
   expect(onBg).not.toBe(offBg);
 
   await off.click();
-  await expect(off).toHaveAttribute("data-state", "on");
-  await expect(ask).toHaveAttribute("data-state", "off");
+  await expect(off).toBeChecked();
+  await expect(ask).not.toBeChecked();
 });
