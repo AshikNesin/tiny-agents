@@ -81,8 +81,8 @@ that the code alone cannot show.
 | 0063 | [Code drivers share one thread book](0063-code-drivers-share-one-thread-book.md)                                                       | accepted (amends 0011)                                         |
 | 0064 | [One notification pipeline; channels are delivery adapters](0064-one-notification-pipeline.md)                                         | accepted (amends 0026)                                         |
 | 0065 | [A Code thread decides once when its data is stale](0065-a-code-thread-decides-once-when-its-data-is-stale.md)                         | accepted                                                       |
-| 0067 | [Owner-only tools are checked once, in the gate](0067-owner-only-tools-are-checked-in-the-gate.md)                                     | accepted                                                       |
 | 0066 | [A composer keeps its draft until the send is accepted](0066-a-composer-keeps-its-draft-until-the-send-is-accepted.md)                 | accepted                                                       |
+| 0067 | [Owner-only tools are checked once, in the gate](0067-owner-only-tools-are-checked-in-the-gate.md)                                     | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 
