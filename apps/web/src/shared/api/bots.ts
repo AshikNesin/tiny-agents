@@ -7,10 +7,10 @@ import type {
 } from "@tiny-agents/agent";
 import type { ToolChoice } from "@tiny-agents/code/contracts";
 import type { BotListEntry as BotListEntryData } from "../bot-list";
-import type { RoutineRunCard } from "../bot-stream";
+import type { BotStreamEvent, EventsFeedEvent, RoutineRunCard } from "../bot-stream";
 import type { Jsonified } from "../json";
 import type { Deleted } from "./common";
-import { endpoint } from "./endpoint";
+import { endpoint, stream } from "./endpoint";
 import type { BrowserProfile } from "./live";
 import type { ModelsResponse } from "./models";
 
@@ -158,6 +158,11 @@ export interface RewindBody {
 export const claudeCodeEndpoints = {
   status: endpoint<ClaudeCodeStatus>()("get", "/claude-code/status"),
   account: endpoint<ClaudeCodeAccount>()("get", "/claude-code/account"),
+};
+
+export const botStreams = {
+  events: stream<EventsFeedEvent>()("/events"),
+  chat: stream<BotStreamEvent>()("/bots/:id/stream"),
 };
 
 export const botEndpoints = {

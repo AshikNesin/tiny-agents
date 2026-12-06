@@ -5,6 +5,7 @@ import { codeKeys } from "@/lib/code/keys";
 import { useThreadFreshness } from "@/lib/code/use-thread-freshness";
 import { useCodeStore } from "@/store/code";
 import type { ThreadSummary } from "@/lib/code/api";
+import { codeStreams } from "../../../apps/web/src/shared/api/code";
 import { streamAt } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
 
@@ -28,7 +29,7 @@ const row = (id: string, extra: Partial<ThreadSummary> = {}): ThreadSummary => (
   ...extra,
 });
 
-const changes = (id: string) => streamAt(`/api/v1/code/threads/${id}/changes`);
+const changes = (id: string) => streamAt(codeStreams.threadChanges, { id });
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 function useWatched(threadId: string, live: boolean) {

@@ -53,8 +53,11 @@ the verify runs.
   snapshot again. Every stream already starts with a snapshot on reconnect, so
   the cost is a re-send, not a new behaviour.
 - One stream refused with 5xx makes the tab's other streams reconnect too.
-- The route is a hand-written SSE registration, an exception to ADR 0056 like
-  the streams it carries.
+- The route is a hand-written SSE registration, an exception to ADR 0056.
+- ADR 0068 changed `subscribeSse` to take a `stream()` descriptor and an
+  `onRefused` callback, and a refused stream is sent as `{"stream": n,
+  "refused": status}` instead of an error event. The single connection per
+  tab is unchanged.
 
 ## Alternatives considered
 

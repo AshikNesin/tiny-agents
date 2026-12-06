@@ -4,7 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppContext, AppEnv } from "@groot/core/types";
 import { ok } from "@groot/core/utils/api-response.utils";
 import type { Jsonified } from "../../shared/json";
-import type { Endpoint, EndpointMethod, Page } from "../../shared/api/endpoint";
+import type { Endpoint, EndpointMethod, EventStream, Page } from "../../shared/api/endpoint";
 import { assertStepUp } from "./vault/vault.stepup";
 
 export type RouteAccess = "public" | "signedIn" | "stepUp" | "stepUpForSome";
@@ -26,9 +26,14 @@ export function isAccessGuard(handler: unknown): handler is AccessGuard {
 }
 
 declare const replied: unique symbol;
+declare const streamed: unique symbol;
 
 export interface EndpointReply<Res> extends Response {
   readonly [replied]: Res;
+}
+
+export interface StreamReply<Event> extends Response {
+  readonly [streamed]: (event: Event) => Event;
 }
 
 export function reply<T>(
@@ -39,7 +44,11 @@ export function reply<T>(
   return ok(c, data, status) as Response as EndpointReply<Jsonified<T>>;
 }
 
-type Reply<Res> = [Res] extends [Page] ? Response : EndpointReply<Res>;
+type Reply<Res> = [Res] extends [Page]
+  ? Response
+  : [Res] extends [EventStream<infer Event>]
+    ? StreamReply<Event>
+    : EndpointReply<Res>;
 
 type AnyEndpoint = Endpoint<EndpointMethod, string, unknown, unknown, unknown>;
 

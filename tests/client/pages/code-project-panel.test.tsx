@@ -10,7 +10,7 @@ import { useUiStore } from "@/store/ui";
 import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
 import type { Bot, BotListEntry, CapabilityList } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
-import type { ProjectView } from "../../../apps/web/src/shared/api/code";
+import { codeStreams, type ProjectView } from "../../../apps/web/src/shared/api/code";
 import type {
   InboxPullView,
   PullReviewView,
@@ -109,7 +109,7 @@ const showPanel = async () => {
   fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
 };
 const open = (summary: ThreadSummary) =>
-  streamAt(`/api/v1/code/threads/${encodeURIComponent(summary.id)}/events`).send({
+  streamAt(codeStreams.threadEvents, { id: summary.id }).send({
     type: "snapshot",
     snapshot: snapshot(summary),
   });

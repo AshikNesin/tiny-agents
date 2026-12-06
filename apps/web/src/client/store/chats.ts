@@ -13,7 +13,7 @@ import {
   type Echo,
 } from "../lib/chat-session";
 import type { AttachmentRef, BotStreamEvent, ChatPage } from "../lib/chat-types";
-import type { PastChatView, SendMessageBody } from "../../shared/api/bots";
+import { botStreams, type PastChatView, type SendMessageBody } from "../../shared/api/bots";
 
 export interface OwnerSubmission {
   body: string;
@@ -252,9 +252,12 @@ function whenBrowserOnline(listener: () => void): () => void {
 
 export const chatSessions: ChatSessions = createChatSessions({
   stream: (botId, { onEvent, onOpen, onDrop }) =>
-    subscribeSse(`/api/v1/bots/${botId}/stream`, (event) => onEvent(event as BotStreamEvent), {
+    subscribeSse(botStreams.chat, {
+      params: { id: botId },
+      onEvent,
       onOpen,
       onDrop,
+      onRefused: onDrop,
     }),
   send: (botId, body) => botsApi.send({ params: { id: botId }, body }),
   withdraw: (botId, requestId) => botsApi.withdraw({ params: { id: botId, requestId } }),

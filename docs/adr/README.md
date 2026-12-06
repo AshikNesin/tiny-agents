@@ -83,6 +83,7 @@ that the code alone cannot show.
 | 0065 | [A Code thread decides once when its data is stale](0065-a-code-thread-decides-once-when-its-data-is-stale.md)                         | accepted                                                       |
 | 0066 | [A composer keeps its draft until the send is accepted](0066-a-composer-keeps-its-draft-until-the-send-is-accepted.md)                 | accepted                                                       |
 | 0067 | [Owner-only tools are checked once, in the gate](0067-owner-only-tools-are-checked-in-the-gate.md)                                     | accepted                                                       |
+| 0068 | [An event stream is declared once, as a `stream()` descriptor](0068-an-event-stream-is-declared-once.md)                               | accepted                                                       |
 | 0069 | [A plugin declares its provider kind's rules](0069-a-plugin-declares-its-provider-kind.md)                                             | accepted (amends 0060)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |

@@ -6,6 +6,7 @@ import { useCodeThread } from "@/lib/code/use-thread";
 import { useCodeStore } from "@/store/code";
 import type { HarnessInfo, ThreadSnapshot, ThreadSummary, TranscriptItem } from "@/lib/code/api";
 import { ApiFailure, fakeApi } from "../fakes/api";
+import { codeStreams } from "../../../apps/web/src/shared/api/code";
 import { streamAt } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
 
@@ -60,7 +61,7 @@ const snapshot = (items: TranscriptItem[], cursor = 4): ThreadSnapshot => ({
   costUsd: 0,
 });
 
-const events = () => streamAt("/api/v1/code/threads/demo%3Aa/events");
+const events = () => streamAt(codeStreams.threadEvents, { id: "demo:a" });
 
 let api: ReturnType<typeof fakeApi>;
 
@@ -133,6 +134,16 @@ describe("a Code thread handle", () => {
       { replaced: "r1" },
     ]);
     expect(onReplaced).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows that the server refused the thread's stream", () => {
+    const { result } = open();
+    events().send({ type: "snapshot", snapshot: snapshot([]) });
+    expect(result.current.error).toBeNull();
+
+    events().refuse(404);
+
+    expect(result.current.error).toBe("SSE 404");
   });
 
   it("says in a toast why an action failed, and reports that it did not happen", async () => {

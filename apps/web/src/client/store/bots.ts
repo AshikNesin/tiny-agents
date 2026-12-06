@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { toast } from "sonner";
-import type { Bot, BotListEntry } from "../../shared/api/bots";
+import { botStreams, type Bot, type BotListEntry } from "../../shared/api/bots";
 import type { CatalogModel, ProviderSummary } from "../../shared/api/models";
 import { botsApi } from "../lib/bots-api";
 import { subscribeSse } from "../lib/sse";
@@ -169,38 +169,39 @@ export const useBotsStore = create<BotsState>((set, get) => {
 
     connectActivity: () => {
       if (activityConnection) return;
-      activityConnection = subscribeSse("/api/v1/events", (event) => {
-        const typed = event as EventsFeedEvent;
-        if (typed.type === "models.changed") {
-          void get().loadModels();
-          return;
-        }
-        if (typed.type === "connection") {
-          const { id, status, error } = typed;
-          set((state) => ({
-            connections: {
-              ...state.connections,
-              [id]: { status, ...(error !== undefined ? { error } : {}) },
-            },
-          }));
-          for (const listener of connectionListeners) listener(typed);
-          return;
-        }
-        if (typed.type !== "activity") return;
-        if (!("conversation" in typed)) {
-          const busy = new Set(typed.busy);
-          patchBots((bot) => ({ ...bot, replying: busy.has(bot.conversationId) }));
-          get().refreshBotsInBackground();
-          return;
-        }
-        const { conversation, approvals, questions } = typed;
-        if (!get().bots.some((bot) => bot.conversationId === conversation)) return;
-        patchBots((bot) =>
-          bot.conversationId === conversation
-            ? { ...bot, replying: typed.busy, approvals, questions }
-            : bot,
-        );
-        if (!typed.busy) scheduleRefresh();
+      activityConnection = subscribeSse(botStreams.events, {
+        onEvent: (typed) => {
+          if (typed.type === "models.changed") {
+            void get().loadModels();
+            return;
+          }
+          if (typed.type === "connection") {
+            const { id, status, error } = typed;
+            set((state) => ({
+              connections: {
+                ...state.connections,
+                [id]: { status, ...(error !== undefined ? { error } : {}) },
+              },
+            }));
+            for (const listener of connectionListeners) listener(typed);
+            return;
+          }
+          if (typed.type !== "activity") return;
+          if (!("conversation" in typed)) {
+            const busy = new Set(typed.busy);
+            patchBots((bot) => ({ ...bot, replying: busy.has(bot.conversationId) }));
+            get().refreshBotsInBackground();
+            return;
+          }
+          const { conversation, approvals, questions } = typed;
+          if (!get().bots.some((bot) => bot.conversationId === conversation)) return;
+          patchBots((bot) =>
+            bot.conversationId === conversation
+              ? { ...bot, replying: typed.busy, approvals, questions }
+              : bot,
+          );
+          if (!typed.busy) scheduleRefresh();
+        },
       });
     },
 

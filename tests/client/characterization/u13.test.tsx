@@ -1,15 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { HarnessInfo } from "@/lib/code/api";
 import { useCodeStore } from "@/store/code";
+import { codeStreams } from "../../../apps/web/src/shared/api/code";
 import { ApiFailure, fakeApi } from "../fakes/api";
+import { streamAt } from "../fakes/sse";
 
-const streams = vi.hoisted(() => ({ opened: [] as Array<(event: unknown) => void> }));
-vi.mock("@/lib/sse", () => ({
-  subscribeSse: (_path: string, onEvent: (event: unknown) => void) => {
-    streams.opened.push(onEvent);
-    return { close: () => undefined };
-  },
-}));
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const harness = (id: string): HarnessInfo => ({
   id,
@@ -32,7 +28,6 @@ const connect = () => {
 
 beforeEach(() => {
   api = fakeApi();
-  streams.opened.length = 0;
   useCodeStore.setState({ harnesses: null, statuses: {}, threads: null });
 });
 afterEach(() => {
@@ -47,7 +42,7 @@ describe("U13: the client's harness list", () => {
 
     connect();
     await vi.waitFor(() => expect(useCodeStore.getState().harnesses).toEqual([]));
-    expect(streams.opened).toHaveLength(0);
+    expect(streamAt(codeStreams.events).isOpen).toBe(false);
 
     connect();
     connect();
@@ -67,9 +62,9 @@ describe("U13: the client's harness list", () => {
   it("keeps the boot-time list when the live stream reports a harness added later", async () => {
     api.get("/code/status", () => ({ harnesses: [harness("shelley")] }));
     connect();
-    await vi.waitFor(() => expect(streams.opened).toHaveLength(1));
+    await vi.waitFor(() => expect(streamAt(codeStreams.events).isOpen).toBe(true));
 
-    streams.opened[0]!({
+    streamAt(codeStreams.events).send({
       type: "status",
       instances: { shelley: { state: "connected" }, "claude-code": { state: "connected" } },
     });

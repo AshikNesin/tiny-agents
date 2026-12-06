@@ -955,7 +955,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "apps/web/src/server/api/bots/r26-listed-pass.ts": {
     source:
-      'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/events", handle);\n  router.get("/bots/today", handle);\n}\n',
+      'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/streams", handle);\n  router.get("/bots/today", handle);\n}\n',
     rules: ["R26"],
   },
   "tests/server/r21-elsewhere-pass.test.ts": {

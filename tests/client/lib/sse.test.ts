@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { subscribeSse } from "@/lib/sse";
+import { botStreams } from "../../../apps/web/src/shared/api/bots";
 
 function hangingFetch() {
   const calls: AbortSignal[] = [];
@@ -56,8 +57,11 @@ describe("subscribeSse", () => {
     const feed: unknown[] = [];
     const chat: unknown[] = [];
 
-    const first = subscribeSse("/api/v1/events", (event) => feed.push(event));
-    const second = subscribeSse("/api/v1/bots/b1/stream", (event) => chat.push(event));
+    const first = subscribeSse(botStreams.events, { onEvent: (event) => feed.push(event) });
+    const second = subscribeSse(botStreams.chat, {
+      params: { id: "b1" },
+      onEvent: (event) => chat.push(event),
+    });
     await tick();
 
     expect(urls).toEqual([
@@ -69,12 +73,70 @@ describe("subscribeSse", () => {
     second.close();
   });
 
+  it("tells a refused stream its status through onRefused, and gives it no event", async () => {
+    const respond = (status: number, frames: string[]) =>
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode(frames.join("\n\n") + "\n\n"));
+              },
+            }),
+            { status },
+          ),
+        ),
+      );
+    vi.stubGlobal(
+      "fetch",
+      respond(200, [
+        'data: {"stream":0,"refused":404}',
+        'data: {"stream":1,"event":{"type":"ping"}}',
+      ]),
+    );
+    const events: unknown[] = [];
+    const refused: Array<[string, number]> = [];
+    const gone = subscribeSse(botStreams.chat, {
+      params: { id: "gone" },
+      onEvent: (event) => events.push(event),
+      onRefused: (status) => refused.push(["gone", status]),
+    });
+    const feed = subscribeSse(botStreams.events, {
+      onEvent: (event) => events.push(event),
+      onRefused: (status) => refused.push(["feed", status]),
+    });
+    await tick();
+
+    expect(refused).toEqual([["gone", 404]]);
+    expect(events).toEqual([{ type: "ping" }]);
+    gone.close();
+    feed.close();
+    await tick();
+
+    vi.stubGlobal("fetch", respond(401, []));
+    refused.length = 0;
+    events.length = 0;
+    const signedOut = subscribeSse(botStreams.events, {
+      onEvent: (event) => events.push(event),
+      onRefused: (status) => refused.push(["feed", status]),
+    });
+    await tick();
+
+    expect(refused).toEqual([["feed", 401]]);
+    expect(events).toEqual([]);
+    signedOut.close();
+  });
+
   it("drops the stream when the browser goes offline and reconnects as soon as it is back", async () => {
     const { fetchMock, calls } = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     const onOpen = vi.fn();
     const onDrop = vi.fn();
-    const connection = subscribeSse("/api/v1/events", () => undefined, { onOpen, onDrop });
+    const connection = subscribeSse(botStreams.events, {
+      onEvent: () => undefined,
+      onOpen,
+      onDrop,
+    });
     await tick();
     expect(onOpen).toHaveBeenCalledTimes(1);
 
@@ -95,7 +157,7 @@ describe("subscribeSse", () => {
     const { fetchMock, calls } = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     const onOpen = vi.fn();
-    const connection = subscribeSse("/api/v1/events", () => undefined, { onOpen });
+    const connection = subscribeSse(botStreams.events, { onEvent: () => undefined, onOpen });
     await tick();
     expect(onOpen).toHaveBeenCalledTimes(1);
 
@@ -116,7 +178,7 @@ describe("subscribeSse", () => {
     const { fetchMock } = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     visibility = "hidden";
-    const connection = subscribeSse("/api/v1/events", () => undefined);
+    const connection = subscribeSse(botStreams.events, { onEvent: () => undefined });
     await tick();
     expect(fetchMock).not.toHaveBeenCalled();
     showTab("visible");

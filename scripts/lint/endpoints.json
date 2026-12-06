@@ -43,15 +43,6 @@
     "reviews": ["apps/web/src/server/api/reviews/**", "apps/web/src/client/lib/reviews-api.ts"]
   },
   "exceptions": {
-    "apps/web/src/server/api/bots/bots.routes.ts": {
-      "GET \"/events\"": "The events feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply.",
-      "GET \"/bots/:id/stream\"": "A bot's chat stream is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply."
-    },
-    "apps/web/src/server/api/code/code.routes.ts": {
-      "GET \"/code/events\"": "The Code list feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply.",
-      "GET \"/code/threads/:id/events\"": "A thread's event feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply.",
-      "GET \"/code/threads/:id/changes\"": "A thread's change feed is an SSE stream: openSse answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply."
-    },
     "apps/web/src/server/api/bots/bots.streams.ts": {
       "GET \"/streams\"": "A tab's streams over one connection is an SSE stream: it answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply (ADR 0061)."
     }

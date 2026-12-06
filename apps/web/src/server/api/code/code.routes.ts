@@ -35,7 +35,7 @@ import { sendTurn } from "./code.turns";
 import { rewindThread, undoRewind } from "./code.rewind";
 import { startRun, stopRun } from "./code.runs";
 import { decorateThreads, setAttention, threadKey, withThreadKeys } from "./code.threads";
-import { codeAsset, codeEndpoints as E } from "../../../shared/api/code";
+import { codeAsset, codeEndpoints as E, codeStreams as S } from "../../../shared/api/code";
 
 const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
@@ -128,7 +128,7 @@ router.on(E.status, (c) => {
   return reply(c, { harnesses: current ? current.instances().map(describe) : [] });
 });
 
-router.get("/code/events", (c) => {
+router.on(S.events, (c) => {
   const h = hub();
   return openSse(c, async (sse) => {
     const sendList = async () => sse.write({ type: "list", threads: await h.list() });
@@ -255,7 +255,7 @@ router.on(E.get, async (c) => {
   return reply(c, withThreadKeys(await run(() => instance.getThread(nativeId))));
 });
 
-router.get("/code/threads/:id/events", (c) => {
+router.on(S.threadEvents, (c) => {
   const { id } = thread(c);
   const h = hub();
   return openSse(c, (sse) => {
@@ -263,7 +263,7 @@ router.get("/code/threads/:id/events", (c) => {
   });
 });
 
-router.get("/code/threads/:id/changes", async (c) => {
+router.on(S.threadChanges, async (c) => {
   const { id } = thread(c);
   const project = await projectThread(id);
   const worktree = project?.thread.worktree;

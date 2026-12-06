@@ -1,24 +1,16 @@
 import { apiClient } from "@groot/shell/lib/api";
-import type { CodeListEvent, CodeThreadEvent } from "@tiny-agents/code/contracts";
+import type { CodeThreadEvent } from "@tiny-agents/code/contracts";
 import { codeAsset, codeEndpoints } from "../../../shared/api/code";
 import { fillPath } from "../../../shared/api/endpoint";
 import { client, pageUrl } from "../endpoint-client";
 
 export type * from "@tiny-agents/code/contracts";
-export type { CodeListEvent, CodeThreadEvent };
+export type { CodeThreadEvent };
 export type { HarnessInfo } from "../../../shared/api/code";
-
-const thread = (id: string) => `/api/v1/code/threads/${encodeURIComponent(id)}`;
 
 const { upload: uploadRoute, ...calls } = codeEndpoints;
 
 export const codeApi = client(calls);
-
-export const codeStreams = {
-  events: () => "/api/v1/code/events",
-  threadEvents: (id: string) => `${thread(id)}/events`,
-  threadChanges: (id: string) => `${thread(id)}/changes`,
-};
 
 export function assetUrl(instance: string, ref: string): string {
   return `${pageUrl(codeAsset, { instance })}?ref=${encodeURIComponent(ref)}`;

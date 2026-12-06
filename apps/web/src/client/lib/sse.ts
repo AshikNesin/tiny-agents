@@ -1,5 +1,13 @@
+import { apiClient } from "@groot/shell/lib/api";
 import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
+import {
+  fillPath,
+  type Endpoint,
+  type EventStream,
+  type PathParams,
+  type StreamEvent,
+} from "../../shared/api/endpoint";
 
 export interface SseConnection {
   close(): void;
@@ -12,6 +20,7 @@ interface Subscriber {
   onEvent: (event: unknown) => void;
   onOpen?: () => void;
   onDrop?: () => void;
+  onRefused?: (status: number) => void;
 }
 
 function deliver(subscriber: Subscriber, event: unknown): void {
@@ -31,7 +40,10 @@ function reportUnlessDropped(path: string, error: unknown): void {
   console.error(`The event stream ${path} failed; reconnecting`, error);
 }
 
-const frameSchema = z.object({ stream: z.number().int(), event: z.unknown() });
+const frameSchema = z.union([
+  z.object({ stream: z.number().int(), event: z.unknown() }),
+  z.object({ stream: z.number().int(), refused: z.number().int() }),
+]);
 
 const subscribers: Subscriber[] = [];
 let shared: SseConnection | undefined;
@@ -59,12 +71,12 @@ function regroup(): void {
           return;
         }
         const subscriber = live(group[frame.stream]);
-        if (subscriber) deliver(subscriber, frame.event);
+        if (!subscriber) return;
+        if ("refused" in frame) subscriber.onRefused?.(frame.refused);
+        else deliver(subscriber, frame.event);
       },
       onRefused(status) {
-        for (const subscriber of group) {
-          if (live(subscriber)) deliver(subscriber, { type: "error", message: `SSE ${status}` });
-        }
+        for (const subscriber of group) live(subscriber)?.onRefused?.(status);
       },
       onOpen: () => group.forEach((subscriber) => live(subscriber)?.onOpen?.()),
       onDrop: () => group.forEach((subscriber) => live(subscriber)?.onDrop?.()),
@@ -72,26 +84,49 @@ function regroup(): void {
   });
 }
 
-export function subscribeSse(
-  path: string,
-  onEvent: (event: unknown) => void,
-  opts: {
-    signal?: AbortSignal;
-    onOpen?: () => void;
-    onDrop?: () => void;
-  } = {},
+type AnyStream = Endpoint<"get", string, EventStream<unknown>>;
+
+export type Subscription<S> =
+  S extends Endpoint<"get", infer P, EventStream<unknown>>
+    ? ([keyof PathParams<P>] extends [never]
+        ? { params?: undefined }
+        : { params: PathParams<P> }) & {
+        onEvent: (event: StreamEvent<S>) => void;
+        onOpen?: () => void;
+        onDrop?: () => void;
+        onRefused?: (status: number) => void;
+        signal?: AbortSignal;
+      }
+    : never;
+
+interface PlainSubscription {
+  params?: Readonly<Record<string, string | number>>;
+  onEvent: (event: unknown) => void;
+  onOpen?: () => void;
+  onDrop?: () => void;
+  onRefused?: (status: number) => void;
+  signal?: AbortSignal;
+}
+
+export function subscribeSse<S extends AnyStream>(
+  route: S,
+  subscription: Subscription<S>,
 ): SseConnection {
-  const subscriber: Subscriber = { path, onEvent, onOpen: opts.onOpen, onDrop: opts.onDrop };
+  const { params = {}, signal, ...listeners } = subscription as PlainSubscription;
+  const subscriber: Subscriber = {
+    path: apiClient.url(fillPath(route.path, params)),
+    ...listeners,
+  };
   let closed = false;
   const close = () => {
     if (closed) return;
     closed = true;
-    opts.signal?.removeEventListener("abort", close);
+    signal?.removeEventListener("abort", close);
     subscribers.splice(subscribers.indexOf(subscriber), 1);
     regroup();
   };
-  if (opts.signal?.aborted) return { close };
-  opts.signal?.addEventListener("abort", close, { once: true });
+  if (signal?.aborted) return { close };
+  signal?.addEventListener("abort", close, { once: true });
   subscribers.push(subscriber);
   regroup();
   return { close };

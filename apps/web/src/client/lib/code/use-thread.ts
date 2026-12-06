@@ -7,10 +7,13 @@ import { RESOURCE_MUTATION, useResource } from "../../queries/resource";
 import { harnessOf, useCodeStore } from "../../store/code";
 import { turnStarts, type TurnStart } from "./transcript";
 import { codeKeys } from "./keys";
-import type { ThreadSendBody, ThreadSettingsBody } from "../../../shared/api/code";
+import {
+  codeStreams,
+  type ThreadSendBody,
+  type ThreadSettingsBody,
+} from "../../../shared/api/code";
 import {
   codeApi,
-  codeStreams,
   type BackgroundJob,
   type CodeThreadEvent,
   type HarnessInfo,
@@ -160,17 +163,20 @@ function useThreadStream(id: string): ThreadState {
     setData(EMPTY);
     setLoaded(false);
     setError(null);
-    const connection = subscribeSse(codeStreams.threadEvents(id), (raw) => {
-      const event = raw as CodeThreadEvent | { type: "error"; message: string };
-      if (event.type === "error") {
-        setError(event.message);
-        return;
-      }
-      if (event.type === "snapshot") {
-        setLoaded(true);
-        setError(null);
-      }
-      setData((prev) => applyThreadEvent(prev, event));
+    const connection = subscribeSse(codeStreams.threadEvents, {
+      params: { id },
+      onEvent(event) {
+        if (event.type === "error") {
+          setError(event.message);
+          return;
+        }
+        if (event.type === "snapshot") {
+          setLoaded(true);
+          setError(null);
+        }
+        setData((prev) => applyThreadEvent(prev, event));
+      },
+      onRefused: (status) => setError(`SSE ${status}`),
     });
     return () => connection.close();
   }, [id]);

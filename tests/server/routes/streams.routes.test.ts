@@ -14,7 +14,8 @@ const app = createTestApp();
 
 interface Frame {
   stream: number;
-  event: { type: string; message?: string };
+  event?: { type: string; message?: string };
+  refused?: number;
 }
 
 async function readStreams(paths: string[], done: (frames: Frame[]) => boolean) {
@@ -68,8 +69,8 @@ describe("one connection for every stream a tab follows", () => {
     const { status, contentType, frames } = await readStreams(
       ["/api/v1/events", botStream],
       (seen) =>
-        seen.some((f) => f.stream === 0 && f.event.type === "activity") &&
-        seen.some((f) => f.stream === 1 && f.event.type === "snapshot"),
+        seen.some((f) => f.stream === 0 && f.event?.type === "activity") &&
+        seen.some((f) => f.stream === 1 && f.event?.type === "snapshot"),
     );
 
     expect(status).toBe(200);
@@ -82,13 +83,13 @@ describe("one connection for every stream a tab follows", () => {
     );
   });
 
-  it("sends a refused stream's error in its place and keeps the others open", async () => {
+  it("names a refused stream's status in its place, not an event, and keeps the others open", async () => {
     const { frames } = await readStreams(
       ["/api/v1/bots/nosuchbot/stream", "/api/v1/events"],
       (seen) => seen.some((f) => f.stream === 0) && seen.some((f) => f.stream === 1),
     );
 
-    expect(frames).toContainEqual({ stream: 0, event: { type: "error", message: "SSE 404" } });
+    expect(frames.filter((f) => f.stream === 0)).toEqual([{ stream: 0, refused: 404 }]);
     expect(frames).toContainEqual(
       expect.objectContaining({ stream: 1, event: expect.objectContaining({ type: "activity" }) }),
     );

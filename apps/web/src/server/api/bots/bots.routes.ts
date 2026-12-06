@@ -15,8 +15,7 @@ import {
   requireAttachable,
   seesConnections,
 } from "../people/access";
-import type { BotStreamEvent, EventsFeedEvent } from "../../../shared/bot-stream";
-import { botEndpoints as E } from "../../../shared/api/bots";
+import { botEndpoints as E, botStreams as S } from "../../../shared/api/bots";
 import {
   answerQuestionsSchema,
   approvalSchema,
@@ -64,10 +63,10 @@ router.on(E.setToolPermissions, "signedIn", async (c) => {
   return reply(c, { permissions: saved });
 });
 
-router.get("/events", (c) => {
+router.on(S.events, (c) => {
   const viewer = c.get("viewer");
   const follows = (conversation: string) => followsConversation(viewer, conversation);
-  return openSse<EventsFeedEvent>(c, (sse) => {
+  return openSse(c, (sse) => {
     const runtime = getAgentRuntime();
     sse.write({
       type: "activity",
@@ -96,11 +95,11 @@ router.get("/events", (c) => {
   });
 });
 
-router.get("/bots/:id/stream", async (c) => {
+router.on(S.chat, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const bot = await botsService.getBot(id);
   const watched = countsAsWatching(c.get("viewer"));
-  return openSse<BotStreamEvent>(
+  return openSse(
     c,
     async (sse) => sse.onClose(await followBotChat(bot, sse, undefined, { watched })),
     { botId: bot.id },

@@ -1,5 +1,7 @@
 import type {
   Capabilities,
+  CodeListEvent,
+  CodeThreadEvent,
   FileMatch,
   InstanceStatus,
   ModelOption,
@@ -14,7 +16,8 @@ import type {
   ToolChoice,
 } from "@tiny-agents/code/contracts";
 import type { Bot } from "./bots";
-import { endpoint, page } from "./endpoint";
+import type { PingEvent, StreamErrorEvent } from "../bot-stream";
+import { endpoint, page, stream } from "./endpoint";
 
 interface ProjectScripts {
   setup?: string;
@@ -265,6 +268,16 @@ export const codeEndpoints = {
     "post",
     "/code/uploads/:instance",
   ),
+};
+
+export type ChangeEvent =
+  | { type: "changes"; version: number }
+  | { type: "unavailable"; message: string };
+
+export const codeStreams = {
+  events: stream<CodeListEvent>()("/code/events"),
+  threadEvents: stream<CodeThreadEvent>()("/code/threads/:id/events"),
+  threadChanges: stream<ChangeEvent | PingEvent | StreamErrorEvent>()("/code/threads/:id/changes"),
 };
 
 export const codeAsset = page("/code/harnesses/:instance/asset");

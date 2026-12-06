@@ -64,6 +64,8 @@ without returning a typed app, `FEATURES` types each router as
   a reply, so it stays a hand-written registration, named with its reason
   under `exceptions` in `scripts/lint/endpoints.json`; R26 and
   `pnpm check:endpoints` allow those and nothing else.
+- ADR 0068 declares the SSE streams with `stream()` and registers them with
+  `routes().on()`; only `/api/v1/streams` stays an exception.
 
 ## Alternatives considered
 

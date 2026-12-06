@@ -1,25 +1,26 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { useLiveChanges } from "@/lib/code/use-live-changes";
+import { codeStreams } from "../../../apps/web/src/shared/api/code";
 import { streamAt } from "../fakes/sse";
 
 vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
-const path = "/api/v1/code/threads/t1/changes";
+const changesOf = () => streamAt(codeStreams.threadChanges, { id: "t1" });
 
 describe("useLiveChanges", () => {
   it("follows pushed versions and falls back when it cannot watch", () => {
     const { result } = renderHook(() => useLiveChanges("t1", true));
     expect(result.current).toBeNull();
 
-    streamAt(path).send({ type: "changes", version: 0 }, { type: "changes", version: 3 });
+    changesOf().send({ type: "changes", version: 0 }, { type: "changes", version: 3 });
     expect(result.current).toBe(3);
 
-    streamAt(path).send({ type: "unavailable", message: "Cannot reach the sandbox" });
+    changesOf().send({ type: "unavailable", message: "Cannot reach the sandbox" });
     expect(result.current).toBeNull();
 
-    streamAt(path).send({ type: "changes", version: 4 });
-    streamAt(path).drop();
+    changesOf().send({ type: "changes", version: 4 });
+    changesOf().drop();
     expect(result.current).toBeNull();
   });
 
@@ -27,10 +28,10 @@ describe("useLiveChanges", () => {
     const { rerender } = renderHook(({ open }) => useLiveChanges("t1", open), {
       initialProps: { open: false },
     });
-    expect(streamAt(path).isOpen).toBe(false);
+    expect(changesOf().isOpen).toBe(false);
     rerender({ open: true });
-    expect(streamAt(path).isOpen).toBe(true);
+    expect(changesOf().isOpen).toBe(true);
     rerender({ open: false });
-    expect(streamAt(path).isOpen).toBe(false);
+    expect(changesOf().isOpen).toBe(false);
   });
 });

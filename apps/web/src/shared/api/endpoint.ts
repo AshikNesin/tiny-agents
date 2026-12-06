@@ -24,6 +24,15 @@ export interface Page {
   readonly page: true;
 }
 
+declare const streamed: unique symbol;
+
+export interface EventStream<Event> {
+  readonly [streamed]: Event;
+}
+
+export type StreamEvent<E> =
+  E extends Endpoint<"get", string, EventStream<infer Event>> ? Event : never;
+
 export function endpoint<Res, Body = undefined, Query = undefined>() {
   return <M extends EndpointMethod, P extends string>(
     method: M,
@@ -33,6 +42,13 @@ export function endpoint<Res, Body = undefined, Query = undefined>() {
 
 export function page<P extends string>(path: P): Endpoint<"get", P, Page> {
   return { method: "get", path };
+}
+
+export function stream<Event>() {
+  return <P extends string>(path: P): Endpoint<"get", P, EventStream<Event>> => ({
+    method: "get",
+    path,
+  });
 }
 
 export function fillPath(path: string, params: Readonly<Record<string, string | number>>): string {
