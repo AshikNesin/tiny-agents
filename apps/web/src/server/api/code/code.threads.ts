@@ -74,13 +74,6 @@ export async function ensureThread(
   return row!.id;
 }
 
-export async function repointThread(id: string, nativeId: string): Promise<void> {
-  await db
-    .update(codeThreads)
-    .set({ nativeId, updatedAt: new Date() })
-    .where(eq(codeThreads.id, id));
-}
-
 export async function setAttention(id: string, attention: string | null): Promise<boolean> {
   const changed = await db
     .update(codeThreads)
