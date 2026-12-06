@@ -82,10 +82,10 @@ export async function runToolCall(
           instructions: async () => session.system || undefined,
           run: async () => `${ref}:${live.turnId}`,
         },
-        async (inner) => {
+        async (inner, final) => {
           row(liveToolRow({ status: "running", taskId }));
           if (!runner) return unavailable(call.name);
-          return ranToResult(await runner.execute(args, inner, ctx));
+          return ranToResult(await runner.execute(final, inner, ctx));
         },
       )
       .then(ranToResult);

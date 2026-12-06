@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  checkPlugins,
+  definePlugin,
+  toolHooksOf,
+  type Plugin,
+} from "../../../../packages/plugin/src/index";
+
+describe("the plugin contract", () => {
+  it("accepts a list of plugins with distinct ids", () => {
+    const plugins = [definePlugin({ id: "memory" }), definePlugin({ id: "house-rules" })];
+    expect(checkPlugins(plugins)).toBe(plugins);
+  });
+
+  it("refuses two plugins with the same id", () => {
+    expect(() =>
+      checkPlugins([definePlugin({ id: "memory" }), definePlugin({ id: "memory" })]),
+    ).toThrow('Two plugins share the id "memory".');
+  });
+
+  it("refuses an id that is not lowercase letters, digits and dashes", () => {
+    expect(() => checkPlugins([definePlugin({ id: "Memory Plugin" })])).toThrow(
+      'Plugin id "Memory Plugin" must be lowercase letters, digits and dashes.',
+    );
+  });
+
+  it("refuses a plugin built for another contract", () => {
+    const old: Plugin<unknown, unknown> = { id: "telegram", contract: 0 };
+    expect(() => checkPlugins([old])).toThrow(
+      "The telegram plugin was built for plugin contract 0, and this core runs contract 1. Update the plugin or the core.",
+    );
+  });
+
+  it("names each plugin's tool hooks after the plugin", () => {
+    const before = () => ({ decision: "ask" as const });
+    const hooks = toolHooksOf([
+      definePlugin({ id: "memory" }),
+      definePlugin({ id: "careful", tools: { before } }),
+    ]);
+    expect(hooks).toEqual([{ id: "careful", before }]);
+  });
+});

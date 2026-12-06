@@ -27,6 +27,7 @@ packages/jobs/src/server/          # queue, transitions, tick (runner), worker, 
 packages/agent/src/                # @tiny-agents/agent: the only pi-durable boundary (runtime, toolkits) — see docs/README.md
 packages/models/src/               # @tiny-agents/models: provider kinds, discovery, test calls, buildProviders, ModelCatalog;
                                    #   pi-ai only, never pi-durable or @tiny-agents/agent (lint R11) — see features/models.md
+packages/plugin/src/               # @tiny-agents/plugin: the plugin contract (definePlugin, checkPlugins) — see ADR 0059
 packages/sandbox/src/              # @tiny-agents/sandbox: SSH connection, terminal, browser/computer sessions + transports,
                                    #   VM setup, forwarding server; never pi-durable or @tiny-agents/agent (lint R11)
 
@@ -34,10 +35,21 @@ apps/web/src/server/               # App-owned (not synced)
 ├── app.ts                         # registerJobHandlers() + createWebApp()
 ├── config.ts                      # defineConfig() overrides
 ├── entry.node.ts                  # the only entry: env, db, storage, Sentry, static client, shutdown
+├── plugins.ts                     # plugins(): the one list of plugins, and how the core starts them
 ├── db/schema.ts                   # app tables; drizzle-kit entry (re-exports core + jobs tables)
 ├── db/open.ts                     # openNodeAppDatabase(): SQLite with migrations applied, legacy copy first
 └── api/<feature>/                 # feature.routes.ts, .service.ts, .schema.ts, .jobs.ts
 ```
+
+## Plugins
+
+A feature that the assistant can run without is a plugin: one object from
+`definePlugin` (`@tiny-agents/plugin`), listed in `plugins()` in
+`apps/web/src/server/plugins.ts`. It may add toolsets, tool hooks that run
+inside the gate before and after every tool call, routes and jobs, and a
+`start` that returns listeners such as `turn.ended`. Memory is the first one,
+`apps/web/src/server/api/memories/memories.plugin.ts`.
+[ADR 0059](../adr/0059-a-small-core-and-plugins.md) says what is core and why.
 
 ## Request flow
 

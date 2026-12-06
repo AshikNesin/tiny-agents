@@ -3,6 +3,8 @@ import type { AgentRuntime } from "../../../packages/agent/src/runtime";
 import type { ActivityChange, ConversationRef } from "../../../packages/agent/src/types";
 import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { SideCallRequest } from "../../../apps/web/src/server/api/bots/side-call";
+import { memoryPlugin } from "../../../apps/web/src/server/api/memories/memories.plugin";
+import { startPlugins } from "../../../apps/web/src/server/plugins";
 import type { Notifier } from "../../../apps/web/src/server/api/notifications/notifications.wiring";
 import {
   awaitingApproval,
@@ -38,9 +40,9 @@ async function setup() {
   });
   await seedBot({ name: "Mailer", conversationId: String(ref) });
   const captures: SideCallRequest[] = [];
-  const stop = startSettledPipeline(runtime, {
-    notifier: silentNotifier,
-    memoryCapture: {
+  const plugins = startPlugins(
+    {
+      runtime,
       sideCaller: {
         complete: async (request) => {
           captures.push(request);
@@ -48,6 +50,12 @@ async function setup() {
         },
       },
     },
+    [memoryPlugin],
+  );
+  cleanup.push(() => plugins.stop());
+  const stop = startSettledPipeline(runtime, {
+    notifier: silentNotifier,
+    listeners: plugins.listeners,
   });
   cleanup.push(stop);
   const activity: ActivityChange[] = [];

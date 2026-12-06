@@ -7,11 +7,13 @@ import appLinksRouter from "./api/system/app-links";
 import oidcRouter from "./api/system/oidc";
 import { guestGuard } from "./api/people/guest.guard";
 import { FEATURES } from "./api/features";
+import { plugins } from "./plugins";
 import { readPushoverCredentials } from "@groot/core/notification/notification.service";
 import { option } from "./api/options/options";
 
 export function registerJobHandlers(): void {
   for (const feature of FEATURES) feature.jobs?.();
+  for (const plugin of plugins()) plugin.surface?.jobs?.();
 }
 
 export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
@@ -29,6 +31,10 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       for (const feature of FEATURES) {
         if (feature.open) app.route(`/api/v1${feature.openAt ?? ""}`, feature.open);
         if (feature.routes) api.route(feature.at ?? "/", feature.routes);
+      }
+      for (const { surface } of plugins()) {
+        if (surface?.open) app.route(`/api/v1${surface.openAt ?? ""}`, surface.open);
+        if (surface?.routes) api.route(surface.at ?? "/", surface.routes);
       }
       app.route("/", appLinksRouter);
       app.route("/", oidcRouter);

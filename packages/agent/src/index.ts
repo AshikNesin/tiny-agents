@@ -18,6 +18,7 @@ export type {
 } from "./trace";
 export { createToolSearchCapability, type Capability, type ToolPermission } from "./capabilities";
 export { WaitTracker } from "./waiting";
+export type { ToolBeforeAnswer, ToolCallView, ToolHooks, ToolResultView } from "./tool-hooks";
 export { createClassifier } from "./classifier";
 export { createReviewer, type Reviewer } from "./reviewer";
 export {

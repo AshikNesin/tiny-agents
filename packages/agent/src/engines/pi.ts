@@ -312,7 +312,7 @@ function gateTool(
           },
           instructions: async () => (await api.agent(context)).instructions,
         },
-        (inner) => tool.execute(args, inner, context),
+        (inner, final) => tool.execute(final, inner, context),
       ),
     cancel: async (args, api, context) => {
       gate.release(api);

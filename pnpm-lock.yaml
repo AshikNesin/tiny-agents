@@ -356,6 +356,9 @@ importers:
       '@tiny-agents/models':
         specifier: workspace:*
         version: link:../../packages/models
+      '@tiny-agents/plugin':
+        specifier: workspace:*
+        version: link:../../packages/plugin
       '@tiny-agents/sandbox':
         specifier: workspace:*
         version: link:../../packages/sandbox
@@ -657,6 +660,12 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/plugin:
+    dependencies:
+      '@tiny-agents/agent':
+        specifier: workspace:*
+        version: link:../agent
 
   packages/sandbox:
     dependencies:

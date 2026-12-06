@@ -15,6 +15,7 @@ import {
   botsCapability,
 } from "../../../apps/web/src/server/api/bots/bots.runtime";
 import { appEnv } from "../../../apps/web/src/server/env";
+import { pluginToolHooks, pluginToolsets } from "../../../apps/web/src/server/plugins";
 import { app, installAppForTests } from "../../../apps/web/src/server/app-root";
 import { currentRuntimeSlot, setCurrentRuntimeSlot } from "./runtime-slot";
 
@@ -29,10 +30,17 @@ export function currentAppRuntime(): Current | undefined {
 export async function openAppRuntime(
   options: Partial<TestRuntimeOptions> = {},
 ): Promise<AgentRuntime> {
-  const runtime = await openTestRuntime({ storePath: ":memory:", ...options });
+  const runtime = await openTestRuntime({
+    storePath: ":memory:",
+    toolHooks: () => pluginToolHooks(),
+    ...options,
+  });
+  const { today, ...own } = appStoreCapabilities(appEnv({}));
   for (const capability of [
     botsCapability(runtime),
-    ...Object.values(appStoreCapabilities(appEnv({}))),
+    ...Object.values(own),
+    ...pluginToolsets(),
+    today,
   ]) {
     runtime.installCapability(capability);
   }

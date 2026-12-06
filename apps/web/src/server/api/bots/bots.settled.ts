@@ -4,8 +4,7 @@ import { conversationOwner, type ConversationOwner } from "./bots.owner";
 import { createDeliveries } from "./bots.delivery";
 import { botListStep } from "./bots.list";
 import { turnBudgetOf } from "./bots.messaging";
-import { memoryCaptureStep } from "../memories/memories.runner";
-import type { SideCaller } from "./side-call";
+import type { PluginListeners } from "../../plugins";
 import { routineRunsStep } from "../routines/routines.watcher";
 import { runNotificationsStep, type Notifier } from "../notifications/notifications.wiring";
 
@@ -49,9 +48,7 @@ export async function settle(
 
 export interface SettledPipelineOptions {
   notifier?: Notifier;
-  memoryCapture?: {
-    sideCaller: SideCaller;
-  };
+  listeners?: readonly PluginListeners[];
 }
 
 export function startSettledPipeline(
@@ -59,10 +56,6 @@ export function startSettledPipeline(
   options: SettledPipelineOptions = {},
 ): () => void {
   const deliveries = createDeliveries(runtime);
-  const memoryCapture = memoryCaptureStep(
-    options.memoryCapture?.sideCaller,
-    async (id) => (await runtime.readChat(id)).messages,
-  );
   const steps: SettledStep[] = [
     {
       name: "deliveries",
@@ -72,7 +65,17 @@ export function startSettledPipeline(
     routineRunsStep(runtime),
     botListStep(),
     runNotificationsStep(options.notifier),
-    ...(memoryCapture ? [memoryCapture.onSettled] : []),
+    ...(options.listeners ?? []).flatMap(({ id, on }) => {
+      const ended = on["turn.ended"];
+      if (!ended) return [];
+      return [
+        {
+          name: `${id} plugin`,
+          run: async ({ conversationId, chat, startedAt }: SettledConversation) =>
+            ended({ conversationId, chat, ...(startedAt !== undefined ? { startedAt } : {}) }),
+        },
+      ];
+    }),
   ];
   const turnBudget = turnBudgetOf(runtime);
 
@@ -99,6 +102,5 @@ export function startSettledPipeline(
 
   return () => {
     unsubscribe();
-    void memoryCapture?.stop();
   };
 }

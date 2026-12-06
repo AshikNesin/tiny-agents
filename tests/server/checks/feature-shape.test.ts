@@ -8,6 +8,7 @@ const FEATURES_FILE = `${API}/features.ts`;
 interface Layout {
   folders: Record<string, string[]>;
   features: string;
+  plugins?: Record<string, string>;
 }
 
 interface Mount {
@@ -44,9 +45,19 @@ function mounts(features: string): Mount[] {
   return found;
 }
 
-function shapeProblems({ folders, features }: Layout): string[] {
+function pluginMounts(plugins: Record<string, string>): Mount[] {
+  const found: Mount[] = [];
+  for (const [folder, source] of Object.entries(plugins)) {
+    for (const match of source.matchAll(/from\s+"\.\/([\w-]+\.routes)";/g)) {
+      found.push({ feature: folder, folder, file: `${match[1]}.ts` });
+    }
+  }
+  return found;
+}
+
+function shapeProblems({ folders, features, plugins = {} }: Layout): string[] {
   const problems: string[] = [];
-  const mounted = mounts(features);
+  const mounted = [...mounts(features), ...pluginMounts(plugins)];
   const owners = new Map(Object.keys(folders).map((folder) => [folder, folder]));
 
   for (const [folder, files] of Object.entries(folders)) {
@@ -63,7 +74,7 @@ function shapeProblems({ folders, features }: Layout): string[] {
       const mount = mounted.find((entry) => entry.folder === folder && entry.file === file);
       if (!mount) {
         problems.push(
-          `${API}/${folder}/${file} is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES.`,
+          `${API}/${folder}/${file} is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES, or mount it in the surface of ${API}/${folder}/${folder}.plugin.ts.`,
         );
         continue;
       }
@@ -99,7 +110,13 @@ function readLayout(): Layout {
       .filter((file) => file.endsWith(".ts"))
       .sort();
   }
-  return { folders, features: readFileSync(FEATURES_FILE, "utf8") };
+  const plugins: Record<string, string> = {};
+  for (const [folder, files] of Object.entries(folders)) {
+    if (files.includes(`${folder}.plugin.ts`)) {
+      plugins[folder] = readFileSync(path.join(API, folder, `${folder}.plugin.ts`), "utf8");
+    }
+  }
+  return { folders, features: readFileSync(FEATURES_FILE, "utf8"), plugins };
 }
 
 const sample = [
@@ -167,7 +184,13 @@ describe("feature folders", () => {
   it("refuse a routes file FEATURES does not mount", () => {
     const folders = { ...sampleFolders, skills: ["skills.routes.ts"] };
     expect(shapeProblems({ folders, features: sample })).toEqual([
-      `${API}/skills/skills.routes.ts is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES.`,
+      `${API}/skills/skills.routes.ts is not mounted. Import it in ${FEATURES_FILE} and add its entry to FEATURES, or mount it in the surface of ${API}/skills/skills.plugin.ts.`,
     ]);
+  });
+
+  it("accept routes a feature's plugin mounts in its surface", () => {
+    const folders = { ...sampleFolders, skills: ["skills.plugin.ts", "skills.routes.ts"] };
+    const plugins = { skills: 'import skillsRoutes from "./skills.routes";' };
+    expect(shapeProblems({ folders, features: sample, plugins })).toEqual([]);
   });
 });

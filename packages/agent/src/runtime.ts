@@ -59,6 +59,7 @@ import { ClaudePlan, claudePlanState } from "./engines/claude-code/plan";
 import type { ClaudeWorkerLocator } from "./engines/claude-code/sandbox-worker";
 import { claudeToolSurface } from "./engines/claude-code/tools";
 import { ToolGate } from "./gate";
+import type { ToolHooks } from "./tool-hooks";
 import { compilePolicy } from "./policy";
 import {
   createQuestionsCapability,
@@ -129,6 +130,7 @@ export interface AgentRuntimeOptions {
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
   extensions?: readonly Extension[];
+  toolHooks?: () => readonly ToolHooks[];
   onReport?: (error: unknown) => void;
   onFatal?: (error: unknown) => void;
   claudeWorker?: ClaudeWorkerLocator;
@@ -288,6 +290,7 @@ export class AgentRuntime {
         },
         ...(options.reviewer ? { reviewer: options.reviewer } : {}),
         ...(options.ownerUserId ? { ownerUserId: options.ownerUserId } : {}),
+        ...(options.toolHooks ? { toolHooks: options.toolHooks } : {}),
         report,
         store: {
           decide: async (conversation, taskId, decision, grant) => {

@@ -9,7 +9,6 @@ import artifactsRoutes, { artifactFrameRouter } from "./artifacts/artifacts.rout
 import routinesRoutes from "./routines/routines.routes";
 import { hookRouter as routineHookRoutes } from "./routines/routines.hooks";
 import botsRoutes from "./bots/bots.routes";
-import memoriesRoutes from "./memories/memories.routes";
 import tracesRoutes from "./traces/traces.routes";
 import liveRoutes from "./live/live.routes";
 import terminalRoutes from "./terminal/terminal.routes";
@@ -31,7 +30,6 @@ import backupRoutes from "./backup/backup.routes";
 import pushRoutes from "./notifications/push.routes";
 import optionsRoutes from "./options/options.routes";
 import { registerRoutineJobs } from "./routines/routines.jobs";
-import { registerMemoryTidyJob } from "./memories/memories.tidy";
 import { registerReviewPruneJob } from "./reviews/reviews.prune";
 import { kitRoutes, type Routes } from "./routes";
 import { learnOriginOnSetup } from "./system/setup-origin";
@@ -58,7 +56,6 @@ export const FEATURES: readonly Feature[] = [
   { name: "passkey", open: kitRoutes(passkeyRoutes, PASSKEY_ACCESS), openAt: "/passkey" },
   { name: "people", routes: peopleRoutes },
   { name: "bots", routes: botsRoutes },
-  { name: "memories", routes: memoriesRoutes, jobs: registerMemoryTidyJob },
   { name: "traces", routes: tracesRoutes },
   { name: "live", routes: liveRoutes },
   { name: "terminal", routes: terminalRoutes },

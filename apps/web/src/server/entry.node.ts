@@ -44,7 +44,7 @@ import { importStoredSecrets } from "./api/vault/vault.import";
 import { setChatTitler } from "./api/bots/chats.title";
 import { setCodeBranchNamer } from "./api/code/code.naming";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
-import { scheduleMemoryTidy, setMemoryTidier } from "./api/memories/memories.tidy";
+import { startPlugins, type StartedPlugins } from "./plugins";
 import { scheduleReviewPrune } from "./api/reviews/reviews.prune";
 import { attachBrowserVnc } from "./api/live/browser.vnc";
 import { attachComputerVnc } from "./api/live/computer.vnc";
@@ -219,15 +219,22 @@ async function main(): Promise<void> {
       ),
   });
 
+  let plugins: StartedPlugins | undefined;
+  add({
+    name: "plugins",
+    needs: ["agent runtime"],
+    start: () => {
+      plugins = startPlugins({ runtime, sideCaller });
+    },
+    stop: () => plugins?.stop(),
+  });
+
   let stopSettled = () => {};
   add({
     name: "settled conversations",
-    needs: ["agent runtime", "notifications"],
+    needs: ["agent runtime", "notifications", "plugins"],
     start: () => {
-      stopSettled = startSettledPipeline(
-        runtime,
-        sideCaller ? { memoryCapture: { sideCaller } } : {},
-      );
+      stopSettled = startSettledPipeline(runtime, { listeners: plugins?.listeners ?? [] });
     },
     stop: () => stopSettled(),
   });
@@ -249,17 +256,6 @@ async function main(): Promise<void> {
       );
     },
     stop: () => stopCode(),
-  });
-
-  add({
-    name: "memory tidy",
-    needs: ["agent runtime"],
-    start: () => {
-      setMemoryTidier(sideCaller && { sideCaller });
-      void scheduleMemoryTidy().catch((error: unknown) =>
-        logger.warn({ error }, "Scheduling the weekly memory tidy failed"),
-      );
-    },
   });
 
   add({

@@ -8,7 +8,6 @@ import {
   createClassifier,
   createCodingToolkit,
   createComputerToolkit,
-  createMemoryCapability,
   createReviewer,
   createRoutinesToolkit,
   createSelfImproveCapability,
@@ -41,7 +40,6 @@ import { taskStore } from "../tasks/tasks.store";
 import { artifactStore } from "../artifacts/artifacts.store";
 import { codeStore } from "../code/code.bots";
 import { skillStore } from "../skills/skills.store";
-import { memoryStore } from "../memories/memories.store";
 import { createBotMessagingStore } from "./bots.messaging";
 import { createAttachmentStore, createVisionStore } from "../uploads/uploads.store";
 import { createInstructionsStore } from "./self-improve.store";
@@ -70,6 +68,7 @@ import {
   vaultCredentials,
 } from "../models/models.config";
 import { app } from "../../app-root";
+import { pluginToolHooks, pluginToolsets } from "../../plugins";
 
 type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
@@ -80,7 +79,6 @@ export function appStoreCapabilities(env: AppEnv = appEnv()) {
     artifacts: createArtifactsToolkit(artifactStore),
     routines: createRoutinesToolkit(createRoutineStore()),
     skills: createSkillsCapability(skillStore),
-    memory: createMemoryCapability(memoryStore),
     today: createTodayCapability({ timeZone: option("timeZone", env) ?? env.TZ }),
   } satisfies Record<string, Capability>;
 }
@@ -119,7 +117,7 @@ function allBuiltinCapabilities(env: AppEnv, config: ModelConfig): Capability[] 
         };
   return [
     own.skills,
-    own.memory,
+    ...pluginToolsets(),
     createSelfImproveCapability(createInstructionsStore()),
     createBotBuilderCapability(createBotCreationStore()),
     own.tasks,
@@ -273,6 +271,7 @@ export async function openAgentRuntime(
     reviewer: rest.reviewer ?? autoReviewer(() => opened),
     ownerUserId: rest.ownerUserId ?? ownerUserId,
     capabilities: [...builtinCapabilities(appVars, modelConfig), ...(rest.capabilities ?? [])],
+    toolHooks: rest.toolHooks ?? (() => pluginToolHooks()),
     claudeWorker: rest.claudeWorker ?? sharedClaudeWorkerLocator(appVars),
   });
   opened = instance;
@@ -500,6 +499,7 @@ export async function openFauxAgentRuntime(
     lockWaitMs: 5_000,
     approvalTracker: app().ownerWaits,
     capabilities: builtinCapabilities(appVars, modelConfig),
+    toolHooks: () => pluginToolHooks(),
     settings: { retry: { enabled: false } },
   });
   return finishOpen(instance);
