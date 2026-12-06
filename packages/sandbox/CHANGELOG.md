@@ -1,5 +1,13 @@
 # @tiny-agents/sandbox
 
+## 0.3.2
+
+### Patch Changes
+
+- [#702](https://github.com/AshikNesin/tiny-agents/pull/702) [`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The sandbox SSH key the app makes is always one it can read back. `generateSshKey` in `packages/sandbox/src/ssh/keys.ts` makes another when ssh2 writes a malformed ed25519 key, which it does for about one key in 256, so Settings no longer shows no key, or refuses to save one, after an unlucky first try.
+
+- [#702](https://github.com/AshikNesin/tiny-agents/pull/702) [`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The MicroVM sandbox and `pnpm sandbox:up` now make their SSH keys with `generateSshKeyPair` (`packages/sandbox/src/ssh/keys.ts`), which makes another key when ssh2 writes one it cannot read back and takes the public half from the private key it read, so they no longer start with an unreadable key about one time in 256.
+
 ## 0.3.1
 
 ### Patch Changes

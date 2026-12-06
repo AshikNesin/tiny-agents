@@ -1,5 +1,11 @@
 # @tiny-agents/code
 
+## 0.4.1
+
+### Patch Changes
+
+- [#702](https://github.com/AshikNesin/tiny-agents/pull/702) [`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The Native and Claude Code drivers keep their threads in one shared thread book (`packages/code/src/server/book.ts`) instead of two hand-written copies. Claude Code now logs a thread's failed index write, as Native did, and stops tracking a new thread whose first message could not be sent.
+
 ## 0.4.0
 
 ### Minor Changes
