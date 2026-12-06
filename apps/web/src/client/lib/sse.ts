@@ -34,6 +34,14 @@ function deliver(subscriber: Subscriber, event: unknown): void {
   }
 }
 
+function refuse(subscriber: Subscriber, status: number): void {
+  try {
+    subscriber.onRefused?.(status);
+  } catch (error) {
+    console.error(`A listener for ${subscriber.path} threw on a refusal`, error);
+  }
+}
+
 function reportUnlessDropped(path: string, error: unknown): void {
   if (error instanceof TypeError) return;
   if (error instanceof DOMException && error.name === "AbortError") return;
@@ -72,11 +80,14 @@ function regroup(): void {
         }
         const subscriber = live(group[frame.stream]);
         if (!subscriber) return;
-        if ("refused" in frame) subscriber.onRefused?.(frame.refused);
+        if ("refused" in frame) refuse(subscriber, frame.refused);
         else deliver(subscriber, frame.event);
       },
       onRefused(status) {
-        for (const subscriber of group) live(subscriber)?.onRefused?.(status);
+        for (const subscriber of group) {
+          const listening = live(subscriber);
+          if (listening) refuse(listening, status);
+        }
       },
       onOpen: () => group.forEach((subscriber) => live(subscriber)?.onOpen?.()),
       onDrop: () => group.forEach((subscriber) => live(subscriber)?.onDrop?.()),

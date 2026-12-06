@@ -127,6 +127,35 @@ describe("subscribeSse", () => {
     signedOut.close();
   });
 
+  it("tells every subscriber of a refused connection, even after one listener throws, and keeps the connection", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 401 })));
+    vi.stubGlobal("fetch", fetchMock);
+    const failed = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const refused: string[] = [];
+    const first = subscribeSse(botStreams.events, {
+      onEvent: () => undefined,
+      onRefused: () => {
+        refused.push("first");
+        throw new Error("listener bug");
+      },
+    });
+    const second = subscribeSse(botStreams.chat, {
+      params: { id: "b1" },
+      onEvent: () => undefined,
+      onRefused: (status) => refused.push(`second ${status}`),
+    });
+    await tick();
+
+    expect(refused).toEqual(["first", "second 401"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(failed).toHaveBeenCalledWith(
+      "A listener for /api/v1/events threw on a refusal",
+      expect.any(Error),
+    );
+    first.close();
+    second.close();
+  });
+
   it("drops the stream when the browser goes offline and reconnects as soon as it is back", async () => {
     const { fetchMock, calls } = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
