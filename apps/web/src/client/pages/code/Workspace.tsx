@@ -18,7 +18,7 @@ import { reviewsApi } from "../../lib/reviews-api";
 import { usePullActions } from "../../lib/code/use-thread-pulls";
 import { errorMessage } from "../../lib/errors";
 import type { WorkflowName } from "../../../shared/code-status";
-import { useLiveChanges } from "../../lib/code/use-live-changes";
+import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
 import { useThreadRow } from "../../lib/code/use-thread";
 import { useCodeStore } from "../../store/code";
 import { useUiStore, type CodePane } from "../../store/ui";
@@ -175,14 +175,7 @@ export function CodeWorkspace() {
   const openPane: CodePane | null = threadId && pane && project ? pane : null;
   const wide = Boolean(openPane) && paneWide;
 
-  const changeVersion = useLiveChanges(
-    threadId ?? null,
-    openPane === "changes" || openPane === "files",
-  );
-  const changesKey =
-    changeVersion === null
-      ? `${row?.working}:${row?.cursor}`
-      : `live:${changeVersion}:${row?.working}`;
+  useThreadFreshness(threadId ?? null, { live: openPane === "changes" || openPane === "files" });
 
   useEffect(() => {
     if (threadId && window.matchMedia("(max-width: 1023px)").matches) setPane(null);
@@ -535,7 +528,6 @@ export function CodeWorkspace() {
               project ? (
                 <NextSteps
                   threadId={threadId}
-                  refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
                   onStep={(step) => {
                     if (step === "create-pr" || step === "push") publish();
                     else if (step === "merge") merge();
@@ -578,7 +570,6 @@ export function CodeWorkspace() {
               {openPane === "pr" ? (
                 <PullPanel
                   threadId={threadId}
-                  refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
                   onAttach={(text) => {
                     setInsert({ text, nonce: Date.now() });
                     if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
@@ -592,7 +583,6 @@ export function CodeWorkspace() {
               ) : openPane === "files" ? (
                 <FilesPane
                   threadId={threadId}
-                  refreshKey={changesKey}
                   focus={filesFocus}
                   onFocused={clearFilesFocus}
                   editor={harness && row?.cwd ? { harness, folder: row.cwd } : undefined}
@@ -603,7 +593,6 @@ export function CodeWorkspace() {
                 <ReviewPanel
                   threadId={threadId}
                   baseBranch={project.baseBranch}
-                  refreshKey={changesKey}
                   editable
                   commenting={commenting}
                 />

@@ -4,34 +4,32 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { RESOURCE_QUERY } from "../../queries/resource";
 import { errorMessage } from "../errors";
 import { pullsApi } from "../pulls-api";
+import { codeKeys } from "./keys";
 import type { ThreadPullsView } from "../../../shared/api/pulls";
 
 const LIVE_MS = 15_000;
-
-const pullsKey = (threadId: string) => ["code", "thread-pulls", threadId] as const;
 
 interface ThreadPulls {
   view: ThreadPullsView | null;
   error: string | null;
   setView(view: ThreadPullsView): void;
-  reload(): void;
+  reload(): Promise<void>;
 }
 
 export function useThreadPulls(
   threadId: string,
-  options: { refreshKey: unknown; fresh?: boolean; live?: boolean; enabled?: boolean },
+  options: { fresh?: boolean; live?: boolean; enabled?: boolean } = {},
 ): ThreadPulls {
-  const { refreshKey, fresh = true, live = false, enabled = true } = options;
+  const { fresh = true, live = false, enabled = true } = options;
   const client = useQueryClient();
-  const [reloads, setReloads] = useState(0);
   const setView = useCallback(
     (next: ThreadPullsView) => {
-      client.setQueriesData<ThreadPullsView>({ queryKey: pullsKey(threadId) }, next);
+      client.setQueriesData<ThreadPullsView>({ queryKey: codeKeys.threadPulls(threadId) }, next);
     },
     [client, threadId],
   );
   const query = useQuery({
-    queryKey: [...pullsKey(threadId), { fresh, refreshKey, reloads }],
+    queryKey: [...codeKeys.threadPulls(threadId), { fresh }],
     queryFn: async ({ signal }) => {
       const next = await pullsApi.pulls({
         params: { id: threadId },
@@ -60,7 +58,10 @@ export function useThreadPulls(
     view: query.data ?? null,
     error: failed ? errorMessage(query.error, "Could not read the PR.") : null,
     setView,
-    reload: useCallback(() => setReloads((n) => n + 1), []),
+    reload: useCallback(
+      () => client.invalidateQueries({ queryKey: [...codeKeys.threadPulls(threadId), { fresh }] }),
+      [client, threadId, fresh],
+    ),
   };
 }
 
@@ -72,7 +73,12 @@ export function usePullActions(threadId: string) {
       setBusy(what);
       try {
         const next = await work();
-        if (next) client.setQueriesData<ThreadPullsView>({ queryKey: pullsKey(threadId) }, next);
+        if (next) {
+          client.setQueriesData<ThreadPullsView>(
+            { queryKey: codeKeys.threadPulls(threadId) },
+            next,
+          );
+        }
         return true;
       } catch (error) {
         toast.error(errorMessage(error, `Could not ${what}.`));

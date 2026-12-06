@@ -230,7 +230,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const panel = () => render(<PullPanel threadId="shelley:t1" refreshKey="k" onAttach={() => {}} />);
+const panel = () => render(<PullPanel threadId="shelley:t1" onAttach={() => {}} />);
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -424,9 +424,7 @@ describe("getting it merged", () => {
       { number: 9, url: "https://github.com/acme/web/pull/9", title: "Fix", state: "merged" },
     ];
     const onArchive = vi.fn();
-    render(
-      <PullPanel threadId="shelley:t1" refreshKey="k" onAttach={() => {}} onArchive={onArchive} />,
-    );
+    render(<PullPanel threadId="shelley:t1" onAttach={() => {}} onArchive={onArchive} />);
     await wait(0);
     act(() => screen.getByRole("button", { name: "Archive thread" }).click());
     expect(onArchive).toHaveBeenCalledOnce();
@@ -460,7 +458,7 @@ describe("the pull request's description", () => {
   it("reads as markdown, without the template's hidden comments", async () => {
     body =
       "<!-- This is a feature PR template -->\n\n## Feature Description\n\nSpeeds up **the API tests**.\n\n- `pytest-xdist` as a dev dependency";
-    render(<PullPanel threadId="shelley:t1" refreshKey="1" onAttach={() => {}} />);
+    render(<PullPanel threadId="shelley:t1" onAttach={() => {}} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByRole("heading", { name: "Feature Description" })).toBeInTheDocument();
     expect(screen.getByText("the API tests")).toHaveAttribute("data-streamdown", "strong");
@@ -470,7 +468,7 @@ describe("the pull request's description", () => {
 
   it("edits the description and saves it to GitHub", async () => {
     body = "Old words";
-    render(<PullPanel threadId="shelley:t1" refreshKey="1" onAttach={() => {}} />);
+    render(<PullPanel threadId="shelley:t1" onAttach={() => {}} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
     act(() => screen.getByRole("button", { name: "Edit description" }).click());
     const box = screen.getByRole("textbox", { name: "Description" });

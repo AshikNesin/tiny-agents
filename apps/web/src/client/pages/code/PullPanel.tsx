@@ -48,21 +48,16 @@ function commentsText(view: PullView): string {
 
 export function PullPanel({
   threadId,
-  refreshKey,
   onAttach,
   onReview,
   onArchive,
 }: {
   threadId: string;
-  refreshKey: unknown;
   onAttach(text: string): void;
   onReview?: (url: string) => Promise<void>;
   onArchive?: () => void;
 }) {
-  const { view, error, setView, reload } = useThreadPulls(threadId, {
-    refreshKey,
-    live: true,
-  });
+  const { view, error, setView, reload } = useThreadPulls(threadId, { live: true });
   const [linkNumber, setLinkNumber] = useState("");
   const [linking, setLinking] = useState(false);
   const [title, setTitle] = useState("");

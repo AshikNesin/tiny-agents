@@ -4,22 +4,16 @@ import { toast } from "sonner";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
 import { useRefreshOn, useResource } from "../../queries/resource";
-import { useSteadyKey } from "../../lib/code/use-live-changes";
+import { codeKeys } from "../../lib/code/keys";
 import type { ReviewFile } from "../../../shared/api/code";
 import { treeOrder } from "./workspace-file";
 
 const scoped = (scope: string) => (scope === "base" ? {} : { scope });
 
-export function useReviewFiles(
-  threadId: string,
-  scope: string,
-  refreshKey: unknown,
-  saved = "Saved.",
-) {
-  const settledKey = useSteadyKey(refreshKey);
+export function useReviewFiles(threadId: string, scope: string, saved = "Saved.") {
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
-  const filesKey = ["code", "review-files", threadId, scope];
+  const filesKey = codeKeys.reviewFiles(threadId, scope);
   const listed = useResource(
     filesKey,
     async () =>
@@ -29,7 +23,7 @@ export function useReviewFiles(
   );
   const files = listed.latest ?? null;
   const error = listed.loadError;
-  useRefreshOn(`${String(settledKey)}\u0000${reload}`, listed.refresh);
+  useRefreshOn(reload, listed.refresh);
   const client = useQueryClient();
   const setFiles = (update: (list: ReviewFile[] | undefined) => ReviewFile[] | undefined) =>
     client.setQueryData<ReviewFile[]>(filesKey, update);
@@ -41,7 +35,6 @@ export function useReviewFiles(
   );
 
   return {
-    settledKey,
     reload,
     refresh,
     workspace: {

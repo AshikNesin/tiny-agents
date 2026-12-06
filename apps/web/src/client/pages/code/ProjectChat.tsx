@@ -8,6 +8,7 @@ import { ChatPane } from "../../components/ChatPane";
 import { Spinner } from "../../components/ui/spinner";
 import { projectThreads, statusSections } from "../../lib/code/list";
 import { projectsApi, useProjects } from "../../lib/code/projects";
+import { codeKeys } from "../../lib/code/keys";
 import { useMediaQuery } from "../../lib/media-query";
 import { useResource } from "../../queries/resource";
 import { useBotsStore } from "../../store/bots";
@@ -61,7 +62,7 @@ export function ProjectChat({
   onOpenMenu: () => void;
 }) {
   const chat = useResource(
-    ["code", "project-chat", projectId],
+    codeKeys.projectChat(projectId),
     () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );
@@ -143,7 +144,7 @@ export function OpenProjectChat() {
   const { projectId = "" } = useParams();
   const { search } = useLocation();
   const chat = useResource(
-    ["code", "project-chat", projectId],
+    codeKeys.projectChat(projectId),
     () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );

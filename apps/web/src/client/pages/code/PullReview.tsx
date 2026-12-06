@@ -37,7 +37,9 @@ import {
   useThreadCommenting,
   useThreadComments,
 } from "../../lib/code/comments";
-import { harnessOf, useCodeStore } from "../../store/code";
+import { harnessOf } from "../../store/code";
+import { codeKeys } from "../../lib/code/keys";
+import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
 import type { PullReviewView } from "../../../shared/api/reviews";
 import { ThreadView } from "./ThreadView";
 import { DEFAULT, ModelPicker, useHarnessModels } from "./controls";
@@ -61,7 +63,7 @@ export function PullReview({
   harnesses: HarnessInfo[];
 }) {
   const navigate = useNavigate();
-  const reviewKey = ["code", "reviews", "detail", reviewId];
+  const reviewKey = codeKeys.reviewDetail(reviewId);
   const loaded = useResource(
     reviewKey,
     () => reviewsApi.get({ params: { review: reviewId } }),
@@ -87,16 +89,19 @@ export function PullReview({
   const wide = view.wide;
 
   const threadId = review?.threadId ?? null;
-  const assistantRow = useCodeStore((s) => s.threads?.find((r) => r.id === threadId));
   const commentKey = threadId ?? review?.key;
   const commenting = useThreadCommenting(commentKey, () => undefined);
   const github = useThreadCommenting(githubCommentsKey(reviewId), () => undefined);
   const conversations = usePullConversations(review, `${review?.headSha}:${reload}`);
   const waiting = useThreadComments(review?.key).length;
+  useThreadFreshness(threadId, {
+    worktree: review?.key ?? null,
+    version: `${review?.headSha}:${reload}`,
+  });
 
   const reviewing = review?.reviewing ?? false;
   const refreshReview = useCallback(
-    () => client.invalidateQueries({ queryKey: ["code", "reviews", "detail", reviewId] }),
+    () => client.invalidateQueries({ queryKey: codeKeys.reviewDetail(reviewId) }),
     [client, reviewId],
   );
 
@@ -397,7 +402,6 @@ export function PullReview({
         >
           <PullDiffs
             review={review}
-            refreshKey={`${review.headSha}:${reload}:${assistantRow?.working}:${assistantRow?.cursor}`}
             view={view}
             commenting={commenting}
             github={github}

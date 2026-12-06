@@ -6,6 +6,7 @@ import { errorMessage } from "../errors";
 import { RESOURCE_MUTATION, useResource } from "../../queries/resource";
 import { harnessOf, useCodeStore } from "../../store/code";
 import { turnStarts, type TurnStart } from "./transcript";
+import { codeKeys } from "./keys";
 import type { ThreadSendBody, ThreadSettingsBody } from "../../../shared/api/code";
 import {
   codeApi,
@@ -210,7 +211,7 @@ export function useThreadRow(id: string | undefined): ThreadRow {
   const harnesses = useCodeStore((s) => s.harnesses);
   const listed = id ? threads?.find((row) => row.id === id) : undefined;
   const unlisted = useResource(
-    ["code", "thread", id],
+    codeKeys.thread(id),
     async () => (await codeApi.get({ params: { id: id! } })).thread,
     "Could not open this thread.",
     { enabled: Boolean(id) && threads !== null && !listed },
@@ -232,7 +233,7 @@ function useMarkSeen(id: string, cursor: number) {
   const { mutate: markSeen } = useMutation({
     mutationFn: (seen: { id: string; cursor: number }) =>
       codeApi.markSeen({ params: { id: seen.id }, body: { cursor: seen.cursor } }),
-    onSuccess: (_done, seen) => client.invalidateQueries({ queryKey: ["code", "thread", seen.id] }),
+    onSuccess: (_done, seen) => client.invalidateQueries({ queryKey: codeKeys.thread(seen.id) }),
     ...RESOURCE_MUTATION,
   });
   useEffect(() => {

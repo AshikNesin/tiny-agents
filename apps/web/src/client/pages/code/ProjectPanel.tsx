@@ -29,6 +29,7 @@ import type { ProjectView } from "../../../shared/api/code";
 import { useResource } from "../../queries/resource";
 import { useCodeStore } from "../../store/code";
 import { useThreadRow } from "../../lib/code/use-thread";
+import { codeKeys } from "../../lib/code/keys";
 import { PullChip, pullState } from "./controls";
 import { ThreadView } from "./ThreadView";
 import { projectSettingsPath } from "./CodeSettings";
@@ -230,7 +231,7 @@ function Archived({ projectId, onThread }: { projectId: string; onThread(id: str
 
 function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id: string): void }) {
   const archived = useResource(
-    ["code", "threads", "archived"],
+    codeKeys.archived(),
     () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );

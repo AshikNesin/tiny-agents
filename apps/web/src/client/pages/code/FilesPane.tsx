@@ -8,6 +8,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import type { HarnessInfo } from "../../lib/code/api";
 import { projectsApi } from "../../lib/code/projects";
+import { codeKeys } from "../../lib/code/keys";
 import { useResource } from "../../queries/resource";
 import { Kbd } from "../../components/keys";
 import type { FileHit, ReviewFile } from "../../../shared/api/code";
@@ -236,13 +237,11 @@ function PathTitle({ path, status }: { path: string; status?: ReviewFile["status
 
 export function FilesPane({
   threadId,
-  refreshKey,
   focus = null,
   onFocused = noFocusToClear,
   editor,
 }: {
   threadId: string;
-  refreshKey: unknown;
   focus?: FilesFocus | null;
   onFocused?(): void;
   editor?: { harness: HarnessInfo; folder: string };
@@ -254,23 +253,23 @@ export function FilesPane({
   const textInput = useRef<HTMLInputElement>(null);
 
   const files = useResource(
-    ["code", "files", threadId, refreshKey],
+    codeKeys.fileList(threadId),
     () => projectsApi.files({ params: { id: threadId } }),
     "Could not list the files.",
   );
   const changed = useResource(
-    ["code", "files", threadId, "changed", refreshKey],
+    codeKeys.changedFiles(threadId),
     () => projectsApi.reviewFiles({ params: { id: threadId } }),
     "Could not read what changed.",
   );
   const hits = useResource(
-    ["code", "files", threadId, "search", searched],
+    codeKeys.fileSearch(threadId, searched),
     () => projectsApi.searchFiles({ params: { id: threadId }, query: { q: searched } }),
     "Could not search.",
     { enabled: searched.length >= 2 },
   );
   const file = useResource(
-    ["code", "files", threadId, "content", open],
+    codeKeys.fileContent(threadId, open),
     () => projectsApi.fileContent({ params: { id: threadId }, query: { path: open! } }),
     "Could not open the file.",
     { enabled: open !== null },

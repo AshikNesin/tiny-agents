@@ -28,7 +28,7 @@ function show(next: Partial<ThreadPullsView>) {
   const onStep = vi.fn();
   render(
     <AppQueryProvider>
-      <NextSteps threadId="t1" refreshKey="k" onStep={onStep} />
+      <NextSteps threadId="t1" onStep={onStep} />
     </AppQueryProvider>,
   );
   return onStep;
