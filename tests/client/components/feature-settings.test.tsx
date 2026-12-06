@@ -46,20 +46,20 @@ const ALL_ON: Features = {
 
 beforeEach(() => {
   api = fakeApi();
-  api.get("/features", () => ({ features: ALL_ON }));
+  api.get("/features", () => ({ features: ALL_ON, plugins: [] }));
   api.get("/features/sandbox/key", () => ({ publicKey: "ssh-ed25519 AAAAC3Nza tiny-agents" }));
 });
 
 describe("FeatureSettings", () => {
   it("turns a feature on and then shows its settings", async () => {
     let features: Features = { ...ALL_ON, browser: false };
-    api.get("/features", () => ({ features }));
+    api.get("/features", () => ({ features, plugins: [] }));
     api.get("/options", () => data());
     const sent: unknown[] = [];
     api.put("/features/:name", (request) => {
       sent.push([request.params.name, request.body]);
       features = { ...features, browser: true };
-      return { features };
+      return { features, plugins: [] };
     });
     render(<FeatureSettings />);
 
@@ -72,7 +72,10 @@ describe("FeatureSettings", () => {
   });
 
   it("keeps Computer off until the sandbox is on", async () => {
-    api.get("/features", () => ({ features: { ...ALL_ON, sandbox: false, computer: false } }));
+    api.get("/features", () => ({
+      features: { ...ALL_ON, sandbox: false, computer: false },
+      plugins: [],
+    }));
     api.get("/options", () => data());
     render(<FeatureSettings />);
 

@@ -123,5 +123,15 @@ extensions do. Later, a plugin should be installable from npm.
   importing `@tiny-agents/claude-code` or the plugin's files. Each field has
   one user today; they are kept because a second coding harness or terminal
   preset fits them without a new field.
+- **The client hides what a plugin that is off would offer.** `GET
+  /api/v1/features` also lists the plugins this server runs (`plugins`, from
+  `pluginIds()`), and the web client reads it (`usePluginOn`). With
+  claude-code off, Settings → Models leaves the Claude plan kind out of
+  Add models, and a saved Claude plan account shows why its models cannot run
+  instead of its sign-in, fallback and max turns. The list rides on the
+  features response, which every Settings page already loads, rather than a
+  new endpoint: plugins, like features, say what this install has on. The
+  model picker still lists Claude plan models as unavailable ("its plugin is
+  off"), so a bot set to one shows why it stopped.
 - **Not built, on purpose: a database file per npm plugin.** No npm plugin
   exists yet. Build it with the first one that needs storage of its own.

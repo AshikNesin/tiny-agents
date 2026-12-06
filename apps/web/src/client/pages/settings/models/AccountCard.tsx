@@ -12,6 +12,7 @@ import { BACKEND_LABEL } from "../../../lib/vault-api";
 import type { Account, AccountModel } from "../../../../shared/api/models";
 import { useModelDiscovery, useModelMutations } from "../../../queries/models";
 import { ClaudePlanStatus } from "../../../components/ClaudePlanStatus";
+import { usePluginOn } from "../../../queries/options";
 import { GatewayCustomProvidersDialog } from "./GatewayCustomProvidersDialog";
 import { hostOf } from "../../../lib/format";
 import { accountStatus, KIND_LABEL } from "./model-labels";
@@ -70,6 +71,7 @@ export function AccountCard({
   const mutations = useModelMutations();
   const discovery = useModelDiscovery();
   const [open, setOpen] = useState(false);
+  const claudeOn = usePluginOn("claude-code");
   const [moving, setMoving] = useState<Moving | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const status = accountStatus(account);
@@ -186,7 +188,13 @@ export function AccountCard({
       </CardHeader>
       {open && (
         <CardContent className="space-y-4">
-          {account.kind === "claude-plan" && (
+          {account.kind === "claude-plan" && claudeOn === false && (
+            <Text variant="meta" className="block" data-testid="claude-plugin-off">
+              The claude-code plugin is off, so this plan's models cannot run. Add claude-code to
+              PLUGINS and restart to use them.
+            </Text>
+          )}
+          {account.kind === "claude-plan" && claudeOn && (
             <ClaudePlanStatus
               key={String(account.enabled)}
               onCheckModels={() =>
@@ -197,7 +205,7 @@ export function AccountCard({
               }
             />
           )}
-          {account.kind === "claude-plan" && (
+          {account.kind === "claude-plan" && claudeOn && (
             <ClaudePlanFallback
               account={account}
               options={others}
@@ -209,7 +217,7 @@ export function AccountCard({
               }
             />
           )}
-          {account.kind === "claude-plan" && (
+          {account.kind === "claude-plan" && claudeOn && (
             <ClaudePlanMaxTurns
               key={String(account.settings.maxTurns ?? "")}
               account={account}

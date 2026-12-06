@@ -95,6 +95,10 @@ export function plugins(env: AppEnv = appEnv()): readonly AppPlugin[] {
   ]);
 }
 
+export function pluginIds(list: readonly AppPlugin[] = plugins()): string[] {
+  return list.map((plugin) => plugin.id);
+}
+
 export interface PluginListeners {
   id: string;
   on: Listeners;

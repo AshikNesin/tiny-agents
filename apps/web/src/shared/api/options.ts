@@ -43,6 +43,7 @@ export type Features = Record<FeatureName, boolean>;
 
 export interface FeaturesData {
   features: Features;
+  plugins: string[];
 }
 
 export interface SaveFeatureBody {

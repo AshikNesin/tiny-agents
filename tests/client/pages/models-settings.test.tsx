@@ -26,6 +26,7 @@ import type {
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
+import { MemoryRouter } from "react-router-dom";
 import { AppQueryProvider } from "../query-provider";
 
 const TEMPLATES: ProviderTemplate[] = [
@@ -290,5 +291,87 @@ describe("Settings → Models · account summary", () => {
         "Anthropic · api.anthropic.com · sk-…a1B2 · 1Password · 1 model · checked an hour ago",
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("Settings → Models · the claude-code plugin", () => {
+  const pluginsAre = (plugins: string[]) =>
+    api.get("/features", () => ({
+      features: { sandbox: true, browser: true, computer: true, webSearch: true, voice: true },
+      plugins,
+    }));
+
+  const kindsOffered = async () => {
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ModelsSettings />
+      </AppQueryProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Anthropic" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
+    return screen.getAllByRole("option").map((option) => option.textContent);
+  };
+
+  const openPlanCard = async () => {
+    accountsAre([
+      {
+        ...account([{}]),
+        id: "plan",
+        name: "Claude plan",
+        kind: "claude-plan",
+        baseUrl: null,
+        credential: null,
+      },
+    ]);
+    api.get("/claude-code/status", () => ({ enabled: true, fallback: "pause" }));
+    api.get("/claude-code/account", () => ({ state: "ready", loggedIn: true, subscription: true }));
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <MemoryRouter>
+          <ConfirmProvider>
+            <ModelsSettings />
+          </ConfirmProvider>
+        </MemoryRouter>
+      </AppQueryProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Claude plan" }));
+  };
+
+  it("leaves the Claude plan kind out of Add models while the plugin is off", async () => {
+    pluginsAre([]);
+    expect(await kindsOffered()).toEqual([
+      "Anthropic",
+      "OpenAI Chat",
+      "OpenAI Responses",
+      "Gemini",
+      "Cloudflare AI Gateway",
+    ]);
+  });
+
+  it("offers the Claude plan kind while the plugin is on", async () => {
+    pluginsAre(["claude-code"]);
+    expect(await kindsOffered()).toContain("Claude plan");
+  });
+
+  it("shows a saved Claude plan's sign-in and settings only while the plugin is on", async () => {
+    pluginsAre(["claude-code"]);
+    await openPlanCard();
+    expect(await screen.findByLabelText("Max turns")).toBeInTheDocument();
+    expect(screen.queryByTestId("claude-plugin-off")).not.toBeInTheDocument();
+  });
+
+  it("says the plugin is off on a saved Claude plan, with no sign-in or settings", async () => {
+    pluginsAre([]);
+    await openPlanCard();
+    expect(await screen.findByTestId("claude-plugin-off")).toHaveTextContent(
+      "The claude-code plugin is off, so this plan's models cannot run. Add claude-code to PLUGINS and restart to use them.",
+    );
+    expect(screen.queryByLabelText("Max turns")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Fallback model")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("claude-plan-sign-in")).not.toBeInTheDocument();
+    expect(api.sent("GET", "/claude-code/status")).toHaveLength(0);
   });
 });

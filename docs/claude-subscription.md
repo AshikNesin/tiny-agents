@@ -20,7 +20,9 @@ container from `pnpm sandbox:up` ([local sandbox](guides/local-sandbox.md)).
 Claude Code is an opt-in plugin: set `PLUGINS=claude-code` and restart.
 Without it, Claude plan models show "its plugin is off" and no bot can use
 them, the Code page has no Claude Code harness, **Check models** says the
-plugin is off, and **Sign in to Claude** is refused.
+plugin is off, and **Sign in to Claude** is refused. Settings hides the
+Claude plan from **Add models**, and a saved Claude plan account says the
+plugin is off in place of its sign-in and settings.
 
 1. In **Settings → Models**, choose **Add models**, kind **Claude plan**,
    **Check models** and **Connect**. No key and no restart.

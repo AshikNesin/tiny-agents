@@ -2,7 +2,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { option, resealOptions } from "../../../apps/web/src/server/api/options/options";
-import type { OptionsData, OptionView } from "../../../apps/web/src/shared/api/options";
+import type {
+  FeaturesData,
+  OptionsData,
+  OptionView,
+} from "../../../apps/web/src/shared/api/options";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 
@@ -123,5 +127,18 @@ describe("options routes", () => {
 
   it("answer 404 for a name that is not a setting", async () => {
     expect((await save("nope", "x")).status).toBe(404);
+  });
+});
+
+describe("GET /features", () => {
+  it("lists the plugins this server runs, with claude-code only when PLUGINS names it", async () => {
+    const off = await api<FeaturesData>(app, "/api/v1/features", { token });
+    expect(off.status).toBe(200);
+    expect(off.body.data!.plugins).toContain("memory");
+    expect(off.body.data!.plugins).not.toContain("claude-code");
+
+    vi.stubEnv("PLUGINS", "claude-code");
+    const on = await api<FeaturesData>(app, "/api/v1/features", { token });
+    expect(on.body.data!.plugins).toContain("claude-code");
   });
 });

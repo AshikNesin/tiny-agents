@@ -34,6 +34,7 @@ import {
 } from "./CustomProvidersEditor";
 import { formatTokens } from "../../../lib/format";
 import { KIND_LABEL, KINDS } from "./model-labels";
+import { usePluginOn } from "../../../queries/options";
 
 type Kind = ModelEndpoint["kind"];
 type ImageInput = "auto" | "yes" | "no";
@@ -128,6 +129,8 @@ function ConnectionFields({
 }) {
   const presets = templates.filter((t) => t.kind === draft.kind && t.baseUrl);
   const gateway = draft.kind === "cloudflare-ai-gateway";
+  const claudeOn = usePluginOn("claude-code");
+  const kinds = KINDS.filter((kind) => kind !== "claude-plan" || claudeOn === true);
   return (
     <div className="space-y-4">
       <Field label="Kind" htmlFor="model-kind">
@@ -136,7 +139,7 @@ function ConnectionFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {KINDS.map((kind) => (
+            {kinds.map((kind) => (
               <SelectItem key={kind} value={kind}>
                 {KIND_LABEL[kind]}
               </SelectItem>

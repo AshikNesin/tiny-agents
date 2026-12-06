@@ -211,12 +211,21 @@ const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve
 
 const user = userEvent.setup();
 
+const ALL_FEATURES_ON = {
+  sandbox: true,
+  browser: true,
+  computer: true,
+  webSearch: true,
+  voice: true,
+};
+
 beforeEach(async () => {
   api = fakeApi();
   api.get("/models", () => CATALOG);
   api.get("/models/providers/:id/available", () => AVAILABLE);
   api.get("/claude-code/status", () => ENGINE);
   api.get("/claude-code/account", () => CLAUDE_ACCOUNT);
+  api.get("/features", () => ({ features: ALL_FEATURES_ON, plugins: ["claude-code"] }));
   api.post("/vault/step-up", () => STEP_UP);
   await vaultApi.confirmWithPassword("correct horse");
 });

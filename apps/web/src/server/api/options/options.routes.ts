@@ -11,6 +11,7 @@ import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { isOptionKey, listOptions, saveOption } from "./options";
 import { features, isFeatureName, setFeature } from "./features";
+import { pluginIds } from "../../plugins";
 
 const router = routes();
 
@@ -52,7 +53,7 @@ router.on(E.save, "signedIn", async (c) => {
   return reply(c, { options: listOptions() });
 });
 
-router.on(E.features, (c) => reply(c, { features: features() }));
+router.on(E.features, (c) => reply(c, { features: features(), plugins: pluginIds() }));
 
 router.on(E.saveFeature, "signedIn", async (c) => {
   const name = c.req.param("name");
@@ -61,7 +62,7 @@ router.on(E.saveFeature, "signedIn", async (c) => {
   setFeature(name, on);
   if (name === "webSearch" || name === "voice") await reinstallOptionCapabilities();
   else await restartTools(name === "sandbox");
-  return reply(c, { features: features() });
+  return reply(c, { features: features(), plugins: pluginIds() });
 });
 
 router.on(E.sandboxKey, (c) => reply(c, { publicKey: sandboxPublicKey() }));

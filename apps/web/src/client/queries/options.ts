@@ -21,6 +21,11 @@ export function useFeatureOn(name: FeatureName): boolean {
   return features.status === "ready" && features.data.features[name];
 }
 
+export function usePluginOn(id: string): boolean | undefined {
+  const features = useFeatures();
+  return features.status === "ready" ? features.data.plugins.includes(id) : undefined;
+}
+
 export function useSaveOption() {
   const client = useQueryClient();
   return async (key: OptionKey, value: string) => {
