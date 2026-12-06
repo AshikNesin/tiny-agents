@@ -5,7 +5,7 @@ import {
   type ThreadEvent,
   type ThreadSummary,
 } from "@tiny-agents/code/server";
-import { onReviewTurnEnded } from "../reviews/reviews.findings";
+import { checkpointTurn } from "./code.checkpoints";
 import {
   eventWithThreadKeys,
   keyedEvent,
@@ -112,13 +112,18 @@ export function createCodeHub(options: HubOptions): CodeHub {
             const event = keyedEvent(instance.id, raw);
             void recordThreadEvent(event)
               .then((changed) => changed && emit(changeListeners, "list"))
-              .then(() =>
-                event.type === "turn_ended" && !event.outcome.working
-                  ? onReviewTurnEnded(hub, event.id)
-                  : false,
-              )
               .catch((error: unknown) =>
                 logger.warn({ error, instance: instance.id }, "A thread event was not recorded"),
+              )
+              .then(() =>
+                event.type === "turn_ended" && !event.outcome.working
+                  ? checkpointTurn(event.id).catch((error: unknown) =>
+                      logger.warn(
+                        { error, threadId: event.id },
+                        "Code: could not checkpoint the turn",
+                      ),
+                    )
+                  : undefined,
               )
               .finally(() => emit(eventListeners, { instance, event }));
           }),

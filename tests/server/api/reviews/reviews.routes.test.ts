@@ -10,6 +10,7 @@ import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { createCodeHub, setCodeHub } from "../../../../apps/web/src/server/api/code/code.hub";
 import { threadRef } from "../../../../apps/web/src/server/api/code/code.threads";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
+import { readReviewTurns } from "../../../../apps/web/src/server/api/reviews/reviews.findings";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
 import type { TerminalService } from "../../../../packages/sandbox/src/terminal/terminal";
@@ -72,7 +73,9 @@ beforeEach(async () => {
       requiresCwd: true,
     },
   });
-  setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+  const hub = setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!;
+  readReviewTurns(hub);
+  hub.start();
 });
 
 afterEach(() => {
