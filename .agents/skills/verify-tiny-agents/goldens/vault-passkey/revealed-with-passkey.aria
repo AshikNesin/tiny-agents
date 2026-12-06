@@ -2,22 +2,24 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": V Vault Owner fixed
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Passkey key fixed" [level=1]
   - text: Local API key · verify-pk-key-fixed

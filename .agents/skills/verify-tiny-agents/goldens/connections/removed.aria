@@ -2,19 +2,13 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
@@ -22,6 +16,14 @@
           - /url: /chats/<id1>
         - button "MCP Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Connections" [level=1]
   - text: MCP servers your bots can use.
@@ -30,11 +32,11 @@
   - text: "1"
   - list:
     - listitem:
-      - link "Verify Broken fixed http://127.0.0.1:<port>/mcp 0 tools · used by 0 bots Error":
+      - link "Verify Broken fixed http://127.0.0.1:<port>/mcp 0 tools · used by 1 bot Error":
         - /url: /connections/<id2>
         - paragraph: Verify Broken fixed
         - paragraph: http://127.0.0.1:<port>/mcp
-        - paragraph: 0 tools · used by 0 bots
+        - paragraph: 0 tools · used by 1 bot
         - text: Error
 - region "Notifications alt+T":
   - list:

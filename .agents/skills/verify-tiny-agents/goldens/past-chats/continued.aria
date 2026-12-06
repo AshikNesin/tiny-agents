@@ -2,31 +2,34 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
         - link "Past Bot fixed":
           - /url: /chats/<id1>
-          - text: "Past Bot fixed now Echo: and the hotels fixed"
+          - text: "Past Bot fixed Echo: and the hotels fixed now"
         - button "Past Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Past Bot fixed menu" [level=1]:
     - button "Past Bot fixed menu": Past Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -39,6 +42,8 @@
       - time: 06:30 AM
       - paragraph: and the hotels fixed
       - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
       - time: 06:30 AM
       - paragraph: "Echo: and the hotels fixed"
       - button "Copy message"
@@ -47,6 +52,8 @@
   - textbox "Message Past Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T":
   - list:

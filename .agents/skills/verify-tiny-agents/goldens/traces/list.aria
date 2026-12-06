@@ -1,0 +1,47 @@
+# http://localhost:<port>/traces
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /chats
+  - navigation "Primary":
+    - button "Search"
+    - link "Tasks":
+      - /url: /tasks
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Trace Bot fixed":
+          - /url: /chats/<id1>
+          - text: "Trace Bot fixed Here is where things stand: - Tasks: No tasks. now"
+        - button "Trace Bot fixed actions"
+  - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Traces" [level=1]
+  - text: Every model call your bots make, with its tokens, cost and timing.
+  - paragraph: Last 7 days · $0.00 · 8.3K tokens · 1 session · 0 side-calls
+  - group "Show":
+    - button "All" [pressed]
+    - button "Chats"
+    - button "Routines"
+    - button "Bot to bot"
+    - button "Side-calls"
+  - region "Today":
+    - heading "Today" [level=2]
+    - list:
+      - listitem:
+        - link "Trace Bot fixed Current chat · test-model 8.2K in · 61 out 06:30 AM":
+          - /url: /traces/169
+          - paragraph: Trace Bot fixed
+          - paragraph: Current chat · test-model
+          - text: 8.2K in · 61 out 06:30 AM
+- region "Notifications alt+T"

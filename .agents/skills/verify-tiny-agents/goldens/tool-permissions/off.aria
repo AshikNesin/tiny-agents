@@ -2,31 +2,34 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
         - link "Perm Bot fixed":
           - /url: /chats/<id1>
-          - text: "Perm Bot fixed now Echo: <harness [error] Tool browsersnapshot is not available </harness"
+          - text: "Perm Bot fixed Echo: <harness [error] Tool browser_snapshot is not available </harness now"
         - button "Perm Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Perm Bot fixed menu" [level=1]:
     - button "Perm Bot fixed menu": Perm Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -34,44 +37,37 @@
       - paragraph: /browse 1 deny fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Read the page denied by you <duration>"
+      - button "Searched tools, read the page · 1 failed"
       - paragraph: "Echo: The owner denied this browser_snapshot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 approve fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Read the page <duration>"
-      - paragraph:
-        - text: "Echo: No browser is installed on the server. Install one and redeploy: either add \"chromium\" to railpack.json aptPackages (self-hosted deploys), or run"
-        - code: pnpm exec playwright install chromium --with-deps
-        - text: in the build, or set BROWSER_EXECUTABLE_PATH to an existing system binary.
+      - button "Searched tools, read the page · 1 failed"
+      - paragraph: "Echo: Could not read the version of /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome, so the browser would announce itself as HeadlessChrome: spawn /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome ENOENT"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 always fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Read the page <duration>"
-      - paragraph:
-        - text: "Echo: No browser is installed on the server. Install one and redeploy: either add \"chromium\" to railpack.json aptPackages (self-hosted deploys), or run"
-        - code: pnpm exec playwright install chromium --with-deps
-        - text: in the build, or set BROWSER_EXECUTABLE_PATH to an existing system binary.
+      - button "Searched tools, read the page · 1 failed"
+      - paragraph: "Echo: Could not read the version of /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome, so the browser would announce itself as HeadlessChrome: spawn /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome ENOENT"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 after fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Read the page <duration>"
-      - paragraph:
-        - text: "Echo: No browser is installed on the server. Install one and redeploy: either add \"chromium\" to railpack.json aptPackages (self-hosted deploys), or run"
-        - code: pnpm exec playwright install chromium --with-deps
-        - text: in the build, or set BROWSER_EXECUTABLE_PATH to an existing system binary.
+      - button "Searched tools, read the page · 1 failed"
+      - paragraph: "Echo: Could not read the version of /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome, so the browser would announce itself as HeadlessChrome: spawn /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome ENOENT"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 off fixed
       - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
       - time: 06:30 AM
-      - button "Read the page"
+      - button "Searched tools, read the page · 1 failed"
       - paragraph: "Echo: [error] Tool browser_snapshot is not available"
       - button "Copy message"
       - time: 06:30 AM
@@ -79,5 +75,7 @@
   - textbox "Message Perm Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

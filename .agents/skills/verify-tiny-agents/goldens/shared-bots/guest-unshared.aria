@@ -2,13 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
-  - navigation "Primary"
+  - navigation "Primary":
+    - button "Search"
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - paragraph: Nothing shared with you yet.
   - button "Account and navigation": G Guest fixed
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Create your first bot" [level=2]
   - paragraph: Every contact here is an AI agent you chat with. Pick a persona and a model, and it remembers the whole conversation.

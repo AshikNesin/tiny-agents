@@ -2,19 +2,13 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
@@ -22,6 +16,14 @@
           - /url: /chats/<id2>
         - button "Jobs Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Jobs" [level=1]
   - text: Updated a few seconds ago
@@ -67,4 +69,11 @@
         - cell "-"
         - cell "Actions for job routine-fire (<job>)":
           - button "Actions for job routine-fire (<job>)"
+  - heading "Scheduled jobs" [level=2]
+  - text: 2 total Job name Schedule Timezone Data code-review-prune 15 4 * * * Asia/Kolkata null
+  - button "Edit schedule code-review-prune"
+  - button "Cancel schedule code-review-prune"
+  - text: memory-tidy 30 3 * * 0 Asia/Kolkata null
+  - button "Edit schedule memory-tidy"
+  - button "Cancel schedule memory-tidy"
 - region "Notifications alt+T"

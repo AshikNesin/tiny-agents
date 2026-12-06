@@ -1,15 +1,39 @@
 # http://localhost:<port>/chats
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /chats
+  - navigation "Primary":
+    - button "Search"
+    - link "Tasks":
+      - /url: /tasks
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - paragraph: No bots yet.
+  - button "Account and navigation" [expanded]: D Demo User
+  - menu "Account and navigation":
+    - menuitem "Log out"
+    - separator
+    - menuitem "Routines"
+    - menuitem "Skills"
+    - menuitem "Memory"
+    - menuitem "Traces"
+    - menuitem "Connections"
+    - menuitem "Vault"
+    - menuitem "Settings"
+    - separator
+    - menuitem "Send feedback"
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Create your first bot" [level=2]
+  - paragraph: Every contact here is an AI agent you chat with. Pick a persona and a model, and it remembers the whole conversation.
+  - button "Create your first bot"
 - region "Notifications alt+T"
-- menu "Account and navigation":
-  - menuitem "Log out"
-  - separator
-  - menuitem "Command palette Ctrl+K"
-  - separator
-  - menuitem "Routines"
-  - menuitem "Skills"
-  - menuitem "Memory"
-  - menuitem "Connections"
-  - menuitem "Vault"
-  - menuitem "Settings"
-  - separator
-  - menuitem "Send feedback"

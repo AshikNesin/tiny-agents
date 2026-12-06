@@ -1,0 +1,64 @@
+# http://localhost:<port>/chats/<id1>
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /chats
+  - navigation "Primary":
+    - button "Search"
+    - link "Tasks":
+      - /url: /tasks
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Artifact Bot fixed":
+          - /url: /chats/<id1>
+          - text: "Artifact Bot fixed Echo: Created artifact \"demo-html\" (html) \"Counter page\", version 1. The owner sees it in the side panel; don't repeat i now"
+        - button "Artifact Bot fixed actions"
+  - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Artifact Bot fixed menu" [level=1]:
+    - button "Artifact Bot fixed menu": Artifact Bot fixed
+  - button "Open live view"
+  - button "Past chats"
+  - button "Start a new chat"
+  - region "Messages":
+    - log:
+      - text: Today
+      - paragraph: /artifact html
+      - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
+      - time: 06:30 AM
+      - paragraph: Counter page
+      - paragraph: html · v1 created
+      - button "Open"
+      - paragraph: "Echo: Created artifact \"demo-html\" (html) \"Counter page\", version 1. The owner sees it in the side panel; don't repeat its content."
+      - button "Copy message"
+      - time: 06:30 AM
+  - button "Jump to the latest message": Scroll to end
+  - textbox "Message Artifact Bot fixed"
+  - button "Add files or mention a bot"
+  - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
+  - button "Send message" [disabled]
+  - heading "Counter page" [level=3]
+  - combobox "Version": v1 · created
+  - tablist:
+    - tab "Preview" [selected]
+    - tab "Source"
+  - button "Copy"
+  - button "Download"
+  - button "Close artifact"
+  - iframe
+- region "Notifications alt+T"

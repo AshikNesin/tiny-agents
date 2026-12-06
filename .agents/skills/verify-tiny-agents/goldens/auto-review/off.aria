@@ -2,31 +2,34 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
         - link "Review Bot fixed":
           - /url: /chats/<id1>
-          - text: "Review Bot fixed now Echo: The owner denied this updateinstructions call. Do not retry it unless asked."
+          - text: "Review Bot fixed Echo: The owner denied this update_instructions call. Do not retry it unless asked. now"
         - button "Review Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Review Bot fixed menu" [level=1]:
     - button "Review Bot fixed menu": Review Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -34,14 +37,16 @@
       - paragraph: /browse 1 fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Read the page denied by you <duration>"
+      - button "Searched tools, read the page · 1 failed"
       - paragraph: "Echo: The owner denied this browser_snapshot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve
       - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
       - time: 06:30 AM
-      - 'button "Updated own instructions “Self-improvement e2e: append this line.” denied by you <duration>"'
+      - button "Searched tools, updated own instructions · 1 failed"
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
@@ -49,6 +54,8 @@
   - textbox "Message Review Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T":
   - list:

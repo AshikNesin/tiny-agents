@@ -10,7 +10,7 @@
     - tab "Sharing"
   - tabpanel "Tools":
     - searchbox "Search tools"
-    - text: 11 allow · 20 ask
+    - text: 21 allow · 21 ask
     - button "Allow read-only"
     - button "Ask for everything"
     - paragraph:
@@ -27,23 +27,6 @@
     - paragraph: YOLO mode by default
     - paragraph: "Every new chat with this bot starts with YOLO mode on: Ask tools run without a card. Vault use, turns you did not start and routines still ask. You can turn it off in any chat."
     - switch "YOLO mode by default"
-    - button "Memory 2 tools · 2 ask" [expanded]
-    - radiogroup "All Memory tools":
-      - radio "Allow"
-      - radio "Ask" [checked]
-      - radio "Off"
-    - paragraph: Save a memory
-    - paragraph: Remember a fact about the owner
-    - radiogroup "Save a memory permission":
-      - radio "Allow"
-      - radio "Ask" [checked]
-      - radio "Off"
-    - paragraph: Forget a memory
-    - paragraph: Forget a fact about the owner
-    - radiogroup "Forget a memory permission":
-      - radio "Allow"
-      - radio "Ask" [checked]
-      - radio "Off"
     - button "Self-improve 1 tool · 1 ask" [expanded]
     - paragraph: Update own instructions
     - paragraph: Edit this bot's system prompt
@@ -55,6 +38,54 @@
     - paragraph: Create a new bot
     - radiogroup "Create a new bot permission":
       - radio "Ask (always)" [checked]
+      - radio "Off"
+    - button "Vault 1 tool · 1 allow" [expanded]
+    - paragraph: List vault items
+    - paragraph: List the vault items the bot may use (handles only)
+    - radiogroup "List vault items permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - button "Attachments 3 tools · 3 allow" [expanded]
+    - radiogroup "All Attachments tools":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: List attachments
+    - paragraph: List the files attached in this chat
+    - radiogroup "List attachments permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: Read an attachment
+    - paragraph: Read an attached file's contents
+    - radiogroup "Read an attachment permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: Search an attachment
+    - paragraph: Search an attached file
+    - radiogroup "Search an attachment permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - button "Memory 2 tools · 1 allow · 1 ask" [expanded]
+    - text: Mixed
+    - radiogroup "All Memory tools":
+      - radio "Allow"
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: Save a memory
+    - paragraph: Remember a fact about the owner
+    - radiogroup "Save a memory permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: Forget a memory
+    - paragraph: Forget a fact about the owner
+    - radiogroup "Forget a memory permission":
+      - radio "Allow"
+      - radio "Ask" [checked]
       - radio "Off"
     - button "Tasks 5 tools · 1 allow · 4 ask" [expanded]
     - text: Mixed
@@ -92,7 +123,7 @@
       - radio "Allow"
       - radio "Ask" [checked]
       - radio "Off"
-    - button "Routines 6 tools · 2 allow · 4 ask" [expanded]
+    - button "Routines 7 tools · 3 allow · 4 ask" [expanded]
     - text: Mixed
     - radiogroup "All Routines tools":
       - radio "Allow"
@@ -134,47 +165,69 @@
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - button "Vault 1 tool · 1 allow" [expanded]
-    - paragraph: List vault items
-    - paragraph: List the vault items the bot may use (handles only)
-    - radiogroup "List vault items permission":
+    - paragraph: Save this routine's progress note
+    - paragraph: Keep notes for this routine's next run
+    - radiogroup "Save this routine's progress note permission":
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - button "Attachments 3 tools · 3 allow" [expanded]
-    - radiogroup "All Attachments tools":
+    - button "Artifacts 5 tools · 5 allow" [expanded]
+    - radiogroup "All Artifacts tools":
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - paragraph: List attachments
-    - paragraph: List the files attached in this chat
-    - radiogroup "List attachments permission":
+    - paragraph: Create an artifact
+    - paragraph: Create a document in the side panel
+    - radiogroup "Create an artifact permission":
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - paragraph: Read an attachment
-    - paragraph: Read an attached file's contents
-    - radiogroup "Read an attachment permission":
+    - paragraph: Edit an artifact
+    - paragraph: Change part of an artifact
+    - radiogroup "Edit an artifact permission":
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - paragraph: Search an attachment
-    - paragraph: Search an attached file
-    - radiogroup "Search an attachment permission":
+    - paragraph: Rewrite an artifact
+    - paragraph: Replace an artifact's whole content
+    - radiogroup "Rewrite an artifact permission":
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - button "Browser 10 tools · 3 allow · 7 ask"
+    - paragraph: Read an artifact
+    - paragraph: Read an artifact's content
+    - radiogroup "Read an artifact permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: List artifacts
+    - paragraph: List this chat's artifacts
+    - radiogroup "List artifacts permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - button "Browser 14 tools · 5 allow · 9 ask"
     - text: Mixed
     - radiogroup "All Browser tools":
       - radio "Allow"
       - radio "Ask"
       - radio "Off"
     - button "Code Turn on Sandbox in Settings → Features to hand coding work to a coding agent." [disabled]
-    - button "Questions 1 tool · 1 allow" [expanded]
+    - button "Project Turn on Sandbox in Settings → Features to hand coding work to a coding agent." [disabled]
+    - button "Questions 2 tools · 2 allow" [expanded]
+    - radiogroup "All Questions tools":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
     - paragraph: Ask you questions
     - paragraph: Ask you clarifying questions and wait for your answers
     - radiogroup "Ask you questions permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
+      - radio "Off"
+    - paragraph: Message you
+    - paragraph: Send you a message when you didn't start the turn
+    - radiogroup "Message you permission":
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"

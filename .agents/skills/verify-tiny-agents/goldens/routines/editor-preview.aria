@@ -20,6 +20,7 @@
     - tab "Weekly"
     - tab "Interval" [selected]
     - tab "Cron"
+    - tab "Webhook"
   - spinbutton "Interval minutes": "15"
   - paragraph: Every 15 minutes, 15 to 1440 allowed.
   - paragraph: Preview

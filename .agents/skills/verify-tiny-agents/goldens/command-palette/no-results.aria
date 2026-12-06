@@ -9,6 +9,7 @@
     - tab "Actions"
     - tab "Bots"
     - tab "Navigation"
+    - tab "Settings"
     - tab "Theme"
     - tab "Account"
   - listbox:

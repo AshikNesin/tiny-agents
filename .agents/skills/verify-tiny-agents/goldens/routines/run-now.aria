@@ -2,19 +2,13 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
@@ -22,9 +16,17 @@
           - /url: /chats/<id1>
         - button "Routine Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Routines" [level=1]
-  - text: "Run any bot on a schedule: once, daily, weekly, or on an interval. Times are in IST."
+  - text: Run any bot on a schedule (once, daily, weekly, on an interval) or when a webhook is called. Times are in IST.
   - button "New routine"
   - heading "Schedules" [level=2]
   - text: 1 total · 0 enabled

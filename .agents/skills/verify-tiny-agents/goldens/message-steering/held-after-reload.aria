@@ -2,32 +2,39 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
-  - region "Bots":
-    - heading "Bots" [level=2]
-    - button "New bot"
-    - list:
+  - region "Active":
+    - heading "Active" [level=2]:
+      - button "Active" [expanded]
+    - paragraph: Working
+    - list "Working":
       - listitem:
         - link "Steer Bot fixed, replying":
           - /url: /chats/<id1>
-          - text: Steer Bot fixed now steer cancel fixed
+          - text: Steer Bot fixed steer cancel fixed now
           - status "Replying"
         - button "Steer Bot fixed actions"
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Steer Bot fixed menu" [level=1]:
     - button "Steer Bot fixed menu": Steer Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -36,7 +43,7 @@
       - button "Copy message"
       - time: 06:30 AM
       - text: New messages
-      - paragraph: "Echo: first-fixed w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24"
+      - paragraph: "Echo: first-fixed w0 w1 w2 w3 w4"
   - button "Jump to the latest message": Scroll to end
   - list "Waiting to send":
     - listitem:
@@ -45,6 +52,8 @@
   - textbox "Message Steer Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
 - region "Notifications alt+T"

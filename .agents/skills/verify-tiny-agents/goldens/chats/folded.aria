@@ -1,0 +1,65 @@
+# http://localhost:<port>/chats/<id1>
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /chats
+  - navigation "Primary":
+    - button "Search"
+    - link "Tasks":
+      - /url: /tasks
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Verify Bot fixed":
+          - /url: /chats/<id1>
+          - text: "Verify Bot fixed Here is where things stand: - Tasks: No tasks. now"
+        - button "Verify Bot fixed actions"
+  - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Verify Bot fixed menu" [level=1]:
+    - button "Verify Bot fixed menu": Verify Bot fixed
+  - button "Open live view"
+  - button "Past chats"
+  - button "Start a new chat"
+  - region "Messages":
+    - log:
+      - text: Today
+      - paragraph: hello fixed
+      - button "Copy message"
+      - time: 06:30 AM
+      - paragraph: "Echo: hello fixed"
+      - button "Copy message"
+      - time: 06:30 AM
+      - paragraph: /trace
+      - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
+      - time: 06:30 AM
+      - 'button "Worked: listed tasks"'
+      - paragraph: Let me look at your open tasks first.
+      - button "Copy message"
+      - time: 06:30 AM
+      - button "Reasoning"
+      - paragraph: "Here is where things stand:"
+      - list:
+        - listitem: "Tasks: No tasks."
+      - button "Copy message"
+      - time: 06:30 AM
+  - button "Jump to the latest message": Scroll to end
+  - textbox "Message Verify Bot fixed"
+  - button "Add files or mention a bot"
+  - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
+  - button "Send message" [disabled]
+- region "Notifications alt+T"

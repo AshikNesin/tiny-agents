@@ -23,6 +23,12 @@
           - link "Models":
             - /url: /settings/models
         - listitem:
+          - link "Features":
+            - /url: /settings/features
+        - listitem:
+          - link "Tools":
+            - /url: /settings/tools
+        - listitem:
           - link "Notifications":
             - /url: /settings/notifications
         - listitem:
@@ -31,6 +37,9 @@
         - listitem:
           - link "Configuration":
             - /url: /settings/configuration
+        - listitem:
+          - link "Backup":
+            - /url: /settings/backup
         - listitem:
           - link "Updates":
             - /url: /settings/updates
@@ -43,7 +52,12 @@
       - radio "Phone app"
       - radio "Pushover" [checked]
       - radio "Off"
-    - text: Not configured Set PUSHOVER_API_TOKEN and PUSHOVER_USER_KEY in the server environment (a Pushover application token and your user key), then restart.
+    - text: Not configured Pushover application token
+    - textbox "Pushover application token"
+    - paragraph: Make an application on pushover.net and paste its API token.
+    - text: Pushover user key
+    - textbox "Pushover user key"
+    - paragraph: Your user (or group) key from the pushover.net dashboard.
     - heading "What to send" [level=3]
     - text: Messages never include tool arguments, outputs or secrets.
     - region "System":
@@ -64,8 +78,10 @@
       - text: Auto-fix needs you A pull request's Auto-fix stopped for your input, switched itself off at a limit, or a check stalled.
     - region "Updates":
       - text: Updates
-      - checkbox "Routine finished" [checked]
-      - text: Routine finished A quiet push with a preview of the routine's reply.
+      - checkbox "Bot messages" [checked]
+      - text: Bot messages A bot messaged you while you were away, after work you didn't start yourself.
+      - checkbox "Routine messages" [checked]
+      - text: Routine messages A quiet push with what a routine run messaged you. Runs with nothing to say send none.
       - checkbox "Routine failed" [checked]
       - text: Routine failed A routine failed, was missed or was paused.
       - checkbox "Reply failed" [checked]

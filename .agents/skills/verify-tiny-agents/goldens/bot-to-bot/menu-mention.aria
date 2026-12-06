@@ -2,37 +2,45 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
+  - region "Active":
+    - heading "Active" [level=2]:
+      - button "Active" [expanded]
+    - paragraph: Working
+    - list "Working":
+      - listitem:
+        - link "Relay Host fixed, replying":
+          - /url: /chats/<id1>
+          - text: "Relay Host fixed Echo: what do you think @Relay Peer fixed ping fixed now"
+          - status "Replying"
+        - button "Relay Host fixed actions"
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
         - link "Relay Peer fixed":
           - /url: /chats/<id2>
-          - text: "Relay Peer fixed now Echo: [From the owner, in Relay Host fixed's chat] what do you think @Relay Peer fixed ping fixed"
+          - text: "Relay Peer fixed Echo: [From the owner, in Relay Host fixed's chat] what do you think @Relay Peer fixed ping fixed now"
         - button "Relay Peer fixed actions"
-      - listitem:
-        - link "Relay Host fixed, replying":
-          - /url: /chats/<id1>
-          - text: "Relay Host fixed now Echo: what do you think @Relay Peer fixed ping fixed"
-          - status "Replying"
-        - button "Relay Host fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Relay Host fixed menu" [level=1]:
     - button "Relay Host fixed menu": Relay Host fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -46,13 +54,14 @@
       - paragraph: Relay Peer fixed reply relayed into this chat
       - paragraph: "Echo: [From the owner, in Relay Host fixed's chat] what do you think @Relay Peer fixed ping fixed"
       - button "Copy message"
-      - paragraph:
-        - text: "Echo: Reply from Relay Peer fixed: Echo:"
-        - button "From the owner, in Relay H"
+      - button "Thinking…" [expanded]
+      - paragraph: "Echo: **Reply from Relay Peer fixed:** Echo: [Fr"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Relay Host fixed": second thought @Relay Peer fixed
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Queue for after this reply"
   - button "Steer the reply"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops

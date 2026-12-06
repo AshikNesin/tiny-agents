@@ -2,22 +2,24 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Memory" [level=1]
   - text: What each bot remembers about you. Bots learn from chats; you can add, edit, or remove anything.
@@ -30,13 +32,13 @@
   - button "Close":
     - img
   - radiogroup "Feedback type":
-    - radio "Report an issue":
+    - radio "Issue":
       - img
       - text: Issue
-    - radio "Request a feature":
+    - radio "Feature request":
       - img
       - text: Feature request
-    - radio "Something else" [checked]:
+    - radio "Other" [checked]:
       - img
       - text: Other
   - textbox "Your feedback":

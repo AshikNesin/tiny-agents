@@ -1,0 +1,67 @@
+# http://localhost:<port>/traces/169
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /chats
+  - navigation "Primary":
+    - button "Search"
+    - link "Tasks":
+      - /url: /tasks
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Trace Bot fixed":
+          - /url: /chats/<id1>
+          - text: "Trace Bot fixed Here is where things stand: - Tasks: No tasks. now"
+        - button "Trace Bot fixed actions"
+  - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
+- main:
+  - navigation "breadcrumb":
+    - list:
+      - listitem:
+        - link "Traces":
+          - /url: /traces
+      - listitem: Trace Bot fixed
+  - button "Back"
+  - heading "Trace Bot fixed" [level=1]
+  - text: Trace Bot fixed · Current chat · pi · test-model
+  - link "Open chat":
+    - /url: /chats/<id1>
+  - paragraph: $0.00 · 8.2K in (50% cached) · 61 out · 2 model calls · 1 tool call
+  - group:
+    - text: Filter
+    - group "Filter the transcript":
+      - checkbox "Prompts 1"
+      - text: Prompts 1
+      - checkbox "Agent responses 2"
+      - text: Agent responses 2
+      - checkbox "Thinking 2"
+      - text: Thinking 2
+      - checkbox "Tool calls 1"
+      - text: Tool calls 1
+      - checkbox "List tasks 1"
+      - text: List tasks 1
+      - checkbox "Compaction 0"
+      - text: Compaction 0
+  - list:
+    - listitem:
+      - text: /trace me fixed
+      - button "Thought"
+      - paragraph: Let me look at your open tasks first.
+      - button "Listed tasks “todo” <duration>"
+      - button "Thought"
+      - paragraph: "Here is where things stand:"
+      - list:
+        - listitem: "Tasks: No tasks."
+      - paragraph: Turn 1 · Today 06:30 AM · <duration> · test-model · 2 model calls · 8.2K in · 61 out
+- region "Notifications alt+T"

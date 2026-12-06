@@ -2,31 +2,38 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
-  - region "Bots":
-    - heading "Bots" [level=2]
-    - button "New bot"
-    - list:
+  - region "Active":
+    - heading "Active" [level=2]:
+      - button "Active" [expanded]
+    - paragraph: Needs you
+    - list "Needs you":
       - listitem:
         - link "Ask Bot fixed, 1 question for you":
           - /url: /chats/<id1>
           - text: Ask Bot fixed 1
         - button "Ask Bot fixed actions"
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Ask Bot fixed menu" [level=1]:
     - button "Ask Bot fixed menu": Ask Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -50,6 +57,8 @@
   - textbox "Message Ask Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
 - region "Notifications alt+T"

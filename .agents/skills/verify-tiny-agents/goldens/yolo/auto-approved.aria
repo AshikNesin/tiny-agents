@@ -2,47 +2,54 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
         - link "Yolo Bot fixed":
           - /url: /chats/<id1>
+          - text: "Yolo Bot fixed Echo: /improve now"
         - button "Yolo Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Yolo Bot fixed menu" [level=1]:
     - button "Yolo Bot fixed menu": Yolo Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today
       - paragraph: /improve
       - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
       - time: 06:30 AM
+      - button "Searched tools, updated own instructions" [expanded]
+      - button "Searched tools “update_instructions” <duration>"
       - 'button "Updated own instructions “Self-improvement e2e: append this line.” auto-approved (YOLO) <duration>"'
       - paragraph: "Echo: /improve"
       - button "Copy message"
       - time: 06:30 AM
   - button "Jump to the latest message": Scroll to end
-  - status:
-    - text: "YOLO on: tools run without asking (vault items still ask)"
-    - button "Turn off"
   - textbox "Message Yolo Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO" [pressed]
+  - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

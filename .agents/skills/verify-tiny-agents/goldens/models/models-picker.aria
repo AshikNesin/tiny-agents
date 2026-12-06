@@ -11,14 +11,14 @@
     - /placeholder: One line, shown under the name
   - text: Model
   - button "Test Model (faux)" [expanded]
+  - dialog:
+    - combobox [expanded]
+    - listbox "Suggestions":
+      - group "Faux":
+        - option "Test Model (faux) reasoning" [selected]
   - text: System prompt
   - textbox "System prompt":
     - /placeholder: Who is this bot? How should it reply?
   - button "Cancel"
   - button "Create bot" [disabled]
   - button "Close"
-- dialog:
-  - combobox [expanded]
-  - listbox "Suggestions":
-    - group "Faux":
-      - option "Test Model (faux) reasoning" [selected]

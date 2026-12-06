@@ -23,6 +23,12 @@
           - link "Models":
             - /url: /settings/models
         - listitem:
+          - link "Features":
+            - /url: /settings/features
+        - listitem:
+          - link "Tools":
+            - /url: /settings/tools
+        - listitem:
           - link "Notifications":
             - /url: /settings/notifications
         - listitem:
@@ -31,6 +37,9 @@
         - listitem:
           - link "Configuration":
             - /url: /settings/configuration
+        - listitem:
+          - link "Backup":
+            - /url: /settings/backup
         - listitem:
           - link "Updates":
             - /url: /settings/updates
@@ -43,14 +52,14 @@
     - heading "Claude plan Connected" [level=3]:
       - button "Claude plan" [expanded]
       - text: Connected
-    - text: Claude plan · 0 models · checked 11/6/2026, 6:30:00 AM
+    - text: Claude plan · 0 models · checked a few seconds ago
     - button "Disable"
     - button "Check Claude plan again"
     - button "Delete Claude plan"
     - region "Claude plan engine":
       - paragraph: Experimental. Bots answer on your Claude Pro or Max subscription through Claude Code, which tiny-agents installs and runs on your sandbox. tiny-agents never sees the login.
       - paragraph: The engine is on. Bots on a “uses your Claude plan” model answer through Claude Code.
-      - paragraph: No sandbox is set up. Turn on Sandbox in Settings → Features.
+      - paragraph: No sandbox is set up. Turn on Sandbox and set its host in Settings → Features.
       - paragraph: When the engine is off or Claude Code can't answer, turns pause.
       - paragraph: "Sign in opens a terminal tab running claude auth login: follow its link, then paste the code back into the tab. Never paste a Claude token into tiny-agents."
     - text: Fallback model
@@ -73,6 +82,8 @@
     - heading "Default models" [level=3]
     - text: Which model each feature uses. Unset ones follow their fallback. New bots Pre-selected in New bot, and used by bots without a model.
     - button "New bots": Faux / Test Model (faux) (fallback)
+    - text: "New Code threads Where the native coding agent starts. Unset: the New bots model on pi."
+    - button "New Code threads": Faux / Test Model (faux) (fallback)
     - text: "Memory capture Unset: the bot's own model on pi, else the default."
     - button "Memory capture": Faux / Test Model (faux) (fallback)
     - text: "Past chat titles Unset: the bot's own model on pi, else the default."

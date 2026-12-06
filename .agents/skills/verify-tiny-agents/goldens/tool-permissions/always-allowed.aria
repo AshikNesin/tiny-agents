@@ -10,12 +10,12 @@
     - tab "Sharing"
   - tabpanel "Tools":
     - searchbox "Search tools": browser snapshot
-    - text: 11 allow · 20 ask
+    - text: 21 allow · 21 ask
     - button "Allow read-only"
     - button "Ask for everything"
     - button "Browser 1 tool · 1 allow" [disabled] [expanded]
     - paragraph: Read the page
-    - paragraph: Snapshot the page's interactive elements with refs.
+    - paragraph: Snapshot the page's elements with refs.
     - radiogroup "Read the page permission":
       - radio "Allow" [checked]
       - radio "Ask"
