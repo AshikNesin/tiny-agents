@@ -101,8 +101,8 @@ The app writes its SSH key where the sandbox reads it, so there is no host,
 key or Tailscale to set up. Then turn on **Sandbox**, **Browser** and
 **Computer** in **Settings → Features**. Plan for 2 vCPU and 8 GB of RAM in all
 for two desktops, and about 3 GB more disk for the sandbox image. To keep the second
-file for later runs, put
-`COMPOSE_FILE=compose.yaml:compose.sandbox.yaml` in the `.env` file.
+file for later runs, set `COMPOSE_FILE` in the `.env` file to `compose.yaml` and
+`compose.sandbox.yaml`, joined by a colon.
 
 ## Turn on features
 

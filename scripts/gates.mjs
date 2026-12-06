@@ -58,6 +58,7 @@ export const gates = [
   { name: "Doc references", run: "pnpm check:doc-refs" },
   { name: "Action pinning", run: "pnpm check:action-pinning" },
   { name: "Rule table", run: "pnpm exec tsx scripts/check-rule-table.ts" },
+  { name: "Agent text budget", run: "pnpm exec tsx scripts/check-agent-text.ts" },
   { name: "Dead code", run: "pnpm check:dead" },
   { name: "Design tokens", run: "pnpm check:tokens" },
   { name: "pnpm policy", run: "pnpm check:pnpm-policy" },

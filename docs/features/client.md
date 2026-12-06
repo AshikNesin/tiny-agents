@@ -128,7 +128,7 @@ goes offline and comes back.
 
 Response types come from the server, imported type-only (for example
 `SessionUser` from `@groot/core/auth/auth.schema`), never hand-copied; see the
-wire-type rule in [`AGENTS.md`](../../AGENTS.md).
+wire-type rule in [`docs/reference/rules.md`](../reference/rules.md).
 
 ## Data fetching
 
