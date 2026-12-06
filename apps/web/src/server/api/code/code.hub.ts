@@ -56,6 +56,8 @@ export interface HubOptions {
 
 const queueMovesOnAfterAFailureItsCallerSees = (): undefined => undefined;
 
+export const sendLockKey = (threadId: string): string => `send:${threadId}`;
+
 export function createCodeHub(options: HubOptions): CodeHub {
   const byId = new Map(options.instances.map((i) => [i.id, i]));
   const debounceMs = options.listDebounceMs ?? 300;
@@ -117,12 +119,14 @@ export function createCodeHub(options: HubOptions): CodeHub {
               )
               .then(() =>
                 event.type === "turn_ended" && !event.outcome.working
-                  ? checkpointTurn(event.id).catch((error: unknown) =>
-                      logger.warn(
-                        { error, threadId: event.id },
-                        "Code: could not checkpoint the turn",
-                      ),
-                    )
+                  ? hub
+                      .serial(sendLockKey(event.id), () => checkpointTurn(event.id))
+                      .catch((error: unknown) =>
+                        logger.warn(
+                          { error, threadId: event.id },
+                          "Code: could not checkpoint the turn",
+                        ),
+                      )
                   : undefined,
               )
               .finally(() => emit(eventListeners, { instance, event }));
