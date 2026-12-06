@@ -7,6 +7,8 @@ import { sandboxConnection } from "./sandbox-host";
 
 export const sandboxPlugin: AppPlugin = definePlugin({
   id: "sandbox",
+  feature: "sandbox",
+  defaults: { bots: ["sandbox"] },
   toolsets: ({ env }) => [
     createSandboxToolkit({
       connection: sandboxConnection(env),

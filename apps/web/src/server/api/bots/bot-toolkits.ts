@@ -3,40 +3,19 @@ import { logger } from "@groot/core/logger";
 import { z } from "zod";
 import type { McpToolInfo } from "@tiny-agents/agent";
 import type { ModelCatalog } from "@tiny-agents/models";
+import { pluginDefaultToolsets, plugins, type AppPlugin } from "../../plugins";
 
-export const BOT_TOOLKITS = [
-  "tasks",
-  "routines",
-  "artifacts",
-  "web",
-  "sandbox",
-  "browser",
-  "computer",
+const CORE_BOT_TOOLKITS = [
   "bots",
-  "skills",
-  "memory",
   "self-improve",
   "bot-builder",
   "today",
   "questions",
   "vault",
   "attachments",
-  "code",
 ] as const;
 
-const PROJECT_TOOLKIT = "project";
-
-const PROJECT_BOT_TOOLKITS = [
-  PROJECT_TOOLKIT,
-  "tasks",
-  "routines",
-  "web",
-  "skills",
-  "memory",
-  "today",
-  "questions",
-  "attachments",
-] as const;
+const CORE_PROJECT_BOT_TOOLKITS = ["today", "questions", "attachments"] as const;
 
 export const VISION_TOOLKIT = "vision";
 
@@ -131,19 +110,31 @@ export function botToolkits(
     connections?: readonly BotConnectionTools[];
   },
   catalog: Pick<ModelCatalog, "get" | "forRole">,
+  list: readonly AppPlugin[] = plugins(),
 ): string[] {
   const connections = bot.connections ?? [];
   return [
-    ...(bot.projectId ? PROJECT_BOT_TOOLKITS : BOT_TOOLKITS),
+    ...(bot.projectId
+      ? [...pluginDefaultToolsets("projectBots", list), ...CORE_PROJECT_BOT_TOOLKITS]
+      : [...pluginDefaultToolsets("bots", list), ...CORE_BOT_TOOLKITS]),
     ...(modelSeesImages(catalog, bot.modelId) ? [] : [VISION_TOOLKIT]),
     ...connections.map((connection) => connectionCapabilityId(connection.slug)),
     TOOL_SEARCH_TOOLKIT,
   ];
 }
 
-export function missingToolkits(installed: Iterable<string>): string[] {
+export function missingToolkits(
+  installed: Iterable<string>,
+  list: readonly AppPlugin[] = plugins(),
+): string[] {
   const have = new Set(installed);
-  return [...BOT_TOOLKITS, PROJECT_TOOLKIT, VISION_TOOLKIT, TOOL_SEARCH_TOOLKIT].filter(
-    (id) => !have.has(id),
-  );
+  const selected = new Set([
+    ...pluginDefaultToolsets("bots", list),
+    ...pluginDefaultToolsets("projectBots", list),
+    ...CORE_BOT_TOOLKITS,
+    ...CORE_PROJECT_BOT_TOOLKITS,
+    VISION_TOOLKIT,
+    TOOL_SEARCH_TOOLKIT,
+  ]);
+  return [...selected].filter((id) => !have.has(id));
 }

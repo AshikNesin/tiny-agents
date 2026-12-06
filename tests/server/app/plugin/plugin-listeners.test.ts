@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { definePlugin } from "../../../../packages/plugin/src/index";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import {
@@ -7,16 +7,28 @@ import {
   type AppPlugin,
   type StartedPlugins,
 } from "../../../../apps/web/src/server/plugins";
+import { turnLifecycle } from "../../../../apps/web/src/server/api/bots/bots.settled";
+import type { Notifier } from "../../../../apps/web/src/server/api/notifications/notifications.wiring";
 import { awaitingApproval, mailCapability, openEngine, watch } from "../agent/engine-harness";
+import { resetAppTables } from "../../fixtures";
 import { until } from "../../fixtures/until";
+import { FIXED_NOW } from "../../../test-clock";
+
+const silentNotifier = {
+  notify: () => undefined,
+  cancel: () => undefined,
+  getSettings: async () => ({ longRunMinutes: 1_000, reminderMinutes: 0 }),
+  defineEvents: () => undefined,
+} as unknown as Notifier;
 
 const cleanup: (() => Promise<void> | void)[] = [];
+beforeEach(resetAppTables);
 afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
 
-describe("plugin listeners", () => {
-  it("hear a message, the turn starting, the approval and the finished tool", async () => {
+describe("the turn lifecycle", () => {
+  it("tells a plugin every event of a turn, once each, ending with the turn and its start time", async () => {
     const heard: [string, unknown][] = [];
     const record = (event: string) => (payload: unknown) => void heard.push([event, payload]);
     const listener: AppPlugin = definePlugin({
@@ -28,18 +40,26 @@ describe("plugin listeners", () => {
           "tool.finished": record("tool.finished"),
           "approval.waiting": record("approval.waiting"),
           "approval.answered": record("approval.answered"),
+          "turn.ended": ({ conversationId, startedAt }) =>
+            void heard.push(["turn.ended", { conversationId, startedAt }]),
         },
       }),
     });
+    const turns = turnLifecycle();
     const sent: string[] = [];
     const engine = await openEngine("pi", {
       capabilities: [mailCapability(sent)],
-      hooks: () => pluginHooks([listener]),
+      hooks: () => [...pluginHooks([listener]), turns.hooks],
     });
     const runtime: AgentRuntime = engine.runtime;
     cleanup.push(() => runtime.close());
     const started: StartedPlugins = startPlugins({ runtime, sideCaller: undefined }, [listener]);
     cleanup.push(() => started.stop());
+    const stopTurns = turns.start(runtime, {
+      notifier: silentNotifier,
+      listeners: started.listeners,
+    });
+    cleanup.push(stopTurns);
     const ref = await runtime.createConversation({
       modelId: engine.modelId,
       systemPrompt: "",
@@ -51,8 +71,7 @@ describe("plugin listeners", () => {
     await engine.send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     const waiting = await awaitingApproval(chat, "send_email");
     await runtime.decideApproval(ref, waiting.taskId!, "approved");
-    await until(() => heard.some(([event]) => event === "tool.finished"), "the tool to finish");
-    await until(() => heard.some(([event]) => event === "approval.answered"), "the answer");
+    await until(() => heard.some(([event]) => event === "turn.ended"), "the turn to end");
 
     expect(heard).toEqual(
       expect.arrayContaining([
@@ -61,12 +80,25 @@ describe("plugin listeners", () => {
         ["approval.waiting", { conversationId: ref, taskId: waiting.taskId, tool: "send_email" }],
         ["approval.answered", { conversationId: ref, taskId: waiting.taskId }],
         ["tool.finished", { conversationId: ref, name: "send_email", isError: false }],
+        ["turn.ended", { conversationId: ref, startedAt: Date.parse(FIXED_NOW) }],
       ]),
     );
-    expect(heard.filter(([event]) => event === "turn.started")).toHaveLength(1);
+    const events = heard.map(([event]) => event);
+    expect(events.filter((event) => event === "turn.started")).toHaveLength(1);
+    expect(events.filter((event) => event === "turn.ended")).toHaveLength(1);
+    expect(events.at(-1)).toBe("turn.ended");
+
+    stopTurns();
+    heard.length = 0;
+    await engine.send(ref, { requestId: "r2", text: "hello" });
+    await until(
+      () => chat.state()?.messages.find((message) => message.text === "Echo: hello"),
+      "the reply after stopping",
+    );
+    expect(heard).toEqual([]);
   }, 15_000);
 
-  it("keep running the turn when a listener throws", async () => {
+  it("keeps running the turn when a listener throws", async () => {
     const broken: AppPlugin = definePlugin({
       id: "broken",
       start: () => ({
@@ -77,10 +109,16 @@ describe("plugin listeners", () => {
         },
       }),
     });
-    const engine = await openEngine("pi", { hooks: () => pluginHooks([broken]) });
+    const turns = turnLifecycle();
+    const engine = await openEngine("pi", {
+      hooks: () => [...pluginHooks([broken]), turns.hooks],
+    });
     cleanup.push(() => engine.runtime.close());
     const started = startPlugins({ runtime: engine.runtime, sideCaller: undefined }, [broken]);
     cleanup.push(() => started.stop());
+    cleanup.push(
+      turns.start(engine.runtime, { notifier: silentNotifier, listeners: started.listeners }),
+    );
     const ref = await engine.runtime.createConversation({
       modelId: engine.modelId,
       systemPrompt: "",

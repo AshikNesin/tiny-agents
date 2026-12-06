@@ -16,9 +16,7 @@ import { peerClientAddress } from "@groot/core/utils/client-ip";
 import { localStorage, uploadsRoot } from "@groot/core/storage/node";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
-import { AgentRuntime } from "@tiny-agents/agent";
-import { closeAllBrowserSessions } from "@tiny-agents/sandbox/browser";
-import { closeAllComputerSessions } from "@tiny-agents/sandbox/computer";
+import { AgentRuntime, type AgentHooks } from "@tiny-agents/agent";
 import { appConfig } from "./config";
 import { agentDbPath, appEnv, applyGeneratedSecrets, applySavedOrigin, fauxMode } from "./env";
 import { createWebApp, registerJobHandlers } from "./app";
@@ -36,15 +34,13 @@ import {
   agentRuntimeReady,
 } from "./api/bots/bots.runtime";
 import { endAllSse } from "./api/bots/bots.sse";
-import { startSettledPipeline } from "./api/bots/bots.settled";
+import { turnLifecycle } from "./api/bots/bots.settled";
 import { sweepBotReleases } from "./api/bots/bot-resources";
 import { setVaultAlertSink } from "./api/vault/vault.alerts";
 import { importStoredSecrets } from "./api/vault/vault.import";
 import { setChatTitler } from "./api/bots/chats.title";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
-import { startPlugins, type StartedPlugins } from "./plugins";
-import { attachBrowserVnc } from "./api/live/browser.vnc";
-import { attachComputerVnc } from "./api/live/computer.vnc";
+import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
 import { closeSandboxConnections, writeSandboxPublicKey } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
 import { attachDictationWs } from "./api/dictation/dictation.ws";
@@ -99,9 +95,10 @@ const app = createWebApp({
 const port = config.app.port;
 const clientRoot = path.resolve(process.cwd(), "apps/web");
 
-async function openRuntime(): Promise<AgentRuntime> {
+async function openRuntime(turnHooks: AgentHooks): Promise<AgentRuntime> {
   mkdirSync(path.dirname(agentDbPath()), { recursive: true });
-  const durableHandlers = {
+  const runtimeOptions = {
+    hooks: () => [...pluginHooks(), turnHooks],
     onFatal: (error: unknown) => {
       logger.error({ error }, "Agent runtime failed; shutting down");
       process.exit(1);
@@ -112,8 +109,8 @@ async function openRuntime(): Promise<AgentRuntime> {
   };
   try {
     return fauxMode()
-      ? await openFauxAgentRuntime(agentDbPath(), { ...durableHandlers, env: process.env })
-      : await openAgentRuntime({ storePath: agentDbPath(), ...durableHandlers, env: process.env });
+      ? await openFauxAgentRuntime(agentDbPath(), { ...runtimeOptions, env: process.env })
+      : await openAgentRuntime({ storePath: agentDbPath(), ...runtimeOptions, env: process.env });
   } catch (error) {
     logger.error({ error }, "Failed to open agent runtime");
     process.exit(1);
@@ -142,27 +139,17 @@ async function main(): Promise<void> {
     },
   });
 
+  const turns = turnLifecycle();
   let runtime!: AgentRuntime;
   let sideCaller: SideCaller | undefined;
   add({
     name: "agent runtime",
     needs: ["sandbox connection"],
     start: async () => {
-      runtime = await openRuntime();
+      runtime = await openRuntime(turns.hooks);
       sideCaller = fauxMode() ? undefined : createSideCaller(runtime);
     },
     stop: () => closeAgentRuntime(),
-  });
-
-  add({
-    name: "browser sessions",
-    needs: ["agent runtime"],
-    stop: () => closeAllBrowserSessions(),
-  });
-  add({
-    name: "computer sessions",
-    needs: ["agent runtime"],
-    stop: () => closeAllComputerSessions(),
   });
 
   let notifications!: ReturnType<typeof startNotifications>;
@@ -205,23 +192,18 @@ async function main(): Promise<void> {
   });
 
   let plugins: StartedPlugins | undefined;
+  let stopTurns = () => {};
   add({
     name: "plugins",
-    needs: ["agent runtime"],
+    needs: ["agent runtime", "notifications"],
     start: () => {
       plugins = startPlugins({ runtime, sideCaller });
+      stopTurns = turns.start(runtime, { listeners: plugins.listeners });
     },
-    stop: () => plugins?.stop(),
-  });
-
-  let stopSettled = () => {};
-  add({
-    name: "settled conversations",
-    needs: ["agent runtime", "notifications", "plugins"],
-    start: () => {
-      stopSettled = startSettledPipeline(runtime, { listeners: plugins?.listeners ?? [] });
+    stop: async () => {
+      stopTurns();
+      await plugins?.stop();
     },
-    stop: () => stopSettled(),
   });
 
   add({
@@ -233,17 +215,15 @@ async function main(): Promise<void> {
   });
 
   let server!: http.Server;
-  let browserVnc!: ReturnType<typeof attachBrowserVnc>;
-  let computerVnc!: ReturnType<typeof attachComputerVnc>;
+  let pluginSockets!: ReturnType<typeof attachPlugins>;
   let terminalWs!: ReturnType<typeof attachTerminalWs>;
   let dictationWs!: ReturnType<typeof attachDictationWs>;
   add({
     name: "http server",
-    needs: ["agent runtime", "settled conversations", "plugins"],
+    needs: ["agent runtime", "plugins"],
     start: async () => {
       server = isProduction ? await createProductionServer() : await createDevServer();
-      browserVnc = attachBrowserVnc(server);
-      computerVnc = attachComputerVnc(server);
+      pluginSockets = attachPlugins(server);
       terminalWs = attachTerminalWs(server);
       dictationWs = attachDictationWs(server);
       await new Promise<void>((resolve, reject) => {
@@ -259,8 +239,7 @@ async function main(): Promise<void> {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
       server.closeIdleConnections();
       endAllSse();
-      browserVnc.close();
-      computerVnc.close();
+      pluginSockets.close();
       terminalWs.close();
       dictationWs.close();
       await closed;

@@ -13,7 +13,7 @@ import {
 import { FIXED_NOW } from "../../test-clock";
 import { createDeliveries } from "../../../apps/web/src/server/api/bots/bots.delivery";
 import { createBotMessagingStore } from "../../../apps/web/src/server/api/bots/bots.messaging";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { AgentRuntime } from "@tiny-agents/agent";
 import {
   authToken,
@@ -404,7 +404,7 @@ describe("messaging store (issues #13, #15, #16)", () => {
       sourceKey: "sk-turn-2",
     });
     expect(replay.delivered).toBe(true);
-    const stop = startSettledPipeline(runtime as unknown as AgentRuntime);
+    const stop = turnLifecycle().start(runtime as unknown as AgentRuntime);
     runtime.emitActivity({ busy: false, conversation: 1 });
     stop();
     const fresh = await store.deliver({

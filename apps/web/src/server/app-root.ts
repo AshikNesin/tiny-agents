@@ -10,7 +10,6 @@ import type { BotChatEvent } from "./api/bots/bots.events";
 import type { SseStream } from "./api/bots/bots.sse";
 import type { ChatTitler } from "./api/bots/chats.title";
 import type { SideCaller } from "./api/bots/side-call";
-import type { PluginListeners } from "./plugins";
 import type { ClaudeWorkerSlot } from "./api/claude-code/claude-code.worker";
 import type { AppAuth } from "@tiny-agents/github";
 import type { CodeGitHub } from "./api/code/code.github";
@@ -47,7 +46,6 @@ export interface App {
   codeGitHubApp?: { key: string; auth: AppAuth };
   chatTitler?: ChatTitler;
   memoryTidier?: { sideCaller: SideCaller };
-  pluginListeners?: readonly PluginListeners[];
   codeBranchNamer?: CodeBranchNamer;
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;

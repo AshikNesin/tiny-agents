@@ -13,6 +13,7 @@ const SETUP_HINT = "Turn on Sandbox in Settings → Features to hand coding work
 
 export const codePlugin: AppPlugin = definePlugin({
   id: "code",
+  defaults: { bots: ["code"], projectBots: ["project"] },
   toolsets: ({ env, config }) => {
     const claudePlan = config.providers.some((p) => p.kind === "claude-plan" && p.enabled);
     const code =

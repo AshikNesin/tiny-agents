@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime } from "../../../packages/agent/src/runtime";
 import type { ActivityChange, ConversationRef } from "../../../packages/agent/src/types";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { SideCallRequest } from "../../../apps/web/src/server/api/bots/side-call";
 import { memoryPlugin } from "../../../apps/web/src/server/api/memories/memories.plugin";
 import { startPlugins } from "../../../apps/web/src/server/plugins";
@@ -53,7 +53,7 @@ async function setup() {
     [memoryPlugin],
   );
   cleanup.push(() => plugins.stop());
-  const stop = startSettledPipeline(runtime, {
+  const stop = turnLifecycle().start(runtime, {
     notifier: silentNotifier,
     listeners: plugins.listeners,
   });

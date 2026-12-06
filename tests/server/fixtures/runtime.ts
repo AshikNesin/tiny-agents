@@ -22,7 +22,7 @@ import {
   plugins,
   startPlugins,
 } from "../../../apps/web/src/server/plugins";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 
 const STORE_PLUGINS = new Set(["skills", "memory", "tasks", "routines", "artifacts"]);
 import { app, installAppForTests } from "../../../apps/web/src/server/app-root";
@@ -63,7 +63,7 @@ export function startTestSettled(runtime: AgentRuntime): () => Promise<void> {
     { runtime, sideCaller: undefined },
     plugins().filter((plugin) => plugin.id === "routines"),
   );
-  const stop = startSettledPipeline(runtime, { listeners: started.listeners });
+  const stop = turnLifecycle().start(runtime, { listeners: started.listeners });
   return async () => {
     stop();
     await started.stop();

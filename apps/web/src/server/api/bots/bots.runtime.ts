@@ -35,8 +35,6 @@ import { sandboxConnection } from "../sandbox/sandbox-host";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
-import { featureOn } from "../options/features";
-import type { FeatureName } from "../../../shared/api/options";
 import {
   bindModelRuntime,
   loadModelConfig,
@@ -45,7 +43,13 @@ import {
   vaultCredentials,
 } from "../models/models.config";
 import { app } from "../../app-root";
-import { pluginHarnesses, pluginHooks, pluginProviders, pluginToolsets } from "../../plugins";
+import {
+  pluginHarnesses,
+  pluginHooks,
+  pluginProviders,
+  pluginToolsets,
+  reinstallPluginToolsets,
+} from "../../plugins";
 
 type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
@@ -54,24 +58,14 @@ export function todayCapability(env: AppEnv = appEnv()): Capability {
   return createTodayCapability({ timeZone: option("timeZone", env) ?? env.TZ });
 }
 
-const FEATURE_OF: ReadonlyMap<string, FeatureName> = new Map([
-  ["web", "webSearch"],
-  ["sandbox", "sandbox"],
-  ["coding", "sandbox"],
-  ["browser", "browser"],
-  ["computer", "computer"],
-]);
-
-function featureAllows(capability: Capability): boolean {
-  const feature = FEATURE_OF.get(capability.id);
-  return feature === undefined || featureOn(feature);
+function attachmentsCapability(env: AppEnv): Capability {
+  return createAttachmentsToolkit(
+    createAttachmentStore({ attachmentIds: (id) => getAgentRuntime().attachmentIds(id) }),
+    { sandbox: sandboxConnection(env) },
+  );
 }
 
 function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
-  return allBuiltinCapabilities(env, config).filter(featureAllows);
-}
-
-function allBuiltinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
   setScrubber((text) => secretRedactor.scrub(text));
   const vault = createVaultBroker(getAgentRuntime);
   return [
@@ -79,35 +73,20 @@ function allBuiltinCapabilities(env: AppEnv, config: ModelConfig): Capability[] 
     createBotBuilderCapability(createBotCreationStore()),
     createVaultToolkit({ broker: vault }),
     todayCapability(env),
-    createAttachmentsToolkit(
-      createAttachmentStore({ attachmentIds: (id) => getAgentRuntime().attachmentIds(id) }),
-      { sandbox: sandboxConnection(env) },
-    ),
+    attachmentsCapability(env),
     ...pluginToolsets({ env, config }),
   ];
 }
 
-const OPTION_CAPABILITIES: ReadonlySet<string> = new Set([
-  "web",
-  "sandbox",
-  "coding",
-  "browser",
-  "computer",
-  "today",
-  "attachments",
-  "code",
-  "project",
-]);
-
 export async function reinstallOptionCapabilities(): Promise<void> {
   const runtime = app().runtime;
   if (!runtime) return;
-  const config = await loadModelConfig();
-  for (const capability of allBuiltinCapabilities(appEnv(), config)) {
-    if (!OPTION_CAPABILITIES.has(capability.id)) continue;
+  const env = appEnv();
+  for (const capability of [todayCapability(env), attachmentsCapability(env)]) {
     runtime.uninstallCapability(capability.id);
-    if (featureAllows(capability)) runtime.installCapability(capability);
+    runtime.installCapability(capability);
   }
+  reinstallPluginToolsets(runtime, { env, config: await loadModelConfig() });
 }
 
 export function botsCapability(rt: AgentRuntime): Capability {
@@ -309,9 +288,9 @@ function fauxArtifactCall(text: string): ToolCall | undefined {
 
 export async function openFauxAgentRuntime(
   storePath: string,
-  options: Pick<RuntimeOptions, "onFatal" | "onReport"> & { env: RuntimeEnv },
+  options: Pick<RuntimeOptions, "onFatal" | "onReport" | "hooks"> & { env: RuntimeEnv },
 ): Promise<AgentRuntime> {
-  const { env, ...handlers } = options;
+  const { env, hooks, ...handlers } = options;
   const appVars = appEnv(env);
   const { createModels } = await import("@earendil-works/pi-ai/models");
   const { fauxProvider } = await import("@earendil-works/pi-ai/providers/faux");
@@ -429,7 +408,7 @@ export async function openFauxAgentRuntime(
     lockWaitMs: 5_000,
     approvalTracker: app().ownerWaits,
     capabilities: builtinCapabilities(appVars, modelConfig),
-    hooks: () => pluginHooks(),
+    hooks: hooks ?? (() => pluginHooks()),
     harnesses: pluginHarnesses({ env: appVars, config: modelConfig }),
     settings: { retry: { enabled: false } },
   });

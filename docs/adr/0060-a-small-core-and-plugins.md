@@ -134,5 +134,10 @@ extensions do. Later, a plugin should be installable from npm.
   new endpoint: plugins, like features, say what this install has on. The
   model picker still lists Claude plan models as unavailable ("its plugin is
   off"), so a bot set to one shows why it stopped.
+- **Gating, defaults and the turn lifecycle** moved off the core's hand
+  lists in ADR 0062: a plugin declares the `feature` switch that gates its
+  toolsets and the `defaults` bots select, and one `turnLifecycle()`
+  (`apps/web/src/server/api/bots/bots.settled.ts`) emits every turn event,
+  replacing the `app().pluginListeners` global.
 - **Not built, on purpose: a database file per npm plugin.** No npm plugin
   exists yet. Build it with the first one that needs storage of its own.
