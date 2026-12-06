@@ -12,7 +12,7 @@ import type { ThreadPullsView } from "../../../shared/api/pulls";
 import { actionableItems, stateHash } from "../code/code.autofix";
 import { cancelPendingJob } from "../pending-jobs";
 import { codeGitHub } from "../code/code.github";
-import { codeHub } from "../code/code.hub";
+import { codeHub, type CodeHub } from "../code/code.hub";
 import { pullTitle } from "../code/code.naming";
 import { finishPass, startPass } from "../code/code.passes";
 import {
@@ -373,6 +373,15 @@ const NOTHING_TO_DO: Record<WorkflowName, string> = {
   address_comments: "No review comment is waiting.",
   resolve_conflicts: "The branch has no conflict with its base.",
 };
+
+export function readPullTurns(hub: CodeHub): () => void {
+  return hub.onEvent(({ event }) => {
+    if (event.type !== "turn_ended") return;
+    void onTurnEnded(event.id, event.outcome).catch((error: unknown) =>
+      logger.warn({ error, threadId: event.id }, "Pulls: a turn end was not handled"),
+    );
+  });
+}
 
 export async function onTurnEnded(threadId: string, outcome: TurnOutcome): Promise<void> {
   if (outcome.working) return;

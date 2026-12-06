@@ -12,6 +12,7 @@ import {
   bots,
   codeAutofixPasses,
   codeHandoffFinishes,
+  codePullRequests,
   codeThreads,
   db,
   jobs,
@@ -25,6 +26,8 @@ import {
 } from "../../../../apps/web/src/server/api/code/code.hub";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { onTurnEnded } from "../../../../apps/web/src/server/api/pulls/pulls.service";
+import { pullsPlugin } from "../../../../apps/web/src/server/api/pulls/pulls.plugin";
+import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff, threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
 import { codeStore } from "../../../../apps/web/src/server/api/code/code.bots";
@@ -692,6 +695,32 @@ describe("publish and the PR tab", () => {
     );
 
     expect((await pr(thread.id)).active?.number).toBe(1);
+  });
+
+  it("links a PR the agent opened once its turn ends, through the pulls plugin", async () => {
+    const started = pullsPlugin.start!({} as PluginHost);
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${thread.worktree} push --quiet ${bare} HEAD:refs/heads/${thread.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: thread.branch, base: "main", title: "By agent", body: "", draft: false },
+    );
+
+    harness.endTurn(thread.nativeId);
+
+    await eventually(async () => {
+      const [linked] = await db
+        .select()
+        .from(codePullRequests)
+        .where(eq(codePullRequests.threadId, thread.id));
+      expect(linked?.number).toBe(1);
+    });
+    started?.stop?.();
   });
 
   it("links a PR the agent opened from a branch it switched the worktree to", async () => {

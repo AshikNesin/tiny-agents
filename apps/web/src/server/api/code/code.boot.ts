@@ -6,8 +6,6 @@ import type { DeliveryRuntime } from "../bots/bots.delivery";
 import { deliverHandoffFinish } from "./code.bots";
 import { createCodeHub, setCodeHub } from "./code.hub";
 import { buildHarnesses } from "./code.registry";
-import { onTurnEnded } from "../pulls/pulls.service";
-import { rearmReconcilers } from "../pulls/pulls.reconcile";
 import { startCodeWatcher } from "./code.watcher";
 
 export function startCode(
@@ -21,21 +19,11 @@ export function startCode(
     deliver: (finish) => deliverHandoffFinish(runtime, finish),
     notify: (notification) => notificationService.notify(notification),
   });
-  const offPulls = hub.onEvent(({ event }) => {
-    if (event.type !== "turn_ended") return;
-    void onTurnEnded(event.id, event.outcome).catch((error: unknown) =>
-      logger.warn({ error, threadId: event.id }, "Code: a pass's turn end failed"),
-    );
-  });
-  void rearmReconcilers()
-    .then((armed) => armed && logger.info(`Code: re-armed ${armed} pull request reconciler(s)`))
-    .catch((error: unknown) => logger.warn({ error }, "Code: could not re-arm PR reconcilers"));
   hub.start();
   if (instances.length) {
     logger.info(`Code: ${instances.map((i) => i.label).join(", ")}`);
   }
   return () => {
-    offPulls();
     stopWatcher();
     setCodeHub(undefined);
   };
