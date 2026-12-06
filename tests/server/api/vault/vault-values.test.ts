@@ -71,6 +71,23 @@ describe("C11: no lost writes, no empty list", () => {
     expect(listing.unreadable).toEqual([]);
   });
 
+  it("keeps no stray secret when two items with one handle are created at once", async () => {
+    const results = await Promise.allSettled([
+      createItem(login("bank", "first-pw")),
+      createItem(login("bank", "second-pw")),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const refused = results.find((result) => result.status === "rejected");
+    expect((refused as PromiseRejectedResult).reason).toMatchObject({
+      statusCode: 409,
+      message: 'Handle "bank" is taken',
+    });
+    expect(await db.$count(vaultItems)).toBe(1);
+    expect(await db.$count(vaultValues)).toBe(1);
+    expect((await overview()).unlinked).toEqual([]);
+  });
+
   it("keeps both of two edits to one item made at once", async () => {
     const id = (
       await local.create!({
