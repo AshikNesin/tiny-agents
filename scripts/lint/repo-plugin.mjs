@@ -673,39 +673,45 @@ export default {
     "no-raw-outbound": {
       create(context) {
         const report = (node) => context.report({ node, message: RAW_OUTBOUND_MESSAGE });
+        const moduleBindings = new Set(["http", "https", "undici"]);
+        const nameOf = (spec) => spec.imported.name ?? spec.imported.value;
+        const notAValue = (node) => {
+          const parent = node.parent;
+          if (parent.type === "MemberExpression")
+            return parent.property === node && !parent.computed;
+          if (parent.type === "Property" || parent.type === "PropertyDefinition") {
+            return parent.key === node && !parent.shorthand;
+          }
+          return /^TS|Specifier$|MethodDefinition/.test(parent.type);
+        };
         return {
           ImportDeclaration(node) {
             if (node.importKind === "type") return;
+            const outbound = OUTBOUND_MODULES.has(String(node.source.value));
             for (const spec of node.specifiers) {
-              if (
-                spec.type === "ImportSpecifier" &&
-                spec.importKind !== "type" &&
-                (spec.imported.name ?? spec.imported.value) === "pinnedFetch"
-              ) {
-                report(spec);
+              if (spec.type !== "ImportSpecifier") {
+                if (outbound) moduleBindings.add(spec.local.name);
+                continue;
               }
-            }
-            if (!OUTBOUND_MODULES.has(String(node.source.value))) return;
-            for (const spec of node.specifiers) {
+              if (spec.importKind === "type") continue;
               if (
-                spec.type === "ImportSpecifier" &&
-                spec.importKind !== "type" &&
-                OUTBOUND_CALLS.has(spec.imported.name ?? spec.imported.value)
+                nameOf(spec) === "pinnedFetch" ||
+                (outbound && OUTBOUND_CALLS.has(nameOf(spec)))
               ) {
                 report(spec);
               }
             }
           },
-          CallExpression(node) {
-            const { callee } = node;
-            if (callee.type === "Identifier" && callee.name === "fetch") report(node);
+          Identifier(node) {
+            if (node.name === "fetch" && !notAValue(node)) report(node);
+          },
+          MemberExpression(node) {
+            if (node.computed || node.object.type !== "Identifier") return;
+            const object = node.object.name;
+            const property = node.property.name;
             if (
-              callee.type === "MemberExpression" &&
-              callee.object.type === "Identifier" &&
-              !callee.computed &&
-              ((callee.object.name === "globalThis" && callee.property.name === "fetch") ||
-                (/^(http|https|undici)$/.test(callee.object.name) &&
-                  OUTBOUND_CALLS.has(callee.property.name)))
+              ((object === "globalThis" || object === "global") && property === "fetch") ||
+              (moduleBindings.has(object) && OUTBOUND_CALLS.has(property))
             ) {
               report(node);
             }
