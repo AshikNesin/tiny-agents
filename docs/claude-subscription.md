@@ -183,9 +183,10 @@ watching to stop them.
 
 If you only want Claude models on API keys, do not use this
 engine and do not paste a Claude Code token anywhere. Create a normal
-console API key that spends Max-plan API credits or usage credits, and
-add it as an Anthropic account (or as the Anthropic BYOK secret in
-Cloudflare AI Gateway). Details are in [Models](features/models.md).
+console API key that spends Max-plan API credits or usage credits. Add it
+as an Anthropic account in **Settings → Models**, or store it as the
+Anthropic BYOK secret in Cloudflare AI Gateway and add the gateway account
+there instead.
 
 ## Manual smoke test
 

@@ -141,8 +141,6 @@ export default defineConfig({
       "dist/**",
       "node_modules/**",
       "mobile/**",
-      ".agents/skills/stageshow/**",
-      ".claude/skills/stageshow/**",
       "site/demos/kit/**",
       "site/assets/**",
       "scripts/demo/launch/assets/**",
@@ -259,8 +257,6 @@ export default defineConfig({
     ignorePatterns: [
       "**/CHANGELOG.md",
       "mobile/**",
-      ".agents/skills/stageshow/**",
-      ".claude/skills/stageshow/**",
       "site/demos/kit/**",
       "site/assets/**",
       "scripts/demo/launch/assets/**",

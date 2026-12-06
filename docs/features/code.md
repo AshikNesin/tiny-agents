@@ -121,8 +121,7 @@ agent to commit but not push.
   can find files, and `/` hints the harness's commands, where the harness
   takes skills its skills (a pick joins the message's skills), and, for
   Native and Claude Code, the connections and tools a thread can use (a pick
-  is a chip, named at the top of the message; see
-  [Chats](./chats.md#the--menu-commands-skills-and-tools)). The new thread box
+  is a chip, named at the top of the message). The new thread box
   has no `/` menu.
 - **+** attaches files and picks skills, where the harness takes them.
 - The model, reasoning and permission chips sit in the composer.
@@ -439,7 +438,7 @@ review or comment, or a merge conflict, after a quiet period:
 
 The pure decision is `decide` in `code.autofix.ts`; `code.passes.ts` runs a
 pass. Both the loop and the pass are typed machines
-([State machines](../reference/state-machines.md)).
+(`apps/web/src/shared/machines/autofix.ts`, `autofix-pass.ts`).
 
 ## PR reviews
 
@@ -779,10 +778,11 @@ chat bots use, with a working directory and five coding tools.
 - **Skills:** every skill a bot can use (shared with every bot, or on for
   at least one, a bot's own saved skills included) is listed by name and
   description, and `load_skill` reads one; `save_skill` is off (ADR 0042).
-  The composer lists those plus the repo's `.agents/skills` and
-  `.claude/skills` (`nativeSkills` in `code.tools.ts`). A picked skill is sent
+  The composer lists those plus the workspace repo's
+  `<repo>/.agents/skills` and `<repo>/.claude/skills` (`nativeSkills` in
+  `code.tools.ts`). A picked skill is sent
   as `/skill-name` at the start of the message, and the coding prompt tells the
-  agent to read a repo skill's `SKILL.md` for a name it does not have.
+  agent to read a repo skill's `<skill>/SKILL.md` for a name it does not have.
 - **While it works:** a message steers (it joins after the running tool
   round, and waits in the queue until then) or is held with the queue
   button. A held message can be sent now, which makes it a steer, or

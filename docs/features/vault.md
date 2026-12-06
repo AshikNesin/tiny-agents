@@ -64,7 +64,7 @@ and "last used … by …".
 | `http_request`        | `web`     | ask     | A request the server makes itself (never through TinyFish), with `auth: <handle>` added as a header only for the item's allowed hosts. Private addresses (also after DNS) are refused, and the request connects only to the addresses checked; the header is dropped on a redirect to another host. |
 | `run_command`         | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                  |
 
-A chat's [YOLO mode](./yolo-mode.md) never covers a vault use: a call that
+A chat's YOLO mode never covers a vault use: a call that
 carries a vault item always shows its card, and the broker still requires the
 owner's approval before it resolves a value.
 
@@ -72,8 +72,7 @@ An MCP connection's header value is a vault item: its own (`mcp-<slug>`,
 written when the owner enters the value on the connection, no bots, tool
 `mcp`), or one the owner picks (`Connection.secretRef`, set with
 `PATCH /connections/:id { secretRef }`). It is resolved at connect time,
-audited, and needs the item to allow `mcp`. See
-[connections](./connections.md#stored-secrets).
+audited, and needs the item to allow `mcp`.
 
 Tool text tells the model: _"Never type, ask for or repeat a password, card
 number, security code or one-time code yourself."_ `browser_type` points to
@@ -103,7 +102,7 @@ Per item, set in the Vault UI:
 | api_key  | `http_request`, `mcp`                       |
 
 A turn counts as **unattended** when it runs in a routine's own conversation
-(every routine run, see [routines](./routines.md)) or when the chat's latest
+(every routine run) or when the chat's latest
 user message is a delivery from another bot. When in doubt it counts as
 unattended, which only ever refuses more.
 

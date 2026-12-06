@@ -56,12 +56,14 @@ More recipes in [API requests](./reference/api-requests.md).
 
 ## 3. Add a feature
 
-Follow [Adding a feature](./guides/development.md#adding-a-feature).
+Copy the closest feature under `apps/web/src/server/api/` and
+`apps/web/src/client/`. `pnpm routes` lists each guarded endpoint with its access tier
+(`--json` lists every route), and
+`pnpm verify:static` names the fix for each rule a change breaks.
 
 ## Commands
 
-Every `pnpm` script is listed in
-[Development workflow](./guides/development.md#commands).
+`pnpm run` lists every script.
 
 ## Production checklist
 

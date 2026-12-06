@@ -122,5 +122,5 @@ YOLO state after every configure, and have `setYolo` write both engines.
 ## Links
 
 - [ADR 0008](0008-claude-code-engine.md)
-- [YOLO mode](../features/yolo-mode.md), [Auto-review](../features/auto-review.md)
+- YOLO mode, Auto-review
 - [Claude subscription](../claude-subscription.md)
