@@ -167,7 +167,8 @@ describe("sandbox SSH key", () => {
       generateSshKeyPair("tiny-agents-microvm"),
     ).filter(
       ({ privateKey, publicKey }) =>
-        sshPublicKey(privateKey)?.replace(/ tiny-agents$/, " tiny-agents-microvm") !== publicKey,
+        !publicKey.startsWith("ssh-ed25519 ") ||
+        sshPublicKey(privateKey, "tiny-agents-microvm") !== publicKey,
     );
     expect(unreadable).toEqual([]);
   });
