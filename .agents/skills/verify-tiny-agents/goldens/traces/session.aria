@@ -1,4 +1,4 @@
-# http://localhost:<port>/traces/169
+# http://localhost:<port>/traces/<trace>
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats

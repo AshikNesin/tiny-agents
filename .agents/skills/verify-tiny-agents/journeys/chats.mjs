@@ -95,9 +95,13 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
   );
   await proof("edited");
   await step("? lists the chat's keys", async () => {
-    await blur();
-    await page.keyboard.press("?");
     const keys = page.getByTestId("code-keys");
+    // The composer can take focus back just after an edit; press again until the list opens.
+    await expect(async () => {
+      await blur();
+      await page.keyboard.press("?");
+      await expect(keys).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(keys).toContainText("Next bot that needs you");
     await expect(keys).toContainText("Edit your last message");
     await page.keyboard.press("Escape");

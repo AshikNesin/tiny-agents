@@ -22,6 +22,7 @@ shared-bots/guest-view
 # A toast ("Saved") or a job's live state still on screen.
 vault/deleted
 vault/unlinked
+vault/list-by-kind
 jobs/detail-failed
 # A deleted bot's chat: its log region renders with or without its label.
 bot-settings/deleted
@@ -37,6 +38,7 @@ message-steering/followup-queued
 questions/chat-dismissed
 questions/answered
 tool-permissions/off
+self-improve/denied
 # The sidebar's "Active" region shows while a reply still streams.
 artifacts/markdown-history
 artifacts/markdown-restored

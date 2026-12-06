@@ -41,7 +41,7 @@
     - list:
       - listitem:
         - link "Trace Bot fixed Current chat · test-model 06:30 AM":
-          - /url: /traces/169
+          - /url: /traces/<trace>
           - paragraph: Trace Bot fixed
           - paragraph: Current chat · test-model
           - text: 06:30 AM

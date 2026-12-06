@@ -24,8 +24,12 @@ const ID_PATTERNS = [
   /\b[0-9a-f]{24}\b/g,
 ];
 
-/** Measured or per-run values: a tool call's duration, the run's port, a job's short id. */
+/**
+ * Measured or per-run values: a tool call's duration, the run's port, a job's
+ * short id, a trace's row number (counts traces earlier journeys made).
+ */
 const VOLATILE_VALUES = [
+  [/\/traces\/\d+/g, "/traces/<trace>"],
   [/ \d+(?:\.\d+)?(?:ms|s)(?=["'\s]|$)/gm, " <duration>"],
   [/(localhost|127\.0\.0\.1):\d+/g, "$1:<port>"],
   // A job's short id on the Jobs pages: six hex digits with a digit and a letter.
