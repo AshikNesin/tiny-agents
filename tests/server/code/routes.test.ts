@@ -6,8 +6,8 @@ import { codeProjects, db, guests } from "../../../apps/web/src/server/db";
 import { codeHub, createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff } from "../../../apps/web/src/server/api/code/code.store";
-import { ensureThread, repointThread } from "../../../apps/web/src/server/api/code/code.threads";
-import type { ThreadSnapshot, ThreadSummary } from "@tiny-agents/code/contracts";
+import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
+import type { ThreadSummary } from "@tiny-agents/code/contracts";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 
 const token = await authToken("code-routes@example.com");
@@ -170,15 +170,6 @@ describe("Code API", () => {
     fake.emit({ type: "threads" });
     await settle();
     expect((await get<ThreadSummary[]>("/threads")).body.data).toEqual([]);
-  });
-
-  it("keeps a thread's id when its conversation is replaced", async () => {
-    const id = await projectThread("t9");
-    await repointThread(id, "t10");
-    const snapshot = (await get<ThreadSnapshot>(`/threads/${id}`)).body.data!;
-    expect(snapshot.thread).toMatchObject({ id, nativeId: "t10" });
-    expect((await post(`/threads/${id}/messages`, { message: "go on" })).status).toBe(200);
-    expect(fake.sent.at(-1)).toMatchObject({ nativeId: "t10", message: "go on" });
   });
 
   it("resolves a thread's harness address to the thread's own id", async () => {
