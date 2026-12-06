@@ -40,6 +40,16 @@ export interface Listeners {
 
 export type ListenerEvent = keyof Listeners;
 
+export interface ChannelMessage {
+  botId: string;
+  requestId: string;
+  text: string;
+}
+
+export interface Channel {
+  send(message: ChannelMessage): Promise<{ conversationId: number }>;
+}
+
 export interface Started {
   on?: Listeners;
   stop?(): void | Promise<void>;

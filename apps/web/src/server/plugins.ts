@@ -4,6 +4,7 @@ import type { ModelConfig } from "@tiny-agents/models";
 import {
   checkPlugins,
   hooksOf,
+  type Channel,
   type ListenerEvent,
   type Listeners,
   type Plugin,
@@ -12,6 +13,7 @@ import { app } from "./app-root";
 import type { AppEnv } from "./env";
 import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
+import { botChannel } from "./api/bots/bots.channel";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
 import { connectionsPlugin } from "./api/connections/connections.plugin";
@@ -24,11 +26,13 @@ import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
+import { telegramPlugin } from "./api/telegram/telegram.plugin";
 import { webPlugin } from "./api/web/web.plugin";
 
 export interface PluginHost {
   runtime: AgentRuntime;
   sideCaller: SideCaller | undefined;
+  channel: Channel;
 }
 
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
@@ -57,6 +61,7 @@ export function plugins(): readonly AppPlugin[] {
     pullsPlugin,
     reviewsPlugin,
     connectionsPlugin,
+    telegramPlugin,
   ]);
 }
 
@@ -137,9 +142,10 @@ function watchRuntime(runtime: AgentRuntime): () => void {
 }
 
 export function startPlugins(
-  host: PluginHost,
+  base: Omit<PluginHost, "channel">,
   list: readonly AppPlugin[] = plugins(),
 ): StartedPlugins {
+  const host: PluginHost = { ...base, channel: botChannel(base.runtime) };
   const listeners: PluginListeners[] = [];
   const stops: { id: string; stop: () => void | Promise<void> }[] = [];
   for (const plugin of list) {

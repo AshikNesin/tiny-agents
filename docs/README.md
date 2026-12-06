@@ -58,6 +58,7 @@ What ships in the box and how to use or extend it.
 | [`features/self-improve.md`](./features/self-improve.md)                     | tiny-agents: bots edit their own instructions, owner-gated                            |
 | [`features/bot-builder.md`](./features/bot-builder.md)                       | tiny-agents: a bot creates a new bot when asked, owner-gated                          |
 | [`features/routines.md`](./features/routines.md)                             | tiny-agents: the reference feature module; where routine runs happen                  |
+| [`features/telegram.md`](./features/telegram.md)                             | tiny-agents: talk to one bot from Telegram, the first channel plugin                  |
 | [`features/past-chats.md`](./features/past-chats.md)                         | tiny-agents: read, continue or delete earlier chats                                   |
 | [`features/notifications.md`](./features/notifications.md)                   | tiny-agents: Pushover pushes when a bot needs you                                     |
 | [`features/auto-review.md`](./features/auto-review.md)                       | tiny-agents: a classifier approves low-risk asks                                      |
