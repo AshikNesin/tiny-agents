@@ -26,20 +26,14 @@ import { archiveCodeThread } from "./code.lifecycle";
 import { startRun } from "./code.runs";
 import { recordTurn, withSendLock } from "./code.turns";
 import {
-  askedFrom,
-  claimHandoff,
-  dropHandoffClaim,
+  armHandoff,
   findHandoff,
   findHandoffByKey,
-  finishHandoffOnce,
-  follow,
-  forgetHandoff,
   listHandoffs,
-  recordHandoff,
-  reopenHandoff,
-  startedHandoff,
+  startHandoff,
   type ThreadHandoff,
-} from "./code.store";
+} from "./code.handoffs";
+import { follow } from "./code.store";
 
 const DEFAULT_HANDOFF_HARNESS = "pi";
 
@@ -212,29 +206,25 @@ async function startOnce(
   const instance = harnessFor(project, input.harness);
   if ("error" in instance) return instance;
   const caps = instance.capabilities();
-  const claimed = await claimHandoff({
+  const claim = {
     botId,
     conversationId: String(input.conversationId),
     idempotencyKey: input.idempotencyKey,
     task: input.task,
     cwd: slugOf(project),
-  });
-  if (!claimed) return claimedBefore((await findHandoffByKey(input.idempotencyKey))!);
-  let threadId: string;
-  try {
-    ({ threadId } = await startProjectThread(project, instance, {
+  };
+  const row = await startHandoff(claim, async () => {
+    const { threadId } = await startProjectThread(project, instance, {
       message: input.task,
       ...(input.model ? { model: input.model } : {}),
       ...(caps.settings.defaultPermissionMode
         ? { permissionMode: caps.settings.defaultPermissionMode }
         : {}),
-    }));
-  } catch (error) {
-    await dropHandoffClaim(input.idempotencyKey);
-    throw error;
-  }
-  await startRun(threadId, { trigger: "bot" });
-  const row = await startedHandoff(input.idempotencyKey, threadId);
+    });
+    return threadId;
+  });
+  if (!row) return claimedBefore((await findHandoffByKey(input.idempotencyKey))!);
+  await startRun(row.threadId, { trigger: "bot" });
   const hub = codeHub();
   void hub?.refresh(instance.id);
   hub?.handedOff(row.threadId);
@@ -247,14 +237,11 @@ async function sendArmed(
   threadId: string,
   input: SendInput,
 ): Promise<{ status: "accepted" | "queued" } | { error: "not_found" }> {
-  const handoff = await findHandoff(botId, threadId);
   const conversationId = String(input.conversationId);
-  let undo: (() => Promise<unknown>) | undefined;
-  let adopted = false;
-  if (!handoff) {
+  const armed = await armHandoff(botId, threadId, conversationId, async () => {
     const found = await outcomeOf(threadId);
-    if (!found) return { error: "not_found" };
-    const row = await recordHandoff({
+    if (!found) return undefined;
+    return {
       botId,
       conversationId,
       idempotencyKey: input.idempotencyKey,
@@ -262,24 +249,9 @@ async function sendArmed(
       ...(found.outcome.cwd ? { cwd: found.outcome.cwd } : {}),
       threadId,
       title: found.outcome.title,
-    });
-    undo = () => forgetHandoff(row.id);
-    adopted = true;
-  } else {
-    const before = await askedFrom(handoff.id, conversationId);
-    const restore = async () => {
-      if (before !== null) await askedFrom(handoff.id, before);
     };
-    if (handoff.status === "finished") {
-      await reopenHandoff(handoff.id);
-      undo = async () => {
-        await finishHandoffOnce(handoff.id);
-        await restore();
-      };
-    } else {
-      undo = restore;
-    }
-  }
+  });
+  if (!armed) return { error: "not_found" };
   let result: { status: "accepted" | "queued" };
   try {
     result = await target.instance.send(target.nativeId, {
@@ -287,11 +259,11 @@ async function sendArmed(
       ...(input.queue ? { queue: true } : {}),
     });
   } catch (error) {
-    await undo?.();
+    await armed.undo();
     if (error instanceof HarnessError && error.status === 404) return { error: "not_found" };
     throw error;
   }
-  if (adopted) await follow(target.instance.id, target.nativeId);
+  if (armed.adopted) await follow(target.instance.id, target.nativeId);
   await recordTurn(threadId, { trigger: "bot" });
   return result;
 }

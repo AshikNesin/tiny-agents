@@ -29,7 +29,8 @@ import { onTurnEnded } from "../../../../apps/web/src/server/api/pulls/pulls.ser
 import { pullsPlugin } from "../../../../apps/web/src/server/api/pulls/pulls.plugin";
 import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
-import { recordHandoff, threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
+import { recordHandoff } from "../../../../apps/web/src/server/api/code/code.handoffs";
+import { threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
 import { codeStore } from "../../../../apps/web/src/server/api/code/code.bots";
 import { threadIdOf } from "@tiny-agents/code/server";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";

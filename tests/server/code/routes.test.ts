@@ -5,7 +5,7 @@ import { authToken, eventually, resetAppTables, seedBot } from "../fixtures";
 import { codeProjects, db, guests } from "../../../apps/web/src/server/db";
 import { codeHub, createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
-import { recordHandoff } from "../../../apps/web/src/server/api/code/code.store";
+import { recordHandoff } from "../../../apps/web/src/server/api/code/code.handoffs";
 import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
 import type { ThreadSummary } from "@tiny-agents/code/contracts";
 import { fakeHarness, type FakeHarness } from "./fake-harness";

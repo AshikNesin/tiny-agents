@@ -9,14 +9,14 @@ import type { CodeHub } from "./code.hub";
 import { attentionNote, reportToProject } from "./code.report";
 import {
   endsHandoff,
-  isFollowed,
   markFinishDelivered,
   oweFinish,
   owedFinishes,
   runningHandoffs,
   type OwedFinish,
   type ThreadHandoff,
-} from "./code.store";
+} from "./code.handoffs";
+import { isFollowed } from "./code.store";
 
 const RETRY_MS = 30_000;
 const FINISH_MAX = 1_500;
