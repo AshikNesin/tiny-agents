@@ -57,4 +57,23 @@ describe("Code composer draft", () => {
     delivered();
     await waitFor(() => expect(box).toHaveValue(""));
   });
+
+  it("keeps what you type while a message is still sending", async () => {
+    const sent: string[] = [];
+    let delivered: () => void = () => undefined;
+    const onSend = (text: string) => {
+      sent.push(text);
+      return new Promise<void>((resolve) => (delivered = resolve));
+    };
+    const user = userEvent.setup();
+    open(onSend);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "steer{Enter}");
+    await waitFor(() => expect(sent).toEqual(["steer"]));
+
+    await user.type(box, " later");
+    delivered();
+
+    await waitFor(() => expect(box).toHaveValue("later"));
+  });
 });

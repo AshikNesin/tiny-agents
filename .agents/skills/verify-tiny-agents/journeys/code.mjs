@@ -102,7 +102,6 @@ await journey(
       await page.keyboard.press("Enter");
       await expect(transcript.getByText(`steer-${stamp}`, { exact: true })).toBeVisible();
       expect(await working(ids.slow)).toBe(true);
-      await expect(composer).toHaveValue("");
       await page.keyboard.type(`later-${stamp}`);
       await page.keyboard.press("Alt+Enter");
       await expect(page.getByTestId("code-queued")).toContainText(`later-${stamp}`);

@@ -34,6 +34,11 @@ export function editText<Draft extends ComposerText>(draft: Draft, next: string)
   };
 }
 
+export function unsentText<Draft extends ComposerText>(now: Draft, sent: Draft): Draft {
+  if (!now.text.startsWith(sent.text)) return now;
+  return editText(now, now.text.slice(sent.text.length).trimStart());
+}
+
 export function insertMention<Draft extends ComposerText>(
   draft: Draft,
   token: MentionToken,

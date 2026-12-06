@@ -28,6 +28,7 @@ import {
   EMPTY_TEXT,
   hasContent,
   outgoing,
+  unsentText,
   type ComposerDraft,
 } from "../../lib/composer-draft";
 import { codeDraftKey, prefersCoarsePointer } from "../../lib/composer-browser";
@@ -231,13 +232,15 @@ export function Composer({
     if (!canSend) return;
     const sent = outgoing(draft);
     try {
-      const outcome = await stored.submit(() =>
-        onSend(sent.body || "(see the attached files)", {
-          queue: queue || (working && !steers && canQueue),
-          skills: selectedSkills,
-          tools: selectedTools,
-          attachments: sent.attachments,
-        }),
+      const outcome = await stored.submit(
+        () =>
+          onSend(sent.body || "(see the attached files)", {
+            queue: queue || (working && !steers && canQueue),
+            skills: selectedSkills,
+            tools: selectedTools,
+            attachments: sent.attachments,
+          }),
+        unsentText,
       );
       if (outcome === "busy") return;
       uploads.reset();

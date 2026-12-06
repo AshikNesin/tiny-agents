@@ -9,7 +9,10 @@ export interface Draft<T> {
   update: (change: (current: T) => T) => void;
   clear: () => void;
   submitting: boolean;
-  submit: (send: (value: T) => Promise<unknown>) => Promise<"sent" | "busy">;
+  submit: (
+    send: (value: T) => Promise<unknown>,
+    unsent?: (now: T, sent: T) => T,
+  ) => Promise<"sent" | "busy">;
 }
 
 function storedDraftNoLongerFits<T>(empty: T): T {
@@ -39,12 +42,15 @@ export function useDraft<T>(key: string, schema: z.ZodType<T>, empty: T): Draft<
     },
     clear,
     submitting,
-    submit: async (send) => {
+    submit: async (send, unsent) => {
       if (useUiStore.getState().draftsSending.includes(key)) return "busy";
       useUiStore.getState().setDraftSending(key, true);
       try {
-        await send(current());
-        clear();
+        const sent = current();
+        await send(sent);
+        const now = current();
+        if (JSON.stringify(now) === JSON.stringify(sent)) clear();
+        else if (unsent) writeStored(key, JSON.stringify(unsent(now, sent)));
         return "sent";
       } finally {
         useUiStore.getState().setDraftSending(key, false);
