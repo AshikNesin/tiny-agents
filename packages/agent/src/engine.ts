@@ -1,9 +1,11 @@
-import type { MaxTurns } from "@tiny-agents/claude-worker";
-import type { AgentChange } from "@earendil-works/pi-durable";
-import type { AgentEngineKind } from "@tiny-agents/models";
-import type { ClaudeSessionSync } from "./engines/claude-code/engine";
+import type { AgentChange, EntryRecord, Harness } from "@earendil-works/pi-durable";
+import type { AgentEngineKind, ModelCatalog, ModelRoute, TestResult } from "@tiny-agents/models";
+import type { Capability } from "./capabilities";
+import type { ToolGate } from "./gate";
 import type { GateUserMessage, Permissions } from "./policy";
+import type { HarnessTraceRecord } from "./trace";
 import type {
+  BotAgentConfig,
   AttachmentRef,
   ChatEvent,
   ChatMessage,
@@ -23,7 +25,7 @@ export class ConversationNotFoundError extends Error {
 export interface CompiledConversation {
   change: AgentChange;
   permissions?: Permissions;
-  claude?: ClaudeSessionSync;
+  engine?: { kind: AgentEngineKind; config: unknown };
 }
 
 export interface EngineSubmission {
@@ -55,10 +57,29 @@ export interface AgentEngine {
   close(): Promise<void>;
 }
 
-export type ClaudeEngineFallback = "gateway" | "pause";
+export interface EngineHost {
+  harness: Harness;
+  gate: ToolGate;
+  storePath: string | undefined;
+  catalog(): ModelCatalog;
+  capabilities(): ReadonlyMap<string, Capability>;
+  submitToPi(ref: ConversationRef, input: EngineSubmission): Promise<void>;
+  busyChanged(ref: ConversationRef): void;
+  report(error: unknown): void;
+}
 
-export interface ClaudePlanState {
-  enabled: boolean;
-  fallback: ClaudeEngineFallback;
-  maxTurns?: MaxTurns;
+export interface HarnessCompiled {
+  standIn: ModelRoute;
+  config: unknown;
+}
+
+export interface HarnessEngine extends AgentEngine {
+  compile(config: BotAgentConfig, route: ModelRoute): HarnessCompiled;
+  traceRecord?(entry: EntryRecord): HarnessTraceRecord | undefined;
+  probe?(): Promise<TestResult>;
+}
+
+export interface HarnessPlugin {
+  readonly kind: AgentEngineKind;
+  open(host: EngineHost): HarnessEngine;
 }

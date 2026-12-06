@@ -32,8 +32,10 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 function unavailableReason(
   account: ProviderAccount | undefined,
   row: ModelRow,
+  harnessMissing: boolean,
 ): ModelUnavailableReason | undefined {
   if (!account || !account.enabled) return "disabled";
+  if (harnessMissing) return "no_harness";
   if (account.status === "locked") return "locked";
   if (account.status === "key_rejected" || account.status === "unreachable") {
     return "provider_failing";
@@ -42,12 +44,17 @@ function unavailableReason(
   return undefined;
 }
 
-export function createModelCatalog(config: ModelConfig, registry: CatalogModels): ModelCatalog {
+export function createModelCatalog(
+  config: ModelConfig,
+  registry: CatalogModels,
+  harnesses: ReadonlySet<string> = new Set(),
+): ModelCatalog {
   const accounts = new Map(config.providers.map((account) => [account.id, account]));
   const toModel = (row: ModelRow): CatalogModel => {
     const account = accounts.get(row.providerId);
     const kind = account?.kind ?? "openai-chat";
-    const reason = unavailableReason(account, row);
+    const engine = PROVIDER_KINDS[kind].engine;
+    const reason = unavailableReason(account, row, engine !== "pi" && !harnesses.has(engine));
     return {
       id: row.id,
       name: row.name,
@@ -56,7 +63,7 @@ export function createModelCatalog(config: ModelConfig, registry: CatalogModels)
       providerKind: kind,
       upstreamId: row.upstreamId,
       type: row.type,
-      engine: PROVIDER_KINDS[kind].engine,
+      engine,
       contextWindow: row.contextWindow,
       maxOutputTokens: row.maxOutputTokens,
       vision: row.imageInput,
@@ -170,7 +177,7 @@ export function createModelCatalog(config: ModelConfig, registry: CatalogModels)
       const fallback = account.settings.fallbackModelId;
       const maxTurns = account.settings.maxTurns;
       return {
-        enabled: account.enabled,
+        enabled: account.enabled && harnesses.has(PROVIDER_KINDS["claude-plan"].engine),
         ...(typeof fallback === "string" && fallback ? { fallbackModelId: fallback } : {}),
         ...(maxTurns === "unlimited" ||
         (typeof maxTurns === "number" && Number.isInteger(maxTurns) && maxTurns > 0)

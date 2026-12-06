@@ -1,5 +1,5 @@
 import { logger } from "@groot/core/logger";
-import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
+import type { AgentHooks, AgentRuntime, Capability, HarnessPlugin } from "@tiny-agents/agent";
 import type { ModelConfig, ModelProvider } from "@tiny-agents/models";
 import {
   checkPlugins,
@@ -10,7 +10,7 @@ import {
   type Plugin,
 } from "@tiny-agents/plugin";
 import { app } from "./app-root";
-import type { AppEnv } from "./env";
+import { appEnv, type AppEnv } from "./env";
 import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
 import { botChannel } from "./api/bots/bots.channel";
@@ -18,6 +18,7 @@ import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
 import { connectionsPlugin } from "./api/connections/connections.plugin";
 import { browserPlugin } from "./api/live/browser.plugin";
+import { claudeCodePlugin } from "./api/claude-code/claude-code.plugin";
 import { computerPlugin } from "./api/live/computer.plugin";
 import { memoryPlugin } from "./api/memories/memories.plugin";
 import { pullsPlugin } from "./api/pulls/pulls.plugin";
@@ -45,7 +46,28 @@ export interface ToolsetInput {
 
 export type AppPlugin = Plugin<PluginHost, PluginSurface, ToolsetInput>;
 
-export function plugins(): readonly AppPlugin[] {
+function optInPlugins(): readonly AppPlugin[] {
+  return [claudeCodePlugin];
+}
+
+function chosenOptIns(env: AppEnv): AppPlugin[] {
+  const available = optInPlugins();
+  const ids = (env.PLUGINS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return ids.map((id) => {
+    const plugin = available.find((candidate) => candidate.id === id);
+    if (!plugin) {
+      throw new Error(
+        `PLUGINS names "${id}", which is not an opt-in plugin. Choose from: ${available.map((p) => p.id).join(", ")}.`,
+      );
+    }
+    return plugin;
+  });
+}
+
+export function plugins(env: AppEnv = appEnv()): readonly AppPlugin[] {
   return checkPlugins([
     skillsPlugin,
     memoryPlugin,
@@ -60,6 +82,7 @@ export function plugins(): readonly AppPlugin[] {
     pullsPlugin,
     reviewsPlugin,
     connectionsPlugin,
+    ...chosenOptIns(env),
   ]);
 }
 
@@ -78,6 +101,13 @@ export function pluginToolsets(
   list: readonly AppPlugin[] = plugins(),
 ): Capability[] {
   return list.flatMap((plugin) => [...(plugin.toolsets?.(input) ?? [])]);
+}
+
+export function pluginHarnesses(
+  input: ToolsetInput,
+  list: readonly AppPlugin[] = plugins(),
+): HarnessPlugin[] {
+  return list.flatMap((plugin) => [...(plugin.harnesses?.(input) ?? [])]);
 }
 
 export function pluginProviders(list: readonly AppPlugin[] = plugins()): ModelProvider[] {

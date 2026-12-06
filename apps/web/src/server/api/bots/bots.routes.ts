@@ -16,7 +16,7 @@ import {
   seesConnections,
 } from "../people/access";
 import type { BotStreamEvent, EventsFeedEvent } from "../../../shared/bot-stream";
-import { botEndpoints as E, claudeCodeEndpoints as C } from "../../../shared/api/bots";
+import { botEndpoints as E } from "../../../shared/api/bots";
 import {
   answerQuestionsSchema,
   approvalSchema,
@@ -38,14 +38,6 @@ function parseTaskId(value: string | undefined): number {
   if (!Number.isInteger(taskId) || taskId <= 0) throw Boom.badRequest("Invalid taskId");
   return taskId;
 }
-
-router.on(C.status, (c) => {
-  return reply(c, getAgentRuntime().claudePlan.status());
-});
-
-router.on(C.account, async (c) => {
-  return reply(c, await getAgentRuntime().claudePlan.account());
-});
 
 router.on(E.models, (c) => {
   const catalog = getAgentRuntime().catalog;

@@ -7,6 +7,7 @@ export {
   QuestionNotPendingError,
 } from "./runtime";
 export { finishedReplyOf, finishedReplyTo } from "./replies";
+export type { EngineHost, HarnessCompiled, HarnessEngine, HarnessPlugin } from "./engine";
 export type {
   ConversationTrace,
   ConversationUsage,

@@ -1,7 +1,7 @@
 import type { EntryRecord, UsageState } from "@earendil-works/pi-durable";
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
-import { claudeRecordOf, type ClaudeReply } from "./engines/claude-code/transcript";
 import { userMessagesOf } from "./transcript";
+import type { ChatToolCall } from "./types";
 
 const INPUT_PREVIEW = 200;
 const ERROR_PREVIEW = 300;
@@ -23,6 +23,23 @@ export interface ConversationUsage extends TraceUsage {
 }
 
 export type TraceHarness = "pi" | "claude-plan";
+
+interface HarnessReply {
+  turnId: string;
+  harness: TraceHarness;
+  text: string;
+  status: string;
+  error?: string;
+  model?: string;
+  toolCalls?: readonly ChatToolCall[];
+  createdAt: number;
+}
+
+export type HarnessTraceRecord =
+  | { kind: "user"; createdAt: number; text: string; peer: boolean }
+  | { kind: "reply"; reply: HarnessReply };
+
+export type TraceReader = (entry: EntryRecord) => HarnessTraceRecord | undefined;
 
 export type TraceStep =
   | {
@@ -138,7 +155,7 @@ function assistantEvents(message: AssistantMessage): TraceEvent[] {
   return events;
 }
 
-function claudeEvents(reply: ClaudeReply): TraceEvent[] {
+function harnessEvents(reply: HarnessReply): TraceEvent[] {
   const at = reply.createdAt;
   const events: TraceEvent[] = (reply.toolCalls ?? []).map((call) => ({
     type: "tool" as const,
@@ -236,25 +253,42 @@ function toolStep(message: ToolResultMessage): TraceStep {
   };
 }
 
-function claudeStep(reply: ClaudeReply): TraceStep {
+function harnessStep(reply: HarnessReply): TraceStep {
   return {
     type: "llm",
     at: reply.createdAt,
-    harness: "claude-plan",
-    model: reply.model ?? "Claude plan",
+    harness: reply.harness,
+    model: reply.model ?? reply.harness,
     stopReason: reply.status,
     ...(reply.error ? { error: clip(reply.error, ERROR_PREVIEW) } : {}),
     toolCalls: (reply.toolCalls ?? []).map((call) => call.name),
   };
 }
 
+function readHarnessEntry(
+  readers: readonly TraceReader[],
+  entry: EntryRecord,
+): HarnessTraceRecord | undefined {
+  for (const read of readers) {
+    let record: HarnessTraceRecord | undefined;
+    try {
+      record = read(entry);
+    } catch {
+      continue;
+    }
+    if (record) return record;
+  }
+  return undefined;
+}
+
 export function traceOf(
   entries: readonly EntryRecord[],
   usage: ConversationUsage,
+  readers: readonly TraceReader[] = [],
 ): ConversationTrace {
   const turns: TraceTurn[] = [];
   let current: TraceTurn | undefined;
-  const claudeTurns = new Map<string, { turn: TraceTurn; index: number; events: TraceEvent[] }>();
+  const harnessTurns = new Map<string, { turn: TraceTurn; index: number; events: TraceEvent[] }>();
   let pending: { id: string; event: Extract<TraceEvent, { type: "tool" }> }[] = [];
 
   const open = (at: number): TraceTurn => {
@@ -345,18 +379,13 @@ export function traceOf(
       });
       continue;
     }
-    let record: ReturnType<typeof claudeRecordOf>;
-    try {
-      record = claudeRecordOf(entry);
-    } catch {
-      continue;
-    }
+    const record = readHarnessEntry(readers, entry);
     if (record?.kind === "user") {
-      startTurn(record.data.createdAt, record.data.text, record.data.peer !== undefined);
+      startTurn(record.createdAt, record.text, record.peer);
     } else if (record?.kind === "reply") {
-      const step = claudeStep(record.data);
-      const events = claudeEvents(record.data);
-      const seen = claudeTurns.get(record.data.turnId);
+      const step = harnessStep(record.reply);
+      const events = harnessEvents(record.reply);
+      const seen = harnessTurns.get(record.reply.turnId);
       if (seen) {
         seen.turn.steps[seen.index] = step;
         const at = seen.turn.events.indexOf(seen.events[0]!);
@@ -364,10 +393,10 @@ export function traceOf(
         else seen.turn.events.push(...events);
         seen.events = events;
       } else {
-        const turn = open(record.data.createdAt);
+        const turn = open(record.reply.createdAt);
         turn.steps.push(step);
         turn.events.push(...events);
-        claudeTurns.set(record.data.turnId, { turn, index: turn.steps.length - 1, events });
+        harnessTurns.set(record.reply.turnId, { turn, index: turn.steps.length - 1, events });
       }
     }
   }

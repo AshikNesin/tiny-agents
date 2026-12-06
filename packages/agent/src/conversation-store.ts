@@ -13,7 +13,13 @@ import {
 } from "@earendil-works/pi-durable";
 import { ConversationNotFoundError, type CompiledConversation } from "./engine";
 import { applyPermissions, PermissionsDoc, usedTokens, YoloDoc } from "./policy";
-import { traceOf, usageTotalsOf, type ConversationTrace, type ConversationUsage } from "./trace";
+import {
+  traceOf,
+  usageTotalsOf,
+  type ConversationTrace,
+  type ConversationUsage,
+  type TraceReader,
+} from "./trace";
 import { attachmentsOf } from "./transcript";
 import type { ConversationRef } from "./types";
 
@@ -126,10 +132,10 @@ export class ConversationStore {
     );
   }
 
-  async trace(ref: ConversationRef): Promise<ConversationTrace> {
+  async trace(ref: ConversationRef, readers: readonly TraceReader[]): Promise<ConversationTrace> {
     const conversation = await this.conversation(ref);
     const entries = await loadHistory(conversation);
-    return traceOf(entries, await this.usage(ref));
+    return traceOf(entries, await this.usage(ref), readers);
   }
 
   async yolo(ref: ConversationRef): Promise<{ on: boolean; by?: number }> {

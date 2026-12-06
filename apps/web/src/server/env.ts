@@ -39,6 +39,7 @@ const appEnvSchema = z.object({
   COMPUTER_DESKTOP_SIZE: z.string().optional(),
   COMPUTER_EXTRA_PACKAGES: z.string().optional(),
   TINYFISH_API_KEY: z.string().optional(),
+  PLUGINS: z.string().optional(),
   PUSHOVER_API_TOKEN: z.string().optional(),
   PUSHOVER_USER_KEY: z.string().optional(),
   RP_NAME: z.string().optional(),

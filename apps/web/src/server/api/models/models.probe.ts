@@ -56,21 +56,8 @@ export async function testModel(input: TestDTO): Promise<TestResult> {
     const rt = getAgentRuntime();
     const model = rt.catalog.get(input.modelId);
     if (!model) throw Boom.notFound("No such model");
-    if (model.engine === "claude-code") {
-      const started = Date.now();
-      const account = await rt.claudePlan.account();
-      const ok = account.state === "ready" && account.loggedIn;
-      return {
-        ok,
-        latencyMs: Date.now() - started,
-        ...(ok
-          ? {}
-          : {
-              error:
-                "Claude Code is not signed in on the sandbox (Settings → Models → Claude plan).",
-            }),
-      };
-    }
+    const probed = rt.probeHarness(input.modelId);
+    if (probed) return probed;
     if (model.type === "classifier") {
       const classifier = rt.catalog.classifierModel(input.modelId);
       if (!classifier) {

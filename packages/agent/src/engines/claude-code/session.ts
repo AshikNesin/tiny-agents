@@ -1,7 +1,8 @@
 import { defineDoc, type ToolRegistration } from "@earendil-works/pi-durable";
 import type { ClientMessage, ToolSpec } from "@tiny-agents/claude-worker";
 import type { ToolPermission } from "../../capabilities";
-import type { ClaudePlanState, EngineSubmission } from "../../engine";
+import type { EngineSubmission } from "../../engine";
+import type { ClaudePlanState } from "./plan";
 import { windowChat } from "../../transcript";
 import type {
   ChatEvent,

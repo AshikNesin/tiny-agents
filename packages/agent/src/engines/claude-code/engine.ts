@@ -8,16 +8,19 @@ import type {
 } from "@earendil-works/pi-durable";
 import type { ToolResultPayload, ToolSpec, WorkerMessage } from "@tiny-agents/claude-worker";
 import type { ToolPermission } from "../../capabilities";
-import {
-  type AgentEngine,
-  type ClaudeEngineFallback,
-  type ClaudePlanState,
-  type CompiledConversation,
-  type EngineSubmission,
+import type { ModelCatalog, ModelRoute, TestResult } from "@tiny-agents/models";
+import type { Capability } from "../../capabilities";
+import type {
+  CompiledConversation,
+  EngineSubmission,
+  HarnessCompiled,
+  HarnessEngine,
 } from "../../engine";
+import type { HarnessTraceRecord } from "../../trace";
 import { ToolGate } from "../../gate";
 import { gateUserMessages } from "../../transcript";
 import type {
+  BotAgentConfig,
   ChatEvent,
   ChatMessage,
   ChatState,
@@ -45,7 +48,9 @@ import {
   type LiveTurn,
   type Stored,
 } from "./session";
+import type { ClaudeEngineFallback, ClaudePlanState } from "./plan";
 import { runToolCall } from "./tool-call";
+import { claudeToolSurface } from "./tools";
 import {
   admittedRequestId,
   claudeMessages,
@@ -69,7 +74,11 @@ const ADMIT_LOOKBACK = 200;
 
 export const OWNER_WAIT_KEEPALIVE_MS = 30_000;
 
-export interface ClaudeSessionSync {
+export function legacyTranscriptPath(storePath: string): string {
+  return `${storePath}.claude.json`;
+}
+
+interface ClaudeSessionSync {
   model: string;
   system: string;
   tools: ToolSpec[];
@@ -87,9 +96,11 @@ export interface ClaudeCodeEngineOptions {
   gate?: ToolGate;
   connect?: (url: string, token: string) => WebSocketLike;
   worker?: ClaudeWorkerLocator;
+  catalog?: () => ModelCatalog;
+  capabilities?: () => ReadonlyMap<string, Capability>;
 }
 
-export class ClaudeCodeEngine implements AgentEngine {
+export class ClaudeCodeEngine implements HarnessEngine {
   readonly kind = "claude-code" as const;
   private readonly sessions = new Map<ConversationRef, ClaudeSession>();
   private readonly listeners = new Set<Listener>();
@@ -126,11 +137,64 @@ export class ClaudeCodeEngine implements AgentEngine {
     return this.sessions.get(ref)?.surface === "claude";
   }
 
+  compile(config: BotAgentConfig, route: ModelRoute): HarnessCompiled {
+    const catalog = this.options.catalog?.();
+    const fallbackId = catalog?.claudePlan()?.fallbackModelId;
+    const fallback = (fallbackId && catalog?.route(fallbackId)) || undefined;
+    const anyPi = catalog?.list({ type: "chat" }).find((m) => m.available && m.engine === "pi");
+    const standIn = fallback ?? (anyPi ? catalog?.route(anyPi.id) : undefined) ?? route;
+    const surface = claudeToolSurface(
+      this.options.capabilities?.() ?? new Map(),
+      config.capabilities,
+    );
+    const sync: ClaudeSessionSync = {
+      model: route.upstreamId,
+      system: config.systemPrompt,
+      tools: surface.tools,
+      permissions: surface.permissions,
+      runners: surface.runners,
+    };
+    return { standIn, config: sync };
+  }
+
+  async probe(): Promise<TestResult> {
+    const started = Date.now();
+    const account = await this.locator().account();
+    const ok = account.state === "ready" && account.loggedIn;
+    return {
+      ok,
+      latencyMs: Date.now() - started,
+      ...(ok
+        ? {}
+        : {
+            error: "Claude Code is not signed in on the sandbox (Settings → Models → Claude plan).",
+          }),
+    };
+  }
+
+  traceRecord(entry: EntryRecord): HarnessTraceRecord | undefined {
+    const record = claudeRecordOf(entry);
+    if (record?.kind === "user") {
+      return {
+        kind: "user",
+        createdAt: record.data.createdAt,
+        text: record.data.text,
+        peer: record.data.peer !== undefined,
+      };
+    }
+    if (record?.kind === "reply")
+      return { kind: "reply", reply: { ...record.data, harness: "claude-plan" } };
+    return undefined;
+  }
+
   async configure(
     ref: ConversationRef,
-    compiled: Pick<CompiledConversation, "claude">,
+    compiled: Pick<CompiledConversation, "engine">,
   ): Promise<void> {
-    const info = compiled.claude;
+    const info =
+      compiled.engine?.kind === this.kind
+        ? (compiled.engine.config as ClaudeSessionSync)
+        : undefined;
     if (!info) {
       await this.leave(ref);
       return;

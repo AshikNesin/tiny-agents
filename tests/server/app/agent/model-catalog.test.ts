@@ -39,10 +39,10 @@ const row = (overrides: Partial<ModelRow> & Pick<ModelRow, "id" | "providerId">)
 
 const credentials = { resolve: async (id: string) => `key-${id}` };
 
-function catalogOf(config: ModelConfig) {
+function catalogOf(config: ModelConfig, harnesses: ReadonlySet<string> = new Set(["claude-code"])) {
   const models = createModels();
   for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
-  return { catalog: createModelCatalog(config, models), models };
+  return { catalog: createModelCatalog(config, models, harnesses), models };
 }
 
 const base: ModelConfig = {
@@ -90,6 +90,16 @@ describe("Model catalog", () => {
     expect(catalog.route("plan-sonnet")).toMatchObject({ engine: "claude-code" });
     expect(catalog.piModel("plan-sonnet")).toBeUndefined();
     expect(catalog.claudePlan()).toEqual({ enabled: true });
+  });
+
+  it("marks a Claude plan model unavailable, and the plan off, while no claude-code harness is installed", () => {
+    const { catalog } = catalogOf(base, new Set());
+    expect(catalog.get("plan-sonnet")).toMatchObject({
+      available: false,
+      unavailableReason: "no_harness",
+    });
+    expect(catalog.route("plan-sonnet")).toBeUndefined();
+    expect(catalog.claudePlan()).toEqual({ enabled: false });
   });
 
   it("reads the Claude plan's max turns or unlimited, ignoring anything else", () => {

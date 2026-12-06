@@ -32,7 +32,6 @@ import { createBotCreationStore } from "./bot-builder.store";
 import { ownerUserId } from "../people/people.service";
 import { createVaultBroker } from "../vault/vault.broker";
 import { sandboxConnection } from "../sandbox/sandbox-host";
-import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
@@ -46,7 +45,7 @@ import {
   vaultCredentials,
 } from "../models/models.config";
 import { app } from "../../app-root";
-import { pluginHooks, pluginProviders, pluginToolsets } from "../../plugins";
+import { pluginHarnesses, pluginHooks, pluginProviders, pluginToolsets } from "../../plugins";
 
 type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
@@ -203,10 +202,9 @@ export async function openAgentRuntime(
     ownerUserId: rest.ownerUserId ?? ownerUserId,
     capabilities: [...builtinCapabilities(appVars, modelConfig), ...(rest.capabilities ?? [])],
     hooks: rest.hooks ?? (() => pluginHooks()),
-    claudeWorker: rest.claudeWorker ?? sharedClaudeWorkerLocator(appVars),
+    harnesses: rest.harnesses ?? pluginHarnesses({ env: appVars, config: modelConfig }),
   });
   opened = instance;
-  instance.claudePlan.prepare();
   return finishOpen(instance);
 }
 
@@ -433,6 +431,7 @@ export async function openFauxAgentRuntime(
     approvalTracker: app().ownerWaits,
     capabilities: builtinCapabilities(appVars, modelConfig),
     hooks: () => pluginHooks(),
+    harnesses: pluginHarnesses({ env: appVars, config: modelConfig }),
     settings: { retry: { enabled: false } },
   });
   return finishOpen(instance);

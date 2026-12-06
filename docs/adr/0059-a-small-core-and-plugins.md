@@ -84,11 +84,26 @@ extensions do. Later, a plugin should be installable from npm.
   memory, because a bot's model and every model role are foreign keys to
   `models`. Settings shows them read-only. A provider whose plugin is gone
   stays, marked unreachable, so bots that use it say why.
-- **Not built, on purpose: the harness socket.** The one second harness,
-  Claude Code, needs pi-durable's harness, the gate and its own section of
-  the compiled conversation (`CompiledConversation.claude`), and engine kinds
-  run through the model catalog, its roles and the client. A socket would
-  generalize all of them for one implementation. Build it when a second
-  harness exists.
+- **Harness socket.** A plugin's `harnesses()` returns `HarnessPlugin`s
+  (`packages/agent/src/engine.ts`). The runtime opens each with an
+  `EngineHost` (the store, the gate, the catalog, the capabilities, a way to
+  hand a turn to pi) and knows no harness by name: it routes a conversation
+  to the harness whose `runs` claims it, else to pi. A harness compiles its
+  own part of a conversation (`compile`, carried as `CompiledConversation.engine`),
+  reads its own trace entries (`traceRecord`) and tests its own models
+  (`probe`). The catalog marks a model unavailable (`no_harness`) while no
+  harness runs its engine. pi stays in the core: every conversation is a
+  pi-durable conversation, and a harness falls back to pi.
+- **Claude Code is an opt-in plugin.** `apps/web/src/server/api/claude-code/claude-code.plugin.ts`
+  installs `claudeCodeHarness` (from `@tiny-agents/agent/claude-worker`) and
+  owns the plan's status and account routes. It loads only when `PLUGINS`
+  names it (`plugins()` in `apps/web/src/server/plugins.ts`), so a new
+  install runs without it. The harness code stays in `packages/agent`
+  because it writes pi-durable documents, and only that package imports
+  pi-durable; the runtime reaches it only through the socket. Opt-in is an
+  environment list, not a Settings switch, because harnesses are fixed when
+  the runtime opens: changing them needs a restart either way. The Code
+  workspace's own Claude harness follows the plan (`catalog.claudePlan()`),
+  which reads off without the plugin.
 - **Not built, on purpose: a database file per npm plugin.** No npm plugin
   exists yet. Build it with the first one that needs storage of its own.

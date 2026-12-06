@@ -53,7 +53,9 @@ endpoint and capabilities, and the engine
   Opus 5.5) refuse `thinking: {type: "disabled"}`, which pi-ai sends for a
   call with no thinking level. Their "off" level is marked unsupported, so a
   Test, a title or a memory capture leaves thinking to the model.
-- **Claude plan.** Adding the account opts in; turning it off is the kill
+- **Claude plan.** Needs the opt-in claude-code plugin (`PLUGINS=claude-code`);
+  without it the plan's models are unavailable (`no_harness`). Adding the
+  account opts in; turning it off is the kill
   switch, read on every turn. `settings.fallbackModelId` names a pi model a
   turn moves to when the plan is off or the worker is unreachable; without
   one the turn pauses. See [Claude subscription](../claude-subscription.md).

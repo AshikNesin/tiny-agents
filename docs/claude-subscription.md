@@ -17,6 +17,9 @@ account; use an API-key provider instead.
 
 You need a sandbox: `SANDBOX_HOST` (the Tailscale VM) or the local
 container from `pnpm sandbox:up` ([local sandbox](guides/local-sandbox.md)).
+Claude Code is an opt-in plugin: set `PLUGINS=claude-code` and restart.
+Without it, Claude plan models show "its plugin is off" and no bot can use
+them.
 
 1. In **Settings → Models**, choose **Add models**, kind **Claude plan**,
    **Check models** and **Connect**. No key and no restart.
@@ -93,9 +96,10 @@ treat the Claude login like any other login you keep on the sandbox.
 
 ## How turns flow
 
-A model id `claude-code/<model>` (the picker labels these "uses your
-Claude plan") selects `ClaudeCodeEngine`. Every other bot stays on the
-pi-durable harness.
+A Claude plan model (the picker labels these "uses your Claude plan") runs
+on the `claude-code` engine, which the claude-code plugin installs through
+the runtime's harness socket (`claudeCodeHarness`, ADR 0059). Every other
+bot stays on the pi-durable harness.
 
 The transcript lives in the agent store (`agent.db`), in the bot's own
 durable conversation ([ADR 0018](adr/0018-claude-plan-transcripts-are-durable-entries.md)).

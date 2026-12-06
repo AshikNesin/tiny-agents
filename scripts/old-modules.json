@@ -364,7 +364,6 @@
       "pattern": "\\.claude\\.json",
       "files": ["packages/**", "apps/**"],
       "except": [
-        "packages/agent/src/runtime.ts",
         "packages/agent/src/engines/claude-code/engine.ts",
         "packages/agent/src/engines/claude-code/transcript.ts"
       ],

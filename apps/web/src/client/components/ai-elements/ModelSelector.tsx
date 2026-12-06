@@ -14,6 +14,7 @@ export const UNAVAILABLE_LABEL: Record<NonNullable<CatalogModel["unavailableReas
   locked: "re-enter key",
   missing: "no longer listed",
   provider_failing: "account failing",
+  no_harness: "its plugin is off",
 };
 
 function modelNote(model: CatalogModel): string | undefined {

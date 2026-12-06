@@ -49,15 +49,18 @@ import {
   type ModelCatalog,
   type ModelConfig,
   type ModelUnavailableReason,
+  type TestResult,
 } from "@tiny-agents/models";
 import { gateExtension, PiEngine } from "./engines/pi";
 import { ConversationStore } from "./conversation-store";
-import type { AgentEngine, CompiledConversation, EngineSubmission } from "./engine";
-import type { WebSocketLike } from "./engines/claude-code/client";
-import { ClaudeCodeEngine } from "./engines/claude-code/engine";
-import { ClaudePlan, claudePlanState } from "./engines/claude-code/plan";
-import type { ClaudeWorkerLocator } from "./engines/claude-code/sandbox-worker";
-import { claudeToolSurface } from "./engines/claude-code/tools";
+import type {
+  AgentEngine,
+  CompiledConversation,
+  EngineHost,
+  EngineSubmission,
+  HarnessEngine,
+  HarnessPlugin,
+} from "./engine";
 import { ToolGate } from "./gate";
 import { createPluginHooksExtension, receiveMessage, type AgentHooks } from "./agent-hooks";
 import { compilePolicy } from "./policy";
@@ -133,15 +136,28 @@ export interface AgentRuntimeOptions {
   hooks?: () => readonly AgentHooks[];
   onReport?: (error: unknown) => void;
   onFatal?: (error: unknown) => void;
-  claudeWorker?: ClaudeWorkerLocator;
-  claudeConnect?: (url: string, token: string) => WebSocketLike;
+  harnesses?: readonly HarnessPlugin[];
   images?: ImageProcessor;
+}
+
+function openHarnesses(
+  plugins: readonly HarnessPlugin[],
+  host: EngineHost,
+): ReadonlyMap<string, HarnessEngine> {
+  const opened = new Map<string, HarnessEngine>();
+  for (const plugin of plugins) {
+    if (plugin.kind === "pi" || opened.has(plugin.kind)) {
+      throw new Error(`Two harnesses run "${plugin.kind}" models. Install one harness per kind.`);
+    }
+    opened.set(plugin.kind, plugin.open(host));
+  }
+  return opened;
 }
 
 export class AgentRuntime {
   readonly #store: ConversationStore;
   readonly #pi: AgentEngine;
-  readonly #claude: AgentEngine;
+  readonly #harnesses: ReadonlyMap<string, HarnessEngine>;
   readonly #engines: readonly AgentEngine[];
   readonly #gate: ToolGate;
   readonly #images: ImageProcessor;
@@ -177,10 +193,17 @@ export class AgentRuntime {
     }
     for (const provider of providers) this.#models.setProvider(provider);
     this.#built = next;
-    this.#catalog = createModelCatalog(config, this.#models);
+    this.#catalog = createModelCatalog(config, this.#models, this.#harnessKinds());
   }
 
-  readonly claudePlan: ClaudePlan;
+  probeHarness(modelId: string): Promise<TestResult> | undefined {
+    const engine = this.#catalog.get(modelId)?.engine;
+    return engine && engine !== "pi" ? this.#harnesses.get(engine)?.probe?.() : undefined;
+  }
+
+  #harnessKinds(): ReadonlySet<string> {
+    return new Set(this.#harnesses.keys());
+  }
 
   private constructor(
     harness: Harness,
@@ -193,9 +216,8 @@ export class AgentRuntime {
     questions: WaitTracker,
     capabilities: readonly Capability[],
     images: ImageProcessor,
-    legacyPath?: string,
-    claudeWorker?: ClaudeWorkerLocator,
-    claudeConnect?: (url: string, token: string) => WebSocketLike,
+    storePath: string | undefined,
+    harnesses: readonly HarnessPlugin[],
     onReport?: (error: unknown) => void,
   ) {
     this.#store = new ConversationStore(harness, {
@@ -205,27 +227,23 @@ export class AgentRuntime {
     this.#report = onReport ?? warnRuntimeFailure;
     this.#pi = new PiEngine(this.#store);
     this.#images = images;
-    this.claudePlan = new ClaudePlan({
-      state: () => claudePlanState(this.#catalog),
-      ...(claudeWorker ? { worker: claudeWorker } : {}),
-    });
-    this.#claude = new ClaudeCodeEngine({
+    const host: EngineHost = {
       harness,
-      plan: () => this.claudePlan.state(),
-      ...(legacyPath ? { legacyPath } : {}),
-      worker: claudeWorker,
-      ...(claudeConnect ? { connect: claudeConnect } : {}),
-      onBusy: (ref) => this.#busyChanged(ref),
-      fallback: async (ref, input) => {
+      gate,
+      storePath,
+      catalog: () => this.#catalog,
+      capabilities: () => this.#capabilities,
+      submitToPi: async (ref, input) => {
         await this.#pi.submit(ref, input);
       },
-      ...(onReport ? { onReport } : {}),
-      gate,
-    });
-    this.#engines = [this.#pi, this.#claude];
+      busyChanged: (ref) => this.#busyChanged(ref),
+      report: (error) => this.#report(error),
+    };
+    this.#harnesses = openHarnesses(harnesses, host);
+    this.#engines = [this.#pi, ...this.#harnesses.values()];
     this.#models = models;
     this.#credentials = credentials;
-    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models);
+    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models, this.#harnessKinds());
     this.#lock = lock;
     this.#registry = registry;
     this.#approvals = approvals;
@@ -354,9 +372,8 @@ export class AgentRuntime {
         questions,
         capabilities,
         images,
-        inMemory ? undefined : `${options.storePath}.claude.json`,
-        options.claudeWorker,
-        options.claudeConnect,
+        inMemory ? undefined : options.storePath,
+        options.harnesses ?? [],
         options.onReport,
       );
       if (options.hooks) opened.#hooks = options.hooks;
@@ -395,7 +412,8 @@ export class AgentRuntime {
   }
 
   #engineFor(ref: ConversationRef): AgentEngine {
-    return this.#claude.runs(ref) ? this.#claude : this.#pi;
+    for (const engine of this.#harnesses.values()) if (engine.runs(ref)) return engine;
+    return this.#pi;
   }
 
   async #configureEngines(ref: ConversationRef, compiled: CompiledConversation): Promise<void> {
@@ -449,7 +467,10 @@ export class AgentRuntime {
   }
 
   trace(ref: ConversationRef): Promise<ConversationTrace> {
-    return this.#store.trace(ref);
+    const readers = [...this.#harnesses.values()].flatMap((engine) =>
+      engine.traceRecord ? [engine.traceRecord.bind(engine)] : [],
+    );
+    return this.#store.trace(ref, readers);
   }
 
   async yolo(ref: ConversationRef): Promise<boolean> {
@@ -478,27 +499,17 @@ export class AgentRuntime {
     }
     const instructions = config.systemPrompt.trim() ? config.systemPrompt : null;
     const cwd = config.cwd === undefined ? {} : { cwd: config.cwd };
-    if (route.engine === "claude-code") {
-      const fallbackId = this.#catalog.claudePlan()?.fallbackModelId;
-      const fallback = (fallbackId && this.#catalog.route(fallbackId)) || undefined;
-      const anyPi = this.#catalog
-        .list({ type: "chat" })
-        .find((m) => m.available && m.engine === "pi");
-      const standIn = fallback ?? (anyPi ? this.#catalog.route(anyPi.id) : undefined) ?? route;
-      const surface = claudeToolSurface(this.#capabilities, config.capabilities);
+    if (route.engine !== "pi") {
+      const harness = this.#harnesses.get(route.engine);
+      if (!harness) throw new ModelUnavailableError(config.modelId, "no_harness");
+      const compiled = harness.compile(config, route);
       const change: AgentChange = {
-        model: { provider: standIn.providerId, modelId: standIn.upstreamId },
+        model: { provider: compiled.standIn.providerId, modelId: compiled.standIn.upstreamId },
         instructions,
         ...cwd,
       };
-      const claude: CompiledConversation["claude"] = {
-        model: route.upstreamId,
-        system: config.systemPrompt,
-        tools: surface.tools,
-        permissions: surface.permissions,
-        runners: surface.runners,
-      };
-      if (!config.capabilities) return { change, permissions: { allow: [] }, claude };
+      const engine = { kind: route.engine, config: compiled.config };
+      if (!config.capabilities) return { change, permissions: { allow: [] }, engine };
       const policy = compilePolicy(
         this.#capabilities,
         config.capabilities,
@@ -507,7 +518,7 @@ export class AgentRuntime {
       return {
         change: { ...change, extensions: policy.extensions, tools: { remove: policy.remove } },
         permissions: policy.permissions,
-        claude,
+        engine,
       };
     }
     const change: AgentChange = {

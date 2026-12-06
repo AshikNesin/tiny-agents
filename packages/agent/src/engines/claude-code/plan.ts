@@ -1,4 +1,4 @@
-import type { ClaudePlanState } from "../../engine";
+import type { MaxTurns } from "@tiny-agents/claude-worker";
 import type { ModelCatalog } from "@tiny-agents/models";
 import {
   noWorkerLocator,
@@ -6,6 +6,14 @@ import {
   type ClaudeWorkerLocator,
   type ClaudeWorkerMode,
 } from "./sandbox-worker";
+
+export type ClaudeEngineFallback = "gateway" | "pause";
+
+export interface ClaudePlanState {
+  enabled: boolean;
+  fallback: ClaudeEngineFallback;
+  maxTurns?: MaxTurns;
+}
 
 export function claudePlanState(catalog: ModelCatalog): ClaudePlanState {
   const plan = catalog.claudePlan();
