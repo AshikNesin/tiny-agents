@@ -9,10 +9,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import {
-  NotificationHub,
-  NotificationService,
-} from "@groot/core/notification/notification.service";
+import { NotificationService } from "@groot/core/notification/notification.service";
 import { createMemoryLogStore } from "@groot/core/notification/notification.log";
 import { DEFAULT_NOTIFICATION_SETTINGS } from "@groot/core/notification/notification.settings";
 import { createPushoverChannel } from "@groot/core/notification/pushover";
@@ -246,7 +243,7 @@ describe("push device routes", () => {
 });
 
 describe("approvals on a registered phone", () => {
-  let hub: NotificationHub;
+  let notifications: NotificationService;
   let detach: () => void;
 
   beforeEach(() => {
@@ -254,15 +251,13 @@ describe("approvals on a registered phone", () => {
       load: async () => DEFAULT_NOTIFICATION_SETTINGS,
       save: async () => DEFAULT_NOTIFICATION_SETTINGS,
     };
-    hub = new NotificationHub(
-      new NotificationService({
-        channel: createPushoverChannel({ token: () => undefined, user: () => undefined }),
-        log: createMemoryLogStore(),
-        settings,
-        origin: () => undefined,
-      }),
-    );
-    detach = attachWebPush(hub);
+    notifications = new NotificationService({
+      channel: createPushoverChannel({ token: () => undefined, user: () => undefined }),
+      log: createMemoryLogStore(),
+      settings,
+      origin: () => undefined,
+    });
+    detach = attachWebPush(notifications);
   });
 
   afterEach(() => detach());
@@ -275,7 +270,7 @@ describe("approvals on a registered phone", () => {
       json: device.body,
     });
     const bot = { id: "b1", name: "Ops", conversationId: 7 };
-    hub.notify({
+    notifications.notify({
       ...approvalRequested(bot, 4, "run_command", {
         actions: { kind: "tool", botId: "b1", taskId: 4, tool: "run_command" },
       }),
@@ -290,7 +285,7 @@ describe("approvals on a registered phone", () => {
       path: "/chats/b1?focus=approval%3A4",
       actions: { kind: "tool", botId: "b1", taskId: 4, tool: "run_command" },
     });
-    hub.cancel("approval:7:4");
+    notifications.cancel("approval:7:4");
     await eventually(() => expect(pushedTo(device.body.endpoint)).toHaveLength(2));
     expect(device.decrypt(pushedTo(device.body.endpoint)[1]!.body as Uint8Array)).toEqual({
       v: 1,

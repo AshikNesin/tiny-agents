@@ -1,12 +1,9 @@
 import { env } from "@groot/core/env";
 import { logger } from "@groot/core/logger";
-import { createDbLogStore } from "@groot/core/notification/notification.log";
 import {
-  NotificationService,
   notificationService,
-  type NotificationHub,
+  type NotificationService,
 } from "@groot/core/notification/notification.service";
-import { createKvSettingsStore } from "@groot/core/notification/notification.settings";
 import { createWebPushChannel } from "@groot/core/notification/webpush";
 import type { VapidKeys } from "@groot/core/notification/webpush.crypto";
 import { pushSubscriptionStore, refreshActiveDevices, revokeAllDevices } from "./push.store";
@@ -23,9 +20,9 @@ export function serverVapidKeys(): Promise<VapidKeys> {
   );
 }
 
-export function attachWebPush(hub: NotificationHub = notificationService): () => void {
-  const service = new NotificationService({
-    channel: createWebPushChannel({
+export function attachWebPush(service: NotificationService = notificationService): () => void {
+  const detach = service.addChannel(
+    createWebPushChannel({
       store: pushSubscriptionStore,
       keys: () =>
         serverVapidKeys().catch((error: unknown) => {
@@ -34,16 +31,9 @@ export function attachWebPush(hub: NotificationHub = notificationService): () =>
         }),
       subject: vapidSubject,
     }),
-    log: createDbLogStore(),
-    settings: createKvSettingsStore(),
-    origin: () => env.ORIGIN,
-  });
-  const detach = hub.add(service);
+  );
   void refreshActiveDevices().catch((error: unknown) =>
     logger.warn({ error }, "Counting push devices failed"),
   );
-  return () => {
-    detach();
-    service.stop();
-  };
+  return detach;
 }

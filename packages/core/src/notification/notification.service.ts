@@ -19,7 +19,7 @@ import type {
   SendFailureReason,
   SendResult,
 } from "./notifier";
-import { createPushoverChannel } from "./pushover";
+import { createPushoverChannel, PUSHOVER_CHANNEL } from "./pushover";
 import { clamp, plainText, shapeMessage, shapeTitle } from "./scrub";
 
 export type ChannelState =
@@ -74,11 +74,25 @@ const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const URL_MAX = 512;
 const QUOTA_WARN_SHARE = 0.1;
 
+interface Channel {
+  adapter: NotificationChannel;
+  requiredEnv: string[];
+  state: ChannelState;
+  devices: string[];
+  quota?: ChannelQuota;
+  quotaWarned: boolean;
+  overQuotaUntil: number;
+  lastError?: NotificationStatus["lastError"];
+  checkedAt?: Date;
+  lastTestAt: number;
+}
+
 interface Accepted {
   n: Notification;
   logId: string;
   priority: NotificationPriority;
   acceptedAt: number;
+  channel: Channel;
 }
 
 interface Delivery {
@@ -88,6 +102,7 @@ interface Delivery {
   botId?: string;
   attempts: number;
   unthrottled?: boolean;
+  channel: Channel;
 }
 
 interface Bucket {
@@ -107,32 +122,22 @@ function nextQuotaReset(now: number): Date {
 }
 
 export class NotificationService {
-  readonly #channel: NotificationChannel;
+  readonly #channels: Channel[] = [];
   readonly #log: NotificationLogStore;
   readonly #settingsStore: NotificationSettingsStore;
   readonly #origin: () => string | undefined;
-  readonly #requiredEnv: string[];
   readonly #now: () => number;
   readonly #retryDelays: readonly number[];
   readonly #random: () => number;
   readonly #events = new Map<string, NotificationEventDef>();
 
-  #state: ChannelState = "unknown";
-  #devices: string[] = [];
-  #quota: ChannelQuota | undefined;
-  #quotaWarned = false;
-  #overQuotaUntil = 0;
-  #lastError: NotificationStatus["lastError"];
-  #checkedAt: Date | undefined;
   #settingsCache: { value: NotificationSettings; at: number } | undefined;
   #settingsGeneration = 0;
-  #lastTestAt = 0;
   #warnedUnconfigured = false;
-  #delivers: (settings: NotificationSettings) => boolean = () => true;
 
   readonly #recent = new Map<string, number>();
   readonly #cancelled = new Map<string, number>();
-  readonly #dispatched = new Map<string, number>();
+  readonly #dispatched = new Map<string, { at: number; channel: Channel }>();
   readonly #buckets = new Map<string, Bucket>();
   #held: Accepted[] = [];
   #heldTimer: ReturnType<typeof setTimeout> | undefined;
@@ -146,15 +151,31 @@ export class NotificationService {
   #stopped = false;
 
   constructor(options: NotificationServiceOptions) {
-    this.#channel = options.channel;
     this.#log = options.log;
     this.#settingsStore = options.settings;
     this.#origin = options.origin;
-    this.#requiredEnv = options.requiredEnv ?? [];
     this.#now = options.now ?? Date.now;
     this.#retryDelays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
     this.#random = options.random ?? Math.random;
+    this.addChannel(options.channel, options.requiredEnv);
     this.defineEvents(CORE_EVENTS);
+  }
+
+  addChannel(adapter: NotificationChannel, requiredEnv: string[] = []): () => void {
+    const channel: Channel = {
+      adapter,
+      requiredEnv,
+      state: "unknown",
+      devices: [],
+      quotaWarned: false,
+      overQuotaUntil: 0,
+      lastTestAt: 0,
+    };
+    this.#channels.push(channel);
+    return () => {
+      const at = this.#channels.indexOf(channel);
+      if (at > 0) this.#channels.splice(at, 1);
+    };
   }
 
   defineEvents(defs: readonly NotificationEventDef[]): void {
@@ -166,34 +187,12 @@ export class NotificationService {
   }
 
   async getSettings(): Promise<NotificationSettings> {
-    const cached = this.#settingsCache;
-    if (cached && this.#now() - cached.at < SETTINGS_CACHE_MS) return cached.value;
-    const generation = this.#settingsGeneration;
-    const value = await this.#settingsStore.load();
-    if (generation === this.#settingsGeneration) this.#settingsCache = { value, at: this.#now() };
-    return value;
-  }
-
-  primeSettings(value: NotificationSettings): void {
-    this.#settingsGeneration += 1;
-    this.#settingsCache = { value, at: this.#now() };
+    return this.#resolved(await this.#settings());
   }
 
   forgetSettings(): void {
     this.#settingsGeneration += 1;
     this.#settingsCache = undefined;
-  }
-
-  get channelId(): string {
-    return this.#channel.id;
-  }
-
-  get configured(): boolean {
-    return this.#channel.configured();
-  }
-
-  routeBy(delivers: (settings: NotificationSettings) => boolean): void {
-    this.#delivers = delivers;
   }
 
   async saveSettings(input: unknown): Promise<NotificationSettings> {
@@ -206,14 +205,48 @@ export class NotificationService {
     await this.#settingsStore.save(value);
     this.#settingsGeneration += 1;
     this.#settingsCache = { value, at: this.#now() };
+    return this.#resolved(value);
+  }
+
+  async #settings(): Promise<NotificationSettings> {
+    const cached = this.#settingsCache;
+    if (cached && this.#now() - cached.at < SETTINGS_CACHE_MS) return cached.value;
+    const generation = this.#settingsGeneration;
+    const value = await this.#settingsStore.load();
+    if (generation === this.#settingsGeneration) this.#settingsCache = { value, at: this.#now() };
     return value;
+  }
+
+  #deliveringTo(settings: NotificationSettings): Channel | undefined {
+    const choice = settings.deliverTo;
+    if (choice === "off") return undefined;
+    if (choice !== "auto") return this.#channel(choice);
+    const [builtIn, ...others] = this.#channels;
+    const ready = others.find((channel) => channel.adapter.configured());
+    if (ready) return ready;
+    return builtIn.adapter.configured() ? builtIn : (others[0] ?? builtIn);
+  }
+
+  #resolved(settings: NotificationSettings): NotificationSettings {
+    if (settings.deliverTo !== "auto") return settings;
+    const to = this.#deliveringTo(settings)?.adapter.id;
+    return { ...settings, deliverTo: to === "webpush" || to === "pushover" ? to : "auto" };
+  }
+
+  #channel(id: string): Channel | undefined {
+    return this.#channels.find((channel) => channel.adapter.id === id);
+  }
+
+  #require(id: string): Channel {
+    const channel = this.#channel(id);
+    if (!channel) throw Boom.notFound(`No notification channel "${id}"`);
+    return channel;
   }
 
   notify(n: Notification): void {
     if (this.#stopped) return;
     try {
-      if (!this.#channel.configured()) {
-        this.#state = "not_configured";
+      if (!this.#channels.some((channel) => channel.adapter.configured())) {
         if (!this.#warnedUnconfigured) {
           this.#warnedUnconfigured = true;
           logger.debug("Push notifications are not configured; skipping");
@@ -268,22 +301,25 @@ export class NotificationService {
         .update(cancelled, { status: "cancelled" })
         .catch((error: unknown) => logger.warn({ error }, "notification log update failed"));
     }
-    if (this.#dispatched.delete(dedupeKey) && !dropped && this.#channel.dismiss) {
-      void this.#channel
+    const sent = this.#dispatched.get(dedupeKey);
+    this.#dispatched.delete(dedupeKey);
+    if (sent && !dropped && sent.channel.adapter.dismiss) {
+      void sent.channel.adapter
         .dismiss(dedupeKey)
         .catch((error: unknown) => logger.warn({ error }, "notification dismiss failed"));
     }
   }
 
   async #accept(n: Notification, now: number, windowMs: number): Promise<void> {
-    const settings = await this.getSettings();
-    if (!this.#delivers(settings)) return;
+    const settings = await this.#settings();
+    const channel = this.#deliveringTo(settings);
+    if (!channel?.adapter.configured()) return;
     const def = this.#events.get(n.event);
     const enabled = def?.locked || (settings.events[n.event] ?? def?.defaultEnabled ?? true);
     const row = {
       event: n.event,
       category: n.category,
-      channel: this.#channel.id,
+      channel: channel.adapter.id,
       dedupeKey: n.dedupeKey,
       botId: n.botId ?? null,
       title: shapeTitle(n.title),
@@ -294,11 +330,9 @@ export class NotificationService {
       await this.#log.create({ ...row, status: "suppressed", reason: "disabled" });
       return;
     }
-    if (await this.#log.hasRecent(n.dedupeKey, new Date(now - windowMs), this.#channel.id)) {
-      return;
-    }
+    if (await this.#log.hasRecent(n.dedupeKey, new Date(now - windowMs))) return;
 
-    const blocked = this.#blockedReason(now);
+    const blocked = this.#blockedReason(channel, now);
     if (blocked) {
       await this.#log.create({ ...row, status: "suppressed", reason: blocked });
       return;
@@ -313,7 +347,7 @@ export class NotificationService {
           await this.#log.update([logId], { status: "cancelled" });
           return;
         }
-        this.#hold({ n, logId, priority, acceptedAt: now }, quietMs);
+        this.#hold({ n, logId, priority, acceptedAt: now, channel }, quietMs);
         return;
       }
       if (n.category === "needs_input" && !settings.quietHours.urgentBypass) {
@@ -327,7 +361,7 @@ export class NotificationService {
       await this.#log.update([logId], { status: "cancelled" });
       return;
     }
-    const accepted: Accepted = { n, logId, priority, acceptedAt: now };
+    const accepted: Accepted = { n, logId, priority, acceptedAt: now, channel };
     if (n.coalesce && settings.coalesceSeconds > 0) {
       this.#coalesce(accepted, settings.coalesceSeconds * 1000);
       return;
@@ -335,10 +369,10 @@ export class NotificationService {
     await this.#dispatch([accepted], settings);
   }
 
-  #blockedReason(now: number): "invalid_credentials" | "over_quota" | undefined {
-    if (this.#state === "invalid_credentials") return "invalid_credentials";
-    if (this.#overQuotaUntil > now) return "over_quota";
-    if (this.#state === "over_quota") this.#state = "unknown";
+  #blockedReason(channel: Channel, now: number): "invalid_credentials" | "over_quota" | undefined {
+    if (channel.state === "invalid_credentials") return "invalid_credentials";
+    if (channel.overQuotaUntil > now) return "over_quota";
+    if (channel.state === "over_quota") channel.state = "unknown";
     return undefined;
   }
 
@@ -353,7 +387,7 @@ export class NotificationService {
       this.#buckets.delete(key);
       const items = created.items;
       if (items.length === 0) return;
-      await this.#dispatch(items, await this.getSettings());
+      await this.#dispatch(items, await this.#settings());
     });
     const created: Bucket = { items: [item], timer };
     this.#buckets.set(key, created);
@@ -379,7 +413,7 @@ export class NotificationService {
         );
       }
       if (live.length === 0) return;
-      const settings = await this.getSettings();
+      const settings = await this.#settings();
       if (live.length === 1) {
         await this.#dispatch(live, settings);
         return;
@@ -436,11 +470,12 @@ export class NotificationService {
       : summary
         ? `digest:${first.logId}`
         : `batch:${first.n.coalesce?.key ?? first.logId}`;
-    if (single) this.#dispatched.set(tag, now);
+    if (single) this.#dispatched.set(tag, { at: now, channel: first.channel });
     this.#enqueue({
       logIds,
       botId,
       attempts: 0,
+      channel: first.channel,
       ...(single ? { tag } : {}),
       message: {
         title,
@@ -477,22 +512,25 @@ export class NotificationService {
       const suppressed = this.#suppressed;
       this.#suppressed = 0;
       if (suppressed === 0) return;
+      const settings = await this.#settings();
+      const channel = this.#deliveringTo(settings);
+      if (!channel?.adapter.configured()) return;
       const title = `${suppressed} notification${suppressed === 1 ? "" : "s"} suppressed`;
       const logId = await this.#log.create({
         event: "notify.suppressed",
         category: "system",
-        channel: this.#channel.id,
+        channel: channel.adapter.id,
         dedupeKey: `suppressed:${this.#now()}`,
         title,
         url: "/settings",
         priority: 0,
         status: "queued",
       });
-      const settings = await this.getSettings();
       this.#enqueue({
         logIds: [logId],
         attempts: 0,
         unthrottled: true,
+        channel,
         message: {
           title,
           message: "Too many notifications in a short time. See Settings → Notifications.",
@@ -524,9 +562,9 @@ export class NotificationService {
 
   async #deliver(delivery: Delivery): Promise<void> {
     delivery.attempts += 1;
-    const result = await this.#send(delivery.message);
+    const result = await this.#send(delivery.channel, delivery.message);
     if (result.ok) {
-      this.#onSent(result);
+      this.#onSent(delivery.channel, result);
       await this.#log.update(delivery.logIds, {
         status: "sent",
         reason: null,
@@ -550,7 +588,7 @@ export class NotificationService {
       this.#later(delay, async () => this.#enqueue(delivery));
       return;
     }
-    this.#onFailed(result);
+    this.#onFailed(delivery.channel, result);
     await this.#log.update(delivery.logIds, {
       status: "failed",
       reason: result.reason,
@@ -562,26 +600,26 @@ export class NotificationService {
     );
   }
 
-  async #send(message: OutgoingMessage): Promise<SendResult> {
+  async #send(channel: Channel, message: OutgoingMessage): Promise<SendResult> {
     try {
-      return await this.#channel.send(message);
+      return await channel.adapter.send(message);
     } catch (error) {
       return { ok: false, retryable: true, reason: "transient", detail: (error as Error).name };
     }
   }
 
-  #onSent(result: Extract<SendResult, { ok: true }>): void {
-    if (this.#state !== "connected") this.#state = "connected";
+  #onSent(channel: Channel, result: Extract<SendResult, { ok: true }>): void {
+    if (channel.state !== "connected") channel.state = "connected";
     if (!result.quota) return;
-    this.#quota = result.quota;
+    channel.quota = result.quota;
     const { limit, remaining } = result.quota;
     if (limit <= 0) return;
     if (remaining / limit >= QUOTA_WARN_SHARE) {
-      this.#quotaWarned = false;
+      channel.quotaWarned = false;
       return;
     }
-    if (this.#quotaWarned) return;
-    this.#quotaWarned = true;
+    if (channel.quotaWarned) return;
+    channel.quotaWarned = true;
     this.notify({
       event: "notify.quota_low",
       category: "system",
@@ -594,94 +632,97 @@ export class NotificationService {
     });
   }
 
-  #onFailed(result: Extract<SendResult, { ok: false }>): void {
-    this.#lastError = {
+  #onFailed(channel: Channel, result: Extract<SendResult, { ok: false }>): void {
+    channel.lastError = {
       reason: result.reason,
       detail: result.detail,
       at: new Date(this.#now()).toISOString(),
     };
-    if (result.reason === "invalid_credentials") this.#state = "invalid_credentials";
+    if (result.reason === "invalid_credentials") channel.state = "invalid_credentials";
     if (result.reason === "over_quota") {
-      this.#state = "over_quota";
-      this.#overQuotaUntil = (result.resetAt ?? nextQuotaReset(this.#now())).getTime();
+      channel.state = "over_quota";
+      channel.overQuotaUntil = (result.resetAt ?? nextQuotaReset(this.#now())).getTime();
     }
   }
 
-  status(): NotificationStatus {
-    const configured = this.#channel.configured();
+  status(id = PUSHOVER_CHANNEL): NotificationStatus {
+    const channel = this.#require(id);
     return {
-      channel: this.#channel.id,
-      state: configured ? this.#state : "not_configured",
-      requiredEnv: this.#requiredEnv,
-      devices: this.#devices,
-      ...(this.#quota
+      channel: channel.adapter.id,
+      state: channel.adapter.configured() ? channel.state : "not_configured",
+      requiredEnv: channel.requiredEnv,
+      devices: channel.devices,
+      ...(channel.quota
         ? {
             quota: {
-              limit: this.#quota.limit,
-              remaining: this.#quota.remaining,
-              reset: this.#quota.reset.toISOString(),
+              limit: channel.quota.limit,
+              remaining: channel.quota.remaining,
+              reset: channel.quota.reset.toISOString(),
             },
           }
         : {}),
-      ...(this.#lastError ? { lastError: this.#lastError } : {}),
-      ...(this.#checkedAt ? { checkedAt: this.#checkedAt.toISOString() } : {}),
+      ...(channel.lastError ? { lastError: channel.lastError } : {}),
+      ...(channel.checkedAt ? { checkedAt: channel.checkedAt.toISOString() } : {}),
     };
   }
 
-  async validate(): Promise<NotificationStatus> {
-    if (!this.#channel.configured()) {
-      this.#state = "not_configured";
-      this.#devices = [];
-      this.#checkedAt = undefined;
-      this.#lastError = undefined;
-      this.#quota = undefined;
-      this.#overQuotaUntil = 0;
-      this.#quotaWarned = false;
-      return this.status();
+  async validate(id = PUSHOVER_CHANNEL): Promise<NotificationStatus> {
+    const channel = this.#require(id);
+    if (!channel.adapter.configured()) {
+      channel.state = "not_configured";
+      channel.devices = [];
+      channel.checkedAt = undefined;
+      channel.lastError = undefined;
+      channel.quota = undefined;
+      channel.overQuotaUntil = 0;
+      channel.quotaWarned = false;
+      return this.status(id);
     }
-    const settings = await this.getSettings();
-    const result = await this.#channel.validate(settings.device || undefined);
-    this.#checkedAt = new Date(this.#now());
+    const settings = await this.#settings();
+    const result = await channel.adapter.validate(settings.device || undefined);
+    const checkedAt = new Date(this.#now());
+    channel.checkedAt = checkedAt;
     if (result.ok) {
-      this.#state = this.#overQuotaUntil > this.#now() ? "over_quota" : "connected";
-      this.#devices = result.devices;
-      this.#lastError = undefined;
+      channel.state = channel.overQuotaUntil > this.#now() ? "over_quota" : "connected";
+      channel.devices = result.devices;
+      channel.lastError = undefined;
     } else {
-      this.#lastError = {
+      channel.lastError = {
         reason: result.reason,
         detail: result.detail,
-        at: this.#checkedAt.toISOString(),
+        at: checkedAt.toISOString(),
       };
-      this.#state = result.reason === "invalid_credentials" ? "invalid_credentials" : "unknown";
+      channel.state = result.reason === "invalid_credentials" ? "invalid_credentials" : "unknown";
     }
-    const quota = await this.#channel.quota().catch(() => undefined);
-    if (quota) this.#quota = quota;
-    return this.status();
+    const quota = await channel.adapter.quota().catch(() => undefined);
+    if (quota) channel.quota = quota;
+    return this.status(id);
   }
 
-  async sendTest(): Promise<TestResult> {
-    if (!this.#channel.configured()) {
-      this.#state = "not_configured";
+  async sendTest(id = PUSHOVER_CHANNEL): Promise<TestResult> {
+    const channel = this.#require(id);
+    if (!channel.adapter.configured()) {
+      channel.state = "not_configured";
       return { ok: false, reason: "not_configured" };
     }
     const now = this.#now();
-    if (now - this.#lastTestAt < TEST_INTERVAL_MS) {
+    if (now - channel.lastTestAt < TEST_INTERVAL_MS) {
       throw Boom.tooManyRequests("Wait a few seconds before sending another test");
     }
-    this.#lastTestAt = now;
-    const settings = await this.getSettings();
+    channel.lastTestAt = now;
+    const settings = await this.#settings();
     const title = "Test notification";
     const logId = await this.#log.create({
       event: "notify.test",
       category: "system",
-      channel: this.#channel.id,
+      channel: channel.adapter.id,
       dedupeKey: `test:${now}`,
       title,
       url: "/settings",
       priority: 0,
       status: "queued",
     });
-    const result = await this.#send({
+    const result = await this.#send(channel, {
       title,
       message: "Notifications are working.",
       ...this.#link("/settings", "Open settings"),
@@ -694,7 +735,7 @@ export class NotificationService {
       path: "/settings",
     });
     if (result.ok) {
-      this.#onSent(result);
+      this.#onSent(channel, result);
       await this.#log.update([logId], {
         status: "sent",
         providerId: result.providerId,
@@ -703,7 +744,7 @@ export class NotificationService {
       });
       return { ok: true, providerId: result.providerId };
     }
-    this.#onFailed(result);
+    this.#onFailed(channel, result);
     await this.#log.update([logId], { status: "failed", reason: result.reason, attempts: 1 });
     return { ok: false, reason: result.reason, detail: result.detail };
   }
@@ -714,12 +755,14 @@ export class NotificationService {
 
   start(): void {
     this.#stopped = false;
-    if (this.#channel.configured()) {
-      void this.validate().catch((error: unknown) =>
+    for (const channel of this.#channels) {
+      if (!channel.adapter.configured()) {
+        channel.state = "not_configured";
+        continue;
+      }
+      void this.validate(channel.adapter.id).catch((error: unknown) =>
         logger.warn({ error }, "Notification channel validation failed"),
       );
-    } else {
-      this.#state = "not_configured";
     }
     const prune = () =>
       void this.#log
@@ -760,109 +803,9 @@ export class NotificationService {
     for (const [key, at] of this.#cancelled) {
       if (now - at >= 60 * 60_000) this.#cancelled.delete(key);
     }
-    for (const [tag, at] of this.#dispatched) {
-      if (now - at >= DEFAULT_DEDUPE_SECONDS * 1000) this.#dispatched.delete(tag);
+    for (const [tag, sent] of this.#dispatched) {
+      if (now - sent.at >= DEFAULT_DEDUPE_SECONDS * 1000) this.#dispatched.delete(tag);
     }
-  }
-}
-
-export class NotificationHub {
-  readonly primary: NotificationService;
-  readonly #services: NotificationService[];
-
-  constructor(primary: NotificationService) {
-    this.primary = primary;
-    this.#services = [primary];
-    this.#route(primary);
-  }
-
-  deliveringTo(settings: NotificationSettings): string | null {
-    const choice = settings.deliverTo;
-    if (choice === "off") return null;
-    if (choice !== "auto") return choice;
-    const others = this.#services.slice(1);
-    const ready = others.find((service) => service.configured);
-    if (ready) return ready.channelId;
-    return (this.primary.configured ? this.primary : (others[0] ?? this.primary)).channelId;
-  }
-
-  #route(service: NotificationService): void {
-    service.routeBy((settings) => this.deliveringTo(settings) === service.channelId);
-  }
-
-  add(service: NotificationService): () => void {
-    for (const def of this.primary.events()) service.defineEvents([def]);
-    this.#route(service);
-    this.#services.push(service);
-    return () => {
-      const at = this.#services.indexOf(service);
-      if (at > 0) this.#services.splice(at, 1);
-    };
-  }
-
-  channel(id: string): NotificationService | undefined {
-    return this.#services.find((service) => service.channelId === id);
-  }
-
-  notify(n: Notification): void {
-    for (const service of this.#services) service.notify(n);
-  }
-
-  cancel(dedupeKey: string): void {
-    for (const service of this.#services) service.cancel(dedupeKey);
-  }
-
-  defineEvents(defs: readonly NotificationEventDef[]): void {
-    for (const service of this.#services) service.defineEvents(defs);
-  }
-
-  events(): NotificationEventDef[] {
-    return this.primary.events();
-  }
-
-  forgetSettings(): void {
-    for (const service of this.#services) service.forgetSettings();
-  }
-
-  async getSettings(): Promise<NotificationSettings> {
-    return this.#resolved(await this.primary.getSettings());
-  }
-
-  async saveSettings(input: unknown): Promise<NotificationSettings> {
-    const value = await this.primary.saveSettings(input);
-    for (const service of this.#services)
-      if (service !== this.primary) service.primeSettings(value);
-    return this.#resolved(value);
-  }
-
-  #resolved(settings: NotificationSettings): NotificationSettings {
-    if (settings.deliverTo !== "auto") return settings;
-    const to = this.deliveringTo(settings);
-    return { ...settings, deliverTo: to === "webpush" || to === "pushover" ? to : "auto" };
-  }
-
-  status(): NotificationStatus {
-    return this.primary.status();
-  }
-
-  validate(): Promise<NotificationStatus> {
-    return this.primary.validate();
-  }
-
-  sendTest(): Promise<TestResult> {
-    return this.primary.sendTest();
-  }
-
-  recent(limit = 50) {
-    return this.primary.recent(limit);
-  }
-
-  start(): void {
-    for (const service of this.#services) service.start();
-  }
-
-  stop(): void {
-    for (const service of this.#services) service.stop();
   }
 }
 
@@ -880,15 +823,13 @@ export function readPushoverCredentials(read: () => PushoverCredentials): void {
   pushoverCredentials = read;
 }
 
-export const notificationService = new NotificationHub(
-  new NotificationService({
-    channel: createPushoverChannel({
-      token: () => pushoverCredentials().token,
-      user: () => pushoverCredentials().user,
-    }),
-    log: createDbLogStore(),
-    settings: createKvSettingsStore(),
-    origin: () => env.ORIGIN,
-    requiredEnv: ["PUSHOVER_API_TOKEN", "PUSHOVER_USER_KEY"],
+export const notificationService = new NotificationService({
+  channel: createPushoverChannel({
+    token: () => pushoverCredentials().token,
+    user: () => pushoverCredentials().user,
   }),
-);
+  log: createDbLogStore(),
+  settings: createKvSettingsStore(),
+  origin: () => env.ORIGIN,
+  requiredEnv: ["PUSHOVER_API_TOKEN", "PUSHOVER_USER_KEY"],
+});

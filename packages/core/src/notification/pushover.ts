@@ -7,6 +7,7 @@ import type {
 } from "./notifier";
 
 export const PUSHOVER_API = "https://api.pushover.net/1";
+export const PUSHOVER_CHANNEL = "pushover";
 const TIMEOUT_MS = 10_000;
 
 export interface PushoverOptions {
@@ -81,7 +82,7 @@ export function createPushoverChannel(options: PushoverOptions): NotificationCha
   }
 
   return {
-    id: "pushover",
+    id: PUSHOVER_CHANNEL,
 
     configured: () => credentials() !== undefined,
 

@@ -42,7 +42,7 @@ that the code alone cannot show.
 | 0023 | [Auto-fix: a pure decision, claimed passes, explicit trust and limits](0023-auto-fix.md)                                               | accepted                                                       |
 | 0024 | [The GitHub App transport, auto-merge, checkpoints and the rest of phase 6](0024-code-github-app-and-checkpoints.md)                   | accepted (amends 0021, 0022, 0023; amended by 0025)            |
 | 0025 | [Steady diffs: one git reader, plumbing reads, pushed change versions](0025-steady-code-diffs.md)                                      | accepted (amends 0021, 0024)                                   |
-| 0026 | [Web Push is the push transport; the server holds no provider credentials](0026-web-push-transport.md)                                 | accepted                                                       |
+| 0026 | [Web Push is the push transport; the server holds no provider credentials](0026-web-push-transport.md)                                 | accepted (amended by 0064)                                     |
 | 0027 | [1Password Connect comes back, and runs inside the app's container](0027-1password-connect-runs-inside-the-app.md)                     | accepted (amends 0005, 0017; Connect parts superseded by 0045) |
 | 0028 | [Code carries no comments; decisions live in ADRs](0028-code-carries-no-comments.md)                                                   | accepted                                                       |
 | 0029 | [Decisions recorded from code comments: client components](0029-decisions-from-comments-client-components.md)                          | accepted                                                       |
@@ -79,6 +79,7 @@ that the code alone cannot show.
 | 0061 | [One connection per tab for every event stream](0061-one-stream-connection-per-tab.md)                                                 | accepted                                                       |
 | 0062 | [Plugins declare their feature switch and defaults; one turn lifecycle](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md)   | accepted (amends 0060)                                         |
 | 0063 | [Code drivers share one thread book](0063-code-drivers-share-one-thread-book.md)                                                       | accepted (amends 0011)                                         |
+| 0064 | [One notification pipeline; channels are delivery adapters](0064-one-notification-pipeline.md)                                         | accepted (amends 0026)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

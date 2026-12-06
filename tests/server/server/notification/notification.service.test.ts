@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createMemoryLogStore } from "@groot/core/notification/notification.log";
 import {
-  NotificationHub,
   NotificationService,
   type NotificationServiceOptions,
 } from "@groot/core/notification/notification.service";
@@ -466,7 +465,7 @@ describe("NotificationService", () => {
   });
 });
 
-describe("NotificationHub", () => {
+describe("one pipeline with two channels", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-29T06:00:00Z"));
@@ -475,75 +474,125 @@ describe("NotificationHub", () => {
     vi.useRealTimers();
   });
 
-  function hubOf(initial: Partial<NotificationSettings> = {}, phoneRegistered = true) {
-    const log = createMemoryLogStore();
+  function withPhone(
+    initial: Partial<NotificationSettings> = {},
+    phoneRegistered = true,
+    log = createMemoryLogStore(),
+  ) {
     const settings = settingsStore(initial);
     const pushover = build({ log, settings });
     const phone = fakeChannel(undefined, "webpush");
     phone.configuredFlag = phoneRegistered;
-    const webpush = build({ log, settings, channel: phone });
-    const hub = new NotificationHub(pushover.service);
-    hub.add(webpush.service);
-    return { hub, log, pushover, webpush, settings };
+    pushover.service.addChannel(phone);
+    return { service: pushover.service, log, pushover: pushover.channel, phone, settings };
   }
 
   it("delivers through the one channel the owner chose", async () => {
-    const toPushover = hubOf({ deliverTo: "pushover" });
-    toPushover.hub.notify(approval(1));
+    const toPushover = withPhone({ deliverTo: "pushover" });
+    toPushover.service.notify(approval(1));
     await flush();
-    expect(toPushover.pushover.channel.sent).toHaveLength(1);
-    expect(toPushover.webpush.channel.sent).toHaveLength(0);
+    expect(toPushover.pushover.sent).toHaveLength(1);
+    expect(toPushover.phone.sent).toHaveLength(0);
 
-    const toPhone = hubOf({ deliverTo: "webpush" });
-    toPhone.hub.notify(approval(1));
-    toPhone.hub.notify(approval(1));
+    const toPhone = withPhone({ deliverTo: "webpush" });
+    toPhone.service.notify(approval(1));
+    toPhone.service.notify(approval(1));
     await flush();
-    expect(toPhone.pushover.channel.sent).toHaveLength(0);
-    expect(toPhone.webpush.channel.sent).toHaveLength(1);
+    expect(toPhone.pushover.sent).toHaveLength(0);
+    expect(toPhone.phone.sent).toHaveLength(1);
     expect(toPhone.log.rows.map((row) => [row.channel, row.status])).toEqual([["webpush", "sent"]]);
-    toPhone.hub.cancel("approval:7:1");
+    toPhone.service.cancel("approval:7:1");
     await flush();
-    expect(toPhone.webpush.channel.dismissed).toEqual(["approval:7:1"]);
+    expect(toPhone.phone.dismissed).toEqual(["approval:7:1"]);
+    expect(toPhone.pushover.dismissed).toEqual([]);
   });
 
   it("sends and logs nothing when notifications are off", async () => {
-    const { hub, log, pushover, webpush } = hubOf({ deliverTo: "off" });
-    hub.notify(approval(1));
+    const { service, log, pushover, phone } = withPhone({ deliverTo: "off" });
+    service.notify(approval(1));
     await flush();
-    expect(pushover.channel.send).not.toHaveBeenCalled();
-    expect(webpush.channel.send).not.toHaveBeenCalled();
+    expect(pushover.send).not.toHaveBeenCalled();
+    expect(phone.send).not.toHaveBeenCalled();
     expect(log.rows).toHaveLength(0);
   });
 
   it("before a choice, uses the phone app once a phone is registered, else Pushover", async () => {
-    const withPhone = hubOf({}, true);
-    expect((await withPhone.hub.getSettings()).deliverTo).toBe("webpush");
-    withPhone.hub.notify(approval(1));
+    const registered = withPhone({}, true);
+    expect((await registered.service.getSettings()).deliverTo).toBe("webpush");
+    registered.service.notify(approval(1));
     await flush();
-    expect(withPhone.webpush.channel.sent).toHaveLength(1);
-    expect(withPhone.pushover.channel.sent).toHaveLength(0);
+    expect(registered.phone.sent).toHaveLength(1);
+    expect(registered.pushover.sent).toHaveLength(0);
 
-    const noPhone = hubOf({}, false);
-    expect((await noPhone.hub.getSettings()).deliverTo).toBe("pushover");
-    noPhone.hub.notify(approval(1));
+    const noPhone = withPhone({}, false);
+    expect((await noPhone.service.getSettings()).deliverTo).toBe("pushover");
+    noPhone.service.notify(approval(1));
     await flush();
-    expect(noPhone.pushover.channel.sent).toHaveLength(1);
+    expect(noPhone.pushover.sent).toHaveLength(1);
   });
 
   it("before a choice, with neither set up, shows the phone app rather than an unset Pushover", async () => {
-    const fresh = hubOf({}, false);
-    fresh.pushover.channel.configuredFlag = false;
-    expect((await fresh.hub.getSettings()).deliverTo).toBe("webpush");
+    const fresh = withPhone({}, false);
+    fresh.pushover.configuredFlag = false;
+    expect((await fresh.service.getSettings()).deliverTo).toBe("webpush");
   });
 
-  it("switches every channel at once when the choice is saved", async () => {
-    const { hub, pushover, webpush } = hubOf({ deliverTo: "pushover" });
-    await webpush.service.getSettings();
-    await hub.saveSettings({ deliverTo: "webpush" });
-    hub.notify(approval(1));
+  it("switches channel at once when the choice is saved", async () => {
+    const { service, pushover, phone } = withPhone({ deliverTo: "pushover" });
+    await service.getSettings();
+    await service.saveSettings({ deliverTo: "webpush" });
+    service.notify(approval(1));
     await flush();
-    expect(webpush.channel.sent).toHaveLength(1);
-    expect(pushover.channel.send).not.toHaveBeenCalled();
+    expect(phone.sent).toHaveLength(1);
+    expect(pushover.send).not.toHaveBeenCalled();
+  });
+
+  it("does not send a notification again after a restart because the owner switched channel", async () => {
+    const before = withPhone({ deliverTo: "pushover" });
+    before.service.notify(approval(1));
+    await flush();
+    expect(before.pushover.sent).toHaveLength(1);
+
+    const after = withPhone({ deliverTo: "webpush" }, true, before.log);
+    after.service.notify(approval(1));
+    await flush();
+    expect(after.phone.send).not.toHaveBeenCalled();
+    expect(before.log.rows).toHaveLength(1);
+  });
+
+  it("keeps one channel's failures from blocking the other", async () => {
+    const settings = settingsStore({ deliverTo: "pushover" });
+    const pushover = fakeChannel(() => ({
+      ok: false,
+      retryable: false,
+      reason: "invalid_credentials",
+    }));
+    const { service } = build({ settings, channel: pushover });
+    const phone = fakeChannel(undefined, "webpush");
+    service.addChannel(phone);
+    service.notify(approval(1));
+    await flush();
+    expect(service.status("pushover").state).toBe("invalid_credentials");
+
+    await settings.save({ ...(await settings.load()), deliverTo: "webpush" });
+    service.forgetSettings();
+    service.notify(approval(2));
+    await flush();
+    expect(phone.sent).toHaveLength(1);
+    expect(service.status("webpush").state).toBe("connected");
+    expect(service.status().state).toBe("invalid_credentials");
+  });
+
+  it("stops offering a channel once it is detached", async () => {
+    const settings = settingsStore({ deliverTo: "webpush" });
+    const { service } = build({ settings });
+    const phone = fakeChannel(undefined, "webpush");
+    const detach = service.addChannel(phone);
+    detach();
+    service.notify(approval(1));
+    await flush();
+    expect(phone.send).not.toHaveBeenCalled();
+    expect(() => service.status("webpush")).toThrow();
   });
 
   it("does not cache a load that was in flight when forgetSettings ran", async () => {
@@ -570,14 +619,12 @@ describe("NotificationHub", () => {
     expect((await service.getSettings()).reminderMinutes).toBe(40);
   });
 
-  it("reads the store again after forgetSettings, on every channel", async () => {
-    const { hub, settings, webpush } = hubOf({ reminderMinutes: 15 });
-    expect((await hub.getSettings()).reminderMinutes).toBe(15);
-    expect((await webpush.service.getSettings()).reminderMinutes).toBe(15);
+  it("reads the store again after forgetSettings", async () => {
+    const { service, settings } = withPhone({ reminderMinutes: 15 });
+    expect((await service.getSettings()).reminderMinutes).toBe(15);
     await settings.save({ ...(await settings.load()), reminderMinutes: 40 });
-    expect((await hub.getSettings()).reminderMinutes).toBe(15);
-    hub.forgetSettings();
-    expect((await hub.getSettings()).reminderMinutes).toBe(40);
-    expect((await webpush.service.getSettings()).reminderMinutes).toBe(40);
+    expect((await service.getSettings()).reminderMinutes).toBe(15);
+    service.forgetSettings();
+    expect((await service.getSettings()).reminderMinutes).toBe(40);
   });
 });
