@@ -81,5 +81,5 @@ await journey(
       await expect(engine).not.toContainText("No sandbox is configured");
     });
   },
-  { requires: ["sandbox"] },
+  { requires: ["sandbox", "plugin:claude-code"] },
 );

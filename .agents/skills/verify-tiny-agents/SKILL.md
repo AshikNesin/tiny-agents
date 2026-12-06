@@ -27,7 +27,7 @@ and `@playwright/test`).
 
 ## Launch
 
-`ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox] [--demo-agent] [--fake-github] [--empty]`:
+`ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox] [--demo-agent] [--fake-github] [--empty] [--plugins <ids>]`:
 
 1. Refuses if anything already answers on the port **or port + 1** (the dev server
    puts Vite's HMR socket there). Space concurrent runs 10 apart (3100, 3110, …).
@@ -53,6 +53,7 @@ Launch options (journeys that need one declare it, see Drive):
 | `--local-sandbox` | A sandbox with no Docker: an SSH server on port + 4 (`scripts/local-sandbox.mjs`) that runs commands, ptys and file transfers on this machine, in the run's own `HOME`. Terminal and bots' sandbox tools work against real shells; Browser and Computer do not. Not with `--sandbox`.                                                                                                  | `python3`, `tmux`                                              |
 | `--demo-agent`    | A coding agent with no model on `/code` (`scripts/demo-agent.ts`): it thinks, runs `ls`, edits `NOTES.md` in the thread's directory and answers. Words in the message change the turn: `slow`, `commit`, `ask`, `fail`.                                                                                                                                                                | —                                                              |
 | `--fake-github`   | Code's GitHub and git replaced by the server tests' fakes (`scripts/fake-github-entry.ts`, loaded by `scripts/verify-entry.ts`): projects on an in-memory `acme/web` whose git is a local bare repo, so Publish, checks, Merge and review mode run with no sandbox or GitHub. Journeys shape it through a control server on port + 3 (`GET /state`, `POST /pulls/<n>`, `POST /inbox`). | —                                                              |
+| `--plugins <ids>` | `PLUGINS=<ids>` for the server (opt-in plugins, e.g. `claude-code`; unset otherwise, so a plain run has them off). Journeys require one as `plugin:<id>`.                                                                                                                                                                                                                              | —                                                              |
 | `--empty`         | Skips the demo-user seed (migrations still run on boot): first-run `/setup` is reachable. Doctor then checks `GET /api/v1/auth/setup` instead of logging in.                                                                                                                                                                                                                           | —                                                              |
 | `--prod`          | Runs `pnpm build`, then the production bundle (`node dist/server/bundle.js`, `NODE_ENV=production`, built client from `dist/client`, Secure cookies, no Vite) with per-run `JWT_SECRET_KEY`/`ADMIN_AUTH_KEY` and `DATA_DIR` = the run's state dir. Proves what ships, not the dev server. Builds into the repo's `dist/`: one `--prod` run at a time.                                  | —                                                              |
 
@@ -85,7 +86,7 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
 - `journey(feature, fn, { signIn = true, requires = [] })` launches headless Chromium
   (`TA_VERIFY_HEADED=1` for headed), signs in through the real login form, runs
   `fn`, writes `result.json`, and exits non-zero on any failed step or cleanup.
-  `requires: ["sandbox" | "empty"]` names launch options the journey
+  `requires: ["sandbox" | "empty" | "plugin:<id>"]` names launch options the journey
   needs; run without them it records itself **unreachable** (exit 3) and `drive`
   reports it separately from failures. `caps` and `adminKey` are exported too.
 - `step(name, fn)` logs ok/FAIL; a failure captures `failure.png` + `failure.aria.yml`.

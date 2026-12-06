@@ -27,7 +27,7 @@ J=$S/journeys
 TAG=$(date -u +%Y%m%d-%H%M%S)
 OUT=data/verify-evidence/full-pass-$TAG
 
-GROUP_A="auth account-shell command-palette settings notifications passkeys tasks"
+GROUP_A="auth account-shell command-palette settings notifications passkeys tasks claude-plugin-off"
 GROUP_B="chats past-chats chat-attachments message-steering questions bot-settings memory message-paging"
 GROUP_C="tool-permissions yolo self-improve bot-builder auto-review bot-to-bot shared-bots routines"
 GROUP_D="skills connections vault models storage jobs jobs-admin"
@@ -70,13 +70,14 @@ pass "$TAG-c" 3320 "$FIXED" $GROUP_C &
 # jobs-admin waits for a retried job to come due again: real time too.
 GROUP_D_RUN=$GROUP_D
 [ -n "$ARIA" ] && GROUP_D_RUN=${GROUP_D/ jobs-admin/}
-pass "$TAG-d" 3330 "$FIXED" $GROUP_D_RUN &
+# models adds a Claude plan account through the UI: it needs the claude-code plugin.
+pass "$TAG-d" 3330 "$FIXED --plugins claude-code" $GROUP_D_RUN &
 # A frozen clock never reaches a scheduled slot: those two need real time.
 if [ -n "$ARIA" ]; then pass "$TAG-e" 3370 "$FIXED" vault-passkey &
 else pass "$TAG-e" 3370 "" $GROUP_E &
 fi
 if [ "$NO_INFRA" = 0 ]; then
-  pass "$TAG-sbx" 3280 "--sandbox" $GROUP_SBX &
+  pass "$TAG-sbx" 3280 "--sandbox --plugins claude-code" $GROUP_SBX &
   pass "$TAG-keys" 3380 "" $GROUP_KEYS &
 fi
 pass "$TAG-empty" 3340 "--empty $FIXED" $GROUP_EMPTY &

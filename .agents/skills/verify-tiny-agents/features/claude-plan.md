@@ -4,6 +4,7 @@ The Claude plan account's card in Settings → Models (region `Claude plan engin
 
 ## Sub-features
 
+- `claude-plugin-off` with PLUGINS unset (a plain `ta-verify up`): `GET /api/v1/features` lists no `claude-code`, `/api/v1/claude-code/status` is 404, Add models → Kind offers no `Claude plan`, and a saved Claude plan account's card shows `claude-plugin-off` ("The claude-code plugin is off, so this plan's models cannot run. …") with no `Claude plan engine` region, no sign-in, no `Fallback model`, no `Max turns`. Journey `claude-plugin-off.mjs` → `add-models-kinds`, `saved-plan-plugin-off`.
 - `claude-plan-off` the disabled Claude plan account's card: engine line (`The engine is off. Enable this account to turn it on.`), no account line (`claude-plan-account` appears only with the engine on, #171), fallback line (`turns pause.`), the never-paste-a-token note.
 - `claude-plan-sign-in` `Sign in to Claude` / `Sign in again` (`claude-plan-sign-in`) opens `/terminal?tab=<name>` running `claude auth login`. Needs a Claude plan account (Settings → Models; the `models` journey adds one).
 - `claude-plan-installing` `Installing Claude Code on the sandbox…` and `Claude Code is installed but not signed in…`. Unreachable: needs the engine on.
@@ -19,7 +20,7 @@ The Claude plan account's card in Settings → Models (region `Claude plan engin
 
 Preconditions:
 
-- `ta-verify up --sandbox` (journey requires `sandbox`, which also brings Native to `/code`). Verify runs start with no Claude plan account, and no Claude credentials exist in a verify run.
+- `ta-verify up --sandbox --plugins claude-code` (journey requires `sandbox` and `plugin:claude-code`; the sandbox also brings Native to `/code`). Verify runs start with no Claude plan account, and no Claude credentials exist in a verify run.
 
 - **Engine off.** `GET /api/v1/claude-code/status` → `enabled: false`, `fallback: "pause"`.
 - **Card.** The journey adds a Claude plan account (step-up) and disables it at once, then `/settings/models` → expand `Claude plan`: in region `Claude plan engine` the engine-off line, `turns pause.`, the token note; no `claude-plan-account`; no `claude-plan-sign-in` button.

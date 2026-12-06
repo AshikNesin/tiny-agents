@@ -124,6 +124,8 @@ export class ErrorOverlay {}
 `;
 
 /** Launch options of the current run (`up --sandbox`, `up --empty`). */
+const flagOf = (cap) => (cap.startsWith("plugin:") ? `--plugins ${cap.slice(7)}` : `--${cap}`);
+
 export const caps = new Set((process.env.TA_VERIFY_CAPS ?? "").split(",").filter(Boolean));
 /** X-Admin-Auth-Key for this run (admin-only routes, e.g. POST /api/v1/auth/users). */
 export const adminKey = process.env.TA_VERIFY_ADMIN_KEY;
@@ -156,7 +158,7 @@ export async function journey(
     const flags = missing.filter((m) => !m.startsWith("env:"));
     const vars = missing.filter((m) => m.startsWith("env:")).map((m) => m.slice(4));
     const reason = [
-      flags.length ? `\`ta-verify up ${flags.map((m) => `--${m}`).join(" ")}\`` : "",
+      flags.length ? `\`ta-verify up ${flags.map(flagOf).join(" ")}\`` : "",
       vars.length ? `${vars.join(", ")} in the environment` : "",
     ]
       .filter(Boolean)

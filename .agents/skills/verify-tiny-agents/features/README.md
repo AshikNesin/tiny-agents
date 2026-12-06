@@ -87,14 +87,14 @@ Sandbox and code
 - [Browser](./browser.md) [`--sandbox`]: `/browser` page and the chat panel from `/browse N`, desktop and phone.
 - [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: the Code workspace: status-grouped list, moving by key, a streamed turn, steer, queue, stop, the Changes and Pull request panes, the key list.
 - [A bot's own browser and computer](./bot-profiles.md) [`--sandbox`]: own profile, start, stream, reset, release on delete.
-- [Claude plan](./claude-plan.md): the engine-off state.
+- [Claude plan](./claude-plan.md): the engine-off state, and the plan hidden while the claude-code plugin is off.
 
 ## A full pass
 
 Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from its groups). The shared sandbox and the empty-database setup need their own instances, and parallel groups finish sooner, so it runs these in parallel (the auth rate limit is lifted on every run: `up` sets `AUTH_RATE_LIMIT_MAX=1000`):
 
-1. Three plain runs on spaced ports, each driving about a third of the non-sandbox journeys.
-2. One `up --sandbox` run for terminal, computer, browser, code and claude-plan.
+1. Plain runs on spaced ports, each driving a share of the non-sandbox journeys. The one with `models` starts with `--plugins claude-code`; `claude-plugin-off` runs on one without it.
+2. One `up --sandbox --plugins claude-code` run for terminal, computer, browser, code and claude-plan.
 3. One `up --empty` run for setup.
 
 Every journey is expected to pass; a failure is a regression or a new bug.
