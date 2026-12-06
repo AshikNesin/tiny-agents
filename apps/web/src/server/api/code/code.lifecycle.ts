@@ -1,3 +1,4 @@
+import { capabilityMissing } from "@tiny-agents/code/server";
 import { eq } from "drizzle-orm";
 import { codeThreads, db } from "../../db";
 import { forgetThreadPulls } from "../pulls/pulls.service";
@@ -25,10 +26,20 @@ export async function archiveCodeThread(threadId: string, archived: boolean): Pr
   return moved;
 }
 
+export async function renameCodeThread(threadId: string, title: string): Promise<void> {
+  const target = codeHub()?.resolve(threadId);
+  if (!target?.instance.rename) throw capabilityMissing("rename threads");
+  await target.instance.rename(target.nativeId, title);
+  await db.update(codeThreads).set({ title }).where(eq(codeThreads.id, target.id));
+  void codeHub()?.refresh(target.instance.id);
+}
+
 export async function deleteCodeThread(threadId: string): Promise<void> {
   const target = codeHub()?.resolve(threadId);
+  if (!target?.instance.remove) throw capabilityMissing("delete threads");
+  await target.instance.remove(target.nativeId);
   await onProjectThreadDeleted(threadId);
   await forgetThreadPulls(threadId);
   await db.delete(codeThreads).where(eq(codeThreads.id, threadId));
-  if (target) void codeHub()?.refresh(target.instance.id);
+  void codeHub()?.refresh(target.instance.id);
 }

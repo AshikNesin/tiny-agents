@@ -701,6 +701,9 @@ points to the thread for the rest.
   - `code.runs.ts`: runs (`code_runs`), one per turn the owner, a workflow
     or a bot started.
   - `code.rewind.ts`: edit and retry a turn, and Undo.
+  - `code.lifecycle.ts`: archive, rename and delete a thread. Each call does
+    the harness call, the row write and the list refresh, so routes, bots and
+    reviews do not repeat them.
   - `code.bots.ts`: the bots' `CodeStore`.
   - `code.store.ts`: the thread index and follow state.
   - `code.handoffs.ts`: bot hand-offs. `startHandoff` claims a start, then
