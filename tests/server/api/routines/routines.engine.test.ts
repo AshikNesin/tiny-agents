@@ -341,6 +341,25 @@ describe("routine-fire dispatch", () => {
     expect(await routineRow(routine.id)).toMatchObject({ enabled: false, nextRunAt: null });
   });
 
+  it("keeps a run that ended while its message was still being sent", async () => {
+    const { routine } = await seedBotAndRoutine({ kind: "cron", expr: "0 9 * * 1-5" });
+    const resolver = createRoutinesCompletionWatcher(runtime);
+    vi.mocked(runtime.submit).mockImplementation(async () => {
+      runtime.script.answer(
+        runRequestId(routine.id, SLOT),
+        { text: "Done fast." },
+        ROUTINE_CONVERSATION,
+      );
+      await resolver.resolveConversation(ROUTINE_CONVERSATION);
+    });
+
+    await dispatchOccurrence(payloadOf(routine.id, SLOT), ON_TIME);
+
+    const run = await runOf(routine.id, SLOT);
+    expect(run).toMatchObject({ status: "succeeded" });
+    expect(run?.submittedAt).toEqual(ON_TIME);
+  });
+
   it("a deleted routine (orphan job) acks and exits", async () => {
     const { routine } = await seedBotAndRoutine({ kind: "cron", expr: "0 9 * * 1-5" });
     const id = routine.id;
