@@ -4,33 +4,19 @@ import storageRoutes from "@groot/core/storage/storage.routes";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
 import notificationRoutes from "@groot/core/notification/notification.routes";
 import { jobRoutes } from "@groot/jobs/server/routes";
-import tasksRoutes from "./tasks/tasks.routes";
-import artifactsRoutes, { artifactFrameRouter } from "./artifacts/artifacts.routes";
-import routinesRoutes from "./routines/routines.routes";
-import { hookRouter as routineHookRoutes } from "./routines/routines.hooks";
 import botsRoutes from "./bots/bots.routes";
 import tracesRoutes from "./traces/traces.routes";
 import liveRoutes from "./live/live.routes";
 import terminalRoutes from "./terminal/terminal.routes";
 import dictationRoutes from "./dictation/dictation.routes";
 import uploadsRoutes from "./uploads/uploads.routes";
-import skillsRoutes from "./skills/skills.routes";
-import connectionsRoutes, { publicConnectionsRouter } from "./connections/connections.routes";
 import vaultRoutes from "./vault/vault.routes";
 import modelsRoutes from "./models/models.routes";
-import codeRoutes from "./code/code.routes";
-import codeProjectRoutes from "./code/code.projects.routes";
-import codeWebhookRoutes from "./code/code.webhook";
-import pullsRoutes from "./pulls/pulls.routes";
-import { registerPullJobs } from "./pulls/pulls.reconcile";
-import reviewsRoutes from "./reviews/reviews.routes";
 import peopleRoutes from "./people/people.routes";
 import updatesRoutes from "./system/updates.routes";
 import backupRoutes from "./backup/backup.routes";
 import pushRoutes from "./notifications/push.routes";
 import optionsRoutes from "./options/options.routes";
-import { registerRoutineJobs } from "./routines/routines.jobs";
-import { registerReviewPruneJob } from "./reviews/reviews.prune";
 import { kitRoutes, type Routes } from "./routes";
 import { learnOriginOnSetup } from "./system/setup-origin";
 import {
@@ -61,20 +47,6 @@ export const FEATURES: readonly Feature[] = [
   { name: "terminal", routes: terminalRoutes },
   { name: "dictation", routes: dictationRoutes },
   { name: "uploads", routes: uploadsRoutes },
-  { name: "tasks", routes: tasksRoutes },
-  { name: "artifacts", routes: artifactsRoutes, open: artifactFrameRouter },
-  {
-    name: "routines",
-    routes: routinesRoutes,
-    open: routineHookRoutes.hono,
-    jobs: registerRoutineJobs,
-  },
-  { name: "skills", routes: skillsRoutes },
-  { name: "connections", routes: connectionsRoutes, open: publicConnectionsRouter.hono },
-  { name: "code", routes: codeRoutes, open: codeWebhookRoutes },
-  { name: "code projects", routes: codeProjectRoutes },
-  { name: "pulls", routes: pullsRoutes, jobs: registerPullJobs },
-  { name: "reviews", routes: reviewsRoutes, jobs: registerReviewPruneJob },
   { name: "models", routes: modelsRoutes },
   { name: "updates", routes: updatesRoutes },
   { name: "backup", routes: backupRoutes },

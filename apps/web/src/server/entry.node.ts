@@ -36,27 +36,22 @@ import {
   agentRuntimeReady,
 } from "./api/bots/bots.runtime";
 import { endAllSse } from "./api/bots/bots.sse";
-import { getConnectionManager } from "./api/connections/connections.manager";
 import { startSettledPipeline } from "./api/bots/bots.settled";
 import { sweepBotReleases } from "./api/bots/bot-resources";
 import { setVaultAlertSink } from "./api/vault/vault.alerts";
 import { importStoredSecrets } from "./api/vault/vault.import";
 import { setChatTitler } from "./api/bots/chats.title";
-import { setCodeBranchNamer } from "./api/code/code.naming";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { startPlugins, type StartedPlugins } from "./plugins";
-import { scheduleReviewPrune } from "./api/reviews/reviews.prune";
 import { attachBrowserVnc } from "./api/live/browser.vnc";
 import { attachComputerVnc } from "./api/live/computer.vnc";
 import { closeSandboxConnections, writeSandboxPublicKey } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
 import { attachDictationWs } from "./api/dictation/dictation.ws";
-import { startCode } from "./api/code/code.boot";
 import { seedFeatures } from "./api/options/features";
 import { isAssetRequest } from "./static-assets";
 import { processChannel, startUpdates, SUPERVISED_ENV } from "./api/system/updates.service";
 import { installFixedClock } from "./fixed-clock";
-import { rearmRoutinesOnBoot } from "./api/routines/routines.arming";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 const fixedNow = installFixedClock(process.env);
@@ -170,16 +165,6 @@ async function main(): Promise<void> {
     stop: () => closeAllComputerSessions(),
   });
 
-  add({
-    name: "mcp connections",
-    needs: ["agent runtime"],
-    start: () =>
-      getConnectionManager()
-        .start(runtime)
-        .catch((error: unknown) => logger.error({ error }, "Failed to start MCP connections")),
-    stop: () => getConnectionManager().close(),
-  });
-
   let notifications!: ReturnType<typeof startNotifications>;
   let unsetVaultAlerts = () => {};
   let detachWebPush = () => {};
@@ -240,30 +225,10 @@ async function main(): Promise<void> {
   });
 
   add({
-    name: "routine re-arm",
-    needs: ["agent runtime"],
-    start: () => void rearmRoutinesOnBoot(),
-  });
-
-  let stopCode = () => {};
-  add({
-    name: "code",
-    needs: ["agent runtime"],
-    start: () => {
-      stopCode = startCode(runtime);
-      void scheduleReviewPrune().catch((error: unknown) =>
-        logger.warn({ error }, "Scheduling the daily PR review checkout prune failed"),
-      );
-    },
-    stop: () => stopCode(),
-  });
-
-  add({
     name: "chat titles",
     needs: ["agent runtime"],
     start: () => {
       setChatTitler(sideCaller && { sideCaller });
-      setCodeBranchNamer(sideCaller && { sideCaller });
     },
   });
 
@@ -274,7 +239,7 @@ async function main(): Promise<void> {
   let dictationWs!: ReturnType<typeof attachDictationWs>;
   add({
     name: "http server",
-    needs: ["agent runtime", "settled conversations", "code"],
+    needs: ["agent runtime", "settled conversations", "plugins"],
     start: async () => {
       server = isProduction ? await createProductionServer() : await createDevServer();
       browserVnc = attachBrowserVnc(server);
@@ -304,7 +269,7 @@ async function main(): Promise<void> {
 
   add({
     name: "job workers",
-    needs: ["agent runtime", "routine re-arm"],
+    needs: ["agent runtime", "plugins"],
     start: async () => {
       if (config.jobs.enabled) await startWorkers();
       else logger.info("Job queue disabled (config.jobs.enabled = false)");

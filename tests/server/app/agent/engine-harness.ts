@@ -5,7 +5,7 @@ import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
 import type { WebSocketLike } from "../../../../packages/agent/src/engines/claude-code/client";
 import type { ClaudeWorkerLocator } from "../../../../packages/agent/src/engines/claude-code/sandbox-worker";
-import type { AgentRuntime, AgentRuntimeOptions } from "../../../../packages/agent/src/runtime";
+import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import {
   fauxAssistantMessage,
   fauxText,
@@ -15,6 +15,7 @@ import {
   fauxModelRow,
   TEST_MODEL,
   TEST_MODEL_2,
+  type TestRuntimeOptions,
 } from "../../../../packages/agent/src/testing";
 import type { ModelConfig } from "../../../../packages/models/src/config";
 import type {
@@ -401,7 +402,7 @@ export interface EngineUnderTest {
 
 export async function openEngine(
   kind: EngineKind,
-  options: Partial<AgentRuntimeOptions> & { storePath?: string } = {},
+  options: Partial<TestRuntimeOptions> = {},
 ): Promise<EngineUnderTest> {
   const worker = fakeClaudeWorker();
   const runtime = await openTestRuntime({

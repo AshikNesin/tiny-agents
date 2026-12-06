@@ -11,11 +11,20 @@ import {
 import type { CatalogModel, ModelCatalog } from "../../../packages/models/src/index";
 import { openTestRuntime, type TestRuntimeOptions } from "../../../packages/agent/src/testing";
 import {
-  appStoreCapabilities,
   botsCapability,
+  todayCapability,
 } from "../../../apps/web/src/server/api/bots/bots.runtime";
+import { EMPTY_MODEL_CONFIG } from "../../../packages/models/src/index";
 import { appEnv } from "../../../apps/web/src/server/env";
-import { pluginHooks, pluginToolsets } from "../../../apps/web/src/server/plugins";
+import {
+  pluginHooks,
+  pluginToolsets,
+  plugins,
+  startPlugins,
+} from "../../../apps/web/src/server/plugins";
+import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+
+const STORE_PLUGINS = new Set(["skills", "memory", "tasks", "routines", "artifacts"]);
 import { app, installAppForTests } from "../../../apps/web/src/server/app-root";
 import { currentRuntimeSlot, setCurrentRuntimeSlot } from "./runtime-slot";
 
@@ -35,18 +44,30 @@ export async function openAppRuntime(
     hooks: () => pluginHooks(),
     ...options,
   });
-  const { today, ...own } = appStoreCapabilities(appEnv({}));
+  const env = appEnv({});
+  const stores = plugins().filter((plugin) => STORE_PLUGINS.has(plugin.id));
   for (const capability of [
     botsCapability(runtime),
-    ...Object.values(own),
-    ...pluginToolsets(),
-    today,
+    ...pluginToolsets({ env, config: EMPTY_MODEL_CONFIG }, stores),
+    todayCapability(env),
   ]) {
     runtime.installCapability(capability);
   }
   useTestRuntime(runtime);
   setCurrentRuntimeSlot({ kind: "real", runtime });
   return runtime;
+}
+
+export function startTestSettled(runtime: AgentRuntime): () => Promise<void> {
+  const started = startPlugins(
+    { runtime, sideCaller: undefined },
+    plugins().filter((plugin) => plugin.id === "routines"),
+  );
+  const stop = startSettledPipeline(runtime, { listeners: started.listeners });
+  return async () => {
+    stop();
+    await started.stop();
+  };
 }
 
 export async function closeAppRuntime(): Promise<void> {

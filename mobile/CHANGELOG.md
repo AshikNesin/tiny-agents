@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.1
+
+### Patch Changes
+
+- Wire test fixtures follow the server's new tool group order
+
 ## 0.23.0
 
 ### Minor Changes

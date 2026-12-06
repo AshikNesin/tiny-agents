@@ -45,9 +45,9 @@ export interface Started {
   stop?(): void | Promise<void>;
 }
 
-export interface PluginParts<Host, Surface> {
+export interface PluginParts<Host, Surface, Tools = void> {
   id: string;
-  toolsets?(): readonly Capability[];
+  toolsets?(input: Tools): readonly Capability[];
   tools?: Omit<ToolHooks, "id">;
   messages?: {
     received?(message: IncomingMessage): MessageAnswer | void | Promise<MessageAnswer | void>;
@@ -65,19 +65,19 @@ export interface PluginParts<Host, Surface> {
   start?(host: Host): Started | void;
 }
 
-export interface Plugin<Host, Surface> extends PluginParts<Host, Surface> {
+export interface Plugin<Host, Surface, Tools = void> extends PluginParts<Host, Surface, Tools> {
   contract: number;
 }
 
-export function definePlugin<Host, Surface>(
-  parts: PluginParts<Host, Surface>,
-): Plugin<Host, Surface> {
+export function definePlugin<Host, Surface, Tools = void>(
+  parts: PluginParts<Host, Surface, Tools>,
+): Plugin<Host, Surface, Tools> {
   return { ...parts, contract: PLUGIN_CONTRACT };
 }
 
 const ID = /^[a-z][a-z0-9-]*$/;
 
-export function checkPlugins<P extends Plugin<unknown, unknown>>(
+export function checkPlugins<P extends Plugin<never, unknown, never>>(
   plugins: readonly P[],
 ): readonly P[] {
   const seen = new Set<string>();
@@ -96,7 +96,9 @@ export function checkPlugins<P extends Plugin<unknown, unknown>>(
   return plugins;
 }
 
-export function hooksOf<P extends Plugin<unknown, unknown>>(plugins: readonly P[]): AgentHooks[] {
+export function hooksOf<P extends Plugin<never, unknown, never>>(
+  plugins: readonly P[],
+): AgentHooks[] {
   return plugins.flatMap((plugin) => {
     const hooks: AgentHooks = {
       id: plugin.id,

@@ -1,26 +1,15 @@
 import {
   AgentRuntime,
-  createArtifactsToolkit,
   createAttachmentsToolkit,
   createBotBuilderCapability,
   createBotsToolkit,
-  createBrowserToolkit,
   createClassifier,
-  createCodingToolkit,
-  createComputerToolkit,
   createReviewer,
-  createRoutinesToolkit,
   createSelfImproveCapability,
-  createSandboxToolkit,
-  createSkillsCapability,
-  createCodeToolkit,
-  createProjectToolkit,
-  createTasksToolkit,
   createTodayCapability,
   createTranscriber,
   createVaultToolkit,
   createVisionToolkit,
-  createWebToolkit,
   secretRedactor,
   type BotMessagingStore,
   type Capability,
@@ -36,24 +25,12 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { logger, setScrubber } from "@groot/core/logger";
 import { recordLlmCall } from "../traces/traces.calls";
-import { taskStore } from "../tasks/tasks.store";
-import { artifactStore } from "../artifacts/artifacts.store";
-import { codeStore } from "../code/code.bots";
-import { skillStore } from "../skills/skills.store";
 import { createBotMessagingStore } from "./bots.messaging";
 import { createAttachmentStore, createVisionStore } from "../uploads/uploads.store";
 import { createInstructionsStore } from "./self-improve.store";
 import { createBotCreationStore } from "./bot-builder.store";
 import { ownerUserId } from "../people/people.service";
-import { createRoutineStore } from "../routines/routines.toolkit-store";
-import { browserTargetForConversation } from "./browser.targets";
 import { createVaultBroker } from "../vault/vault.broker";
-import { getBrowserSessions } from "./browser.sessions";
-import {
-  computerProfileForConversation,
-  computerSetupHint,
-  getComputerSessions,
-} from "./computer.sessions";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { sharedClaudeWorkerLocator } from "../sandbox/claude-worker";
 import { missingToolkits } from "./bot-toolkits";
@@ -73,18 +50,8 @@ import { pluginHooks, pluginToolsets } from "../../plugins";
 type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
 
-export function appStoreCapabilities(env: AppEnv = appEnv()) {
-  return {
-    tasks: createTasksToolkit(taskStore),
-    artifacts: createArtifactsToolkit(artifactStore),
-    routines: createRoutinesToolkit(createRoutineStore()),
-    skills: createSkillsCapability(skillStore),
-    today: createTodayCapability({ timeZone: option("timeZone", env) ?? env.TZ }),
-  } satisfies Record<string, Capability>;
-}
-
-function claudePlanOn(config: ModelConfig): boolean {
-  return config.providers.some((p) => p.kind === "claude-plan" && p.enabled);
+export function todayCapability(env: AppEnv = appEnv()): Capability {
+  return createTodayCapability({ timeZone: option("timeZone", env) ?? env.TZ });
 }
 
 const FEATURE_OF: ReadonlyMap<string, FeatureName> = new Map([
@@ -107,54 +74,16 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
 function allBuiltinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
   setScrubber((text) => secretRedactor.scrub(text));
   const vault = createVaultBroker(getAgentRuntime);
-  const own = appStoreCapabilities(env);
-  const code =
-    claudePlanOn(config) || sandboxConnection(env)
-      ? { store: codeStore }
-      : {
-          setupHint:
-            "Turn on Sandbox in Settings → Features to hand coding work to a coding agent.",
-        };
   return [
-    own.skills,
-    ...pluginToolsets(),
     createSelfImproveCapability(createInstructionsStore()),
     createBotBuilderCapability(createBotCreationStore()),
-    own.tasks,
-    own.routines,
-    own.artifacts,
-    createWebToolkit({
-      apiKey: option("tinyfishApiKey", env),
-      vault,
-    }),
     createVaultToolkit({ broker: vault }),
-    own.today,
-    createSandboxToolkit({
-      connection: sandboxConnection(env),
-      vault,
-      egressAllowlist: option("sandboxEgressAllowlist", env),
-    }),
-    createCodingToolkit({ connection: sandboxConnection(env) }),
+    todayCapability(env),
     createAttachmentsToolkit(
       createAttachmentStore({ attachmentIds: (id) => getAgentRuntime().attachmentIds(id) }),
       { sandbox: sandboxConnection(env) },
     ),
-    createBrowserToolkit({
-      sessions: getBrowserSessions(env),
-      resolveTarget: browserTargetForConversation,
-      allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
-      vault,
-      ownerWaits: app().ownerWaits,
-    }),
-    createCodeToolkit(code),
-    createProjectToolkit(code),
-    createComputerToolkit({
-      sessions: getComputerSessions(env) ?? undefined,
-      resolveProfile: computerProfileForConversation,
-      setupHint: computerSetupHint(env),
-      vault,
-      ownerWaits: app().ownerWaits,
-    }),
+    ...pluginToolsets({ env, config }),
   ];
 }
 

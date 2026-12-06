@@ -34,7 +34,7 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       }
       for (const { surface } of plugins()) {
         if (surface?.open) app.route(`/api/v1${surface.openAt ?? ""}`, surface.open);
-        if (surface?.routes) api.route(surface.at ?? "/", surface.routes);
+        for (const routes of [surface?.routes ?? []].flat()) api.route(surface?.at ?? "/", routes);
       }
       app.route("/", appLinksRouter);
       app.route("/", oidcRouter);

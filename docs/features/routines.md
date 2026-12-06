@@ -165,8 +165,8 @@ neither.
 
 ## Results show as quiet lines in the chat
 
-The routine runs step of the settled pipeline (`routineRunsStep`,
-`routines.watcher.ts`; see Settled in GLOSSARY.md) resolves an awaiting run
+The routines plugin (`routines.plugin.ts`) listens for `turn.ended`, which the
+settled pipeline sends (see Settled in GLOSSARY.md), and resolves an awaiting run
 when its run's conversation settles, reading only that conversation's
 awaiting runs. Its boot sweep resolves or marks interrupted the runs a
 restart left awaiting, and re-arms routines whose fire job is gone. Only routine prompts go into that

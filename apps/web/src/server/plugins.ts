@@ -1,5 +1,6 @@
 import { logger } from "@groot/core/logger";
 import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
+import type { ModelConfig } from "@tiny-agents/models";
 import {
   checkPlugins,
   hooksOf,
@@ -8,21 +9,55 @@ import {
   type Plugin,
 } from "@tiny-agents/plugin";
 import { app } from "./app-root";
+import type { AppEnv } from "./env";
 import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
+import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
+import { codePlugin } from "./api/code/code.plugin";
+import { connectionsPlugin } from "./api/connections/connections.plugin";
+import { browserPlugin } from "./api/live/browser.plugin";
+import { computerPlugin } from "./api/live/computer.plugin";
 import { memoryPlugin } from "./api/memories/memories.plugin";
+import { pullsPlugin } from "./api/pulls/pulls.plugin";
+import { reviewsPlugin } from "./api/reviews/reviews.plugin";
+import { routinesPlugin } from "./api/routines/routines.plugin";
+import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
+import { skillsPlugin } from "./api/skills/skills.plugin";
+import { tasksPlugin } from "./api/tasks/tasks.plugin";
+import { webPlugin } from "./api/web/web.plugin";
 
 export interface PluginHost {
   runtime: AgentRuntime;
   sideCaller: SideCaller | undefined;
 }
 
-type PluginSurface = Omit<Feature, "name">;
+type PluginSurface = Omit<Feature, "name" | "routes"> & {
+  routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
+};
 
-export type AppPlugin = Plugin<PluginHost, PluginSurface>;
+export interface ToolsetInput {
+  env: AppEnv;
+  config: ModelConfig;
+}
+
+export type AppPlugin = Plugin<PluginHost, PluginSurface, ToolsetInput>;
 
 export function plugins(): readonly AppPlugin[] {
-  return checkPlugins([memoryPlugin]);
+  return checkPlugins([
+    skillsPlugin,
+    memoryPlugin,
+    tasksPlugin,
+    routinesPlugin,
+    artifactsPlugin,
+    webPlugin,
+    sandboxPlugin,
+    browserPlugin,
+    codePlugin,
+    computerPlugin,
+    pullsPlugin,
+    reviewsPlugin,
+    connectionsPlugin,
+  ]);
 }
 
 export interface PluginListeners {
@@ -35,8 +70,11 @@ export interface StartedPlugins {
   stop(): Promise<void>;
 }
 
-export function pluginToolsets(list: readonly AppPlugin[] = plugins()): Capability[] {
-  return list.flatMap((plugin) => [...(plugin.toolsets?.() ?? [])]);
+export function pluginToolsets(
+  input: ToolsetInput,
+  list: readonly AppPlugin[] = plugins(),
+): Capability[] {
+  return list.flatMap((plugin) => [...(plugin.toolsets?.(input) ?? [])]);
 }
 
 type ListenerArgument<E extends ListenerEvent> = Parameters<NonNullable<Listeners[E]>>[0];

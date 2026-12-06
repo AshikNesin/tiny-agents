@@ -11,11 +11,11 @@ import {
   skills,
   tasks,
 } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
 import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.jobs";
 import {
   authToken,
   closeAppRuntime,
+  startTestSettled,
   openAppRuntime,
   resetAppTables,
   TEST_MODEL,
@@ -27,18 +27,18 @@ import { useFreshTestDatabase } from "../fixtures/test-db";
 
 const app = createTestApp();
 let token = "";
-let stopSettled = () => {};
+let stopSettled: () => Promise<void> = async () => {};
 
 beforeEach(async () => {
   await useFreshTestDatabase();
   token = await authToken("golden-work@example.com");
   const runtime = await openAppRuntime();
-  stopSettled = startSettledPipeline(runtime);
+  stopSettled = startTestSettled(runtime);
   registerRoutineJobs();
   await resetAppTables();
 });
 afterEach(async () => {
-  stopSettled();
+  await stopSettled();
   await closeAppRuntime();
 });
 

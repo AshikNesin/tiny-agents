@@ -5,7 +5,6 @@ import { createDeliveries } from "./bots.delivery";
 import { botListStep } from "./bots.list";
 import { turnBudgetOf } from "./bots.messaging";
 import type { PluginListeners } from "../../plugins";
-import { routineRunsStep } from "../routines/routines.watcher";
 import { runNotificationsStep, type Notifier } from "../notifications/notifications.wiring";
 
 export type ChatRead = () => Promise<ChatState>;
@@ -62,7 +61,6 @@ export function startSettledPipeline(
       run: ({ conversationId, chat }) => deliveries.answer(conversationId, chat),
       sweep: () => deliveries.sweep(),
     },
-    routineRunsStep(runtime),
     botListStep(),
     runNotificationsStep(options.notifier),
     ...(options.listeners ?? []).flatMap(({ id, on }) => {

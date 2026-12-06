@@ -54,6 +54,56 @@
       ]
     },
     {
+      "id": "skills",
+      "kind": "skills",
+      "name": "Skills",
+      "description": "Reusable instructions from your skill library",
+      "tools": [
+        {
+          "name": "load_skill",
+          "label": "Using skill",
+          "askLabel": "use a skill",
+          "description": "Load a skill",
+          "readOnly": true
+        },
+        {
+          "name": "read_skill_file",
+          "label": "Read skill file",
+          "askLabel": "read a skill file",
+          "description": "Read a skill's file",
+          "readOnly": true
+        },
+        {
+          "name": "save_skill",
+          "label": "Saved skill",
+          "askLabel": "save a skill",
+          "description": "Save a workflow as a skill",
+          "askOnly": true
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "kind": "toolkit",
+      "name": "Memory",
+      "description": "Long-term memories this bot keeps about the owner",
+      "tools": [
+        {
+          "name": "remember",
+          "label": "Saved memory",
+          "askLabel": "save a memory",
+          "description": "Remember a fact about the owner",
+          "allowByDefault": true
+        },
+        {
+          "name": "forget",
+          "label": "Forgot memory",
+          "askLabel": "forget a memory",
+          "description": "Forget a fact about the owner"
+        }
+      ]
+    },
+    {
       "id": "tasks",
       "kind": "toolkit",
       "name": "Tasks",
@@ -89,49 +139,6 @@
           "label": "Deleted task",
           "askLabel": "delete a task",
           "description": "Delete a task"
-        }
-      ]
-    },
-    {
-      "id": "artifacts",
-      "kind": "toolkit",
-      "name": "Artifacts",
-      "description": "Create and revise documents, diagrams and pages in a side panel",
-      "tools": [
-        {
-          "name": "create_artifact",
-          "label": "Created artifact",
-          "askLabel": "create an artifact",
-          "description": "Create a document in the side panel",
-          "allowByDefault": true
-        },
-        {
-          "name": "edit_artifact",
-          "label": "Edited artifact",
-          "askLabel": "edit an artifact",
-          "description": "Change part of an artifact",
-          "allowByDefault": true
-        },
-        {
-          "name": "rewrite_artifact",
-          "label": "Rewrote artifact",
-          "askLabel": "rewrite an artifact",
-          "description": "Replace an artifact's whole content",
-          "allowByDefault": true
-        },
-        {
-          "name": "read_artifact",
-          "label": "Read artifact",
-          "askLabel": "read an artifact",
-          "description": "Read an artifact's content",
-          "readOnly": true
-        },
-        {
-          "name": "list_artifacts",
-          "label": "Listed artifacts",
-          "askLabel": "list artifacts",
-          "description": "List this chat's artifacts",
-          "readOnly": true
         }
       ]
     },
@@ -191,52 +198,45 @@
       ]
     },
     {
-      "id": "skills",
-      "kind": "skills",
-      "name": "Skills",
-      "description": "Reusable instructions from your skill library",
-      "tools": [
-        {
-          "name": "load_skill",
-          "label": "Using skill",
-          "askLabel": "use a skill",
-          "description": "Load a skill",
-          "readOnly": true
-        },
-        {
-          "name": "read_skill_file",
-          "label": "Read skill file",
-          "askLabel": "read a skill file",
-          "description": "Read a skill's file",
-          "readOnly": true
-        },
-        {
-          "name": "save_skill",
-          "label": "Saved skill",
-          "askLabel": "save a skill",
-          "description": "Save a workflow as a skill",
-          "askOnly": true
-        }
-      ]
-    },
-    {
-      "id": "memory",
+      "id": "artifacts",
       "kind": "toolkit",
-      "name": "Memory",
-      "description": "Long-term memories this bot keeps about the owner",
+      "name": "Artifacts",
+      "description": "Create and revise documents, diagrams and pages in a side panel",
       "tools": [
         {
-          "name": "remember",
-          "label": "Saved memory",
-          "askLabel": "save a memory",
-          "description": "Remember a fact about the owner",
+          "name": "create_artifact",
+          "label": "Created artifact",
+          "askLabel": "create an artifact",
+          "description": "Create a document in the side panel",
           "allowByDefault": true
         },
         {
-          "name": "forget",
-          "label": "Forgot memory",
-          "askLabel": "forget a memory",
-          "description": "Forget a fact about the owner"
+          "name": "edit_artifact",
+          "label": "Edited artifact",
+          "askLabel": "edit an artifact",
+          "description": "Change part of an artifact",
+          "allowByDefault": true
+        },
+        {
+          "name": "rewrite_artifact",
+          "label": "Rewrote artifact",
+          "askLabel": "rewrite an artifact",
+          "description": "Replace an artifact's whole content",
+          "allowByDefault": true
+        },
+        {
+          "name": "read_artifact",
+          "label": "Read artifact",
+          "askLabel": "read an artifact",
+          "description": "Read an artifact's content",
+          "readOnly": true
+        },
+        {
+          "name": "list_artifacts",
+          "label": "Listed artifacts",
+          "askLabel": "list artifacts",
+          "description": "List this chat's artifacts",
+          "readOnly": true
         }
       ]
     },

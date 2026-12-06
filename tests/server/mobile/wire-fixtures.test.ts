@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { TranscriptItem } from "@tiny-agents/code/contracts";
 import { api, createTestApp } from "../helpers";
 import { codeProjects, db } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
 import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.jobs";
@@ -14,6 +13,7 @@ import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notificati
 import {
   authToken,
   closeAppRuntime,
+  startTestSettled,
   eventually,
   openAppRuntime,
   resetAppTables,
@@ -30,7 +30,7 @@ const RERUN = "Run pnpm mobile:fixtures to rewrite them, then fix the Android pa
 
 const app = createTestApp();
 let token = "";
-let stopSettled = () => {};
+let stopSettled: () => Promise<void> = async () => {};
 let fake: FakeHarness;
 
 beforeEach(async () => {
@@ -39,7 +39,7 @@ beforeEach(async () => {
   await useFreshTestDatabase();
   token = await authToken("android-wire@example.com");
   const runtime = await openAppRuntime();
-  stopSettled = startSettledPipeline(runtime);
+  stopSettled = startTestSettled(runtime);
   registerRoutineJobs();
   notificationService.defineEvents(NOTIFICATION_EVENTS);
   await resetAppTables();
@@ -48,7 +48,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   setCodeHub(undefined);
-  stopSettled();
+  await stopSettled();
   await closeAppRuntime();
   vi.unstubAllEnvs();
 });

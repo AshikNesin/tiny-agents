@@ -48,7 +48,7 @@ function mounts(features: string): Mount[] {
 function pluginMounts(plugins: Record<string, string>): Mount[] {
   const found: Mount[] = [];
   for (const [folder, source] of Object.entries(plugins)) {
-    for (const match of source.matchAll(/from\s+"\.\/([\w-]+\.routes)";/g)) {
+    for (const match of source.matchAll(/from\s+"\.\/([\w.-]+\.routes)";/g)) {
       found.push({ feature: folder, folder, file: `${match[1]}.ts` });
     }
   }
@@ -140,7 +140,9 @@ describe("feature folders", () => {
   it("each hold one feature, mounted in FEATURES", () => {
     const layout = readLayout();
     expect(Object.keys(layout.folders).length).toBeGreaterThan(15);
-    expect(mounts(layout.features).length).toBeGreaterThan(15);
+    expect(
+      [...mounts(layout.features), ...pluginMounts(layout.plugins ?? {})].length,
+    ).toBeGreaterThan(15);
     expect(shapeProblems(layout)).toEqual([]);
   });
 
