@@ -42,6 +42,18 @@ describe("memoryStore.remember", () => {
     ).toBeNull();
   });
 
+  it("saves a memory again after it expired", async () => {
+    const { botId, conversationId } = await seedBot();
+    await db.insert(memories).values({
+      botId,
+      ...input,
+      until: new Date("2020-01-01T00:00:00.000Z"),
+    });
+
+    expect(await remember(conversationId, input)).toEqual({ status: "saved" });
+    expect((await memoryStore.list(conversationId)).map((m) => m.text)).toEqual([input.text]);
+  });
+
   it("marks a memory as learned only in the conversation that saved it", async () => {
     const { botId, conversationId } = await seedBot();
     await remember(conversationId, input);

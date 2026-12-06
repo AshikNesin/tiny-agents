@@ -131,6 +131,43 @@ describe("memoryLedger.add: supersede", () => {
     expect(await statusOf(removed!.id)).toBe("deleted");
     expect(await statusOf(other!.id)).toBe("active");
   });
+
+  it("learns a replaced memory again when capture hears it again", async () => {
+    const { ledger } = await newLedger();
+    const [tabs] = (await ledger.add([fact("Prefers tabs")], { source: "capture" })).rows;
+    const [spaces] = (
+      await ledger.add([fact("Prefers spaces", { supersedesIds: [tabs!.id] })], {
+        source: "capture",
+      })
+    ).rows;
+
+    const again = await ledger.add([fact("Prefers tabs", { supersedesIds: [spaces!.id] })], {
+      source: "capture",
+    });
+
+    expect(again).toMatchObject({ created: 0, revived: 1, superseded: 1, skipped: 0 });
+    expect((await ledger.active()).map((m) => m.text)).toEqual(["Prefers tabs"]);
+    expect(await statusOf(spaces!.id)).toBe("superseded");
+  });
+
+  it("learns an expired memory again, with its new date", async () => {
+    const { botId, ledger } = await newLedger();
+    await db.insert(memories).values({
+      botId,
+      text: "Is in Paris",
+      category: "fact",
+      until: new Date("2020-01-01T00:00:00.000Z"),
+    });
+
+    const again = await ledger.add([fact("Is in Paris", { until: "2999-01-01" })], {
+      source: "capture",
+    });
+
+    expect(again).toMatchObject({ revived: 1, skipped: 0 });
+    expect((await ledger.active()).map((m) => [m.text, m.until?.toISOString()])).toEqual([
+      ["Is in Paris", "2999-01-01T00:00:00.000Z"],
+    ]);
+  });
 });
 
 describe("memoryLedger.add: budget and expiry", () => {

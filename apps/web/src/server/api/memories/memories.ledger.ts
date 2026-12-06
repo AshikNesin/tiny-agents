@@ -143,7 +143,10 @@ export function memoryLedger(botId: string): MemoryLedger {
           conversationId: options.conversationId ?? null,
         };
         const match = byText.get(key(text));
-        if (match && (activeIds.has(match.id) || options.source !== "manual")) {
+        if (
+          match &&
+          (activeIds.has(match.id) || (match.status === "deleted" && options.source !== "manual"))
+        ) {
           result.skipped += 1;
           result.rows.push(match);
           continue;
