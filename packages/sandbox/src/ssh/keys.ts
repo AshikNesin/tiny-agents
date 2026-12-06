@@ -11,12 +11,21 @@ const KEY_COMMENT = "tiny-agents";
 
 const KEY_ATTEMPTS = 8;
 
-export function generateSshKey(): string {
+export interface SshKeyPair {
+  privateKey: string;
+  publicKey: string;
+}
+
+export function generateSshKeyPair(comment = KEY_COMMENT): SshKeyPair {
   for (let attempt = 0; attempt < KEY_ATTEMPTS; attempt++) {
-    const key = loadSsh2().utils.generateKeyPairSync("ed25519", { comment: KEY_COMMENT }).private;
-    if (sshPublicKey(key)) return key;
+    const pair = loadSsh2().utils.generateKeyPairSync("ed25519", { comment });
+    if (sshPublicKey(pair.private)) return { privateKey: pair.private, publicKey: pair.public };
   }
   throw new Error(`ssh2 made ${KEY_ATTEMPTS} ed25519 keys in a row that it cannot read back.`);
+}
+
+export function generateSshKey(): string {
+  return generateSshKeyPair().privateKey;
 }
 
 export function sshPublicKey(privateKey: string): string | undefined {

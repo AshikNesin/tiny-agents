@@ -13,7 +13,11 @@ import {
   sandboxConnection,
   sandboxEndpoint,
 } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { generateSshKey, sshPublicKey } from "../../../packages/sandbox/src/ssh/keys";
+import {
+  generateSshKey,
+  generateSshKeyPair,
+  sshPublicKey,
+} from "../../../packages/sandbox/src/ssh/keys";
 import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
 import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import {
@@ -159,8 +163,11 @@ describe("sandbox SSH key", () => {
   });
 
   it("only makes keys it can read back, though ssh2 writes about one ed25519 key in 256 malformed", () => {
-    const unreadable = Array.from({ length: 1500 }, generateSshKey).filter(
-      (made) => sshPublicKey(made) === undefined,
+    const unreadable = Array.from({ length: 1500 }, () =>
+      generateSshKeyPair("tiny-agents-microvm"),
+    ).filter(
+      ({ privateKey, publicKey }) =>
+        sshPublicKey(privateKey)?.replace(/ tiny-agents$/, " tiny-agents-microvm") !== publicKey,
     );
     expect(unreadable).toEqual([]);
   });

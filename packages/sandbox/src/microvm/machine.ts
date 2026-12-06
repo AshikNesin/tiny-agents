@@ -1,6 +1,6 @@
 import type { Duplex } from "node:stream";
 import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
-import { loadSsh2 } from "../ssh/keys";
+import { generateSshKeyPair } from "../ssh/keys";
 import type { SandboxMachine } from "../ssh/machine";
 import { MICROVM_BRIDGE_PORT } from "./bridge";
 
@@ -81,11 +81,6 @@ function websocketUrl(endpoint: string): string {
   return `wss://${endpoint}`;
 }
 
-function newKeyPair(): { privateKey: string; publicKey: string } {
-  const pair = loadSsh2().utils.generateKeyPairSync("ed25519", { comment: "tiny-agents-microvm" });
-  return { privateKey: pair.private, publicKey: pair.public };
-}
-
 export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
   const now = options.now ?? Date.now;
   const sleep =
@@ -123,7 +118,7 @@ export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
   };
 
   const startNew = async (previousId: string | undefined): Promise<Current> => {
-    const { privateKey, publicKey } = newKeyPair();
+    const { privateKey, publicKey } = generateSshKeyPair("tiny-agents-microvm");
     const started = await options.api.run(JSON.stringify({ authorizedKey: publicKey }));
     await options.records.set({ id: started.id, privateKey });
     if (previousId && previousId !== started.id) options.onReplaced?.(previousId, started.id);
