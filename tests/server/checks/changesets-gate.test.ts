@@ -174,6 +174,7 @@ describe("changesets gate", () => {
     );
     expect(state.managedPackages).toEqual(["@groot/core", "@groot/ui"]);
     expect(state.changedManagedFiles).toEqual([
+      "apps/web/src/pages/Home.tsx",
       "packages/core/src/logger/index.ts",
       "packages/ui/src/button.tsx",
     ]);
@@ -207,6 +208,22 @@ describe("changesets gate", () => {
     expect(state.changedManagedFiles).toEqual(["apps/web/drizzle/0003_add_tags.sql"]);
   }, 20_000);
 
+  it("asks for a root changeset when app source changes", () => {
+    const run = runOnBranch({ "apps/web/src/client/pages/Home.tsx": "export {};\n" });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("tiny-agents");
+    expect(run.stderr).toContain("apps/web/src/client/pages/Home.tsx");
+  }, 30_000);
+
+  it("accepts an app source change with a root changeset", () => {
+    const run = runOnBranch({
+      "apps/web/src/client/pages/Home.tsx": "export {};\n",
+      ".changeset/home.md": rootChangeset("tiny-agents"),
+    });
+    expect(run.stderr).toBe("");
+    expect(run.status).toBe(0);
+  }, 30_000);
+
   it("accepts a migration changeset naming the root package.json name", () => {
     const run = runOnBranch({
       ...MIGRATION,
@@ -223,7 +240,9 @@ describe("changesets gate", () => {
     expect(run.stderr).toContain(
       '.changeset/migration.md names unknown package "groot"; packages are: tiny-agents, @groot/ui',
     );
-    expect(run.stderr).toContain('use "tiny-agents" for apps/web/drizzle and .groot changes');
+    expect(run.stderr).toContain(
+      'use "tiny-agents" for apps/web/src, apps/web/drizzle and .groot changes',
+    );
   }, 30_000);
 
   it("rejects groot in a CRLF changeset with a none bump", () => {

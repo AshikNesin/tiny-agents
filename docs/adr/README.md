@@ -74,7 +74,8 @@ that the code alone cannot show.
 | 0056 | [An endpoint is declared once, as a descriptor in `shared/api`](0056-an-endpoint-is-declared-once.md)                                  | accepted                                                       |
 | 0057 | [Code drops Shelley; Native and Claude Code are the harnesses](0057-drop-shelley.md)                                                   | accepted (supersedes 0009)                                     |
 | 0058 | [Secrets reach the sandbox through trusted paths only](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md)                   | accepted (amends 0006, 0022)                                   |
-| 0059 | [A small core, and features as plugins](0059-a-small-core-and-plugins.md)                                                              | accepted                                                       |
+| 0059 | [Agent instructions live in checks, not prose](0059-agent-instructions-live-in-checks.md)                                              | accepted                                                       |
+| 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

@@ -68,6 +68,23 @@ describe("check-doc-refs", () => {
     expect(status).toBe(0);
     expect(lines).toEqual(["0 dangling references in 4 docs"]);
   });
+
+  it("checks the links of every root doc, outside code spans only", () => {
+    writeFileSync(
+      path.join(root, "CONTRIBUTING.md"),
+      [
+        "Read [the testing guide](docs/testing.md).",
+        "History may name `src/old.ts` and write `[text](target)` or ``[a](b.md)`` as code.",
+      ].join("\n"),
+    );
+    execFileSync("git", ["add", "CONTRIBUTING.md"], { cwd: root });
+    const { status, lines } = runChecker();
+    expect(status).toBe(1);
+    expect(lines).toContain(
+      "CONTRIBUTING.md:1  missing link docs/testing.md. Fix the path or delete the sentence.",
+    );
+    expect(lines.filter((line) => line.startsWith("CONTRIBUTING.md"))).toHaveLength(1);
+  });
 });
 
 describe("check-doc-refs in a child project", () => {

@@ -102,7 +102,7 @@ treat the Claude login like any other login you keep on the sandbox.
 A Claude plan model (the picker labels these "uses your Claude plan") runs
 on the `claude-code` engine, which the claude-code plugin installs through
 the runtime's harness socket (`claudeCodeHarness` from
-`packages/claude-code`, ADR 0059). That package is built like a third-party
+`packages/claude-code`, ADR 0060). That package is built like a third-party
 plugin: it writes its transcript and state through the host's store and runs
 every tool through the host, so approvals and hooks apply as on any bot.
 Every other bot stays on the pi-durable harness.
@@ -193,9 +193,10 @@ watching to stop them.
 
 If you only want Claude models on API keys, do not use this
 engine and do not paste a Claude Code token anywhere. Create a normal
-console API key that spends Max-plan API credits or usage credits, and
-add it as an Anthropic account (or as the Anthropic BYOK secret in
-Cloudflare AI Gateway). Details are in [Models](features/models.md).
+console API key that spends Max-plan API credits or usage credits. Add it
+as an Anthropic account in **Settings → Models**, or store it as the
+Anthropic BYOK secret in Cloudflare AI Gateway and add the gateway account
+there instead.
 
 ## Manual smoke test
 

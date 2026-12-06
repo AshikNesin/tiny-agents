@@ -105,7 +105,7 @@ It is coming to the Play Store soon; until then,
 ## Contribute
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); guides start at
-[docs/README.md](docs/README.md). Projects that shaped tiny-agents are in
+[docs/quick-start.md](docs/quick-start.md). Projects that shaped tiny-agents are in
 [CREDITS.md](CREDITS.md).
 
 ## License

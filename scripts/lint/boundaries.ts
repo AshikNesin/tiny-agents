@@ -303,7 +303,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
           regex:
             "^@earendil-works/(pi-durable|chord)(/|$)|^@tiny-agents/agent/|(^|/)agent/src(/|$)",
           message:
-            "R11: @tiny-agents/claude-code is built as a third-party harness plugin (ADR 0059): it imports @tiny-agents/agent's root only, never pi-durable, chord or the agent's files. Keep its transcript and state through EngineHost.store, and run tools through EngineHost.tools; if it needs more, add it to the harness host in packages/agent/src/harness-host.ts.",
+            "R11: @tiny-agents/claude-code is built as a third-party harness plugin (ADR 0060): it imports @tiny-agents/agent's root only, never pi-durable, chord or the agent's files. Keep its transcript and state through EngineHost.store, and run tools through EngineHost.tools; if it needs more, add it to the harness host in packages/agent/src/harness-host.ts.",
         },
       ],
     },
@@ -318,7 +318,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-(code|worker)/src(/|$)",
           message:
-            "R11: The core knows no harness (ADR 0059). packages/agent offers the harness socket (EngineHost, HarnessPlugin); Claude Code plugs into it from @tiny-agents/claude-code, which the app installs as a plugin.",
+            "R11: The core knows no harness (ADR 0060). packages/agent offers the harness socket (EngineHost, HarnessPlugin); Claude Code plugs into it from @tiny-agents/claude-code, which the app installs as a plugin.",
         },
       ],
     },
@@ -338,7 +338,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-code/claude-code\\.",
           message:
-            "R11: Only the claude-code plugin (apps/web/src/server/api/claude-code/) knows Claude Code (ADR 0059). Another feature reads what it needs from the plugin surface through plugins.ts (pluginCodeHarnesses, pluginClaudePlanLister, pluginTerminalLine), so it keeps working with the plugin off.",
+            "R11: Only the claude-code plugin (apps/web/src/server/api/claude-code/) knows Claude Code (ADR 0060). Another feature reads what it needs from the plugin surface through plugins.ts (pluginCodeHarnesses, pluginClaudePlanLister, pluginTerminalLine), so it keeps working with the plugin off.",
         },
       ],
     },
@@ -544,7 +544,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "\\.plugin$",
           message:
-            "R27: only apps/web/src/server/plugins.ts imports a plugin (ADR 0059), so removing a plugin is removing its line there. Reach what a plugin offers through the core's sockets, or move the shared code into the core or a package.",
+            "R27: only apps/web/src/server/plugins.ts imports a plugin (ADR 0060), so removing a plugin is removing its line there. Reach what a plugin offers through the core's sockets, or move the shared code into the core or a package.",
         },
       ],
     },
