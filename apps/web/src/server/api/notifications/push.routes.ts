@@ -10,6 +10,7 @@ import { serverVapidKeys, vapidSubject } from "./push.channel";
 import {
   deviceTarget,
   listDevices,
+  pushFetch,
   registerDevice,
   removeDevice,
   reportOutcome,
@@ -77,7 +78,7 @@ router.on(E.test, "signedIn", async (c) => {
       urgency: "normal",
       ttlSeconds: 60 * 60,
     },
-    { keys: await serverVapidKeys(), subject: vapidSubject },
+    { keys: await serverVapidKeys(), subject: vapidSubject, fetch: pushFetch },
   );
   await reportOutcome(target.id, outcome);
   const result: PushDeviceTest =

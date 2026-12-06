@@ -28,6 +28,7 @@ import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
 import type { ImageProcessor } from "@tiny-agents/agent";
+import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
 import type { BackendStatus, CredentialSubmitted } from "../shared/api/vault";
 import type { DictationEngine, DictationModelLoad } from "./api/dictation/dictation.engine";
@@ -44,6 +45,7 @@ export interface App {
   codeGitHub?: CodeGitHub;
   codeGitHubApp?: { key: string; auth: AppAuth };
   sideCaller?: SideCaller;
+  pushSend?: PinnedFetch;
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
   sandboxConnections: Map<string, SandboxConnection>;

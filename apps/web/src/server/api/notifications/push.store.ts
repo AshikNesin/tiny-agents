@@ -6,11 +6,20 @@ import type {
   PushSubscriptionStore,
   StoredPushTarget,
 } from "@groot/core/notification/webpush";
-import { OutboundRefusedError, resolvePublic } from "@tiny-agents/agent/node";
+import { lookup } from "node:dns/promises";
+import {
+  OutboundRefusedError,
+  pinnedFetch,
+  resolvePublic,
+  type HostResolver,
+} from "@tiny-agents/agent/node";
 import { db, pushSubscriptions } from "../../db";
 import { app } from "../../app-root";
 import { pushSubscriptionMachine } from "../../../shared/machines/push-subscription";
 import type { PushDeviceBody, PushDeviceData } from "../../../shared/api/push";
+
+const resolveHost: HostResolver = async (host) =>
+  (await lookup(host, { all: true })).map((entry) => entry.address);
 
 const MAX_DEVICES = 10;
 const FAILING_AFTER = 5;
@@ -28,7 +37,7 @@ async function checkEndpoint(endpoint: string): Promise<URL> {
   if (url.username || url.password)
     throw Boom.badRequest("The push endpoint can't hold credentials");
   try {
-    await resolvePublic(url, { allowPrivateNetwork: false });
+    await resolvePublic(url, { allowPrivateNetwork: false, resolveHost });
   } catch (error) {
     if (error instanceof OutboundRefusedError && error.reason === "unresolved") {
       logger.debug({ error, host: url.hostname }, "Push: the endpoint's host did not resolve");
@@ -41,6 +50,16 @@ async function checkEndpoint(endpoint: string): Promise<URL> {
   }
   return url;
 }
+
+export const pushFetch = async (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> => {
+  const url = new URL(String(input));
+  const { addresses } = await resolvePublic(url, { allowPrivateNetwork: false, resolveHost });
+  const send = app().pushSend ?? pinnedFetch;
+  return (await send(url, addresses, init ?? {})) as unknown as Response;
+};
 
 export async function refreshActiveDevices(): Promise<number> {
   const [row] = await db

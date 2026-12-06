@@ -6,7 +6,12 @@ import {
 } from "@groot/core/notification/notification.service";
 import { createWebPushChannel } from "@groot/core/notification/webpush";
 import type { VapidKeys } from "@groot/core/notification/webpush.crypto";
-import { pushSubscriptionStore, refreshActiveDevices, revokeAllDevices } from "./push.store";
+import {
+  pushFetch,
+  pushSubscriptionStore,
+  refreshActiveDevices,
+  revokeAllDevices,
+} from "./push.store";
 import { vapidKeys } from "./push.vapid";
 
 export function vapidSubject(): string {
@@ -30,6 +35,7 @@ export function attachWebPush(service: NotificationService = notificationService
           return undefined;
         }),
       subject: vapidSubject,
+      fetch: pushFetch,
     }),
   );
   void refreshActiveDevices().catch((error: unknown) =>
