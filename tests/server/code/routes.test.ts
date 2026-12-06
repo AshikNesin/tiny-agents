@@ -259,6 +259,7 @@ describe("Code API", () => {
     ];
 
     expect(naming.filter((name) => !decided.includes(name))).toEqual([]);
+    expect(decided.filter((name) => !naming.includes(name))).toEqual([]);
   });
 
   it("resolves a thread's harness address to the thread's own id", async () => {
