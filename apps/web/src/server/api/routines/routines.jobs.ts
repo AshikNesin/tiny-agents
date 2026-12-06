@@ -77,7 +77,7 @@ export async function dispatchOccurrence(
   }
 
   const runtime = getAgentRuntime();
-  if (!existing && (await hasRunningRun(routine.id, runtime))) {
+  if (!existing && schedule.kind !== "once" && (await hasRunningRun(routine.id, runtime))) {
     const runId = await recordSkipped(routine, scheduledFor, payload.trigger, now);
     if (payload.trigger === "schedule" && routine.enabled) {
       await advanceRoutine(routine, scheduledFor, now);

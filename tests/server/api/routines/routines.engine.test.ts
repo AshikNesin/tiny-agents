@@ -325,6 +325,22 @@ describe("routine-fire dispatch", () => {
     expect(await sentJobs()).toHaveLength(0);
   });
 
+  it("a once still fires while a Run now of it is working, and then is done", async () => {
+    vi.mocked(runtime.createConversation)
+      .mockResolvedValueOnce(ROUTINE_CONVERSATION)
+      .mockResolvedValueOnce(43);
+    const { routine } = await seedBotAndRoutine({ kind: "once", at: SLOT.toISOString() });
+    const tested = new Date(SLOT.getTime() - 2 * 60_000);
+    await dispatchOccurrence(payloadOf(routine.id, tested, "manual"), tested);
+    vi.mocked(runtime.isBusy).mockImplementation((ref) => ref === ROUTINE_CONVERSATION);
+
+    await dispatchOccurrence(payloadOf(routine.id, SLOT), ON_TIME);
+
+    expect(vi.mocked(runtime.submit)).toHaveBeenCalledTimes(2);
+    expect(await runOf(routine.id, SLOT)).toMatchObject({ status: "awaiting", error: null });
+    expect(await routineRow(routine.id)).toMatchObject({ enabled: false, nextRunAt: null });
+  });
+
   it("a deleted routine (orphan job) acks and exits", async () => {
     const { routine } = await seedBotAndRoutine({ kind: "cron", expr: "0 9 * * 1-5" });
     const id = routine.id;
