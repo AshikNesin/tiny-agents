@@ -126,6 +126,42 @@ describe("shared bots", () => {
     await closeAppRuntime();
   });
 
+  it("gives a guest one connection for the streams of bots shared with them, and only those", async () => {
+    const guest = await addGuest();
+    made.push(guest.id);
+    const shared = await createBot("Shared");
+    const other = await createBot("Not shared");
+    await asOwner(`/api/v1/bots/${shared.id}`, { method: "PATCH", json: { guestIds: [guest.id] } });
+    const query = new URLSearchParams([
+      ["path", `/api/v1/bots/${shared.id}/stream`],
+      ["path", `/api/v1/bots/${other.id}/stream`],
+      ["path", "/api/v1/code/events"],
+    ]);
+
+    const response = await app.request(`/api/v1/streams?${query}`, {
+      headers: bearer(guest.token),
+    });
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    try {
+      while (
+        !(text.includes('"stream":0,"event":{"type":"snapshot"') && text.includes('"stream":2,'))
+      ) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      await reader.cancel();
+    }
+
+    expect(response.status).toBe(200);
+    expect(text).toContain('"stream":0,"event":{"type":"snapshot"');
+    expect(text).toContain('"stream":1,"event":{"type":"error","message":"SSE 404"}');
+    expect(text).toContain('"stream":2,"event":{"type":"error","message":"SSE 403"}');
+  });
+
   it("lets a guest see and use only the bots shared with them", async () => {
     const guest = await addGuest();
     made.push(guest.id);

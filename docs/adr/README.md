@@ -76,6 +76,7 @@ that the code alone cannot show.
 | 0058 | [Secrets reach the sandbox through trusted paths only](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md)                   | accepted (amends 0006, 0022)                                   |
 | 0059 | [Agent instructions live in checks, not prose](0059-agent-instructions-live-in-checks.md)                                              | accepted                                                       |
 | 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted                                                       |
+| 0061 | [One connection per tab for every event stream](0061-one-stream-connection-per-tab.md)                                                 | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

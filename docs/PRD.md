@@ -245,6 +245,9 @@ tables. The link between them is `Bot.conversationId`.
 - `GET /api/v1/bots/:id/stream` — open-chat stream: **snapshot first, then deltas** (from pi-durable
   `watchEvents()`). On reconnect the client simply receives a fresh snapshot — no replay logic. Slow clients
   get re-snapshotted (pi-durable behaviour).
+- `GET /api/v1/streams?path=…&path=…` — how the browser actually opens them: every stream a tab follows,
+  run in-process and tagged with its place in the list, over one connection, so HTTP/1.1's six per host
+  are never used up by streams (`apps/web/src/server/api/bots/bots.streams.ts`).
 - Frontend renders the stream with AI Elements patterns directly (no Vercel AI SDK required on the backend).
 
 ## 8. Data model (`app.db`, Drizzle)

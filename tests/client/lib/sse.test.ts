@@ -35,6 +35,40 @@ describe("subscribeSse", () => {
     vi.restoreAllMocks();
   });
 
+  it("follows every stream of the tab over one connection, each event to its own subscriber", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        urls.push(url);
+        const frames = [
+          'data: {"stream":1,"event":{"type":"snapshot","n":2}}',
+          'data: {"stream":0,"event":{"type":"activity","n":1}}',
+        ];
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(frames.join("\n\n") + "\n\n"));
+          },
+        });
+        return Promise.resolve(new Response(body, { status: 200 }));
+      }),
+    );
+    const feed: unknown[] = [];
+    const chat: unknown[] = [];
+
+    const first = subscribeSse("/api/v1/events", (event) => feed.push(event));
+    const second = subscribeSse("/api/v1/bots/b1/stream", (event) => chat.push(event));
+    await tick();
+
+    expect(urls).toEqual([
+      "/api/v1/streams?path=%2Fapi%2Fv1%2Fevents&path=%2Fapi%2Fv1%2Fbots%2Fb1%2Fstream",
+    ]);
+    expect(feed).toEqual([{ type: "activity", n: 1 }]);
+    expect(chat).toEqual([{ type: "snapshot", n: 2 }]);
+    first.close();
+    second.close();
+  });
+
   it("drops the stream when the browser goes offline and reconnects as soon as it is back", async () => {
     const { fetchMock, calls } = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
