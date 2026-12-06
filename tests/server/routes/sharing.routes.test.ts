@@ -144,10 +144,13 @@ describe("shared bots", () => {
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let text = "";
+    const expected = [
+      '"stream":0,"event":{"type":"snapshot"',
+      '"stream":1,"refused":404',
+      '"stream":2,"refused":403',
+    ];
     try {
-      while (
-        !(text.includes('"stream":0,"event":{"type":"snapshot"') && text.includes('"stream":2,'))
-      ) {
+      while (!expected.every((line) => text.includes(line))) {
         const { value, done } = await reader.read();
         if (done) break;
         text += decoder.decode(value, { stream: true });
@@ -157,9 +160,7 @@ describe("shared bots", () => {
     }
 
     expect(response.status).toBe(200);
-    expect(text).toContain('"stream":0,"event":{"type":"snapshot"');
-    expect(text).toContain('"stream":1,"refused":404');
-    expect(text).toContain('"stream":2,"refused":403');
+    for (const line of expected) expect(text).toContain(line);
   });
 
   it("lets a guest see and use only the bots shared with them", async () => {
