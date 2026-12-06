@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import type { JobHandler } from "@groot/jobs/server/types";
+import { app } from "../../app-root";
 import { db, routineRuns, routines } from "../../db";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import {
@@ -35,10 +36,30 @@ import {
   queueHookFire,
 } from "./routines.hooks";
 
-export async function dispatchOccurrence(
+const earlierDispatchFailsForItsOwnCaller = (): undefined => undefined;
+
+export function dispatchOccurrence(
   payload: RoutineFirePayload,
   now: Date = new Date(),
   jobId?: string,
+): Promise<string | undefined> {
+  const dispatching = app().routineDispatches;
+  const key = payload.routineId;
+  const turn = (dispatching.get(key) ?? Promise.resolve())
+    .catch(earlierDispatchFailsForItsOwnCaller)
+    .then(() => dispatchInTurn(payload, now, jobId));
+  dispatching.set(key, turn);
+  const release = () => {
+    if (dispatching.get(key) === turn) dispatching.delete(key);
+  };
+  turn.then(release, release);
+  return turn;
+}
+
+async function dispatchInTurn(
+  payload: RoutineFirePayload,
+  now: Date,
+  jobId: string | undefined,
 ): Promise<string | undefined> {
   const scheduledFor = new Date(payload.scheduledFor);
   const routine = await db.query.routines.findFirst({

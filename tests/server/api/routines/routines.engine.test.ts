@@ -371,6 +371,26 @@ describe("routine-fire dispatch", () => {
     expect(await sentJobs()).toHaveLength(0);
   });
 
+  it("a Run now racing the scheduled fire does not start a second run beside it", async () => {
+    const { routine } = await seedBotAndRoutine({ kind: "interval", minutes: 60 });
+    let next = ROUTINE_CONVERSATION;
+    vi.mocked(runtime.createConversation).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(next++), 20)),
+    );
+    const busy = new Set<number>();
+    vi.mocked(runtime.submit).mockImplementation(async (ref) => {
+      busy.add(Number(ref));
+    });
+    vi.mocked(runtime.isBusy).mockImplementation((ref) => busy.has(Number(ref)));
+
+    await Promise.all([
+      dispatchOccurrence(payloadOf(routine.id, SLOT), ON_TIME),
+      runNow(routine.id),
+    ]);
+
+    expect(vi.mocked(runtime.submit)).toHaveBeenCalledTimes(1);
+  });
+
   it("two Run now clicks in the same second are two runs", async () => {
     const { routine } = await seedBotAndRoutine({ kind: "cron", expr: "0 9 * * 1-5" });
     const first = await runNow(routine.id);
