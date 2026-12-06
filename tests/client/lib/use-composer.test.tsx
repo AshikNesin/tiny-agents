@@ -7,6 +7,7 @@
  * meanwhile). The draft lives in the real browser storage; only the upload
  * port is a fake, since uploading is network.
  */
+import { useEffect } from "react";
 import type { ChangeEvent, KeyboardEvent, SyntheticEvent } from "react";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
@@ -167,7 +168,9 @@ describe("useComposer caret placement", () => {
       draftKey: "caret-draft",
       uploads: { upload: async (file) => file.name },
     });
-    onReady(composer.setText);
+    useEffect(() => {
+      onReady(composer.setText);
+    });
     return <textarea {...composer.bind} />;
   }
 

@@ -280,7 +280,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
 
   useEffect(() => {
     if (!coarsePointer && enabled) textareaRef.current?.focus({ preventScroll: true });
-  }, [coarsePointer, enabled]);
+  }, [coarsePointer, enabled, textareaRef]);
 
   const stageFiles = (files: FileList | File[]) => {
     void uploads.stage(files);
