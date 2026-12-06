@@ -27,7 +27,7 @@ import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
 import { MemoryRouter } from "react-router-dom";
-import { AppQueryProvider } from "../query-provider";
+import { AppQueryProvider, testQueryClient } from "../query-provider";
 
 const TEMPLATES: ProviderTemplate[] = [
   { id: "anthropic", label: "Anthropic", kind: "anthropic", baseUrl: "https://api.anthropic.com" },
@@ -303,14 +303,16 @@ describe("Settings → Models · the claude-code plugin", () => {
 
   const kindsOffered = async () => {
     const user = userEvent.setup();
+    const client = testQueryClient();
     render(
-      <AppQueryProvider>
+      <AppQueryProvider client={client}>
         <ModelsSettings />
       </AppQueryProvider>,
     );
     await user.click(await screen.findByRole("button", { name: "Anthropic" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
+    await waitFor(() => expect(client.getQueryState(["features"])?.status).toBe("success"));
     return (await screen.findAllByRole("option")).map((option) => option.textContent);
   };
 
