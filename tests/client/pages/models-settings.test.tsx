@@ -311,7 +311,7 @@ describe("Settings → Models · the claude-code plugin", () => {
     await user.click(await screen.findByRole("button", { name: "Anthropic" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-    return screen.getAllByRole("option").map((option) => option.textContent);
+    return (await screen.findAllByRole("option")).map((option) => option.textContent);
   };
 
   const openPlanCard = async () => {
@@ -353,7 +353,8 @@ describe("Settings → Models · the claude-code plugin", () => {
 
   it("offers the Claude plan kind while the plugin is on", async () => {
     pluginsAre(["claude-code"]);
-    expect(await kindsOffered()).toContain("Claude plan");
+    await kindsOffered();
+    expect(await screen.findByRole("option", { name: "Claude plan" })).toBeInTheDocument();
   });
 
   it("shows a saved Claude plan's sign-in and settings only while the plugin is on", async () => {
