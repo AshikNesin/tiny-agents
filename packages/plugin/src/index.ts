@@ -5,6 +5,7 @@ import type {
   IncomingMessage,
   MessageAnswer,
   ModelMessage,
+  ModelProvider,
   ModelRequest,
   ToolHooks,
 } from "@tiny-agents/agent";
@@ -58,6 +59,7 @@ export interface Started {
 export interface PluginParts<Host, Surface, Tools = void> {
   id: string;
   toolsets?(input: Tools): readonly Capability[];
+  inference?(): readonly ModelProvider[];
   tools?: Omit<ToolHooks, "id">;
   messages?: {
     received?(message: IncomingMessage): MessageAnswer | void | Promise<MessageAnswer | void>;

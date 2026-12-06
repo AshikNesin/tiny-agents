@@ -8,10 +8,11 @@ export const KIND_LABEL: Record<ProviderKind, string> = {
   gemini: "Gemini",
   "cloudflare-ai-gateway": "Cloudflare AI Gateway",
   "claude-plan": "Claude plan",
+  plugin: "Plugin",
   faux: "Faux",
 };
 
-export const KINDS: Exclude<ProviderKind, "faux">[] = [
+export const KINDS: Exclude<ProviderKind, "faux" | "plugin">[] = [
   "anthropic",
   "openai-chat",
   "openai-responses",

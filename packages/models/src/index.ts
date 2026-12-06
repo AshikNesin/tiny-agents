@@ -23,3 +23,4 @@ export {
   type ProviderTemplate,
 } from "./discovery";
 export type * from "./types";
+export type { Provider as ModelProvider } from "@earendil-works/pi-ai/models";

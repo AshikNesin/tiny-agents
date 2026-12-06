@@ -12,7 +12,6 @@ import type { SseStream } from "./api/bots/bots.sse";
 import type { ChatTitler } from "./api/bots/chats.title";
 import type { SideCaller } from "./api/bots/side-call";
 import type { PluginListeners } from "./plugins";
-import type { TelegramBridge } from "./api/telegram/telegram.bridge";
 import type { AppAuth } from "@tiny-agents/github";
 import type { CodeGitHub } from "./api/code/code.github";
 import type { CodeBranchNamer } from "./api/code/code.naming";
@@ -49,7 +48,6 @@ export interface App {
   chatTitler?: ChatTitler;
   memoryTidier?: { sideCaller: SideCaller };
   pluginListeners?: readonly PluginListeners[];
-  telegram?: TelegramBridge;
   codeBranchNamer?: CodeBranchNamer;
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;

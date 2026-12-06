@@ -99,7 +99,7 @@ export interface RolesResponse {
 }
 
 export interface ModelEndpoint {
-  kind: Exclude<ProviderKind, "faux">;
+  kind: Exclude<ProviderKind, "faux" | "plugin">;
   baseUrl?: string | null;
   apiKey?: string;
   settings?: {

@@ -47,8 +47,11 @@ A feature that the assistant can run without is a plugin: one object from
 `definePlugin` (`@tiny-agents/plugin`), listed in `plugins()` in
 `apps/web/src/server/plugins.ts`. It may add toolsets, tool hooks that run
 inside the gate before and after every tool call, routes and jobs, and a
-`start` that returns listeners such as `turn.ended`. Memory is the first one,
-`apps/web/src/server/api/memories/memories.plugin.ts`.
+`start` that returns listeners such as `turn.ended`. `start` also gets a
+`channel` to hand messages to a bot, and `inference` adds model providers.
+Memory, skills, tasks, routines, artifacts, web, sandbox, browser, computer,
+code, pulls, reviews and connections are plugins, each in its folder's
+`<feature>.plugin.ts`.
 [ADR 0059](../adr/0059-a-small-core-and-plugins.md) says what is core and why.
 
 ## Request flow

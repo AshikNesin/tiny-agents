@@ -18,8 +18,8 @@ export function AccountActions({
   onCustomProviders: () => void;
   onDelete: () => void;
 }) {
-  const editable = account.kind !== "claude-plan" && account.kind !== "faux";
-  const checkable = account.kind !== "faux";
+  const editable = !["claude-plan", "faux", "plugin"].includes(account.kind);
+  const checkable = account.kind !== "faux" && account.kind !== "plugin";
   return (
     <CardAction className="flex flex-wrap gap-1 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start">
       <Button variant="ghost" size="sm" onClick={onToggle}>

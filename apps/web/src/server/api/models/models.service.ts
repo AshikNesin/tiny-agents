@@ -361,6 +361,11 @@ async function removeKey(itemId: string): Promise<void> {
 }
 
 async function discoverSaved(row: ProviderRow): Promise<DiscoveredModel[]> {
+  if (row.kind === "plugin") {
+    throw Boom.badRequest(
+      "A plugin provides this provider's models. Update the plugin to change them.",
+    );
+  }
   const key = await storedKey(row);
   return discoverAt({
     kind: row.kind as Kind,

@@ -26,6 +26,7 @@ export type ProviderKind =
   | "gemini"
   | "cloudflare-ai-gateway"
   | "claude-plan"
+  | "plugin"
   | "faux";
 
 export type ProviderStatus = "ok" | "unchecked" | "key_rejected" | "unreachable" | "locked";

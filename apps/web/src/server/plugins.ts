@@ -1,6 +1,6 @@
 import { logger } from "@groot/core/logger";
 import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
-import type { ModelConfig } from "@tiny-agents/models";
+import type { ModelConfig, ModelProvider } from "@tiny-agents/models";
 import {
   checkPlugins,
   hooksOf,
@@ -26,7 +26,6 @@ import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
-import { telegramPlugin } from "./api/telegram/telegram.plugin";
 import { webPlugin } from "./api/web/web.plugin";
 
 export interface PluginHost {
@@ -61,7 +60,6 @@ export function plugins(): readonly AppPlugin[] {
     pullsPlugin,
     reviewsPlugin,
     connectionsPlugin,
-    telegramPlugin,
   ]);
 }
 
@@ -80,6 +78,10 @@ export function pluginToolsets(
   list: readonly AppPlugin[] = plugins(),
 ): Capability[] {
   return list.flatMap((plugin) => [...(plugin.toolsets?.(input) ?? [])]);
+}
+
+export function pluginProviders(list: readonly AppPlugin[] = plugins()): ModelProvider[] {
+  return list.flatMap((plugin) => [...(plugin.inference?.() ?? [])]);
 }
 
 type ListenerArgument<E extends ListenerEvent> = Parameters<NonNullable<Listeners[E]>>[0];

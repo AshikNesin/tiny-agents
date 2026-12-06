@@ -41,11 +41,12 @@ import type { FeatureName } from "../../../shared/api/options";
 import {
   bindModelRuntime,
   loadModelConfig,
+  syncPluginModels,
   seedFauxModels,
   vaultCredentials,
 } from "../models/models.config";
 import { app } from "../../app-root";
-import { pluginHooks, pluginToolsets } from "../../plugins";
+import { pluginHooks, pluginProviders, pluginToolsets } from "../../plugins";
 
 type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
@@ -190,6 +191,7 @@ export async function openAgentRuntime(
 ): Promise<AgentRuntime> {
   const { env, ...rest } = options;
   const appVars = appEnv(env);
+  await syncPluginModels(pluginProviders());
   const modelConfig = await loadModelConfig();
   let opened: AgentRuntime | undefined;
   const instance = await AgentRuntime.open({
@@ -209,6 +211,7 @@ export async function openAgentRuntime(
 }
 
 function finishOpen(instance: AgentRuntime): AgentRuntime {
+  for (const provider of pluginProviders()) instance.models.setProvider(provider);
   instance.installCapability(botsCapability(instance));
   instance.installCapability(visionCapability(instance));
   bindModelRuntime(instance);
@@ -418,6 +421,7 @@ export async function openFauxAgentRuntime(
   models.setProvider(faux.provider);
 
   await seedFauxModels();
+  await syncPluginModels(pluginProviders());
   const modelConfig = await loadModelConfig();
   const instance = await AgentRuntime.open({
     ...handlers,

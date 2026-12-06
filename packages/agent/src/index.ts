@@ -151,6 +151,7 @@ export type {
   GatewayCustomProvider,
   ModelCatalog,
   ModelConfig,
+  ModelProvider,
   ModelRole,
   ModelRoute,
   ModelRow,

@@ -66,7 +66,29 @@ extensions do. Later, a plugin should be installable from npm.
 - A plugin runs in-process with the core's access. The gate's hooks apply to
   tool calls, not to what a plugin's own code does. Code that has not been
   read still belongs behind MCP.
-- Not built yet: the other modify points (`message.received`, `turn.start`,
-  `model.before`, `reply.before`), listeners for events other than
-  `turn.ended`, channel, inference and harness sockets, and a separate
-  database file for npm plugins.
+- Built since: the modify points `message.received` (a plugin may rewrite or
+  refuse a message), `context` (a plugin adds a system prompt section) and
+  `model.before` (a plugin rewrites the messages a model call sends);
+  listeners for every event in `Listeners` (`packages/plugin/src/index.ts`);
+  lint R27, so only `plugins.ts` imports a plugin; and the features below
+  moved onto plugins.
+- **Channel socket.** `start` receives `channel` (`Channel` in the contract,
+  `botChannel` in `apps/web/src/server/api/bots/bots.channel.ts`): `send`
+  hands a message to a bot as its owner. With the `turn.ended` listener and
+  `finishedReplyTo`, a plugin can bring any outside chat to a bot and carry
+  its reply back. No channel plugin ships; the socket is the point.
+- **Inference socket.** A plugin's `inference()` returns pi-ai providers. At
+  boot `syncPluginModels` (`apps/web/src/server/api/models/models.config.ts`)
+  writes each as a provider of kind `plugin` with its models, and the runtime
+  registers the providers themselves. They go into the tables, not only into
+  memory, because a bot's model and every model role are foreign keys to
+  `models`. Settings shows them read-only. A provider whose plugin is gone
+  stays, marked unreachable, so bots that use it say why.
+- **Not built, on purpose: the harness socket.** The one second harness,
+  Claude Code, needs pi-durable's harness, the gate and its own section of
+  the compiled conversation (`CompiledConversation.claude`), and engine kinds
+  run through the model catalog, its roles and the client. A socket would
+  generalize all of them for one implementation. Build it when a second
+  harness exists.
+- **Not built, on purpose: a database file per npm plugin.** No npm plugin
+  exists yet. Build it with the first one that needs storage of its own.

@@ -8,7 +8,7 @@ import {
 import { checkBaseUrl, OutboundRefusedError } from "./models.fetch";
 import type { CreateAccountDTO } from "./models.schema";
 
-export type Kind = Exclude<ProviderKind, "faux">;
+export type Kind = Exclude<ProviderKind, "faux" | "plugin">;
 
 export function refuseClaudeToken(key: string | undefined): void {
   if (key?.includes("sk-ant-oat")) {

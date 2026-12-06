@@ -7,6 +7,7 @@ import {
   PROVIDER_KINDS,
   type CredentialResolver,
   type ModelConfig,
+  type ModelProvider,
   type ModelRole,
   type ProviderAccount,
   type ProviderKind,
@@ -167,4 +168,52 @@ export async function seedFauxModels(
       })),
     )
     .onConflictDoNothing();
+}
+
+const PLUGIN_GONE = "Its plugin is not installed any more.";
+
+export async function syncPluginModels(fromPlugins: readonly ModelProvider[]): Promise<void> {
+  const offered = new Set(fromPlugins.map((provider) => provider.id));
+  for (const provider of fromPlugins) {
+    const [saved] = await db.select().from(providers).where(eq(providers.id, provider.id));
+    if (saved && saved.kind !== "plugin") {
+      throw new Error(
+        `A plugin's model provider uses the id "${provider.id}", which a provider in Settings → Models already has. Give the plugin's provider another id.`,
+      );
+    }
+    await db
+      .insert(providers)
+      .values({ id: provider.id, name: provider.name, kind: "plugin", status: "ok" })
+      .onConflictDoUpdate({
+        target: providers.id,
+        set: { name: provider.name, status: "ok", statusDetail: null },
+      });
+    for (const model of provider.getModels()) {
+      const fields = {
+        name: model.name,
+        contextWindow: model.contextWindow,
+        maxOutputTokens: model.maxTokens,
+        imageInput: model.input.includes("image"),
+        reasoning: model.reasoning,
+        missingSince: null,
+      };
+      await db
+        .insert(models)
+        .values({
+          id: `${provider.id}/${model.id}`,
+          providerId: provider.id,
+          upstreamId: model.id,
+          source: "discovered",
+          ...fields,
+        })
+        .onConflictDoUpdate({ target: models.id, set: fields });
+    }
+  }
+  const plugged = await db.select().from(providers).where(eq(providers.kind, "plugin"));
+  for (const row of plugged.filter((row) => !offered.has(row.id))) {
+    await db
+      .update(providers)
+      .set({ status: "unreachable", statusDetail: PLUGIN_GONE })
+      .where(eq(providers.id, row.id));
+  }
 }

@@ -69,6 +69,11 @@ export const PROVIDER_KINDS: Readonly<Record<ProviderKind, KindSpec>> = {
     engine: "claude-code",
     defaults: { contextWindow: 200_000, maxOutputTokens: 32_000 },
   },
+  plugin: {
+    label: "Plugin",
+    engine: "pi",
+    defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
+  },
   faux: {
     label: "Faux (tests)",
     engine: "pi",
