@@ -93,7 +93,7 @@ function showReview() {
   render(
     <MemoryRouter>
       <ConfirmProvider>
-        <PullReview reviewId="rv1" harnesses={[]} rows={[]} />
+        <PullReview reviewId="rv1" harnesses={[]} />
       </ConfirmProvider>
     </MemoryRouter>,
   );

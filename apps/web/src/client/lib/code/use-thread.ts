@@ -1,18 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { subscribeSse } from "../sse";
+import { errorMessage } from "../errors";
+import { RESOURCE_MUTATION, useResource } from "../../queries/resource";
+import { harnessOf, useCodeStore } from "../../store/code";
+import { turnStarts, type TurnStart } from "./transcript";
+import type { ThreadSendBody, ThreadSettingsBody } from "../../../shared/api/code";
 import {
   codeApi,
   codeStreams,
   type BackgroundJob,
   type CodeThreadEvent,
+  type HarnessInfo,
   type QueuedMessage,
+  type RecoveryAction,
+  type RequestAnswer,
   type ThreadSettings,
   type ThreadSnapshot,
   type ThreadSummary,
   type TranscriptItem,
 } from "./api";
 
-export interface ThreadState {
+interface ThreadState {
   loaded: boolean;
   error: string | null;
   thread: ThreadSummary | null;
@@ -122,7 +132,7 @@ export function applyThreadEvent(data: Data, event: CodeThreadEvent): Data {
   }
 }
 
-export function useCodeThread(id: string): ThreadState {
+function useThreadStream(id: string): ThreadState {
   const [data, setData] = useState<Data>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -186,5 +196,170 @@ export function useCodeThread(id: string): ThreadState {
     cursor: data.cursor,
     reload,
     setSettings,
+  };
+}
+
+export interface ThreadRow {
+  row: ThreadSummary | undefined;
+  harness: HarnessInfo | undefined;
+  error: string | null;
+}
+
+export function useThreadRow(id: string | undefined): ThreadRow {
+  const threads = useCodeStore((s) => s.threads);
+  const harnesses = useCodeStore((s) => s.harnesses);
+  const listed = id ? threads?.find((row) => row.id === id) : undefined;
+  const unlisted = useResource(
+    ["code", "thread", id],
+    async () => (await codeApi.get({ params: { id: id! } })).thread,
+    "Could not open this thread.",
+    { enabled: Boolean(id) && threads !== null && !listed },
+  );
+  const row = listed ?? unlisted.latest;
+  return {
+    row,
+    harness: row ? harnessOf(harnesses, row.instanceId) : undefined,
+    error: unlisted.loadError,
+  };
+}
+
+const NO_ROWS: ThreadSummary[] = [];
+const SEEN_AFTER_MS = 600;
+
+function useMarkSeen(id: string, cursor: number) {
+  const patchList = useCodeStore((s) => s.patch);
+  const client = useQueryClient();
+  const { mutate: markSeen } = useMutation({
+    mutationFn: (seen: { id: string; cursor: number }) =>
+      codeApi.markSeen({ params: { id: seen.id }, body: { cursor: seen.cursor } }),
+    onSuccess: (_done, seen) => client.invalidateQueries({ queryKey: ["code", "thread", seen.id] }),
+    ...RESOURCE_MUTATION,
+  });
+  useEffect(() => {
+    if (!cursor) return;
+    const mark = () => {
+      if (document.visibilityState !== "visible") return;
+      patchList(id, { unread: false, followed: true });
+      markSeen({ id, cursor });
+    };
+    const timer = setTimeout(mark, SEEN_AFTER_MS);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", mark);
+    };
+  }, [id, cursor, patchList, markSeen]);
+}
+
+async function attempt(what: string, action: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    toast.error(errorMessage(error, `Could not ${what}.`));
+    return false;
+  }
+}
+
+export interface CodeThread extends ThreadState {
+  row: ThreadSummary | undefined;
+  listRow: ThreadSummary | undefined;
+  rows: ThreadSummary[];
+  starts: TurnStart[];
+  send(body: ThreadSendBody): Promise<void>;
+  stop(): Promise<boolean>;
+  stopSubagent(childId: string): Promise<boolean>;
+  killJob(jobId: string): Promise<boolean>;
+  actOnQueued(qid: string, action: "send" | "cancel", what: string): Promise<boolean>;
+  recover(action: RecoveryAction): Promise<boolean>;
+  respond(requestId: string, answer: RequestAnswer): Promise<void>;
+  rewind(startId: string, text: string): Promise<void>;
+  retry(startId: string): Promise<boolean>;
+  compact(): Promise<boolean>;
+  changeSettings(change: ThreadSettingsBody, note?: string): Promise<boolean>;
+}
+
+export function useCodeThread(
+  id: string,
+  harness: HarnessInfo,
+  onReplaced?: () => void,
+): CodeThread {
+  const state = useThreadStream(id);
+  const rows = useCodeStore((s) => s.threads) ?? NO_ROWS;
+  const listRow = rows.find((r) => r.id === id);
+  useMarkSeen(id, state.cursor);
+  const { items, working, setSettings } = state;
+  const starts = useMemo(() => turnStarts(items), [items]);
+  const replaced = useRef(onReplaced);
+  useEffect(() => {
+    replaced.current = onReplaced;
+  });
+
+  const actions = useMemo(() => {
+    const rewind = async (startId: string, text: string) => {
+      const turn = starts.findIndex((start) => start.id === startId);
+      if (turn < 0) return;
+      const result = await codeApi.rewind({
+        params: { id },
+        body: { at: starts[turn]!.at, turn, turns: starts.length, text },
+      });
+      replaced.current?.();
+      toast.success(
+        result.filesRestored
+          ? "Went back to before that turn, files included"
+          : "Went back to before that turn; the files were left as they are",
+        {
+          action: {
+            label: "Undo",
+            onClick: () =>
+              void codeApi
+                .undoRewind({ params: { id }, body: { replaced: result.replaced } })
+                .then(() => replaced.current?.())
+                .catch((error: unknown) => toast.error(errorMessage(error, "Could not undo."))),
+          },
+        },
+      );
+    };
+    return {
+      send: async (body: ThreadSendBody) => {
+        await codeApi.send({ params: { id }, body });
+      },
+      stop: () => attempt(`stop ${harness.label}`, () => codeApi.interrupt({ params: { id } })),
+      stopSubagent: (childId: string) =>
+        attempt("stop the subagent", () => codeApi.interrupt({ params: { id: childId } })),
+      killJob: (jobId: string) =>
+        attempt("kill the job", () => codeApi.killJob({ params: { id, job: jobId } })),
+      actOnQueued: (qid: string, action: "send" | "cancel", what: string) =>
+        attempt(what, () => codeApi.queued({ params: { id, qid, action } })),
+      recover: (action: RecoveryAction) =>
+        attempt(action, () => codeApi.recover({ params: { id }, body: { action } })),
+      respond: async (requestId: string, answer: RequestAnswer) => {
+        await codeApi.respond({ params: { id, rid: requestId }, body: answer });
+      },
+      rewind,
+      retry: async (startId: string) => {
+        const start = starts.find((candidate) => candidate.id === startId);
+        return start ? attempt("run it again", () => rewind(startId, start.text)) : false;
+      },
+      compact: () =>
+        attempt("compact", async () => {
+          await codeApi.send({ params: { id }, body: { message: "/compact", queue: working } });
+          toast.success("Compacting the context");
+        }),
+      changeSettings: (change: ThreadSettingsBody, note = "Takes effect on the next turn") =>
+        attempt("change the settings", async () => {
+          setSettings(await codeApi.settings({ params: { id }, body: change }));
+          toast.success(note);
+        }),
+    };
+  }, [id, harness.label, starts, working, setSettings]);
+
+  return {
+    ...state,
+    row: state.thread ?? listRow,
+    listRow,
+    rows,
+    starts,
+    ...actions,
   };
 }

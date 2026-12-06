@@ -72,7 +72,7 @@ describe("a PR review's header", () => {
           <Routes>
             <Route
               path="/code/reviews/:id"
-              element={<PullReview reviewId="rv1" harnesses={[]} rows={[]} />}
+              element={<PullReview reviewId="rv1" harnesses={[]} />}
             />
             <Route path="/terminal" element={<p>Terminal page</p>} />
           </Routes>

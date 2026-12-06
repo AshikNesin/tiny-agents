@@ -78,7 +78,7 @@ describe("the review assistant's model", () => {
     render(
       <MemoryRouter>
         <ConfirmProvider>
-          <PullReview reviewId="rv1" harnesses={[]} rows={[]} />
+          <PullReview reviewId="rv1" harnesses={[]} />
         </ConfirmProvider>
       </MemoryRouter>,
     );
@@ -100,7 +100,7 @@ describe("the review assistant's model", () => {
     const page = (
       <MemoryRouter>
         <ConfirmProvider>
-          <PullReview reviewId="rv1" harnesses={[]} rows={[]} />
+          <PullReview reviewId="rv1" harnesses={[]} />
         </ConfirmProvider>
       </MemoryRouter>
     );

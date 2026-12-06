@@ -9,7 +9,7 @@ import { useConfirm } from "@groot/ui/primitives";
 import { CommandPaletteTrigger } from "@groot/shell/components/CommandPalette";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { Spinner } from "../../components/ui/spinner";
-import { codeApi, threadPath } from "../../lib/code/api";
+import { threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
 import { listOrder, statusSections } from "../../lib/code/list";
 import { reviewPath, useProjects } from "../../lib/code/projects";
@@ -19,8 +19,8 @@ import { usePullActions } from "../../lib/code/use-thread-pulls";
 import { errorMessage } from "../../lib/errors";
 import type { WorkflowName } from "../../../shared/code-status";
 import { useLiveChanges } from "../../lib/code/use-live-changes";
-import { useResource } from "../../queries/resource";
-import { harnessOf, useCodeStore } from "../../store/code";
+import { useThreadRow } from "../../lib/code/use-thread";
+import { useCodeStore } from "../../store/code";
 import { useUiStore, type CodePane } from "../../store/ui";
 import { PageKeys, Kbd, useKeyCommands, type KeyCommand } from "../../components/keys";
 import type { FilesFocus } from "./FilesPane";
@@ -170,17 +170,7 @@ export function CodeWorkspace() {
     [harnessList, statuses],
   );
   const listed = useMemo(() => threads?.filter((t) => !t.review) ?? null, [threads]);
-  const rows = threads ?? [];
-  const listedRow = rows.find((r) => r.id === threadId);
-  const unlisted = useResource(
-    ["code", "thread", threadId],
-    async () => (await codeApi.get({ params: { id: threadId! } })).thread,
-    "Could not open this thread.",
-    { enabled: Boolean(threadId) && threads !== null && !listedRow },
-  );
-  const row = listedRow ?? unlisted.latest;
-  const unlistedError = unlisted.loadError;
-  const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
+  const { row, harness, error: unlistedError } = useThreadRow(threadId);
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const openPane: CodePane | null = threadId && pane && project ? pane : null;
   const wide = Boolean(openPane) && paneWide;
@@ -490,7 +480,7 @@ export function CodeWorkspace() {
           </div>
         }
       >
-        <PullReview reviewId={reviewId} harnesses={harnesses} rows={rows} />
+        <PullReview reviewId={reviewId} harnesses={harnesses} />
       </Suspense>
     );
   }
@@ -534,7 +524,6 @@ export function CodeWorkspace() {
             key={`${threadId}:${epoch}`}
             id={threadId}
             harness={harness}
-            rows={rows}
             onReplaced={() => setEpoch((was) => was + 1)}
             projectName={project?.name}
             branch={row.branch}

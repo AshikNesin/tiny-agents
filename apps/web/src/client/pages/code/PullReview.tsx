@@ -28,7 +28,7 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { type HarnessInfo, type ThreadSummary } from "../../lib/code/api";
+import { type HarnessInfo } from "../../lib/code/api";
 import { reviewsApi } from "../../lib/reviews-api";
 import { useResource } from "../../queries/resource";
 import {
@@ -37,7 +37,7 @@ import {
   useThreadCommenting,
   useThreadComments,
 } from "../../lib/code/comments";
-import { harnessOf } from "../../store/code";
+import { harnessOf, useCodeStore } from "../../store/code";
 import type { PullReviewView } from "../../../shared/api/reviews";
 import { ThreadView } from "./ThreadView";
 import { DEFAULT, ModelPicker, useHarnessModels } from "./controls";
@@ -56,11 +56,9 @@ const STARTERS = ["Summarize this PR", "What could break?", "Is it tested well?"
 export function PullReview({
   reviewId,
   harnesses,
-  rows,
 }: {
   reviewId: string;
   harnesses: HarnessInfo[];
-  rows: ThreadSummary[];
 }) {
   const navigate = useNavigate();
   const reviewKey = ["code", "reviews", "detail", reviewId];
@@ -89,7 +87,7 @@ export function PullReview({
   const wide = view.wide;
 
   const threadId = review?.threadId ?? null;
-  const assistantRow = threadId ? rows.find((r) => r.id === threadId) : undefined;
+  const assistantRow = useCodeStore((s) => s.threads?.find((r) => r.id === threadId));
   const commentKey = threadId ?? review?.key;
   const commenting = useThreadCommenting(commentKey, () => undefined);
   const github = useThreadCommenting(githubCommentsKey(reviewId), () => undefined);
@@ -389,7 +387,6 @@ export function PullReview({
               <Assistant
                 review={review}
                 harnesses={harnesses}
-                rows={rows}
                 onStarted={(id) => setReview({ ...review, threadId: id })}
               />
             </div>
@@ -506,12 +503,10 @@ function MoreActions({
 function Assistant({
   review,
   harnesses,
-  rows,
   onStarted,
 }: {
   review: PullReviewView;
   harnesses: HarnessInfo[];
-  rows: ThreadSummary[];
   onStarted(threadId: string): void;
 }) {
   const threadId = review.threadId;
@@ -526,16 +521,7 @@ function Assistant({
       />
     );
   }
-  return (
-    <ThreadView
-      key={threadId}
-      header={false}
-      id={threadId}
-      harness={harness}
-      rows={rows}
-      insert={null}
-    />
-  );
+  return <ThreadView key={threadId} header={false} id={threadId} harness={harness} insert={null} />;
 }
 
 function AskFirst({
