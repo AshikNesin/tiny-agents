@@ -132,7 +132,7 @@ export async function outboundFetch(
     });
     const redirected = response.status >= 300 && response.status < 400;
     const location = redirected ? response.headers.get("location") : null;
-    if (!location) return response;
+    if (!location || init.redirect === "manual") return response;
     await response.body?.cancel().catch(releaseFailed);
     const next = new URL(location, target.url);
     const at = { url: next, hop: hop + 1 };

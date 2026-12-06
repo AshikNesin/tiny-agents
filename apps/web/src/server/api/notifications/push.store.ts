@@ -9,9 +9,10 @@ import type {
 import { lookup } from "node:dns/promises";
 import {
   OutboundRefusedError,
-  pinnedFetch,
+  outboundFetch,
   resolvePublic,
   type HostResolver,
+  type OutboundPolicy,
 } from "@tiny-agents/agent/node";
 import { db, pushSubscriptions } from "../../db";
 import { app } from "../../app-root";
@@ -56,9 +57,15 @@ export const pushFetch = async (
   init?: RequestInit,
 ): Promise<Response> => {
   const url = new URL(String(input));
-  const { addresses } = await resolvePublic(url, { allowPrivateNetwork: false, resolveHost });
-  const send = app().pushSend ?? pinnedFetch;
-  return (await send(url, addresses, init ?? {})) as unknown as Response;
+  const policy: OutboundPolicy = {
+    allowPrivateNetwork: false,
+    credentialHeaders: ["authorization"],
+    httpsOnly: true,
+    resolveHost,
+    ...(app().pushSend && { send: app().pushSend }),
+  };
+  const target = await resolvePublic(url, policy);
+  return (await outboundFetch(target, init ?? {}, policy)) as unknown as Response;
 };
 
 export async function refreshActiveDevices(): Promise<number> {
