@@ -15,7 +15,7 @@ import { isOwnerTurn } from "../../../../apps/web/src/server/api/bots/bots.owner
 import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
 import {
   closeAgentRuntime,
-  openFauxAgentRuntime,
+  openAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
 import { botGuests, db, routines, tasks } from "../../../../apps/web/src/server/db";
 import { resetAppTables, seedBot, until } from "../../fixtures";
@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 async function tasksChat(): Promise<{ runtime: AgentRuntime; ref: number }> {
-  const runtime = await openFauxAgentRuntime(":memory:", { env: {} });
+  const runtime = await openAgentRuntime({ storePath: ":memory:", env: {}, models: "scripted" });
   const ref = await runtime.createConversation({
     modelId: TEST_MODEL,
     systemPrompt: "",

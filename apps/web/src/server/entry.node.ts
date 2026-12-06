@@ -27,12 +27,7 @@ import { startNotifications, notifyVaultAlert } from "./api/notifications/notifi
 import { extractionSweep } from "./api/uploads/uploads.extraction";
 import { systemStarted } from "./api/notifications/notifications.events";
 import { attachWebPush } from "./api/notifications/push.channel";
-import {
-  closeAgentRuntime,
-  openAgentRuntime,
-  openFauxAgentRuntime,
-  agentRuntimeReady,
-} from "./api/bots/bots.runtime";
+import { closeAgentRuntime, openAgentRuntime, agentRuntimeReady } from "./api/bots/bots.runtime";
 import { endAllSse } from "./api/bots/bots.sse";
 import { turnLifecycle } from "./api/bots/bots.settled";
 import { sweepBotReleases } from "./api/bots/bot-resources";
@@ -108,9 +103,12 @@ async function openRuntime(turnHooks: AgentHooks): Promise<AgentRuntime> {
     },
   };
   try {
-    return fauxMode()
-      ? await openFauxAgentRuntime(agentDbPath(), { ...runtimeOptions, env: process.env })
-      : await openAgentRuntime({ storePath: agentDbPath(), ...runtimeOptions, env: process.env });
+    return await openAgentRuntime({
+      storePath: agentDbPath(),
+      ...runtimeOptions,
+      env: process.env,
+      models: fauxMode() ? "scripted" : "live",
+    });
   } catch (error) {
     logger.error({ error }, "Failed to open agent runtime");
     process.exit(1);

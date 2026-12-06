@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   closeAgentRuntime,
-  openFauxAgentRuntime,
+  openAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
 import { TEST_MODEL } from "../../../../packages/agent/src/testing";
 import { resetAppTables, seedBot, until } from "../../fixtures";
@@ -12,7 +12,7 @@ afterEach(async () => {
 });
 
 async function fauxWith(toolkit: string) {
-  const runtime = await openFauxAgentRuntime(":memory:", { env: {} });
+  const runtime = await openAgentRuntime({ storePath: ":memory:", env: {}, models: "scripted" });
   const ref = await runtime.createConversation({
     modelId: TEST_MODEL,
     systemPrompt: "Base prompt.",

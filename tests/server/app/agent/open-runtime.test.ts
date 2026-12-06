@@ -21,6 +21,7 @@ describe("openAgentRuntime (production shape)", () => {
     const runtime = await openAgentRuntime({
       storePath: join(dir, "agent.db"),
       env: process.env,
+      models: "live",
       onFatal: () => undefined,
       onReport: () => undefined,
     });
