@@ -10,6 +10,7 @@ message-steering/held-after-reload
 message-steering/stopped
 questions/dismissed
 self-improve/read-more
+chats/history
 tool-permissions/denied
 yolo/auto-approved
 # The sidebar's unread badge, the "New messages" divider or a relay landing
@@ -22,11 +23,24 @@ shared-bots/guest-view
 vault/deleted
 vault/unlinked
 jobs/detail-failed
+# A deleted bot's chat: its log region renders with or without its label.
+bot-settings/deleted
 # Seen on a third frozen run: the sidebar's preview line catches a reply
 # mid-stream or the other person's message first.
 message-steering/steer-answered
 shared-bots/owner-sees-guest
 shared-bots/owner-shared-chat
+artifacts/html-artifact-in-frame
+chats/edited
+chats/folded
+message-steering/followup-queued
+questions/chat-dismissed
+questions/answered
+tool-permissions/off
+# The sidebar's "Active" region shows while a reply still streams.
+artifacts/markdown-history
+artifacts/markdown-restored
+artifacts/markdown-v2
 # The job's detail page still loading its logs.
 jobs/detail-created
 # The bot list on a skill depends on bots earlier journeys in the same group

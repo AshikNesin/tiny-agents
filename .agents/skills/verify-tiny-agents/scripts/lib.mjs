@@ -35,6 +35,9 @@ const FIXED_NOW = process.env.TA_VERIFY_FIXED_NOW;
 /** A unique suffix per drive: the instance DB outlives a single journey. Pinned on a frozen run. */
 export const stamp = FIXED_NOW ? "fixed" : Date.now().toString(36);
 
+/** The app's "now": the pinned time on a frozen run, so dates a journey writes fall on its "today". */
+export const now = () => (FIXED_NOW ? new Date(FIXED_NOW) : new Date());
+
 async function launch(args) {
   const headless = process.env.TA_VERIFY_HEADED !== "1";
   const explicit = process.env.TA_VERIFY_CHROMIUM;
@@ -85,6 +88,16 @@ export async function openToolGroups(page, count = 1) {
   for (const group of await groups.all()) {
     if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
   }
+}
+
+// The account menu re-renders while the page's first queries settle, which can
+// detach its items mid-click. Reopen it until the item's click lands.
+export async function openAccountMenuItem(page, name) {
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Account and navigation" }).click();
+    await page.getByRole("menuitem", { name }).click({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 export async function showLiveView(page, which) {

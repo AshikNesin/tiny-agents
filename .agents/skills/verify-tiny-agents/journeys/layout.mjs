@@ -9,7 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { journey } from "../scripts/lib.mjs";
+import { journey, now } from "../scripts/lib.mjs";
 import { CHECKS, VIEWPORTS, layoutPages, probe } from "../scripts/layout-probe.mjs";
 
 const viewport = process.env.LAYOUT_VIEWPORT ?? "phone";
@@ -54,7 +54,7 @@ await journey(
       await api.post("/tasks", {
         title: long(300),
         description: long(300),
-        dueAt: new Date().toISOString(),
+        dueAt: now().toISOString(),
       });
       await api.post("/routines", {
         botId: bot.id,

@@ -1,6 +1,6 @@
 // Feature: skills (features/skills.md). Create (with validation), edit + preview, persist,
 // assign to a bot from both sides, search, import a pasted SKILL.md, delete.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, openAccountMenuItem } from "../scripts/lib.mjs";
 
 await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `verify-skill-${stamp}`;
@@ -22,8 +22,10 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
 
   await step("open Skills from the account menu", async () => {
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: "Skills" }).click();
+    await expect(page.getByRole("link", { name: botName }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await openAccountMenuItem(page, "Skills");
     await expect(page).toHaveURL(/\/skills$/);
     await expect(page.getByRole("heading", { name: "Skills", exact: true })).toBeVisible();
   });

@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { journey, expect, DEMO } from "../scripts/lib.mjs";
+import { journey, expect, DEMO, openAccountMenuItem } from "../scripts/lib.mjs";
 
 // The MCP SDK is a dependency of packages/agent, not of the repo root.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -151,8 +151,10 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
   });
 
   await step("open Connections from the account menu", async () => {
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: "Connections" }).click();
+    await expect(page.getByRole("link", { name: botName }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await openAccountMenuItem(page, "Connections");
     await expect(page).toHaveURL(/\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   });
