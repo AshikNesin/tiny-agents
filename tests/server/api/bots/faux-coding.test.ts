@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/
 import {
   closeAgentRuntime,
   getAgentRuntime,
-  openFauxAgentRuntime,
+  openAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
 import { closeSandboxConnections } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { TEST_MODEL } from "../../../../packages/agent/src/testing";
@@ -33,8 +33,10 @@ beforeAll(async () => {
 afterAll(() => server?.close());
 
 async function fauxOnSandbox() {
-  const runtime = await openFauxAgentRuntime(":memory:", {
+  const runtime = await openAgentRuntime({
+    storePath: ":memory:",
     env: { SANDBOX_HOST: "127.0.0.1", SANDBOX_PORT: String(server.port) },
+    models: "scripted",
   });
   cleanups.push(async () => {
     await closeAgentRuntime();

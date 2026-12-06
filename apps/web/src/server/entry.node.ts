@@ -27,18 +27,12 @@ import { startNotifications, notifyVaultAlert } from "./api/notifications/notifi
 import { extractionSweep } from "./api/uploads/uploads.extraction";
 import { systemStarted } from "./api/notifications/notifications.events";
 import { attachWebPush } from "./api/notifications/push.channel";
-import {
-  closeAgentRuntime,
-  openAgentRuntime,
-  openFauxAgentRuntime,
-  agentRuntimeReady,
-} from "./api/bots/bots.runtime";
+import { closeAgentRuntime, openAgentRuntime, agentRuntimeReady } from "./api/bots/bots.runtime";
 import { endAllSse } from "./api/bots/bots.sse";
 import { turnLifecycle } from "./api/bots/bots.settled";
 import { sweepBotReleases } from "./api/bots/bot-resources";
 import { setVaultAlertSink } from "./api/vault/vault.alerts";
 import { importStoredSecrets } from "./api/vault/vault.import";
-import { setChatTitler } from "./api/bots/chats.title";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
 import { closeSandboxConnections, writeSandboxPublicKey } from "./api/sandbox/sandbox-host";
@@ -108,9 +102,12 @@ async function openRuntime(turnHooks: AgentHooks): Promise<AgentRuntime> {
     },
   };
   try {
-    return fauxMode()
-      ? await openFauxAgentRuntime(agentDbPath(), { ...runtimeOptions, env: process.env })
-      : await openAgentRuntime({ storePath: agentDbPath(), ...runtimeOptions, env: process.env });
+    return await openAgentRuntime({
+      storePath: agentDbPath(),
+      ...runtimeOptions,
+      env: process.env,
+      models: fauxMode() ? "scripted" : "live",
+    });
   } catch (error) {
     logger.error({ error }, "Failed to open agent runtime");
     process.exit(1);
@@ -148,6 +145,7 @@ async function main(): Promise<void> {
     start: async () => {
       runtime = await openRuntime(turns.hooks);
       sideCaller = fauxMode() ? undefined : createSideCaller(runtime);
+      appRoot().sideCaller = sideCaller;
     },
     stop: () => closeAgentRuntime(),
   });
@@ -203,14 +201,6 @@ async function main(): Promise<void> {
     stop: async () => {
       stopTurns();
       await plugins?.stop();
-    },
-  });
-
-  add({
-    name: "chat titles",
-    needs: ["agent runtime"],
-    start: () => {
-      setChatTitler(sideCaller && { sideCaller });
     },
   });
 

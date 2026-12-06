@@ -389,13 +389,11 @@ describe("code toolkit", () => {
 });
 
 describe("a hand-off thread's title", () => {
-  afterEach(() => installAppForTests({ codeBranchNamer: undefined }));
+  afterEach(() => installAppForTests({ sideCaller: undefined }));
 
   it("is a short summary of the task, like a thread the owner starts", async () => {
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: { complete: async () => "title: Fix login redirect\nbranch: fix-login" },
-      },
+      sideCaller: { complete: async () => "title: Fix login redirect\nbranch: fix-login" },
     });
     ok(
       await codeStore.start({

@@ -17,6 +17,7 @@ import { db, guests, pushSubscriptions } from "../../../apps/web/src/server/db";
 import { attachWebPush } from "../../../apps/web/src/server/api/notifications/push.channel";
 import { clearVapidKeysForTests } from "../../../apps/web/src/server/api/notifications/push.vapid";
 import { approvalRequested } from "../../../apps/web/src/server/api/notifications/notifications.events";
+import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 import { eventually } from "../fixtures/until";
@@ -26,6 +27,7 @@ vi.mock("node:dns/promises", () => ({ lookup, default: { lookup } }));
 
 const app = createTestApp();
 const fetchSpy = vi.spyOn(globalThis, "fetch");
+const pinned: { url: string; addresses: string[] }[] = [];
 let owner: string;
 let guest: string;
 
@@ -80,6 +82,13 @@ beforeEach(async () => {
   lookup.mockResolvedValue([{ address: "142.250.70.42", family: 4 }]);
   fetchSpy.mockReset();
   fetchSpy.mockResolvedValue(new Response(null, { status: 201 }));
+  pinned.length = 0;
+  installAppForTests({
+    pushSend: async (url, addresses, init) => {
+      pinned.push({ url: url.href, addresses: [...addresses] });
+      return fetch(url.href, init);
+    },
+  });
 });
 
 afterAll(async () => {
@@ -222,6 +231,29 @@ describe("push device routes", () => {
       token: owner,
     });
     expect(gone.status).toBe(404);
+  });
+
+  it("send only to the address the endpoint resolves to now, and never to a private one", async () => {
+    const device = phone();
+    const { body } = await api<{ id: string }>(app, "/api/v1/notifications/devices", {
+      method: "POST",
+      token: owner,
+      json: device.body,
+    });
+    const test = () =>
+      api(app, `/api/v1/notifications/devices/${body.data!.id}/test`, {
+        method: "POST",
+        token: owner,
+      });
+
+    await test();
+    expect(pinned).toEqual([{ url: device.body.endpoint, addresses: ["142.250.70.42"] }]);
+
+    lookup.mockResolvedValue([{ address: "10.0.0.7", family: 4 }]);
+    const rebound = await test();
+    expect(rebound.body.data).not.toEqual({ ok: true });
+    expect(pinned).toHaveLength(1);
+    expect(pushedTo(device.body.endpoint)).toHaveLength(1);
   });
 
   it("revoke a device its push service forgot", async () => {

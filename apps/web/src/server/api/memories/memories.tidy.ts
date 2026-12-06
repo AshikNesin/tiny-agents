@@ -30,10 +30,6 @@ const tidySchema = z.object({
 
 type TidyPlan = z.infer<typeof tidySchema>;
 
-export function setMemoryTidier(next: { sideCaller: SideCaller } | undefined): void {
-  app().memoryTidier = next;
-}
-
 function buildTidyPrompt(
   botName: string,
   ownerName: string | undefined,
@@ -180,8 +176,8 @@ export async function tidyBotMemories(
 }
 
 export async function tidyAllMemories(now: Date = new Date()): Promise<void> {
-  const tidier = app().memoryTidier;
-  if (!tidier) return;
+  const sideCaller = app().sideCaller;
+  if (!sideCaller) return;
   const enabled = await db
     .select({ id: bots.id })
     .from(bots)
@@ -193,7 +189,7 @@ export async function tidyAllMemories(now: Date = new Date()): Promise<void> {
     );
   for (const bot of enabled) {
     try {
-      await tidyBotMemories(bot.id, tidier.sideCaller, now);
+      await tidyBotMemories(bot.id, sideCaller, now);
     } catch (error) {
       logger.warn({ error, botId: bot.id }, "Memory tidy failed for a bot");
     }

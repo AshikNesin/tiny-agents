@@ -1,8 +1,8 @@
+import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { asc, eq } from "drizzle-orm";
 import { memoryLedger } from "../../../../apps/web/src/server/api/memories/memories.ledger";
 import {
-  setMemoryTidier,
   tidyAllMemories,
   tidyBotMemories,
 } from "../../../../apps/web/src/server/api/memories/memories.tidy";
@@ -168,11 +168,11 @@ describe("weekly memory tidy", () => {
     await db.update(bots).set({ memoryEnabled: false }).where(eq(bots.id, off));
     await tidyAllMemories();
     const sideCaller = caller('{"merge":[],"stale":[]}');
-    setMemoryTidier({ sideCaller });
+    installAppForTests({ sideCaller });
     try {
       await tidyAllMemories();
     } finally {
-      setMemoryTidier(undefined);
+      installAppForTests({ sideCaller: undefined });
     }
     expect(sideCaller.complete).toHaveBeenCalledTimes(1);
     expect(sideCaller.complete.mock.calls[0]![0].botId).toBe(on);

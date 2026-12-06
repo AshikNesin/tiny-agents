@@ -77,7 +77,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setCodeHub(undefined);
-  installAppForTests({ codeGitHub: undefined, codeBranchNamer: undefined });
+  installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
 });
 

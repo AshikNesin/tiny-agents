@@ -3,7 +3,7 @@ import type { AgentRuntime } from "../../../packages/agent/src/runtime";
 import { openTestRuntime, TEST_MODEL } from "../../../packages/agent/src/testing";
 import {
   closeAgentRuntime,
-  openFauxAgentRuntime,
+  openAgentRuntime,
 } from "../../../apps/web/src/server/api/bots/bots.runtime";
 import { until } from "../fixtures";
 
@@ -77,7 +77,7 @@ describe("U10: the faux queues", () => {
   });
 
   it("the faux dev runtime holds 1000 responses", async () => {
-    const runtime = await openFauxAgentRuntime(":memory:", { env: {} });
+    const runtime = await openAgentRuntime({ storePath: ":memory:", env: {}, models: "scripted" });
     expect(opened).toHaveLength(1);
     const [{ faux, filled }] = opened as [(typeof opened)[number]];
     expect(filled).toHaveLength(1000);

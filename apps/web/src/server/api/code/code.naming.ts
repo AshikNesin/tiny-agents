@@ -1,16 +1,7 @@
 import type { HarnessInstance } from "@tiny-agents/code/contracts";
 import { logger } from "@groot/core/logger";
 import { app } from "../../app-root";
-import type { SideCaller } from "../bots/side-call";
 import { branchSlug, cleanBranchSlug } from "./code.branches";
-
-export interface CodeBranchNamer {
-  sideCaller: SideCaller;
-}
-
-export function setCodeBranchNamer(next: CodeBranchNamer | undefined): void {
-  app().codeBranchNamer = next;
-}
 
 const NAME_TIMEOUT_MS = 8_000;
 const TASK_CHARS = 1_500;
@@ -64,10 +55,10 @@ function line(answer: string, label: RegExp): string | undefined {
 }
 
 export async function threadNames(task: string): Promise<{ slug: string; title: string | null }> {
-  const namer = app().codeBranchNamer;
+  const sideCaller = app().sideCaller;
   const text = task.trim().slice(0, TASK_CHARS);
-  if (namer && text) {
-    const answer = await namer.sideCaller.complete({
+  if (sideCaller && text) {
+    const answer = await sideCaller.complete({
       role: "chat_title",
       system: THREAD_SYSTEM,
       user: `Task:\n${text}`,
@@ -99,10 +90,10 @@ export async function pullTitle(input: {
   thread: string | null;
   commits: string[];
 }): Promise<string | null> {
-  const namer = app().codeBranchNamer;
-  if (!namer || input.commits.length === 0) return null;
+  const sideCaller = app().sideCaller;
+  if (!sideCaller || input.commits.length === 0) return null;
   const subjects = input.commits.slice(-MAX_COMMITS).map((s) => `- ${s.slice(0, 120)}`);
-  const answer = await namer.sideCaller.complete({
+  const answer = await sideCaller.complete({
     role: "chat_title",
     system: PULL_SYSTEM,
     user: [

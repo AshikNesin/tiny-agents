@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, createTestApp } from "../helpers";
 import { db, botChats } from "../../../apps/web/src/server/db";
-import { setChatTitler } from "../../../apps/web/src/server/api/bots/chats.title";
+import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import type { SideCaller } from "../../../apps/web/src/server/api/bots/side-call";
 import { CHAT_WINDOW } from "../../../packages/agent/src/transcript";
 import type { AgentRuntime } from "../../../packages/agent/src/index";
@@ -81,12 +81,12 @@ describe("Past chats", () => {
   beforeEach(async () => {
     rt = await openAppRuntime();
     runtime = spyOnRuntime(rt);
-    setChatTitler(undefined);
+    installAppForTests({ sideCaller: undefined });
     await resetAppTables();
   });
 
   afterEach(async () => {
-    setChatTitler(undefined);
+    installAppForTests({ sideCaller: undefined });
     await resetAppTables();
     await closeAppRuntime();
   });
@@ -281,7 +281,7 @@ describe("Past chats", () => {
     const complete = vi
       .fn<SideCaller["complete"]>()
       .mockResolvedValue('"Goa trip: December flights."');
-    setChatTitler({ sideCaller: { complete } });
+    installAppForTests({ sideCaller: { complete } });
     const bot = await createBot();
     await converse(bot.id, "Find flights to Goa");
 

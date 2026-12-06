@@ -49,15 +49,15 @@ function remember(key: string, value: string | null) {
 }
 
 export async function suggestNext(threadId: string, input: SuggestInput): Promise<string | null> {
-  const namer = app().codeBranchNamer;
-  if (!namer) return null;
+  const sideCaller = app().sideCaller;
+  if (!sideCaller) return null;
   const typed = (input.typed ?? "").trimStart().slice(0, TYPED_CHARS);
   const agent = tail(input.agent.trim(), AGENT_CHARS);
   const user = tail(input.user.trim(), USER_CHARS);
   const key = createHash("sha256").update([threadId, user, agent, typed].join("\0")).digest("hex");
   const cache = app().codeSuggestions;
   if (cache.has(key)) return cache.get(key) ?? null;
-  const answer = await namer.sideCaller.complete({
+  const answer = await sideCaller.complete({
     role: "chat_title",
     system: SYSTEM,
     user: [

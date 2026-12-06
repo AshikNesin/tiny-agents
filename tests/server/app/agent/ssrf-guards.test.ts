@@ -6,11 +6,8 @@ import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-d
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VaultBroker } from "../../../../packages/agent/src/vault";
-import {
-  createWebToolkit,
-  pinnedFetch,
-  type PinnedFetch,
-} from "../../../../packages/agent/src/toolkits/web";
+import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
+import { pinnedFetch, type PinnedFetch } from "../../../../packages/agent/src/node/outbound";
 import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
 import {
   navigationGuard,

@@ -1,4 +1,3 @@
-import { lookup } from "node:dns/promises";
 import { and, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
@@ -7,11 +6,20 @@ import type {
   PushSubscriptionStore,
   StoredPushTarget,
 } from "@groot/core/notification/webpush";
-import { checkPublicUrl, isPrivateAddress } from "@tiny-agents/sandbox";
+import { lookup } from "node:dns/promises";
+import {
+  OutboundRefusedError,
+  pinnedFetch,
+  resolvePublic,
+  type HostResolver,
+} from "@tiny-agents/agent/node";
 import { db, pushSubscriptions } from "../../db";
 import { app } from "../../app-root";
 import { pushSubscriptionMachine } from "../../../shared/machines/push-subscription";
 import type { PushDeviceBody, PushDeviceData } from "../../../shared/api/push";
+
+const resolveHost: HostResolver = async (host) =>
+  (await lookup(host, { all: true })).map((entry) => entry.address);
 
 const MAX_DEVICES = 10;
 const FAILING_AFTER = 5;
@@ -29,21 +37,29 @@ async function checkEndpoint(endpoint: string): Promise<URL> {
   if (url.username || url.password)
     throw Boom.badRequest("The push endpoint can't hold credentials");
   try {
-    checkPublicUrl(endpoint);
-  } catch {
-    throw Boom.badRequest("The push endpoint is on a private address");
-  }
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = await lookup(host, { all: true }).catch((error: unknown) => {
-    logger.debug({ error, host }, "Push: the endpoint's host did not resolve");
-    throw Boom.badRequest("The push endpoint's host doesn't resolve");
-  });
-  if (addresses.length === 0) throw Boom.badRequest("The push endpoint's host doesn't resolve");
-  if (addresses.some((entry) => isPrivateAddress(entry.address))) {
-    throw Boom.badRequest("The push endpoint resolves to a private address");
+    await resolvePublic(url, { allowPrivateNetwork: false, resolveHost });
+  } catch (error) {
+    if (error instanceof OutboundRefusedError && error.reason === "unresolved") {
+      logger.debug({ error, host: url.hostname }, "Push: the endpoint's host did not resolve");
+      throw Boom.badRequest("The push endpoint's host doesn't resolve");
+    }
+    if (error instanceof OutboundRefusedError && error.reason === "private") {
+      throw Boom.badRequest("The push endpoint is on a private address");
+    }
+    throw error;
   }
   return url;
 }
+
+export const pushFetch = async (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> => {
+  const url = new URL(String(input));
+  const { addresses } = await resolvePublic(url, { allowPrivateNetwork: false, resolveHost });
+  const send = app().pushSend ?? pinnedFetch;
+  return (await send(url, addresses, init ?? {})) as unknown as Response;
+};
 
 export async function refreshActiveDevices(): Promise<number> {
   const [row] = await db

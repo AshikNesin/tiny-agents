@@ -39,7 +39,7 @@ export async function seedProject(defaultInstanceId: string): Promise<ProjectFix
     local,
     github,
     cleanup() {
-      installAppForTests({ codeGitHub: undefined, codeBranchNamer: undefined });
+      installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
       local.cleanup();
     },
   };

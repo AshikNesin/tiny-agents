@@ -214,7 +214,7 @@
       "file": "apps/web/src/server/api/bots/chats.title.ts",
       "names": ["titler"],
       "replacedBy": "apps/web/src/server/app-root.ts",
-      "note": "the chat titler (App.chatTitler)",
+      "note": "the side caller chat titles use (App.sideCaller)",
       "step": "1.2, 1.4"
     },
     {

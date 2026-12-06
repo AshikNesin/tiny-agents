@@ -6,7 +6,7 @@ import { conversationOwner } from "../bots/bots.owner";
 import memoriesRoutes from "./memories.routes";
 import { memoryCaptureStep } from "./memories.runner";
 import { memoryStore } from "./memories.store";
-import { registerMemoryTidyJob, scheduleMemoryTidy, setMemoryTidier } from "./memories.tidy";
+import { registerMemoryTidyJob, scheduleMemoryTidy } from "./memories.tidy";
 
 export const memoryPlugin: AppPlugin = definePlugin({
   id: "memory",
@@ -14,7 +14,6 @@ export const memoryPlugin: AppPlugin = definePlugin({
   toolsets: () => [createMemoryCapability(memoryStore)],
   surface: { routes: memoriesRoutes, jobs: registerMemoryTidyJob },
   start({ runtime, sideCaller }) {
-    setMemoryTidier(sideCaller && { sideCaller });
     void scheduleMemoryTidy().catch((error: unknown) =>
       logger.warn({ error }, "Scheduling the weekly memory tidy failed"),
     );
