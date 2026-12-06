@@ -223,7 +223,7 @@ class WireFixturesTest {
         val snapshot = events[0] as CodeThreadEvent.Snapshot
         assertEquals(listOf("u1", "k1", "a1"), snapshot.snapshot.items.map { it.id })
         val items = events[1] as CodeThreadEvent.Items
-        assertEquals(listOf("a1"), items.items.map { it.id })
+        assertEquals(listOf("a2"), items.items.map { it.id })
         assertEquals(4, items.cursor)
         assertEquals(CodeThreadEvent.Partial("Checking", ""), events[2])
         val state = events[3] as CodeThreadEvent.State

@@ -65,8 +65,8 @@
     "items": [
       {
         "kind": "assistant",
-        "id": "a1",
-        "text": "The callback is fixed."
+        "id": "a2",
+        "text": "The tests pass now."
       }
     ],
     "cursor": 4

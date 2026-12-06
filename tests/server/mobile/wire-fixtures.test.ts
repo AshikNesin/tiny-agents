@@ -193,7 +193,11 @@ async function record(): Promise<TraceStep[]> {
   await r.sse("get-code-threads-id-events", `/api/v1/code/threads/${threadId}/events`, (f) => {
     if (f.length === 1 && !pushed) {
       pushed = true;
-      fake.push("t1", { type: "items", items: [ITEMS[2]!], cursor: 4 });
+      fake.push("t1", {
+        type: "items",
+        items: [{ kind: "assistant", id: "a2", text: "The tests pass now." }],
+        cursor: 4,
+      });
       fake.push("t1", { type: "partial", text: "Checking", thinking: "" });
       fake.push("t1", { type: "state", working: true, context: { used: 1200, max: 200000 } });
     }
