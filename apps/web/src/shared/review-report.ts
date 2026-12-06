@@ -52,6 +52,10 @@ export function parseReviewReport(answer: string): ReviewReport | undefined {
 
 const REVIEW_REQUEST_HEAD = "Review this pull request.";
 
+export function isReviewRequest(text: string): boolean {
+  return text.includes(REVIEW_REQUEST_HEAD);
+}
+
 export function reviewRequest(previous: string | null): string {
   return [
     `${REVIEW_REQUEST_HEAD} Read the changed files against the base branch as a careful reviewer would: correctness first, then missing tests, then smaller things. Run the project's tests if that is quick. Do not change any file.`,
