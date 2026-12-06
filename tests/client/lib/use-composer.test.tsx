@@ -303,9 +303,14 @@ describe("useComposer send", () => {
 
     let accept: (outcome: Delivery) => void = () => undefined;
     let sending!: Promise<unknown>;
+    const delivered: unknown[] = [];
     act(() => {
-      sending = result.current.composer.send(() => new Promise((resolve) => (accept = resolve)));
+      sending = result.current.composer.send((sent, sentTools) => {
+        delivered.push({ attachments: sent.attachments, tools: sentTools });
+        return new Promise((resolve) => (accept = resolve));
+      });
     });
+    expect(delivered).toEqual([{ attachments: ["ref:a.txt"], tools: ["mcp__github__*"] }]);
     act(() => result.current.composer.setTools([]));
     act(() => result.current.composer.setTools(["mcp__github__*"]));
 

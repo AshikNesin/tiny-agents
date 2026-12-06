@@ -703,6 +703,22 @@ describe("models routes", () => {
     });
     expect(keyed.status).toBe(400);
     expect(keyed.body.error?.message).toBe("The OpenAI Chat account takes no key.");
+    const keylessAccount = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: {
+        kind: "openai-chat",
+        allowPrivateNetwork: false,
+        discovery: "manual",
+        models: ["model-a"],
+      },
+    });
+    expect(keylessAccount.status).toBe(201);
+    const [saved] = await db
+      .select()
+      .from(providers)
+      .where(eq(providers.id, keylessAccount.body.data.id));
+    expect(saved?.credentialItemId).toBeNull();
   });
 
   it("gives a provider kind the rules its plugin declares, without the core naming it", async () => {

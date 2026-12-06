@@ -127,7 +127,7 @@ describe("subscribeSse", () => {
     signedOut.close();
   });
 
-  it("tells every subscriber of a refused connection, even after one listener throws, and keeps the connection", async () => {
+  it("tells every subscriber of a refused connection, even after one listener throws", async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 401 })));
     vi.stubGlobal("fetch", fetchMock);
     const failed = vi.spyOn(console, "error").mockImplementation(() => undefined);
