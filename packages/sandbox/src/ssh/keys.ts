@@ -9,8 +9,14 @@ export function loadSsh2(): typeof Ssh2 {
 
 const KEY_COMMENT = "tiny-agents";
 
+const KEY_ATTEMPTS = 8;
+
 export function generateSshKey(): string {
-  return loadSsh2().utils.generateKeyPairSync("ed25519", { comment: KEY_COMMENT }).private;
+  for (let attempt = 0; attempt < KEY_ATTEMPTS; attempt++) {
+    const key = loadSsh2().utils.generateKeyPairSync("ed25519", { comment: KEY_COMMENT }).private;
+    if (sshPublicKey(key)) return key;
+  }
+  throw new Error(`ssh2 made ${KEY_ATTEMPTS} ed25519 keys in a row that it cannot read back.`);
 }
 
 export function sshPublicKey(privateKey: string): string | undefined {

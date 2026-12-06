@@ -158,6 +158,13 @@ describe("sandbox SSH key", () => {
     expect((await key()).body.data?.publicKey).toBeNull();
   });
 
+  it("only makes keys it can read back, though ssh2 writes about one ed25519 key in 256 malformed", () => {
+    const unreadable = Array.from({ length: 1500 }, generateSshKey).filter(
+      (made) => sshPublicKey(made) === undefined,
+    );
+    expect(unreadable).toEqual([]);
+  });
+
   it("refuses a public key pasted as the private key", () => {
     expect(sshPublicKey(sshPublicKey(generateSshKey()) ?? "")).toBeUndefined();
   });
