@@ -682,11 +682,14 @@ export default {
     "await-popups": {
       create(context) {
         const insideWaitFor = (node) => {
-          for (let up = node.parent; up; up = up.parent) {
+          for (let up = node.parent; up?.parent; up = up.parent) {
+            const call = up.parent;
             if (
-              up.type === "CallExpression" &&
-              up.callee.type === "Identifier" &&
-              up.callee.name === "waitFor"
+              (up.type === "ArrowFunctionExpression" || up.type === "FunctionExpression") &&
+              call.type === "CallExpression" &&
+              call.arguments[0] === up &&
+              call.callee.type === "Identifier" &&
+              call.callee.name === "waitFor"
             ) {
               return true;
             }
