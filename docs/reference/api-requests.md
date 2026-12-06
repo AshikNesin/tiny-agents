@@ -3,8 +3,8 @@
 Copy-ready `curl` snippets for the core endpoints (auth, users, health,
 routines, jobs, storage, app settings, passkeys), with the status code each
 one returns. Responses use the envelope `{ success: true, data }`; errors are
-`{ success: false, error: { code, message, details } }`. `pnpm routes`
-lists every endpoint.
+`{ success: false, error: { code, message, details } }`. `pnpm routes --json`
+lists every route.
 
 ```bash
 BASE=https://tiny-agents.localhost   # http://localhost:3000 under PORTLESS=0
@@ -202,7 +202,7 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/settings/app-name
 
 Passkey flows need the browser (`navigator.credentials`), so drive them from
 `passkeyService` in the client. Endpoints and payloads are in
-`packages/core/src/passkey/passkey.routes.ts`;
+`packages/core/src/passkey/passkey.routes.ts` and `passkey.schema.ts`;
 `GET /api/v1/passkey/list` and `DELETE /api/v1/passkey/:id` (`204`) work from
 `curl` with a JWT.
 

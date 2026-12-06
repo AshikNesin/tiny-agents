@@ -74,7 +74,7 @@ describe("check-doc-refs", () => {
       path.join(root, "CONTRIBUTING.md"),
       [
         "Read [the testing guide](docs/testing.md).",
-        "History may name `src/old.ts` and write `[text](target)` as code.",
+        "History may name `src/old.ts` and write `[text](target)` or ``[a](b.md)`` as code.",
       ].join("\n"),
     );
     execFileSync("git", ["add", "CONTRIBUTING.md"], { cwd: root });

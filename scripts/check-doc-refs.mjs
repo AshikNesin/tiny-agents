@@ -172,7 +172,9 @@ for (const md of scanned) {
         }
       }
       if (!inFence)
-        for (const m of line.replace(/`[^`]*`/g, "").matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g))
+        for (const m of line
+          .replace(/(`+)[\s\S]*?\1/g, "")
+          .matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g))
           reportOnce(missingLink(m[1], md));
     });
 }
