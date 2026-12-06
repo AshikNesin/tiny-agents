@@ -8,7 +8,7 @@ import {
   type ThreadSummary,
   type TurnOutcome,
 } from "@tiny-agents/code/server";
-import { threadKey, threadRef } from "./code.threads";
+import { threadRef } from "./code.threads";
 import {
   botMessages,
   codeProjects,
@@ -129,6 +129,7 @@ function pickHarness(name?: string): HarnessInstance | { error: string } {
 }
 
 async function outcomeOf(threadId: string): Promise<{
+  id: string;
   instance: HarnessInstance;
   nativeId: string;
   outcome: TurnOutcome;
@@ -324,7 +325,7 @@ export const codeStore: CodeStore = {
     }
     return withSendLock(input.threadId, async (current) =>
       current
-        ? sendArmed(turn.bot.id, current, threadKey(current.instance.id, current.nativeId), input)
+        ? sendArmed(turn.bot.id, current, current.id, input)
         : { error: "not_found" as const },
     );
   },
@@ -335,7 +336,7 @@ export const codeStore: CodeStore = {
     if (!(await ownedThread(turn.bot, input.threadId)) && !turn.mayAdopt) return undefined;
     const found = await outcomeOf(input.threadId);
     if (!found) return undefined;
-    const { instance, nativeId, outcome } = found;
+    const { id, instance, outcome } = found;
     let changedFiles;
     if (outcome.cwd && instance.diffFiles) {
       changedFiles = await instance
@@ -360,7 +361,7 @@ export const codeStore: CodeStore = {
       text: outcome.text,
       failed: outcome.failed,
       ...(changedFiles ? { changedFiles } : {}),
-      url: codePath(threadKey(instance.id, nativeId)),
+      url: codePath(id),
     };
   },
 
@@ -416,7 +417,7 @@ export const codeStore: CodeStore = {
     const bot = await ownerOf(input.conversationId);
     const target = codeHub()?.resolve(input.threadId);
     if (!target) return { error: `There is no thread ${input.threadId}. Use code_list.` };
-    const threadId = threadKey(target.instance.id, target.nativeId);
+    const threadId = target.id;
     const row = await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, threadId) });
     if (!bot.projectId || row?.projectId !== bot.projectId) {
       return { error: "Only this project's threads can be resolved here." };

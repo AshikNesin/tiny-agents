@@ -34,7 +34,7 @@ import { threadReview } from "./code.review";
 import { sendTurn } from "./code.turns";
 import { rewindThread, undoRewind } from "./code.rewind";
 import { startRun, stopRun } from "./code.runs";
-import { decorateThreads, setAttention, threadKey, withThreadKeys } from "./code.threads";
+import { decorateThreads, setAttention, withThreadKeys } from "./code.threads";
 import { codeAsset, codeEndpoints as E, codeStreams as S } from "../../../shared/api/code";
 
 const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
@@ -71,7 +71,7 @@ function harness(c: AppContext): HarnessInstance {
 function thread(c: AppContext): { instance: HarnessInstance; nativeId: string; id: string } {
   const target = hub().resolve(decodedThreadId(c));
   if (!target) throw Boom.notFound("No harness serves this thread");
-  return { ...target, id: threadKey(target.instance.id, target.nativeId) };
+  return target;
 }
 
 function decodedThreadId(c: AppContext): string {

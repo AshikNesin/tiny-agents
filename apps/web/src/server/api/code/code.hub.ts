@@ -1,7 +1,6 @@
 import { logger } from "@groot/core/logger";
 import {
   type HarnessInstance,
-  type InstanceEvent,
   type InstanceStatus,
   type ThreadEvent,
   type ThreadSummary,
@@ -9,10 +8,12 @@ import {
 import { onReviewTurnEnded } from "../reviews/reviews.findings";
 import {
   eventWithThreadKeys,
+  keyedEvent,
   listProjectThreads,
   recordThreadEvent,
   threadKey,
   threadRef,
+  type KeyedInstanceEvent,
 } from "./code.threads";
 import { app } from "../../app-root";
 
@@ -20,7 +21,13 @@ type HubChange = "list" | "status";
 
 interface HubEvent {
   instance: HarnessInstance;
-  event: InstanceEvent;
+  event: KeyedInstanceEvent;
+}
+
+interface HubTarget {
+  id: string;
+  instance: HarnessInstance;
+  nativeId: string;
 }
 
 export interface CodeHub {
@@ -28,7 +35,7 @@ export interface CodeHub {
   stop(): void;
   instances(): HarnessInstance[];
   instance(instanceId: string): HarnessInstance | undefined;
-  resolve(threadId: string): { instance: HarnessInstance; nativeId: string } | undefined;
+  resolve(threadId: string): HubTarget | undefined;
   statuses(): Record<string, InstanceStatus>;
   list(): Promise<ThreadSummary[]>;
   refresh(instanceId: string): Promise<void>;
@@ -98,15 +105,16 @@ export function createCodeHub(options: HubOptions): CodeHub {
       running = true;
       for (const instance of byId.values()) {
         unsubscribers.push(
-          instance.subscribe((event) => {
-            if (event.type === "threads") scheduleList(instance);
-            if (event.type === "status") emit(changeListeners, "status");
-            if (event.type === "connected") scheduleList(instance);
-            void recordThreadEvent(instance.id, event)
+          instance.subscribe((raw) => {
+            if (raw.type === "threads") scheduleList(instance);
+            if (raw.type === "status") emit(changeListeners, "status");
+            if (raw.type === "connected") scheduleList(instance);
+            const event = keyedEvent(instance.id, raw);
+            void recordThreadEvent(event)
               .then((changed) => changed && emit(changeListeners, "list"))
               .then(() =>
                 event.type === "turn_ended" && !event.outcome.working
-                  ? onReviewTurnEnded(hub, threadKey(instance.id, event.nativeId))
+                  ? onReviewTurnEnded(hub, event.id)
                   : false,
               )
               .catch((error: unknown) =>
@@ -135,7 +143,9 @@ export function createCodeHub(options: HubOptions): CodeHub {
     resolve(threadId) {
       const ref = threadRef(threadId);
       const instance = ref && byId.get(ref.instanceId);
-      return instance ? { instance, nativeId: ref.nativeId } : undefined;
+      return instance
+        ? { id: threadKey(instance.id, ref.nativeId), instance, nativeId: ref.nativeId }
+        : undefined;
     },
     statuses() {
       const out: Record<string, InstanceStatus> = {};
@@ -158,7 +168,7 @@ export function createCodeHub(options: HubOptions): CodeHub {
         listener({ type: "error", message: "No harness serves this thread." });
         return () => {};
       }
-      const id = threadKey(target.instance.id, target.nativeId);
+      const { id } = target;
       viewerCounts.set(id, (viewerCounts.get(id) ?? 0) + 1);
       const stop = target.instance.watchThread(target.nativeId, (event) =>
         listener(eventWithThreadKeys(event)),
