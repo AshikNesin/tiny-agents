@@ -3,8 +3,8 @@
 Copy-ready `curl` snippets for the core endpoints (auth, users, health,
 routines, jobs, storage, app settings, passkeys), with the status code each
 one returns. Responses use the envelope `{ success: true, data }`; errors are
-`{ success: false, error: { code, message, details } }`. The full API
-surface is in the docs hub.
+`{ success: false, error: { code, message, details } }`. `pnpm routes`
+lists every endpoint.
 
 ```bash
 BASE=https://tiny-agents.localhost   # http://localhost:3000 under PORTLESS=0
@@ -138,8 +138,7 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/state/cancell
 
 Unknown job names are accepted: the job stays `created` until a handler with
 that name is registered. A bad cron expression → `400`. Which action is
-allowed from which state is listed in
-Background jobs.
+allowed from which state is in `packages/jobs/src/lifecycle.ts`.
 
 ## Storage (JWT)
 
@@ -202,8 +201,8 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/settings/app-name
 ## Passkeys
 
 Passkey flows need the browser (`navigator.credentials`), so drive them from
-`passkeyService` in the client. Endpoints and payloads are listed in
-Passkey authentication;
+`passkeyService` in the client. Endpoints and payloads are in
+`packages/core/src/passkey/passkey.routes.ts`;
 `GET /api/v1/passkey/list` and `DELETE /api/v1/passkey/:id` (`204`) work from
 `curl` with a JWT.
 

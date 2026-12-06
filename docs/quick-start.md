@@ -56,12 +56,13 @@ More recipes in [API requests](./reference/api-requests.md).
 
 ## 3. Add a feature
 
-Follow Adding a feature.
+Copy the closest feature under `apps/web/src/server/api/` and
+`apps/web/src/client/`. `pnpm routes` lists every endpoint, and
+`pnpm verify:static` names the fix for each rule a change breaks.
 
 ## Commands
 
-Every `pnpm` script is listed in
-Development workflow.
+`pnpm run` lists every script.
 
 ## Production checklist
 

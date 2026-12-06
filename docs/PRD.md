@@ -362,7 +362,7 @@ Uses groot's existing Vitest (server: supertest; client: jsdom) and Playwright s
   providers, issue #216)_
 - **Memory** page (Talorys "Memories"): what bots know about you, grouped by category (Preferences, Facts,
   Goals, Habits) with counts, searchable, add/edit/delete, source line ("Added manually" / "From chat").
-  _(shipped: issue #22, docs/features/memory.md)_
+  _(shipped: issue #22)_
 - **Routines** page (Talorys "Automations"): reminders and AI routines on groot jobs — "Upcoming" cards,
   "Active schedules" list with enable toggle + delete + next run, "Recent executions". _(shipped: issue #18)_
 - Skills; notifications (bell in the nav header, web push); mobile bottom tab bar once there are several

@@ -36,8 +36,9 @@ export function describeTight(tight, share = MAX_TIMEOUT_SHARE) {
     "",
     "A loaded runner runs them several times slower, so they time out there and pass alone.",
     "Cut the work the test waits on: one sandbox command instead of one per item, test-strength",
-    "hashing, sockets with Nagle off, awaiting the finishing event instead of a sleep, and no",
-    "fixed deadline shorter than the test's own.",
+    "hashing (passwordIterations in packages/core/src/config.ts), sockets with Nagle off",
+    "(setNoDelay in packages/sandbox/src/ssh/connection.ts), awaiting the finishing event instead",
+    "of a sleep, and no fixed deadline shorter than the test's own.",
     "Raise a timeout only when the work is genuinely that long, and say why in the commit.",
     "Then run `pnpm test:durations` and commit tests/durations.json.",
   ].join("\n");

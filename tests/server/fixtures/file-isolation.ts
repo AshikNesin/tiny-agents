@@ -153,7 +153,7 @@ export function guardFileIsolation(closeDatabase: () => void): void {
     if (leaks.length > 0) {
       throw new Error(
         `This file left state behind for the next file in its worker:\n  ${leaks.join("\n  ")}\n` +
-          "Set env with vi.stubEnv and globals with vi.stubGlobal, close and await every server, socket and child the file opens, and clear a timer you race against in a finally. A file that needs vi.mock runs in the server:isolated project.",
+          "Set env with vi.stubEnv and globals with vi.stubGlobal, close and await every server, socket and child the file opens, and clear a timer you race against in a finally. A file whose source matches MODULE_MOCK_OR_FAKE_TIMERS in tests/isolated-suites.ts (vi.mock and its kin) runs in the server:isolated project.",
       );
     }
   }, 0);

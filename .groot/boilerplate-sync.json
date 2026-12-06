@@ -42,7 +42,6 @@
     "docs/guides/database-migrations.md",
     "docs/guides/sync.md",
     "docs/reference/state-machines.md",
-    "docs/reference/threat-model.md",
     "docs/reference/workspace-layout.md",
     "docs/bot-to-bot-contract.md",
     "GLOSSARY.md",

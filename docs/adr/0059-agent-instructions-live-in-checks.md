@@ -35,16 +35,20 @@ Text is kept only when a measured run shows it helps. The measurement:
 - Pre-registered rule: keep the smallest condition that no larger one beats by
   2 points or more, on the mean of the per-task medians.
 
-| Condition | Backup (median) | Hung jobs (median) | Mean  |
-| --------- | --------------- | ------------------ | ----- |
-| A full    | 16.89           | 18.75              | 17.82 |
-| B domain  | 17.14           | 18.75              | 17.95 |
-| C minimal | 16.89           | 18.25              | 17.57 |
+| Condition | Backup median (runs)        | Hung jobs median (runs)     | Mean  |
+| --------- | --------------------------- | --------------------------- | ----- |
+| A full    | 16.89 (16.89, 16.89, 17.64) | 18.75 (18.75, 18.75, 19.0)  | 17.82 |
+| B domain  | 17.14 (17.14, 17.14, 17.39) | 18.75 (18.75, 18.75, 18.75) | 17.95 |
+| C minimal | 16.89 (15.53, 16.89, 17.39) | 18.25 (17.5, 18.25, 19.0)   | 17.57 |
+
+Three runs per cell can only show a large effect. This is a null within that
+resolution: the text did not buy 2 points, not proof that it buys nothing. C
+spread widest, so a smaller gain from the deleted text cannot be ruled out.
 
 No condition beat C by 2 points, so the text only A and B had was deleted:
 every skill but the `verify-tiny-agents` scripts and fixtures, the agent
 guides (architecture, development, testing, migrations, sync), the reference
-tables except `config.md`, `api-requests.md` and `rules.md`, the feature docs
+tables except `config.md`, `api-requests.md`, `rules.md` and `threat-model.md`, the feature docs
 except `code.md` and `vault.md`, `docs/README.md`, the bot-to-bot contract, the
 refactor notes and `GLOSSARY.md`. The kept docs are the ones the product itself
 points users or operators to, or that only people read. Each deleted path is in
@@ -62,6 +66,10 @@ preventing them:
 
 ## Consequences
 
+- Deleting a doc takes its mentions with it. The first pass left
+  `CONTRIBUTING.md` and `SECURITY.md` linking to deleted docs, because
+  `check:doc-refs` read only five root docs; it now checks the links of every
+  root doc. A bare name left where a link was is still for review to catch.
 - A new rule is a check first. Prose goes in `AGENTS.md` only when no check
   can catch the rule.
 - Run the same ablation before adding a skill or guide back. Restore a deleted

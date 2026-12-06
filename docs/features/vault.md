@@ -72,8 +72,7 @@ An MCP connection's header value is a vault item: its own (`mcp-<slug>`,
 written when the owner enters the value on the connection, no bots, tool
 `mcp`), or one the owner picks (`Connection.secretRef`, set with
 `PATCH /connections/:id { secretRef }`). It is resolved at connect time,
-audited, and needs the item to allow `mcp`. See
-connections.
+audited, and needs the item to allow `mcp`.
 
 Tool text tells the model: _"Never type, ask for or repeat a password, card
 number, security code or one-time code yourself."_ `browser_type` points to
@@ -103,7 +102,7 @@ Per item, set in the Vault UI:
 | api_key  | `http_request`, `mcp`                       |
 
 A turn counts as **unattended** when it runs in a routine's own conversation
-(every routine run, see routines) or when the chat's latest
+(every routine run) or when the chat's latest
 user message is a delivery from another bot. When in doubt it counts as
 unattended, which only ever refuses more.
 
