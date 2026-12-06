@@ -1,0 +1,27 @@
+# http://localhost:<port>/settings/models
+- region "Notifications alt+T"
+- dialog "Add models":
+  - heading "Add models" [level=2]
+  - paragraph: Keys go straight into the vault. Bots never see them.
+  - tablist:
+    - tab "Connect a provider" [selected]
+    - tab "Add a single model"
+  - tabpanel "Connect a provider":
+    - text: Kind
+    - combobox "Kind" [expanded]: Anthropic
+    - listbox:
+      - option "Anthropic" [selected]
+      - option "OpenAI Chat"
+      - option "OpenAI Responses"
+      - option "Gemini"
+      - option "Cloudflare AI Gateway"
+    - text: Endpoint
+    - combobox "Endpoint"
+    - text: API key
+    - textbox "API key"
+    - checkbox "Private or local endpoint (Ollama, LM Studio, a LAN host)"
+    - text: Private or local endpoint (Ollama, LM Studio, a LAN host) Account name
+    - textbox "Account name"
+    - paragraph: How pickers name it.
+  - button "Check models"
+  - button "Close"
