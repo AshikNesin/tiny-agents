@@ -20,7 +20,7 @@ async function setup(kind: EngineKind, hooks: ToolHooks[]) {
   const sent: string[] = [];
   const engine = await openEngine(kind, {
     capabilities: [mailCapability(sent)],
-    toolHooks: () => hooks,
+    hooks: () => hooks,
   });
   runtimes.push(engine.runtime);
   const ref = await engine.runtime.createConversation({

@@ -59,7 +59,7 @@ import { ClaudePlan, claudePlanState } from "./engines/claude-code/plan";
 import type { ClaudeWorkerLocator } from "./engines/claude-code/sandbox-worker";
 import { claudeToolSurface } from "./engines/claude-code/tools";
 import { ToolGate } from "./gate";
-import type { ToolHooks } from "./tool-hooks";
+import { createPluginHooksExtension, receiveMessage, type AgentHooks } from "./agent-hooks";
 import { compilePolicy } from "./policy";
 import {
   createQuestionsCapability,
@@ -130,7 +130,7 @@ export interface AgentRuntimeOptions {
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
   extensions?: readonly Extension[];
-  toolHooks?: () => readonly ToolHooks[];
+  hooks?: () => readonly AgentHooks[];
   onReport?: (error: unknown) => void;
   onFatal?: (error: unknown) => void;
   claudeWorker?: ClaudeWorkerLocator;
@@ -152,6 +152,7 @@ export class AgentRuntime {
   readonly #lock: StoreLock | undefined;
   readonly #activityListeners = new Set<(change: ActivityChange) => void>();
   readonly #report: (error: unknown) => void;
+  #hooks: () => readonly AgentHooks[] = () => [];
   readonly #registry: Registry;
   readonly #approvals: WaitTracker;
   readonly #questions: WaitTracker;
@@ -275,6 +276,7 @@ export class AgentRuntime {
       const images = options.images ?? (await createNodePhotonImages());
       registry.install(createFitImagesExtension(images));
       registry.install(createContextTrimExtension());
+      registry.install(createPluginHooksExtension(options.hooks ?? (() => []), report));
       for (const extension of options.extensions ?? []) registry.install(extension);
       const stops = new Map<number, ReturnType<typeof setTimeout>>();
       let stopping = true;
@@ -290,7 +292,7 @@ export class AgentRuntime {
         },
         ...(options.reviewer ? { reviewer: options.reviewer } : {}),
         ...(options.ownerUserId ? { ownerUserId: options.ownerUserId } : {}),
-        ...(options.toolHooks ? { toolHooks: options.toolHooks } : {}),
+        ...(options.hooks ? { toolHooks: options.hooks } : {}),
         report,
         store: {
           decide: async (conversation, taskId, decision, grant) => {
@@ -357,6 +359,7 @@ export class AgentRuntime {
         options.claudeConnect,
         options.onReport,
       );
+      if (options.hooks) opened.#hooks = options.hooks;
       opened.applyModelConfig(options.modelConfig ?? EMPTY_MODEL_CONFIG);
       runtime = opened;
       opened.#cancelStops = () => {
@@ -616,7 +619,13 @@ export class AgentRuntime {
   }
 
   async submit(ref: ConversationRef, input: EngineSubmission): Promise<void> {
-    const fitted = await this.#fitImages(input);
+    const text = await receiveMessage(this.#hooks(), {
+      conversationId: ref,
+      text: input.text,
+      ...(input.peer ? { peer: input.peer } : {}),
+      ...(input.author ? { author: input.author } : {}),
+    });
+    const fitted = await this.#fitImages(text === input.text ? input : { ...input, text });
     const engine = this.#engineFor(ref);
     if ((await engine.submit(ref, fitted)) === "accepted") return;
     await this.#pi.submit(ref, fitted);

@@ -11,6 +11,7 @@ import {
   type CapabilitySelection,
 } from "./capabilities";
 import { CONTEXT_TRIM } from "./context-trim";
+import { PLUGIN_HOOKS } from "./agent-hooks";
 
 const FIT_IMAGES = "fit-images";
 
@@ -70,6 +71,8 @@ export function compilePolicy(
   if (fit) extensions.push(fit);
   const trim = installed.extension(CONTEXT_TRIM);
   if (trim) extensions.push(trim);
+  const plugins = installed.extension(PLUGIN_HOOKS);
+  if (plugins) extensions.push(plugins);
   for (const capability of selected) {
     const extension = installed.extension(capability.id);
     if (extension) extensions.push(extension);

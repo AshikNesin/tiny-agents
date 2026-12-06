@@ -3,6 +3,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import {
+  MessageRefusedError,
   SKIP_REPLY,
   type AgentRuntime,
   type AttachmentRef,
@@ -238,6 +239,11 @@ export interface BotSubmission {
   whenBusy?: "steer" | "followUp";
 }
 
+function refusedByPlugin(error: unknown): never {
+  if (error instanceof MessageRefusedError) throw Boom.unprocessable(error.message);
+  throw error;
+}
+
 export interface SubmitTarget {
   unattendedConversationId: string;
   unattended: Exclude<Unattended, false>;
@@ -254,15 +260,17 @@ export async function submitToBot(
   await sentInBot(submission.attachments ?? [], row.id);
   const conversation = conversationRef(target?.unattendedConversationId ?? row.conversationId);
   await rt.configure(conversation, await rowConfig(row, rt, target?.unattended ?? false));
-  await rt.submit(conversation, {
-    requestId: submission.requestId,
-    text: resolved.text,
-    ...(resolved.images ? { images: resolved.images } : {}),
-    ...(resolved.attachments ? { attachments: resolved.attachments } : {}),
-    ...(submission.peer ? { peer: submission.peer } : {}),
-    ...(submission.author ? { author: submission.author } : {}),
-    ...(submission.whenBusy ? { whenBusy: submission.whenBusy } : {}),
-  });
+  await rt
+    .submit(conversation, {
+      requestId: submission.requestId,
+      text: resolved.text,
+      ...(resolved.images ? { images: resolved.images } : {}),
+      ...(resolved.attachments ? { attachments: resolved.attachments } : {}),
+      ...(submission.peer ? { peer: submission.peer } : {}),
+      ...(submission.author ? { author: submission.author } : {}),
+      ...(submission.whenBusy ? { whenBusy: submission.whenBusy } : {}),
+    })
+    .catch(refusedByPlugin);
   return {
     bot: toBot(row),
     ...(resolved.attachments ? { attachments: resolved.attachments } : {}),

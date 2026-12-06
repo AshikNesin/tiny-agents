@@ -1,4 +1,13 @@
-import type { Capability, ChatState, ToolHooks } from "@tiny-agents/agent";
+import type {
+  AgentHooks,
+  Capability,
+  ChatState,
+  IncomingMessage,
+  MessageAnswer,
+  ModelMessage,
+  ModelRequest,
+  ToolHooks,
+} from "@tiny-agents/agent";
 
 export const PLUGIN_CONTRACT = 1;
 
@@ -8,9 +17,28 @@ export interface TurnEnded {
   chat(): Promise<ChatState>;
 }
 
-export interface Listeners {
-  "turn.ended"?(turn: TurnEnded): unknown;
+export interface ToolFinished {
+  readonly conversationId: number;
+  readonly name: string;
+  readonly isError: boolean;
 }
+
+export interface ApprovalEvent {
+  readonly conversationId: number;
+  readonly taskId: number;
+  readonly tool?: string;
+}
+
+export interface Listeners {
+  "message.received"?(message: IncomingMessage): unknown;
+  "turn.started"?(turn: { conversationId: number }): unknown;
+  "turn.ended"?(turn: TurnEnded): unknown;
+  "tool.finished"?(tool: ToolFinished): unknown;
+  "approval.waiting"?(approval: ApprovalEvent): unknown;
+  "approval.answered"?(approval: ApprovalEvent): unknown;
+}
+
+export type ListenerEvent = keyof Listeners;
 
 export interface Started {
   on?: Listeners;
@@ -21,6 +49,18 @@ export interface PluginParts<Host, Surface> {
   id: string;
   toolsets?(): readonly Capability[];
   tools?: Omit<ToolHooks, "id">;
+  messages?: {
+    received?(message: IncomingMessage): MessageAnswer | void | Promise<MessageAnswer | void>;
+  };
+  context?(turn: { conversationId: number }): string | undefined | Promise<string | undefined>;
+  model?: {
+    before?(
+      request: ModelRequest,
+    ):
+      | { messages: readonly ModelMessage[] }
+      | void
+      | Promise<{ messages: readonly ModelMessage[] } | void>;
+  };
   surface?: Surface;
   start?(host: Host): Started | void;
 }
@@ -56,8 +96,16 @@ export function checkPlugins<P extends Plugin<unknown, unknown>>(
   return plugins;
 }
 
-export function toolHooksOf<P extends Plugin<unknown, unknown>>(
-  plugins: readonly P[],
-): ToolHooks[] {
-  return plugins.flatMap((plugin) => (plugin.tools ? [{ ...plugin.tools, id: plugin.id }] : []));
+export function hooksOf<P extends Plugin<unknown, unknown>>(plugins: readonly P[]): AgentHooks[] {
+  return plugins.flatMap((plugin) => {
+    const hooks: AgentHooks = {
+      id: plugin.id,
+      ...(plugin.tools?.before ? { before: plugin.tools.before } : {}),
+      ...(plugin.tools?.after ? { after: plugin.tools.after } : {}),
+      ...(plugin.messages?.received ? { received: plugin.messages.received } : {}),
+      ...(plugin.context ? { context: plugin.context } : {}),
+      ...(plugin.model?.before ? { beforeModel: plugin.model.before } : {}),
+    };
+    return Object.keys(hooks).length > 1 ? [hooks] : [];
+  });
 }

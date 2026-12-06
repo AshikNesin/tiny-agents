@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   checkPlugins,
   definePlugin,
-  toolHooksOf,
+  hooksOf,
   type Plugin,
 } from "../../../../packages/plugin/src/index";
 
@@ -31,9 +31,9 @@ describe("the plugin contract", () => {
     );
   });
 
-  it("names each plugin's tool hooks after the plugin", () => {
+  it("names each plugin's hooks after the plugin, and skips plugins with none", () => {
     const before = () => ({ decision: "ask" as const });
-    const hooks = toolHooksOf([
+    const hooks = hooksOf([
       definePlugin({ id: "memory" }),
       definePlugin({ id: "careful", tools: { before } }),
     ]);

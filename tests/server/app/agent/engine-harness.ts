@@ -177,7 +177,7 @@ function toolRequest(said: string): { tool: string; args: JsonObject } | undefin
   return { tool, args };
 }
 
-function contentText(content: unknown): string {
+export function contentText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content

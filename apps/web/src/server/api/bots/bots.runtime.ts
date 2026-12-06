@@ -68,7 +68,7 @@ import {
   vaultCredentials,
 } from "../models/models.config";
 import { app } from "../../app-root";
-import { pluginToolHooks, pluginToolsets } from "../../plugins";
+import { pluginHooks, pluginToolsets } from "../../plugins";
 
 type RuntimeOptions = Parameters<typeof AgentRuntime.open>[0];
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
@@ -271,7 +271,7 @@ export async function openAgentRuntime(
     reviewer: rest.reviewer ?? autoReviewer(() => opened),
     ownerUserId: rest.ownerUserId ?? ownerUserId,
     capabilities: [...builtinCapabilities(appVars, modelConfig), ...(rest.capabilities ?? [])],
-    toolHooks: rest.toolHooks ?? (() => pluginToolHooks()),
+    hooks: rest.hooks ?? (() => pluginHooks()),
     claudeWorker: rest.claudeWorker ?? sharedClaudeWorkerLocator(appVars),
   });
   opened = instance;
@@ -499,7 +499,7 @@ export async function openFauxAgentRuntime(
     lockWaitMs: 5_000,
     approvalTracker: app().ownerWaits,
     capabilities: builtinCapabilities(appVars, modelConfig),
-    toolHooks: () => pluginToolHooks(),
+    hooks: () => pluginHooks(),
     settings: { retry: { enabled: false } },
   });
   return finishOpen(instance);
