@@ -89,6 +89,23 @@ export function outgoing<Ref>(draft: ComposerDraft<Ref>): OutgoingDraft<Ref> {
   };
 }
 
+export function putBackRefused<Draft extends ComposerText>(
+  current: Draft,
+  sent: OutgoingDraft<unknown>,
+): Draft {
+  const typed = current.text.trim() ? current.text : "";
+  const typedPicked = typed ? current.picked : [];
+  const shift = sent.body && typed ? sent.body.length + 2 : 0;
+  return {
+    ...current,
+    text: sent.body && typed ? `${sent.body}\n\n${typed}` : sent.body || typed,
+    picked: [
+      ...sent.picked,
+      ...typedPicked.map((pick) => ({ ...pick, start: pick.start + shift })),
+    ],
+  };
+}
+
 export function activeSkillToken(text: string, caret: number): { query: string } | null {
   const token = /^\/([a-z0-9_-]*)$/.exec(text.slice(0, caret));
   return token ? { query: token[1]! } : null;

@@ -5,6 +5,7 @@ import {
   hasContent,
   insertMention,
   outgoing,
+  putBackRefused,
   startMention,
   type ComposerDraft,
 } from "@/lib/composer-draft";
@@ -15,6 +16,7 @@ type Ref = { id: string; name: string };
 
 const ada1 = { id: "ada-1", name: "Ada" };
 const ada2 = { id: "ada-2", name: "Ada" };
+const bob = { id: "bob", name: "Bob" };
 
 function draft(text: string, picked: PickedMention[] = [], staged: StagedUpload<Ref>[] = []) {
   return { text, picked, staged } satisfies ComposerDraft<Ref>;
@@ -92,5 +94,32 @@ describe("sending", () => {
     expect(canSend(draft("hi"))).toBe(true);
     expect(canSend(draft("", [], [done("a")]))).toBe(true);
     expect(canSend(draft("", [], [{ key: "e", name: "e", status: "error" }]))).toBe(false);
+  });
+});
+
+describe("putting back a queued message the server refused", () => {
+  it("puts the body ahead of text typed since, both sets of picks pointing at their names", () => {
+    const sent = outgoing(draft("  ping @Ada", [{ start: 7, botId: "ada-2", name: "Ada" }]));
+    const typedSince = draft(
+      "and @Bob too",
+      [{ start: 4, botId: "bob", name: "Bob" }],
+      [done("b")],
+    );
+    const back = putBackRefused(typedSince, sent);
+    expect(back.text).toBe("ping @Ada\n\nand @Bob too");
+    expect(pickedText(back)).toEqual(["@Ada", "@Bob"]);
+    expect(back.staged.map((item) => item.name)).toEqual(["b.txt"]);
+    const again = outgoing(back);
+    expect(resolveMentions(again.body, [ada1, ada2, bob], "host", again.picked).ids).toEqual([
+      "ada-2",
+      "bob",
+    ]);
+  });
+
+  it("puts the body back alone when nothing but whitespace was typed since", () => {
+    const sent = outgoing(draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]));
+    expect(putBackRefused(draft(" \n "), sent)).toEqual(
+      draft("ping @Ada", [{ start: 5, botId: "ada-2", name: "Ada" }]),
+    );
   });
 });

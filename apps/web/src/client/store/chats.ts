@@ -23,7 +23,9 @@ export interface OwnerSubmission {
   whenBusy: "steer" | "followUp";
 }
 
-export type OwnerSendOutcome = "sent" | "kept";
+export type SettledSend = "sent" | "kept";
+
+export type OwnerSendOutcome = SettledSend | { queued: Promise<SettledSend> };
 
 export interface ChatPorts {
   stream(
@@ -71,6 +73,10 @@ function messageBody(requestId: string, submission: OwnerSubmission): SendMessag
   };
 }
 
+function settled(outcome: OwnerSendOutcome): Promise<SettledSend> {
+  return typeof outcome === "string" ? Promise.resolve(outcome) : outcome.queued;
+}
+
 function unanswered(error: unknown): boolean {
   return !(error instanceof ApiError);
 }
@@ -88,6 +94,20 @@ export function createChatSessions(ports: ChatPorts) {
       return next === session ? state : { sessions: { ...state.sessions, [botId]: next } };
     });
 
+  function retryOnceOnline(
+    botId: string,
+    echo: Echo,
+    submission: OwnerSubmission,
+  ): Promise<SettledSend> {
+    return new Promise<SettledSend>((resolve) => {
+      const stop = ports.whenOnline(() => {
+        stop();
+        dispatch(botId, { type: "echo-retry", requestId: echo.requestId });
+        resolve(attempt(botId, echo, submission).then(settled));
+      });
+    });
+  }
+
   async function attempt(
     botId: string,
     echo: Echo,
@@ -99,13 +119,7 @@ export function createChatSessions(ports: ChatPorts) {
     } catch (error) {
       if (unanswered(error) && !ports.isOnline()) {
         dispatch(botId, { type: "echo-offline", requestId: echo.requestId });
-        return new Promise<OwnerSendOutcome>((resolve) => {
-          const stop = ports.whenOnline(() => {
-            stop();
-            dispatch(botId, { type: "echo-retry", requestId: echo.requestId });
-            resolve(attempt(botId, echo, submission));
-          });
-        });
+        return { queued: retryOnceOnline(botId, echo, submission) };
       }
       dispatch(botId, { type: "echo-refused", requestId: echo.requestId });
       ports.notifyError(errorMessage(error, "Failed to send"));

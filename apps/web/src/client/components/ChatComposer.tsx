@@ -37,6 +37,7 @@ import {
   editText,
   insertMention as draftInsertMention,
   isNewChatCommand,
+  putBackRefused,
   startMention as draftStartMention,
 } from "../lib/composer-draft";
 import {
@@ -309,13 +310,19 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
         setMentionHint(ambiguousMentionHint(mentions.ambiguous));
         return "kept";
       }
-      return onSend({
+      const outcome = await onSend({
         body: sent.body,
         attachments: sent.attachments,
         mentions: mentions.ids,
         ...(picked.length > 0 ? { tools: picked } : {}),
         whenBusy,
       }).catch(draftStaysWhenSendThrows);
+      if (typeof outcome === "string") return outcome;
+      const putBack = composer.update;
+      void outcome.queued.then((later) => {
+        if (later === "kept") putBack((current) => putBackRefused(current, sent));
+      });
+      return "sent";
     });
   };
 

@@ -125,14 +125,14 @@ describe("chat sessions: owner send", () => {
     const h = harness([lostAnswer, accepted]);
     h.chats.open("b1", null);
     h.goOffline();
-    const outcome = h.chats.send("b1", SUBMISSION);
-    await vi.waitFor(() => expect(outbox(h)).toEqual(["req-1:offline"]));
-    await Promise.resolve();
+    const outcome = await h.chats.send("b1", SUBMISSION);
+    expect(outbox(h)).toEqual(["req-1:offline"]);
     expect(h.send).toHaveBeenCalledTimes(1);
+    if (typeof outcome === "string") throw new Error(`an offline send answered ${outcome}`);
 
     h.goOnline();
     expect(outbox(h)).toEqual(["req-1:sending"]);
-    await expect(outcome).resolves.toBe("sent");
+    await expect(outcome.queued).resolves.toBe("sent");
     expect(h.send.mock.calls.map((call) => call[1].requestId)).toEqual(["req-1", "req-1"]);
     expect(h.errors).toEqual([]);
   });
@@ -141,8 +141,9 @@ describe("chat sessions: owner send", () => {
     const h = harness([lostAnswer, accepted]);
     h.chats.open("b1", null);
     h.goOffline();
-    const outcome = h.chats.send("b1", SUBMISSION);
-    await vi.waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    const outcome = await h.chats.send("b1", SUBMISSION);
+    if (typeof outcome === "string") throw new Error(`an offline send answered ${outcome}`);
+    expect(h.send).toHaveBeenCalledTimes(1);
     h.send.mockImplementationOnce(() => {
       h.goOffline();
       return lostAnswer();
@@ -151,8 +152,22 @@ describe("chat sessions: owner send", () => {
     await vi.waitFor(() => expect(h.send).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(outbox(h)).toEqual(["req-1:offline"]));
     h.goOnline();
-    await expect(outcome).resolves.toBe("sent");
+    await expect(outcome.queued).resolves.toBe("sent");
     expect(new Set(h.send.mock.calls.map((call) => call[1].requestId))).toEqual(new Set(["req-1"]));
+  });
+
+  it("answers queued at once while offline, and kept once the server refuses it back online", async () => {
+    const h = harness([lostAnswer, refused]);
+    h.chats.open("b1", null);
+    h.goOffline();
+    const outcome = await h.chats.send("b1", SUBMISSION);
+    if (typeof outcome === "string") throw new Error(`an offline send answered ${outcome}`);
+    expect(outbox(h)).toEqual(["req-1:offline"]);
+
+    h.goOnline();
+    await expect(outcome.queued).resolves.toBe("kept");
+    expect(outbox(h)).toEqual([]);
+    expect(h.errors).toEqual(["The bot was deleted"]);
   });
 
   it("withdraws the Echo and keeps the draft when the server refuses", async () => {

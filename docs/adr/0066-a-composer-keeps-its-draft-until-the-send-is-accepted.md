@@ -33,6 +33,14 @@ and it has one send policy, Code's:
   A send port answers `"kept"` for that (`OwnerSendOutcome` in
   `apps/web/src/client/store/chats.ts`, which said `"restored"` when the
   composer had to put text back).
+- "Accepted" means someone else now holds the message. For chat that is the
+  server, or, while the browser is offline, the chat store: it answers
+  `{ queued }` at once, shows the message as an offline Echo and resends it
+  when the connection is back. The box clears, so the owner can queue the next
+  one. If the server refuses a queued message once online, `queued` settles
+  `"kept"` and the composer puts its text and mentions back ahead of anything
+  typed since (`putBackRefused` in `apps/web/src/client/lib/composer-draft.ts`).
+  This writes through the stored draft, so it works even if the chat was left.
 
 ## Why
 
@@ -45,6 +53,13 @@ and it has one send policy, Code's:
 
 ## Alternatives that lost
 
+- Hold the draft until an offline message is really delivered. Simplest, but
+  it locks the box for as long as the browser is offline, so the owner could
+  not queue a second message, which chat could do before.
+- Let a refused queued message come back through a callback passed into the
+  store's send. An optional callback can be forgotten; an outcome type the
+  composer must narrow (`"sent" | "kept" | { queued }`) cannot.
+
 - Chat's clear-first policy for both. The box empties at once, which feels
   faster, but every failure path must restore correctly, and Code had already
   moved away from it on purpose.
@@ -56,7 +71,8 @@ and it has one send policy, Code's:
 - In chat the sent text shows twice while the request is out: in the Echo
   bubble and still in the box, until the server accepts it (usually a few
   milliseconds).
-- While offline, chat used to let you send several messages that waited for
-  the connection. Now the first one holds the draft, with the box locked for
-  sending, until it goes; you can keep typing, but not send a second.
-- `restoreRefused` is gone.
+- Offline, chat still queues several messages as Echoes. The one place text
+  is put back after the box cleared is a queued message refused later; its
+  files are not re-staged (they stay uploaded), only its text and mentions.
+- `restoreRefused` is gone; `putBackRefused` keeps its text half for the
+  queued case.

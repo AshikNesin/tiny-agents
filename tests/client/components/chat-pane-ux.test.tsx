@@ -326,6 +326,38 @@ describe("ChatPane composer — one action button", () => {
     const again = await renderPane();
     await waitFor(() => expect(again.value).toBe("do not lose me"));
   });
+
+  it("queues messages sent offline as Echoes with the box clear, and gives a refused one back once online", async () => {
+    seedStore();
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    api.post("/bots/host/messages", (request) => {
+      if (!navigator.onLine) throw new TypeError("Failed to fetch");
+      if ((request.body as SendMessageBody).text === "first") {
+        throw new ApiFailure(409, "The bot is busy");
+      }
+      return { submitted: true };
+    });
+    const composer = await renderPane();
+
+    await user.type(composer, "first{Enter}");
+    expect(
+      await screen.findByText("first", { ignore: "textarea, script, style" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(composer.value).toBe(""));
+    await user.type(composer, "second{Enter}");
+    expect(
+      await screen.findByText("second", { ignore: "textarea, script, style" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(composer.value).toBe(""));
+    expect(sends().map((sent) => sent.body.text)).toEqual(["first", "second"]);
+
+    await user.type(composer, "typed since");
+    online.mockReturnValue(true);
+    await act(async () => window.dispatchEvent(new Event("online")));
+
+    await waitFor(() => expect(composer.value).toBe("first\n\ntyped since"));
+    expect(sends().map((sent) => sent.body.text)).toEqual(["first", "second", "first", "second"]);
+  });
 });
 
 describe("ChatPane header", () => {
