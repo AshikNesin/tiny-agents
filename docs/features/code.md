@@ -661,6 +661,12 @@ points to the thread for the rest.
   `ThreadFeed` the whole thread (a snapshot, the full row list, the streaming
   text, state); the feed keeps the event order for every watcher, so no
   driver writes it again.
+- **Thread book:** `packages/code/src/server/book.ts` (ADR 0063). Each
+  driver keeps its threads in one `ThreadBook` on the host's thread index:
+  the per-thread record and its `ThreadFeed`, one work chain and one row
+  write chain per thread, list, create (taken back when the first send
+  fails), archive, rename and the watch scaffolding. The driver adds only
+  what its engine does: load history, send, stop, answer, snapshot.
 - **Turn outcome:** `packages/code/src/server/outcome.ts`. Both `outcome()`
   and the `turn_ended` event are `turnOutcome(thread, rows, endedAt)`, so a
   hand-off finish, `code_status` and a push read the same thing for every
@@ -806,8 +812,9 @@ chat bots use, with a working directory and five coding tools.
 1. Add a driver folder `packages/code/src/drivers/<kind>/`:
    - a factory returning a `HarnessInstance`;
    - a normalizer to `TranscriptItem`s;
-   - a `ThreadFeed` per watched thread for `watchThread`, fed the full row
-     list and state (not diffs);
+   - a `ThreadBook` (`server/book.ts`) for its threads; its records carry
+     the `ThreadFeed` that `watchThread` feeds the full row list and state
+     (not diffs);
    - honest capabilities.
 2. Return its instance from a plugin's `codeHarness` surface (see
    `apps/web/src/server/plugins.ts`), with its config.

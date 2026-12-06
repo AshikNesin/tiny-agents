@@ -78,6 +78,7 @@ that the code alone cannot show.
 | 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted                                                       |
 | 0061 | [One connection per tab for every event stream](0061-one-stream-connection-per-tab.md)                                                 | accepted                                                       |
 | 0062 | [Plugins declare their feature switch and defaults; one turn lifecycle](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md)   | accepted (amends 0060)                                         |
+| 0063 | [Code drivers share one thread book](0063-code-drivers-share-one-thread-book.md)                                                       | accepted (amends 0011)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

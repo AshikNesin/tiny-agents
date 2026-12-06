@@ -15,17 +15,16 @@ import type { ConnectionTimings } from "@tiny-agents/claude-worker/client";
 import type {
   HarnessHost,
   HarnessInstance,
-  IndexedThread,
-  InstanceEvent,
   InstanceStatus,
   ModelOption,
   RequestAnswer,
   ToolChoice,
   UsageReport,
 } from "../../contracts";
-import { badRequest, notFound } from "../../server/errors";
-import { NO_PARTIAL, ThreadFeed } from "../../server/feed";
-import { Emitter, firstLine } from "../../server/items";
+import { ThreadBook } from "../../server/book";
+import { badRequest } from "../../server/errors";
+import { NO_PARTIAL } from "../../server/feed";
+import { firstLine } from "../../server/items";
 import { CAPABILITIES, commandsOf, modelOptionsOf } from "./catalog";
 import { CodingWorkerClient, type ClientState } from "./client";
 import { callFailed, sessionWithTools, type AppToolPort } from "./app-tools";
@@ -74,11 +73,31 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
   const instanceId = options.id ?? "claude-code";
   const { host } = options;
   const log = host.logger;
-  const events = new Emitter<InstanceEvent>((error) =>
-    log.warn("claude-code listener failed", { error: String(error) }),
-  );
-  const runtimes = new Map<string, Promise<Runtime | undefined>>();
-  const loaded = new Map<string, Runtime>();
+  const book = new ThreadBook<Runtime>({
+    instanceId,
+    host,
+    label: "claude-code",
+    name: "Claude Code",
+    open: (row) => {
+      client.track(row.nativeId);
+      return {
+        history: undefined,
+        loading: undefined,
+        live: [],
+        liveIndex: new Map(),
+        requests: new Map(),
+        notified: new Set(),
+        calls: new Map(),
+        calling: new Set(),
+        working: false,
+        ending: false,
+        queued: [],
+        replayUntil: 0,
+      };
+    },
+    onForget: (nativeId) => client.untrack(nativeId),
+  });
+  const { events } = book;
   const liveLimit = options.liveLimit ?? LIVE_LIMIT;
   let catalog: CodingCatalog | undefined;
   let started = false;
@@ -90,7 +109,7 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
         void withRuntime(sessionId, (runtime) => applyEvent(runtime, seq, event));
       },
       onPartial: (sessionId, partial) => {
-        const runtime = loaded.get(sessionId);
+        const runtime = book.peek(sessionId);
         if (!runtime) return;
         if (!partial.text && !partial.thinking && !partial.reset) return;
         const now = partial.reset ? NO_PARTIAL : runtime.feed.partialNow;
@@ -104,7 +123,7 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
       },
       onConnected: (hello, rebooted) => {
         if (rebooted) {
-          for (const runtime of loaded.values()) {
+          for (const runtime of book.loaded()) {
             void withRuntime(runtime.nativeId, async () => {
               resetLiveState(runtime);
               await reload(runtime);
@@ -127,87 +146,10 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     options.timings,
   );
 
-  function ensureRuntime(nativeId: string): Promise<Runtime | undefined> {
-    let pending = runtimes.get(nativeId);
-    if (!pending) {
-      pending = host.index.get(instanceId, nativeId).then((row) => {
-        if (!row) {
-          runtimes.delete(nativeId);
-          return undefined;
-        }
-        const runtime: Runtime = {
-          nativeId,
-          row,
-          history: undefined,
-          loading: undefined,
-          live: [],
-          liveIndex: new Map(),
-          requests: new Map(),
-          notified: new Set(),
-          calls: new Map(),
-          calling: new Set(),
-          working: false,
-          ending: false,
-          queued: [],
-          feed: new ThreadFeed((error) =>
-            log.warn("claude-code watcher failed", { nativeId, error: String(error) }),
-          ),
-          replayUntil: 0,
-          chain: Promise.resolve(),
-          writes: Promise.resolve(),
-        };
-        loaded.set(nativeId, runtime);
-        client.track(nativeId);
-        return runtime;
-      });
-      runtimes.set(nativeId, pending);
-    }
-    return pending;
-  }
-
-  async function runtimeOf(nativeId: string): Promise<Runtime> {
-    const runtime = await ensureRuntime(nativeId);
-    if (!runtime) throw notFound(`No Claude Code thread ${nativeId}.`);
-    return runtime;
-  }
-
-  function forgetRuntime(nativeId: string): void {
-    runtimes.delete(nativeId);
-    const runtime = loaded.get(nativeId);
-    if (!runtime) return;
-    loaded.delete(nativeId);
-    client.untrack(nativeId);
-  }
-
   function withRuntime(nativeId: string, fn: (runtime: Runtime) => unknown): Promise<void> {
-    return ensureRuntime(nativeId).then((runtime) => {
-      if (!runtime) return;
-      runtime.chain = runtime.chain
-        .then(async () => {
-          await fn(runtime);
-        })
-        .catch((error: unknown) =>
-          log.warn("claude-code event failed", { nativeId, error: String(error) }),
-        );
-      return runtime.chain;
-    });
-  }
-
-  function saveRow(
-    runtime: Runtime,
-    patch: Partial<IndexedThread> | ((row: IndexedThread) => Partial<IndexedThread> | undefined),
-  ): Promise<void> {
-    const write = runtime.writes.then(async () => {
-      const next = typeof patch === "function" ? patch(runtime.row) : patch;
-      if (!next) return;
-      runtime.row = await host.index.upsert({ ...next, instanceId, nativeId: runtime.nativeId });
-    });
-    runtime.writes = Promise.allSettled([write]).then(() => undefined);
-    return write;
-  }
-
-  function saveData(runtime: Runtime, patch: Partial<ThreadData>): Promise<void> {
-    return saveRow(runtime, (row) => ({ data: { ...row.data, ...patch } }));
+    return book
+      .load(nativeId)
+      .then((runtime) => (runtime ? book.run(runtime, () => fn(runtime)) : undefined));
   }
 
   function resetLiveState(runtime: Runtime): void {
@@ -381,11 +323,11 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     runtime.queued = state.queued.map((item) => ({ ...item }));
     const data = dataOf(runtime.row);
     if (state.claudeSessionId && state.claudeSessionId !== data.claudeSessionId) {
-      await saveData(runtime, { claudeSessionId: state.claudeSessionId });
+      await book.saveData(runtime, { claudeSessionId: state.claudeSessionId });
     }
     const mode = state.settings.permissionMode;
     if (isPermissionMode(mode) && mode !== runtime.row.permissionMode) {
-      await saveRow(runtime, { permissionMode: mode });
+      await book.save(runtime, { permissionMode: mode });
     }
     emitState(runtime);
     if (wasWorking !== runtime.working) events.emit({ type: "threads" });
@@ -406,7 +348,7 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     const uuid = typeof entry.uuid === "string" ? entry.uuid : randomUUID();
     const turn = turnRecordOf(uuid, entry);
     let fresh = false;
-    await saveRow(runtime, (row) => {
+    await book.save(runtime, (row) => {
       const patch = turnPatchOf(row, turn, entry, () => host.now());
       if (patch) fresh = true;
       return patch;
@@ -454,55 +396,28 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     subscribe: (listener) => events.add(listener),
 
     async listThreads(view) {
-      const rows = await host.index.list(instanceId);
-      return rows
-        .filter((row) => row.archived === (view === "archived"))
-        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-        .map((row) => summaryOf(instanceId, row, loaded.get(row.nativeId)));
+      const rows = await book.list(view);
+      return rows.map((row) => summaryOf(instanceId, row, book.peek(row.nativeId)));
     },
 
     async getThread(nativeId) {
-      const runtime = await runtimeOf(nativeId);
+      const runtime = await book.get(nativeId);
       await loadHistory(runtime);
       return snapshotOf(instanceId, runtime);
     },
 
     watchThread(nativeId, listener) {
-      let stopped = false;
-      let unsubscribe: (() => void) | undefined;
-      void (async () => {
-        const runtime = await runtimeOf(nativeId);
-        if (stopped) return;
-        unsubscribe = runtime.feed.subscribe(listener);
-        try {
-          await loadHistory(runtime);
-        } catch (error) {
-          runtime.feed.error(
-            `Could not read the transcript: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-        if (stopped) return;
+      return book.watch(nativeId, listener, async (runtime, watching) => {
+        await loadHistory(runtime).catch((error: unknown) => book.unreadable(runtime, error));
+        if (!watching()) return;
         await runtime.chain;
-        if (!stopped && runtime.feed.waiting)
+        if (watching() && runtime.feed.waiting)
           runtime.feed.snapshot(snapshotOf(instanceId, runtime), "waiting");
-      })().catch((error: unknown) => {
-        try {
-          listener({
-            type: "error",
-            message: error instanceof Error ? error.message : String(error),
-          });
-        } catch (failure) {
-          log.warn("claude-code watcher failed", { nativeId, error: String(failure) });
-        }
       });
-      return () => {
-        stopped = true;
-        unsubscribe?.();
-      };
     },
 
     async outcome(nativeId) {
-      const runtime = await runtimeOf(nativeId);
+      const runtime = await book.get(nativeId);
       await loadHistory(runtime).catch((error: unknown) =>
         log.warn("Could not load a Claude Code thread's history for its outcome", {
           nativeId,
@@ -519,62 +434,39 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
       if (!check.valid) throw badRequest(check.error ?? "That working directory is not usable.");
       if (input.effort && !isEffort(input.effort)) throw unknownEffort(input.effort);
       const nativeId = newNativeId();
-      const now = host.now();
-      await host.index.upsert({
-        instanceId,
+      return book.create(
         nativeId,
-        title: firstLine(input.message.trim(), 100) || "New thread",
-        cwd,
-        parentNativeId: null,
-        model: input.model?.trim() || null,
-        effort: input.effort ?? null,
-        permissionMode: input.permissionMode ?? DEFAULT_CODING_PERMISSION_MODE,
-        archived: false,
-        createdAt: now,
-        updatedAt: now,
-        data: {},
-      });
-      try {
-        await instance.send(nativeId, {
+        {
           message: input.message,
-          ...(input.attachments ? { attachments: input.attachments } : {}),
-        });
-      } catch (error) {
-        await host.index.remove(instanceId, nativeId);
-        runtimes.delete(nativeId);
-        loaded.delete(nativeId);
-        throw error;
-      }
-      events.emit({ type: "threads" });
-      return { nativeId };
+          cwd,
+          model: input.model?.trim() || null,
+          effort: input.effort ?? null,
+          permissionMode: input.permissionMode ?? DEFAULT_CODING_PERMISSION_MODE,
+        },
+        () =>
+          instance.send(nativeId, {
+            message: input.message,
+            ...(input.attachments ? { attachments: input.attachments } : {}),
+          }),
+      );
     },
 
-    async archive(nativeId, archived) {
-      const runtime = await runtimeOf(nativeId);
-      await saveRow(runtime, { archived });
-      if (archived) {
+    archive: (nativeId, archived) =>
+      book.archive(nativeId, archived, async (runtime) => {
+        if (!archived) return;
         await client
           .request({ type: "coding.close", sessionId: nativeId })
           .catch((error: unknown) =>
             log.warn("claude-code close failed", { nativeId, error: String(error) }),
           );
-        if (runtime.feed.size === 0 && !runtime.working) forgetRuntime(nativeId);
-      }
-      events.emit({ type: "threads" });
-      return { moved: [nativeId] };
-    },
+        if (runtime.feed.size === 0 && !runtime.working) book.forget(nativeId);
+      }),
 
-    async rename(nativeId, title) {
-      const runtime = await runtimeOf(nativeId);
-      const clean = title.trim();
-      if (!clean) throw badRequest("A title cannot be empty.");
-      await saveRow(runtime, { title: clean.slice(0, 200) });
-      runtime.feed.thread(summaryOf(instanceId, runtime.row, runtime));
-      events.emit({ type: "threads" });
-    },
+    rename: (nativeId, title) =>
+      book.rename(nativeId, title, (runtime) => summaryOf(instanceId, runtime.row, runtime)),
 
     async fork(nativeId, at) {
-      const runtime = await runtimeOf(nativeId);
+      const runtime = await book.get(nativeId);
       const { row } = runtime;
       const claudeSessionId = dataOf(row).claudeSessionId;
       if (!claudeSessionId || !row.cwd) throw badRequest("There is nothing to fork yet.");
@@ -607,7 +499,7 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     },
 
     async send(nativeId, input) {
-      const runtime = await runtimeOf(nativeId);
+      const runtime = await book.get(nativeId);
       const attachments = (input.attachments ?? []).map((ref) => {
         if (!ref.startsWith("/")) throw badRequest("Unknown attachment.");
         const name = ref.slice(ref.lastIndexOf("/") + 1);
@@ -622,17 +514,17 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
         mode: input.queue ? "queue" : "steer",
         ...(attachments.length > 0 ? { attachments } : {}),
       });
-      await saveRow(runtime, { updatedAt: host.now() });
+      await book.save(runtime, { updatedAt: host.now() });
       return { status: result.status };
     },
 
     async interrupt(nativeId) {
-      await runtimeOf(nativeId);
+      await book.get(nativeId);
       await client.request({ type: "coding.interrupt", sessionId: nativeId });
     },
 
     async respond(nativeId, requestId, answer: RequestAnswer) {
-      await runtimeOf(nativeId);
+      await book.get(nativeId);
       await client.request({
         type: "coding.respond",
         sessionId: nativeId,
@@ -642,14 +534,14 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     },
 
     async queued(nativeId, action, queuedId) {
-      await runtimeOf(nativeId);
+      await book.get(nativeId);
       await client.request({ type: "coding.queue", sessionId: nativeId, action, queuedId });
     },
 
     async updateSettings(nativeId, change) {
-      const runtime = await runtimeOf(nativeId);
+      const runtime = await book.get(nativeId);
       const { patch, workerChange } = settingsChangeOf(change);
-      await saveRow(runtime, patch);
+      await book.save(runtime, patch);
       await client.request({
         type: "coding.settings",
         sessionId: nativeId,
@@ -661,7 +553,7 @@ export function createClaudeCodeHarness(options: ClaudeCodeHarnessOptions): Clau
     },
 
     async usage(nativeId): Promise<UsageReport> {
-      const runtime = await runtimeOf(nativeId);
+      const runtime = await book.get(nativeId);
       return usageReportOf(dataOf(runtime.row).usage ?? {});
     },
 
