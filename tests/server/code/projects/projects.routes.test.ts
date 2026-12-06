@@ -1311,7 +1311,7 @@ describe("the files of a thread's worktree", () => {
 const turnEnds = (nativeId: string) =>
   new Promise<void>((heard) => {
     const off = codeHub()!.onEvent(({ event }) => {
-      if (event.type !== "turn_ended") return;
+      if (event.type !== "turn_ended" || event.nativeId !== nativeId) return;
       off();
       heard();
     });
