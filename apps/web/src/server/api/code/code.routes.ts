@@ -12,8 +12,7 @@ import {
   type HarnessInstance,
   type ThreadSummary,
 } from "@tiny-agents/code/server";
-import { eq } from "drizzle-orm";
-import { codeThreads, db, type CodeProjectRow } from "../../db";
+import type { CodeProjectRow } from "../../db";
 import { openSse } from "../bots/bots.sse";
 import { checkToolPicks } from "../bots/tool-choices";
 import { TOOL_PICK, TOOL_PICKS_MAX, withToolPicks } from "../../../shared/tool-picks";
@@ -29,7 +28,7 @@ import {
 import { codeChanges } from "./code.changes";
 import { editorSshTarget } from "./code.editor";
 import { codeGitHub } from "./code.github";
-import { archiveCodeThread, deleteCodeThread } from "./code.lifecycle";
+import { archiveCodeThread, deleteCodeThread, renameCodeThread } from "./code.lifecycle";
 import { threadReview } from "./code.review";
 import { sendTurn } from "./code.turns";
 import { rewindThread, undoRewind } from "./code.rewind";
@@ -421,9 +420,8 @@ router.on(E.archive, "signedIn", async (c) => {
 });
 
 router.on(E.remove, "signedIn", async (c) => {
-  const { instance, nativeId, id } = thread(c);
-  await run(() => need(instance, "remove", "delete threads")(nativeId));
-  await deleteCodeThread(id);
+  const { id } = thread(c);
+  await run(() => deleteCodeThread(id));
   return reply(c, { deleted: true });
 });
 
@@ -448,11 +446,9 @@ router.on(E.undoRewind, "signedIn", async (c) => {
 });
 
 router.on(E.rename, "signedIn", async (c) => {
-  const { instance, nativeId, id } = thread(c);
+  const { id } = thread(c);
   const { title } = await parseBody(c, z.object({ title: z.string().trim().min(1).max(200) }));
-  await run(() => need(instance, "rename", "rename threads")(nativeId, title));
-  await db.update(codeThreads).set({ title }).where(eq(codeThreads.id, id));
-  void hub().refresh(instance.id);
+  await run(() => renameCodeThread(id, title));
   return reply(c, { title });
 });
 

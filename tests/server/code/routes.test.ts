@@ -1,8 +1,9 @@
+import { eq } from "drizzle-orm";
 import { userInfo } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, createTestApp } from "../helpers";
 import { authToken, eventually, resetAppTables, seedBot } from "../fixtures";
-import { codeProjects, db, guests } from "../../../apps/web/src/server/db";
+import { codeProjects, codeThreads, db, guests } from "../../../apps/web/src/server/db";
 import { codeHub, createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff } from "../../../apps/web/src/server/api/code/code.handoffs";
@@ -170,6 +171,34 @@ describe("Code API", () => {
     fake.emit({ type: "threads" });
     await settle();
     expect((await get<ThreadSummary[]>("/threads")).body.data).toEqual([]);
+  });
+
+  it("renames a thread at its harness and in its row", async () => {
+    const id = await projectThread("t12");
+
+    const renamed = await post(`/threads/${encodeURIComponent(id)}/rename`, { title: "Fix login" });
+
+    expect(renamed.status).toBe(200);
+    expect(fake.renamed).toEqual([{ nativeId: "t12", title: "Fix login" }]);
+    const row = await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, id) });
+    expect(row?.title).toBe("Fix login");
+  });
+
+  it("deletes a thread at its harness, then its row", async () => {
+    const id = await ensureThread("fake", "t13", {});
+    const removed: string[] = [];
+    fake.remove = async (nativeId) => {
+      removed.push(nativeId);
+    };
+
+    const deleted = await api(app, `/api/v1/code/threads/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+    });
+
+    expect(deleted.status).toBe(200);
+    expect(removed).toEqual(["t13"]);
+    expect(await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, id) })).toBeUndefined();
   });
 
   it("resolves a thread's harness address to the thread's own id", async () => {
