@@ -503,6 +503,54 @@ describe("submitting a PR review", () => {
     expect(github.comments).toEqual([]);
   });
 
+  it("is not left reviewing when the review turn cannot start", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+    harness.createThread = async () => {
+      throw new Error("The harness is down");
+    };
+
+    expect((await call("POST", `/reviews/${review.id}/agent-review`)).status).toBe(500);
+
+    expect((await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!.reviewing).toBe(
+      false,
+    );
+  });
+
+  it("reads a report from a turn that ends before the review call returns", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+    await call("POST", `/reviews/${review.id}/agent-review`);
+    harness.endTurn("t1");
+    await eventually(async () => {
+      expect(
+        (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!.reviewing,
+      ).toBe(false);
+    });
+    const report = { brief: "Quick look: fine.", findings: [] };
+    harness.send = async (nativeId) => {
+      harness.items.set(nativeId, [
+        { kind: "user", id: "u2", text: "Review this pull request.", attachments: [] },
+        {
+          kind: "assistant",
+          id: "a2",
+          text: `\`\`\`review-report\n${JSON.stringify(report)}\n\`\`\``,
+        },
+      ]);
+      harness.endTurn(nativeId);
+      return { status: "accepted" };
+    };
+
+    expect((await call("POST", `/reviews/${review.id}/agent-review`)).status).toBe(200);
+
+    await eventually(async () => {
+      const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
+      expect([after.reviewing, after.brief]).toEqual([false, "Quick look: fine."]);
+    });
+  });
+
   it("adds a finding to the owner's review as a pending comment, in the owner's words, and dismisses another", async () => {
     await newProject();
     await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);

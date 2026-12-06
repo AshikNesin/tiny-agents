@@ -32,15 +32,18 @@ export async function startAgentReview(reviewId: string): Promise<{ threadId: st
   if (!review) throw Boom.notFound("No such review");
   if (review.reviewingSince) throw Boom.conflict("The agent is already reviewing this.");
   const project = await getProject(review.projectId);
-  const asked = await askReview(
-    reviewId,
-    withWorkflowInstructions(reviewRequest(review.reviewedSha), project),
-  );
-  await db
-    .update(codeReviews)
-    .set({ reviewingSince: new Date() })
-    .where(eq(codeReviews.id, reviewId));
-  return asked;
+  const markReviewing = (since: Date | null) =>
+    db.update(codeReviews).set({ reviewingSince: since }).where(eq(codeReviews.id, reviewId));
+  await markReviewing(new Date());
+  try {
+    return await askReview(
+      reviewId,
+      withWorkflowInstructions(reviewRequest(review.reviewedSha), project),
+    );
+  } catch (error) {
+    await markReviewing(null);
+    throw error;
+  }
 }
 
 function lastAnswer(items: Array<{ kind: string; text?: string }>): string {
