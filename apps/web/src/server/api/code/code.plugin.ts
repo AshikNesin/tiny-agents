@@ -5,7 +5,6 @@ import type { AppPlugin } from "../../plugins";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { startCode } from "./code.boot";
 import { codeStore } from "./code.bots";
-import { setCodeBranchNamer } from "./code.naming";
 import codeProjectRoutes from "./code.projects.routes";
 import codeRoutes from "./code.routes";
 import codeWebhookRoutes from "./code.webhook";
@@ -24,8 +23,7 @@ export const codePlugin: AppPlugin = definePlugin({
     return [createCodeToolkit(code), createProjectToolkit(code)];
   },
   surface: { routes: [codeRoutes, codeProjectRoutes], open: codeWebhookRoutes },
-  start({ runtime, sideCaller }) {
-    setCodeBranchNamer(sideCaller && { sideCaller });
+  start({ runtime }) {
     return { stop: startCode(runtime) };
   },
 });

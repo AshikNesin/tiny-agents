@@ -17,14 +17,6 @@ export interface TitleMessage {
   status?: string;
 }
 
-export interface ChatTitler {
-  sideCaller: SideCaller;
-}
-
-export function setChatTitler(next: ChatTitler | undefined): void {
-  app().chatTitler = next;
-}
-
 function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -80,13 +72,13 @@ export async function titlePastChat(
     botModelId: string | null;
     messages: ReadonlyArray<TitleMessage>;
   },
-  deps: ChatTitler | undefined = app().chatTitler,
+  sideCaller: SideCaller | undefined = app().sideCaller,
 ): Promise<void> {
-  if (!deps) return;
+  if (!sideCaller) return;
   try {
     const excerpt = titleExcerpt(input.messages, input.botName);
     if (!excerpt) return;
-    const text = await deps.sideCaller.complete({
+    const text = await sideCaller.complete({
       role: "chat_title",
       ...(input.botModelId ? { botModelId: input.botModelId } : {}),
       system:

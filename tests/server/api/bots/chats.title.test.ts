@@ -81,7 +81,7 @@ describe("past-chat titles (issue #101)", () => {
   it("asks the side-caller for the title model and stores the title it returns", async () => {
     const chat = await parkedChat("Find flights to Goa");
     const complete = vi.fn<SideCaller["complete"]>().mockResolvedValue("Goa weekend flights");
-    await titlePastChat(chat.id, input, { sideCaller: { complete } });
+    await titlePastChat(chat.id, input, { complete });
     expect(await storedTitle(chat.id)).toBe("Goa weekend flights");
     expect(complete).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -96,12 +96,10 @@ describe("past-chat titles (issue #101)", () => {
   it("makes no call for a chat with nothing said, and keeps the provisional title when the call fails", async () => {
     const chat = await parkedChat("Find flights to Goa");
     const complete = vi.fn<SideCaller["complete"]>().mockRejectedValue(new Error("boom"));
-    await titlePastChat(chat.id, { ...input, messages: [] }, { sideCaller: { complete } });
+    await titlePastChat(chat.id, { ...input, messages: [] }, { complete });
     expect(complete).not.toHaveBeenCalled();
     expect(await storedTitle(chat.id)).toBe("Find flights to Goa");
-    await expect(
-      titlePastChat(chat.id, input, { sideCaller: { complete } }),
-    ).resolves.toBeUndefined();
+    await expect(titlePastChat(chat.id, input, { complete })).resolves.toBeUndefined();
     expect(await storedTitle(chat.id)).toBe("Find flights to Goa");
   });
 });

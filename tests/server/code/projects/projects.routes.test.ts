@@ -123,7 +123,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setCodeHub(undefined);
-  installAppForTests({ codeGitHub: undefined, codeBranchNamer: undefined });
+  installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
 });
 
@@ -316,12 +316,10 @@ describe("branch names", () => {
   it("asks the naming model what the task is about, and keeps its answer clean", async () => {
     const asked: SideCallRequest[] = [];
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: {
-          complete: async (request) => {
-            asked.push(request);
-            return "Branch: `fix/google-callback`";
-          },
+      sideCaller: {
+        complete: async (request) => {
+          asked.push(request);
+          return "Branch: `fix/google-callback`";
         },
       },
     });
@@ -334,12 +332,10 @@ describe("branch names", () => {
   it("names the thread with a short title from the same call", async () => {
     const asked: SideCallRequest[] = [];
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: {
-          complete: async (request) => {
-            asked.push(request);
-            return 'title: "Fix Google sign-in callback."\nbranch: fix-google-callback';
-          },
+      sideCaller: {
+        complete: async (request) => {
+          asked.push(request);
+          return 'title: "Fix Google sign-in callback."\nbranch: fix-google-callback';
         },
       },
     });
@@ -375,7 +371,7 @@ describe("branch names", () => {
 
   it("falls back to the task's own words when the model gives no usable name", async () => {
     installAppForTests({
-      codeBranchNamer: { sideCaller: { complete: async () => undefined } },
+      sideCaller: { complete: async () => undefined },
     });
     const project = await newProject();
     const thread = await newThread(project.id, task);
@@ -611,12 +607,10 @@ describe("publish and the PR tab", () => {
     const thread = await newThread(project.id);
     await commit(thread.worktree, "src/login.ts");
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: {
-          complete: async (request) => {
-            asked.push(request);
-            return "`feat: Keep the session when the login token refreshes.`";
-          },
+      sideCaller: {
+        complete: async (request) => {
+          asked.push(request);
+          return "`feat: Keep the session when the login token refreshes.`";
         },
       },
     });

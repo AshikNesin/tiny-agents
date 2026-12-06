@@ -18,12 +18,10 @@ beforeEach(async () => {
   setCodeHub(createCodeHub({ instances: [fakeHarness("fake")], listDebounceMs: 5 }))!.start();
   installAppForTests({
     codeSuggestions: new Map(),
-    codeBranchNamer: {
-      sideCaller: {
-        complete: async (request) => {
-          asked.push(request);
-          return reply;
-        },
+    sideCaller: {
+      complete: async (request) => {
+        asked.push(request);
+        return reply;
       },
     },
   });
@@ -31,7 +29,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setCodeHub(undefined);
-  installAppForTests({ codeBranchNamer: undefined });
+  installAppForTests({ sideCaller: undefined });
 });
 
 const suggest = (thread: string, body: unknown) =>
@@ -82,7 +80,7 @@ describe("composer suggestions", () => {
   });
 
   it("suggests nothing when no model is set up", async () => {
-    installAppForTests({ codeBranchNamer: undefined });
+    installAppForTests({ sideCaller: undefined });
     const response = await suggest("fake:t1", turn);
     expect(response.body.data).toEqual({ suggestion: null });
   });
