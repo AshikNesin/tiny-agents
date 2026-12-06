@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.2
+
+### Patch Changes
+
+- Tests check every API call's path against the server's routes and parse the Code thread event stream
+
 ## 0.23.1
 
 ### Patch Changes
