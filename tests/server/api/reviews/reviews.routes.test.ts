@@ -503,6 +503,114 @@ describe("submitting a PR review", () => {
     expect(github.comments).toEqual([]);
   });
 
+  it("starts one agent review when two are asked for at once", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+
+    const statuses = await Promise.all([
+      call("POST", `/reviews/${review.id}/agent-review`),
+      call("POST", `/reviews/${review.id}/agent-review`),
+    ]).then((replies) => replies.map((reply) => reply.status).sort());
+
+    expect(statuses).toEqual([200, 409]);
+    expect(harness.created).toHaveLength(1);
+    expect(harness.sent).toEqual([]);
+  });
+
+  it("keeps reviewing when an earlier question's turn ends first", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+    await call("POST", `/reviews/${review.id}/agent-review`);
+    harness.items.set("t1", [
+      { kind: "user", id: "u1", text: "What does a do?", attachments: [] },
+      { kind: "assistant", id: "a1", text: "It holds a number." },
+    ]);
+    const read = harness.getThread.bind(harness);
+    let readOnce!: () => void;
+    const questionRead = new Promise<void>((resolve) => (readOnce = resolve));
+    harness.getThread = async (nativeId) => {
+      const snapshot = await read(nativeId);
+      setTimeout(readOnce, 20);
+      return snapshot;
+    };
+    harness.endTurn("t1");
+    await questionRead;
+    expect((await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!.reviewing).toBe(
+      true,
+    );
+    const report = { brief: "Looked at a.", findings: [] };
+    harness.items.set("t1", [
+      { kind: "user", id: "u1", text: "What does a do?", attachments: [] },
+      { kind: "assistant", id: "a1", text: "It holds a number." },
+      { kind: "user", id: "u2", text: "Review this pull request.", attachments: [] },
+      {
+        kind: "assistant",
+        id: "a2",
+        text: `\`\`\`review-report\n${JSON.stringify(report)}\n\`\`\``,
+      },
+    ]);
+    harness.endTurn("t1");
+
+    await eventually(async () => {
+      const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
+      expect([after.reviewing, after.brief]).toEqual([false, "Looked at a."]);
+    });
+  });
+
+  it("is not left reviewing when the review turn cannot start", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+    harness.createThread = async () => {
+      throw new Error("The harness is down");
+    };
+
+    expect((await call("POST", `/reviews/${review.id}/agent-review`)).status).toBe(500);
+
+    expect((await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!.reviewing).toBe(
+      false,
+    );
+  });
+
+  it("reads a report from a turn that ends before the review call returns", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+    await call("POST", `/reviews/${review.id}/agent-review`);
+    harness.items.set("t1", [
+      { kind: "user", id: "u1", text: "Review this pull request.", attachments: [] },
+      { kind: "assistant", id: "a1", text: "I could not finish." },
+    ]);
+    harness.endTurn("t1");
+    await eventually(async () => {
+      expect(
+        (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!.reviewing,
+      ).toBe(false);
+    });
+    const report = { brief: "Quick look: fine.", findings: [] };
+    harness.send = async (nativeId) => {
+      harness.items.set(nativeId, [
+        { kind: "user", id: "u2", text: "Review this pull request.", attachments: [] },
+        {
+          kind: "assistant",
+          id: "a2",
+          text: `\`\`\`review-report\n${JSON.stringify(report)}\n\`\`\``,
+        },
+      ]);
+      harness.endTurn(nativeId);
+      return { status: "accepted" };
+    };
+
+    expect((await call("POST", `/reviews/${review.id}/agent-review`)).status).toBe(200);
+
+    await eventually(async () => {
+      const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
+      expect([after.reviewing, after.brief]).toEqual([false, "Quick look: fine."]);
+    });
+  });
+
   it("adds a finding to the owner's review as a pending comment, in the owner's words, and dismisses another", async () => {
     await newProject();
     await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);

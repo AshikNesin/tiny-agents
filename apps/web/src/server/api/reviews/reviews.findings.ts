@@ -1,9 +1,9 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { codeFindings, codeReviews, db, type CodeFindingRow } from "../../db";
 import type { FindingView } from "../../../shared/api/reviews";
-import { parseReviewReport, reviewRequest } from "../../../shared/review-report";
+import { isReviewRequest, parseReviewReport, reviewRequest } from "../../../shared/review-report";
 import type { CodeHub } from "../code/code.hub";
 import { getProject, withWorkflowInstructions } from "../code/code.projects";
 import { askReview, reviewComments } from "./reviews.service";
@@ -30,27 +30,35 @@ async function findingsOf(reviewId: string): Promise<FindingView[]> {
 export async function startAgentReview(reviewId: string): Promise<{ threadId: string }> {
   const [review] = await db.select().from(codeReviews).where(eq(codeReviews.id, reviewId));
   if (!review) throw Boom.notFound("No such review");
-  if (review.reviewingSince) throw Boom.conflict("The agent is already reviewing this.");
   const project = await getProject(review.projectId);
-  const asked = await askReview(
-    reviewId,
-    withWorkflowInstructions(reviewRequest(review.reviewedSha), project),
-  );
-  await db
+  const claimed = await db
     .update(codeReviews)
     .set({ reviewingSince: new Date() })
-    .where(eq(codeReviews.id, reviewId));
-  return asked;
+    .where(and(eq(codeReviews.id, reviewId), isNull(codeReviews.reviewingSince)))
+    .returning({ id: codeReviews.id });
+  if (claimed.length === 0) throw Boom.conflict("The agent is already reviewing this.");
+  try {
+    return await askReview(
+      reviewId,
+      withWorkflowInstructions(reviewRequest(review.reviewedSha), project),
+    );
+  } catch (error) {
+    await db.update(codeReviews).set({ reviewingSince: null }).where(eq(codeReviews.id, reviewId));
+    throw error;
+  }
 }
 
-function lastAnswer(items: Array<{ kind: string; text?: string }>): string {
+function lastTurn(items: Array<{ kind: string; text?: string }>): {
+  question: string | null;
+  answer: string;
+} {
   const texts: string[] = [];
   for (let at = items.length - 1; at >= 0; at -= 1) {
     const item = items[at]!;
     if (item.kind === "assistant" && item.text) texts.unshift(item.text);
-    else if (item.kind === "user") break;
+    else if (item.kind === "user") return { question: item.text ?? "", answer: texts.join("\n") };
   }
-  return texts.join("\n");
+  return { question: null, answer: texts.join("\n") };
 }
 
 async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise<boolean> {
@@ -61,7 +69,9 @@ async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise<boolea
   const target = hub.resolve(threadId);
   if (!review || !target) return false;
   const snapshot = await target.instance.getThread(target.nativeId);
-  const report = parseReviewReport(lastAnswer(snapshot.items));
+  const { question, answer } = lastTurn(snapshot.items);
+  if (question !== null && !isReviewRequest(question)) return false;
+  const report = parseReviewReport(answer);
   db.transaction((tx) => {
     tx.update(codeReviews)
       .set({ reviewingSince: null, ...(report ? { brief: report.brief } : {}) })
