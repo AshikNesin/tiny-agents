@@ -14,6 +14,14 @@ async function createBot(page: Page, name: string) {
   await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
 }
 
+async function openToolGroups(page: Page, count: number) {
+  const groups = page.getByRole("button", { name: /^Searched tools, / });
+  await expect(groups).toHaveCount(count, { timeout: 30_000 });
+  for (const group of await groups.all()) {
+    if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
+  }
+}
+
 test.describe("YOLO mode", () => {
   test.setTimeout(90_000);
 
@@ -22,38 +30,36 @@ test.describe("YOLO mode", () => {
     const name = `Yolo ${Date.now()}`;
     await createBot(page, name);
 
-    const toggle = page.getByTestId("yolo-toggle");
-    const expectYolo = async (on: boolean) => {
-      await page.getByRole("button", { name: `${name} menu` }).click();
-      await expect(toggle).toHaveAttribute("aria-checked", String(on));
-      await page.keyboard.press("Escape");
-      await expect(toggle).toHaveCount(0);
-    };
+    const chip = page.getByTestId("yolo-chip");
+    const expectYolo = (on: boolean) =>
+      expect(chip).toHaveAttribute("aria-pressed", String(on), { timeout: 15_000 });
+    const card = page.getByText(`${name} wants to update own instructions`);
     await expectYolo(false);
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await toggle.click();
-    await page.getByRole("button", { name: "Turn on", exact: true }).click();
-    await expect(page.getByTestId("yolo-banner")).toBeVisible();
+
+    await chip.click();
+    await page
+      .getByRole("dialog", { name: "Turn on YOLO mode?" })
+      .getByRole("button", { name: "Turn on", exact: true })
+      .click();
     await expectYolo(true);
 
     await page.reload();
-    await expect(page.getByTestId("yolo-banner")).toBeVisible({ timeout: 15_000 });
+    await expectYolo(true);
 
-    const composer = page.getByPlaceholder(new RegExp(`message ${name}`, "i"));
+    const composer = page.getByRole("textbox", { name: `Message ${name}` });
     await composer.fill("/improve");
     await composer.press("Enter");
-    await expect(page.getByText(/Echo: \/improve/).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/wants to update own instructions/)).not.toBeVisible();
-    await expect(page.getByText(/auto-approved \(YOLO\)/).first()).toBeVisible();
+    await openToolGroups(page, 1);
+    await expect(page.getByText(/auto-approved \(YOLO\)/).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(card).toHaveCount(0);
 
-    await page.getByTestId("yolo-banner").getByRole("button", { name: "Turn off" }).click();
-    await expect(page.getByTestId("yolo-banner")).not.toBeVisible();
+    await chip.click();
     await expectYolo(false);
 
     await composer.fill("/improve");
     await composer.press("Enter");
-    await expect(page.getByText(/wants to update own instructions/)).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(card).toBeVisible({ timeout: 30_000 });
   });
 });
