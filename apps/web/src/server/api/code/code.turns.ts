@@ -2,7 +2,7 @@ import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
 import { noteOwnerInput } from "../pulls/pulls.service";
-import { codeHub, type CodeHub } from "./code.hub";
+import { codeHub, sendLockKey, type CodeHub } from "./code.hub";
 import { startRun, type RunTrigger } from "./code.runs";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
@@ -43,7 +43,7 @@ export function withSendLock<T>(
   const hub = codeHub();
   if (!hub) return work(undefined);
   const key = hub.resolve(threadId)?.id ?? threadId;
-  return hub.serial(`send:${key}`, () => work(hub.resolve(threadId)));
+  return hub.serial(sendLockKey(key), () => work(hub.resolve(threadId)));
 }
 
 export async function sendTurn(
