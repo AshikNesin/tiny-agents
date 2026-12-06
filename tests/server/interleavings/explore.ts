@@ -15,20 +15,34 @@ interface Parked {
   release: () => void;
 }
 
-const settle = async () => {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
-};
+const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 async function runOnce(
   prefix: number[],
   scenario: (park: Park) => Promise<Run>,
-): Promise<{ choices: Array<{ at: number; of: number }>; schedule: string[]; error?: unknown }> {
+): Promise<{
+  choices: Array<{ at: number; of: number }>;
+  schedule: string[];
+  failed?: { error: unknown };
+}> {
   const parked: Parked[] = [];
   const park: Park = (label) =>
     new Promise<void>((release) => {
       parked.push({ label, release });
     });
   const run = await scenario(park);
+  const done = { settled: false };
+  void run.done.then(
+    () => (done.settled = true),
+    () => (done.settled = true),
+  );
+  const settle = async () => {
+    for (let quiet = 0; quiet < 3 || (parked.length === 0 && !done.settled); quiet++) {
+      const before = parked.length;
+      await turn();
+      if (parked.length !== before) quiet = -1;
+    }
+  };
   const choices: Array<{ at: number; of: number }> = [];
   const schedule: string[] = [];
   await settle();
@@ -45,7 +59,7 @@ async function runOnce(
     await run.check();
     return { choices, schedule };
   } catch (error) {
-    return { choices, schedule, error };
+    return { choices, schedule, failed: { error } };
   }
 }
 
@@ -67,8 +81,8 @@ export async function everyInterleaving(
     await reset();
     const result = await runOnce(prefix, scenario);
     schedules += 1;
-    if (result.error !== undefined) {
-      return { schedules, failure: { schedule: result.schedule, error: result.error } };
+    if (result.failed) {
+      return { schedules, failure: { schedule: result.schedule, error: result.failed.error } };
     }
     prefix = nextPrefix(result.choices);
   }
