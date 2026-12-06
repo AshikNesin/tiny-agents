@@ -21,7 +21,8 @@ import {
   vaultGatePlan,
   type IntendedUse,
 } from "../../../../packages/agent/src/toolkits/vault";
-import { createWebToolkit, type PinnedFetch } from "../../../../packages/agent/src/toolkits/web";
+import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
+import type { PinnedFetch } from "../../../../packages/agent/src/node/outbound";
 import type { ChatEvent, ChatState, ChatToolCall } from "../../../../packages/agent/src/types";
 import {
   GrantsDoc,

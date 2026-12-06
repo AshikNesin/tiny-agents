@@ -96,20 +96,22 @@ describe("guardedFetch", () => {
 
   it("strips provider credentials when a redirect changes origin", async () => {
     const calls: { url: string; headers: Record<string, string> }[] = [];
-    const send = vi.fn(async (url: string, init: RequestInit) => {
-      const headers: Record<string, string> = {};
-      new Headers(init.headers).forEach((value, key) => {
-        headers[key] = value;
-      });
-      calls.push({ url, headers });
-      if (url === `${PUBLIC_BASE}/chat/completions`) {
-        return new Response(null, {
-          status: 302,
-          headers: { location: "https://elsewhere.example/v2" },
+    const send = vi.fn(
+      async ({ href: url }: URL, _addresses: readonly string[], init: RequestInit) => {
+        const headers: Record<string, string> = {};
+        new Headers(init.headers).forEach((value, key) => {
+          headers[key] = value;
         });
-      }
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    });
+        calls.push({ url, headers });
+        if (url === `${PUBLIC_BASE}/chat/completions`) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://elsewhere.example/v2" },
+          });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+    );
     const response = await guardedFetch(
       `${PUBLIC_BASE}/chat/completions`,
       {
@@ -128,17 +130,19 @@ describe("guardedFetch", () => {
 
   it("keeps credentials on a same-origin redirect", async () => {
     const calls: { url: string; headers: Record<string, string> }[] = [];
-    const send = vi.fn(async (url: string, init: RequestInit) => {
-      const headers: Record<string, string> = {};
-      new Headers(init.headers).forEach((value, key) => {
-        headers[key] = value;
-      });
-      calls.push({ url, headers });
-      if (url === `${PUBLIC_BASE}/chat/completions`) {
-        return new Response(null, { status: 302, headers: { location: `${PUBLIC_BASE}/v2` } });
-      }
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    });
+    const send = vi.fn(
+      async ({ href: url }: URL, _addresses: readonly string[], init: RequestInit) => {
+        const headers: Record<string, string> = {};
+        new Headers(init.headers).forEach((value, key) => {
+          headers[key] = value;
+        });
+        calls.push({ url, headers });
+        if (url === `${PUBLIC_BASE}/chat/completions`) {
+          return new Response(null, { status: 302, headers: { location: `${PUBLIC_BASE}/v2` } });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+    );
     const response = await guardedFetch(
       `${PUBLIC_BASE}/chat/completions`,
       {
@@ -172,7 +176,7 @@ describe("guardedFetch", () => {
 
   it("still follows a redirect that stays public, and one to a private address the account allows", async () => {
     const calls: string[] = [];
-    const send = vi.fn(async (url: string) => {
+    const send = vi.fn(async ({ href: url }: URL) => {
       calls.push(url);
       if (url === `${PUBLIC_BASE}/chat/completions`) {
         return new Response(null, { status: 302, headers: { location: `${PUBLIC_BASE}/v2` } });
@@ -198,9 +202,39 @@ describe("guardedFetch", () => {
     expect(await response.json()).toEqual({ ok: true, path: "/answer" });
   });
 
+  it("changes the method on a redirect as the Fetch standard does", async () => {
+    const calls: { url: string; method: string; body: string | null }[] = [];
+    const send = vi.fn(
+      async ({ href: url }: URL, _addresses: readonly string[], init: RequestInit) => {
+        calls.push({ url, method: String(init.method), body: (init.body as string) ?? null });
+        if (url.endsWith("/put")) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: `${PUBLIC_BASE}/put-moved` },
+          });
+        }
+        if (url.endsWith("/put-moved")) {
+          return new Response(null, { status: 303, headers: { location: `${PUBLIC_BASE}/done` } });
+        }
+        return new Response("{}", { status: 200 });
+      },
+    );
+    const response = await guardedFetch(
+      `${PUBLIC_BASE}/put`,
+      { method: "PUT", body: '{"a":1}' },
+      { allowPrivateNetwork: false, resolveHost: resolveTestNet, send },
+    );
+    expect(response.status).toBe(200);
+    expect(calls).toEqual([
+      { url: `${PUBLIC_BASE}/put`, method: "PUT", body: '{"a":1}' },
+      { url: `${PUBLIC_BASE}/put-moved`, method: "PUT", body: '{"a":1}' },
+      { url: `${PUBLIC_BASE}/done`, method: "GET", body: null },
+    ]);
+  });
+
   it("gives up after five hops", async () => {
     await expect(
       guardedFetch(`${origin}/to-loop`, { method: "GET" }, { allowPrivateNetwork: true }),
-    ).rejects.toThrow(/redirected/);
+    ).rejects.toThrow("Too many redirects.");
   });
 });

@@ -13,7 +13,7 @@
     "./testing": "./src/testing.ts",
     "./peer-envelope": "./src/toolkits/peer-envelope.ts",
     "./wire": "./src/wire.ts",
-    "./node": "./src/node/pinned-lookup.ts"
+    "./node": "./src/node/outbound.ts"
   },
   "dependencies": {
     "@earendil-works/chord": "1.6.0",
