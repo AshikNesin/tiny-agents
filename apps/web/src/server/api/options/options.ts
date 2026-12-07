@@ -234,7 +234,7 @@ function sealed(key: string, value: string): string {
   }
 }
 
-export function resealOptions(extra: ReadonlyMap<string, OptionDef> = new Map()): {
+export function resealOptions(extra: ReadonlyMap<string, OptionDef>): {
   resealed: number;
   skipped: string[];
 } {

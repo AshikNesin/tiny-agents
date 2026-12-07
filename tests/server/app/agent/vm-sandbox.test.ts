@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import {
   resetSandboxHostKeysForTests,
@@ -68,6 +68,13 @@ describe("sandboxConnection", () => {
 });
 
 describe("vmPrivateKey", () => {
+  const dropMadeKey = () => {
+    db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
+    resetSandboxHostKeysForTests();
+  };
+  beforeEach(dropMadeKey);
+  afterEach(dropMadeKey);
+
   const PEM =
     "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==\n-----END OPENSSH PRIVATE KEY-----\n";
 
@@ -75,7 +82,6 @@ describe("vmPrivateKey", () => {
     const made = vmPrivateKey(appEnv({ SANDBOX_HOST: "vm" }));
     expect(made).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----/);
     expect(vmEndpoint(appEnv({ SANDBOX_HOST: "vm" }), sandboxHostKeys())?.privateKey).toBe(made);
-    db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
   });
 
   it("takes an inline key, with \\n escapes from a one-line env file", () => {

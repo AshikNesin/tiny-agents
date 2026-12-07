@@ -12,7 +12,7 @@ import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
 import { pluginSandboxPlaces } from "../../plugins";
-import { sandboxProviderSetting } from "./sandbox-settings";
+import { sandboxProviderSetting, sandboxSettingDefs } from "./sandbox-settings";
 import { readSetting } from "../options/options";
 import type { AppSandboxPlace } from "./sandbox-place";
 
@@ -60,8 +60,12 @@ export function sandboxEditorTarget(env: AppEnv = appEnv()): EditorSshTarget | n
   return chosenPlace(env)?.editor?.(env) ?? null;
 }
 
-export function prepareSandboxPlaces(env: AppEnv = appEnv()): void {
-  for (const place of pluginSandboxPlaces()) place.prepare?.(env);
+export function prepareSandboxPlaces(
+  env: AppEnv = appEnv(),
+  places: Places = pluginSandboxPlaces(),
+): void {
+  sandboxSettingDefs(places);
+  chosenPlace(env, places)?.prepare?.(env);
 }
 
 export function sandboxConfigured(

@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { option, resealOptions } from "../../../apps/web/src/server/api/options/options";
+import { sandboxSettingDefs } from "../../../apps/web/src/server/api/sandbox/sandbox-settings";
 import type {
   FeaturesData,
   OptionsData,
@@ -110,7 +111,10 @@ describe("options routes", () => {
     await save("pushoverUserKey", "lost-user-key");
     vi.stubEnv("SECRETS_KEY", "k4VectorLongKey3W9tZQbGe7Yd2Rm5Tu8Hi1OxPv6Cj4Nf");
     vi.stubEnv("SECRETS_KEY_PREVIOUS", oldKey);
-    expect(resealOptions()).toEqual({ resealed: 1, skipped: ["pushoverUserKey"] });
+    expect(resealOptions(sandboxSettingDefs())).toEqual({
+      resealed: 1,
+      skipped: ["pushoverUserKey"],
+    });
     vi.stubEnv("SECRETS_KEY_PREVIOUS", "");
     expect(option("tinyfishApiKey")).toBe("tf-key");
     vi.unstubAllEnvs();
@@ -121,7 +125,9 @@ describe("options routes", () => {
     await save("tinyfishApiKey", "tf-key");
     vi.stubEnv("SECRETS_KEY", "short");
     vi.stubEnv("SECRETS_KEY_PREVIOUS", oldKey);
-    expect(() => resealOptions()).toThrow(expect.objectContaining({ reason: "weak_key" }));
+    expect(() => resealOptions(sandboxSettingDefs())).toThrow(
+      expect.objectContaining({ reason: "weak_key" }),
+    );
     vi.unstubAllEnvs();
     expect(option("tinyfishApiKey")).toBe("tf-key");
   });

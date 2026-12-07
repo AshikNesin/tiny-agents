@@ -204,7 +204,7 @@ describe("FeatureSettings", () => {
     expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
   });
 
-  it("offers every place the server's plugins list, and none that is set in the environment", async () => {
+  it("offers every sandbox place marked for Settings, and none that is set in the environment", async () => {
     api.get("/features", () =>
       featuresData(ALL_ON, [
         ...PLACES,

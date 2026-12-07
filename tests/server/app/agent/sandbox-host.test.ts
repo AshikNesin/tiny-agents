@@ -6,12 +6,16 @@ import {
   sandboxConfigured,
   sandboxConnection,
   sandboxEditorTarget,
+  prepareSandboxPlaces,
   sandboxPlaceId,
   sandboxPublicKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { pluginSandboxPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
 import { appEnv } from "../../../../apps/web/src/server/env";
-import { saveSandboxSetting } from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
+import {
+  saveSandboxSetting,
+  sandboxSettingDefs,
+} from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
 import { db, kv } from "../../../../apps/web/src/server/db";
 
 const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
@@ -102,5 +106,39 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
     expect(pluginSandboxPlaces([placePlugin("one", "box")]).map((place) => place.id)).toEqual([
       "box",
     ]);
+  });
+
+  it("prepares only the chosen place at boot", () => {
+    const prepared: string[] = [];
+    const preparing = (id: string): SandboxPlace => ({
+      id,
+      label: id,
+      inSettings: true,
+      target: () => undefined,
+      configured: () => true,
+      prepare: () => void prepared.push(id),
+    });
+    prepareSandboxPlaces(appEnv({ SANDBOX_PROVIDER: "microvm" }), [
+      preparing("ssh"),
+      preparing("microvm"),
+    ]);
+    expect(prepared).toEqual(["microvm"]);
+  });
+
+  it("refuses a place setting the core or another place already has, before Settings loads", () => {
+    const named = (id: string, key: string): SandboxPlace => ({
+      id,
+      label: id,
+      inSettings: true,
+      options: { [key]: { label: key, hint: key } },
+      target: () => undefined,
+      configured: () => true,
+    });
+    expect(() => prepareSandboxPlaces(appEnv(), [named("box", "timeZone")])).toThrow(
+      "The sandbox place box declares the setting timeZone, which the core already has. Give it another name.",
+    );
+    expect(() => sandboxSettingDefs([named("box", "boxKey"), named("crate", "boxKey")])).toThrow(
+      "The sandbox place crate declares the setting boxKey, which box already has. Give it another name.",
+    );
   });
 });

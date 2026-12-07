@@ -2,6 +2,7 @@ import { Boom } from "@groot/core/errors";
 import { isOptionKey, type OptionView } from "../../../shared/api/options";
 import { appEnv, type AppEnv } from "../../env";
 import { pluginSandboxPlaces } from "../../plugins";
+import type { AppSandboxPlace } from "./sandbox-place";
 import {
   readSetting,
   saveSetting,
@@ -22,9 +23,9 @@ const providerDef: OptionDef = {
   },
 };
 
-function placeOptions(): Map<string, PlaceOption> {
+function placeOptions(places: readonly AppSandboxPlace[]): Map<string, PlaceOption> {
   const found = new Map<string, PlaceOption>();
-  for (const place of pluginSandboxPlaces()) {
+  for (const place of places) {
     for (const [key, def] of Object.entries(place.options ?? {})) {
       const owner =
         found.get(key)?.place ?? (isOptionKey(key) || key === PROVIDER ? "the core" : undefined);
@@ -39,8 +40,10 @@ function placeOptions(): Map<string, PlaceOption> {
   return found;
 }
 
-export function sandboxSettingDefs(): Map<string, OptionDef> {
-  return new Map<string, OptionDef>([[PROVIDER, providerDef], ...placeOptions()]);
+export function sandboxSettingDefs(
+  places: readonly AppSandboxPlace[] = pluginSandboxPlaces(),
+): Map<string, OptionDef> {
+  return new Map<string, OptionDef>([[PROVIDER, providerDef], ...placeOptions(places)]);
 }
 
 export function isSandboxSetting(key: string): boolean {
@@ -60,6 +63,8 @@ export function saveSandboxSetting(key: string, raw: string, env: AppEnv = appEn
 export function sandboxSettingViews(env: AppEnv = appEnv()): OptionView[] {
   return [
     settingView(PROVIDER, providerDef, env),
-    ...[...placeOptions()].map(([key, field]) => settingView(key, field, env, field)),
+    ...[...placeOptions(pluginSandboxPlaces())].map(([key, field]) =>
+      settingView(key, field, env, field),
+    ),
   ];
 }
