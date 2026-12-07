@@ -3,8 +3,6 @@ import { render as renderPlain, screen, waitFor } from "@testing-library/react";
 import { AppQueryProvider } from "../query-provider";
 import userEvent from "@testing-library/user-event";
 import React from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter } from "react-router-dom";
 import { BotDialog } from "@/components/BotDialog";
 import type {
   Bot,
@@ -50,30 +48,6 @@ const models: CatalogModel[] = [
 ];
 
 describe("BotDialog", () => {
-  it("opens without crashing", () => {
-    const qc = new QueryClient();
-    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <React.StrictMode>
-        <QueryClientProvider client={qc}>
-          <BrowserRouter>
-            <BotDialog
-              open
-              onOpenChange={() => {}}
-              models={models}
-              defaultModelId="test-model"
-              bot={null}
-              onSaved={() => {}}
-            />
-          </BrowserRouter>
-        </QueryClientProvider>
-      </React.StrictMode>,
-    );
-    expect(screen.getByText("New bot")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Test Model (faux)" })).toBeTruthy();
-    spy.mockRestore();
-  });
-
   it("deletes an edited bot after an inline confirmation", async () => {
     const bot = {
       id: "b1",

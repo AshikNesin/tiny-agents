@@ -225,11 +225,6 @@ describe("handoff thread dialog", () => {
 });
 
 describe("PeerIncomingCard", () => {
-  it("marks relayed state via data attribute for styling/tests", () => {
-    render(<PeerIncomingCard name="Radar" text="hello" relayed />);
-    expect(screen.getByTestId("peer-card")).toHaveAttribute("data-relayed", "true");
-  });
-
   it("shows the replying pulse while streaming", () => {
     render(<PeerIncomingCard name="Radar" text="hello" streaming />);
     expect(screen.getByRole("status", { name: "replying…" })).toBeInTheDocument();

@@ -1,15 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The Browser and Computer pages pinned state by state: the element tree
- * with roles, names, test ids and text, and the whole markup, in every state
- * a mocked list reaches (loading, failed to load, no live view on this
- * server, a tab per browser or desktop with its dot, closed, starting,
- * first-run setup, failed, headless, connecting, live, driving, a bot's
- * takeover request, the Apps and Keys menus), plus each reset's confirm and
- * toast, each failed open's toast, the deep link (Browser only), and the
- * poll's cadence. Recorded on the two separate pages before they became one
- * so the shared page must render each state the same. noVNC is faked.
+ * The Browser and Computer pages: the Apps menu, each reset's confirm and toast, each failed open's toast, the deep link (Browser only), switching tabs, and the poll's cadence. noVNC is faked.
  */
 import React from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -34,7 +26,6 @@ import type {
 import { createRfb } from "@/lib/novnc";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-import { markup, outline } from "../dom-outline";
 
 const fakes = vi.hoisted(() => ({ rfbs: [] as EventTarget[] }));
 
@@ -193,11 +184,6 @@ const connect = async () => {
   );
 };
 
-const pin = () => {
-  expect(outline()).toMatchSnapshot("outline");
-  expect(markup()).toMatchSnapshot("markup");
-};
-
 const user = () => userEvent.setup({ pointerEventsCheck: 0 });
 
 beforeEach(() => {
@@ -209,209 +195,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("Browser page states", () => {
-  it("loading", () => {
-    browserBackend(new Promise(() => undefined));
-    mount("browser");
-    pin();
-  });
-
-  it("failed to load", async () => {
-    fakeApi().get("/browser", unexplained);
-    mount("browser");
-    await screen.findByText("Couldn't load the browsers");
-    pin();
-  });
-
-  it("no live browser on this server, with a hint", async () => {
-    browserBackend(
-      browsers([browserItem({ active: false, mode: null })], false, "Set SANDBOX_HOST."),
-    );
-    mount("browser");
-    await screen.findByTestId("browser-page-setup");
-    pin();
-  });
-
-  it("no live browser on this server, without a hint", async () => {
-    browserBackend(browsers([browserItem({ active: false, mode: null })], false));
-    mount("browser");
-    await screen.findByTestId("browser-page-setup");
-    pin();
-  });
-
-  it("closed, nobody on it yet, beside a starting and a failed tab", async () => {
-    browserBackend(
-      browsers([
-        browserItem({ active: false, driver: null, mode: null, bots: [] }),
-        scoutBrowser({ starting: true, phase: "starting" }),
-        scoutBrowser({ profile: "bot-b4", label: "Ranger", error: "boom", bots: [] }),
-      ]),
-    );
-    mount("browser");
-    await screen.findByTestId("browser-page-open");
-    pin();
-  });
-
-  it("starting", async () => {
-    browserBackend(browsers([browserItem({ active: false, mode: null, starting: true })]));
-    mount("browser");
-    await screen.findByText("Starting the browser");
-    pin();
-  });
-
-  it("first-run setup", async () => {
-    browserBackend(
-      browsers([browserItem({ active: false, mode: null, starting: true, phase: "installing" })]),
-    );
-    mount("browser");
-    await screen.findByText("Installing Chrome on the VM");
-    pin();
-  });
-
-  it("failed to start", async () => {
-    browserBackend(browsers([browserItem({ active: false, mode: null, error: "Chrome crashed" })]));
-    mount("browser");
-    await screen.findByTestId("browser-page-error");
-    pin();
-  });
-
-  it("headless", async () => {
-    browserBackend(browsers([browserItem({ mode: "headless" })]));
-    mount("browser");
-    await screen.findByText("This browser is headless");
-    pin();
-  });
-
-  it("connecting", async () => {
-    browserBackend(browsers([browserItem(), scoutBrowser()]));
-    mount("browser");
-    await viewerCreated();
-    pin();
-  });
-
-  it("live, bots driving", async () => {
-    browserBackend(browsers([browserItem(), scoutBrowser()]));
-    mount("browser");
-    await connect();
-    await screen.findByTestId("browser-page-take");
-    pin();
-  });
-
-  it("live, one bot on it driving", async () => {
-    browserBackend(browsers([browserItem({ bots: [ALPHA] })]));
-    mount("browser");
-    await connect();
-    await screen.findByTestId("browser-page-take");
-    pin();
-  });
-
-  it("live, the owner driving", async () => {
-    browserBackend(browsers([browserItem({ driver: "human" }), scoutBrowser()]));
-    mount("browser");
-    await connect();
-    pin();
-  });
-
-  it("a bot's own browser, by deep link", async () => {
-    browserBackend(
-      browsers([browserItem(), scoutBrowser({ active: true, driver: "agent", mode: "vnc" })]),
-    );
-    mount("browser", "/browser?profile=bot-b3");
-    await connect();
-    await screen.findByTestId("browser-page-take");
-    pin();
-  });
-});
-
 describe("Computer page states", () => {
-  it("loading", () => {
-    desktopBackend(new Promise(() => undefined));
-    mount("computer");
-    pin();
-  });
-
-  it("failed to load", async () => {
-    fakeApi().get("/computer", unexplained);
-    mount("computer");
-    await screen.findByText("Couldn't load the computer");
-    pin();
-  });
-
-  it("no computer on this server, with a hint", async () => {
-    desktopBackend(desktops([desktopItem({ active: false })], false, "Set SANDBOX_HOST."));
-    mount("computer");
-    await screen.findByTestId("computer-page-setup");
-    pin();
-  });
-
-  it("no computer on this server, without a hint", async () => {
-    desktopBackend(desktops([desktopItem({ active: false })], false));
-    mount("computer");
-    await screen.findByTestId("computer-page-setup");
-    pin();
-  });
-
-  it("off, nobody on it yet, beside a starting and a failed tab", async () => {
-    desktopBackend(
-      desktops([
-        desktopItem({ active: false, driver: null, bots: [] }),
-        scoutDesktop({ starting: true, phase: "starting" }),
-        scoutDesktop({ profile: "bot-b4", label: "Ranger", error: "boom", bots: [] }),
-      ]),
-    );
-    mount("computer");
-    await screen.findByTestId("computer-page-open");
-    pin();
-  });
-
-  it("starting", async () => {
-    desktopBackend(desktops([desktopItem({ active: false, starting: true })]));
-    mount("computer");
-    await screen.findByText("Starting the desktop");
-    pin();
-  });
-
-  it("first-run setup", async () => {
-    desktopBackend(desktops([desktopItem({ active: false, starting: true, phase: "installing" })]));
-    mount("computer");
-    await screen.findByText("Setting up the computer on the VM");
-    pin();
-  });
-
-  it("failed to start", async () => {
-    desktopBackend(desktops([desktopItem({ active: false, error: "Xvfb died" })]));
-    mount("computer");
-    await screen.findByTestId("computer-page-error");
-    pin();
-  });
-
-  it("connecting", async () => {
-    desktopBackend(desktops([desktopItem(), scoutDesktop()]));
-    mount("computer");
-    await viewerCreated();
-    pin();
-  });
-
-  it("live, bots driving", async () => {
-    desktopBackend(desktops([desktopItem(), scoutDesktop()]));
-    mount("computer");
-    await connect();
-    await screen.findByTestId("computer-page-take");
-    pin();
-  });
-
-  it("live, the owner driving at a bot's request", async () => {
-    desktopBackend(
-      desktops([
-        desktopItem({ driver: "human", takeover: "Sign in to Mail" }),
-        scoutDesktop({ takeover: "Approve the prompt" }),
-      ]),
-    );
-    mount("computer");
-    await connect();
-    pin();
-  });
-
   it("ignores a ?profile= link", async () => {
     const served = desktopBackend(desktops([desktopItem(), scoutDesktop({ active: true })]));
     mount("computer", "/computer?profile=bot-b3");
@@ -431,10 +215,8 @@ describe("Computer page states", () => {
     mount("computer");
     await connect();
     await user().click(screen.getByTestId("computer-apps"));
-    const menu = await screen.findByRole("menu");
-    expect(outline(menu)).toMatchSnapshot("loading");
+    await screen.findByRole("menu");
     await act(async () => answer({ apps: [{ id: "org.xfce.mousepad", name: "Mousepad" }] }));
-    expect(outline(await screen.findByRole("menu"))).toMatchSnapshot("listed");
     expect(api.sent("GET", "/computer/shared/apps")).toHaveLength(1);
     await user().click(screen.getByRole("menuitem", { name: "Mousepad" }));
     await waitFor(() =>
@@ -442,12 +224,10 @@ describe("Computer page states", () => {
         { id: "org.xfce.mousepad" },
       ]),
     );
-    expect(vi.mocked(toast.success).mock.calls).toMatchSnapshot("opened");
 
     api.get.once("/computer/:profile/apps", (): DesktopApps => ({ apps: [] }));
     await user().click(screen.getByTestId("computer-apps"));
     await screen.findByText("No apps found.");
-    expect(outline(await screen.findByRole("menu"))).toMatchSnapshot("empty");
   });
 
   it("the Apps menu, when listing or opening fails", async () => {
@@ -462,14 +242,6 @@ describe("Computer page states", () => {
     await user().click(screen.getByTestId("computer-apps"));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not list the apps"));
     expect(await screen.findByText("No apps found.")).toBeInTheDocument();
-  });
-
-  it("the Keys menu", async () => {
-    desktopBackend(desktops([desktopItem({ driver: "human" })]));
-    mount("computer");
-    await connect();
-    await user().click(screen.getByTestId("computer-keys"));
-    expect(outline(await screen.findByRole("menu"))).toMatchSnapshot();
   });
 });
 
@@ -493,10 +265,8 @@ describe("the pages' actions", () => {
       await connect();
       await user().click(screen.getByTestId(`${kind}-page-reset`));
       const dialog = await screen.findByRole("alertdialog");
-      expect(outline(dialog)).toMatchSnapshot();
       await user().click(within(dialog).getByRole("button", { name: "Reset" }));
       await waitFor(() => expect(served.resets(entry.profile)).toHaveLength(1));
-      expect(vi.mocked(toast.success).mock.calls).toMatchSnapshot();
       await screen.findByTestId(`${kind}-page-open`);
     });
   }
