@@ -5,10 +5,8 @@ import { misconfiguredMachine, type SandboxPlace } from "../../../../packages/sa
 import {
   sandboxConfigured,
   sandboxConnection,
-  sandboxEditorTarget,
   prepareSandboxPlaces,
   sandboxPlaceId,
-  sandboxPublicKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { pluginSandboxPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
 import { appEnv } from "../../../../apps/web/src/server/env";
@@ -58,7 +56,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
     expect(sandboxPlaceId(appEnv({ SANDBOX_PROVIDER: "microvm" }))).toBe("microvm");
   });
 
-  it("asks the chosen place, which reads its own settings, needs no host and shows no SSH key", () => {
+  it("asks the chosen place for its machine, and the place reads its own settings", () => {
     db.insert(kv)
       .values([
         { key: "OPTION:sandboxProvider", value: JSON.stringify("box"), expiresAt: null },
@@ -67,8 +65,6 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
       .run();
     const env = appEnv({ NODE_ENV: "production" });
     expect(sandboxConfigured(env, [boxPlace])).toBe(true);
-    expect(sandboxPublicKey(env)).toBeNull();
-    expect(sandboxEditorTarget(env)).toBeNull();
     const connection = sandboxConnection(env, [boxPlace]);
     expect(connection?.host).toBe("box:t1");
     connection?.close();

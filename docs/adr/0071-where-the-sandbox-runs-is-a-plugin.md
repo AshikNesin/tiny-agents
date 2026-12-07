@@ -15,7 +15,7 @@ fields to the same files, and every later provider would have done the same.
 That is the wiring by name that ADR 0060 removed for features.
 
 The goal is that a provider is a package you install and then choose in
-Settings, with no core file changed for it.
+Settings, with no core code written for it.
 
 ## Decision
 
@@ -33,7 +33,8 @@ Settings, with no core file changed for it.
   receives. The core stores them, so a provider package needs no app import:
   it depends on `@tiny-agents/sandbox` and `@tiny-agents/plugin` and exports
   its plugin.
-- **The core asks the chosen place and knows no place by name.**
+- **The core asks the chosen place for everything it does.** It names one
+  place only as the default, `ssh`.
   `sandbox-host.ts` reads `sandboxProvider` (default `ssh`) and asks that
   place for the machine. It keeps what every place shares: one connection per
   target, the host-key store, and closing them all. A place that no plugin
@@ -93,7 +94,8 @@ Settings, with no core file changed for it.
 ## Consequences
 
 - A new provider is a package that exports a plugin, added as a dependency and
-  listed in `plugins.ts`; no core file changes.
+  listed in `plugins.ts`; that line is the only core change, and no core
+  code is written for the provider.
   `tests/server/app/agent/sandbox-host.test.ts` checks the core with a place
   it has never seen.
 - The MicroVM's user now comes only from `SANDBOX_USER`. Before, a user saved
