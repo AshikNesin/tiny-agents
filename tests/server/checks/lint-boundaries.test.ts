@@ -813,6 +813,10 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },
+  "apps/web/src/server/api/code/r11-sandbox-index-fail.ts": {
+    source: 'export * from "../vm-sandbox";\n',
+    rules: ["R11"],
+  },
   "apps/web/src/server/api/code/r11-sandbox-folder-fail.ts": {
     source: 'export { vmPlace } from "../vm-sandbox/vm-sandbox.place";\n',
     rules: ["R11"],
