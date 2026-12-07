@@ -806,7 +806,12 @@ const FIXTURES: Record<string, Fixture> = {
   "apps/web/src/server/api/sandbox/r11-microvm-package-fail.ts": {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
     rules: ["R11"],
-    mentions: "The core knows no sandbox provider",
+    mentions: "Only the microvm-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/vm-sandbox/r11-other-provider-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    rules: ["R11"],
+    mentions: "Only the microvm-sandbox plugin imports its library",
   },
   "apps/web/src/server/api/code/r11-sandbox-folder-fail.ts": {
     source: 'export { vmPlace } from "../vm-sandbox/vm-sandbox.place";\n',

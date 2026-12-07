@@ -347,22 +347,35 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R11",
     kind: "import",
     scope: "apps/web/src/**",
-    except: [
-      "apps/web/src/server/api/vm-sandbox/**",
-      "apps/web/src/server/api/microvm-sandbox/**",
-      "apps/web/src/server/plugins.ts",
-    ],
+    except: ["apps/web/src/server/plugins.ts"],
     enabled: true,
     restrict: {
       patterns: [
         {
-          regex: "^@tiny-agents/sandbox/microvm(/|$)|(^|/)[a-z0-9-]+-sandbox/",
+          regex: "(^|/)[a-z0-9-]+-sandbox/",
           message:
-            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface; only its own folder, or its own package, imports its library. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
         },
       ],
     },
   },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "apps/web/src/**",
+    except: ["apps/web/src/server/api/microvm-sandbox/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/sandbox/microvm(/|$)",
+          message:
+            "R11: Only the microvm-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+        },
+      ],
+    },
+  },
+
   {
     id: "R11",
     kind: "import",
