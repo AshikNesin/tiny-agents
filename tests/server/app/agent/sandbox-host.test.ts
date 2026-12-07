@@ -1,9 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
+  instaboxSettings,
   resetSandboxHostKeysForTests,
+  sandboxConfigured,
   sandboxConnection,
   sandboxEndpoint,
   sandboxHost,
@@ -12,6 +14,15 @@ import {
   writeSandboxPublicKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { appEnv } from "../../../../apps/web/src/server/env";
+import { listOptions, saveOption } from "../../../../apps/web/src/server/api/options/options";
+import type { OptionKey } from "../../../../apps/web/src/shared/api/options";
+
+const INSTABOX_OPTIONS: OptionKey[] = [
+  "sandboxProvider",
+  "sandboxInstaboxApiKey",
+  "sandboxInstaboxMachine",
+  "sandboxInstaboxTemplate",
+];
 import { db, kv } from "../../../../apps/web/src/server/db";
 import { eq } from "drizzle-orm";
 
@@ -129,5 +140,72 @@ describe("writeSandboxPublicKey", () => {
       rmSync(dir, { recursive: true, force: true });
       db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
     }
+  });
+});
+
+describe("the sandbox on Instabox, chosen in Settings", () => {
+  const settings = (values: Partial<Record<OptionKey, string>>) => {
+    for (const [key, value] of Object.entries(values)) saveOption(key as OptionKey, value);
+  };
+  afterEach(() => {
+    for (const key of INSTABOX_OPTIONS) saveOption(key, "");
+  });
+
+  it("counts as a configured sandbox with no host and no app SSH key", () => {
+    settings({ sandboxProvider: "instabox", sandboxInstaboxApiKey: "ibk_test" });
+    const env = appEnv({ NODE_ENV: "production" });
+    expect(sandboxConfigured(env)).toBe(true);
+    expect(sandboxHost(env)).toBeUndefined();
+    expect(sandboxPublicKey(env)).toBeNull();
+  });
+
+  it("names the machine tiny-agents unless told otherwise", () => {
+    settings({ sandboxProvider: "instabox", sandboxInstaboxApiKey: "ibk_test" });
+    expect(instaboxSettings(appEnv())).toEqual({
+      apiKey: "ibk_test",
+      name: "tiny-agents",
+      templateId: undefined,
+    });
+    settings({ sandboxInstaboxMachine: "bots", sandboxInstaboxTemplate: "universal" });
+    expect(instaboxSettings(appEnv())).toEqual({
+      apiKey: "ibk_test",
+      name: "bots",
+      templateId: "universal",
+    });
+  });
+
+  it("keeps the API key sealed, so the settings list never shows it", () => {
+    settings({ sandboxInstaboxApiKey: "ibk_secret_value" });
+    const row = db.select().from(kv).where(eq(kv.key, "OPTION:sandboxInstaboxApiKey")).get();
+    expect(row?.value).not.toContain("ibk_secret_value");
+    expect(listOptions().find((o) => o.key === "sandboxInstaboxApiKey")).toEqual({
+      key: "sandboxInstaboxApiKey",
+      secret: true,
+      value: null,
+      set: true,
+      env: null,
+    });
+  });
+
+  it("refuses a provider, key or machine name Instabox would not take", () => {
+    expect(() => saveOption("sandboxProvider", "microvm")).toThrow(
+      '"microvm" is not a place the sandbox runs here: ssh or instabox.',
+    );
+    expect(() => saveOption("sandboxInstaboxApiKey", "sk-live-123")).toThrow(
+      "This is not an Instabox API key, which starts ibk_.",
+    );
+    expect(() => saveOption("sandboxInstaboxMachine", "My Box")).toThrow(
+      '"My Box" is not a machine name: lowercase letters, digits and -, starting with a letter or digit.',
+    );
+  });
+
+  it("names the missing key on first use, instead of failing to start", async () => {
+    settings({ sandboxProvider: "instabox" });
+    const connection = sandboxConnection(appEnv());
+    expect(connection).toBeDefined();
+    await expect(connection!.exec("true")).rejects.toThrow(
+      "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
+    );
+    connection!.close();
   });
 });

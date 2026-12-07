@@ -86,6 +86,7 @@ that the code alone cannot show.
 | 0068 | [An event stream is declared once, as a `stream()` descriptor](0068-an-event-stream-is-declared-once.md)                               | accepted (amends 0056, 0061)                                   |
 | 0069 | [A plugin declares its provider kind's rules](0069-a-plugin-declares-its-provider-kind.md)                                             | accepted (amends 0060)                                         |
 | 0070 | [The fake runtime stays for states the real one cannot reach](0070-the-fake-runtime-stays-for-states-the-real-one-cannot-reach.md)     | accepted                                                       |
+| 0071 | [The sandbox can run on Instabox](0071-instabox-sandbox.md)                                                                            | accepted (builds on 0054)                                      |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

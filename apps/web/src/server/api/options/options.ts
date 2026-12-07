@@ -50,6 +50,8 @@ const timeZoneProblem = (value: string) =>
 const oneWord = (what: string) => (value: string) =>
   /^[^\s]+$/.test(value) ? undefined : `"${value}" is not ${what}: remove the spaces.`;
 
+const SETTINGS_PROVIDERS = ["ssh", "instabox"];
+
 const OPTIONS: Record<OptionKey, OptionDef> = {
   pushoverApiToken: { env: "PUSHOVER_API_TOKEN", secret: true },
   pushoverUserKey: { env: "PUSHOVER_USER_KEY", secret: true },
@@ -84,6 +86,25 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
         : undefined;
     },
   },
+  sandboxProvider: {
+    env: "SANDBOX_PROVIDER",
+    problem: (value) =>
+      SETTINGS_PROVIDERS.includes(value)
+        ? undefined
+        : `"${value}" is not a place the sandbox runs here: ssh or instabox.`,
+  },
+  sandboxInstaboxApiKey: {
+    secret: true,
+    problem: (value) =>
+      /^ibk_\S+$/.test(value) ? undefined : "This is not an Instabox API key, which starts ibk_.",
+  },
+  sandboxInstaboxMachine: {
+    problem: (value) =>
+      /^[a-z0-9][a-z0-9-]{0,62}$/.test(value)
+        ? undefined
+        : `"${value}" is not a machine name: lowercase letters, digits and -, starting with a letter or digit.`,
+  },
+  sandboxInstaboxTemplate: { problem: oneWord("a template") },
   computerDesktopSize: {
     env: "COMPUTER_DESKTOP_SIZE",
     problem: (value) =>

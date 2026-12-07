@@ -65,6 +65,24 @@ const LABELS: Record<OptionKey, OptionLabel> = {
     hint: "Hosts, IPs or CIDRs that sandbox commands may reach, comma-separated. Empty allows all.",
     placeholder: "github.com, 10.0.0.0/8",
   },
+  sandboxProvider: {
+    label: "Where the sandbox runs",
+    hint: "ssh for a VM you connect, or instabox.",
+  },
+  sandboxInstaboxApiKey: {
+    label: "Instabox API key",
+    hint: "A key from the Instabox dashboard with machines:read and machines:write. It stays in this app.",
+  },
+  sandboxInstaboxMachine: {
+    label: "Instabox machine name",
+    hint: "The machine bots use. It is created if no machine has this name. Empty uses tiny-agents.",
+    placeholder: "tiny-agents",
+  },
+  sandboxInstaboxTemplate: {
+    label: "Instabox template",
+    hint: "What a new machine starts from. The free plan allows only agent-browser. Empty uses agent-browser.",
+    placeholder: "agent-browser",
+  },
   computerDesktopSize: {
     label: "Desktop size",
     hint: "The size of the bots' desktop, WIDTHxHEIGHT.",

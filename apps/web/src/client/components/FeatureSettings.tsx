@@ -2,9 +2,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { Switch } from "@groot/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
 import type { FeatureName, OptionKey } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
-import { useFeatures, useSandboxKey, useSaveFeature } from "../queries/options";
+import {
+  useFeatures,
+  useOptions,
+  useSandboxKey,
+  useSaveFeature,
+  useSaveOption,
+} from "../queries/options";
 import { CopyButton } from "./CopyButton";
 import { OptionFields } from "./OptionFields";
 
@@ -21,8 +28,8 @@ const FEATURES: FeatureInfo[] = [
     name: "sandbox",
     title: "Sandbox",
     description:
-      "Bots run commands, use files and the terminal on a VM you connect. Code needs it too; Code starts or stops after a restart.",
-    keys: ["sandboxHost", "sandboxUser", "sandboxPort", "sandboxEgressAllowlist"],
+      "Bots run commands, use files and the terminal on a VM you connect or an Instabox machine. Code needs it too; Code starts or stops after a restart.",
+    keys: ["sandboxEgressAllowlist"],
   },
   {
     name: "browser",
@@ -130,13 +137,95 @@ function FeatureCard({
           />
         </div>
       </CardHeader>
-      {on && feature.keys.length > 0 && (
+      {on && feature.name === "sandbox" && (
+        <CardContent className="space-y-4">
+          <SandboxPlace />
+          <OptionFields keys={feature.keys} />
+        </CardContent>
+      )}
+      {on && feature.name !== "sandbox" && feature.keys.length > 0 && (
         <CardContent className="space-y-4">
           <OptionFields keys={feature.keys} />
-          {feature.name === "sandbox" && <SandboxKey />}
         </CardContent>
       )}
     </Card>
+  );
+}
+
+const VM_KEYS: OptionKey[] = ["sandboxHost", "sandboxUser", "sandboxPort"];
+const INSTABOX_KEYS: OptionKey[] = [
+  "sandboxInstaboxApiKey",
+  "sandboxInstaboxMachine",
+  "sandboxInstaboxTemplate",
+];
+
+function SandboxPlace() {
+  const options = useOptions();
+  const save = useSaveOption();
+  const [saving, setSaving] = useState(false);
+  if (options.status !== "ready") return null;
+  const provider = options.data.options.find((o) => o.key === "sandboxProvider");
+  const place = provider?.value ?? "ssh";
+  if (place === "microvm") {
+    return (
+      <p className="text-muted-foreground text-sm">
+        The sandbox runs on an AWS Lambda MicroVM, set in the server environment as
+        SANDBOX_PROVIDER.
+      </p>
+    );
+  }
+  const choose = async (next: string) => {
+    if (!next || next === place) return;
+    setSaving(true);
+    try {
+      await save("sandboxProvider", next === "ssh" ? "" : next);
+      toast.success(
+        next === "instabox" ? "The sandbox runs on Instabox" : "The sandbox runs on your VM",
+      );
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to change where the sandbox runs"));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium" id="sandbox-place">
+          Where it runs
+        </p>
+        <ToggleGroup
+          value={place}
+          onValueChange={(next: string) => void choose(next)}
+          disabled={saving || provider?.env !== null}
+          spacing={0}
+          size="sm"
+          aria-labelledby="sandbox-place"
+        >
+          <ToggleGroupItem value="ssh">Your VM</ToggleGroupItem>
+          <ToggleGroupItem value="instabox">Instabox</ToggleGroupItem>
+        </ToggleGroup>
+        {provider?.env !== null && (
+          <p className="text-muted-foreground text-xs">
+            Set in the server environment as {provider?.env}.
+          </p>
+        )}
+      </div>
+      {place === "instabox" ? (
+        <>
+          <OptionFields keys={INSTABOX_KEYS} />
+          <p className="text-muted-foreground text-sm">
+            Instabox runs the machine and can see what runs on it. The server must reach
+            ssh.instabox.sh on port 2222.
+          </p>
+        </>
+      ) : (
+        <>
+          <OptionFields keys={VM_KEYS} />
+          <SandboxKey />
+        </>
+      )}
+    </div>
   );
 }
 

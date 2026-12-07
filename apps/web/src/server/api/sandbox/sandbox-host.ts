@@ -21,6 +21,7 @@ import {
   type MicrovmRecord,
   type MicrovmRecordStore,
 } from "@tiny-agents/sandbox/microvm";
+import { instaboxHttpApi, instaboxMachine } from "@tiny-agents/sandbox/instabox";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
@@ -28,12 +29,15 @@ import { hasStoredOption, option, saveOption } from "../options/options";
 import { secretKeyProblem } from "../../crypto/secret-box";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
 
-function sandboxProvider(env: AppEnv = appEnv()): "ssh" | "microvm" {
-  return env.SANDBOX_PROVIDER ?? "ssh";
+type SandboxProvider = "ssh" | "microvm" | "instabox";
+
+function sandboxProvider(env: AppEnv = appEnv()): SandboxProvider {
+  const chosen = option("sandboxProvider", env);
+  return chosen === "microvm" || chosen === "instabox" ? chosen : "ssh";
 }
 
 export function sandboxHost(env: AppEnv = appEnv()): string | undefined {
-  if (!featureOn("sandbox") || sandboxProvider(env) === "microvm") return undefined;
+  if (!featureOn("sandbox") || sandboxProvider(env) !== "ssh") return undefined;
   return option("sandboxHost", env);
 }
 
@@ -88,7 +92,7 @@ function appSandboxKey(env: AppEnv): string | undefined {
 }
 
 export function sandboxPublicKey(env: AppEnv = appEnv()): string | null {
-  if (sandboxProvider(env) === "microvm") return null;
+  if (sandboxProvider(env) !== "ssh") return null;
   const key = sandboxPrivateKey(env);
   return (key && sshPublicKey(key)) ?? null;
 }
@@ -122,7 +126,7 @@ export function sandboxEndpoint(env: AppEnv = appEnv()): SshEndpoint | undefined
 }
 
 export function sandboxConfigured(env: AppEnv = appEnv()): boolean {
-  if (sandboxProvider(env) === "microvm") return featureOn("sandbox");
+  if (sandboxProvider(env) !== "ssh") return featureOn("sandbox");
   return Boolean(sandboxHost(env));
 }
 
@@ -197,31 +201,53 @@ function logReplacedMicrovm(previousId: string, nextId: string): void {
   );
 }
 
-function misconfiguredMachine(error: Error): SandboxMachine {
+function misconfiguredMachine(label: string, error: Error): SandboxMachine {
   return {
-    label: "aws-lambda-microvm",
+    label,
     ready: () => Promise.reject(error),
     dial: () => Promise.reject(error),
   };
 }
 
-function microvmSettingsOrProblem(env: AppEnv): MicrovmSettings | Error {
+function settingsOrProblem<T>(read: () => T): T | Error {
   try {
-    return microvmSettings(env);
+    return read();
   } catch (error) {
     if (error instanceof Error) return error;
     throw error;
   }
 }
 
+interface InstaboxSettings {
+  apiKey: string;
+  name: string;
+  templateId?: string;
+}
+
+const INSTABOX_MACHINE_NAME = "tiny-agents";
+
+export function instaboxSettings(env: AppEnv = appEnv()): InstaboxSettings {
+  const apiKey = option("sandboxInstaboxApiKey", env);
+  if (!apiKey) {
+    throw new Error(
+      "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
+    );
+  }
+  return {
+    apiKey,
+    name: option("sandboxInstaboxMachine", env) ?? INSTABOX_MACHINE_NAME,
+    templateId: option("sandboxInstaboxTemplate", env),
+  };
+}
+
 function sandboxMachine(env: AppEnv): { key: string; machine: SandboxMachine } | undefined {
   if (!featureOn("sandbox")) return undefined;
   if (sandboxProvider(env) === "microvm") {
-    const settings = microvmSettingsOrProblem(env);
+    const settings = settingsOrProblem(() => microvmSettings(env));
     if (settings instanceof Error) {
       return {
         key: JSON.stringify(["microvm", settings.message]),
-        machine: misconfiguredMachine(settings),
+        machine: misconfiguredMachine("aws-lambda-microvm", settings),
       };
     }
     const machine = microvmMachine({
@@ -233,6 +259,21 @@ function sandboxMachine(env: AppEnv): { key: string; machine: SandboxMachine } |
       onReplaced: logReplacedMicrovm,
     });
     return { key: JSON.stringify(["microvm", settings]), machine };
+  }
+  if (sandboxProvider(env) === "instabox") {
+    const settings = settingsOrProblem(() => instaboxSettings(env));
+    if (settings instanceof Error) {
+      return {
+        key: JSON.stringify(["instabox", settings.message]),
+        machine: misconfiguredMachine("instabox", settings),
+      };
+    }
+    const machine = instaboxMachine({
+      api: instaboxHttpApi({ apiKey: settings.apiKey }),
+      name: settings.name,
+      templateId: settings.templateId,
+    });
+    return { key: JSON.stringify(["instabox", settings]), machine };
   }
   const endpoint = sandboxEndpoint(env);
   if (!endpoint) return undefined;

@@ -126,4 +126,47 @@ describe("FeatureSettings", () => {
     expect(screen.getByRole("button", { name: "Copy SSH key" })).toBeTruthy();
     expect(screen.getByText(/authorized_keys/)).toBeTruthy();
   });
+
+  it("moves the sandbox to Instabox and asks for its key instead of a host", async () => {
+    let state = data();
+    api.get("/options", () => state);
+    const saved: unknown[] = [];
+    api.put("/options/:key", (request) => {
+      const { key } = request.params as { key: string };
+      const { value } = request.body as { value: string };
+      saved.push([key, value]);
+      state = data({
+        sandboxProvider: { value: "instabox", set: true },
+        ...(key === "sandboxInstaboxApiKey" ? { sandboxInstaboxApiKey: { set: true } } : {}),
+      });
+      return state;
+    });
+    render(<FeatureSettings />);
+
+    await screen.findByLabelText("Sandbox host");
+    await userEvent.click(screen.getByRole("radio", { name: "Instabox" }));
+
+    expect(await screen.findByLabelText("Instabox API key")).toBeTruthy();
+    expect(screen.queryByLabelText("Sandbox host")).toBeNull();
+    expect(screen.queryByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Instabox API key"), "ibk_123");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(saved).toEqual([
+      ["sandboxProvider", "instabox"],
+      ["sandboxInstaboxApiKey", "ibk_123"],
+    ]);
+    expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
+  });
+
+  it("says the server environment chose a MicroVM, and offers no choice", async () => {
+    api.get("/options", () =>
+      data({ sandboxProvider: { value: "microvm", set: true, env: "SANDBOX_PROVIDER" } }),
+    );
+    render(<FeatureSettings />);
+
+    expect(await screen.findByText(/runs on an AWS Lambda MicroVM/)).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Instabox" })).toBeNull();
+    expect(screen.queryByLabelText("Sandbox host")).toBeNull();
+  });
 });
