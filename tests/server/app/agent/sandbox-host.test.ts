@@ -70,9 +70,9 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
     connection?.close();
   });
 
-  it("offers only the places a plugin lists for Settings", () => {
+  it("offers only the places a plugin lists for Settings, whichever plugins are installed", () => {
     expect(() => saveSandboxSetting("sandboxProvider", "microvm")).toThrow(
-      '"microvm" is not a place the sandbox runs here: ssh.',
+      '"microvm" is not a place the sandbox runs here: ssh',
     );
   });
 
