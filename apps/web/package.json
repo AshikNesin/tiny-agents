@@ -22,7 +22,6 @@
     "@tiny-agents/code": "workspace:*",
     "@tiny-agents/git": "workspace:*",
     "@tiny-agents/github": "workspace:*",
-    "@tiny-agents/instabox": "workspace:*",
     "@tiny-agents/models": "workspace:*",
     "@tiny-agents/plugin": "workspace:*",
     "@tiny-agents/sandbox": "workspace:*",

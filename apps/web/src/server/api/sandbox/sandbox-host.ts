@@ -2,8 +2,10 @@ import { createNamespaceKv } from "@groot/core/kv";
 import {
   createMemoryHostKeyStore,
   createSandboxConnection,
+  misconfiguredMachine,
   type HostKeyStore,
   type SandboxConnection,
+  type SandboxTarget,
 } from "@tiny-agents/sandbox";
 import type { EditorSshTarget } from "../../../shared/api/code";
 import { appEnv, type AppEnv } from "../../env";
@@ -11,7 +13,8 @@ import { app } from "../../app-root";
 import { featureOn } from "../options/features";
 import { pluginSandboxPlaces } from "../../plugins";
 import { sandboxProviderSetting } from "./sandbox-settings";
-import { misconfiguredMachine, type SandboxPlace, type SandboxTarget } from "./sandbox-place";
+import { readSetting } from "../options/options";
+import type { AppSandboxPlace } from "./sandbox-place";
 
 const DEFAULT_PLACE = "ssh";
 
@@ -19,9 +22,14 @@ export function sandboxPlaceId(env: AppEnv = appEnv()): string {
   return sandboxProviderSetting(env) || DEFAULT_PLACE;
 }
 
-function chosenPlace(env: AppEnv): SandboxPlace | undefined {
+type Places = readonly AppSandboxPlace[];
+
+function chosenPlace(
+  env: AppEnv,
+  places: Places = pluginSandboxPlaces(),
+): AppSandboxPlace | undefined {
   const id = sandboxPlaceId(env);
-  return pluginSandboxPlaces().find((place) => place.id === id);
+  return places.find((place) => place.id === id);
 }
 
 export function sandboxHostKeys(): HostKeyStore {
@@ -56,29 +64,43 @@ export function prepareSandboxPlaces(env: AppEnv = appEnv()): void {
   for (const place of pluginSandboxPlaces()) place.prepare?.(env);
 }
 
-export function sandboxConfigured(env: AppEnv = appEnv()): boolean {
+export function sandboxConfigured(
+  env: AppEnv = appEnv(),
+  places: Places = pluginSandboxPlaces(),
+): boolean {
   if (!featureOn("sandbox")) return false;
-  const place = chosenPlace(env);
+  const place = chosenPlace(env, places);
   return place ? place.configured(env) : true;
 }
 
-function sandboxTarget(env: AppEnv): SandboxTarget | undefined {
+function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {
   if (!featureOn("sandbox")) return undefined;
-  const place = chosenPlace(env);
+  const place = chosenPlace(env, places);
   if (!place) {
     const id = sandboxPlaceId(env);
     const error = new Error(
       `The sandbox runs on "${id}", which no plugin here offers. Choose where it runs in Settings → Features → Sandbox.`,
     );
-    return { key: JSON.stringify(["missing", id]), machine: misconfiguredMachine(id, error) };
+    return {
+      key: JSON.stringify(["missing", id]),
+      machine: misconfiguredMachine(id, error),
+    };
   }
-  const target = place.target({ env, hostKeys: sandboxHostKeys() });
+  const options = place.options ?? {};
+  const setting = (key: string) => {
+    const def = options[key];
+    return def && readSetting(key, def, env);
+  };
+  const target = place.target({ env, hostKeys: sandboxHostKeys(), setting });
   return target && { ...target, key: JSON.stringify([place.id, target.key]) };
 }
 
-export function sandboxConnection(env: AppEnv = appEnv()): SandboxConnection | undefined {
+export function sandboxConnection(
+  env: AppEnv = appEnv(),
+  places: Places = pluginSandboxPlaces(),
+): SandboxConnection | undefined {
   const connections = app().sandboxConnections;
-  const target = sandboxTarget(env);
+  const target = sandboxTarget(env, places);
   if (!target) return undefined;
   let connection = connections.get(target.key);
   if (!connection) {

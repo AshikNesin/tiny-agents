@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { definePlugin } from "../../../../packages/plugin/src/index";
+import { misconfiguredMachine, type SandboxPlace } from "../../../../packages/sandbox/src/index";
 import {
   sandboxConfigured,
   sandboxConnection,
@@ -27,10 +28,25 @@ const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
     },
   });
 
+const boxPlace: SandboxPlace<"boxToken"> = {
+  id: "box",
+  label: "Box",
+  inSettings: true,
+  options: { boxToken: { label: "Box token", hint: "A token for the box." } },
+  target({ setting }) {
+    const token = setting("boxToken") ?? "none";
+    return {
+      key: token,
+      machine: misconfiguredMachine(`box:${token}`, new Error("offline")),
+    };
+  },
+  configured: () => true,
+};
+
 describe("the sandbox runs where Settings says, through the plugin that offers it", () => {
   afterEach(() => {
-    saveSandboxSetting("sandboxProvider", "");
-    saveSandboxSetting("instaboxApiKey", "");
+    db.delete(kv).where(eq(kv.key, "OPTION:sandboxProvider")).run();
+    db.delete(kv).where(eq(kv.key, "OPTION:boxToken")).run();
   });
 
   it("runs on your VM unless told otherwise", () => {
@@ -38,25 +54,35 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
     expect(sandboxPlaceId(appEnv({ SANDBOX_PROVIDER: "microvm" }))).toBe("microvm");
   });
 
-  it("asks the chosen place, so Instabox needs no host and shows no SSH key", () => {
-    saveSandboxSetting("sandboxProvider", "instabox");
-    saveSandboxSetting("instaboxApiKey", "ibk_test");
-    const env = appEnv({ NODE_ENV: "production", SANDBOX_HOST: "vm" });
-    expect(sandboxConfigured(env)).toBe(true);
+  it("asks the chosen place, which reads its own settings, needs no host and shows no SSH key", () => {
+    db.insert(kv)
+      .values([
+        { key: "OPTION:sandboxProvider", value: JSON.stringify("box"), expiresAt: null },
+        { key: "OPTION:boxToken", value: JSON.stringify("t1"), expiresAt: null },
+      ])
+      .run();
+    const env = appEnv({ NODE_ENV: "production" });
+    expect(sandboxConfigured(env, [boxPlace])).toBe(true);
     expect(sandboxPublicKey(env)).toBeNull();
     expect(sandboxEditorTarget(env)).toBeNull();
-    expect(sandboxConnection(env)?.host).toBe("instabox:tiny-agents");
+    const connection = sandboxConnection(env, [boxPlace]);
+    expect(connection?.host).toBe("box:t1");
+    connection?.close();
   });
 
   it("offers only the places a plugin lists for Settings", () => {
     expect(() => saveSandboxSetting("sandboxProvider", "microvm")).toThrow(
-      '"microvm" is not a place the sandbox runs here: ssh or instabox.',
+      '"microvm" is not a place the sandbox runs here: ssh.',
     );
   });
 
   it("names a place no plugin offers on first use, instead of failing to start", async () => {
     db.insert(kv)
-      .values({ key: "OPTION:sandboxProvider", value: JSON.stringify("gone"), expiresAt: null })
+      .values({
+        key: "OPTION:sandboxProvider",
+        value: JSON.stringify("gone"),
+        expiresAt: null,
+      })
       .run();
     try {
       const connection = sandboxConnection(appEnv());

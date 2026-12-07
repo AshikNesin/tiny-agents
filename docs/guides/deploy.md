@@ -116,8 +116,7 @@ The server refuses to start in production when a value is wrong, and lists
 what is wrong. `ADMIN_AUTH_KEY` is in `secrets.json` when the app made it.
 tiny-agents' own variables (sandbox, models' vault key, browser, computer) are listed in
 `.env.example`. To run the sandbox on an AWS Lambda MicroVM instead of a VM of
-your own, see [the MicroVM sandbox guide](./microvm-sandbox.md). To run it on
-an Instabox machine, see [the Instabox sandbox guide](./instabox-sandbox.md).
+your own, see [the MicroVM sandbox guide](./microvm-sandbox.md).
 
 ## Upgrading from the Prisma build
 

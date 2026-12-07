@@ -35,7 +35,7 @@ const field = (place: string, label: string): PlaceField => ({
 const PLACE_OPTIONS: Record<string, PlaceField> = {
   sandboxHost: field("ssh", "Sandbox host"),
   sandboxUser: field("ssh", "Sandbox user"),
-  instaboxApiKey: field("instabox", "Instabox API key"),
+  cloudboxKey: field("cloudbox", "Cloud box key"),
 };
 
 const PLACES: SandboxPlaceView[] = [
@@ -47,9 +47,9 @@ const PLACES: SandboxPlaceView[] = [
     inSettings: false,
   },
   {
-    id: "instabox",
-    label: "Instabox",
-    note: "Instabox runs the machine and can see what runs on it.",
+    id: "cloudbox",
+    label: "Cloud box",
+    note: "Cloud box runs the machine and can see what runs on it.",
     inSettings: true,
   },
 ];
@@ -163,12 +163,12 @@ describe("FeatureSettings", () => {
     expect(screen.getByText(/authorized_keys/)).toBeTruthy();
   });
 
-  it("moves the sandbox to Instabox and asks for its key instead of a host", async () => {
+  it("moves the sandbox to a plugin's place and asks for its key instead of a host", async () => {
     let state = data();
     api.get("/options", () => state);
     api.get("/features/sandbox/key", () => ({
       publicKey:
-        state.options.find((o) => o.key === "sandboxProvider")?.value === "instabox"
+        state.options.find((o) => o.key === "sandboxProvider")?.value === "cloudbox"
           ? null
           : "ssh-ed25519 AAAAC3Nza tiny-agents",
     }));
@@ -178,26 +178,28 @@ describe("FeatureSettings", () => {
       const { value } = request.body as { value: string };
       saved.push([key, value]);
       state = data({
-        sandboxProvider: { value: "instabox", set: true },
-        ...(key === "instaboxApiKey" ? { instaboxApiKey: { set: true } } : {}),
+        sandboxProvider: { value: "cloudbox", set: true },
+        ...(key === "cloudboxKey" ? { cloudboxKey: { set: true } } : {}),
       });
       return state;
     });
     render(<FeatureSettings />);
 
     await screen.findByLabelText("Sandbox host");
-    await userEvent.click(screen.getByRole("radio", { name: "Instabox" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Cloud box" }));
 
-    expect(await screen.findByLabelText("Instabox API key")).toBeTruthy();
+    expect(await screen.findByLabelText("Cloud box key")).toBeTruthy();
     expect(screen.queryByLabelText("Sandbox host")).toBeNull();
-    expect(screen.getByText("Instabox runs the machine and can see what runs on it.")).toBeTruthy();
+    expect(
+      screen.getByText("Cloud box runs the machine and can see what runs on it."),
+    ).toBeTruthy();
     expect(screen.queryByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeNull();
-    await userEvent.type(screen.getByLabelText("Instabox API key"), "ibk_123");
+    await userEvent.type(screen.getByLabelText("Cloud box key"), "cb_123");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(saved).toEqual([
-      ["sandboxProvider", "instabox"],
-      ["instaboxApiKey", "ibk_123"],
+      ["sandboxProvider", "cloudbox"],
+      ["cloudboxKey", "cb_123"],
     ]);
     expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
   });
@@ -224,7 +226,7 @@ describe("FeatureSettings", () => {
     render(<FeatureSettings />);
 
     expect(await screen.findByText(/runs on an AWS Lambda MicroVM/)).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "Instabox" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Cloud box" })).toBeNull();
     expect(screen.queryByLabelText("Sandbox host")).toBeNull();
   });
 });

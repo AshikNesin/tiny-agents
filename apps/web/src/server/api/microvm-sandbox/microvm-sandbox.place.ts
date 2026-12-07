@@ -10,11 +10,8 @@ import {
 } from "@tiny-agents/sandbox/microvm";
 import { appEnv, type AppEnv } from "../../env";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
-import {
-  misconfiguredMachine,
-  settingsOrProblem,
-  type SandboxPlace,
-} from "../sandbox/sandbox-place";
+import { misconfiguredMachine, settingsOrProblem } from "@tiny-agents/sandbox";
+import type { AppSandboxPlace } from "../sandbox/sandbox-place";
 
 interface MicrovmSettings {
   region: string;
@@ -87,7 +84,7 @@ function logReplacedMicrovm(previousId: string, nextId: string): void {
   );
 }
 
-export const microvmPlace: SandboxPlace = {
+export const microvmPlace: AppSandboxPlace = {
   id: "microvm",
   label: "AWS Lambda MicroVM",
   note: "The sandbox runs on an AWS Lambda MicroVM, set in the server environment as SANDBOX_PROVIDER.",

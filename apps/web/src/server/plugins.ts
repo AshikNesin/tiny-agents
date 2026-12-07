@@ -17,7 +17,7 @@ import { featureOn } from "./api/options/features";
 import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
 import type { ConversationOwner } from "./api/bots/bots.owner";
-import type { SandboxPlace } from "./api/sandbox/sandbox-place";
+import type { AppSandboxPlace } from "./api/sandbox/sandbox-place";
 import { botChannel } from "./api/bots/bots.channel";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
@@ -32,7 +32,6 @@ import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
-import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
 import { webPlugin } from "./api/web/web.plugin";
@@ -55,7 +54,7 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   terminalLines?: () => Readonly<Record<string, string>>;
   attach?: (server: Server) => { close(): void };
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
-  sandboxPlace?: SandboxPlace;
+  sandboxPlace?: AppSandboxPlace;
 };
 
 export interface ToolsetInput {
@@ -101,7 +100,6 @@ function builtInPlugins(): readonly AppPlugin[] {
     sandboxPlugin,
     vmSandboxPlugin,
     microvmSandboxPlugin,
-    instaboxSandboxPlugin,
     browserPlugin,
     codePlugin,
     computerPlugin,
@@ -214,7 +212,7 @@ export function pluginProviderKinds(
   );
 }
 
-export function pluginSandboxPlaces(list: readonly AppPlugin[] = plugins()): SandboxPlace[] {
+export function pluginSandboxPlaces(list: readonly AppPlugin[] = plugins()): AppSandboxPlace[] {
   const places = list.flatMap((plugin) => plugin.surface?.sandboxPlace ?? []);
   const seen = new Set<string>();
   for (const place of places) {

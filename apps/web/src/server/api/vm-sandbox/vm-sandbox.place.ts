@@ -14,7 +14,7 @@ import { app } from "../../app-root";
 import { hasStoredOption, readSetting, saveSetting } from "../options/options";
 import { oneWord } from "../options/option-checks";
 import { secretKeyProblem } from "../../crypto/secret-box";
-import type { SandboxPlace } from "../sandbox/sandbox-place";
+import type { AppSandboxPlace } from "../sandbox/sandbox-place";
 
 const OPTIONS = {
   sandboxHost: {
@@ -49,7 +49,7 @@ const OPTIONS = {
     label: "Sandbox SSH private key",
     hint: "Empty uses the key this app made.",
   },
-} as const satisfies SandboxPlace["options"];
+} as const satisfies AppSandboxPlace["options"];
 
 type VmSetting = keyof typeof OPTIONS;
 
@@ -140,7 +140,7 @@ function vmEditor(env: AppEnv): EditorSshTarget | null {
   };
 }
 
-export const vmPlace: SandboxPlace<VmSetting> = {
+export const vmPlace: AppSandboxPlace<VmSetting> = {
   id: "ssh",
   label: "Your VM",
   inSettings: true,
