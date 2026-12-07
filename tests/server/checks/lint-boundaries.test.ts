@@ -798,6 +798,33 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { claudeLoginShellLine } from "@tiny-agents/claude-code";\n',
     rules: [],
   },
+  "apps/web/src/server/api/sandbox/r11-instabox-package-fail.ts": {
+    source: 'export { instaboxMachine } from "@tiny-agents/instabox";\n',
+    rules: ["R11"],
+    mentions: "The core knows no sandbox provider",
+  },
+  "apps/web/src/server/api/sandbox/r11-microvm-package-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    rules: ["R11"],
+    mentions: "The core knows no sandbox provider",
+  },
+  "apps/web/src/server/api/code/r11-instabox-folder-fail.ts": {
+    source: 'export { instaboxSettings } from "../instabox-sandbox/instabox-sandbox.place";\n',
+    rules: ["R11"],
+  },
+  "apps/web/src/server/api/instabox-sandbox/r11-place-pass.ts": {
+    source: 'export { instaboxMachine } from "@tiny-agents/instabox";\n',
+    rules: [],
+  },
+  "packages/instabox/src/r11-sandbox-file-fail.ts": {
+    source: 'export { sshMachine } from "../../sandbox/src/ssh/machine";\n',
+    rules: ["R11"],
+    mentions: "third-party sandbox plugin",
+  },
+  "packages/instabox/src/r11-sandbox-root-pass.ts": {
+    source: 'export { sshMachine } from "@tiny-agents/sandbox";\n',
+    rules: [],
+  },
   "packages/agent/src/r11-claude-code-fail.ts": {
     source: 'export { claudeCodeHarness } from "@tiny-agents/claude-code";\n',
     rules: ["R11"],

@@ -1,16 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { eq } from "drizzle-orm";
 import {
   InstaboxApiError,
+  instaboxHostKeyHash,
   instaboxHttpApi,
+  instaboxMachine,
   type InstaboxApi,
   type InstaboxMachineInfo,
   type InstaboxState,
-} from "../../../../packages/sandbox/src/instabox/api";
-import {
-  instaboxHostKeyHash,
-  instaboxMachine,
-} from "../../../../packages/sandbox/src/instabox/machine";
+} from "../../../../packages/instabox/src/index";
 import { createMemoryHostKeyStore } from "../../../../packages/sandbox/src/ssh/connection";
 import { sshMachine } from "../../../../packages/sandbox/src/ssh/machine";
 import { createSandboxConnection } from "../../../../packages/sandbox/src/ssh/sandbox-connection";
@@ -18,6 +17,14 @@ import {
   startFakeSandboxServer,
   type ExecHandler,
 } from "../../../../packages/sandbox/src/testing-ssh-server";
+import { instaboxSettings } from "../../../../apps/web/src/server/api/instabox-sandbox/instabox-sandbox.place";
+import {
+  sandboxSettingViews,
+  saveSandboxSetting,
+} from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
+import { appEnv } from "../../../../apps/web/src/server/env";
+import { sandboxConnection } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { db, kv } from "../../../../apps/web/src/server/db";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -42,6 +49,7 @@ async function sshServer() {
 
 function fakeInstabox(ssh: { port: number; fingerprint: string }) {
   const machines = new Map<string, InstaboxMachineInfo>();
+  const upcoming = new Map<string, InstaboxState[]>();
   const calls: string[] = [];
   let made = 0;
   const notFound = (id: string) => new InstaboxApiError(404, "not_found", `no ${id}`);
@@ -59,6 +67,8 @@ function fakeInstabox(ssh: { port: number; fingerprint: string }) {
     async get(id) {
       calls.push(`get ${id}`);
       const machine = machines.get(id);
+      const next = upcoming.get(id)?.shift();
+      if (machine && next) machine.state = next;
       return machine && { ...machine };
     },
     async wake(id) {
@@ -94,6 +104,9 @@ function fakeInstabox(ssh: { port: number; fingerprint: string }) {
     },
     remove(id: string) {
       machines.delete(id);
+    },
+    queue(id: string, states: InstaboxState[]) {
+      upcoming.set(id, states);
     },
   };
 }
@@ -155,6 +168,65 @@ describe("the Instabox sandbox machine", () => {
       "wake m_1",
       "ssh-token m_1",
     ]);
+  });
+
+  it("waits while the machine is busy starting, then dials", async () => {
+    const instabox = fakeInstabox(await sshServer());
+    instabox.add("m_busy", "tiny-agents", "starting");
+    instabox.queue("m_busy", ["starting", "running"]);
+    const naps: number[] = [];
+    const connection = createSandboxConnection(
+      instaboxMachine({
+        api: instabox.api,
+        name: "tiny-agents",
+        pollMs: 2_000,
+        sleep: async (ms) => void naps.push(ms),
+      }),
+    );
+    cleanups.push(() => connection.close());
+
+    expect((await connection.exec("echo up")).stdout.toString()).toBe("up");
+    expect(naps).toEqual([2_000]);
+    expect(instabox.calls).toEqual([
+      "find tiny-agents",
+      "wake m_busy",
+      "get m_busy",
+      "get m_busy",
+      "ssh-token m_busy",
+    ]);
+  });
+
+  it("gives up on a machine that stays busy, and points at the dashboard", async () => {
+    const instabox = fakeInstabox(await sshServer());
+    instabox.add("m_stuck", "tiny-agents", "resuming");
+    let clock = 0;
+    const connection = createSandboxConnection(
+      instaboxMachine({
+        api: instabox.api,
+        name: "tiny-agents",
+        settleTimeoutMs: 120_000,
+        now: () => (clock += 50_000),
+        sleep: async () => {},
+      }),
+    );
+    cleanups.push(() => connection.close());
+
+    await expect(connection.exec("echo hi")).rejects.toThrow(
+      "The Instabox sandbox tiny-agents has been resuming for over 2 minutes. Check it in the Instabox dashboard.",
+    );
+  });
+
+  it("does not ask to try again when the machine is broken", async () => {
+    const instabox = fakeInstabox(await sshServer());
+    instabox.add("m_bad", "tiny-agents", "error");
+    const connection = createSandboxConnection(
+      instaboxMachine({ api: instabox.api, name: "tiny-agents" }),
+    );
+    cleanups.push(() => connection.close());
+
+    await expect(connection.exec("echo hi")).rejects.toThrow(
+      "The Instabox sandbox tiny-agents is error and won't recover on its own. Fix or delete it in the Instabox dashboard; the app creates a new one named tiny-agents once it is gone.",
+    );
   });
 
   it("refuses a server whose host key is not the one Instabox reported", async () => {
@@ -265,6 +337,34 @@ describe("the Instabox HTTP API", () => {
     );
   });
 
+  it("stops waiting for an operation that never finishes", async () => {
+    const { baseUrl } = await instaboxServer((req, res) => {
+      if (req.url === "/v1/machines/m_1/start")
+        return json(res, 202, { id: "op_3", machineId: "m_1", type: "start", state: "queued" });
+      json(res, 200, { id: "op_3", machineId: "m_1", type: "start", state: "running" });
+    });
+    let clock = 0;
+    const api = instaboxHttpApi({
+      apiKey: "ibk_test",
+      baseUrl,
+      operationTimeoutMs: 120_000,
+      now: () => (clock += 50_000),
+    });
+
+    await expect(api.start("m_1")).rejects.toThrow(
+      "Instabox did not finish start on the sandbox m_1 within 2 minutes. Check the machine in the Instabox dashboard.",
+    );
+  });
+
+  it("stops waiting for a request Instabox never answers", async () => {
+    const { baseUrl } = await instaboxServer(() => {});
+    const api = instaboxHttpApi({ apiKey: "ibk_test", baseUrl, requestTimeoutMs: 100 });
+
+    await expect(api.wake("m_1")).rejects.toThrow(
+      "Instabox did not answer POST /v1/machines/m_1/wake within 0.1 seconds.",
+    );
+  });
+
   it("finds a machine by name across pages, and reads a missing one as absent", async () => {
     const { baseUrl } = await instaboxServer((req, res) => {
       if (req.url === "/v1/machines")
@@ -313,5 +413,69 @@ describe("the Instabox HTTP API", () => {
     expect(seen[0]!.url).toBe("/v1/machines/m_1/ssh-tokens");
     expect(seen[0]!.idempotencyKey).toBeUndefined();
     expect(seen[0]!.body).toBe('{"name":"tiny-agents","ttlSeconds":604800}');
+  });
+});
+
+describe("the Instabox place's settings", () => {
+  afterEach(() => {
+    for (const key of ["instaboxApiKey", "instaboxMachine", "instaboxTemplate"])
+      saveSandboxSetting(key, "");
+  });
+
+  it("names the machine tiny-agents unless told otherwise", () => {
+    saveSandboxSetting("instaboxApiKey", "ibk_test");
+    expect(instaboxSettings(appEnv())).toEqual({
+      apiKey: "ibk_test",
+      name: "tiny-agents",
+      templateId: undefined,
+    });
+    saveSandboxSetting("instaboxMachine", "bots");
+    saveSandboxSetting("instaboxTemplate", "universal");
+    expect(instaboxSettings(appEnv())).toEqual({
+      apiKey: "ibk_test",
+      name: "bots",
+      templateId: "universal",
+    });
+  });
+
+  it("keeps the API key sealed, and lists it with its label for Settings", () => {
+    saveSandboxSetting("instaboxApiKey", "ibk_secret_value");
+    const row = db.select().from(kv).where(eq(kv.key, "OPTION:instaboxApiKey")).get();
+    expect(row?.value).not.toContain("ibk_secret_value");
+    expect(sandboxSettingViews().find((o) => o.key === "instaboxApiKey")).toEqual({
+      key: "instaboxApiKey",
+      secret: true,
+      value: null,
+      set: true,
+      env: null,
+      field: {
+        place: "instabox",
+        label: "Instabox API key",
+        hint: "A key from the Instabox dashboard with machines:read and machines:write. It stays in this app.",
+        placeholder: null,
+      },
+    });
+  });
+
+  it("refuses a key or machine name Instabox would not take", () => {
+    expect(() => saveSandboxSetting("instaboxApiKey", "sk-live-123")).toThrow(
+      "This is not an Instabox API key, which starts ibk_.",
+    );
+    expect(() => saveSandboxSetting("instaboxMachine", "My Box")).toThrow(
+      '"My Box" is not a machine name: lowercase letters, digits and -, starting with a letter or digit.',
+    );
+  });
+
+  it("names the missing key on first use, instead of failing to start", async () => {
+    saveSandboxSetting("sandboxProvider", "instabox");
+    try {
+      const connection = sandboxConnection(appEnv());
+      await expect(connection!.exec("true")).rejects.toThrow(
+        "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
+      );
+      connection!.close();
+    } finally {
+      saveSandboxSetting("sandboxProvider", "");
+    }
   });
 });

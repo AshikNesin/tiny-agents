@@ -346,6 +346,42 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "apps/web/src/**",
+    except: [
+      "apps/web/src/server/api/microvm-sandbox/**",
+      "apps/web/src/server/api/instabox-sandbox/**",
+      "apps/web/src/server/plugins.ts",
+    ],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/(sandbox/microvm|instabox)(/|$)|(^|/)(microvm|instabox)-sandbox/",
+          message:
+            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (apps/web/src/server/api/sandbox/sandbox-place.ts) in its surface; only its own folder imports its library. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "packages/instabox/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|sandbox/)|(^|/)(agent|sandbox)/src(/|$)",
+          message:
+            "R11: @tiny-agents/instabox is built as a third-party sandbox plugin (ADR 0071): it imports @tiny-agents/sandbox's root only (SandboxMachine, HostKeyStore, SshEndpoint), never pi-durable, @tiny-agents/agent or sandbox files.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox/**",
     enabled: true,
     restrict: {

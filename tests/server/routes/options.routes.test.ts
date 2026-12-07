@@ -43,6 +43,7 @@ describe("options routes", () => {
       value: null,
       set: true,
       env: null,
+      field: null,
     });
     const row = db.select().from(kv).where(eq(kv.key, "OPTION:tinyfishApiKey")).get();
     expect(row?.value).not.toContain("tf-key-123");

@@ -75,17 +75,25 @@ export interface InstaboxHttpOptions {
   fetch?: typeof fetch;
   sshTokenTtlSeconds?: number;
   pollWait?: string;
+  requestTimeoutMs?: number;
+  operationTimeoutMs?: number;
+  now?: () => number;
 }
 
 const BASE_URL = "https://api.instabox.sh";
 const SSH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 const SSH_TOKEN_NAME = "tiny-agents";
+const REQUEST_TIMEOUT_MS = 60_000;
+const OPERATION_TIMEOUT_MS = 5 * 60_000;
 
 export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
   const baseUrl = options.baseUrl ?? BASE_URL;
   const doFetch = options.fetch ?? fetch;
   const ttlSeconds = options.sshTokenTtlSeconds ?? SSH_TOKEN_TTL_SECONDS;
   const pollWait = options.pollWait ?? "25s";
+  const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+  const operationTimeoutMs = options.operationTimeoutMs ?? OPERATION_TIMEOUT_MS;
+  const now = options.now ?? Date.now;
 
   const call = async <T>(
     schema: z.ZodType<T>,
@@ -100,12 +108,25 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
     };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (idempotent) headers["Idempotency-Key"] = randomUUID();
-    const response = await doFetch(baseUrl + path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await response.text();
+    let response: Response;
+    let text: string;
+    try {
+      response = await doFetch(baseUrl + path, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      });
+      text = await response.text();
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new Error(
+          `Instabox did not answer ${method} ${path} within ${requestTimeoutMs / 1000} seconds.`,
+          { cause: error },
+        );
+      }
+      throw error;
+    }
     if (!response.ok) {
       const parsed = errorBody(text);
       const code = parsed?.error?.code;
@@ -121,7 +142,13 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
 
   const settle = async (operation: Operation): Promise<Operation> => {
     let op = operation;
+    const deadline = now() + operationTimeoutMs;
     while (op.state !== "succeeded" && op.state !== "failed") {
+      if (now() >= deadline) {
+        throw new Error(
+          `Instabox did not finish ${op.type} on the sandbox ${op.machineId} within ${operationTimeoutMs / 60_000} minutes. Check the machine in the Instabox dashboard.`,
+        );
+      }
       op = await call(OperationSchema, "GET", `/v1/operations/${op.id}?wait=${pollWait}`);
     }
     if (op.state === "failed") {

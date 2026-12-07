@@ -7,15 +7,7 @@ export const OPTION_KEYS = [
   "browserAllowedPrivateHosts",
   "browserLocale",
   "browserTimezone",
-  "sandboxHost",
-  "sandboxUser",
-  "sandboxPort",
-  "sandboxSshKey",
   "sandboxEgressAllowlist",
-  "sandboxProvider",
-  "sandboxInstaboxApiKey",
-  "sandboxInstaboxMachine",
-  "sandboxInstaboxTemplate",
   "computerDesktopSize",
   "computerExtraPackages",
   "timeZone",
@@ -23,12 +15,20 @@ export const OPTION_KEYS = [
 
 export type OptionKey = (typeof OPTION_KEYS)[number];
 
+export interface PlaceField {
+  place: string;
+  label: string;
+  hint: string;
+  placeholder: string | null;
+}
+
 export interface OptionView {
-  key: OptionKey;
+  key: string;
   secret: boolean;
   value: string | null;
   set: boolean;
   env: string | null;
+  field: PlaceField | null;
 }
 
 export interface OptionsData {
@@ -45,9 +45,17 @@ export type FeatureName = (typeof FEATURE_NAMES)[number];
 
 export type Features = Record<FeatureName, boolean>;
 
+export interface SandboxPlaceView {
+  id: string;
+  label: string;
+  note: string | null;
+  inSettings: boolean;
+}
+
 export interface FeaturesData {
   features: Features;
   plugins: string[];
+  sandboxPlaces: SandboxPlaceView[];
 }
 
 export interface SaveFeatureBody {
@@ -56,6 +64,10 @@ export interface SaveFeatureBody {
 
 export interface SandboxKeyData {
   publicKey: string | null;
+}
+
+export function isOptionKey(value: string): value is OptionKey {
+  return (OPTION_KEYS as readonly string[]).includes(value);
 }
 
 export const optionEndpoints = {

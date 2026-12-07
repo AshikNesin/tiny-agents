@@ -1,15 +1,15 @@
 export {
-  InstaboxApiError,
   instaboxHttpApi,
+  InstaboxApiError,
   type InstaboxApi,
   type InstaboxHttpOptions,
   type InstaboxMachineInfo,
   type InstaboxSshLogin,
   type InstaboxState,
-} from "../instabox/api";
+} from "./api";
 export {
   INSTABOX_DEFAULT_TEMPLATE,
   instaboxHostKeyHash,
   instaboxMachine,
   type InstaboxMachineOptions,
-} from "../instabox/machine";
+} from "./machine";

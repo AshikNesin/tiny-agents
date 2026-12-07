@@ -16,6 +16,8 @@ import {
   type Features,
   type OptionsData,
   type OptionView,
+  type PlaceField,
+  type SandboxPlaceView,
 } from "../../../apps/web/src/shared/api/options";
 import { AppQueryProvider } from "../query-provider";
 
@@ -23,18 +25,55 @@ const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryPro
 
 let api: ReturnType<typeof fakeApi>;
 
+const field = (place: string, label: string): PlaceField => ({
+  place,
+  label,
+  hint: `${label}, for ${place}.`,
+  placeholder: null,
+});
+
+const PLACE_OPTIONS: Record<string, PlaceField> = {
+  sandboxHost: field("ssh", "Sandbox host"),
+  sandboxUser: field("ssh", "Sandbox user"),
+  instaboxApiKey: field("instabox", "Instabox API key"),
+};
+
+const PLACES: SandboxPlaceView[] = [
+  { id: "ssh", label: "Your VM", note: null, inSettings: true },
+  {
+    id: "microvm",
+    label: "AWS Lambda MicroVM",
+    note: "The sandbox runs on an AWS Lambda MicroVM, set in the server environment as SANDBOX_PROVIDER.",
+    inSettings: false,
+  },
+  {
+    id: "instabox",
+    label: "Instabox",
+    note: "Instabox runs the machine and can see what runs on it.",
+    inSettings: true,
+  },
+];
+
 function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): OptionsData {
+  const keys = [...OPTION_KEYS, "sandboxProvider", ...Object.keys(PLACE_OPTIONS)];
   return {
-    options: OPTION_KEYS.map((key) => ({
+    options: keys.map((key) => ({
       key,
       secret: key.endsWith("Key") || key.endsWith("Token"),
       value: null,
       set: false,
       env: null,
+      field: PLACE_OPTIONS[key] ?? null,
       ...overrides[key],
     })),
   };
 }
+
+const featuresData = (features: Features, sandboxPlaces = PLACES) => ({
+  features,
+  plugins: [],
+  sandboxPlaces,
+});
 
 const ALL_ON: Features = {
   sandbox: true,
@@ -46,20 +85,20 @@ const ALL_ON: Features = {
 
 beforeEach(() => {
   api = fakeApi();
-  api.get("/features", () => ({ features: ALL_ON, plugins: [] }));
+  api.get("/features", () => featuresData(ALL_ON));
   api.get("/features/sandbox/key", () => ({ publicKey: "ssh-ed25519 AAAAC3Nza tiny-agents" }));
 });
 
 describe("FeatureSettings", () => {
   it("turns a feature on and then shows its settings", async () => {
     let features: Features = { ...ALL_ON, browser: false };
-    api.get("/features", () => ({ features, plugins: [] }));
+    api.get("/features", () => featuresData(features));
     api.get("/options", () => data());
     const sent: unknown[] = [];
     api.put("/features/:name", (request) => {
       sent.push([request.params.name, request.body]);
       features = { ...features, browser: true };
-      return { features, plugins: [] };
+      return featuresData(features);
     });
     render(<FeatureSettings />);
 
@@ -72,10 +111,7 @@ describe("FeatureSettings", () => {
   });
 
   it("keeps Computer off until the sandbox is on", async () => {
-    api.get("/features", () => ({
-      features: { ...ALL_ON, sandbox: false, computer: false },
-      plugins: [],
-    }));
+    api.get("/features", () => featuresData({ ...ALL_ON, sandbox: false, computer: false }));
     api.get("/options", () => data());
     render(<FeatureSettings />);
 
@@ -130,6 +166,12 @@ describe("FeatureSettings", () => {
   it("moves the sandbox to Instabox and asks for its key instead of a host", async () => {
     let state = data();
     api.get("/options", () => state);
+    api.get("/features/sandbox/key", () => ({
+      publicKey:
+        state.options.find((o) => o.key === "sandboxProvider")?.value === "instabox"
+          ? null
+          : "ssh-ed25519 AAAAC3Nza tiny-agents",
+    }));
     const saved: unknown[] = [];
     api.put("/options/:key", (request) => {
       const { key } = request.params as { key: string };
@@ -137,7 +179,7 @@ describe("FeatureSettings", () => {
       saved.push([key, value]);
       state = data({
         sandboxProvider: { value: "instabox", set: true },
-        ...(key === "sandboxInstaboxApiKey" ? { sandboxInstaboxApiKey: { set: true } } : {}),
+        ...(key === "instaboxApiKey" ? { instaboxApiKey: { set: true } } : {}),
       });
       return state;
     });
@@ -148,15 +190,31 @@ describe("FeatureSettings", () => {
 
     expect(await screen.findByLabelText("Instabox API key")).toBeTruthy();
     expect(screen.queryByLabelText("Sandbox host")).toBeNull();
+    expect(screen.getByText("Instabox runs the machine and can see what runs on it.")).toBeTruthy();
     expect(screen.queryByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeNull();
     await userEvent.type(screen.getByLabelText("Instabox API key"), "ibk_123");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(saved).toEqual([
       ["sandboxProvider", "instabox"],
-      ["sandboxInstaboxApiKey", "ibk_123"],
+      ["instaboxApiKey", "ibk_123"],
     ]);
     expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
+  });
+
+  it("offers every place the server's plugins list, and none that is set in the environment", async () => {
+    api.get("/features", () =>
+      featuresData(ALL_ON, [
+        ...PLACES,
+        { id: "boxes", label: "Boxes Inc.", note: null, inSettings: true },
+      ]),
+    );
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    expect(await screen.findByRole("radio", { name: "Boxes Inc." })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Your VM" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "AWS Lambda MicroVM" })).toBeNull();
   });
 
   it("says the server environment chose a MicroVM, and offers no choice", async () => {

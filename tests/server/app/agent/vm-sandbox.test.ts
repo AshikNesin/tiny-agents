@@ -1,0 +1,136 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { eq } from "drizzle-orm";
+import {
+  resetSandboxHostKeysForTests,
+  sandboxConnection,
+  sandboxHostKeys,
+} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
+import {
+  vmEndpoint,
+  vmHost,
+  vmPrivateKey,
+  vmPublicKey,
+  writeVmPublicKey,
+} from "../../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import { appEnv } from "../../../../apps/web/src/server/env";
+import { db, kv } from "../../../../apps/web/src/server/db";
+
+describe("vmHost", () => {
+  it("uses an explicit host anywhere, unquoted", () => {
+    expect(vmHost(appEnv({ SANDBOX_HOST: "100.77.69.117", NODE_ENV: "development" }))).toBe(
+      "100.77.69.117",
+    );
+    expect(vmHost(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" }))).toBe("my-vm");
+  });
+
+  it("has no default host in production: the host is set in Settings → Features", () => {
+    expect(vmHost(appEnv({ NODE_ENV: "production" }))).toBeUndefined();
+    expect(vmHost(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" }))).toBeUndefined();
+  });
+
+  it("means no sandbox elsewhere when unset or empty", () => {
+    expect(vmHost(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
+    expect(vmHost(appEnv({ SANDBOX_HOST: "  ", NODE_ENV: "test" }))).toBeUndefined();
+  });
+});
+
+describe("vmEndpoint", () => {
+  it("is one endpoint with one host-key store for every SSH user", () => {
+    resetSandboxHostKeysForTests();
+    const env = appEnv({
+      SANDBOX_HOST: "vm",
+      SANDBOX_PORT: "2222",
+      SANDBOX_USER: '"ops"',
+      NODE_ENV: "test",
+    });
+    const first = vmEndpoint(env, sandboxHostKeys());
+    const second = vmEndpoint(env, sandboxHostKeys());
+    expect(first).toMatchObject({ host: "vm", port: 2222, user: "ops" });
+    expect(first?.hostKeys).toBe(second?.hostKeys);
+    expect(vmEndpoint(appEnv({ NODE_ENV: "development" }), sandboxHostKeys())).toBeUndefined();
+  });
+});
+
+describe("sandboxConnection", () => {
+  it("is one connection per endpoint, shared by every SSH user, and none without a host", () => {
+    resetSandboxHostKeysForTests();
+    const env = appEnv({ SANDBOX_HOST: "vm", SANDBOX_PORT: "2222", NODE_ENV: "test" });
+    const first = sandboxConnection(env);
+    expect(first?.host).toBe("vm");
+    expect(sandboxConnection({ ...env })).toBe(first);
+    expect(sandboxConnection({ ...env, SANDBOX_PORT: "2223" })).not.toBe(first);
+    expect(sandboxConnection(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
+    resetSandboxHostKeysForTests();
+  });
+});
+
+describe("vmPrivateKey", () => {
+  const PEM =
+    "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==\n-----END OPENSSH PRIVATE KEY-----\n";
+
+  it("uses a key the app made when none is set, which Tailscale SSH also accepts", () => {
+    const made = vmPrivateKey(appEnv({ SANDBOX_HOST: "vm" }));
+    expect(made).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----/);
+    expect(vmEndpoint(appEnv({ SANDBOX_HOST: "vm" }), sandboxHostKeys())?.privateKey).toBe(made);
+    db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
+  });
+
+  it("takes an inline key, with \\n escapes from a one-line env file", () => {
+    const oneLine = PEM.trim().replaceAll("\n", "\\n");
+    expect(vmPrivateKey(appEnv({ SANDBOX_SSH_KEY: `"${oneLine}"` }))).toBe(PEM);
+  });
+
+  it("reads a key file, and the endpoint carries it to every SSH user", () => {
+    resetSandboxHostKeysForTests();
+    const dir = mkdtempSync(join(tmpdir(), "sandbox-key-"));
+    try {
+      const file = join(dir, "id_ed25519");
+      writeFileSync(file, PEM);
+      const env = appEnv({
+        SANDBOX_HOST: "127.0.0.1",
+        SANDBOX_PORT: "2222",
+        SANDBOX_SSH_KEY_FILE: file,
+      });
+      expect(vmEndpoint(env, sandboxHostKeys())).toMatchObject({
+        host: "127.0.0.1",
+        port: 2222,
+        privateKey: PEM,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("logs an unreadable key file once instead of throwing", () => {
+    resetSandboxHostKeysForTests();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const env = appEnv({ SANDBOX_SSH_KEY_FILE: join(tmpdir(), "no-such-sandbox-key") });
+      expect(vmPrivateKey(env)).toBeUndefined();
+      expect(vmPrivateKey(env)).toBeUndefined();
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(String(error.mock.calls[0]![0])).toContain("pnpm sandbox:up");
+    } finally {
+      error.mockRestore();
+    }
+  });
+});
+
+describe("writeVmPublicKey", () => {
+  it("writes the app's public key where a sandbox container reads it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sandbox-pub-"));
+    try {
+      const file = join(dir, "keys", "authorized_keys");
+      writeVmPublicKey(appEnv({ SANDBOX_PUBLIC_KEY_FILE: file }));
+      const written = readFileSync(file, "utf8");
+      expect(written).toMatch(/^ssh-ed25519 \S+ tiny-agents\n$/);
+      expect(written.trim()).toBe(vmPublicKey(appEnv({})));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
+    }
+  });
+});

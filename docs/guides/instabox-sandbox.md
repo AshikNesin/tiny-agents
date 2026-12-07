@@ -4,17 +4,20 @@ Choose Instabox under Settings → Features → Sandbox, "Where it runs", and th
 app runs its sandbox on an [Instabox](https://instabox.sh) machine instead of
 a VM you connect. Bots get the same shell, files, browser, live view, desktop
 and terminal tabs, because all of them go through the one `SandboxConnection`
-(ADR 0013), and Instabox takes SSH. The decision is
-[ADR 0071](../adr/0071-instabox-sandbox.md).
+(ADR 0013), and Instabox takes SSH. Instabox is a plugin that offers a place
+for the sandbox (`apps/web/src/server/api/instabox-sandbox/`), built on
+`packages/instabox`; the decision is [ADR 0071](../adr/0071-instabox-sandbox.md).
 
 ## How it connects
 
 1. Before each new SSH connection, the machine
-   (`packages/sandbox/src/instabox/machine.ts`) calls
-   `POST /v1/machines/{id}/wake`. That records activity on a running machine,
-   or waits for one that paused itself for being idle to resume. A machine the
-   owner stopped or paused by hand is started with `/start`. The first time,
-   the app finds the machine by name, or creates it.
+   (`packages/instabox/src/machine.ts`) calls `POST /v1/machines/{id}/wake`.
+   That records activity on a running machine, or waits for one that paused
+   itself for being idle to resume. While the machine is busy (starting,
+   resuming, stopping), the app waits for up to 3 minutes. A machine the owner
+   stopped or paused by hand is started with `/start`. The first time, or once
+   the machine is gone, the app finds the machine by name, or creates it. A
+   machine in `error` needs you: fix or delete it in the Instabox dashboard.
 2. It mints an SSH token (`POST /v1/machines/{id}/ssh-tokens`). The token is
    the SSH user name and logs in with the `none` method, so the app keeps no
    SSH key.
@@ -29,7 +32,9 @@ The API key stays in the app. The machine sees only the SSH token.
    `machines:write`. It doesn't need `machines:delete`.
 2. In Settings → Features, turn on Sandbox, choose Instabox under "Where it
    runs", and paste the key. The app seals it with `SECRETS_KEY`, as it does
-   other keys, and never shows it again.
+   other keys, and never shows it again. If the server sets
+   `SANDBOX_PROVIDER`, unset it first: the env var wins over Settings, and the
+   choice is greyed out.
 3. Optionally name the machine (default `tiny-agents`, created if no machine
    has the name) and the template for a new one (default `agent-browser`, the
    only one the free plan allows).

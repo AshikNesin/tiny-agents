@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import { parseEgressList } from "@tiny-agents/agent";
 import { parseDesktopSize, parseExtraPackages } from "@tiny-agents/sandbox/computer";
-import { sshPublicKey } from "@tiny-agents/sandbox";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { db, kv } from "../../db";
@@ -15,16 +14,31 @@ import {
   SecretLockedError,
   type SecretBinding,
 } from "../../crypto/secret-box";
-import { OPTION_KEYS, type OptionKey, type OptionView } from "../../../shared/api/options";
+import {
+  isOptionKey,
+  OPTION_KEYS,
+  type OptionKey,
+  type OptionView,
+} from "../../../shared/api/options";
 
 type EnvName = {
   [K in keyof AppEnv]: AppEnv[K] extends string | undefined ? K : never;
 }[keyof AppEnv];
 
-interface OptionDef {
+export interface OptionDef {
   env?: EnvName;
   secret?: true;
   problem?: (value: string) => string | undefined;
+}
+
+export interface PlaceOptionDef extends OptionDef {
+  label: string;
+  hint: string;
+  placeholder?: string;
+}
+
+export interface PlaceOption extends PlaceOptionDef {
+  place: string;
 }
 
 export function isLocale(value: string): boolean {
@@ -47,11 +61,6 @@ export function isTimeZone(value: string): boolean {
 const timeZoneProblem = (value: string) =>
   isTimeZone(value) ? undefined : `"${value}" is not a time zone, e.g. Asia/Kolkata.`;
 
-const oneWord = (what: string) => (value: string) =>
-  /^[^\s]+$/.test(value) ? undefined : `"${value}" is not ${what}: remove the spaces.`;
-
-const SETTINGS_PROVIDERS = ["ssh", "instabox"];
-
 const OPTIONS: Record<OptionKey, OptionDef> = {
   pushoverApiToken: { env: "PUSHOVER_API_TOKEN", secret: true },
   pushoverUserKey: { env: "PUSHOVER_USER_KEY", secret: true },
@@ -62,21 +71,6 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
     problem: (value) => (isLocale(value) ? undefined : `"${value}" is not a language, e.g. en-IN.`),
   },
   browserTimezone: { env: "BROWSER_TIMEZONE", problem: timeZoneProblem },
-  sandboxHost: { env: "SANDBOX_HOST", problem: oneWord("a host name") },
-  sandboxUser: { env: "SANDBOX_USER", problem: oneWord("a user name") },
-  sandboxPort: {
-    env: "SANDBOX_PORT",
-    problem: (value) =>
-      /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65_535
-        ? undefined
-        : `"${value}" is not a port, e.g. 22.`,
-  },
-  sandboxSshKey: {
-    env: "SANDBOX_SSH_KEY",
-    secret: true,
-    problem: (value) =>
-      sshPublicKey(value) ? undefined : "This is not an SSH private key without a passphrase.",
-  },
   sandboxEgressAllowlist: {
     env: "SANDBOX_EGRESS_ALLOWLIST",
     problem: (value) => {
@@ -86,25 +80,6 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
         : undefined;
     },
   },
-  sandboxProvider: {
-    env: "SANDBOX_PROVIDER",
-    problem: (value) =>
-      SETTINGS_PROVIDERS.includes(value)
-        ? undefined
-        : `"${value}" is not a place the sandbox runs here: ssh or instabox.`,
-  },
-  sandboxInstaboxApiKey: {
-    secret: true,
-    problem: (value) =>
-      /^ibk_\S+$/.test(value) ? undefined : "This is not an Instabox API key, which starts ibk_.",
-  },
-  sandboxInstaboxMachine: {
-    problem: (value) =>
-      /^[a-z0-9][a-z0-9-]{0,62}$/.test(value)
-        ? undefined
-        : `"${value}" is not a machine name: lowercase letters, digits and -, starting with a letter or digit.`,
-  },
-  sandboxInstaboxTemplate: { problem: oneWord("a template") },
   computerDesktopSize: {
     env: "COMPUTER_DESKTOP_SIZE",
     problem: (value) =>
@@ -124,13 +99,17 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
 
 const ROW_PREFIX = "OPTION:";
 
-const binding = (key: OptionKey): SecretBinding => ({
+function coreDef(key: OptionKey): OptionDef {
+  return OPTIONS[key];
+}
+
+const binding = (key: string): SecretBinding => ({
   purpose: "option",
   record: key,
   field: "value",
 });
 
-function stored(key: OptionKey): string | undefined {
+function stored(key: string, def: OptionDef): string | undefined {
   const row = db
     .select({ value: kv.value })
     .from(kv)
@@ -138,10 +117,10 @@ function stored(key: OptionKey): string | undefined {
     .get();
   if (!row) return undefined;
   const text = parseJson(`option ${key}`, row.value, z.string());
-  return OPTIONS[key].secret ? open(text, binding(key)) : text;
+  return def.secret ? open(text, binding(key)) : text;
 }
 
-function write(key: OptionKey, text: string): void {
+function write(key: string, text: string): void {
   const value = JSON.stringify(text);
   db.insert(kv)
     .values({ key: ROW_PREFIX + key, value, expiresAt: null })
@@ -149,12 +128,12 @@ function write(key: OptionKey, text: string): void {
     .run();
 }
 
-function envValue(key: OptionKey, env: AppEnv): string | undefined {
-  const name = OPTIONS[key].env;
+function envValue(def: OptionDef, env: AppEnv): string | undefined {
+  const name = def.env;
   return name ? env[name] : undefined;
 }
 
-export function hasStoredOption(key: OptionKey): boolean {
+export function hasStoredOption(key: string): boolean {
   return Boolean(
     db
       .select({ key: kv.key })
@@ -165,43 +144,70 @@ export function hasStoredOption(key: OptionKey): boolean {
 }
 
 export function option(key: OptionKey, env: AppEnv = appEnv()): string | undefined {
-  return envValue(key, env) ?? safeStored(key);
+  return readSetting(key, coreDef(key), env);
 }
 
-function view(key: OptionKey, env: AppEnv): OptionView {
-  const fromEnv = envValue(key, env);
-  const secret = OPTIONS[key].secret === true;
-  const value = fromEnv ?? safeStored(key);
+export function readSetting(
+  key: string,
+  def: OptionDef,
+  env: AppEnv = appEnv(),
+): string | undefined {
+  return envValue(def, env) ?? safeStored(key, def);
+}
+
+export function settingView(
+  key: string,
+  def: OptionDef,
+  env: AppEnv,
+  field: PlaceOption | null = null,
+): OptionView {
+  const fromEnv = envValue(def, env);
+  const secret = def.secret === true;
+  const value = fromEnv ?? safeStored(key, def);
   return {
     key,
     secret,
     value: secret ? null : (value ?? null),
     set: value !== undefined,
-    env: fromEnv !== undefined ? (OPTIONS[key].env ?? null) : null,
+    env: fromEnv !== undefined ? (def.env ?? null) : null,
+    field: field && {
+      place: field.place,
+      label: field.label,
+      hint: field.hint,
+      placeholder: field.placeholder ?? null,
+    },
   };
 }
 
-function safeStored(key: OptionKey): string | undefined {
+function safeStored(key: string, def: OptionDef): string | undefined {
   try {
-    return stored(key);
+    return stored(key, def);
   } catch (error) {
     return unreadableAsUnset(key, error);
   }
 }
 
-function unreadableAsUnset(key: OptionKey, error: unknown): undefined {
+function unreadableAsUnset(key: string, error: unknown): undefined {
   if (!(error instanceof SecretLockedError)) throw error;
   logger.warn({ key, reason: error.reason }, "A saved setting can't be read; re-enter it");
   return undefined;
 }
 
 export function listOptions(env: AppEnv = appEnv()): OptionView[] {
-  return OPTION_KEYS.map((key) => view(key, env));
+  return OPTION_KEYS.map((key) => settingView(key, coreDef(key), env));
 }
 
 export function saveOption(key: OptionKey, raw: string, env: AppEnv = appEnv()): void {
-  const def = OPTIONS[key];
-  if (envValue(key, env) !== undefined) {
+  saveSetting(key, coreDef(key), raw, env);
+}
+
+export function saveSetting(
+  key: string,
+  def: OptionDef,
+  raw: string,
+  env: AppEnv = appEnv(),
+): void {
+  if (envValue(def, env) !== undefined) {
     throw Boom.conflict(
       `${def.env} is set in the server environment. Unset it to change this here.`,
     );
@@ -218,7 +224,7 @@ export function saveOption(key: OptionKey, raw: string, env: AppEnv = appEnv()):
   write(key, def.secret ? sealed(key, value) : value);
 }
 
-function sealed(key: OptionKey, value: string): string {
+function sealed(key: string, value: string): string {
   try {
     return seal(value, binding(key));
   } catch (error) {
@@ -228,7 +234,10 @@ function sealed(key: OptionKey, value: string): string {
   }
 }
 
-export function resealOptions(): { resealed: number; skipped: string[] } {
+export function resealOptions(extra: ReadonlyMap<string, OptionDef> = new Map()): {
+  resealed: number;
+  skipped: string[];
+} {
   const rows = db
     .select({ key: kv.key, value: kv.value })
     .from(kv)
@@ -238,7 +247,8 @@ export function resealOptions(): { resealed: number; skipped: string[] } {
   let resealed = 0;
   for (const row of rows) {
     const key = row.key.slice(ROW_PREFIX.length);
-    if (!isOptionKey(key) || !OPTIONS[key].secret) continue;
+    const def = isOptionKey(key) ? coreDef(key) : extra.get(key);
+    if (!def?.secret) continue;
     const text = parseJson(`option ${key}`, row.value, z.string());
     let next: string;
     try {
@@ -258,11 +268,7 @@ export function resealOptions(): { resealed: number; skipped: string[] } {
   return { resealed, skipped };
 }
 
-function unreadableKey(key: OptionKey, error: unknown): OptionKey {
+function unreadableKey(key: string, error: unknown): string {
   if (!(error instanceof SecretLockedError) || error.reason === "weak_key") throw error;
   return key;
-}
-
-export function isOptionKey(value: string): value is OptionKey {
-  return (OPTION_KEYS as readonly string[]).includes(value);
 }

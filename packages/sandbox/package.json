@@ -10,8 +10,7 @@
     "./browser": "./src/subpaths/browser.ts",
     "./computer": "./src/subpaths/computer.ts",
     "./testing": "./src/testing-ssh-server.ts",
-    "./microvm": "./src/subpaths/microvm.ts",
-    "./instabox": "./src/subpaths/instabox.ts"
+    "./microvm": "./src/subpaths/microvm.ts"
   },
   "dependencies": {
     "@aws-sdk/client-lambda-microvms": "3.1178.0",

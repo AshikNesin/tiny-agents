@@ -13,7 +13,7 @@ import {
   useSaveOption,
 } from "../queries/options";
 import { CopyButton } from "./CopyButton";
-import { OptionFields } from "./OptionFields";
+import { OptionFields, PlaceOptionFields } from "./OptionFields";
 
 interface FeatureInfo {
   name: FeatureName;
@@ -28,7 +28,7 @@ const FEATURES: FeatureInfo[] = [
     name: "sandbox",
     title: "Sandbox",
     description:
-      "Bots run commands, use files and the terminal on a VM you connect or an Instabox machine. Code needs it too; Code starts or stops after a restart.",
+      "Bots run commands, use files and the terminal on the place you choose: a VM you connect, or a machine a plugin offers. Code needs it too; Code starts or stops after a restart.",
     keys: ["sandboxEgressAllowlist"],
   },
   {
@@ -152,42 +152,33 @@ function FeatureCard({
   );
 }
 
-const VM_KEYS: OptionKey[] = ["sandboxHost", "sandboxUser", "sandboxPort"];
-const INSTABOX_KEYS: OptionKey[] = [
-  "sandboxInstaboxApiKey",
-  "sandboxInstaboxMachine",
-  "sandboxInstaboxTemplate",
-];
-
 function SandboxPlace() {
   const options = useOptions();
+  const features = useFeatures();
   const save = useSaveOption();
   const [saving, setSaving] = useState(false);
-  if (options.status !== "ready") return null;
+  if (options.status !== "ready" || features.status !== "ready") return null;
+  const places = features.data.sandboxPlaces;
   const provider = options.data.options.find((o) => o.key === "sandboxProvider");
-  const place = provider?.value ?? "ssh";
-  if (place === "microvm") {
-    return (
-      <p className="text-muted-foreground text-sm">
-        The sandbox runs on an AWS Lambda MicroVM, set in the server environment as
-        SANDBOX_PROVIDER.
-      </p>
-    );
-  }
+  const chosen = provider?.value || "ssh";
+  const place = places.find((candidate) => candidate.id === chosen);
+  const pickable = places.filter((candidate) => candidate.inSettings);
   const choose = async (next: string) => {
-    if (!next || next === place) return;
+    if (!next || next === chosen) return;
     setSaving(true);
     try {
-      await save("sandboxProvider", next === "ssh" ? "" : next);
-      toast.success(
-        next === "instabox" ? "The sandbox runs on Instabox" : "The sandbox runs on your VM",
-      );
+      await save("sandboxProvider", next);
+      const label = places.find((candidate) => candidate.id === next)?.label ?? next;
+      toast.success(`The sandbox runs on ${label}`);
     } catch (error) {
       toast.error(errorMessage(error, "Failed to change where the sandbox runs"));
     } finally {
       setSaving(false);
     }
   };
+  if (place && !place.inSettings) {
+    return place.note ? <p className="text-muted-foreground text-sm">{place.note}</p> : null;
+  }
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
@@ -195,42 +186,39 @@ function SandboxPlace() {
           Where it runs
         </p>
         <ToggleGroup
-          value={place}
+          value={chosen}
           onValueChange={(next: string) => void choose(next)}
           disabled={saving || provider?.env !== null}
           spacing={0}
           size="sm"
           aria-labelledby="sandbox-place"
         >
-          <ToggleGroupItem value="ssh">Your VM</ToggleGroupItem>
-          <ToggleGroupItem value="instabox">Instabox</ToggleGroupItem>
+          {pickable.map((candidate) => (
+            <ToggleGroupItem key={candidate.id} value={candidate.id}>
+              {candidate.label}
+            </ToggleGroupItem>
+          ))}
         </ToggleGroup>
         {provider?.env !== null && (
           <p className="text-muted-foreground text-xs">
             Set in the server environment as {provider?.env}.
           </p>
         )}
-      </div>
-      {place === "instabox" ? (
-        <>
-          <OptionFields keys={INSTABOX_KEYS} />
-          <p className="text-muted-foreground text-sm">
-            Instabox runs the machine and can see what runs on it. The server must reach
-            ssh.instabox.sh on port 2222.
+        {!place && (
+          <p className="text-destructive text-sm">
+            No plugin here offers &quot;{chosen}&quot;. Choose another place.
           </p>
-        </>
-      ) : (
-        <>
-          <OptionFields keys={VM_KEYS} />
-          <SandboxKey />
-        </>
-      )}
+        )}
+      </div>
+      <PlaceOptionFields place={chosen} />
+      {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}
+      <SandboxKey place={chosen} />
     </div>
   );
 }
 
-function SandboxKey() {
-  const key = useSandboxKey();
+function SandboxKey({ place }: { place: string }) {
+  const key = useSandboxKey(place);
   if (key.status === "failed") {
     return <p className="text-muted-foreground text-sm">{key.loadError}</p>;
   }
