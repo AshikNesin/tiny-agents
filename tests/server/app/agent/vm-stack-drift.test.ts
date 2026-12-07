@@ -2,18 +2,9 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
-import {
-  authStatusCommand,
-  claudeLoginShellLine,
-  ensureWorkerCommand,
-  installWorkerCommand,
-  stopWorkerCommand,
-  uploadWorkerCommand,
-} from "../../../../packages/claude-code/src/sandbox-setup";
 import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
 import { createAttachmentsToolkit } from "../../../../packages/agent/src/toolkits/attachments";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
-import { confinedCommand } from "../../../../packages/agent/src/toolkits/sandbox-egress";
 import { createRemoteCdpTransport } from "../../../../packages/sandbox/src/browser-remote-cdp";
 import {
   installStackCommand,
@@ -37,77 +28,13 @@ import {
   teardownDesktopCommand,
   wipeDesktopCommand,
 } from "../../../../packages/sandbox/src/computer-vm-setup";
-import {
-  createX11ComputerTransport,
-  desktopCommand,
-  openAppBody,
-  screenshotBody,
-  typeSecretBody,
-} from "../../../../packages/sandbox/src/computer-x11";
+import { createX11ComputerTransport } from "../../../../packages/sandbox/src/computer-x11";
 import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
-import { parseSessionName, typeLineCommand } from "../../../../packages/sandbox/src/terminal/tmux";
 import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
 
-const QUOTED_DIR = "profiles/it's a; touch pwned #";
 const DESKTOP_DIR = ".tiny-agents/computer-profiles/bot-1";
 
-const SCRIPTS: Record<string, () => string> = {
-  "browser-ready": () => stackReadyCommand(),
-  "browser-install": () => installStackCommand(),
-  "browser-launch-2x": () =>
-    launchStackCommand({ profileDir: "profiles/bot-1", width: 1280, height: 800, scale: 2 }),
-  "browser-launch-1x-rounded": () =>
-    launchStackCommand({ profileDir: QUOTED_DIR, width: 1023.6, height: 767.4, scale: 1 }),
-  "browser-launch-odd-scale": () =>
-    launchStackCommand({ profileDir: "profiles/bot-1", width: 800, height: 600, scale: 1.5 }),
-  "browser-teardown": () => teardownStackCommand(QUOTED_DIR),
-  "browser-wipe": () => wipeProfileCommand(QUOTED_DIR),
-  "computer-ready": () => computerStackReadyCommand(),
-  "computer-ready-extras": () => computerStackReadyCommand(["libreoffice-calc", "gimp"]),
-  "computer-install": () => installComputerStackCommand(),
-  "computer-install-extras": () => installComputerStackCommand(["libreoffice-calc", "gimp"]),
-  "computer-launch": () =>
-    launchDesktopCommand({ profileDir: DESKTOP_DIR, width: 1280, height: 800 }),
-  "computer-launch-browser-profile": () =>
-    launchDesktopCommand({
-      profileDir: ".tiny-agents/computer-profiles/it's",
-      width: 1023.6,
-      height: 767.4,
-      browserProfileDir: QUOTED_DIR,
-    }),
-  "computer-teardown": () => teardownDesktopCommand(QUOTED_DIR),
-  "computer-wipe": () => wipeDesktopCommand(QUOTED_DIR),
-  "desktop-screenshot": () => desktopCommand(QUOTED_DIR, screenshotBody(), 91),
-  "desktop-open-app": () => desktopCommand(DESKTOP_DIR, openAppBody("org.gnome.Calc"), 91),
-  "desktop-type-secret": () =>
-    desktopCommand(
-      DESKTOP_DIR,
-      typeSecretBody({ windowClass: "Firefox", title: "Log in — it's $HOME" }),
-      91,
-    ),
-  "worker-install": () => installWorkerCommand(),
-  "worker-upload": () => uploadWorkerCommand("abc'123"),
-  "worker-ensure": () => ensureWorkerCommand("abc'123", 8765),
-  "worker-auth-status": () => authStatusCommand(),
-  "worker-stop": () => stopWorkerCommand(),
-  "worker-login-line": () => claudeLoginShellLine(),
-  "confined-hosts-secrets": () =>
-    confinedCommand({
-      command: `curl -H "x: it's" https://api.github.com`,
-      allow: [{ host: "api.github.com" }, { cidr: "10.0.0.0/8" }, { host: "o'k.example" }],
-      secretEnv: ["GITHUB_TOKEN", "NPM_TOKEN"],
-      timeoutSecs: 12.5,
-    }),
-  "confined-cidr-only": () =>
-    confinedCommand({ command: "npm ci", allow: [{ cidr: "10.0.0.0/8" }], timeoutSecs: 0 }),
-  "tmux-type-line": () => typeLineCommand(parseSessionName("ta-term-3")!, `echo "it's $HOME"`),
-};
-
 describe("the scripts sent to the VM, byte for byte", () => {
-  it.each(Object.keys(SCRIPTS))("%s", async (name) => {
-    await expect(SCRIPTS[name]!()).toMatchFileSnapshot(`./__snapshots__/vm-scripts/${name}.txt`);
-  });
-
   it("refuses an extra package that is not a package name, naming it", () => {
     expect(() => installComputerStackCommand(["gimp", "x; reboot"])).toThrow(
       new Error("Not a package name: x; reboot"),

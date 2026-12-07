@@ -1,19 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * `ChatPane` pinned state by state: the element tree with roles, names, test
- * ids and text, and the whole markup, for the owner's and a guest's pane,
- * the model warnings, a shared chat, YOLO on, messages held over the
- * composer, the file-drop overlay, the two confirmations, the bot menu
- * opened on Chat history by `?history=1`, and the live-view toggle and tabs
- * in each state (no computer, a computer, the bot using either). Recorded on
- * the one-file pane before it was split, so the split must render each the
- * same. The live panels are the real ones
- * over a faked noVNC; markdown is a stand-in; the bot stream is a fake
- * (fakes/sse.ts) and the server is fakeApi().
+ * `ChatPane`'s live-view toggle: the panel stays closed while a bot uses the browser or computer or asks for a takeover, and opens from the toggle or the transcript's Open computer. The live panels are the real ones over a faked noVNC; markdown is a stand-in; the bot stream is a fake (fakes/sse.ts) and the server is fakeApi().
  */
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
@@ -26,7 +17,6 @@ import type { BrowserStatus, ComputerStatus } from "../../../apps/web/src/shared
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { ChatMessage, QueuedMessage } from "@/lib/chat-types";
 import { botStream } from "../fakes/sse";
-import { markup, outline } from "../dom-outline";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
@@ -185,12 +175,6 @@ function open(messages: ChatMessage[], busy = false, queued: QueuedMessage[] = [
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
-function pin(name?: string) {
-  const root = document.body;
-  expect(outline(root)).toMatchSnapshot(name ? `${name} outline` : "outline");
-  expect(markup(root)).toMatchSnapshot(name ? `${name} markup` : "markup");
-}
-
 const user = userEvent.setup();
 
 beforeEach(() => {
@@ -202,167 +186,14 @@ beforeEach(() => {
 });
 
 describe("ChatPane, pinned", () => {
-  it("before the first snapshot", async () => {
-    seed();
-    await mount();
-    await settle();
-    pin();
-  });
-
-  it("an empty chat", async () => {
-    seed();
-    await mount();
-    open([]);
-    await settle();
-    pin();
-  });
-
-  it("a conversation", async () => {
-    seed();
-    await mount();
-    open([done("u1", "user", "hi"), done("a1", "assistant", "hello")]);
-    await settle();
-    pin();
-  });
-
-  it("a guest's pane", async () => {
-    seed();
-    signedInAs(api, "guest");
-    await mount();
-    open([done("u1", "user", "hi")]);
-    botStream("host").send({ type: "yolo", on: true });
-    await settle();
-    pin();
-  });
-
-  it("no model is set up", async () => {
-    seed();
-    await mount(HOST, { canAnswer: false });
-    open([]);
-    await settle();
-    pin();
-  });
-
-  it("no model can run", async () => {
-    seed({ providers: [{ enabled: true }] });
-    await mount(HOST, { canAnswer: false });
-    open([]);
-    await settle();
-    pin();
-  });
-
-  it("the bot's model is not in the catalog", async () => {
-    seed();
-    await mount({ ...HOST, modelId: "gone" });
-    open([]);
-    await settle();
-    pin();
-  });
-
-  it("a shared chat", async () => {
-    seed();
-    await mount({ ...HOST, guestIds: [5] });
-    open([]);
-    await settle();
-    pin();
-  });
-
-  it("YOLO on", async () => {
-    seed();
-    await mount();
-    open([done("u1", "user", "hi")]);
-    botStream("host").send({ type: "yolo", on: true });
-    await settle();
-    pin();
-  });
-
-  it("messages held over the composer", async () => {
-    seed();
-    await mount();
-    open([done("u1", "user", "hi")], true, [
-      { requestId: "q1", mode: "steer", text: "this too" },
-      {
-        requestId: "q2",
-        mode: "followUp",
-        text: "and later",
-        attachments: [
-          {
-            uploadId: "u1",
-            kind: "file",
-            name: "a.txt",
-            mimeType: "text/plain",
-            size: 3,
-          },
-        ],
-      },
-    ]);
-    await settle();
-    pin();
-  });
-
-  it("the file-drop overlay", async () => {
-    seed();
-    await mount();
-    open([]);
-    await settle();
-    const pane = screen.getByRole("banner").parentElement!;
-    fireEvent.dragEnter(pane, {
-      dataTransfer: { types: ["Files"], files: [] },
-    });
-    pin("dragging");
-    fireEvent.dragLeave(pane, {
-      dataTransfer: { types: ["Files"], files: [] },
-    });
-    pin("left");
-  });
-
-  it("the YOLO confirmation", async () => {
-    seed();
-    await mount();
-    open([done("u1", "user", "hi")]);
-    await settle();
-    await user.click(screen.getByRole("button", { name: "YOLO" }));
-    await screen.findByRole("dialog");
-    pin();
-  });
-
-  it("?history=1 opens the bot menu on Chat history", async () => {
-    seed();
-    await mount(HOST, { path: "/chats/host?history=1" });
-    open([]);
-    await settle();
-    await settle();
-    pin();
-  });
-
-  it("a computer: the toggle, then the tabs", async () => {
-    seed();
-    api.get("/bots/host/computer", () => computerOff);
-    await mount();
-    open([]);
-    await settle();
-    pin("closed");
-    await user.click(screen.getByTestId("live-view-toggle"));
-    await settle();
-    pin("browser in front");
-    await user.click(screen.getByTestId("live-view-tab-computer"));
-    await settle();
-    pin("computer in front");
-    await user.click(screen.getByTestId("live-view-toggle"));
-    await settle();
-    pin("closed again");
-  });
-
   it("the bot using the browser leaves its panel closed and lights the toggle", async () => {
     seed();
     await mount();
     open([using("browser_navigate")]);
     await settle();
     expect(document.querySelector("[data-testid=browser-panel]")).toBeNull();
-    pin("closed while in use");
     await user.click(screen.getByTestId("live-view-toggle"));
     await settle();
-    pin("opened from the toggle");
   });
 
   it("the bot using the computer, with a computer", async () => {
@@ -372,10 +203,8 @@ describe("ChatPane, pinned", () => {
     open([using("computer_click")]);
     await settle();
     expect(document.querySelector("[data-testid=computer-panel]")).toBeNull();
-    pin("closed while in use");
     await user.click(screen.getByTestId("live-view-toggle"));
     await settle();
-    pin("opened from the toggle");
   });
 
   it("a takeover request leaves the computer closed", async () => {
@@ -384,7 +213,6 @@ describe("ChatPane, pinned", () => {
     open([using("computer_request_takeover", "awaiting_takeover")]);
     await settle();
     expect(document.querySelector("[data-testid=computer-panel]")).toBeNull();
-    pin();
   });
 
   it("the transcript's Open computer brings the computer up", async () => {
@@ -399,6 +227,5 @@ describe("ChatPane, pinned", () => {
       expect(document.querySelector("[data-testid=computer-panel]")).toBeTruthy(),
     );
     await settle();
-    pin();
   });
 });

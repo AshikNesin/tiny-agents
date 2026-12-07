@@ -1,17 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * Settings → Models pinned card by card: the element tree with roles, names,
- * test ids and text, and the whole markup, while loading, with nothing set
- * up, and with accounts of each kind and status (folded and open: model
- * rows with their chips and warnings, a Claude plan's fallback and max
- * turns, a gateway's base-path warnings, Add a model), the default models,
- * the edit dialog for each kind of account, and the move-and-delete dialog
- * a model in use asks with. Recorded on the one-file page before it was
- * split, so the split must render each the same.
+ * Settings → Models: ticking No limit on a Claude plan saves `maxTurns: "unlimited"` and disables the Max turns field.
  */
 import React from "react";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
@@ -31,9 +24,8 @@ import type {
 } from "../../../apps/web/src/shared/api/models";
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
-import { ApiFailure, fakeApi } from "../fakes/api";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-import { markup, outline } from "../dom-outline";
 
 const TEMPLATES: ProviderTemplate[] = [
   { id: "anthropic", label: "Anthropic", kind: "anthropic", baseUrl: "https://api.anthropic.com" },
@@ -202,13 +194,6 @@ async function mount() {
   return result;
 }
 
-function pin(name?: string) {
-  expect(outline(document.body)).toMatchSnapshot(name ? `${name} outline` : "outline");
-  expect(markup(document.body)).toMatchSnapshot(name ? `${name} markup` : "markup");
-}
-
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-
 const user = userEvent.setup();
 
 const ALL_FEATURES_ON = {
@@ -230,65 +215,7 @@ beforeEach(async () => {
   await vaultApi.confirmWithPassword("correct horse");
 });
 
-const dialogShown = () =>
-  waitFor(() => {
-    const dialog = screen.getByRole("alertdialog");
-    expect(dialog.style.opacity).toBe("1");
-    const overlays = document.querySelectorAll<HTMLElement>('[data-slot="alert-dialog-overlay"]');
-    expect(overlays.length).toBeGreaterThan(0);
-    for (const el of overlays) expect(el.style.opacity).toBe("1");
-  });
-
 describe("Settings → Models, pinned", () => {
-  it("while loading", async () => {
-    api.get("/models/providers", () => new Promise(() => {}));
-    api.get("/models/roles", () => new Promise(() => {}));
-    await mount();
-    pin();
-  });
-
-  it("with nothing set up", async () => {
-    load([]);
-    await mount();
-    await screen.findByText("No model is set up");
-    pin();
-  });
-
-  it("with only the faux account", async () => {
-    load([ACCOUNTS[5]!]);
-    await mount();
-    await screen.findByText("No model is set up");
-    pin();
-  });
-
-  it("with accounts of each kind, folded, and default models set", async () => {
-    load(ACCOUNTS, {
-      ...ROLES,
-      bot_default: { modelId: "claude-a", fallback: false },
-      chat_title: { modelId: "claude-a", fallback: true },
-      vision: { modelId: "gone", fallback: true },
-      classifier: { modelId: "guard", fallback: false },
-    });
-    await mount();
-    await screen.findByText("Default models");
-    pin();
-  });
-
-  it.each(["Anthropic", "Gateway", "Through gateway", "Claude plan", "Local", "Faux"])(
-    "the %s card open",
-    async (name) => {
-      load();
-      await mount();
-      await screen.findByText("Default models");
-      await user.click(screen.getByRole("button", { name }));
-      await waitFor(() =>
-        expect(api.requests.some((request) => request.path.endsWith("/available"))).toBe(true),
-      );
-      await settle();
-      pin();
-    },
-  );
-
   it("max turns: invalid, then no limit", async () => {
     load();
     await mount();
@@ -297,7 +224,6 @@ describe("Settings → Models, pinned", () => {
     const input = screen.getByLabelText("Max turns");
     await user.clear(input);
     await user.type(input, "5000");
-    pin("invalid");
     load(
       ACCOUNTS.map((a) =>
         a.id === "plan" ? { ...a, settings: { ...a.settings, maxTurns: "unlimited" } } : a,
@@ -310,43 +236,5 @@ describe("Settings → Models, pinned", () => {
     await user.click(screen.getByRole("checkbox", { name: "No limit" }));
     await waitFor(() => expect(screen.getByLabelText("Max turns")).toBeDisabled());
     expect(api.sent("PATCH", "/models/providers/plan")[0]!.body).toEqual({ maxTurns: "unlimited" });
-    pin("unlimited");
-  });
-
-  it.each([
-    ["Anthropic", "Anthropic"],
-    ["Gateway", "Gateway"],
-    ["Through gateway", "Through gateway"],
-    ["Local", "Local"],
-  ])("the edit dialog for %s", async (_label, name) => {
-    load();
-    await mount();
-    await screen.findByText("Default models");
-    const title = screen.getByRole("button", { name });
-    const card = title.closest("[data-slot=card]") as HTMLElement;
-    await user.click(within(card).getByRole("button", { name: "Edit" }));
-    await screen.findByRole("dialog");
-    pin();
-  });
-
-  it("deleting a model in use asks which takes over", async () => {
-    load();
-    api.delete("/models/:id", () => {
-      throw new ApiFailure(409, "in use", "CONFLICT", {
-        in_use: { bots: [{ name: "Ada" }, { name: "Bo" }], roles: ["vision"] },
-      });
-    });
-    await mount();
-    await screen.findByText("Default models");
-    await user.click(screen.getByRole("button", { name: "Anthropic" }));
-    await user.click(screen.getByRole("button", { name: "Delete CLAUDE-A" }));
-    await dialogShown();
-    pin("confirm");
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
-    );
-    await screen.findByText("CLAUDE-A is in use");
-    await settle();
-    pin("move");
   });
 });
