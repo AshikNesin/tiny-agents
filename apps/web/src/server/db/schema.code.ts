@@ -263,6 +263,7 @@ export const codeReviews = sqliteTable(
     threadId: text("thread_id"),
     brief: text("brief"),
     reviewingSince: ms("reviewing_since"),
+    answeredRequestId: text("answered_request_id"),
     archivedAt: ms("archived_at"),
     createdAt: createdAt(),
     updatedAt: ms("updated_at")
