@@ -67,13 +67,20 @@ export function prepareSandboxPlaces(
   chosenPlace(env, places)?.prepare?.(env);
 }
 
+export function sandboxSetupHint(
+  env: AppEnv = appEnv(),
+  places: Places = pluginSandboxPlaces(),
+): string | undefined {
+  if (!featureOn("sandbox")) return "Turn on Sandbox in Settings → Features.";
+  const place = chosenPlace(env, places);
+  return place?.setupHint({ env, setting: placeSetting(place, env) });
+}
+
 export function sandboxConfigured(
   env: AppEnv = appEnv(),
   places: Places = pluginSandboxPlaces(),
 ): boolean {
-  if (!featureOn("sandbox")) return false;
-  const place = chosenPlace(env, places);
-  return place ? place.configured({ env, setting: placeSetting(place, env) }) : true;
+  return sandboxSetupHint(env, places) === undefined;
 }
 
 function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {

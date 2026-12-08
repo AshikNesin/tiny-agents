@@ -7,7 +7,7 @@ import {
 } from "@tiny-agents/sandbox/computer";
 import { DEFAULT_BROWSER_PROFILES_DIR } from "@tiny-agents/sandbox/browser";
 import { browserTargetForBot, browserTargetForConversation } from "./browser.targets";
-import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
+import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
 import { featureOn } from "../options/features";
@@ -17,7 +17,8 @@ export function computerSetupHint(env: AppEnv = appEnv()): string | undefined {
   if (!featureOn("sandbox"))
     return "Turn on Sandbox in Settings → Features to give bots a computer.";
   if (!featureOn("computer")) return "Turn on Computer in Settings → Features.";
-  if (!sandboxConfigured(env)) return "Set the sandbox host in Settings → Features.";
+  const sandboxHint = sandboxSetupHint(env);
+  if (sandboxHint) return sandboxHint;
   const size = parseDesktopSize(option("computerDesktopSize", env));
   if (size.invalid) {
     return `The desktop size "${size.invalid}" is not WIDTHxHEIGHT between 640x480 and 1920x1200. Change it in Settings → Features (or COMPUTER_DESKTOP_SIZE).`;
