@@ -1,8 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { createSandboxClaudeWorker, type ClaudeWorkerLocator } from "@tiny-agents/claude-code";
+import {
+  createSandboxClaudeWorker,
+  workerlessLocator,
+  type ClaudeWorkerLocator,
+} from "@tiny-agents/claude-code";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
-import { sandboxConnection } from "../sandbox/sandbox-host";
+import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 
@@ -40,7 +44,7 @@ async function claudeWorkerScript(): Promise<string> {
 
 export function sharedClaudeWorkerLocator(env: AppEnv = appEnv()): ClaudeWorkerLocator | undefined {
   const connection = sandboxConnection(env);
-  if (!connection) return undefined;
+  if (!connection || sandboxSetupHint(env)) return undefined;
   const root = app();
   if (root.claudeWorker?.connection !== connection) {
     root.claudeWorker = {
@@ -49,4 +53,8 @@ export function sharedClaudeWorkerLocator(env: AppEnv = appEnv()): ClaudeWorkerL
     };
   }
   return root.claudeWorker.locator;
+}
+
+export function claudeWorkerLocator(env: AppEnv = appEnv()): ClaudeWorkerLocator {
+  return sharedClaudeWorkerLocator(env) ?? workerlessLocator(sandboxSetupHint(env));
 }

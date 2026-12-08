@@ -1,12 +1,6 @@
-import type { IncomingMessage, Server } from "node:http";
 import type { BrowserTarget } from "@tiny-agents/sandbox/browser";
 import { getBrowserSessions } from "../bots/browser.sessions";
-import { attachVncBridge, type VncTarget } from "./desktop.vnc";
-import { createTicketStore } from "../ws/upgrade";
-
-const PATH = /^\/api\/v1\/bots\/([^/]+)\/browser\/vnc$/;
-const PAGE_PATH = /^\/api\/v1\/browser\/([^/]+)\/vnc$/;
-const TICKET_RATE_LIMIT = 10;
+import { createLiveVnc } from "./desktop.vnc";
 
 interface Ticket {
   userId: number;
@@ -21,77 +15,22 @@ interface PageTicket {
   target: BrowserTarget;
 }
 
-const tickets = createTicketStore<Ticket>({
-  perUserLimit: TICKET_RATE_LIMIT,
-  limitMessage: "Too many VNC tickets requested. Wait a moment.",
+const vnc = createLiveVnc<Ticket, PageTicket>({
+  kind: "browser",
+  resolve({ target }) {
+    const stream = getBrowserSessions().get(target)?.session.vnc;
+    if (!stream) return undefined;
+    return {
+      openStream: stream.openStream,
+      touch: () => getBrowserSessions().ownerTouch(target.profile),
+      ownerInput: () => getBrowserSessions().ownerInput(target.profile),
+    };
+  },
 });
-const pageTickets = createTicketStore<PageTicket>({
-  perUserLimit: TICKET_RATE_LIMIT,
-  limitMessage: "Too many VNC tickets requested. Wait a moment.",
-});
 
-export function issueVncTicket(input: Ticket): string {
-  return tickets.issue(input);
-}
-
-export function issueBrowserPageVncTicket(input: PageTicket): string {
-  return pageTickets.issue(input);
-}
-
-export function redeemVncTicket(ticket: string, botId: string): Ticket | undefined {
-  return tickets.redeem(ticket, (found) => found.botId === botId);
-}
-
-export function redeemBrowserPageVncTicket(
-  ticket: string,
-  profile: string,
-): PageTicket | undefined {
-  return pageTickets.redeem(ticket, (found) => found.profile === profile);
-}
-
-export function resetVncTicketsForTests(): void {
-  tickets.reset();
-  pageTickets.reset();
-}
-
-function browserTarget(target: BrowserTarget): VncTarget | undefined {
-  const vnc = getBrowserSessions().get(target)?.session.vnc;
-  if (!vnc) return undefined;
-  return {
-    openStream: vnc.openStream,
-    touch: () => getBrowserSessions().ownerTouch(target.profile),
-    ownerInput: () => getBrowserSessions().ownerInput(target.profile),
-  };
-}
-
-export interface BrowserVncOptions {
-  isOriginAllowed?: (req: IncomingMessage) => boolean;
-}
-
-export function attachBrowserVnc(
-  httpServer: Server,
-  options: BrowserVncOptions = {},
-): { close(): void } {
-  const bots = attachVncBridge(httpServer, {
-    path: PATH,
-    tickets,
-    scope: (ticket) => ticket.botId,
-    kind: "browser",
-    isOriginAllowed: options.isOriginAllowed,
-    resolve: (ticket) => browserTarget(ticket.target),
-  });
-  const page = attachVncBridge(httpServer, {
-    path: PAGE_PATH,
-    tickets: pageTickets,
-    scope: (ticket) => ticket.profile,
-    kind: "browser",
-    isOriginAllowed: options.isOriginAllowed,
-    resolve: (ticket) => browserTarget(ticket.target),
-  });
-  return {
-    close() {
-      bots.close();
-      page.close();
-    },
-  };
-}
+export const issueVncTicket = vnc.issueBot;
+export const issueBrowserPageVncTicket = vnc.issuePage;
+export const redeemVncTicket = vnc.redeemBot;
+export const redeemBrowserPageVncTicket = vnc.redeemPage;
+export const resetVncTicketsForTests = vnc.reset;
+export const attachBrowserVnc = vnc.attach;

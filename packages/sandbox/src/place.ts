@@ -12,6 +12,8 @@ export interface PlaceField {
 export interface PlaceSettings<Key extends string, Env> {
   env: Env;
   setting(key: Key): string | undefined;
+  stored(key: Key): boolean;
+  save(key: Key, value: string): void;
 }
 
 export interface PlaceInput<Key extends string, Env> extends PlaceSettings<Key, Env> {
@@ -41,10 +43,10 @@ export interface SandboxPlace<
   inSettings: boolean;
   options?: Readonly<Record<Key, Field>>;
   target(input: PlaceInput<Key, Env>): SandboxTarget | undefined;
-  configured(input: PlaceSettings<Key, Env>): boolean;
-  publicKey?(env: Env): string | null;
-  editor?(env: Env): PlaceEditorTarget | null;
-  prepare?(env: Env): void;
+  setupHint(input: PlaceSettings<Key, Env>): string | undefined;
+  publicKey?(input: PlaceSettings<Key, Env>): string | null;
+  editor?(input: PlaceSettings<Key, Env>): PlaceEditorTarget | null;
+  prepare?(input: PlaceSettings<Key, Env>): void;
 }
 
 export interface SettingsPlace<
@@ -52,7 +54,7 @@ export interface SettingsPlace<
   Env,
   Field extends PlaceField,
   Settings,
-> extends Omit<SandboxPlace<Key, Env, Field>, "target" | "configured"> {
+> extends Omit<SandboxPlace<Key, Env, Field>, "target" | "setupHint"> {
   settings(input: PlaceSettings<Key, Env>): Settings;
   machine(settings: Settings, input: PlaceInput<Key, Env>): SandboxMachine;
 }
@@ -92,6 +94,9 @@ export function settingsPlace<
       }
       return { key: JSON.stringify(found), machine: machine(found, input) };
     },
-    configured: (input) => !(read(input) instanceof Error),
+    setupHint(input) {
+      const found = read(input);
+      return found instanceof Error ? found.message : undefined;
+    },
   };
 }

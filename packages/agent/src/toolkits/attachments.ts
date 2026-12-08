@@ -6,6 +6,7 @@ import { defineToolkit, tool } from "../toolkit";
 import { ambiguousAlternation } from "./attachments-regex";
 import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
 import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 export type AttachmentStatus = "none" | "pending" | "ready" | "failed" | "unsupported";
 
@@ -422,9 +423,7 @@ export function createAttachmentsToolkit(
           if (dir) await sandbox.exec(`mkdir -p ${shQuote(dir)}`, { timeoutMs: 30_000 });
           await sandbox.writeFile(dest, original.bytes);
         } catch (error) {
-          return fail(
-            `Could not copy to the sandbox: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          return fail(`Could not copy to the sandbox: ${errorText(error)}`);
         }
         const sha256 = createHash("sha256").update(original.bytes).digest("hex");
         return {

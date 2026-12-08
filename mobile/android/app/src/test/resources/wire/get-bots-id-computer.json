@@ -1,0 +1,13 @@
+{
+  "configured": true,
+  "setupHint": null,
+  "active": false,
+  "profile": "shared",
+  "driver": null,
+  "width": 1280,
+  "height": 800,
+  "takeover": null,
+  "starting": false,
+  "phase": null,
+  "error": null
+}

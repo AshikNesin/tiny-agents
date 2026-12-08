@@ -1,11 +1,12 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
-import { remapMetaChord, remoteWindowSize, type KeyStroke } from "@tiny-agents/live-view";
+import { remapMetaChord, type KeyStroke } from "@tiny-agents/live-view";
 import { LiveView, type LiveViewHandle } from "@tiny-agents/live-view/react";
 import { botVncTicket, resizeBotBrowser } from "../../lib/vnc-session";
 import { isMac } from "../../lib/platform";
 import { ignoreClipboardRefusal, sayClipboardReadRefused } from "../../lib/clipboard";
 import type { VncTicket } from "../../../shared/api/live";
 import { socketUrl } from "../../lib/socket-url";
+import { useFitToHost } from "../../lib/use-fit-to-host";
 
 export type VncState = "connecting" | "live" | "reconnecting";
 
@@ -26,15 +27,8 @@ interface VncViewProps {
   onState: (state: VncState) => void;
 }
 
-const RESIZE_DEBOUNCE_MS = 150;
-const FIT_RETRIES = 2;
-const FIT_RETRY_MS = 1000;
 const FIT_AFTER_CONNECT_MS = 300;
 const PASTE_SETTLE_MS = 80;
-
-function resizeFailedSoFitRetries(): boolean {
-  return false;
-}
 
 const PASTE_CHORD = {
   key: "v",
@@ -64,10 +58,6 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
   useEffect(() => {
     ticketRef.current = ticket;
   }, [ticket]);
-  const resizeRef = useRef(resize);
-  useEffect(() => {
-    resizeRef.current = resize;
-  }, [resize]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<LiveViewHandle>(null);
   const interactiveRef = useRef(interactive);
@@ -78,7 +68,9 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
   useEffect(() => {
     onStateRef.current = onState;
   }, [onState]);
-  const fitRef = useRef<() => void>(() => undefined);
+  const fit = useFitToHost(hostRef, kind === "browser" ? botId : null, (size) =>
+    resize ? resize(size) : resizeBotBrowser(botId, size),
+  );
 
   const onDisplaySizeRef = useRef(onDisplaySize);
   useEffect(() => {
@@ -129,54 +121,6 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || kind !== "browser" || typeof ResizeObserver === "undefined") return;
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let inFlight = false;
-    let stale = false;
-
-    const fit = (attempt = 0) => {
-      if (disposed) return;
-      if (inFlight) {
-        stale = true;
-        return;
-      }
-      inFlight = true;
-      const rect = host.getBoundingClientRect();
-      const desktop = remoteWindowSize(rect.width, rect.height);
-      const size = {
-        width: Math.max(320, Math.round(desktop.width)),
-        height: Math.max(240, Math.round(desktop.height)),
-      };
-      void (resizeRef.current ? resizeRef.current(size) : resizeBotBrowser(botId, size))
-        .then(() => true, resizeFailedSoFitRetries)
-        .then((ok) => {
-          inFlight = false;
-          if (disposed) return;
-          if (stale) {
-            stale = false;
-            timer = setTimeout(() => fit(), RESIZE_DEBOUNCE_MS);
-          } else if (!ok && attempt < FIT_RETRIES) {
-            timer = setTimeout(() => fit(attempt + 1), FIT_RETRY_MS);
-          }
-        });
-    };
-    fitRef.current = () => fit();
-    const observer = new ResizeObserver(() => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fit(), RESIZE_DEBOUNCE_MS);
-    });
-    observer.observe(host);
-    return () => {
-      disposed = true;
-      observer.disconnect();
-      clearTimeout(timer);
-      fitRef.current = () => undefined;
-    };
-  }, [botId, kind]);
-
-  useEffect(() => {
-    const host = hostRef.current;
     if (!host || !isMac()) return;
     const onKey = (event: KeyboardEvent) => {
       const view = viewRef.current;
@@ -217,7 +161,7 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
         onState={(state) => {
           if (state === "closed") return;
           onStateRef.current(state);
-          if (state === "live") setTimeout(() => fitRef.current(), FIT_AFTER_CONNECT_MS);
+          if (state === "live") setTimeout(fit, FIT_AFTER_CONNECT_MS);
         }}
       />
     </div>

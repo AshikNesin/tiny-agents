@@ -30,6 +30,7 @@ import type { GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
 import { finishedToolRow, liveToolRow, type ToolCallRow } from "./tool-call-row";
 import type { ConversationRef } from "./types";
+import { errorText } from "./tool-text";
 
 const ctx: Context = BACKGROUND_CONTEXT;
 
@@ -273,7 +274,7 @@ async function runTool(
       }),
     };
   } catch (error) {
-    return failed(secretRedactor.scrub(error instanceof Error ? error.message : String(error)));
+    return failed(secretRedactor.scrub(errorText(error)));
   }
 }
 

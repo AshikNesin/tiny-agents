@@ -52,11 +52,16 @@ export interface SaveOptionBody {
   value: string;
 }
 
-export const FEATURE_NAMES = ["sandbox", "browser", "computer", "webSearch", "voice"] as const;
-
-export type FeatureName = (typeof FEATURE_NAMES)[number];
+export type FeatureName = "sandbox" | "browser" | "computer" | "webSearch" | "voice";
 
 export type Features = Record<FeatureName, boolean>;
+
+export interface FeatureSwitchView {
+  name: FeatureName;
+  title: string;
+  description: string;
+  needs: FeatureName | null;
+}
 
 export interface SandboxPlaceView {
   id: string;
@@ -73,6 +78,7 @@ export interface BrowserPlaceView {
 
 export interface FeaturesData {
   features: Features;
+  switches: FeatureSwitchView[];
   plugins: string[];
   sandboxPlaces: SandboxPlaceView[];
   browserPlaces: BrowserPlaceView[];

@@ -4,6 +4,7 @@ import { users } from "@groot/core/database/schema";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { appEnv } from "../../../apps/web/src/server/env";
 import {
+  FEATURE_NAMES,
   features,
   seedFeatures,
   setFeature,
@@ -12,19 +13,26 @@ import {
   sandboxConnection,
   sandboxHostKeys,
 } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { vmEndpoint, vmHost } from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import {
+  vmEndpoint,
+  vmHost,
+  vmPlace,
+} from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import { placeSettings } from "../../../apps/web/src/server/api/options/place-settings";
 import {
   generateSshKey,
   generateSshKeyPair,
   sshPublicKey,
 } from "../../../packages/sandbox-sdk/src/ssh/keys";
 import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
-import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import {
-  FEATURE_NAMES,
-  type FeaturesData,
-  type SandboxKeyData,
-} from "../../../apps/web/src/shared/api/options";
+  browserLiveViewHint,
+  setBrowserSessionsForTests,
+} from "../../../apps/web/src/server/api/bots/browser.sessions";
+import type { FeaturesData, SandboxKeyData } from "../../../apps/web/src/shared/api/options";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import type { BrowserSessions } from "../../../packages/sandbox/src/browser-sessions";
+import type { ComputerSessions } from "../../../packages/sandbox/src/computer-sessions";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 
@@ -58,15 +66,56 @@ describe("feature switches", () => {
   it("give the terminal the sandbox once it is turned on, with no restart", async () => {
     vi.stubEnv("SANDBOX_HOST", "vm.example");
     await turn("sandbox", false);
-    const before = getTerminalService();
+    const terminal = getTerminalService();
+    expect(await terminal.status()).toEqual({ kind: "unconfigured" });
     await turn("sandbox", true);
-    expect(getTerminalService()).not.toBe(before);
+    expect(getTerminalService()).toBe(terminal);
+    expect((await terminal.status()).kind).toBe("unreachable");
   });
 
   it("refuse Computer while the sandbox is off", async () => {
     await turn("sandbox", false);
     await turn("computer", false);
-    expect((await turn("computer", true)).status).toBe(409);
+    const res = await turn("computer", true);
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(res.body)).toContain("Computer needs Sandbox. Turn on Sandbox first.");
+  });
+
+  it("send each switch's title, description and the switch it needs, in Settings order", async () => {
+    const res = await api<FeaturesData>(app, "/api/v1/features", { token });
+    const switches = res.body.data!.switches;
+    expect(switches.map(({ name, title, needs }) => [name, title, needs])).toEqual([
+      ["sandbox", "Sandbox", null],
+      ["browser", "Browser", null],
+      ["computer", "Computer", "sandbox"],
+      ["webSearch", "Web search", null],
+      ["voice", "Voice input", null],
+    ]);
+    expect(switches[2]?.description).toBe("A desktop on the sandbox that bots see and click.");
+  });
+
+  it("restart only what a flipped switch declares", async () => {
+    const closed: string[] = [];
+    const flip = async (name: string) => {
+      closed.length = 0;
+      setBrowserSessionsForTests({
+        closeAll: async () => void closed.push("browser"),
+      } as unknown as BrowserSessions);
+      setComputerSessionsForTests({
+        closeAll: async () => void closed.push("computer"),
+      } as unknown as ComputerSessions);
+      expect((await turn(name, false)).status).toBe(200);
+      return [...closed];
+    };
+    try {
+      expect(await flip("computer")).toEqual(["browser", "computer"]);
+      expect(await flip("browser")).toEqual(["browser", "computer"]);
+      expect(await flip("voice")).toEqual([]);
+      expect(await flip("sandbox")).toEqual(["browser", "computer"]);
+    } finally {
+      setBrowserSessionsForTests(undefined);
+      setComputerSessionsForTests(undefined);
+    }
   });
 
   it("say where to turn the browser on when it is off", async () => {
@@ -86,7 +135,7 @@ describe("feature switches", () => {
     const res = await api(app, "/api/v1/code/reviews/inbox", { token });
     expect(res.status).toBe(409);
     expect(JSON.stringify(res.body)).toContain(
-      "Turn on Sandbox and set its host in Settings → Features",
+      "Code projects need a sandbox. Turn on Sandbox in Settings → Features.",
     );
   });
 
@@ -113,7 +162,7 @@ describe("seedFeatures", () => {
       webSearch: false,
       voice: true,
     });
-    expect(vmHost()).toBe("tiny-agents-vm");
+    expect(vmHost(placeSettings(vmPlace, appEnv()))).toBe("tiny-agents-vm");
   });
 
   it("leaves every feature off on a new install, and runs once", () => {
@@ -137,7 +186,11 @@ describe("sandbox SSH key", () => {
     expect(publicKey).toMatch(/^ssh-ed25519 [A-Za-z0-9+/=]+ tiny-agents$/);
     expect((await key()).body.data?.publicKey).toBe(publicKey);
     vi.stubEnv("SANDBOX_HOST", "vm.example");
-    expect(sshPublicKey(vmEndpoint(appEnv(), sandboxHostKeys())?.privateKey ?? "")).toBe(publicKey);
+    expect(
+      sshPublicKey(
+        vmEndpoint(placeSettings(vmPlace, appEnv()), sandboxHostKeys())?.privateKey ?? "",
+      ),
+    ).toBe(publicKey);
   });
 
   it("shows the public half of a key set in SANDBOX_SSH_KEY instead", async () => {

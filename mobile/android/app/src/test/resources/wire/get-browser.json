@@ -1,0 +1,26 @@
+{
+  "liveView": true,
+  "setupHint": null,
+  "browsers": [
+    {
+      "profile": "shared",
+      "label": "Shared",
+      "bots": [
+        {
+          "id": "<id1>",
+          "name": "Echo"
+        },
+        {
+          "id": "<id2>",
+          "name": "Pinned"
+        }
+      ],
+      "active": true,
+      "driver": "agent",
+      "mode": "vnc",
+      "starting": false,
+      "phase": null,
+      "error": null
+    }
+  ]
+}

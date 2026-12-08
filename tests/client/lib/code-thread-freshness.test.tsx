@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { codeKeys } from "@/lib/code/keys";
-import { useThreadFreshness } from "@/lib/code/use-thread-freshness";
+import { useThreadFreshness, useThreadWrote } from "@/lib/code/use-thread-freshness";
 import { useCodeStore } from "@/store/code";
 import type { ThreadSummary } from "@/lib/code/api";
 import { codeStreams } from "../../../apps/web/src/shared/api/code";
@@ -48,6 +48,22 @@ function useWatched(threadId: string, live: boolean) {
 
 const reads = { files: 0, pulls: 0 };
 
+const wrote = { reviewFiles: 0, checkpoints: 0, pulls: 0, files: 0 };
+
+function useWriting(threadId: string) {
+  useQuery({
+    queryKey: codeKeys.reviewFiles(threadId, "base"),
+    queryFn: () => ++wrote.reviewFiles,
+  });
+  useQuery({ queryKey: codeKeys.checkpoints(threadId), queryFn: () => ++wrote.checkpoints });
+  useQuery({
+    queryKey: [...codeKeys.threadPulls(threadId), { fresh: false }],
+    queryFn: () => ++wrote.pulls,
+  });
+  useQuery({ queryKey: codeKeys.fileList(threadId), queryFn: () => ++wrote.files });
+  return useThreadWrote(threadId);
+}
+
 const watch = (threadId: string, live = true) =>
   renderHook(({ id }) => useWatched(id, live), {
     wrapper: AppQueryProvider,
@@ -58,6 +74,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   reads.files = 0;
   reads.pulls = 0;
+  Object.assign(wrote, { reviewFiles: 0, checkpoints: 0, pulls: 0, files: 0 });
   useCodeStore.setState({ threads: [row("t1"), row("t2")] });
 });
 
@@ -121,5 +138,15 @@ describe("a Code thread's freshness", () => {
     rerender({ id: "t2" });
     await settle(2000);
     expect(reads).toEqual({ files: 2, pulls: 2 });
+  });
+
+  it("re-reads the changes, checkpoints and pull request at once after the thread's own write", async () => {
+    const { result } = renderHook(() => useWriting("t1"), { wrapper: AppQueryProvider });
+    await settle(0);
+    expect(wrote).toEqual({ reviewFiles: 1, checkpoints: 1, pulls: 1, files: 1 });
+
+    await act(() => result.current());
+
+    expect(wrote).toEqual({ reviewFiles: 2, checkpoints: 2, pulls: 2, files: 1 });
   });
 });

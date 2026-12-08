@@ -19,8 +19,8 @@ import { appEnv } from "../../env";
 import { app } from "../../app-root";
 import { mcpFetch } from "./mcp-fetch";
 import { hasSecretsKey, secretKeyProblem } from "../../crypto/secret-box";
-import { deleteOwnHeaderSecret, sealOAuthState, writeOwnHeaderSecret } from "./connection-secrets";
-import { vaultItemsChanged } from "../vault/vault.admin.service";
+import { sealOAuthState, writeOwnHeaderSecret } from "./connection-secrets";
+import { deleteOwnedItem } from "../vault/vault.owned";
 import type {
   CallToolDTO,
   CreateConnectionDTO,
@@ -157,7 +157,6 @@ export async function create(data: CreateConnectionDTO): Promise<ConnectionData>
       writeOwnHeaderSecret(tx, target, data.secret, "connections");
     }
   });
-  if (data.authType === "header" && data.secret) vaultItemsChanged();
   const id = connectionId;
   await getConnectionManager().rowChanged(id);
   const created = await findRow(id);
@@ -204,7 +203,7 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
   db.transaction((tx) => {
     const row = tx.select().from(connections).where(eq(connections.id, id)).get();
     if (!row) throw Boom.notFound("Connection not found");
-    if (dropSecret && row.secretItemId) deleteOwnHeaderSecret(tx, row.secretItemId, row.slug);
+    if (dropSecret && row.secretItemId) deleteOwnedItem(tx, row.secretItemId, row.slug);
     if (Object.keys(changes).length > 0) {
       tx.update(connections).set(changes).where(eq(connections.id, id)).run();
     }
@@ -213,7 +212,6 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
       writeOwnHeaderSecret(tx, target, data.secret!, "connections");
     }
   });
-  if (writesSecret || dropSecret) vaultItemsChanged();
   if (reconnect) await getConnectionManager().rowChanged(id);
   if (data.botIds !== undefined || data.allBots !== undefined) {
     const row = await findRow(id);
@@ -224,13 +222,11 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
 
 export async function remove(id: string): Promise<void> {
   const connection = await get(id);
-  const ownItem = db.transaction((tx) => {
+  db.transaction((tx) => {
     const row = tx.select().from(connections).where(eq(connections.id, id)).get();
     tx.delete(connections).where(eq(connections.id, id)).run();
-    if (row?.secretItemId) deleteOwnHeaderSecret(tx, row.secretItemId, row.slug);
-    return row?.secretItemId;
+    if (row?.secretItemId) deleteOwnedItem(tx, row.secretItemId, row.slug);
   });
-  if (ownItem) vaultItemsChanged();
   await getConnectionManager().remove(id, connection.slug, connection.botIds);
 }
 

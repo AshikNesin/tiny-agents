@@ -177,8 +177,8 @@ function coreDef(key: OptionKey): CoreOptionDef {
   return OPTIONS[key];
 }
 
-export function optionRestarts(key: OptionKey): readonly Restart[] {
-  return coreDef(key).restarts;
+export function coreOptionDef(key: string): CoreOptionDef | undefined {
+  return isOptionKey(key) ? coreDef(key) : undefined;
 }
 
 const binding = (key: string): SecretBinding => ({
@@ -286,10 +286,6 @@ export function listOptions(env: AppEnv = appEnv()): OptionView[] {
   });
 }
 
-export function saveOption(key: OptionKey, raw: string, env: AppEnv = appEnv()): void {
-  saveSetting(key, coreDef(key), raw, env);
-}
-
 export function saveSetting(
   key: string,
   def: OptionDef,
@@ -323,7 +319,7 @@ function sealed(key: string, value: string): string {
   }
 }
 
-export function resealOptions(extra: ReadonlyMap<string, OptionDef>): {
+export function resealOptions(defOf: (key: string) => OptionDef | undefined): {
   resealed: number;
   skipped: string[];
 } {
@@ -336,7 +332,7 @@ export function resealOptions(extra: ReadonlyMap<string, OptionDef>): {
   let resealed = 0;
   for (const row of rows) {
     const key = row.key.slice(ROW_PREFIX.length);
-    const def = isOptionKey(key) ? coreDef(key) : extra.get(key);
+    const def = defOf(key);
     if (!def?.secret) continue;
     const text = parseJson(`option ${key}`, row.value, z.string());
     let next: string;

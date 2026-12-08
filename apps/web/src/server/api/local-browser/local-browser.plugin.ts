@@ -2,6 +2,7 @@ import { definePlugin } from "@tiny-agents/plugin";
 import { createChromiumTransport } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../plugins";
 import type { AppBrowserPlace } from "../bots/browser-place";
+import { sandboxSetupHint } from "../sandbox/sandbox-host";
 
 const localBrowserPlace: AppBrowserPlace = {
   id: "local",
@@ -16,7 +17,7 @@ const localBrowserPlace: AppBrowserPlace = {
   liveViewHint: ({ env }) =>
     env.BROWSER_EXECUTABLE_PATH
       ? "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM."
-      : "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.",
+      : `Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: ${sandboxSetupHint(env) ?? "set up the sandbox in Settings → Features."}`,
 };
 
 export const localBrowserPlugin: AppPlugin = definePlugin({

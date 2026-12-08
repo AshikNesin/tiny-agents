@@ -11,13 +11,14 @@ import type { Capability, CapabilitySelection, ToolPermission } from "../capabil
 import { defineToolkit, tool } from "../toolkit";
 import { unifiedDiff } from "./coding-diff";
 import {
-  errorText,
   execCapped,
   fail,
   OUTPUT_CHARS,
+  sandboxHint,
   sandboxOrThrow,
   utf8TextOf,
 } from "./sandbox-io";
+import { errorText, truncated } from "../tool-text";
 
 const CODING_TOOLKIT = "coding";
 
@@ -65,6 +66,7 @@ export function codingResultOf(details: unknown): CodingResult {
 
 export interface CodingToolkitOptions {
   connection?: SandboxConnection;
+  setupHint?: string;
   defaultTimeoutSecs?: number;
 }
 
@@ -75,8 +77,7 @@ const NO_CWD = "This thread has no working directory.";
 
 const said = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
 
-const clipped = (text: string) =>
-  text.length > OUTPUT_CHARS ? `${text.slice(0, OUTPUT_CHARS)}\n… (truncated)` : text;
+const clipped = (text: string) => truncated(text, OUTPUT_CHARS);
 
 function windowOf(text: string, offset: number, limit: number, cut: boolean): string {
   const lines = text.split("\n");
@@ -101,7 +102,7 @@ function windowOf(text: string, offset: number, limit: number, cut: boolean): st
 }
 
 export function createCodingToolkit(options: CodingToolkitOptions = {}): Capability {
-  const sandbox = () => sandboxOrThrow(options.connection);
+  const sandbox = () => sandboxOrThrow(options.connection, options.setupHint);
 
   const inCwd = async (
     api: ToolExecutionApi,
@@ -299,8 +300,6 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     auto: true,
     tools: [read, write, edit, bash, find],
     sections: [prompt],
-    setupHint: options.connection
-      ? undefined
-      : "Turn on Sandbox and set its host in Settings → Features to give the coding agent a sandbox.",
+    setupHint: sandboxHint(options.connection, options.setupHint),
   });
 }

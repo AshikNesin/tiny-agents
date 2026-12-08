@@ -1,7 +1,7 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
-import { useAuthStore } from "@groot/shell/store/auth";
+import { useAuthStore, type SessionUser } from "@groot/shell/store/auth";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import {
   CommandPaletteTrigger,
@@ -25,7 +25,7 @@ import {
 import { Button } from "@groot/ui/button";
 import { formatShortcut, useHotkey, useIsMac } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
-import { isNavActive, useShellConfig } from "@groot/shell/lib/shell-config";
+import { isNavActive, useShellConfig, type NavDestination } from "@groot/shell/lib/shell-config";
 import { isTheme, THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
 import { useSignOut } from "@groot/shell/hooks/useSignOut";
 import {
@@ -49,41 +49,26 @@ export interface LayoutProps {
   className?: string;
 }
 
-export function Layout({
-  header,
-  chrome = true,
-  commandGroups,
-  commandBuiltIns,
-  padded = true,
-  mainClassName,
-  className,
-}: LayoutProps) {
-  const user = useAuthStore((state) => state.user);
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { brand, nav } = useShellConfig();
-  const signOut = useSignOut();
-  const setPaletteOpen = useCommandPaletteStore((state) => state.setOpen);
-  const openingPalette = useRef(false);
+const MENU_ROW = "gap-2.5";
 
-  const useDefaultSidebar = chrome && header == null;
-
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
-  });
-
-  const handleCollapsedChange = (next: boolean) => {
-    setCollapsed(next);
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
-  };
-
-  const menuNav = nav.filter((item) => !item.primary);
-
-  const fullPage = nav.some((item) => item.fullPage && isNavActive(location.pathname, item.to));
-  const showSidebar = useDefaultSidebar && !fullPage;
-
-  const userMenuFooter = (
+function AccountMenu({
+  user,
+  collapsed,
+  menuNav,
+  openingPalette,
+  onSignOut,
+  onOpenPalette,
+  onNavigate,
+}: {
+  user: SessionUser | null;
+  collapsed: boolean;
+  menuNav: NavDestination[];
+  openingPalette: { current: boolean };
+  onSignOut: () => void;
+  onOpenPalette: () => void;
+  onNavigate: (to: string) => void;
+}) {
+  return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={(triggerProps) => (
@@ -123,7 +108,7 @@ export function Layout({
           return false;
         }}
       >
-        <DropdownMenuItem onSelect={signOut} className={MENU_ROW}>
+        <DropdownMenuItem onSelect={onSignOut} className={MENU_ROW}>
           <LogOut />
           <span>Log out</span>
         </DropdownMenuItem>
@@ -131,7 +116,7 @@ export function Layout({
         <DropdownMenuItem
           onSelect={() => {
             openingPalette.current = true;
-            setPaletteOpen(true);
+            onOpenPalette();
           }}
           className={MENU_ROW}
         >
@@ -141,7 +126,7 @@ export function Layout({
         </DropdownMenuItem>
         {menuNav.length > 0 && <DropdownMenuSeparator />}
         {menuNav.map(({ to, label, icon: Icon, shortcut }) => (
-          <DropdownMenuItem key={to} onSelect={() => navigate(to)} className={MENU_ROW}>
+          <DropdownMenuItem key={to} onSelect={() => onNavigate(to)} className={MENU_ROW}>
             {Icon ? <Icon /> : null}
             <span>{label}</span>
             {shortcut ? <ShortcutHint shortcut={shortcut} /> : null}
@@ -149,6 +134,53 @@ export function Layout({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+export function Layout({
+  header,
+  chrome = true,
+  commandGroups,
+  commandBuiltIns,
+  padded = true,
+  mainClassName,
+  className,
+}: LayoutProps) {
+  const user = useAuthStore((state) => state.user);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { brand, nav } = useShellConfig();
+  const signOut = useSignOut();
+  const setPaletteOpen = useCommandPaletteStore((state) => state.setOpen);
+  const openingPalette = useRef(false);
+
+  const useDefaultSidebar = chrome && header == null;
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+  });
+
+  const handleCollapsedChange = (next: boolean) => {
+    setCollapsed(next);
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+  };
+
+  const menuNav = nav.filter((item) => !item.primary);
+
+  const fullPage = nav.some((item) => item.fullPage && isNavActive(location.pathname, item.to));
+  const showSidebar = useDefaultSidebar && !fullPage;
+
+  const userMenuFooter = (
+    <AccountMenu
+      user={user}
+      collapsed={collapsed}
+      menuNav={menuNav}
+      openingPalette={openingPalette}
+      onSignOut={signOut}
+      onOpenPalette={() => setPaletteOpen(true)}
+      onNavigate={navigate}
+    />
   );
   return (
     <div className={cn("min-h-dvh bg-background text-foreground", className)}>
@@ -216,8 +248,6 @@ export function Layout({
   );
 }
 
-const MENU_ROW = "gap-2.5";
-
 function ShortcutHint({ shortcut }: { shortcut: string }) {
   const mac = useIsMac();
   return (
@@ -233,10 +263,6 @@ function NavShortcut({ shortcut, to }: { shortcut: string; to: string }) {
   return null;
 }
 
-/**
- * @deprecated Nothing renders it: Theme lives in Settings › Appearance and the ⌘K Theme group.
- * Removed in the next major.
- */
 export function ThemeMenu() {
   const { theme, setTheme } = useTheme();
 

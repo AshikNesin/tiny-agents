@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { codeKeys } from "./keys";
 import { useLiveChanges, useSteadyKey } from "./use-live-changes";
@@ -13,6 +13,12 @@ const changeKeys = (worktree: string): QueryKey[] => [
   codeKeys.checkpoints(worktree),
   codeKeys.fileList(worktree),
   codeKeys.changedFiles(worktree),
+];
+
+const writeKeys = (threadId: string): QueryKey[] => [
+  codeKeys.reviewFiles(threadId),
+  codeKeys.checkpoints(threadId),
+  codeKeys.threadPulls(threadId),
 ];
 
 function useInvalidateOn(
@@ -49,4 +55,13 @@ export function useThreadFreshness(threadId: string | null, options: FreshnessOp
   const settled = useSteadyKey([worktree ?? "", version, changes].join(SEP));
   useInvalidateOn(threadId, turn, turnKeys);
   useInvalidateOn(settled.split(SEP)[0] || null, settled, changeKeys);
+}
+
+export function useThreadWrote(threadId: string): () => Promise<void> {
+  const client = useQueryClient();
+  return useCallback(async () => {
+    await Promise.all(
+      writeKeys(threadId).map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
+  }, [client, threadId]);
 }

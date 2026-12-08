@@ -10,10 +10,14 @@ import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { createCodeHub, setCodeHub } from "../../../../apps/web/src/server/api/code/code.hub";
 import { threadRef } from "../../../../apps/web/src/server/api/code/code.threads";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
-import { readReviewTurns } from "../../../../apps/web/src/server/api/reviews/reviews.findings";
+import { reviewsPlugin } from "../../../../apps/web/src/server/api/reviews/reviews.plugin";
+import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
-import type { TerminalService } from "../../../../packages/sandbox/src/terminal/terminal";
+import {
+  TmuxMissingError,
+  type TerminalService,
+} from "../../../../packages/sandbox/src/terminal/terminal";
 import type {
   ProjectView,
   ReviewDraft,
@@ -37,6 +41,7 @@ let local: LocalExec;
 let bare: string;
 let github: FakeGitHub;
 let harness: FakeHarness;
+let stopReviews: (() => void | Promise<void>) | undefined;
 
 beforeEach(async () => {
   await resetAppTables();
@@ -74,11 +79,12 @@ beforeEach(async () => {
     },
   });
   const hub = setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!;
-  readReviewTurns(hub);
+  stopReviews = reviewsPlugin.start!({} as PluginHost)?.stop;
   hub.start();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await stopReviews?.();
   setCodeHub(undefined);
   installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
@@ -242,6 +248,15 @@ describe("PR reviews", () => {
     expect(harness.renamed).toEqual([
       { nativeId: "t1", title: "Review #7: Retry webhooks with backoff" },
     ]);
+    expect(
+      await db.query.codeThreads.findFirst({
+        where: eq(codeThreads.id, asked.body.data!.threadId),
+      }),
+    ).toMatchObject({
+      title: "Review #7: Retry webhooks with backoff",
+      cwd: worktree,
+      followed: true,
+    });
     const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
     expect(after.threadId).toBe(asked.body.data!.threadId);
     const waiting = (
@@ -1309,6 +1324,24 @@ describe("changing the PR's code", () => {
     expect(res.status).toBe(201);
     expect(res.body.data!.name).toBe("ta-term-2");
     expect(typed).toEqual([`cd '${WORKTREE()}'`]);
+  });
+
+  it("names the tmux install command when the sandbox has no tmux", async () => {
+    const { review } = await reviewWith([]);
+    setTerminalServiceForTests({
+      create: async () => {
+        throw new TmuxMissingError("sudo apt-get install -y tmux");
+      },
+    } as Partial<TerminalService> as TerminalService);
+
+    const res = await call("POST", `/reviews/${review.id}/terminal`);
+
+    setTerminalServiceForTests(undefined);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatchObject({
+      message: "tmux is not installed on the sandbox. Run: sudo apt-get install -y tmux",
+      details: { installCommand: "sudo apt-get install -y tmux" },
+    });
   });
 });
 

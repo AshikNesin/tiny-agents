@@ -1,0 +1,20 @@
+[
+  {
+    "path": "src/a.ts",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1,
+    "isGenerated": false,
+    "hash": "<sha>",
+    "viewed": false
+  },
+  {
+    "path": "src/retry.ts",
+    "status": "added",
+    "additions": 1,
+    "deletions": 0,
+    "isGenerated": false,
+    "hash": "<sha>",
+    "viewed": false
+  }
+]

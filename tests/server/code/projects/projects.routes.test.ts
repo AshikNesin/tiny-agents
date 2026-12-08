@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vite-plus/test";
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -1249,7 +1257,7 @@ describe("Auto-fix", () => {
 });
 
 describe("thread lifecycle", () => {
-  it("removes the worktree on archive and turns Auto-fix off; the branch stays", async () => {
+  it("removes the worktree on archive and turns Auto-fix off; revert and publish refuse alike; the branch stays", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const { archiveCodeThread } =
@@ -1260,10 +1268,13 @@ describe("thread lifecycle", () => {
     const enc = encodeURIComponent(thread.id);
     const [start] = (await call<CheckpointView[]>("GET", `/threads/${enc}/checkpoints`)).body.data!;
     const revert = await call("POST", `/threads/${enc}/checkpoints/${start!.id}/revert`);
-    expect([revert.status, revert.body.error?.message]).toEqual([
+    const publish = await call("POST", `/threads/${enc}/publish`, {});
+    const archivedWorktree = [
       404,
-      "Its worktree went when the thread was archived. Unarchive it to see the changes.",
-    ]);
+      "Its worktree went when the thread was archived. Unarchive it first.",
+    ];
+    expect([revert.status, revert.body.error?.message]).toEqual(archivedWorktree);
+    expect([publish.status, publish.body.error?.message]).toEqual(archivedWorktree);
     expect(
       await sh(local, `git -C ${project.checkoutPath} rev-parse --verify ${thread.branch}`),
     ).toMatch(/^[0-9a-f]{40}$/);
@@ -1584,6 +1595,38 @@ describe("editing an earlier turn", () => {
     expect(row.nativeId).toBe(thread.nativeId);
   });
 
+  it("records the edited turn as the owner's run, and undo ends it stopped, as the fork's late turn end cannot", async () => {
+    const { thread, enc } = await twoTurns();
+    const interrupted: string[] = [];
+    harness.interrupt = async (nativeId) => {
+      interrupted.push(nativeId);
+    };
+    const rewound = await call<{ replaced: string }>("POST", `/threads/${enc}/rewind`, {
+      at: "u2",
+      turn: 1,
+      turns: 2,
+      text: "differently",
+    });
+    expect((await runsOf(thread.id)).map((run) => [run.trigger, run.status])).toEqual([
+      ["owner", "done"],
+      ["owner", "done"],
+      ["owner", "running"],
+    ]);
+
+    await call("POST", `/threads/${enc}/rewind/undo`, { replaced: rewound.body.data!.replaced });
+
+    expect(interrupted).toEqual([`${thread.nativeId}-before-u2`]);
+    const stopped = ["done", "done", "stopped"];
+    expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(stopped);
+    expect(
+      await db.query.codeThreads.findFirst({
+        where: eq(codeThreads.id, rewound.body.data!.replaced),
+      }),
+    ).toBeUndefined();
+    await turnEnds(`${thread.nativeId}-before-u2`);
+    expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(stopped);
+  });
+
   it("refuses while the agent works, and for an agent that cannot go back", async () => {
     const { thread, enc } = await twoTurns();
     const body = { at: "u2", turn: 1, turns: 2, text: "x" };
@@ -1850,7 +1893,9 @@ describe("the GitHub App", () => {
     });
   });
 
-  it("takes a signed delivery as a hint to look now, once, and refuses a bad signature", async () => {
+  it("takes a signed delivery as a hint for the pulls plugin to look now, once, and refuses a bad signature", async () => {
+    const started = pullsPlugin.start!({} as PluginHost);
+    onTestFinished(() => started?.stop?.());
     await createApp();
     const project = await newProject();
     const thread = await newThread(project.id);

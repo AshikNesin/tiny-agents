@@ -11,6 +11,8 @@ import { plugins } from "./plugins";
 import { readPushoverCredentials } from "@groot/core/notification/notification.service";
 import { option } from "./api/options/options";
 import { streamsRoutes } from "./api/bots/bots.streams";
+import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
+import { createMcpServer } from "./mcp/server";
 
 export function registerJobHandlers(): void {
   for (const feature of FEATURES) feature.jobs?.();
@@ -24,7 +26,9 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
   }));
   return createApp({
     ...options,
+    openCorsPaths: [...MCP_OPEN_CORS_PATHS, ...(options.openCorsPaths ?? [])],
     routes(app) {
+      app.route("/", createMcpRoutes({ server: createMcpServer }));
       const api = new Hono<AppEnv>();
       api.use(requireSession);
       api.use(guestGuard());

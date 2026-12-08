@@ -18,7 +18,7 @@ import {
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { db, vaultItems } from "../../db";
 import { app } from "../../app-root";
-import { sandboxConnection } from "../sandbox/sandbox-host";
+import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 import { createAppCredential, deleteItemRow } from "../vault/vault.admin.service";
 import { resolveGitHubToken } from "../vault/vault.service";
 import { createWorkspace, type Workspace } from "./code.workspace";
@@ -90,9 +90,10 @@ function sandboxExec(connection: SandboxConnection): ExecPort {
 
 function requireSandbox(): ExecPort {
   const connection = sandboxConnection();
-  if (!connection) {
+  const setupHint = sandboxSetupHint();
+  if (!connection || setupHint) {
     throw Boom.conflict(
-      "Code projects need a sandbox. Turn on Sandbox and set its host in Settings → Features.",
+      `Code projects need a sandbox. ${setupHint ?? "Set up the sandbox in Settings → Features."}`,
     );
   }
   return sandboxExec(connection);

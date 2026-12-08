@@ -24,7 +24,8 @@ Settings, with no core code written for it.
   `note`, whether Settings offers it (`inSettings`), its `options` (each a
   `PlaceField`: `label`, `hint`, `placeholder`, `secret`, `problem`),
   `target()`, which returns the `SandboxMachine` (ADR 0054) and a key that
-  changes when its settings change, and `configured()`. A place may also give
+  changes when its settings change, and `setupHint()`, which says what is left
+  to set up, or nothing once it is configured. A place may also give
   `publicKey()`, `editor()` (the VS Code SSH target) and `prepare()`, which
   runs at boot. A plugin offers one in its surface's `sandboxPlace`, and
   `pluginSandboxPlaces` (`apps/web/src/server/plugins.ts`) lists them and

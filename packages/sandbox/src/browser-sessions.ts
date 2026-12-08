@@ -81,7 +81,7 @@ export function describeBrowserError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/Executable doesn't exist|playwright install|browserType\.launch/.test(message)) {
     return (
-      "No browser is installed on the server. Turn on Sandbox and set its host in Settings → Features to " +
+      "No browser is installed on the server. Set up the sandbox in Settings → Features to " +
       "browse on the sandbox VM, or install Chromium on this server and redeploy: " +
       "set RAILPACK_DEPLOY_APT_PACKAGES=chromium in the build env (Railpack), " +
       "or set BROWSER_EXECUTABLE_PATH to an existing system binary."
@@ -184,14 +184,14 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
 
   async function tabOf(entry: LiveBrowserSession, target: BrowserTarget): Promise<LiveBrowserTab> {
     const tab = await tabIn(target.profile, entry, target.tab);
-    entry.lastActivity = clock.now();
+    live.agentTouch(entry);
     return { browser: entry, session: tab };
   }
 
   async function acquire(target: BrowserTarget): Promise<LiveBrowserTab> {
     const entry = await live.open(target.profile);
     const tab = await tabIn(target.profile, entry, target.tab);
-    entry.lastActivity = clock.now();
+    live.agentTouch(entry);
     return { browser: entry, session: tab };
   }
 

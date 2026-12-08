@@ -12,9 +12,7 @@ import { verifyWebhook } from "@tiny-agents/github";
 import { codePrEvents, codeProjects, codePullRequests, db, type CodePullRow } from "../../db";
 import type { AppContext } from "@groot/core/types";
 import { completeInstall, completeManifest, FLOW_COOKIE, webhookSecret } from "./code.github";
-import { armReconcile } from "../pulls/pulls.reconcile";
-
-const HINT_DELAY_MS = 5_000;
+import { app } from "../../app-root";
 
 const numberedSchema = z.looseObject({ number: z.number().nullish() });
 
@@ -61,6 +59,12 @@ async function pullsOf(payload: Payload): Promise<CodePullRow[]> {
     [payload.sha, payload.check_run?.head_sha, payload.check_suite?.head_sha].filter(Boolean),
   );
   return open.filter((p) => numbers.has(p.number) || (p.headSha !== null && shas.has(p.headSha)));
+}
+
+export function hearPullChanges(listener: (pullId: string) => Promise<unknown>): () => void {
+  const listeners = app().pullChangeListeners;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 const router = routes();
@@ -140,7 +144,9 @@ router.on(
       .onConflictDoNothing()
       .returning({ id: codePrEvents.deliveryId });
     if (fresh.length === 0) return reply(c, { duplicate: true, looked: 0 });
-    for (const pull of pulls) await armReconcile(pull.id, HINT_DELAY_MS);
+    for (const pull of pulls) {
+      for (const listener of app().pullChangeListeners) await listener(pull.id);
+    }
     return reply(c, { duplicate: false, looked: pulls.length });
   },
 );

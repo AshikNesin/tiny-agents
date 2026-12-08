@@ -2,6 +2,7 @@ import type { EntryRecord, UsageState } from "@earendil-works/pi-durable";
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import { userMessagesOf } from "./transcript";
 import type { ChatToolCall } from "./types";
+import { truncated } from "./tool-text";
 
 const INPUT_PREVIEW = 200;
 const ERROR_PREVIEW = 300;
@@ -102,20 +103,14 @@ function clip(text: string, max: number): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
-function cut(text: string, max: number): string {
-  return text.length > max
-    ? `${text.slice(0, max)}\n… (${text.length - max} more characters)`
-    : text;
-}
-
 function argsOf(args: unknown): Record<string, unknown> {
   if (!args || typeof args !== "object" || Array.isArray(args)) return {};
   return Object.fromEntries(
     Object.entries(args as Record<string, unknown>).map(([key, value]) => {
-      if (typeof value === "string") return [key, cut(value, ARG_LIMIT)];
+      if (typeof value === "string") return [key, truncated(value, ARG_LIMIT)];
       if (value && typeof value === "object") {
         const json = JSON.stringify(value);
-        return [key, json.length > ARG_LIMIT ? cut(json, ARG_LIMIT) : value];
+        return [key, json.length > ARG_LIMIT ? truncated(json, ARG_LIMIT) : value];
       }
       return [key, value];
     }),
@@ -140,11 +135,11 @@ function assistantEvents(message: AssistantMessage): TraceEvent[] {
     if (block.type === "thinking") {
       if (block.redacted) events.push({ type: "thinking", at, text: "", redacted: true });
       else if (block.thinking.trim()) {
-        events.push({ type: "thinking", at, text: cut(block.thinking, TEXT_LIMIT) });
+        events.push({ type: "thinking", at, text: truncated(block.thinking, TEXT_LIMIT) });
       }
     } else if (block.type === "text") {
       if (block.text.trim())
-        events.push({ type: "response", at, text: cut(block.text, TEXT_LIMIT) });
+        events.push({ type: "response", at, text: truncated(block.text, TEXT_LIMIT) });
     } else if (block.type === "toolCall") {
       events.push({
         type: "tool",
@@ -165,11 +160,12 @@ function harnessEvents(reply: HarnessReply): TraceEvent[] {
     at,
     name: call.name,
     input: argsOf(call.args),
-    ...(call.output !== undefined ? { output: cut(call.output, OUTPUT_LIMIT) } : {}),
+    ...(call.output !== undefined ? { output: truncated(call.output, OUTPUT_LIMIT) } : {}),
     error: call.status === "error" || call.status === "denied",
     ...(call.durationMs !== undefined ? { durationMs: call.durationMs } : {}),
   }));
-  if (reply.text.trim()) events.push({ type: "response", at, text: cut(reply.text, TEXT_LIMIT) });
+  if (reply.text.trim())
+    events.push({ type: "response", at, text: truncated(reply.text, TEXT_LIMIT) });
   return events;
 }
 
@@ -307,7 +303,7 @@ export function traceOf(
       input: clip(text, INPUT_PREVIEW),
       peer,
       steps: [],
-      events: [{ type: "prompt", at, text: cut(text, TEXT_LIMIT), peer }],
+      events: [{ type: "prompt", at, text: truncated(text, TEXT_LIMIT), peer }],
     };
     turns.push(current);
   };
@@ -350,7 +346,7 @@ export function traceOf(
           (message.toolCallId && call.id === message.toolCallId) ||
           (!message.toolCallId && call.event.name === message.toolName),
       );
-      const output = cut(contentText(message.content), OUTPUT_LIMIT);
+      const output = truncated(contentText(message.content), OUTPUT_LIMIT);
       if (i >= 0) {
         const [{ event }] = pending.splice(i, 1);
         event.output = output;
@@ -378,7 +374,10 @@ export function traceOf(
         type: "compaction",
         at: turn.at,
         reason,
-        summary: cut(contentText((entry.model?.[0] as { content?: unknown })?.content), TEXT_LIMIT),
+        summary: truncated(
+          contentText((entry.model?.[0] as { content?: unknown })?.content),
+          TEXT_LIMIT,
+        ),
       });
       continue;
     }

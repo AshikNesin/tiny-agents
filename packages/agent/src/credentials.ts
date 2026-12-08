@@ -1,10 +1,11 @@
+import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
-import { defineDoc, type JsonObject, type TaskId } from "@earendil-works/pi-durable";
+import { defineDoc, type Harness, type JsonObject, type TaskId } from "@earendil-works/pi-durable";
 import { z } from "zod";
 import { innerDetails } from "./approvals";
 import { parseStored, toJson } from "./durable-json";
 import type { ChatCredentialRequest } from "./types";
-import { pendingToolTask, sealedAsNotPending, wakeOwnerWait, type HostTx } from "./waiting";
+import { pendingToolTask, sealedAsNotPending, settleOwnerWait, type HostTx } from "./waiting";
 import { record } from "@tiny-agents/std";
 
 const CREDENTIAL_FIELD_TYPES = [
@@ -124,22 +125,29 @@ export async function readPendingRequest(
   return { conversation, request, expiresAt: doc.expiresAt };
 }
 
-export async function settleRequest(
-  tx: HostTx,
+export function settleRequest(
+  harness: Pick<Harness, "commit">,
   taskId: number,
   outcome: CredentialRequestOutcome,
+  context: Context,
 ): Promise<void> {
-  const id = taskId as TaskId;
-  const notPending = () => new CredentialRequestNotPendingError(taskId);
-  await pendingToolTask(tx, id, undefined, notPending);
-  const doc = await tx.doc(CredentialRequestDoc, id);
-  if (doc.status !== "pending" || !doc.request) throw notPending();
-  await wakeOwnerWait(tx, CredentialRequestDoc, id);
-  doc.status = outcome.status;
-  if (outcome.status === "filled") {
-    doc.filled = [...outcome.filled];
-    doc.savedHandle = outcome.savedHandle ?? null;
-  }
+  return settleOwnerWait(
+    harness,
+    taskId,
+    {
+      doc: CredentialRequestDoc,
+      notPending: () => new CredentialRequestNotPendingError(taskId),
+      pending: (doc) => doc.status === "pending" && doc.request !== null,
+      write: (doc) => {
+        doc.status = outcome.status;
+        if (outcome.status === "filled") {
+          doc.filled = [...outcome.filled];
+          doc.savedHandle = outcome.savedHandle ?? null;
+        }
+      },
+    },
+    context,
+  );
 }
 
 export function credentialRequestNotPending(error: unknown, taskId: number): never {

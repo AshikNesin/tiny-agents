@@ -36,33 +36,41 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 
 ## Settings
 
-| Path                        | Default                                             | Source                                         |
-| --------------------------- | --------------------------------------------------- | ---------------------------------------------- |
-| `app.name`                  | `"Groot"`                                           | app override                                   |
-| `app.port`                  | `3000`                                              | `PORT`                                         |
-| `cors.origins`              | `[]` (reflect the requesting origin)                | `CORS_ALLOWED_ORIGINS` (comma-separated)       |
-| `trustedProxies`            | loopback and private networks (`PRIVATE_NETWORKS`)  | `TRUSTED_PROXIES` (comma-separated, or `none`) |
-| `auth.jwtExpiresIn`         | `"30d"`                                             |                                                |
-| `auth.passwordIterations`   | `600_000` — PBKDF2 iterations (Node has no cap)     |                                                |
-| `jobs.enabled`              | `true` (`false` when `NODE_ENV=test`)               |                                                |
-| `jobs.pollIntervalSeconds`  | `5` — Node poller interval                          |                                                |
-| `jobs.batchSize`            | `10` — max jobs claimed per tick                    |                                                |
-| `jobs.retryLimit`           | `3`                                                 |                                                |
-| `jobs.retryDelaySeconds`    | `60` — base delay, doubles per attempt (max 24 h)   |                                                |
-| `jobs.activeTimeoutSeconds` | `300` — an `active` job older than this times out   |                                                |
-| `jobs.keepCompletedDays`    | `7` — completed/cancelled jobs + logs deleted after |                                                |
-| `jobs.runInline`            | `true` — a job queued due runs a tick right away    |                                                |
-| `logging.level`             | `debug` dev / `info` prod / `silent` test           | `LOG_LEVEL`                                    |
-| `passkey.rpName`            | `"Groot"` (tiny-agents: `"Tiny Agents"`)            | `RP_NAME`                                      |
-| `passkey.rpId`              | the host name of `ORIGIN`                           | `RP_ID`                                        |
-| `passkey.origin`            | `"http://localhost:3000"`                           | `ORIGIN`                                       |
-| `rateLimits.auth`           | 20 requests / 15 min per IP                         | tiny-agents: `AUTH_RATE_LIMIT_MAX` (max only)  |
-| `rateLimits.admin`          | 10 requests / 15 min per IP (user management)       |                                                |
-| `rateLimits.storage`        | 100 requests / 15 min per IP                        |                                                |
-| `rateLimits.upload`         | 50 requests / 15 min per IP                         |                                                |
-| `rateLimits.adminKey`       | 10 failed keys / 15 min per IP                      |                                                |
-| `sentry.dsn`                | `""` — both entries start Sentry only when set      | `SENTRY_DSN`                                   |
-| `sentry.release`            | unset                                               | `SENTRY_RELEASE`                               |
+| Path                            | Default                                                                           | Source                                         |
+| ------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `app.name`                      | `"Groot"`                                                                         | app override                                   |
+| `app.port`                      | `3000`                                                                            | `PORT`                                         |
+| `cors.origins`                  | `[]` (reflect the requesting origin)                                              | `CORS_ALLOWED_ORIGINS` (comma-separated)       |
+| `trustedProxies`                | loopback and private networks (`PRIVATE_NETWORKS`)                                | `TRUSTED_PROXIES` (comma-separated, or `none`) |
+| `auth.jwtExpiresIn`             | `"30d"`                                                                           |                                                |
+| `auth.passwordIterations`       | `600_000` — PBKDF2 iterations (Node has no cap)                                   |                                                |
+| `jobs.enabled`                  | `true` (`false` when `NODE_ENV=test`)                                             |                                                |
+| `jobs.pollIntervalSeconds`      | `5` — Node poller interval                                                        |                                                |
+| `jobs.batchSize`                | `10` — max jobs claimed per tick                                                  |                                                |
+| `jobs.retryLimit`               | `3`                                                                               |                                                |
+| `jobs.retryDelaySeconds`        | `60` — base delay, doubles per attempt (max 24 h)                                 |                                                |
+| `jobs.activeTimeoutSeconds`     | `300` — an `active` job older than this times out                                 |                                                |
+| `jobs.keepCompletedDays`        | `7` — completed/cancelled jobs + logs deleted after                               |                                                |
+| `jobs.runInline`                | `true` — a job queued due runs a tick right away                                  |                                                |
+| `logging.level`                 | `debug` dev / `info` prod / `silent` test                                         | `LOG_LEVEL`                                    |
+| `passkey.rpName`                | `"Groot"` (tiny-agents: `"Tiny Agents"`)                                          | `RP_NAME`                                      |
+| `passkey.rpId`                  | the host name of `ORIGIN`                                                         | `RP_ID`                                        |
+| `passkey.origin`                | `"http://localhost:3000"`                                                         | `ORIGIN`                                       |
+| `rateLimits.auth`               | 20 requests / 15 min per IP                                                       | tiny-agents: `AUTH_RATE_LIMIT_MAX` (max only)  |
+| `rateLimits.admin`              | 10 requests / 15 min per IP (user management)                                     |                                                |
+| `rateLimits.storage`            | 100 requests / 15 min per IP                                                      |                                                |
+| `rateLimits.upload`             | 50 requests / 15 min per IP                                                       |                                                |
+| `rateLimits.adminKey`           | 10 failed keys / 15 min per IP                                                    |                                                |
+| `rateLimits.oauth`              | 60 requests / 15 min per IP — the MCP OAuth endpoints                             |                                                |
+| `mcp.path`                      | `"/mcp"` — the MCP endpoint; its URL on `ORIGIN` is the OAuth resource            |                                                |
+| `mcp.legacyClients`             | `true` — also serve 2025-era MCP clients (stateless Streamable HTTP)              |                                                |
+| `mcp.allowedOrigins`            | `[]` — browser origins allowed to call `/mcp` besides `ORIGIN` and `cors.origins` |                                                |
+| `mcp.dynamicClientRegistration` | `true` — offer RFC 7591 `/oauth/register`                                         |                                                |
+| `mcp.clientIdMetadataDocuments` | `true` — accept HTTPS-URL client ids (Client ID Metadata Documents)               |                                                |
+| `mcp.accessTokenTtlSeconds`     | `3600`                                                                            |                                                |
+| `mcp.refreshTokenTtlSeconds`    | 30 days — restarts on every refresh                                               |                                                |
+| `sentry.dsn`                    | `""` — both entries start Sentry only when set                                    | `SENTRY_DSN`                                   |
+| `sentry.release`                | unset                                                                             | `SENTRY_RELEASE`                               |
 
 The rate limits count in the app's `RateLimitStore`, in memory on Node
 (`memoryRateLimitStore()` in `entry.node.ts`). `TRUSTED_PROXIES`

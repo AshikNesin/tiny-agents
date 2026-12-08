@@ -82,3 +82,10 @@ export const uploadRateLimiter = rateLimit({
   code: ErrorCode.UPLOAD_RATE_LIMIT_EXCEEDED.code,
   binding: "UPLOAD_RATE_LIMITER",
 });
+
+export const oauthRateLimiter = rateLimit({
+  window: () => config.rateLimits.oauth,
+  message: "Too many OAuth requests from this IP, please try again later.",
+  code: ErrorCode.RATE_LIMIT_EXCEEDED.code,
+  binding: "OAUTH_RATE_LIMITER",
+});

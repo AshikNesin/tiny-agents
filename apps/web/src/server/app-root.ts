@@ -17,6 +17,7 @@ import type { CodeHub } from "./api/code/code.hub";
 import type { HarnessInstance } from "@tiny-agents/code/server";
 import type { ProviderKindOwner } from "./plugins";
 import type { CodeChanges } from "./api/code/code.changes";
+import type { WorktreeLender } from "./api/code/code.worktrees";
 import type { CodeReviewRow } from "./db";
 import type { ConnectionManager } from "./api/connections/connections.manager";
 import type { HeldLiveAccess } from "./api/people/live-access";
@@ -50,6 +51,8 @@ export interface App {
   mcpPrivateNetwork: boolean;
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
+  worktreeLenders: Set<WorktreeLender>;
+  pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
   routineDispatches: Map<string, Promise<unknown>>;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
@@ -104,6 +107,8 @@ function emptyApp(): App {
     mcpPrivateNetwork: env.NODE_ENV !== "production",
     codeSuggestions: new Map(),
     reviewCheckouts: new Map(),
+    worktreeLenders: new Set(),
+    pullChangeListeners: new Set(),
     routineDispatches: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),

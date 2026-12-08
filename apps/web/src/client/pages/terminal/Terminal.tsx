@@ -191,8 +191,7 @@ export function TerminalPage() {
           title="Sandbox not configured"
           description={
             <span>
-              The terminal runs on the sandbox VM. Turn on Sandbox and set its host in Settings →
-              Features.
+              The terminal runs on the sandbox. Set up the sandbox in Settings → Features.
             </span>
           }
         />

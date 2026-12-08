@@ -13,10 +13,11 @@ import {
   type EgressEntry,
 } from "./sandbox-egress";
 import { exitSentinel, shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
+import { errorText as message } from "../tool-text";
 import {
-  errorText as message,
   execCapped,
   fail,
+  sandboxHint,
   sandboxOrThrow,
   utf8TextOf,
   type CommandResult,
@@ -31,6 +32,7 @@ import {
 
 export interface SandboxToolkitOptions {
   connection?: SandboxConnection;
+  setupHint?: string;
   defaultTimeoutSecs?: number;
   vault?: VaultBroker;
   egressAllowlist?: string;
@@ -39,7 +41,7 @@ export interface SandboxToolkitOptions {
 export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capability {
   const connection = options.connection;
 
-  const sandbox = () => sandboxOrThrow(connection);
+  const sandbox = () => sandboxOrThrow(connection, options.setupHint);
 
   const exec = async (
     command: string,
@@ -316,8 +318,6 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
     setupHint:
       egress.invalid.length > 0
         ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Features (or SANDBOX_EGRESS_ALLOWLIST).`
-        : connection
-          ? undefined
-          : "Turn on Sandbox and set its host in Settings → Features.",
+        : sandboxHint(connection, options.setupHint),
   });
 }

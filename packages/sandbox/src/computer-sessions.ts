@@ -4,6 +4,7 @@ import {
   createLiveSessions,
   realClock,
   type LiveDriver,
+  type LiveEntry,
   type LiveOpenState,
 } from "./live-sessions";
 
@@ -16,11 +17,8 @@ export class OwnerDrivingError extends Error {
   }
 }
 
-export interface LiveComputer {
+export interface LiveComputer extends LiveEntry {
   desktop: ComputerDesktop;
-  driver: ComputerDriver;
-  lastActivity: number;
-  idleMs: number;
   takeover?: { reason: string; since: number };
 }
 
@@ -123,9 +121,7 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
     readTurn: (profile) => live.read(profile, { allowWhileHuman: false }),
     actionTurn: (profile) =>
       live.act(profile, {
-        finish: (entry) => {
-          entry.lastActivity = clock.now();
-        },
+        finish: (entry) => live.agentTouch(entry),
       }),
     async setDriver(profile, driver) {
       if (driver === "human") {

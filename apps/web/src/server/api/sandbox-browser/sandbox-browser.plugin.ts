@@ -2,7 +2,7 @@ import { definePlugin } from "@tiny-agents/plugin";
 import { createRemoteCdpTransport } from "@tiny-agents/sandbox/browser";
 import type { AppPlugin } from "../../plugins";
 import type { AppBrowserPlace } from "../bots/browser-place";
-import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
+import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 
 const sandboxBrowserPlace: AppBrowserPlace = {
   id: "sandbox",
@@ -13,15 +13,12 @@ const sandboxBrowserPlace: AppBrowserPlace = {
     const connection = sandboxConnection(env);
     if (!connection) {
       throw new Error(
-        "The browser runs on the sandbox, but no sandbox is set. Turn on Sandbox and set its host in Settings → Features.",
+        `The browser runs on the sandbox, but no sandbox is set. ${sandboxSetupHint(env) ?? "Set up the sandbox in Settings → Features."}`,
       );
     }
     return createRemoteCdpTransport({ connection, ...region });
   },
-  liveViewHint: ({ env }) =>
-    sandboxConfigured(env)
-      ? undefined
-      : "Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.",
+  liveViewHint: ({ env }) => sandboxSetupHint(env),
 };
 
 export const sandboxBrowserPlugin: AppPlugin = definePlugin({

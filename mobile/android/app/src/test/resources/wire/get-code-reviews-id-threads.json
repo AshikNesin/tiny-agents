@@ -1,0 +1,23 @@
+{
+  "headSha": "<sha>",
+  "threads": [
+    {
+      "id": "T_7",
+      "path": "src/retry.ts",
+      "side": "new",
+      "line": 1,
+      "startLine": null,
+      "resolved": false,
+      "outdated": false,
+      "comments": [
+        {
+          "id": "C_7",
+          "author": "carol",
+          "bot": false,
+          "body": "Why 3?",
+          "createdAt": "2026-11-06T06:20:00Z"
+        }
+      ]
+    }
+  ]
+}

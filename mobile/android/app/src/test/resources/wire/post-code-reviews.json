@@ -1,0 +1,28 @@
+{
+  "id": "<id17>",
+  "key": "review:<id17>",
+  "projectId": "<id15>",
+  "repo": "acme/web",
+  "number": 7,
+  "url": "https://github.com/acme/web/pull/7",
+  "title": "Retry webhooks with backoff",
+  "author": "maria",
+  "headRef": "maria:retry-webhooks",
+  "baseRef": "main",
+  "headSha": "<sha>",
+  "fromFork": true,
+  "mine": false,
+  "reviewedSha": null,
+  "threadId": null,
+  "codingThreadId": null,
+  "worktreeThreadId": null,
+  "assistant": {
+    "instanceId": "work",
+    "model": null
+  },
+  "archived": false,
+  "updatedAt": "2026-11-06T06:30:00.000Z",
+  "brief": null,
+  "reviewing": false,
+  "findings": []
+}

@@ -4,6 +4,7 @@ import storageRoutes from "@groot/core/storage/storage.routes";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
 import notificationRoutes from "@groot/core/notification/notification.routes";
 import { jobRoutes } from "@groot/jobs/server/routes";
+import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
 import botsRoutes from "./bots/bots.routes";
 import tracesRoutes from "./traces/traces.routes";
 import liveRoutes from "./live/live.routes";
@@ -26,6 +27,7 @@ import {
   PASSKEY_ACCESS,
   SETTINGS_ACCESS,
   STORAGE_ACCESS,
+  MCP_ACCESS,
 } from "./kit-access";
 
 export interface Feature {
@@ -54,6 +56,7 @@ export const FEATURES: readonly Feature[] = [
   { name: "jobs", routes: kitRoutes(jobRoutes, JOBS_ACCESS), at: "/jobs" },
   { name: "storage", routes: kitRoutes(storageRoutes, STORAGE_ACCESS), at: "/storage" },
   { name: "settings", routes: kitRoutes(appSettingsRoutes, SETTINGS_ACCESS), at: "/settings" },
+  { name: "mcp", routes: kitRoutes(mcpAccountRoutes, MCP_ACCESS), at: "/mcp" },
   { name: "push", routes: pushRoutes },
   { name: "options", routes: optionsRoutes },
   {

@@ -14,6 +14,7 @@ import { fakeApi } from "../fakes/api";
 import {
   type CoreField,
   type Features,
+  type FeatureSwitchView,
   type OptionsData,
   type OptionView,
   type PlaceField,
@@ -101,8 +102,17 @@ function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): Opt
   };
 }
 
-const featuresData = (features: Features, sandboxPlaces = PLACES) => ({
+const SWITCHES: FeatureSwitchView[] = [
+  { name: "sandbox", title: "Sandbox", description: "Commands on a machine.", needs: null },
+  { name: "browser", title: "Browser", description: "Web pages.", needs: null },
+  { name: "computer", title: "Computer", description: "A desktop.", needs: "sandbox" },
+  { name: "webSearch", title: "Web search", description: "Search the web.", needs: null },
+  { name: "voice", title: "Voice input", description: "A mic button.", needs: null },
+];
+
+const featuresData = (features: Features, sandboxPlaces = PLACES, switches = SWITCHES) => ({
   features,
+  switches,
   plugins: [],
   sandboxPlaces,
   browserPlaces: BROWSER_PLACES,
@@ -151,6 +161,33 @@ describe("FeatureSettings", () => {
     const computer = await screen.findByRole("switch", { name: "Computer" });
     expect(computer.hasAttribute("data-disabled")).toBe(true);
     expect(screen.getByText(/Turn on Sandbox first/)).toBeTruthy();
+  });
+
+  it("draws each card's title, description and dependency from the switches the server sends", async () => {
+    const switches: FeatureSwitchView[] = [
+      { name: "sandbox", title: "Sandbox", description: "Commands on a machine.", needs: null },
+      { name: "computer", title: "Computer", description: "A desktop.", needs: null },
+      {
+        name: "webSearch",
+        title: "Web lookups",
+        description: "Searches run on the sandbox.",
+        needs: "sandbox",
+      },
+    ];
+    api.get("/features", () =>
+      featuresData({ ...ALL_ON, sandbox: false, computer: false }, PLACES, switches),
+    );
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    const lookups = await screen.findByRole("switch", { name: "Web lookups" });
+    expect(lookups.hasAttribute("data-disabled")).toBe(false);
+    expect(screen.getByText("Turn on Sandbox first. Searches run on the sandbox.")).toBeTruthy();
+    const computer = screen.getByRole("switch", { name: "Computer" });
+    expect(computer.hasAttribute("data-disabled")).toBe(false);
+    expect(screen.getByText("A desktop.")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Voice input" })).toBeNull();
   });
 
   it("saves a key and then shows it only as saved", async () => {

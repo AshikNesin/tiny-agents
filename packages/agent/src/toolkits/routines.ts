@@ -5,6 +5,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { toolIdempotencyKey } from "./tasks";
 import { fail, ok } from "./result";
+import { errorText } from "../tool-text";
 
 export const REPORT_ROUTINE_BLOCKED = "report_routine_blocked";
 const MAX_BLOCKED_REASON = 300;
@@ -99,7 +100,7 @@ async function attempt(work: () => Promise<ToolExecutionResult>): Promise<ToolEx
   try {
     return await work();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = errorText(error);
     return fail(reason);
   }
 }

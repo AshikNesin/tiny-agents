@@ -11,6 +11,7 @@ import { cancelPendingJob } from "../pending-jobs";
 import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
 import { archiveCodeThread } from "../code/code.lifecycle";
+import { hearPullChanges } from "../code/code.webhook";
 import { reportPull, type PullReportKind } from "../code/code.report";
 import { finishPass, startPass, timeOutPass } from "./pulls.passes";
 import { yoloWaiting } from "./pulls.yolo";
@@ -305,6 +306,12 @@ async function archiveThread(threadId: string): Promise<void> {
   } catch (error) {
     logger.warn({ error, threadId }, "Code: could not archive a finished thread");
   }
+}
+
+const WEBHOOK_HINT_DELAY_MS = 5_000;
+
+export function hearPullWebhooks(): () => void {
+  return hearPullChanges((pullId) => armReconcile(pullId, WEBHOOK_HINT_DELAY_MS));
 }
 
 export async function armReconcile(

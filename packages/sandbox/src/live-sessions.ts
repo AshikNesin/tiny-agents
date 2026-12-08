@@ -35,7 +35,7 @@ export const realClock: LiveClock = {
 
 export interface LiveEntry {
   driver: LiveDriver;
-  lastActivity: number;
+  readonly lastActivity: number;
   idleMs: number;
   ownerInputAt?: number;
 }
@@ -82,6 +82,7 @@ export interface LiveSessions<S extends LiveEntry> {
   takeOver(profile: string): S | undefined;
   ownerInput(profile: string): void;
   ownerTouch(profile: string): void;
+  agentTouch(entry: S): void;
   handBack(profile: string, wake?: boolean): S | undefined;
   release(entry: S): void;
   read<T = S>(profile: string, turn: LiveTurn<S, T> & { allowWhileHuman: boolean }): Promise<T>;
@@ -116,6 +117,10 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
   const openErrors = new Map<string, string>();
   const handBacks = new WeakMap<S, Set<() => void>>();
   let sweeper: unknown;
+
+  function stamp(entry: { lastActivity: number }) {
+    entry.lastActivity = clock.now();
+  }
 
   function ensureSweeper() {
     if (sweeper !== undefined) return;
@@ -218,7 +223,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     ensureSweeper();
     const entry = live.get(profile);
     if (entry) {
-      if (options.touchOnOpen) entry.lastActivity = clock.now();
+      if (options.touchOnOpen) stamp(entry);
       return Promise.resolve(entry);
     }
     let pending = opening.get(profile);
@@ -290,7 +295,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
       const entry = live.get(profile);
       if (!entry) return undefined;
       entry.driver = "human";
-      entry.lastActivity = clock.now();
+      stamp(entry);
       return entry;
     },
     ownerInput(profile) {
@@ -299,15 +304,16 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     },
     ownerTouch(profile) {
       const entry = live.get(profile);
-      if (entry) entry.lastActivity = clock.now();
+      if (entry) stamp(entry);
     },
+    agentTouch: stamp,
     handBack(profile, wake = true) {
       const entry = live.get(profile);
       if (!entry) return undefined;
       const released = entry.driver === "human";
       entry.driver = "agent";
       entry.ownerInputAt = undefined;
-      if (options.touchOnHandBack) entry.lastActivity = clock.now();
+      if (options.touchOnHandBack) stamp(entry);
       if (!released) return undefined;
       if (wake) release(entry);
       return entry;

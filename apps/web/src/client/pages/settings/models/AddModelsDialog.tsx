@@ -605,13 +605,11 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
 export function AddModelsDialog({
   open,
   onOpenChange,
-  ...form
+  ...rest
 }: Omit<FormProps, "onDone"> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdded: () => void;
 }) {
-  const { onAdded, ...rest } = form;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
@@ -619,10 +617,7 @@ export function AddModelsDialog({
           <AddModelsForm
             key={rest.template?.id ?? "blank"}
             {...rest}
-            onDone={() => {
-              onOpenChange(false);
-              onAdded();
-            }}
+            onDone={() => onOpenChange(false)}
           />
         )}
       </DialogContent>

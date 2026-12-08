@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseJson } from "../json";
+import { fetchJson } from "../http-json";
 
 const VmSchema = z.object({
   vm_name: z.string(),
@@ -67,10 +67,10 @@ export function exedevHttpApi(options: ExedevHttpOptions): ExedevApi {
     timeoutMs = requestTimeoutMs,
   ): Promise<T> => {
     const verb = command.split(" ")[0]!;
-    let response: Response;
-    let text: string;
-    try {
-      response = await doFetch(`${baseUrl}/exec`, {
+    return fetchJson({
+      fetch: doFetch,
+      url: `${baseUrl}/exec`,
+      init: {
         method: "POST",
         headers: {
           Authorization: `Bearer ${options.token}`,
@@ -78,31 +78,22 @@ export function exedevHttpApi(options: ExedevHttpOptions): ExedevApi {
           "Content-Type": "text/plain",
         },
         body: command,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      text = await response.text();
-    } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
-        throw new Error(`exe.dev did not answer ${verb} within ${timeoutMs / 1000} seconds.`, {
-          cause: error,
-        });
-      }
-      throw error;
-    }
-    if (!response.ok) {
-      const detail = errorMessage(text) ?? text.slice(0, 200);
-      const hint =
-        response.status === 401
-          ? " The token is wrong or has expired: make a new one and paste it in Settings."
-          : response.status === 403
-            ? ` The token does not allow ${verb}: make one with --cmds='ls,new,resume,ssh-key add'.`
-            : "";
-      throw new ExedevApiError(
-        response.status,
-        `exe.dev ${verb} answered ${response.status}: ${detail}.${hint}`,
-      );
-    }
-    return parseJson(`exe.dev's answer to ${verb}`, text, schema);
+      },
+      timeoutMs,
+      service: "exe.dev",
+      what: verb,
+      schema,
+      failure(status, text) {
+        const detail = errorMessage(text) ?? text.slice(0, 200);
+        const hint =
+          status === 401
+            ? " The token is wrong or has expired: make a new one and paste it in Settings."
+            : status === 403
+              ? ` The token does not allow ${verb}: make one with --cmds='ls,new,resume,ssh-key add'.`
+              : "";
+        return new ExedevApiError(status, `exe.dev ${verb} answered ${status}: ${detail}.${hint}`);
+      },
+    });
   };
 
   return {

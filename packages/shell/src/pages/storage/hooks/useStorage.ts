@@ -28,7 +28,23 @@ export const storageApi = {
     ),
   rename: (oldPath: string, newPath: string) =>
     apiClient.put<{ newPath: string }>("/storage/files/rename", { oldPath, newPath }),
+  folderZip: (folderPath: string) =>
+    apiClient.getBlob("/storage/folders/download", { folderPath: folderPath || undefined }),
 };
+
+function saveBlob(blob: Blob, name: string): void {
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = name;
+  link.click();
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+}
+
+export async function downloadFolder(folderPath: string): Promise<void> {
+  const name = folderPath.replace(/\/$/, "").split("/").pop() || "storage";
+  saveBlob(await storageApi.folderZip(folderPath), `${name}.zip`);
+}
 
 export async function downloadFile(filePath: string, name: string): Promise<void> {
   const link = document.createElement("a");

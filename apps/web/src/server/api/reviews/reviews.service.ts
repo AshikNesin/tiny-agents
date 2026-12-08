@@ -29,25 +29,21 @@ import type {
 import { terminalIn } from "../terminal/terminal.open";
 import { reviewCard } from "../../../shared/code-messages";
 import { codeGitHub } from "../code/code.github";
-import { codeHub } from "../code/code.hub";
+import { codeHub, type CodeHub, type ThreadChange } from "../code/code.hub";
 import { archiveCodeThread } from "../code/code.lifecycle";
 import { app } from "../../app-root";
-import { applyTitle } from "../code/code.naming";
 import { projectModel, repoOf } from "../code/code.projects";
 import { threadReview, type DraftInput } from "../code/code.review";
-import { follow } from "../code/code.store";
-import { recordTurn, sendTurn } from "../code/code.turns";
+import { sendTurn, startTurnIn } from "../code/code.turns";
 import type { RunTrigger } from "../code/code.runs";
 import { saying, type Workspace } from "../code/code.workspace";
+import type { WorktreeLender } from "../code/code.worktrees";
 
 const KEY_PREFIX = "review:";
 
 const reviewKey = (id: string) => `${KEY_PREFIX}${id}`;
 
 const REVIEW_RUN: RunTrigger = { trigger: "workflow", workflow: "review_pr" };
-
-export const reviewIdOfKey = (key: string) =>
-  key.startsWith(KEY_PREFIX) ? key.slice(KEY_PREFIX.length) : undefined;
 
 function parsePullRef(input: string): { repo: RepoRef; number: number } | undefined {
   const match =
@@ -285,11 +281,48 @@ async function checkedOut(row: CodeReviewRow): Promise<CodeReviewRow & { worktre
   return { ...fresh, worktree: fresh.worktree };
 }
 
-export async function reviewWorktree(id: string) {
+async function reviewWorktree(id: string) {
   const found = await findReview(id);
   const row = await checkedOut(found.row);
   const { project } = found;
   return { row, project, worktree: row.worktree, ws: await codeGitHub().workspace(project) };
+}
+
+export const reviewLender: WorktreeLender = {
+  prefix: KEY_PREFIX,
+  async range(id, scope) {
+    const review = await reviewWorktree(id);
+    const at = { ws: review.ws, worktree: review.worktree, viewable: true };
+    if (scope === "base") return { ...at, from: `merge-base:${review.row.baseRef}` };
+    if (scope === "mine") return { ...at, from: review.row.headSha };
+    if (scope !== "review") throw Boom.badRequest("A pull request review has no such scope.");
+    if (!review.row.reviewedSha) {
+      throw Boom.badRequest("You have not reviewed this pull request yet.");
+    }
+    return { ...at, from: review.row.reviewedSha };
+  },
+  githubComments: (id) => reviewComments(id),
+  async worktreesOf(projectId) {
+    const rows = await db
+      .select({ worktree: codeReviews.worktree })
+      .from(codeReviews)
+      .where(eq(codeReviews.projectId, projectId));
+    return rows.map((row) => row.worktree).filter((path): path is string => !!path);
+  },
+};
+
+async function releaseThreadWorktree({ kind, threadId }: ThreadChange): Promise<void> {
+  if (kind === "owner_input") return;
+  const thread = await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, threadId) });
+  if (!thread?.worktree) return;
+  await db
+    .update(codeReviews)
+    .set({ worktree: null, updatedAt: new Date() })
+    .where(eq(codeReviews.worktree, thread.worktree));
+}
+
+export function readThreadChanges(hub: CodeHub): () => void {
+  return hub.onThreadChange(releaseThreadWorktree);
 }
 
 export async function askReview(
@@ -307,12 +340,9 @@ export async function askReview(
     const known = row.threadId ? hub.resolve(row.threadId) : undefined;
     const { result } = await threadReview(reviewKey(id)).send(async (comments) => {
       const message = comments ? `${comments}\n\n---\n\n${question}` : question;
-      const threadId = known
-        ? row.threadId!
-        : await startAssistant(row, project, worktree, message, model);
-      if (known) await sendTurn(threadId, { message }, REVIEW_RUN);
-      else await recordTurn(threadId, REVIEW_RUN);
-      return threadId;
+      if (!known) return startAssistant(row, project, worktree, message, model);
+      await sendTurn(row.threadId!, { message }, REVIEW_RUN);
+      return row.threadId!;
     });
     return { threadId: result };
   });
@@ -325,7 +355,6 @@ async function startAssistant(
   message: string,
   model: string | undefined,
 ): Promise<string> {
-  const hub = codeHub()!;
   const instance = assistantInstance(project);
   if (!instance) throw Boom.notFound("No coding agent is connected.");
   const ws = await codeGitHub().workspace(project);
@@ -347,20 +376,21 @@ async function startAssistant(
     : caps.settings.permissionModes.includes("default")
       ? ("default" as const)
       : undefined;
-  const { nativeId } = await instance.createThread({
-    cwd: worktree,
-    message: `${card}\n\n${message}`,
-    model: model ?? projectModel(project, instance.id),
-    ...(permissionMode ? { permissionMode } : {}),
-  });
-  const threadId = await follow(instance.id, nativeId);
-  await applyTitle(instance, nativeId, `Review #${row.number}: ${row.title}`.slice(0, 80));
-  await db.update(codeThreads).set({ cwd: worktree }).where(eq(codeThreads.id, threadId));
+  const threadId = await startTurnIn(
+    instance,
+    {
+      cwd: worktree,
+      message: `${card}\n\n${message}`,
+      model: model ?? projectModel(project, instance.id),
+      ...(permissionMode ? { permissionMode } : {}),
+    },
+    `Review #${row.number}: ${row.title}`.slice(0, 80),
+    REVIEW_RUN,
+  );
   await db
     .update(codeReviews)
     .set({ threadId, updatedAt: new Date() })
     .where(eq(codeReviews.id, row.id));
-  void hub.refresh(instance.id);
   return threadId;
 }
 

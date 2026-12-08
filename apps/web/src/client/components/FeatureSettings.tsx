@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { Switch } from "@groot/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
-import type { FeatureName } from "../../shared/api/options";
+import type { FeatureSwitchView } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
 import {
   useFeatures,
@@ -15,45 +15,6 @@ import {
 import { CopyButton } from "./CopyButton";
 import { OptionFields, PlaceOptionFields } from "./OptionFields";
 
-interface FeatureInfo {
-  name: FeatureName;
-  title: string;
-  description: string;
-  needs?: FeatureName;
-}
-
-const FEATURES: FeatureInfo[] = [
-  {
-    name: "sandbox",
-    title: "Sandbox",
-    description:
-      "Bots run commands, use files and the terminal on the place you choose: a VM you connect, or a machine a plugin offers. Code needs it too; Code starts or stops after a restart.",
-  },
-  {
-    name: "browser",
-    title: "Browser",
-    description:
-      "Bots open and use web pages. Without the sandbox, Chromium must be installed on this server and needs a lot of memory.",
-  },
-  {
-    name: "computer",
-    title: "Computer",
-    description: "A desktop on the sandbox that bots see and click.",
-    needs: "sandbox",
-  },
-  {
-    name: "webSearch",
-    title: "Web search",
-    description: "Bots search and read the web through TinyFish.",
-  },
-  {
-    name: "voice",
-    title: "Voice input",
-    description:
-      "A mic button in the composers. The first use downloads a speech model of about 730 MB.",
-  },
-];
-
 export function FeatureSettings() {
   const features = useFeatures();
   if (features.status === "failed") {
@@ -63,18 +24,23 @@ export function FeatureSettings() {
     return <p className="text-muted-foreground text-sm">Loading…</p>;
   }
   const on = features.data.features;
+  const switches = features.data.switches;
   return (
     <div className="space-y-6">
       <p className="text-muted-foreground text-sm">
         Every feature is off on a new install, so a small server runs only chat. Turn on what you
         need.
       </p>
-      {FEATURES.map((feature) => (
+      {switches.map((feature) => (
         <FeatureCard
           key={feature.name}
           feature={feature}
           on={on[feature.name]}
-          blocked={feature.needs !== undefined && !on[feature.needs]}
+          blockedBy={
+            feature.needs && !on[feature.needs]
+              ? switches.find((other) => other.name === feature.needs)?.title
+              : undefined
+          }
         />
       ))}
       <Card>
@@ -93,11 +59,11 @@ export function FeatureSettings() {
 function FeatureCard({
   feature,
   on,
-  blocked,
+  blockedBy,
 }: {
-  feature: FeatureInfo;
+  feature: FeatureSwitchView;
   on: boolean;
-  blocked: boolean;
+  blockedBy: string | undefined;
 }) {
   const save = useSaveFeature();
   const options = useOptions();
@@ -123,13 +89,13 @@ function FeatureCard({
           <div className="min-w-0 space-y-1.5">
             <CardTitle aria-level={2}>{feature.title}</CardTitle>
             <CardDescription>
-              {blocked ? "Turn on Sandbox first. " : ""}
+              {blockedBy ? `Turn on ${blockedBy} first. ` : ""}
               {feature.description}
             </CardDescription>
           </div>
           <Switch
             checked={on}
-            disabled={saving || (blocked && !on)}
+            disabled={saving || (blockedBy !== undefined && !on)}
             onCheckedChange={(next) => void toggle(next)}
             aria-label={feature.title}
           />
