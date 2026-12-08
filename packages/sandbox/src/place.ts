@@ -9,10 +9,13 @@ export interface PlaceField {
   placeholder?: string;
 }
 
-export interface PlaceInput<Key extends string, Env> {
+export interface PlaceSettings<Key extends string, Env> {
   env: Env;
-  hostKeys: HostKeyStore;
   setting(key: Key): string | undefined;
+}
+
+export interface PlaceInput<Key extends string, Env> extends PlaceSettings<Key, Env> {
+  hostKeys: HostKeyStore;
 }
 
 export interface SandboxTarget {
@@ -38,10 +41,20 @@ export interface SandboxPlace<
   inSettings: boolean;
   options?: Readonly<Record<Key, Field>>;
   target(input: PlaceInput<Key, Env>): SandboxTarget | undefined;
-  configured(env: Env): boolean;
+  configured(input: PlaceSettings<Key, Env>): boolean;
   publicKey?(env: Env): string | null;
   editor?(env: Env): PlaceEditorTarget | null;
   prepare?(env: Env): void;
+}
+
+export interface SettingsPlace<
+  Key extends string,
+  Env,
+  Field extends PlaceField,
+  Settings,
+> extends Omit<SandboxPlace<Key, Env, Field>, "target" | "configured"> {
+  settings(input: PlaceSettings<Key, Env>): Settings;
+  machine(settings: Settings, input: PlaceInput<Key, Env>): SandboxMachine;
 }
 
 export function misconfiguredMachine(label: string, error: Error): SandboxMachine {
@@ -52,11 +65,33 @@ export function misconfiguredMachine(label: string, error: Error): SandboxMachin
   };
 }
 
-export function settingsOrProblem<T>(read: () => T): T | Error {
-  try {
-    return read();
-  } catch (error) {
-    if (error instanceof Error) return error;
-    throw error;
-  }
+export function settingsPlace<
+  Key extends string,
+  Env,
+  Field extends PlaceField = PlaceField,
+  Settings = unknown,
+>(spec: SettingsPlace<Key, Env, Field, Settings>): SandboxPlace<Key, Env, Field> {
+  const { settings, machine, ...place } = spec;
+  const read = (input: PlaceSettings<Key, Env>): Settings | Error => {
+    try {
+      return settings(input);
+    } catch (error) {
+      if (error instanceof Error) return error;
+      throw error;
+    }
+  };
+  return {
+    ...place,
+    target(input) {
+      const found = read(input);
+      if (found instanceof Error) {
+        return {
+          key: JSON.stringify(found.message),
+          machine: misconfiguredMachine(place.id, found),
+        };
+      }
+      return { key: JSON.stringify(found), machine: machine(found, input) };
+    },
+    configured: (input) => !(read(input) instanceof Error),
+  };
 }

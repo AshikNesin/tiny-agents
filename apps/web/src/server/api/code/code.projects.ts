@@ -24,7 +24,6 @@ import type {
   ProjectUpdateBody,
   ProjectView,
 } from "../../../shared/api/code";
-import { DEFAULT_AUTOFIX } from "./code.autofix";
 import { codeGitHub } from "./code.github";
 import { applyTitle, threadNames } from "./code.naming";
 import { checkpointRef, type ProjectScripts, type Workspace } from "./code.workspace";
@@ -35,6 +34,28 @@ import {
   projectHeader,
   projectInstructionsBlock,
 } from "../../../shared/code-messages";
+
+export interface AutofixSettings {
+  triggers: { checks: boolean; reviews: boolean; conflicts: boolean };
+  trustedBots: string[];
+  hourlyLimit: number;
+  noOwnerLimit: number;
+  passMinutes: number;
+  quietSeconds: number;
+  conflictAttempts: number;
+  stallHours: number;
+}
+
+export const DEFAULT_AUTOFIX: AutofixSettings = {
+  triggers: { checks: true, reviews: true, conflicts: true },
+  trustedBots: [],
+  hourlyLimit: 6,
+  noOwnerLimit: 10,
+  passMinutes: 20,
+  quietSeconds: 60,
+  conflictAttempts: 3,
+  stallHours: 6,
+};
 
 const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   scripts: {},

@@ -4,37 +4,50 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 
-internal fun JSONObject.stringOrNull(key: String): String? =
-    if (!has(key) || isNull(key)) null else opt(key)?.toString()
+internal fun interface JsonReadListener {
+    fun read(json: JSONObject, key: String, required: Boolean)
+}
 
-internal fun JSONObject.string(key: String, fallback: String = ""): String = stringOrNull(key) ?: fallback
+internal object JsonReads {
+    @JvmField
+    var listener: JsonReadListener? = null
+}
+
+private fun JSONObject.value(key: String, required: Boolean): Any? {
+    JsonReads.listener?.read(this, key, required)
+    return opt(key).takeUnless { it == JSONObject.NULL }
+}
+
+internal fun JSONObject.anyOrNull(key: String): Any? = value(key, required = false)
+
+internal fun JSONObject.stringOrNull(key: String): String? = value(key, required = false)?.toString()
+
+internal fun JSONObject.string(key: String, fallback: String = ""): String = value(key, required = true)?.toString() ?: fallback
 
 internal fun JSONObject.bool(key: String, fallback: Boolean = false): Boolean =
-    if (!has(key) || isNull(key)) fallback else optBoolean(key, fallback)
+    if (value(key, required = true) == null) fallback else optBoolean(key, fallback)
 
-internal fun JSONObject.boolOrNull(key: String): Boolean? =
-    if (!has(key) || isNull(key)) null else opt(key) as? Boolean
+internal fun JSONObject.boolOrNull(key: String): Boolean? = value(key, required = false) as? Boolean
 
-internal fun JSONObject.intOrNull(key: String): Int? =
-    if (!has(key) || isNull(key)) null else (opt(key) as? Number)?.toInt()
+internal fun JSONObject.intOrNull(key: String): Int? = (value(key, required = false) as? Number)?.toInt()
 
-internal fun JSONObject.int(key: String, fallback: Int = 0): Int = intOrNull(key) ?: fallback
+internal fun JSONObject.int(key: String, fallback: Int = 0): Int = (value(key, required = true) as? Number)?.toInt() ?: fallback
 
-internal fun JSONObject.longOrNull(key: String): Long? =
-    if (!has(key) || isNull(key)) null else (opt(key) as? Number)?.toLong()
+internal fun JSONObject.longOrNull(key: String): Long? = (value(key, required = false) as? Number)?.toLong()
 
-internal fun JSONObject.long(key: String, fallback: Long = 0L): Long = longOrNull(key) ?: fallback
+internal fun JSONObject.long(key: String, fallback: Long = 0L): Long = (value(key, required = true) as? Number)?.toLong() ?: fallback
 
-internal fun JSONObject.doubleOrNull(key: String): Double? =
-    if (!has(key) || isNull(key)) null else (opt(key) as? Number)?.toDouble()
+internal fun JSONObject.doubleOrNull(key: String): Double? = (value(key, required = false) as? Number)?.toDouble()
 
-internal fun JSONObject.objOrNull(key: String): JSONObject? = if (isNull(key)) null else optJSONObject(key)
+internal fun JSONObject.objOrNull(key: String): JSONObject? = value(key, required = false) as? JSONObject
 
-internal fun JSONObject.arr(key: String): JSONArray = (if (isNull(key)) null else optJSONArray(key)) ?: JSONArray()
+internal fun JSONObject.arrOrNull(key: String): JSONArray? = value(key, required = false) as? JSONArray
+
+internal fun JSONObject.arr(key: String): JSONArray = value(key, required = true) as? JSONArray ?: JSONArray()
 
 internal fun JSONObject.instantOrNull(key: String): Long? = stringOrNull(key)?.let(::parseInstant)
 
-internal fun JSONObject.instant(key: String): Long = instantOrNull(key) ?: 0L
+internal fun JSONObject.instant(key: String): Long = value(key, required = true)?.toString()?.let(::parseInstant) ?: 0L
 
 internal fun parseInstant(text: String): Long? = runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
 

@@ -1,5 +1,5 @@
-import { misconfiguredMachine, settingsOrProblem } from "@tiny-agents/sandbox";
-import { exedevHttpApi, exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";
+import { settingsPlace } from "@tiny-agents/sandbox";
+import { EXEDEV_NAME, exedevHttpApi, exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";
 import type { AppSandboxPlace } from "../sandbox/sandbox-place";
 
 const OPTIONS = {
@@ -14,7 +14,7 @@ const OPTIONS = {
   },
   exedevVm: {
     problem: (value: string) =>
-      /^[a-z0-9][a-z0-9-]{0,62}$/.test(value)
+      EXEDEV_NAME.test(value)
         ? undefined
         : `"${value}" is not a VM name: lowercase letters, digits and -, starting with a letter or digit.`,
     label: "exe.dev VM name",
@@ -40,27 +40,18 @@ function exedevSettings(setting: (key: ExedevSetting) => string | undefined): Ex
   return { token, vm: setting("exedevVm") };
 }
 
-export const exedevPlace: AppSandboxPlace<ExedevSetting> = {
+export const exedevPlace: AppSandboxPlace<ExedevSetting> = settingsPlace({
   id: "exedev",
   label: "exe.dev",
   note: "exe.dev runs the VM and can see what runs on it. You need an exe.dev plan, and the server must reach <vm>.exe.xyz on port 22.",
   inSettings: true,
   options: OPTIONS,
-  target({ setting, hostKeys }) {
-    const settings = settingsOrProblem(() => exedevSettings(setting));
-    if (settings instanceof Error) {
-      return {
-        key: JSON.stringify(settings.message),
-        machine: misconfiguredMachine("exedev", settings),
-      };
-    }
-    const machine = exedevMachine({
+  settings: ({ setting }) => exedevSettings(setting),
+  machine: (settings, { hostKeys }) =>
+    exedevMachine({
       api: exedevHttpApi({ token: settings.token }),
       token: settings.token,
       vm: settings.vm,
       hostKeys,
-    });
-    return { key: JSON.stringify(settings), machine };
-  },
-  configured: () => true,
-};
+    }),
+});

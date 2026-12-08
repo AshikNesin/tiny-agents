@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Check, PullSnapshot, ReviewThread } from "@tiny-agents/github";
+import { DEFAULT_AUTOFIX } from "../../../../apps/web/src/server/api/code/code.projects";
 import {
   APP_MARKER,
-  DEFAULT_AUTOFIX,
   decide,
   nextLookMs,
   stalledChecks,
   type DecideInput,
   type PassRecord,
-} from "../../../../apps/web/src/server/api/code/code.autofix";
+} from "../../../../apps/web/src/server/api/pulls/pulls.autofix";
 
 const NOW = Date.parse("2026-11-05T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();

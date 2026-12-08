@@ -25,6 +25,15 @@ export interface PlaceField {
   placeholder: string | null;
 }
 
+export type OptionCard = FeatureName | "clock" | "notifications";
+
+export interface CoreField {
+  feature: OptionCard;
+  label: string;
+  hint: string;
+  placeholder: string | null;
+}
+
 export interface OptionView {
   key: string;
   secret: boolean;
@@ -32,6 +41,7 @@ export interface OptionView {
   set: boolean;
   env: string | null;
   field: PlaceField | null;
+  core: CoreField | null;
 }
 
 export interface OptionsData {

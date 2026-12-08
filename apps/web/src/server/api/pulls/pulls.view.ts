@@ -2,7 +2,8 @@ import { parseJson, record } from "@tiny-agents/std";
 import { z } from "zod";
 import type { CodePullRow } from "../../db";
 import type { PullView } from "../../../shared/api/pulls";
-import { ignoredItems, stalledChecks, type AutofixSettings } from "../code/code.autofix";
+import type { AutofixSettings } from "../code/code.projects";
+import { ignoredItems, stalledChecks } from "./pulls.autofix";
 import { appCommentIds, cachedSnapshot, passesOf } from "./pulls.store";
 
 export async function pullView(

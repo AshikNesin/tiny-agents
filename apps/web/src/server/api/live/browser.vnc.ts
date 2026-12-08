@@ -59,10 +59,7 @@ function browserTarget(target: BrowserTarget): VncTarget | undefined {
   if (!vnc) return undefined;
   return {
     openStream: vnc.openStream,
-    touch() {
-      const live = getBrowserSessions().get(target);
-      if (live) live.lastActivity = Date.now();
-    },
+    touch: () => getBrowserSessions().ownerTouch(target.profile),
     ownerInput: () => getBrowserSessions().ownerInput(target.profile),
   };
 }

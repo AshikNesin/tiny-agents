@@ -67,6 +67,7 @@ export interface BrowserSessions {
   actionTurn(target: BrowserTarget): Promise<LiveBrowserTab>;
   setDriver(target: BrowserTarget, driver: BrowserDriver): Promise<void>;
   ownerInput(profile: string): void;
+  ownerTouch(profile: string): void;
   close(target: BrowserTarget, options?: { wipeProfile?: boolean }): Promise<void>;
   closeTab(target: BrowserTarget): Promise<void>;
   closeAll(): Promise<void>;
@@ -249,6 +250,7 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
       live.release(entry);
     },
     ownerInput: (profile) => live.ownerInput(profile),
+    ownerTouch: (profile) => live.ownerTouch(profile),
     close: (target, { wipeProfile = false } = {}) =>
       live.close(target.profile, { wipe: wipeProfile }),
     async closeTab(target) {

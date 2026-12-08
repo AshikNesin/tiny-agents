@@ -18,9 +18,9 @@ import {
   type ExecHandler,
 } from "../../../../packages/sandbox/src/testing-ssh-server";
 import {
-  sandboxSettingViews,
-  saveSandboxSetting,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
+  placeSettingViews,
+  savePlaceSetting,
+} from "../../../../apps/web/src/server/api/options/place-settings";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import {
   sandboxConfigured,
@@ -422,29 +422,29 @@ describe("the Instabox HTTP API", () => {
 describe("the Instabox place's settings", () => {
   afterEach(() => {
     for (const key of ["instaboxApiKey", "instaboxMachine", "instaboxTemplate"])
-      saveSandboxSetting(key, "");
+      savePlaceSetting(key, "");
   });
 
   it("is installed as a plugin, chosen in Settings, and names the machine tiny-agents unless told otherwise", () => {
-    saveSandboxSetting("sandboxProvider", "instabox");
-    saveSandboxSetting("instaboxApiKey", "ibk_test");
+    savePlaceSetting("sandboxProvider", "instabox");
+    savePlaceSetting("instaboxApiKey", "ibk_test");
     const env = appEnv({ NODE_ENV: "production" });
     try {
       expect(sandboxConfigured(env)).toBe(true);
       expect(sandboxPublicKey(env)).toBeNull();
       expect(sandboxConnection(env)?.host).toBe("instabox:tiny-agents");
-      saveSandboxSetting("instaboxMachine", "bots");
+      savePlaceSetting("instaboxMachine", "bots");
       expect(sandboxConnection(env)?.host).toBe("instabox:bots");
     } finally {
-      saveSandboxSetting("sandboxProvider", "");
+      savePlaceSetting("sandboxProvider", "");
     }
   });
 
   it("keeps the API key sealed, and lists it with its label for Settings", () => {
-    saveSandboxSetting("instaboxApiKey", "ibk_secret_value");
+    savePlaceSetting("instaboxApiKey", "ibk_secret_value");
     const row = db.select().from(kv).where(eq(kv.key, "OPTION:instaboxApiKey")).get();
     expect(row?.value).not.toContain("ibk_secret_value");
-    expect(sandboxSettingViews().find((o) => o.key === "instaboxApiKey")).toEqual({
+    expect(placeSettingViews().find((o) => o.key === "instaboxApiKey")).toEqual({
       key: "instaboxApiKey",
       secret: true,
       value: null,
@@ -457,28 +457,30 @@ describe("the Instabox place's settings", () => {
         hint: "A key from the Instabox dashboard with machines:read and machines:write. It stays in this app.",
         placeholder: null,
       },
+      core: null,
     });
   });
 
   it("refuses a key or machine name Instabox would not take", () => {
-    expect(() => saveSandboxSetting("instaboxApiKey", "sk-live-123")).toThrow(
+    expect(() => savePlaceSetting("instaboxApiKey", "sk-live-123")).toThrow(
       "This is not an Instabox API key, which starts ibk_.",
     );
-    expect(() => saveSandboxSetting("instaboxMachine", "My Box")).toThrow(
+    expect(() => savePlaceSetting("instaboxMachine", "My Box")).toThrow(
       '"My Box" is not a machine name: lowercase letters, digits and -, starting with a letter or digit.',
     );
   });
 
-  it("names the missing key on first use, instead of failing to start", async () => {
-    saveSandboxSetting("sandboxProvider", "instabox");
+  it("is not configured without an API key, and names it on first use, instead of failing to start", async () => {
+    savePlaceSetting("sandboxProvider", "instabox");
     try {
+      expect(sandboxConfigured(appEnv())).toBe(false);
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
         "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
       );
       connection!.close();
     } finally {
-      saveSandboxSetting("sandboxProvider", "");
+      savePlaceSetting("sandboxProvider", "");
     }
   });
 });

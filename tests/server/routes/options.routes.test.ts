@@ -2,8 +2,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { option, resealOptions } from "../../../apps/web/src/server/api/options/options";
-import { sandboxSettingDefs } from "../../../apps/web/src/server/api/sandbox/sandbox-settings";
-import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { placeSettingDefs } from "../../../apps/web/src/server/api/options/place-settings";
+import {
+  browserLiveViewHint,
+  setBrowserSessionsForTests,
+} from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import type { BrowserSessions } from "../../../packages/sandbox/src/browser-sessions";
+import type { ComputerSessions } from "../../../packages/sandbox/src/computer-sessions";
 import type {
   FeaturesData,
   OptionsData,
@@ -46,6 +52,12 @@ describe("options routes", () => {
       set: true,
       env: null,
       field: null,
+      core: {
+        feature: "webSearch",
+        label: "TinyFish API key",
+        hint: "Turns on web search and web page reading for bots.",
+        placeholder: null,
+      },
     });
     const row = db.select().from(kv).where(eq(kv.key, "OPTION:tinyfishApiKey")).get();
     expect(row?.value).not.toContain("tf-key-123");
@@ -112,7 +124,7 @@ describe("options routes", () => {
     await save("pushoverUserKey", "lost-user-key");
     vi.stubEnv("SECRETS_KEY", "k4VectorLongKey3W9tZQbGe7Yd2Rm5Tu8Hi1OxPv6Cj4Nf");
     vi.stubEnv("SECRETS_KEY_PREVIOUS", oldKey);
-    expect(resealOptions(sandboxSettingDefs())).toEqual({
+    expect(resealOptions(placeSettingDefs())).toEqual({
       resealed: 1,
       skipped: ["pushoverUserKey"],
     });
@@ -126,11 +138,52 @@ describe("options routes", () => {
     await save("tinyfishApiKey", "tf-key");
     vi.stubEnv("SECRETS_KEY", "short");
     vi.stubEnv("SECRETS_KEY_PREVIOUS", oldKey);
-    expect(() => resealOptions(sandboxSettingDefs())).toThrow(
+    expect(() => resealOptions(placeSettingDefs())).toThrow(
       expect.objectContaining({ reason: "weak_key" }),
     );
     vi.unstubAllEnvs();
     expect(option("tinyfishApiKey")).toBe("tf-key");
+  });
+
+  it("list each core setting with the card, label and placeholder Settings draws", async () => {
+    const list = await api<OptionsData>(app, "/api/v1/options", { token });
+    expect(find(list.body.data, "computerDesktopSize")?.core).toEqual({
+      feature: "computer",
+      label: "Desktop size",
+      hint: "The size of the bots' desktop, WIDTHxHEIGHT.",
+      placeholder: "1280x800",
+    });
+    expect(find(list.body.data, "timeZone")?.core?.feature).toBe("clock");
+    expect(find(list.body.data, "pushoverUserKey")?.core?.feature).toBe("notifications");
+    expect(find(list.body.data, "browserProvider")?.core).toBeNull();
+  });
+
+  it("restart only what a saved core setting declares", async () => {
+    const closed: string[] = [];
+    const watch = () => {
+      setBrowserSessionsForTests({
+        closeAll: async () => void closed.push("browser"),
+      } as unknown as BrowserSessions);
+      setComputerSessionsForTests({
+        closeAll: async () => void closed.push("computer"),
+      } as unknown as ComputerSessions);
+    };
+    try {
+      watch();
+      expect((await save("computerDesktopSize", "1440x900")).status).toBe(200);
+      expect(closed).toEqual(["computer"]);
+      closed.length = 0;
+      watch();
+      expect((await save("browserLocale", "de-DE")).status).toBe(200);
+      expect(closed).toEqual(["browser"]);
+      closed.length = 0;
+      watch();
+      expect((await save("timeZone", "Europe/Berlin")).status).toBe(200);
+      expect(closed).toEqual([]);
+    } finally {
+      setBrowserSessionsForTests(undefined);
+      setComputerSessionsForTests(undefined);
+    }
   });
 
   it("answer 404 for a name that is not a setting", async () => {
@@ -162,6 +215,7 @@ describe("where the browser runs, in Settings", () => {
         hint: "The browser's DevTools WebSocket (ws:// or wss://) or HTTP endpoint.",
         placeholder: "wss://browser.example/devtools/browser/…",
       },
+      core: null,
     });
     expect(browserLiveViewHint()).toBe(cdpHint);
   });

@@ -47,6 +47,7 @@ export interface ComputerSessions {
   actionTurn(profile: string): Promise<LiveComputer>;
   setDriver(profile: string, driver: ComputerDriver): Promise<void>;
   ownerInput(profile: string): void;
+  ownerTouch(profile: string): void;
   requestTakeover(profile: string, reason: string, ms: number): Promise<"released" | "timeout">;
   drop(profile: string, desktop: ComputerDesktop): void;
   close(profile: string, options?: { wipe?: boolean }): Promise<void>;
@@ -133,6 +134,7 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
       } else live.handBack(profile);
     },
     ownerInput: (profile) => live.ownerInput(profile),
+    ownerTouch: (profile) => live.ownerTouch(profile),
     async requestTakeover(profile, reason, ms) {
       const entry = await live.open(profile);
       if (live.peek(profile) !== entry) return "released";

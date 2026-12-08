@@ -81,6 +81,7 @@ export interface LiveSessions<S extends LiveEntry> {
   driver(profile: string): LiveDriver | undefined;
   takeOver(profile: string): S | undefined;
   ownerInput(profile: string): void;
+  ownerTouch(profile: string): void;
   handBack(profile: string, wake?: boolean): S | undefined;
   release(entry: S): void;
   read<T = S>(profile: string, turn: LiveTurn<S, T> & { allowWhileHuman: boolean }): Promise<T>;
@@ -295,6 +296,10 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     ownerInput(profile) {
       const entry = live.get(profile);
       if (entry?.driver === "human") entry.ownerInputAt = clock.now();
+    },
+    ownerTouch(profile) {
+      const entry = live.get(profile);
+      if (entry) entry.lastActivity = clock.now();
     },
     handBack(profile, wake = true) {
       const entry = live.get(profile);

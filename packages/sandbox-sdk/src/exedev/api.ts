@@ -45,7 +45,7 @@ const BASE_URL = "https://exe.dev";
 const REQUEST_TIMEOUT_MS = 60_000;
 const CREATE_TIMEOUT_MS = 10 * 60_000;
 const ALREADY_ADDED = /already associated/i;
-const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+export const EXEDEV_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const PUBLIC_KEY = /^ssh-[a-z0-9-]+ [A-Za-z0-9+/]+=* [A-Za-z0-9._-]+$/;
 
 function checked(what: string, value: string, pattern: RegExp): string {
@@ -112,18 +112,18 @@ export function exedevHttpApi(options: ExedevHttpOptions): ExedevApi {
     async create(tag) {
       await exec(
         AnySchema,
-        `new --json --no-email --tag=${checked("a tag", tag, NAME)}`,
+        `new --json --no-email --tag=${checked("a tag", tag, EXEDEV_NAME)}`,
         createTimeoutMs,
       );
     },
     async resume(vm) {
-      await exec(AnySchema, `resume --json ${checked("a VM name", vm, NAME)}`);
+      await exec(AnySchema, `resume --json ${checked("a VM name", vm, EXEDEV_NAME)}`);
     },
     async addVmKey(vm, publicKey) {
       try {
         await exec(
           AnySchema,
-          `ssh-key add --json --vm=${checked("a VM name", vm, NAME)} '${checked("an SSH public key", publicKey, PUBLIC_KEY)}'`,
+          `ssh-key add --json --vm=${checked("a VM name", vm, EXEDEV_NAME)} '${checked("an SSH public key", publicKey, PUBLIC_KEY)}'`,
         );
       } catch (error) {
         if (error instanceof ExedevApiError && ALREADY_ADDED.test(error.message)) return;

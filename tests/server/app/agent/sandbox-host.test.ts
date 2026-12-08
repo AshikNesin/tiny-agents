@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { definePlugin } from "../../../../packages/plugin/src/index";
-import { misconfiguredMachine, type SandboxPlace } from "../../../../packages/sandbox/src/index";
+import {
+  misconfiguredMachine,
+  settingsPlace,
+  type SandboxPlace,
+} from "../../../../packages/sandbox/src/index";
 import {
   sandboxConfigured,
   sandboxConnection,
@@ -11,9 +15,9 @@ import {
 import { pluginSandboxPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import {
-  saveSandboxSetting,
-  sandboxSettingDefs,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
+  savePlaceSetting,
+  placeSettingDefs,
+} from "../../../../apps/web/src/server/api/options/place-settings";
 import { db, kv } from "../../../../apps/web/src/server/db";
 
 const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
@@ -71,7 +75,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
   });
 
   it("offers only the places a plugin lists for Settings, whichever plugins are installed", () => {
-    expect(() => saveSandboxSetting("sandboxProvider", "microvm")).toThrow(
+    expect(() => savePlaceSetting("sandboxProvider", "microvm")).toThrow(
       '"microvm" is not a place the sandbox runs here: ssh',
     );
   });
@@ -133,8 +137,85 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
     expect(() => prepareSandboxPlaces(appEnv(), [named("box", "timeZone")])).toThrow(
       "The sandbox place box declares the setting timeZone, which the core already has. Give it another name.",
     );
-    expect(() => sandboxSettingDefs([named("box", "boxKey"), named("crate", "boxKey")])).toThrow(
+    expect(() =>
+      placeSettingDefs({ sandbox: [named("box", "boxKey"), named("crate", "boxKey")] }),
+    ).toThrow(
       "The sandbox place crate declares the setting boxKey, which box already has. Give it another name.",
     );
+  });
+
+  it("refuses a sandbox place setting that a browser place already has, at boot", () => {
+    const declaring: SandboxPlace = {
+      id: "box",
+      label: "Box",
+      inSettings: true,
+      options: { browserCdpUrl: { label: "URL", hint: "" } },
+      target: () => undefined,
+      configured: () => true,
+    };
+    expect(() => prepareSandboxPlaces(appEnv(), [declaring])).toThrow(
+      "The browser place cdp declares the setting browserCdpUrl, which a sandbox place already has. Give it another name.",
+    );
+  });
+});
+
+const cratePlace: SandboxPlace<"crateKey" | "crateName"> = settingsPlace({
+  id: "crate",
+  label: "Crate",
+  inSettings: true,
+  options: {
+    crateKey: { label: "Crate key", hint: "A key for the crate." },
+    crateName: { label: "Crate name", hint: "The crate bots use." },
+  },
+  settings({ setting }) {
+    const key = setting("crateKey");
+    if (!key) throw new Error("The sandbox runs on Crate but has no key.");
+    return { key, name: setting("crateName") ?? "bots" };
+  },
+  machine: (settings) => misconfiguredMachine(`crate:${settings.name}`, new Error("offline")),
+});
+
+describe("a place that states its settings", () => {
+  afterEach(() => {
+    for (const key of ["sandboxProvider", "crateKey", "crateName"]) {
+      db.delete(kv)
+        .where(eq(kv.key, `OPTION:${key}`))
+        .run();
+    }
+  });
+
+  const save = (key: string, value: string) =>
+    db
+      .insert(kv)
+      .values({ key: `OPTION:${key}`, value: JSON.stringify(value), expiresAt: null })
+      .onConflictDoUpdate({ target: kv.key, set: { value: JSON.stringify(value) } })
+      .run();
+
+  it("is not configured while a setting it needs is unset, and names it on first use", async () => {
+    save("sandboxProvider", "crate");
+    const env = appEnv({ NODE_ENV: "production" });
+    expect(sandboxConfigured(env, [cratePlace])).toBe(false);
+    const connection = sandboxConnection(env, [cratePlace]);
+    expect(connection?.host).toBe("crate");
+    await expect(connection!.exec("true")).rejects.toThrow(
+      "The sandbox runs on Crate but has no key.",
+    );
+    connection!.close();
+  });
+
+  it("is configured once the setting is saved, and opens a new connection when one changes", () => {
+    save("sandboxProvider", "crate");
+    save("crateKey", "k1");
+    const env = appEnv({ NODE_ENV: "production" });
+    expect(sandboxConfigured(env, [cratePlace])).toBe(true);
+    const first = sandboxConnection(env, [cratePlace]);
+    expect(first?.host).toBe("crate:bots");
+    expect(sandboxConnection(env, [cratePlace])).toBe(first);
+    save("crateName", "builds");
+    const second = sandboxConnection(env, [cratePlace]);
+    expect(second?.host).toBe("crate:builds");
+    expect(second).not.toBe(first);
+    first?.close();
+    second?.close();
   });
 });

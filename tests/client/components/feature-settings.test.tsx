@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { FeatureSettings } from "@/components/FeatureSettings";
 import { fakeApi } from "../fakes/api";
 import {
-  OPTION_KEYS,
+  type CoreField,
   type Features,
   type OptionsData,
   type OptionView,
@@ -42,6 +42,22 @@ const PLACE_OPTIONS: Record<string, PlaceField> = {
   browserCdpUrl: field("cdp", "CDP URL", "browser"),
 };
 
+const core = (feature: CoreField["feature"], label: string): CoreField => ({
+  feature,
+  label,
+  hint: `${label}, from the server.`,
+  placeholder: null,
+});
+
+const CORE_OPTIONS: Record<string, CoreField> = {
+  pushoverApiToken: core("notifications", "Pushover application token"),
+  tinyfishApiKey: core("webSearch", "TinyFish API key"),
+  browserLocale: core("browser", "Browser language"),
+  sandboxEgressAllowlist: core("sandbox", "Sandbox outbound allowlist"),
+  computerDesktopSize: core("computer", "Desktop size"),
+  timeZone: core("clock", "Time zone"),
+};
+
 const BROWSER_PLACES: BrowserPlaceView[] = [
   { id: "local", label: "This server", note: null },
   { id: "cdp", label: "A CDP URL", note: "Any browser that speaks the DevTools Protocol." },
@@ -66,7 +82,7 @@ const PLACES: SandboxPlaceView[] = [
 
 function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): OptionsData {
   const keys = [
-    ...OPTION_KEYS,
+    ...Object.keys(CORE_OPTIONS),
     "sandboxProvider",
     "browserProvider",
     ...Object.keys(PLACE_OPTIONS),
@@ -79,6 +95,7 @@ function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): Opt
       set: false,
       env: null,
       field: PLACE_OPTIONS[key] ?? null,
+      core: CORE_OPTIONS[key] ?? null,
       ...overrides[key],
     })),
   };
@@ -168,6 +185,31 @@ describe("FeatureSettings", () => {
     expect(field.value).toBe("de-DE");
     expect(field.disabled).toBe(true);
     expect(screen.getByText("Set in the server environment as BROWSER_LOCALE.")).toBeTruthy();
+  });
+
+  it("draws a core setting with the label and hint the server sends, on the card it names", async () => {
+    api.get("/options", () =>
+      data({
+        browserLocale: {
+          core: {
+            feature: "computer",
+            label: "Chrome language",
+            hint: "Sent to sites as Accept-Language.",
+            placeholder: "de-DE",
+          },
+        },
+      }),
+    );
+    render(<FeatureSettings />);
+
+    const field = await screen.findByLabelText("Chrome language");
+    expect(field.getAttribute("placeholder")).toBe("de-DE");
+    expect(screen.getByText("Sent to sites as Accept-Language.")).toBeTruthy();
+    expect(screen.queryByLabelText("Browser language")).toBeNull();
+    const computerCard = screen
+      .getByRole("switch", { name: "Computer" })
+      .closest("[data-slot=card]");
+    expect(computerCard?.contains(field)).toBe(true);
   });
 
   it("shows the sandbox's SSH public key to put on the VM", async () => {

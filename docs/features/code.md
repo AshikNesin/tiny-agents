@@ -376,7 +376,7 @@ Commit and push or Merge on an open PR, Push main, and Archive.
   method). Threads opened while it waits are resolved too. It looks every
   30 seconds, and the tab says what it waits for; **Call off** stops it.
   `armYoloMerge` and `yoloStep` in `pulls.service.ts`, the waiting rule in
-  `code.yolo.ts`.
+  `pulls.yolo.ts`.
 - The **Auto-fix** and **Draft** switches, the pass history, the
   description (**Edit** saves it to GitHub), **Review** (opens a PR review
   of it) and **Unlink**. After a PR merges, the next Publish opens a new
@@ -428,7 +428,7 @@ review or comment, or a merge conflict, after a quiet period:
   review bots you list. The app's own comments never start a pass. PRs from
   forks are never fixed. Approvals never start a pass.
 - Limits: passes in an hour, passes in a row without you, and minutes a
-  pass may run. The defaults are `DEFAULT_AUTOFIX` in `code.autofix.ts`;
+  pass may run. The defaults are `DEFAULT_AUTOFIX` in `code.projects.ts`;
   each project can change them. Writing in the thread moves a waiting loop
   on.
 - A pass runs in the thread's own permission mode: anything the harness
@@ -436,7 +436,7 @@ review or comment, or a merge conflict, after a quiet period:
 - Pushes (Settings → Notifications): **Auto-fix needs you** and **Pull
   request updates**. None while the thread is on screen.
 
-The pure decision is `decide` in `code.autofix.ts`; `code.passes.ts` runs a
+The pure decision is `decide` in `pulls.autofix.ts`; `pulls.passes.ts` runs a
 pass. Both the loop and the pass are typed machines
 (`apps/web/src/shared/machines/autofix.ts`, `autofix-pass.ts`).
 
@@ -712,7 +712,6 @@ points to the thread for the rest.
   - `code.projects.ts`, `code.workspace.ts`: projects, and git on the
     sandbox (worktrees, base-branch diffs, the push rules).
   - `code.github.ts`: the GitHub client and git credential, from Settings.
-  - `code.autofix.ts` (the pure `decide`), `code.passes.ts` (a pass).
   - `code.checkpoints.ts`: per-turn checkpoints and revert.
   - `code.review.ts`: line comments, viewed marks and file saves for the
     Changes pane and a PR review.
@@ -729,6 +728,12 @@ points to the thread for the rest.
   - `pulls.service.ts`, `pulls.store.ts`, `pulls.view.ts`: PR links,
     Publish, YOLO Merge and the PR tab.
   - `pulls.reconcile.ts`: the reconcile chain (`code-pr-reconcile`).
+  - `pulls.autofix.ts` (the pure `decide`), `pulls.passes.ts` (a pass),
+    `pulls.yolo.ts` (what YOLO Merge waits for).
+  - Pulls hears Code through the hub: turn ends (`onEvent`), and owner
+    input, archive and delete (`onThreadChange`, `ThreadChange` in
+    `code.hub.ts`), so Code imports nothing from Pulls but the webhook's
+    `armReconcile`.
   - `pulls.checks.ts`: a check's log excerpt for the PR tab (`GET
     /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
 - **Reviews:** `apps/web/src/server/api/reviews/`, its own feature:

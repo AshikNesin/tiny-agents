@@ -1,4 +1,5 @@
 export {
+  EXEDEV_NAME,
   exedevHttpApi,
   ExedevApiError,
   type ExedevApi,

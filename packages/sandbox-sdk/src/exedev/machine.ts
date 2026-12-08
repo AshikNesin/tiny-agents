@@ -1,5 +1,6 @@
 import { createMemoryHostKeyStore, type HostKeyStore, type SshEndpoint } from "../ssh/connection";
 import type { SandboxMachine } from "../ssh/machine";
+import { pollUntil, singleFlight } from "../ready";
 import type { ExedevApi, ExedevVm } from "./api";
 import { exedevSshKey } from "./key";
 
@@ -22,19 +23,14 @@ export const EXEDEV_DEFAULT_USER = "exedev";
 const SETTLE_TIMEOUT_MS = 3 * 60_000;
 const POLL_MS = 2_000;
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 export function exedevMachine(options: ExedevMachineOptions): SandboxMachine {
   const { api, token } = options;
   const tag = options.tag ?? EXEDEV_DEFAULT_TAG;
   const settleTimeoutMs = options.settleTimeoutMs ?? SETTLE_TIMEOUT_MS;
   const pollMs = options.pollMs ?? POLL_MS;
-  const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? pause;
   const hostKeys = options.hostKeys ?? createMemoryHostKeyStore();
   const keyed = new Set<string>();
   let current: ExedevVm | undefined;
-  let preparing: Promise<void> | undefined;
 
   const choose = (vms: ExedevVm[]): ExedevVm | undefined => {
     if (options.vm) {
@@ -67,39 +63,40 @@ export function exedevMachine(options: ExedevMachineOptions): SandboxMachine {
   const running = async (vm: ExedevVm): Promise<ExedevVm> => {
     if (vm.status === "running") return vm;
     if (vm.status === "paused") await api.resume(vm.vm_name);
-    const deadline = now() + settleTimeoutMs;
-    let latest = vm;
-    for (;;) {
-      const seen = (await api.list()).find((each) => each.vm_name === vm.vm_name);
-      if (!seen) throw new Error(`The exe.dev VM ${vm.vm_name} is gone.`);
-      latest = seen;
-      if (latest.status === "running") return latest;
-      if (now() >= deadline) {
-        throw new Error(
+    const seen = async (): Promise<ExedevVm> => {
+      const found = (await api.list()).find((each) => each.vm_name === vm.vm_name);
+      if (!found) throw new Error(`The exe.dev VM ${vm.vm_name} is gone.`);
+      return found;
+    };
+    return pollUntil({
+      first: await seen(),
+      next: seen,
+      done: (latest) => latest.status === "running",
+      timedOut: (latest) =>
+        new Error(
           `The exe.dev VM ${vm.vm_name} has been ${latest.status} for over ${settleTimeoutMs / 60_000} minutes. Check it at exe.dev.`,
-        );
-      }
-      await sleep(pollMs);
-    }
+        ),
+      timeoutMs: settleTimeoutMs,
+      pollMs,
+      now: options.now,
+      sleep: options.sleep,
+    });
   };
 
-  const prepare = async () => {
+  const prepared = singleFlight(async () => {
     const vm = await running(await locate());
     if (!keyed.has(vm.vm_name)) {
       await api.addVmKey(vm.vm_name, exedevSshKey(token, vm.vm_name).publicKey);
       keyed.add(vm.vm_name);
     }
     current = vm;
-  };
+  });
 
   return {
     label: `exedev:${options.vm ?? tag}`,
 
     async ready() {
-      preparing ??= prepare().finally(() => {
-        preparing = undefined;
-      });
-      await preparing;
+      await prepared();
     },
 
     async dial(): Promise<SshEndpoint> {

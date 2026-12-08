@@ -4,7 +4,7 @@ import type { AppPlugin } from "../../plugins";
 import { codeHub } from "../code/code.hub";
 import { rearmReconcilers, registerPullJobs } from "./pulls.reconcile";
 import pullsRoutes from "./pulls.routes";
-import { readPullTurns } from "./pulls.service";
+import { readPullTurns, readThreadChanges } from "./pulls.service";
 
 export const pullsPlugin: AppPlugin = definePlugin({
   id: "pulls",
@@ -16,10 +16,17 @@ export const pullsPlugin: AppPlugin = definePlugin({
     const hub = codeHub();
     if (!hub) {
       logger.warn(
-        "Pulls: no Code hub runs, so turn ends are not read; start the code plugin before pulls",
+        "Pulls: no Code hub runs, so turn ends and thread changes are not read; start the code plugin before pulls",
       );
       return undefined;
     }
-    return { stop: readPullTurns(hub) };
+    const stopTurns = readPullTurns(hub);
+    const stopChanges = readThreadChanges(hub);
+    return {
+      stop() {
+        stopTurns();
+        stopChanges();
+      },
+    };
   },
 });

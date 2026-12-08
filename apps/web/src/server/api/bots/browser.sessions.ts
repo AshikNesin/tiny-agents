@@ -6,7 +6,7 @@ import {
 } from "@tiny-agents/sandbox/browser";
 import { pluginBrowserPlaces } from "../../plugins";
 import type { AppBrowserPlace } from "./browser-place";
-import { browserPlaceSetting, browserProviderSetting } from "./browser-settings";
+import { chosenPlaceId, placeSetting } from "../options/place-settings";
 import { appEnv, type AppEnv } from "../../env";
 import { isLocale, isTimeZone, option } from "../options/options";
 import { featureOn } from "../options/features";
@@ -16,14 +16,14 @@ const FALLBACK_PLACE = "local";
 
 const inputFor = (env: AppEnv) => (place: AppBrowserPlace) => ({
   env,
-  setting: browserPlaceSetting(place, env),
+  setting: placeSetting(place, env),
 });
 
 function browserPlace(env: AppEnv): AppBrowserPlace {
   return chooseBrowserPlace(
     pluginBrowserPlaces(),
     inputFor(env),
-    browserProviderSetting(env),
+    chosenPlaceId("browser", env),
     FALLBACK_PLACE,
   );
 }

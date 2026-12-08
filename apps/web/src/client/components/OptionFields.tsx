@@ -3,12 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
-import {
-  isOptionKey,
-  type OptionKey,
-  type OptionView,
-  type PlaceSocket,
-} from "../../shared/api/options";
+import type { OptionCard, OptionView, PlaceSocket } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
 import { useOptions, useSaveOption } from "../queries/options";
 
@@ -18,68 +13,16 @@ interface OptionLabel {
   placeholder?: string;
 }
 
-const LABELS: Record<OptionKey, OptionLabel> = {
-  pushoverApiToken: {
-    label: "Pushover application token",
-    hint: "Make an application on pushover.net and paste its API token.",
-  },
-  pushoverUserKey: {
-    label: "Pushover user key",
-    hint: "Your user (or group) key from the pushover.net dashboard.",
-  },
-  tinyfishApiKey: {
-    label: "TinyFish API key",
-    hint: "Turns on web search and web page reading for bots.",
-  },
-  browserAllowedPrivateHosts: {
-    label: "Private hosts the browser may open",
-    hint: "Comma-separated hosts on your own network. Empty blocks all private hosts.",
-    placeholder: "router.lan, 192.168.1.10",
-  },
-  browserLocale: {
-    label: "Browser language",
-    hint: "The language the browser tells sites.",
-    placeholder: "en-IN",
-  },
-  browserTimezone: {
-    label: "Browser time zone",
-    hint: "The time zone the browser tells sites.",
-    placeholder: "Asia/Kolkata",
-  },
-  sandboxEgressAllowlist: {
-    label: "Sandbox outbound allowlist",
-    hint: "Hosts, IPs or CIDRs that sandbox commands may reach, comma-separated. Empty allows all.",
-    placeholder: "github.com, 10.0.0.0/8",
-  },
-  computerDesktopSize: {
-    label: "Desktop size",
-    hint: "The size of the bots' desktop, WIDTHxHEIGHT.",
-    placeholder: "1280x800",
-  },
-  computerExtraPackages: {
-    label: "Extra desktop packages",
-    hint: "Debian packages to install on the desktop, comma-separated.",
-    placeholder: "libreoffice-calc, gimp",
-  },
-  timeZone: {
-    label: "Time zone",
-    hint: "The time zone bots use for today's date. Empty uses the server's.",
-    placeholder: "Asia/Kolkata",
-  },
-};
-
 function labelOf(option: OptionView): OptionLabel {
-  if (option.field) {
-    const { label, hint, placeholder } = option.field;
-    return { label, hint, placeholder: placeholder ?? undefined };
-  }
-  return isOptionKey(option.key) ? LABELS[option.key] : { label: option.key, hint: "" };
+  const about = option.field ?? option.core;
+  if (!about) return { label: option.key, hint: "" };
+  return { label: about.label, hint: about.hint, placeholder: about.placeholder ?? undefined };
 }
 
-export function OptionFields({ keys, onSaved }: { keys: OptionKey[]; onSaved?: () => void }) {
+export function OptionFields({ feature, onSaved }: { feature: OptionCard; onSaved?: () => void }) {
   return (
     <OptionList
-      pick={(options) => keys.flatMap((key) => options.filter((o) => o.key === key))}
+      pick={(options) => options.filter((o) => o.core?.feature === feature)}
       onSaved={onSaved}
     />
   );

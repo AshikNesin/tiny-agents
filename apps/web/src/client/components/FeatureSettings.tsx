@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { Switch } from "@groot/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
-import type { FeatureName, OptionKey } from "../../shared/api/options";
+import type { FeatureName } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
 import {
   useFeatures,
@@ -19,7 +19,6 @@ interface FeatureInfo {
   name: FeatureName;
   title: string;
   description: string;
-  keys: OptionKey[];
   needs?: FeatureName;
 }
 
@@ -29,34 +28,29 @@ const FEATURES: FeatureInfo[] = [
     title: "Sandbox",
     description:
       "Bots run commands, use files and the terminal on the place you choose: a VM you connect, or a machine a plugin offers. Code needs it too; Code starts or stops after a restart.",
-    keys: ["sandboxEgressAllowlist"],
   },
   {
     name: "browser",
     title: "Browser",
     description:
       "Bots open and use web pages. Without the sandbox, Chromium must be installed on this server and needs a lot of memory.",
-    keys: ["browserAllowedPrivateHosts", "browserLocale", "browserTimezone"],
   },
   {
     name: "computer",
     title: "Computer",
     description: "A desktop on the sandbox that bots see and click.",
-    keys: ["computerDesktopSize", "computerExtraPackages"],
     needs: "sandbox",
   },
   {
     name: "webSearch",
     title: "Web search",
     description: "Bots search and read the web through TinyFish.",
-    keys: ["tinyfishApiKey"],
   },
   {
     name: "voice",
     title: "Voice input",
     description:
       "A mic button in the composers. The first use downloads a speech model of about 730 MB.",
-    keys: [],
   },
 ];
 
@@ -89,7 +83,7 @@ export function FeatureSettings() {
           <CardDescription>What bots read as now.</CardDescription>
         </CardHeader>
         <CardContent>
-          <OptionFields keys={["timeZone"]} />
+          <OptionFields feature="clock" />
         </CardContent>
       </Card>
     </div>
@@ -106,7 +100,11 @@ function FeatureCard({
   blocked: boolean;
 }) {
   const save = useSaveFeature();
+  const options = useOptions();
   const [saving, setSaving] = useState(false);
+  const hasFields =
+    options.status !== "ready" ||
+    options.data.options.some((option) => option.core?.feature === feature.name);
   const toggle = async (next: boolean) => {
     setSaving(true);
     try {
@@ -140,23 +138,20 @@ function FeatureCard({
       {on && feature.name === "sandbox" && (
         <CardContent className="space-y-4">
           <SandboxPlace />
-          <OptionFields keys={feature.keys} />
+          <OptionFields feature={feature.name} />
         </CardContent>
       )}
       {on && feature.name === "browser" && (
         <CardContent className="space-y-4">
           <BrowserPlace />
-          <OptionFields keys={feature.keys} />
+          <OptionFields feature={feature.name} />
         </CardContent>
       )}
-      {on &&
-        feature.name !== "sandbox" &&
-        feature.name !== "browser" &&
-        feature.keys.length > 0 && (
-          <CardContent className="space-y-4">
-            <OptionFields keys={feature.keys} />
-          </CardContent>
-        )}
+      {on && feature.name !== "sandbox" && feature.name !== "browser" && hasFields && (
+        <CardContent className="space-y-4">
+          <OptionFields feature={feature.name} />
+        </CardContent>
+      )}
     </Card>
   );
 }

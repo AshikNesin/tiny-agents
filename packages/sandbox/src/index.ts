@@ -33,10 +33,12 @@ export {
 } from "@tiny-agents/browser-sdk";
 export {
   misconfiguredMachine,
-  settingsOrProblem,
+  settingsPlace,
   type PlaceEditorTarget,
   type PlaceField,
   type PlaceInput,
+  type PlaceSettings,
   type SandboxPlace,
   type SandboxTarget,
+  type SettingsPlace,
 } from "./place";

@@ -1,5 +1,6 @@
 import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
 import type { SandboxMachine } from "../ssh/machine";
+import { pollUntil, singleFlight } from "../ready";
 import {
   InstaboxApiError,
   type InstaboxApi,
@@ -30,8 +31,6 @@ const BUSY: readonly InstaboxState[] = [
 ];
 const BROKEN: readonly InstaboxState[] = ["error", "deleting", "deleted"];
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 export function instaboxHostKeyHash(fingerprint: string): string {
   const base64 = fingerprint.replace(/^sha256:/i, "");
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
@@ -53,10 +52,7 @@ export function instaboxMachine(options: InstaboxMachineOptions): SandboxMachine
   const templateId = options.templateId ?? INSTABOX_DEFAULT_TEMPLATE;
   const settleTimeoutMs = options.settleTimeoutMs ?? SETTLE_TIMEOUT_MS;
   const pollMs = options.pollMs ?? POLL_MS;
-  const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? pause;
   let id: string | undefined;
-  let preparing: Promise<string> | undefined;
 
   const locate = async (): Promise<InstaboxMachineInfo> =>
     (await api.findByName(name)) ?? (await api.create(name, templateId));
@@ -74,20 +70,20 @@ export function instaboxMachine(options: InstaboxMachineOptions): SandboxMachine
     }
   };
 
-  const settled = async (info: InstaboxMachineInfo): Promise<InstaboxMachineInfo> => {
-    const deadline = now() + settleTimeoutMs;
-    let current = info;
-    while (BUSY.includes(current.state)) {
-      if (now() >= deadline) {
-        throw new Error(
+  const settled = (info: InstaboxMachineInfo): Promise<InstaboxMachineInfo> =>
+    pollUntil({
+      first: info,
+      next: async (current) => (await api.get(current.id)) ?? (await locate()),
+      done: (current) => !BUSY.includes(current.state),
+      timedOut: (current) =>
+        new Error(
           `The Instabox sandbox ${name} has been ${current.state} for over ${settleTimeoutMs / 60_000} minutes. Check it in the Instabox dashboard.`,
-        );
-      }
-      await sleep(pollMs);
-      current = (await api.get(current.id)) ?? (await locate());
-    }
-    return current;
-  };
+        ),
+      timeoutMs: settleTimeoutMs,
+      pollMs,
+      now: options.now,
+      sleep: options.sleep,
+    });
 
   const bringUp = async (woken: InstaboxMachineInfo): Promise<InstaboxMachineInfo> => {
     const info = await settled(woken);
@@ -105,21 +101,17 @@ export function instaboxMachine(options: InstaboxMachineOptions): SandboxMachine
     throw new Error(`The Instabox sandbox ${name} is ${info.state}, which the app doesn't know.`);
   };
 
-  const prepare = async (): Promise<string> => {
+  const prepared = singleFlight(async (): Promise<void> => {
     id ??= (await locate()).id;
     const running = await bringUp(await wake(id));
     id = running.id;
-    return running.id;
-  };
+  });
 
   return {
     label: `instabox:${name}`,
 
     async ready() {
-      preparing ??= prepare().finally(() => {
-        preparing = undefined;
-      });
-      await preparing;
+      await prepared();
     },
 
     async dial(): Promise<SshEndpoint> {

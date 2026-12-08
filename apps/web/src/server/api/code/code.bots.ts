@@ -20,11 +20,10 @@ import {
 import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, type DeliveryRuntime } from "../bots/bots.delivery";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
-import { codeHub } from "./code.hub";
-import { listProjects, projectSettings, startProjectThread } from "./code.projects";
+import { codeHub, type SendLock } from "./code.hub";
+import { listProjects, projectSettings } from "./code.projects";
 import { archiveCodeThread } from "./code.lifecycle";
-import { startRun } from "./code.runs";
-import { recordTurn, withSendLock } from "./code.turns";
+import { sendLocked, startFirstTurn, withSendLock, type SendTarget } from "./code.turns";
 import {
   armHandoff,
   findHandoff,
@@ -33,7 +32,6 @@ import {
   startHandoff,
   type ThreadHandoff,
 } from "./code.handoffs";
-import { follow } from "./code.store";
 
 const DEFAULT_HANDOFF_HARNESS = "pi";
 
@@ -214,29 +212,32 @@ async function startOnce(
     cwd: slugOf(project),
   };
   const row = await startHandoff(claim, async () => {
-    const { threadId } = await startProjectThread(project, instance, {
-      message: input.task,
-      ...(input.model ? { model: input.model } : {}),
-      ...(caps.settings.defaultPermissionMode
-        ? { permissionMode: caps.settings.defaultPermissionMode }
-        : {}),
-    });
+    const { threadId } = await startFirstTurn(
+      project,
+      instance,
+      {
+        message: input.task,
+        ...(input.model ? { model: input.model } : {}),
+        ...(caps.settings.defaultPermissionMode
+          ? { permissionMode: caps.settings.defaultPermissionMode }
+          : {}),
+      },
+      { trigger: "bot" },
+    );
     return threadId;
   });
   if (!row) return claimedBefore((await findHandoffByKey(input.idempotencyKey))!);
-  await startRun(row.threadId, { trigger: "bot" });
-  const hub = codeHub();
-  void hub?.refresh(instance.id);
-  hub?.handedOff(row.threadId);
+  codeHub()?.handedOff(row.threadId);
   return toRecord(row);
 }
 
 async function sendArmed(
+  lock: SendLock,
   botId: string,
-  target: { instance: HarnessInstance; nativeId: string },
-  threadId: string,
+  target: SendTarget,
   input: SendInput,
 ): Promise<{ status: "accepted" | "queued" } | { error: "not_found" }> {
+  const threadId = target.id;
   const conversationId = String(input.conversationId);
   const armed = await armHandoff(botId, threadId, conversationId, async () => {
     const found = await outcomeOf(threadId);
@@ -252,20 +253,19 @@ async function sendArmed(
     };
   });
   if (!armed) return { error: "not_found" };
-  let result: { status: "accepted" | "queued" };
   try {
-    result = await target.instance.send(target.nativeId, {
-      message: input.message,
-      ...(input.queue ? { queue: true } : {}),
-    });
+    return await sendLocked(
+      lock,
+      target,
+      { message: input.message, ...(input.queue ? { queue: true } : {}) },
+      { trigger: "bot" },
+      armed.adopted,
+    );
   } catch (error) {
     await armed.undo();
     if (error instanceof HarnessError && error.status === 404) return { error: "not_found" };
     throw error;
   }
-  if (armed.adopted) await follow(target.instance.id, target.nativeId);
-  await recordTurn(threadId, { trigger: "bot" });
-  return result;
 }
 
 export const codeStore: CodeStore = {
@@ -295,10 +295,8 @@ export const codeStore: CodeStore = {
     if (!(await ownedThread(turn.bot, input.threadId)) && !turn.mayAdopt) {
       return { error: "not_found" };
     }
-    return withSendLock(input.threadId, async (current) =>
-      current
-        ? sendArmed(turn.bot.id, current, current.id, input)
-        : { error: "not_found" as const },
+    return withSendLock(input.threadId, async (current, lock) =>
+      current ? sendArmed(lock, turn.bot.id, current, input) : { error: "not_found" as const },
     );
   },
 
