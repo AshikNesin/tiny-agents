@@ -5,8 +5,6 @@ const CUE_ID = "__tiny_agents_agent_cue";
 const IDLE_MS = 15_000;
 const BOX_MS = 1_000;
 
-export const HIDE_AGENT_CUE = `#${CUE_ID}{display:none!important}`;
-
 interface Point {
   x: number;
   y: number;
@@ -28,6 +26,24 @@ export async function hideAgentCue(page: Page): Promise<void> {
   await page
     .evaluate((id) => document.getElementById(id)?.remove(), CUE_ID)
     .catch(survived("removing the agent cue"));
+}
+
+export async function withAgentCueHidden<T>(page: Page, work: () => Promise<T>): Promise<T> {
+  await page
+    .evaluate(setCueDisplay, { id: CUE_ID, display: "none" })
+    .catch(survived("hiding the agent cue"));
+  try {
+    return await work();
+  } finally {
+    await page
+      .evaluate(setCueDisplay, { id: CUE_ID, display: "" })
+      .catch(survived("showing the agent cue again"));
+  }
+}
+
+function setCueDisplay({ id, display }: { id: string; display: string }) {
+  const host = document.getElementById(id);
+  if (host) host.style.display = display;
 }
 
 function drawCue({ id, point, idleMs }: { id: string; point: Point | null; idleMs: number }) {
