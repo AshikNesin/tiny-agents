@@ -35,7 +35,7 @@ import { setVaultAlertSink } from "./api/vault/vault.alerts";
 import { importStoredSecrets } from "./api/vault/vault.import";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
 import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
-import { closeSandboxConnections, writeSandboxPublicKey } from "./api/sandbox/sandbox-host";
+import { closeSandboxConnections, prepareSandboxPlaces } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
 import { attachDictationWs } from "./api/dictation/dictation.ws";
 import { seedFeatures } from "./api/options/features";
@@ -79,7 +79,7 @@ if (config.sentry.dsn) {
 }
 
 seedFeatures(appEnv());
-writeSandboxPublicKey();
+prepareSandboxPlaces();
 registerJobHandlers();
 const app = createWebApp({
   clientAddress: peerClientAddress((c) => getConnInfo(c).remote.address),

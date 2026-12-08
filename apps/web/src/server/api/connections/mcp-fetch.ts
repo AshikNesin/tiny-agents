@@ -2,7 +2,6 @@ import { lookup } from "node:dns/promises";
 import type { McpFetch } from "@tiny-agents/agent";
 import {
   outboundFetch,
-  pinnedFetch,
   resolvePublic,
   type HostResolver,
   type OutboundPolicy,
@@ -19,21 +18,17 @@ export interface McpFetchOptions {
 
 export function mcpFetch(
   { allowPrivateNetwork, secretHeader }: McpFetchOptions,
-  send: PinnedFetch = pinnedFetch,
+  send?: PinnedFetch,
 ): McpFetch {
   const policy: OutboundPolicy = {
     allowPrivateNetwork,
     credentialHeaders: secretHeader ? ["authorization", secretHeader] : ["authorization"],
     httpsOnly: !allowPrivateNetwork,
     resolveHost,
-    send,
+    ...(send && { send }),
   };
   return async (input, init = {}) => {
     const target = await resolvePublic(new URL(String(input)), policy);
-    const response =
-      init.redirect === "manual"
-        ? await send(target.url, target.addresses, init)
-        : await outboundFetch(target, init, policy);
-    return response as unknown as Response;
+    return (await outboundFetch(target, init, policy)) as unknown as Response;
   };
 }

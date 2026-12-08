@@ -50,6 +50,7 @@ export interface App {
   mcpPrivateNetwork: boolean;
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
+  routineDispatches: Map<string, Promise<unknown>>;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
@@ -103,6 +104,7 @@ function emptyApp(): App {
     mcpPrivateNetwork: env.NODE_ENV !== "production",
     codeSuggestions: new Map(),
     reviewCheckouts: new Map(),
+    routineDispatches: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),

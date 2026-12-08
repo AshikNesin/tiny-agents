@@ -29,6 +29,7 @@ interface CaptureMessage {
   text: string;
   createdAt: number;
   peer?: unknown;
+  author?: unknown;
   status?: string;
 }
 
@@ -43,7 +44,7 @@ export function captureWindow(
   let latestOwnerAt = since;
   let ownerExchange = false;
   for (const m of messages) {
-    if (m.role === "user") ownerExchange = !m.peer;
+    if (m.role === "user") ownerExchange = !m.peer && !m.author;
     if (!ownerExchange) continue;
     if (m.createdAt <= since) continue;
     const text = (m.role === "user" ? stripAttachmentNotes(m.text) : m.text).trim();

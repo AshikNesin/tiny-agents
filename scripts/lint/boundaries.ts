@@ -346,6 +346,39 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "apps/web/src/**",
+    except: ["apps/web/src/server/plugins.ts"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "(^|/)[a-z0-9-]+-sandbox(/|$)",
+          message:
+            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "apps/web/src/**",
+    except: ["apps/web/src/server/api/microvm-sandbox/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/sandbox/microvm(/|$)",
+          message:
+            "R11: Only the microvm-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+        },
+      ],
+    },
+  },
+
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox/**",
     enabled: true,
     restrict: {
@@ -555,6 +588,36 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     scope,
     rule: "repo/no-hand-written-endpoint",
     ...(allow.length && { options: { allow } }),
+    enabled: true,
+  })),
+  ...[
+    "apps/web/src/server/**",
+    "packages/agent/src/**",
+    "packages/claude-code/src/**",
+    "packages/claude-worker/src/**",
+    "packages/code/src/**",
+    "packages/git/src/**",
+    "packages/github/src/**",
+    "packages/models/src/**",
+    "packages/plugin/src/**",
+    "packages/sandbox/src/**",
+  ].map((scope): BoundaryRule => ({
+    id: "R28",
+    kind: "plugin",
+    scope,
+    rule: "repo/no-raw-outbound",
+    except: [
+      "**/*.test.ts",
+      "packages/agent/src/node/outbound.ts",
+      "apps/web/src/server/api/models/models.fetch.ts",
+      "apps/web/src/server/api/dictation/dictation.engine.ts",
+      "packages/sandbox/src/browser-remote-cdp.ts",
+      "packages/sandbox/src/egress-proxy.ts",
+      "packages/agent/src/toolkits/web.ts",
+      "packages/github/src/https-transport.ts",
+      "packages/github/src/app-auth.ts",
+      "apps/web/src/server/api/skills/skills.parse.ts",
+    ],
     enabled: true,
   })),
   {

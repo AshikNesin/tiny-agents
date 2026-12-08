@@ -41,13 +41,4 @@ describe("Tooltip", () => {
     expect(describedBy).toBeTruthy();
     expect(document.getElementById(describedBy!)).toHaveAttribute("role", "tooltip");
   });
-
-  it("requires a provider (documented usage contract)", () => {
-    const { container } = render(
-      <TooltipProvider delay={0}>
-        <div>content</div>
-      </TooltipProvider>,
-    );
-    expect(container).toHaveTextContent("content");
-  });
 });

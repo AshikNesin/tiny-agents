@@ -2,11 +2,18 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { Switch } from "@groot/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
 import type { FeatureName, OptionKey } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
-import { useFeatures, useSandboxKey, useSaveFeature } from "../queries/options";
+import {
+  useFeatures,
+  useOptions,
+  useSandboxKey,
+  useSaveFeature,
+  useSaveOption,
+} from "../queries/options";
 import { CopyButton } from "./CopyButton";
-import { OptionFields } from "./OptionFields";
+import { OptionFields, PlaceOptionFields } from "./OptionFields";
 
 interface FeatureInfo {
   name: FeatureName;
@@ -21,8 +28,8 @@ const FEATURES: FeatureInfo[] = [
     name: "sandbox",
     title: "Sandbox",
     description:
-      "Bots run commands, use files and the terminal on a VM you connect. Code needs it too; Code starts or stops after a restart.",
-    keys: ["sandboxHost", "sandboxUser", "sandboxPort", "sandboxEgressAllowlist"],
+      "Bots run commands, use files and the terminal on the place you choose: a VM you connect, or a machine a plugin offers. Code needs it too; Code starts or stops after a restart.",
+    keys: ["sandboxEgressAllowlist"],
   },
   {
     name: "browser",
@@ -130,18 +137,88 @@ function FeatureCard({
           />
         </div>
       </CardHeader>
-      {on && feature.keys.length > 0 && (
+      {on && feature.name === "sandbox" && (
+        <CardContent className="space-y-4">
+          <SandboxPlace />
+          <OptionFields keys={feature.keys} />
+        </CardContent>
+      )}
+      {on && feature.name !== "sandbox" && feature.keys.length > 0 && (
         <CardContent className="space-y-4">
           <OptionFields keys={feature.keys} />
-          {feature.name === "sandbox" && <SandboxKey />}
         </CardContent>
       )}
     </Card>
   );
 }
 
-function SandboxKey() {
-  const key = useSandboxKey();
+function SandboxPlace() {
+  const options = useOptions();
+  const features = useFeatures();
+  const save = useSaveOption();
+  const [saving, setSaving] = useState(false);
+  if (options.status !== "ready" || features.status !== "ready") return null;
+  const places = features.data.sandboxPlaces;
+  const provider = options.data.options.find((o) => o.key === "sandboxProvider");
+  const chosen = provider?.value || "ssh";
+  const place = places.find((candidate) => candidate.id === chosen);
+  const pickable = places.filter((candidate) => candidate.inSettings);
+  const choose = async (next: string) => {
+    if (!next || next === chosen) return;
+    setSaving(true);
+    try {
+      await save("sandboxProvider", next);
+      const label = places.find((candidate) => candidate.id === next)?.label ?? next;
+      toast.success(`The sandbox runs on ${label}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to change where the sandbox runs"));
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (place && !place.inSettings) {
+    return place.note ? <p className="text-muted-foreground text-sm">{place.note}</p> : null;
+  }
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium" id="sandbox-place">
+          Where it runs
+        </p>
+        <ToggleGroup
+          value={chosen}
+          onValueChange={(next: string) => void choose(next)}
+          disabled={saving || provider?.env !== null}
+          spacing={0}
+          size="sm"
+          aria-labelledby="sandbox-place"
+        >
+          {pickable.map((candidate) => (
+            <ToggleGroupItem key={candidate.id} value={candidate.id}>
+              {candidate.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {provider?.env !== null && (
+          <p className="text-muted-foreground text-xs">
+            Set in the server environment as {provider?.env}.
+          </p>
+        )}
+        {!place && (
+          <p className="text-destructive text-sm">
+            No plugin here offers &quot;{chosen}&quot;. Choose another place.
+          </p>
+        )}
+      </div>
+      <PlaceOptionFields place={chosen} />
+      {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}
+      <SandboxKey place={chosen} />
+    </div>
+  );
+}
+
+function SandboxKey({ place }: { place: string }) {
+  const key = useSandboxKey(place);
   if (key.status === "failed") {
     return <p className="text-muted-foreground text-sm">{key.loadError}</p>;
   }

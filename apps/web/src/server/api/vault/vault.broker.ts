@@ -1,6 +1,6 @@
 import type { VaultBroker, VaultUse } from "@tiny-agents/agent";
 import { getAgentRuntime } from "../bots/bots.runtime";
-import { isUnattended, ownerTurnOf, type ChatReader } from "../bots/bots.owner";
+import { ownerTurnOf, type ChatReader } from "../bots/bots.owner";
 import { vaultAlert } from "./vault.alerts";
 import {
   audit,
@@ -14,9 +14,7 @@ import {
 
 async function who(conversation: number, runtime: () => ChatReader): Promise<UseContext> {
   const turn = await ownerTurnOf(conversation, runtime);
-  if (turn.status === "disabled") {
-    return { unattended: await isUnattended(conversation, runtime(), null) };
-  }
+  if (turn.status === "disabled") return { unattended: true, shared: true };
   const { bot } = turn.owner;
   return {
     botId: bot.id,

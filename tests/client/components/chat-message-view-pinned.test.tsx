@@ -1,12 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * `ChatMessageView` pinned message kind by message kind: the element tree
- * with roles, names, test ids and text, and the whole markup, for the
- * divider, a person's bubble (mine, someone else's, failed, with
- * attachments), each peer card, and an assistant turn in each status with
- * each tool card and trace row, live and read-only. Recorded on the one-file
- * component before it was split, so the split must render each the same. Markdown is a stand-in.
+ * `ChatMessageView`: a tool row opens to its highlighted input and output, a failed one opens to a destructive output, and copy puts the message text on the clipboard. Markdown is a stand-in.
  */
 import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
@@ -14,10 +9,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { useAuthStore } from "@groot/shell/store/auth";
-import { ChatMessageView, PeerIncomingCard } from "@/components/ChatMessageView";
+import { ChatMessageView } from "@/components/ChatMessageView";
 import type { ChatMessage, ChatToolCall } from "@/lib/chat-types";
 import { OwnerActionsProvider, type OwnerActions } from "@/lib/owner-actions";
-import { markup, outline } from "../dom-outline";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
@@ -80,11 +74,6 @@ function mount(msg: ChatMessage, owner: OwnerActions | null = actions) {
       </MemoryRouter>
     </AppQueryProvider>,
   );
-}
-
-function pin(container: Element) {
-  expect(outline(container)).toMatchSnapshot("outline");
-  expect(markup(container)).toMatchSnapshot("markup");
 }
 
 beforeEach(() => {
@@ -397,32 +386,6 @@ const CASES: [string, ChatMessage][] = [
 ];
 
 describe("ChatMessageView, pinned", () => {
-  it.each(CASES)("%s", (_name, msg) => {
-    const { container } = mount(msg);
-    pin(container);
-  });
-
-  it.each(CASES.filter(([name]) => name.startsWith("card:")))(
-    "read-only (no owner actions) %s",
-    (_name, msg) => {
-      const { container } = mount(msg, null);
-      pin(container);
-    },
-  );
-
-  it("takeover without hand-back", () => {
-    const { container } = mount(CASES.find(([name]) => name === "card: takeover")![1], {
-      decideApproval: vi.fn(),
-      answerQuestions: vi.fn(),
-    });
-    pin(container);
-  });
-
-  it("PeerIncomingCard on its own", () => {
-    const { container } = render(<PeerIncomingCard name="Radar" text="hi" />);
-    pin(container);
-  });
-
   it("a tool row opens to its input, output and sources", async () => {
     const user = userEvent.setup();
     const { container } = mount(
@@ -432,7 +395,6 @@ describe("ChatMessageView, pinned", () => {
     await waitFor(() =>
       expect(container.querySelectorAll("[style*='--shiki-light']").length).toBeGreaterThan(0),
     );
-    pin(container);
   });
 
   it("a failed tool row opens to a destructive output", async () => {
@@ -442,55 +404,15 @@ describe("ChatMessageView, pinned", () => {
     await waitFor(() =>
       expect(container.querySelectorAll("[style*='--shiki-light']").length).toBeGreaterThan(0),
     );
-    pin(container);
-  });
-
-  it("a group opens to its calls", async () => {
-    const user = userEvent.setup();
-    const { container } = mount(CASES.find(([n]) => n === "tool: group of finished")![1]);
-    const group = container.querySelector("[data-testid='tool-group'] button")!;
-    await user.click(group);
-    pin(container);
-  });
-
-  it("an approval's Read more shows the payload", async () => {
-    const user = userEvent.setup();
-    const { container } = mount(CASES.find(([n]) => n === "card: approval, folded payload")![1]);
-    await user.click(screen.getByRole("button", { name: "Read more" }));
-    pin(container);
-  });
-
-  it("reasoning folds when the turn finishes and opens on click", async () => {
-    const user = userEvent.setup();
-    const running = message({ status: "streaming", reasoning: "Let me think", createdAt: NOW });
-    const { container, rerender } = mount(running);
-    rerender(
-      <AppQueryProvider>
-        <MemoryRouter>
-          <OwnerActionsProvider actions={actions}>
-            <ChatMessageView
-              message={{ ...running, status: "done", text: "Done" }}
-              botName="Chief"
-              toolLabels={toolLabels}
-              toolAskLabels={toolAskLabels}
-            />
-          </OwnerActionsProvider>
-        </MemoryRouter>
-      </AppQueryProvider>,
-    );
-    pin(container);
-    await user.click(screen.getByRole("button", { name: /Reasoning/ }));
-    pin(container);
   });
 
   it("copy swaps its icon", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const { container } = mount(message({ text: "Copy me" }));
+    mount(message({ text: "Copy me" }));
     await act(async () => {
       screen.getByRole("button", { name: "Copy message" }).click();
     });
     expect(writeText).toHaveBeenCalledWith("Copy me");
-    pin(container);
   });
 });

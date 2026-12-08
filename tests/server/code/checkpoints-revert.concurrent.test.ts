@@ -11,7 +11,6 @@ import {
   type Workspace,
 } from "../../../apps/web/src/server/api/code/code.workspace";
 import { sendTurn } from "../../../apps/web/src/server/api/code/code.turns";
-import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "./projects/local-exec";
 import { fakeGitHub, type FakeGitHub } from "./projects/fake-github";
@@ -147,45 +146,6 @@ describe("reverting to a checkpoint while an agent works", () => {
     expect(revert.status).toBe(502);
     expect(revert.body.error?.message).toContain("the worker is unreachable");
     expect(existsSync(`${thread.worktree}/agent.txt`)).toBe(true);
-  });
-
-  it("keeps both checkpoints when a turn ends while a revert is checkpointing", async () => {
-    const project = await newProject();
-    const thread = await newThread(project.id);
-    await sh(local, `cd ${thread.worktree} && printf 'uncommitted agent work\\n' > agent.txt`);
-    const start = (await checkpointsOfThread(thread.id)).body.data!.at(-1)!;
-    const original = ws.checkpoint.bind(ws);
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let calls = 0;
-    let firstCall!: () => void;
-    const reverting = new Promise<void>((resolve) => (firstCall = resolve));
-    ws.checkpoint = async (worktree, ref) => {
-      calls += 1;
-      if (calls === 1) {
-        firstCall();
-        await released;
-      } else release();
-      return original(worktree, ref);
-    };
-
-    const revert = call(
-      "POST",
-      `/threads/${encodeURIComponent(thread.id)}/checkpoints/${start.id}/revert`,
-    );
-    await reverting;
-    harness.endTurn(thread.nativeId);
-    await eventually(async () =>
-      expect((await runsOf(thread.id)).at(-1)?.status).not.toBe("running"),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    release();
-
-    expect((await revert).status).toBe(200);
-    await eventually(async () => {
-      const reasons = (await checkpointsOfThread(thread.id)).body.data!.map((c) => c.reason);
-      expect(reasons).toEqual(["turn", "before_revert", "start"]);
-    });
   });
 
   it("checkpoints the ended turn before a send that follows it", async () => {

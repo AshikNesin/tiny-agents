@@ -1,11 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { FeatureName, FeaturesData, OptionKey, OptionsData } from "../../shared/api/options";
+import type { FeatureName, FeaturesData, OptionsData } from "../../shared/api/options";
 import { optionsApi } from "../lib/options-api";
 import { useResource } from "./resource";
 
 const OPTIONS_KEY = ["options"] as const;
 const FEATURES_KEY = ["features"] as const;
-const SANDBOX_KEY = ["features", "sandbox", "key"] as const;
 
 export const useOptions = () =>
   useResource(OPTIONS_KEY, () => optionsApi.list(), "Failed to load settings");
@@ -13,8 +12,12 @@ export const useOptions = () =>
 export const useFeatures = () =>
   useResource(FEATURES_KEY, () => optionsApi.features(), "Failed to load features");
 
-export const useSandboxKey = () =>
-  useResource(SANDBOX_KEY, () => optionsApi.sandboxKey(), "Failed to load the sandbox SSH key");
+export const useSandboxKey = (place: string) =>
+  useResource(
+    ["features", "sandbox", "key", place],
+    () => optionsApi.sandboxKey(),
+    "Failed to load the sandbox SSH key",
+  );
 
 export function useFeatureOn(name: FeatureName): boolean {
   const features = useFeatures();
@@ -28,7 +31,7 @@ export function usePluginOn(id: string): boolean | undefined {
 
 export function useSaveOption() {
   const client = useQueryClient();
-  return async (key: OptionKey, value: string) => {
+  return async (key: string, value: string) => {
     try {
       client.setQueryData<OptionsData>(
         OPTIONS_KEY,

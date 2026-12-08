@@ -325,6 +325,41 @@ describe("routine-fire dispatch", () => {
     expect(await sentJobs()).toHaveLength(0);
   });
 
+  it("a once still fires while a Run now of it is working, and then is done", async () => {
+    vi.mocked(runtime.createConversation)
+      .mockResolvedValueOnce(ROUTINE_CONVERSATION)
+      .mockResolvedValueOnce(43);
+    const { routine } = await seedBotAndRoutine({ kind: "once", at: SLOT.toISOString() });
+    const tested = new Date(SLOT.getTime() - 2 * 60_000);
+    await dispatchOccurrence(payloadOf(routine.id, tested, "manual"), tested);
+    vi.mocked(runtime.isBusy).mockImplementation((ref) => ref === ROUTINE_CONVERSATION);
+
+    await dispatchOccurrence(payloadOf(routine.id, SLOT), ON_TIME);
+
+    expect(vi.mocked(runtime.submit)).toHaveBeenCalledTimes(2);
+    expect(await runOf(routine.id, SLOT)).toMatchObject({ status: "awaiting", error: null });
+    expect(await routineRow(routine.id)).toMatchObject({ enabled: false, nextRunAt: null });
+  });
+
+  it("keeps a run that ended while its message was still being sent", async () => {
+    const { routine } = await seedBotAndRoutine({ kind: "cron", expr: "0 9 * * 1-5" });
+    const resolver = createRoutinesCompletionWatcher(runtime);
+    vi.mocked(runtime.submit).mockImplementation(async () => {
+      runtime.script.answer(
+        runRequestId(routine.id, SLOT),
+        { text: "Done fast." },
+        ROUTINE_CONVERSATION,
+      );
+      await resolver.resolveConversation(ROUTINE_CONVERSATION);
+    });
+
+    await dispatchOccurrence(payloadOf(routine.id, SLOT), ON_TIME);
+
+    const run = await runOf(routine.id, SLOT);
+    expect(run).toMatchObject({ status: "succeeded" });
+    expect(run?.submittedAt).toEqual(ON_TIME);
+  });
+
   it("a deleted routine (orphan job) acks and exits", async () => {
     const { routine } = await seedBotAndRoutine({ kind: "cron", expr: "0 9 * * 1-5" });
     const id = routine.id;
@@ -353,6 +388,26 @@ describe("routine-fire dispatch", () => {
     await dispatchOccurrence(payloadOf(routine.id, SLOT, "manual"), ON_TIME);
     expect(vi.mocked(runtime.submit)).toHaveBeenCalledTimes(1);
     expect(await sentJobs()).toHaveLength(0);
+  });
+
+  it("a Run now racing the scheduled fire does not start a second run beside it", async () => {
+    const { routine } = await seedBotAndRoutine({ kind: "interval", minutes: 60 });
+    let next = ROUTINE_CONVERSATION;
+    vi.mocked(runtime.createConversation).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(next++), 20)),
+    );
+    const busy = new Set<number>();
+    vi.mocked(runtime.submit).mockImplementation(async (ref) => {
+      busy.add(Number(ref));
+    });
+    vi.mocked(runtime.isBusy).mockImplementation((ref) => busy.has(Number(ref)));
+
+    await Promise.all([
+      dispatchOccurrence(payloadOf(routine.id, SLOT), ON_TIME),
+      runNow(routine.id),
+    ]);
+
+    expect(vi.mocked(runtime.submit)).toHaveBeenCalledTimes(1);
   });
 
   it("two Run now clicks in the same second are two runs", async () => {

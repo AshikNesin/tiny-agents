@@ -65,7 +65,7 @@ describe("C24: a failed second step", () => {
     expect((await local.listCandidates()).items).toHaveLength(1);
   });
 
-  it("vault item: the stored value stays when its row is refused", async () => {
+  it("vault item: the stored value is removed when its row is refused", async () => {
     refuseInserts("vault_items");
     const input = createItemSchema.parse({
       kind: "login",
@@ -77,9 +77,8 @@ describe("C24: a failed second step", () => {
     await expect(createItem(input)).rejects.toThrow("c24: vault_items insert refused");
 
     expect(await db.select().from(vaultItems)).toEqual([]);
-    const orphans = await unlinkedValues();
-    expect(orphans).toHaveLength(1);
-    expect((await local.listCandidates()).items[0]).toMatchObject({ title: "GitHub" });
+    expect(await unlinkedValues()).toEqual([]);
+    expect((await local.listCandidates()).items).toEqual([]);
   });
 
   it("upload: the stored original stays when its row is refused", async () => {

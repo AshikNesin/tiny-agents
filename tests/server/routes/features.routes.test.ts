@@ -3,7 +3,6 @@ import { like } from "drizzle-orm";
 import { users } from "@groot/core/database/schema";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { appEnv } from "../../../apps/web/src/server/env";
-import { option } from "../../../apps/web/src/server/api/options/options";
 import {
   features,
   seedFeatures,
@@ -11,8 +10,9 @@ import {
 } from "../../../apps/web/src/server/api/options/features";
 import {
   sandboxConnection,
-  sandboxEndpoint,
+  sandboxHostKeys,
 } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { vmEndpoint, vmHost } from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
 import {
   generateSshKey,
   generateSshKeyPair,
@@ -113,7 +113,7 @@ describe("seedFeatures", () => {
       webSearch: false,
       voice: true,
     });
-    expect(option("sandboxHost")).toBe("tiny-agents-vm");
+    expect(vmHost()).toBe("tiny-agents-vm");
   });
 
   it("leaves every feature off on a new install, and runs once", () => {
@@ -137,7 +137,7 @@ describe("sandbox SSH key", () => {
     expect(publicKey).toMatch(/^ssh-ed25519 [A-Za-z0-9+/=]+ tiny-agents$/);
     expect((await key()).body.data?.publicKey).toBe(publicKey);
     vi.stubEnv("SANDBOX_HOST", "vm.example");
-    expect(sshPublicKey(sandboxEndpoint()?.privateKey ?? "")).toBe(publicKey);
+    expect(sshPublicKey(vmEndpoint(appEnv(), sandboxHostKeys())?.privateKey ?? "")).toBe(publicKey);
   });
 
   it("shows the public half of a key set in SANDBOX_SSH_KEY instead", async () => {

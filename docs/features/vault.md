@@ -104,7 +104,9 @@ Per item, set in the Vault UI:
 A turn counts as **unattended** when it runs in a routine's own conversation
 (every routine run) or when the chat's latest
 user message is a delivery from another bot. When in doubt it counts as
-unattended, which only ever refuses more.
+unattended, which only ever refuses more. A conversation whose bot can't be
+found (`who` in `vault.broker.ts`) counts as unattended and shared, so every
+use there is refused or asks the owner.
 
 ## Audiences
 

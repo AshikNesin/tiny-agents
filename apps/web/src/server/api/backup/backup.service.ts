@@ -1,4 +1,5 @@
-import { createReadStream, existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Zip, ZipPassThrough } from "fflate";
@@ -15,7 +16,7 @@ interface Entry {
 function filesUnder(root: string, prefix: string): Entry[] {
   if (!existsSync(root)) return [];
   return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((item) => item.isFile())
+    .filter((item) => item.isFile() && !item.name.endsWith(".tmp"))
     .map((item) => {
       const file = path.join(item.parentPath, item.name);
       return { name: `${prefix}/${path.relative(root, file).split(path.sep).join("/")}`, file };
@@ -41,12 +42,22 @@ async function snapshots(dir: string): Promise<Entry[]> {
   return entries;
 }
 
-function addFile(zip: Zip, entry: Entry): Promise<void> {
+async function addFile(zip: Zip, entry: Entry): Promise<void> {
+  const handle = await open(entry.file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!handle) return;
   const part = new ZipPassThrough(entry.name);
-  part.mtime = statSync(entry.file).mtime;
+  part.mtime = (
+    await handle.stat().catch(async (error: unknown) => {
+      await handle.close();
+      throw error;
+    })
+  ).mtime;
   zip.add(part);
   return new Promise((resolve, reject) => {
-    const stream = createReadStream(entry.file);
+    const stream = handle.createReadStream();
     stream.on("data", (chunk) => part.push(chunk as Buffer));
     stream.on("end", () => {
       part.push(new Uint8Array(0), true);
