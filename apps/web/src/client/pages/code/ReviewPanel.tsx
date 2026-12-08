@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, FileDiff as FileDiffIcon, GitBranch, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button, EmptyState, monoClass } from "@groot/ui";
@@ -7,7 +7,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
-import { useRefreshOn, useResource } from "../../queries/resource";
+import { useResource } from "../../queries/resource";
 import { useThreadPulls } from "../../lib/code/use-thread-pulls";
 import { codeKeys } from "../../lib/code/keys";
 import type { CheckpointView } from "../../../shared/api/code";
@@ -35,7 +35,7 @@ export function ReviewPanel({
   const confirm = useConfirm();
   const [scope, setScope] = useState("base");
   const worktreeScope = scope === "base";
-  const { reload, refresh, workspace } = useReviewFiles(threadId, scope);
+  const { refresh, workspace } = useReviewFiles(threadId, scope);
   const checkpointList = useResource(
     codeKeys.checkpoints(threadId),
     () => projectsApi.checkpoints({ params: { id: threadId } }),
@@ -46,12 +46,6 @@ export function ReviewPanel({
   const view = useDiffView();
 
   const pulls = useThreadPulls(threadId, { fresh: false });
-  const { refresh: rereadCheckpoints } = checkpointList;
-  const { reload: rereadPulls } = pulls;
-  const rereadAfterEdit = useCallback(async () => {
-    await Promise.all([rereadCheckpoints(), rereadPulls()]);
-  }, [rereadCheckpoints, rereadPulls]);
-  useRefreshOn(reload, rereadAfterEdit);
   const branch = pulls.view ? { name: pulls.view.branch, ahead: pulls.view.ahead } : null;
 
   const revert = async () => {

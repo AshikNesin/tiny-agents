@@ -19,7 +19,6 @@ export const ids = {
 
 export function useFileDiffs<F extends WorkspaceFile>(
   scopeKey: string,
-  readKey: string,
   files: F[],
   isFolded: (f: F) => boolean,
   read: (path: string) => Promise<ReviewFileDiff>,
@@ -42,10 +41,7 @@ export function useFileDiffs<F extends WorkspaceFile>(
   }, [scopeKey]);
   const current = state.scope === scopeKey ? state : null;
 
-  const keyOf = useCallback(
-    (f: F) => `${scopeKey}\u0000${readKey}\u0000${f.path}\u0000${f.hash}`,
-    [scopeKey, readKey],
-  );
+  const keyOf = useCallback((f: F) => `${scopeKey}\u0000${f.path}\u0000${f.hash}`, [scopeKey]);
   const wanted = files.filter((f) => !isFolded(f) && !current?.byKey.has(keyOf(f)));
   const wantedKey = wanted.map(keyOf).join("\n");
   useEffect(() => {
