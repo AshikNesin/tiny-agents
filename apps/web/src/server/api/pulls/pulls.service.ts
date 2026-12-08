@@ -21,6 +21,7 @@ import {
   projectView,
   repoOf,
   requireProjectThread,
+  threadWorktree,
 } from "../code/code.projects";
 import {
   appCommentIds,
@@ -78,12 +79,8 @@ export async function publish(
   threadId: string,
   input: { title?: string; body?: string; commit?: boolean } = {},
 ): Promise<CodePullRow> {
-  const { thread, project } = await requireProjectThread(threadId);
-  if (!thread.worktree || !thread.branch) {
-    throw Boom.badRequest("The thread has no worktree; unarchive it first.");
-  }
+  const { thread, project, ws } = await threadWorktree(threadId);
   const services = codeGitHub();
-  const ws = await services.workspace(project);
   const repo = repoOf(project);
   if (input.commit && (await ws.uncommitted(thread.worktree)).length > 0) {
     const login = await (
@@ -418,14 +415,10 @@ function landingUnknownWhenGitFails(error: unknown): null {
 }
 
 export async function pushBase(threadId: string): Promise<void> {
-  const { thread, project } = await requireProjectThread(threadId);
-  if (!thread.worktree) throw Boom.badRequest("The thread has no worktree; unarchive it first.");
-  const ws = await codeGitHub().workspace(project);
-  await ws
-    .pushBase(thread.worktree, repoOf(project), project.baseBranch)
-    .catch((error: unknown) => {
-      throw Boom.conflict(githubMessage(error));
-    });
+  const { worktree, project, ws } = await threadWorktree(threadId);
+  await ws.pushBase(worktree, repoOf(project), project.baseBranch).catch((error: unknown) => {
+    throw Boom.conflict(githubMessage(error));
+  });
 }
 
 export async function threadPulls(threadId: string, fresh = true): Promise<ThreadPullsView> {

@@ -1249,7 +1249,7 @@ describe("Auto-fix", () => {
 });
 
 describe("thread lifecycle", () => {
-  it("removes the worktree on archive and turns Auto-fix off; the branch stays", async () => {
+  it("removes the worktree on archive and turns Auto-fix off; revert and publish refuse alike; the branch stays", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const { archiveCodeThread } =
@@ -1260,10 +1260,13 @@ describe("thread lifecycle", () => {
     const enc = encodeURIComponent(thread.id);
     const [start] = (await call<CheckpointView[]>("GET", `/threads/${enc}/checkpoints`)).body.data!;
     const revert = await call("POST", `/threads/${enc}/checkpoints/${start!.id}/revert`);
-    expect([revert.status, revert.body.error?.message]).toEqual([
+    const publish = await call("POST", `/threads/${enc}/publish`, {});
+    const archivedWorktree = [
       404,
-      "Its worktree went when the thread was archived. Unarchive it to see the changes.",
-    ]);
+      "Its worktree went when the thread was archived. Unarchive it first.",
+    ];
+    expect([revert.status, revert.body.error?.message]).toEqual(archivedWorktree);
+    expect([publish.status, publish.body.error?.message]).toEqual(archivedWorktree);
     expect(
       await sh(local, `git -C ${project.checkoutPath} rev-parse --verify ${thread.branch}`),
     ).toMatch(/^[0-9a-f]{40}$/);

@@ -4,7 +4,8 @@ import { logger } from "@groot/core/logger";
 import { notificationService } from "@groot/core/notification/notification.service";
 import type { HarnessInstance, TurnOutcome } from "@tiny-agents/code/server";
 import { repoSlug, type GitHubClient } from "@tiny-agents/github";
-import type { CodeAutofixPass, CodeProjectRow, CodePullRow, CodeThreadRow } from "../../db";
+import { HttpError } from "@groot/core/errors";
+import type { CodeAutofixPass, CodeProjectRow, CodePullRow } from "../../db";
 import { codePullUpdate } from "../notifications/notifications.events";
 import { APP_MARKER, type AutofixItem } from "./pulls.autofix";
 import { codeGitHub } from "../code/code.github";
@@ -14,7 +15,9 @@ import {
   projectThread,
   repoOf,
   scriptsFor,
+  threadWorktree,
   withWorkflowInstructions,
+  type LiveThread,
 } from "../code/code.projects";
 import {
   claimPass,
@@ -26,7 +29,7 @@ import {
 } from "./pulls.store";
 import { sendLocked, stopTurn, withSendLock } from "../code/code.turns";
 import { workflowOf } from "../../../shared/code-status";
-import { matchesGlob, WorkspaceError } from "../code/code.workspace";
+import { matchesGlob, WorkspaceError, type Workspace } from "../code/code.workspace";
 import { PASS_HEAD } from "../../../shared/code-messages";
 
 const REPORT_FENCE = "autofix-report";
@@ -108,18 +111,24 @@ function passMessage(
 interface PassContext {
   pull: CodePullRow;
   project: CodeProjectRow;
-  thread: CodeThreadRow;
+  thread: LiveThread;
+  ws: Workspace;
   instance: HarnessInstance;
   nativeId: string;
 }
 
+function passCannotRunWithout(error: unknown): string {
+  if (error instanceof HttpError) return error.message;
+  throw error;
+}
+
 async function contextOf(pull: CodePullRow): Promise<PassContext | string> {
-  const found = await projectThread(pull.threadId);
-  if (!found) return "The thread is no longer in a project.";
-  if (!found.thread.worktree) return "The thread has no worktree (it is archived).";
+  const found = await threadWorktree(pull.threadId).catch(passCannotRunWithout);
+  if (typeof found === "string") return found;
   const target = codeHub()?.resolve(pull.threadId);
   if (!target) return "No harness serves the thread now.";
-  return { pull, ...found, instance: target.instance, nativeId: target.nativeId };
+  const { thread, project, ws } = found;
+  return { pull, thread, project, ws, instance: target.instance, nativeId: target.nativeId };
 }
 
 function notifyNeedsYou(pull: CodePullRow, reason: string) {
@@ -210,8 +219,8 @@ export async function startPass(
     });
     return undefined;
   }
+  const { ws } = ctx;
   const services = codeGitHub();
-  const ws = await services.workspace(ctx.project);
   const repo = repoOf(ctx.project);
   return withSendLock(pull.threadId, async (target, lock) => {
     if (!target) {
@@ -219,7 +228,7 @@ export async function startPass(
       return undefined;
     }
     try {
-      await ws.syncToRemote(ctx.thread.worktree!, repo, ctx.thread.branch!);
+      await ws.syncToRemote(ctx.thread.worktree, repo, ctx.thread.branch);
     } catch (error) {
       await stop(
         pass,
@@ -232,8 +241,8 @@ export async function startPass(
     try {
       const github = await services.client(ctx.project);
       const settings = projectSettings(ctx.project.settings);
-      const scripts = await scriptsFor(ctx.project, ws, ctx.thread.worktree!);
-      const startSha = await ws.headSha(ctx.thread.worktree!);
+      const scripts = await scriptsFor(ctx.project, ws, ctx.thread.worktree);
+      const startSha = await ws.headSha(ctx.thread.worktree);
       const message = withWorkflowInstructions(
         passMessage(await withLogs(github, ctx.project, items), {
           check: scripts.check,
@@ -277,10 +286,10 @@ export async function finishPass(pass: CodeAutofixPass, outcome?: TurnOutcome): 
   if (!pull) return;
   const ctx = await contextOf(pull);
   if (typeof ctx === "string") return stop(pass, pull, "send_failed", ctx);
+  const { ws } = ctx;
   const services = codeGitHub();
-  const ws = await services.workspace(ctx.project);
   const repo = repoOf(ctx.project);
-  const worktree = ctx.thread.worktree!;
+  const worktree = ctx.thread.worktree;
   const settings = projectSettings(ctx.project.settings);
 
   const head = await ws.headSha(worktree);
@@ -327,7 +336,7 @@ export async function finishPass(pass: CodeAutofixPass, outcome?: TurnOutcome): 
   }
   let pushed: string;
   try {
-    pushed = await ws.push(worktree, repo, ctx.thread.branch!);
+    pushed = await ws.push(worktree, repo, ctx.thread.branch);
   } catch (error) {
     return stop(pass, pull, "rejected", error instanceof Error ? error.message : String(error));
   }

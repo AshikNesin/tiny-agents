@@ -325,15 +325,17 @@ export async function requireProjectThread(
   return found;
 }
 
+export type LiveThread = CodeThreadRow & { worktree: string; branch: string };
+
 export async function threadWorktree(threadId: string) {
   const { thread, project } = await requireProjectThread(threadId);
-  if (!thread.worktree || !thread.branch) {
-    throw Boom.notFound(
-      "Its worktree went when the thread was archived. Unarchive it to see the changes.",
-    );
+  const { worktree, branch } = thread;
+  if (!worktree || !branch) {
+    throw Boom.notFound("Its worktree went when the thread was archived. Unarchive it first.");
   }
   const ws = await codeGitHub().workspace(project);
-  return { thread, project, worktree: thread.worktree, branch: thread.branch, ws };
+  const live: LiveThread = { ...thread, worktree, branch };
+  return { thread: live, project, worktree, branch, ws };
 }
 
 export async function scriptsFor(
@@ -488,10 +490,11 @@ async function installThreadTrailer(
 
 export async function onProjectThreadArchived(threadId: string, archived: boolean): Promise<void> {
   const found = await projectThread(threadId);
-  if (!found?.thread.branch) return;
+  const branch = found?.thread.branch;
+  if (!found || !branch) return;
   const { thread, project } = found;
   const ws = await codeGitHub().workspace(project);
-  const path = thread.worktree ?? worktreePath(project, thread.branch!);
+  const path = thread.worktree ?? worktreePath(project, branch);
   if (archived) {
     if (!thread.worktree) return;
     const scripts = await scriptsFor(project, ws, path);
@@ -505,8 +508,8 @@ export async function onProjectThreadArchived(threadId: string, archived: boolea
     return;
   }
   if (thread.worktree && (await ws.exists(thread.worktree))) return;
-  await ws.addWorktreeForBranch(project.checkoutPath, path, thread.branch!);
-  await installThreadTrailer(ws, project, thread.branch!, path, threadId);
+  await ws.addWorktreeForBranch(project.checkoutPath, path, branch);
+  await installThreadTrailer(ws, project, branch, path, threadId);
   const scripts = await scriptsFor(project, ws, path);
   if (scripts.setup) await ws.runScript(path, scripts.setup);
   await db.update(codeThreads).set({ worktree: path }).where(eq(codeThreads.id, threadId));
