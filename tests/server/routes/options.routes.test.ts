@@ -3,6 +3,7 @@ import { eq, like } from "drizzle-orm";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { option, resealOptions } from "../../../apps/web/src/server/api/options/options";
 import { sandboxSettingDefs } from "../../../apps/web/src/server/api/sandbox/sandbox-settings";
+import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import type {
   FeaturesData,
   OptionsData,
@@ -134,6 +135,68 @@ describe("options routes", () => {
 
   it("answer 404 for a name that is not a setting", async () => {
     expect((await save("nope", "x")).status).toBe(404);
+  });
+});
+
+describe("where the browser runs, in Settings", () => {
+  const cdpHint =
+    "The browser runs at a CDP URL, which has no live view here. Open its service's own page to watch it.";
+
+  it("saves the CDP place and its URL, and the browser then runs there", async () => {
+    vi.stubEnv("BROWSER_EXECUTABLE_PATH", "");
+    vi.stubEnv("BROWSER_CDP_URL", "");
+    vi.stubEnv("BROWSER_PROVIDER", "");
+    expect((await save("browserProvider", "cdp")).status).toBe(200);
+    const res = await save("browserCdpUrl", "wss://browser.example/devtools/browser/abc");
+    expect(res.status).toBe(200);
+    expect(find(res.body.data, "browserCdpUrl")).toEqual({
+      key: "browserCdpUrl",
+      secret: false,
+      value: "wss://browser.example/devtools/browser/abc",
+      set: true,
+      env: null,
+      field: {
+        socket: "browser",
+        place: "cdp",
+        label: "CDP URL",
+        hint: "The browser's DevTools WebSocket (ws:// or wss://) or HTTP endpoint.",
+        placeholder: "wss://browser.example/devtools/browser/…",
+      },
+    });
+    expect(browserLiveViewHint()).toBe(cdpHint);
+  });
+
+  it("keeps the CDP token sealed and never sends it back", async () => {
+    const res = await save("browserCdpToken", "cdp-secret-1");
+    expect(find(res.body.data, "browserCdpToken")).toMatchObject({
+      secret: true,
+      value: null,
+      set: true,
+    });
+    const row = db.select().from(kv).where(eq(kv.key, "OPTION:browserCdpToken")).get();
+    expect(row?.value).not.toContain("cdp-secret-1");
+  });
+
+  it("refuses a place no plugin offers, and a CDP URL that is not one", async () => {
+    const place = await save("browserProvider", "upsy");
+    expect(place.status).toBe(400);
+    expect(JSON.stringify(place.body)).toContain(
+      '\\"upsy\\" is not a place the browser runs here: local or cdp or sandbox.',
+    );
+    const url = await save("browserCdpUrl", "ftp://browser.example");
+    expect(url.status).toBe(400);
+    expect(JSON.stringify(url.body)).toContain(
+      "A CDP URL starts with ws://, wss://, http:// or https://.",
+    );
+  });
+
+  it("lists the browser places for the Settings card", async () => {
+    const res = await api<FeaturesData>(app, "/api/v1/features", { token });
+    expect(res.body.data!.browserPlaces.map((place) => [place.id, place.label])).toEqual([
+      ["local", "This server"],
+      ["cdp", "A CDP URL"],
+      ["sandbox", "The sandbox"],
+    ]);
   });
 });
 

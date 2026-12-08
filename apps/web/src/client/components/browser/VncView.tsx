@@ -1,21 +1,9 @@
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
+import { remapMetaChord, remoteWindowSize, type KeyStroke } from "@tiny-agents/live-view";
+import { LiveView, type LiveViewHandle } from "@tiny-agents/live-view/react";
 import { botVncTicket, resizeBotBrowser } from "../../lib/vnc-session";
-import {
-  reconnectingSocket,
-  remapMetaChord,
-  remoteWindowSize,
-  type KeyStroke,
-} from "@tiny-agents/live-view";
 import { isMac } from "../../lib/platform";
 import { ignoreClipboardRefusal, sayClipboardReadRefused } from "../../lib/clipboard";
-import { createRfb, type RfbClient } from "../../lib/novnc";
 import type { VncTicket } from "../../../shared/api/live";
 import { socketUrl } from "../../lib/socket-url";
 
@@ -41,14 +29,11 @@ interface VncViewProps {
 const RESIZE_DEBOUNCE_MS = 150;
 const FIT_RETRIES = 2;
 const FIT_RETRY_MS = 1000;
+const FIT_AFTER_CONNECT_MS = 300;
 const PASTE_SETTLE_MS = 80;
 
 function resizeFailedSoFitRetries(): boolean {
   return false;
-}
-
-function sendStrokes(rfb: RfbClient, strokes: KeyStroke[]): void {
-  for (const stroke of strokes) rfb.sendKey(stroke.keysym, stroke.code, stroke.down);
 }
 
 const PASTE_CHORD = {
@@ -57,6 +42,10 @@ const PASTE_CHORD = {
   shiftKey: false,
   altKey: false,
 } as const;
+
+function copyToClipboard(text: string): void {
+  void navigator.clipboard?.writeText(text).catch(ignoreClipboardRefusal);
+}
 
 export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
   {
@@ -71,7 +60,6 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
   },
   ref,
 ) {
-  const remoteResizeRef = useRef(remoteResize);
   const ticketRef = useRef(ticket);
   useEffect(() => {
     ticketRef.current = ticket;
@@ -81,21 +69,16 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
     resizeRef.current = resize;
   }, [resize]);
   const hostRef = useRef<HTMLDivElement>(null);
-  const rfbRef = useRef<RfbClient | null>(null);
+  const viewRef = useRef<LiveViewHandle>(null);
   const interactiveRef = useRef(interactive);
+  useEffect(() => {
+    interactiveRef.current = interactive;
+  }, [interactive]);
   const onStateRef = useRef(onState);
-  const fitRef = useRef<() => void>(() => undefined);
-
   useEffect(() => {
     onStateRef.current = onState;
   }, [onState]);
-
-  useLayoutEffect(() => {
-    remoteResizeRef.current = remoteResize;
-    const rfb = rfbRef.current;
-    if (rfb && kind === "browser" && rfb.resizeSession !== remoteResize)
-      rfb.resizeSession = remoteResize;
-  }, [remoteResize, kind]);
+  const fitRef = useRef<() => void>(() => undefined);
 
   const onDisplaySizeRef = useRef(onDisplaySize);
   useEffect(() => {
@@ -119,79 +102,30 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    interactiveRef.current = interactive;
-    const rfb = rfbRef.current;
-    if (!rfb) return;
-    rfb.viewOnly = !interactive;
-    if (interactive) rfb.focus({ preventScroll: true });
-  }, [interactive]);
+  const target = useCallback(async () => {
+    const found = await (ticketRef.current ? ticketRef.current() : botVncTicket(kind, botId));
+    return { url: socketUrl(found.path), scale: found.scale };
+  }, [botId, kind]);
 
   const paste = useCallback(async () => {
-    const rfb = rfbRef.current;
-    if (!rfb) return;
+    const view = viewRef.current;
+    if (!view) return;
     const text = await navigator.clipboard.readText();
-    if (text) rfb.clipboardPasteFrom(text);
+    if (text) view.paste(text);
     await new Promise((resolve) => setTimeout(resolve, PASTE_SETTLE_MS));
     const strokes = remapMetaChord(PASTE_CHORD);
-    if (strokes) sendStrokes(rfb, strokes);
+    if (strokes) view.sendKeys(strokes);
   }, []);
 
   useImperativeHandle(
     ref,
     () => ({
       paste,
-      sendKeys: (strokes) => {
-        const rfb = rfbRef.current;
-        if (rfb && interactiveRef.current) sendStrokes(rfb, strokes);
-      },
-      focus: () => rfbRef.current?.focus({ preventScroll: true }),
+      sendKeys: (strokes) => viewRef.current?.sendKeys(strokes),
+      focus: () => viewRef.current?.focus(),
     }),
     [paste],
   );
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const socket = reconnectingSocket<{ path: string; scale: number }, RfbClient>(
-      {
-        ticket: () => (ticketRef.current ? ticketRef.current() : botVncTicket(kind, botId)),
-        open: async (ticket, events) => {
-          const rfb =
-            kind === "computer"
-              ? await createRfb(host, socketUrl(ticket.path), ticket.scale, {
-                  remoteResize: false,
-                })
-              : await createRfb(host, socketUrl(ticket.path), ticket.scale);
-          rfbRef.current = rfb;
-          if (kind === "browser") rfb.resizeSession = remoteResizeRef.current;
-          rfb.viewOnly = !interactiveRef.current;
-          rfb.addEventListener("connect", () => {
-            events.live();
-            if (interactiveRef.current) rfb.focus({ preventScroll: true });
-            setTimeout(() => fitRef.current(), 300);
-          });
-          rfb.addEventListener("disconnect", () => {
-            if (rfbRef.current === rfb) rfbRef.current = null;
-            events.dropped();
-          });
-          rfb.addEventListener("clipboard", (event) => {
-            const text = (event as CustomEvent<{ text: string }>).detail.text;
-            void navigator.clipboard?.writeText(text).catch(ignoreClipboardRefusal);
-          });
-          return rfb;
-        },
-        close: (rfb) => {
-          if (rfbRef.current === rfb) rfbRef.current = null;
-          rfb.disconnect();
-        },
-      },
-      (state) => {
-        if (state !== "closed") onStateRef.current(state);
-      },
-    );
-    return () => socket.close();
-  }, [botId, kind]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -245,8 +179,8 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
     const host = hostRef.current;
     if (!host || !isMac()) return;
     const onKey = (event: KeyboardEvent) => {
-      const rfb = rfbRef.current;
-      if (!rfb || !interactiveRef.current) return;
+      const view = viewRef.current;
+      if (!view || !interactiveRef.current) return;
       if (event.key !== "Meta" && !event.metaKey) return;
       event.preventDefault();
       event.stopPropagation();
@@ -256,7 +190,7 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
         return;
       }
       const strokes = remapMetaChord(event);
-      if (strokes) sendStrokes(rfb, strokes);
+      if (strokes) view.sendKeys(strokes);
     };
     host.addEventListener("keydown", onKey, true);
     host.addEventListener("keyup", onKey, true);
@@ -271,6 +205,21 @@ export const VncView = forwardRef<VncHandle, VncViewProps>(function VncView(
       ref={hostRef}
       className="bg-muted absolute inset-0"
       data-testid={kind === "computer" ? "computer-vnc" : "browser-vnc"}
-    />
+    >
+      <LiveView
+        key={`${kind}:${botId}`}
+        ref={viewRef}
+        className="h-full w-full"
+        url={target}
+        interactive={interactive}
+        remoteResize={kind === "browser" && remoteResize}
+        onClipboard={copyToClipboard}
+        onState={(state) => {
+          if (state === "closed") return;
+          onStateRef.current(state);
+          if (state === "live") setTimeout(() => fitRef.current(), FIT_AFTER_CONNECT_MS);
+        }}
+      />
+    </div>
   );
 });

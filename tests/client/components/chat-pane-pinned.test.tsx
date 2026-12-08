@@ -27,17 +27,7 @@ vi.mock("streamdown", () => ({
     <div data-stand-in="streamdown">{children}</div>
   ),
 }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () =>
-    Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    }),
-  ),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const browserClosed: BrowserStatus = {
   active: false,

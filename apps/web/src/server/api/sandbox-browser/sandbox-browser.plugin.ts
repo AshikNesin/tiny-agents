@@ -6,9 +6,10 @@ import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
 
 const sandboxBrowserPlace: AppBrowserPlace = {
   id: "sandbox",
-  label: "Chrome on the sandbox, with a live view",
-  claims: (env) => sandboxConnection(env) !== undefined,
-  transport: (env, region) => {
+  label: "The sandbox",
+  note: "Chrome on the sandbox, with a live view you can watch and take over.",
+  claims: ({ env }) => sandboxConnection(env) !== undefined,
+  transport: ({ env }, region) => {
     const connection = sandboxConnection(env);
     if (!connection) {
       throw new Error(
@@ -17,7 +18,7 @@ const sandboxBrowserPlace: AppBrowserPlace = {
     }
     return createRemoteCdpTransport({ connection, ...region });
   },
-  liveViewHint: (env) =>
+  liveViewHint: ({ env }) =>
     sandboxConfigured(env)
       ? undefined
       : "Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.",

@@ -6,6 +6,7 @@ import {
 } from "@tiny-agents/sandbox/browser";
 import { pluginBrowserPlaces } from "../../plugins";
 import type { AppBrowserPlace } from "./browser-place";
+import { browserPlaceSetting, browserProviderSetting } from "./browser-settings";
 import { appEnv, type AppEnv } from "../../env";
 import { isLocale, isTimeZone, option } from "../options/options";
 import { featureOn } from "../options/features";
@@ -13,12 +14,23 @@ import { app } from "../../app-root";
 
 const FALLBACK_PLACE = "local";
 
+const inputFor = (env: AppEnv) => (place: AppBrowserPlace) => ({
+  env,
+  setting: browserPlaceSetting(place, env),
+});
+
 function browserPlace(env: AppEnv): AppBrowserPlace {
-  return chooseBrowserPlace(pluginBrowserPlaces(), env, env.BROWSER_PROVIDER, FALLBACK_PLACE);
+  return chooseBrowserPlace(
+    pluginBrowserPlaces(),
+    inputFor(env),
+    browserProviderSetting(env),
+    FALLBACK_PLACE,
+  );
 }
 
 function browserTransport(env: AppEnv = appEnv()): BrowserTransport {
-  return browserPlace(env).transport(env, browserRegion(env));
+  const place = browserPlace(env);
+  return place.transport(inputFor(env)(place), browserRegion(env));
 }
 
 const DEFAULT_REGION = { locale: "en-IN", timezone: "Asia/Kolkata" };
@@ -34,7 +46,8 @@ function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: stri
 
 export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined {
   if (!featureOn("browser")) return "Turn on Browser in Settings → Features.";
-  return browserPlace(env).liveViewHint?.(env);
+  const place = browserPlace(env);
+  return place.liveViewHint?.(inputFor(env)(place));
 }
 
 export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {

@@ -56,9 +56,13 @@ sandbox, `{ kind: "url", url() }` when `connectBrowser` was given a
 The app keeps its pool of browsers per conversation, idle close and owner
 takeover in `createBrowserSessions` (`packages/sandbox/src/browser-sessions.ts`).
 Where the browser runs is a browser place, offered by a plugin: `local`,
-`cdp` and `sandbox` (`apps/web/src/server/api/*-browser/`). `BROWSER_PROVIDER`
-picks one. Unset, `chooseBrowserPlace` (`packages/sandbox/src/browser-place.ts`)
-takes the first place, in plugin order, that claims the env, and otherwise
-`local`: a set `BROWSER_EXECUTABLE_PATH` claims `local`, a set
-`BROWSER_CDP_URL` claims `cdp`, and a sandbox claims `sandbox`.
-`BROWSER_CDP_TOKEN` goes to the CDP URL as a bearer token.
+`cdp` and `sandbox` (`apps/web/src/server/api/*-browser/`). Choose it in
+Settings → Features → Browser, which also shows the chosen place's own fields
+(the `cdp` place asks for its URL and an optional token), or set
+`BROWSER_PROVIDER`. On Automatic, `chooseBrowserPlace`
+(`packages/sandbox/src/browser-place.ts`) takes the first place, in plugin
+order, that claims the server, and otherwise `local`: a set
+`BROWSER_EXECUTABLE_PATH` claims `local`, a CDP URL claims `cdp`, and a
+sandbox claims `sandbox`. A place declares its fields in `options`, and the
+core stores them like any setting (`apps/web/src/server/api/bots/browser-settings.ts`),
+sealing a `secret` one.

@@ -8,6 +8,10 @@ import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { definePlugin } from "../../../../packages/plugin/src/index";
 import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
+import {
+  browserPlaceSetting,
+  browserSettingDefs,
+} from "../../../../apps/web/src/server/api/bots/browser-settings";
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import { pluginBrowserPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
@@ -68,7 +72,7 @@ describe("where the browser runs", () => {
   it("uses a CDP URL when one is set, and says it has no live view here", () => {
     onlyBrowserPlace({ BROWSER_CDP_URL: "ws://chrome.example:9222/devtools/browser/x" });
     expect(browserLiveViewHint()).toBe(
-      "The browser runs at BROWSER_CDP_URL, which has no live view here. Open its service's own page to watch it.",
+      "The browser runs at a CDP URL, which has no live view here. Open its service's own page to watch it.",
     );
   });
 
@@ -76,6 +80,21 @@ describe("where the browser runs", () => {
     onlyBrowserPlace({ BROWSER_PROVIDER: "upsy" });
     expect(() => browserLiveViewHint()).toThrow(
       'No plugin offers the browser place "upsy". Offered: local, cdp, sandbox.',
+    );
+  });
+
+  it("refuses a browser place setting that the core or a sandbox place already has", () => {
+    const declaring = (key: string) => ({
+      id: "boxed",
+      label: "Boxed",
+      options: { [key]: { label: key, hint: "" } },
+      transport: () => async () => ({}) as never,
+    });
+    expect(() => browserSettingDefs([declaring("sandboxHost")])).toThrow(
+      "The browser place boxed declares the setting sandboxHost, which a sandbox place already has. Give it another name.",
+    );
+    expect(() => browserSettingDefs([declaring("browserLocale")])).toThrow(
+      "The browser place boxed declares the setting browserLocale, which the core already has. Give it another name.",
     );
   });
 
@@ -126,10 +145,11 @@ describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
     onlyBrowserPlace({ BROWSER_CDP_URL: await chromeWithDebugPort() });
 
     const place = pluginBrowserPlaces().find((candidate) => candidate.id === "cdp")!;
-    const session = await place.transport(appEnv(), { locale: "en-IN", timezone: "Asia/Kolkata" })(
-      "",
-      { viewportWidth: 1024, viewportHeight: 768, allowedPrivateHosts: "localhost" },
-    );
+    const env = appEnv();
+    const session = await place.transport(
+      { env, setting: browserPlaceSetting(place, env) },
+      { locale: "en-IN", timezone: "Asia/Kolkata" },
+    )("", { viewportWidth: 1024, viewportHeight: 768, allowedPrivateHosts: "localhost" });
     cleanups.push(() => session.close());
     const url = `http://localhost:${(server.address() as AddressInfo).port}/`;
 

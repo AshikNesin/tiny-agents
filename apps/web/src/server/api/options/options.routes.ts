@@ -15,8 +15,13 @@ import {
   sandboxSettingViews,
   saveSandboxSetting,
 } from "../sandbox/sandbox-settings";
+import {
+  browserSettingViews,
+  isBrowserSetting,
+  saveBrowserSetting,
+} from "../bots/browser-settings";
 import { features, isFeatureName, setFeature } from "./features";
-import { pluginIds, pluginSandboxPlaces } from "../../plugins";
+import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
 
 const router = routes();
 
@@ -43,12 +48,21 @@ function featuresData() {
       note: note ?? null,
       inSettings,
     })),
+    browserPlaces: pluginBrowserPlaces().map(({ id, label, note }) => ({
+      id,
+      label,
+      note: note ?? null,
+    })),
   };
 }
 
 async function applyOption(key: string): Promise<void> {
   if (key.startsWith("pushover")) {
     await notificationService.validate();
+    return;
+  }
+  if (isBrowserSetting(key)) {
+    await restartBrowserSessions();
     return;
   }
   if (!isOptionKey(key)) {
@@ -60,15 +74,18 @@ async function applyOption(key: string): Promise<void> {
   await reinstallOptionCapabilities();
 }
 
-const allOptions = () => [...listOptions(), ...sandboxSettingViews()];
+const allOptions = () => [...listOptions(), ...sandboxSettingViews(), ...browserSettingViews()];
 
 router.on(E.list, (c) => reply(c, { options: allOptions() }));
 
 router.on(E.save, "signedIn", async (c) => {
   const key = c.req.param("key");
-  if (!isOptionKey(key) && !isSandboxSetting(key)) throw Boom.notFound(`No setting named ${key}`);
+  if (!isOptionKey(key) && !isSandboxSetting(key) && !isBrowserSetting(key)) {
+    throw Boom.notFound(`No setting named ${key}`);
+  }
   const { value } = await parseBody(c, saveSchema);
   if (isOptionKey(key)) saveOption(key, value);
+  else if (isBrowserSetting(key)) saveBrowserSetting(key, value);
   else saveSandboxSetting(key, value);
   await applyOption(key);
   return reply(c, { options: allOptions() });

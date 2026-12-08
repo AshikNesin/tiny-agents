@@ -14,27 +14,13 @@ import { BrowserPanel } from "@/components/BrowserPanel";
 import { ComputerPanel } from "@/components/ComputerPanel";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { BrowserStatus, ComputerStatus } from "../../../apps/web/src/shared/api/live";
-import { createRfb } from "@/lib/novnc";
 import { ApiFailure } from "../fakes/api";
 import { browserBackend, computerBackend } from "./live-backend";
 import { AppQueryProvider } from "../query-provider";
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as EventTarget[] }));
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const bot = { id: "b1", name: "Surfer", conversationId: "1" } as unknown as Bot;
 
@@ -116,7 +102,6 @@ const connect = async () => {
 
 beforeEach(() => {
   fakes.rfbs.length = 0;
-  vi.mocked(createRfb).mockClear();
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.success).mockClear();
   window.localStorage.clear();

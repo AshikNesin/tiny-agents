@@ -21,37 +21,14 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { BrowserPanel } from "@/components/BrowserPanel";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { BrowserStatus } from "../../../apps/web/src/shared/api/live";
-import { createRfb } from "@/lib/novnc";
 import { ApiFailure } from "../fakes/api";
 import { browserBackend } from "./live-backend";
 import { signedInAs } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as FakeRfb[] }));
-
-interface FakeRfb extends EventTarget {
-  viewOnly: boolean;
-  resizeSession?: boolean;
-  focus: ReturnType<typeof vi.fn>;
-  disconnect: ReturnType<typeof vi.fn>;
-  sendKey: ReturnType<typeof vi.fn>;
-  clipboardPasteFrom: ReturnType<typeof vi.fn>;
-}
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb as unknown as FakeRfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const bot: Bot = {
   id: "b1",
@@ -121,7 +98,6 @@ const connected = async () => {
 describe("BrowserPanel", () => {
   beforeEach(() => {
     fakes.rfbs.length = 0;
-    vi.mocked(createRfb).mockClear();
     window.localStorage.clear();
   });
   afterEach(() => {
@@ -135,12 +111,11 @@ describe("BrowserPanel", () => {
     await screen.findByTestId("browser-vnc");
     expect(await screen.findByText("Connecting")).toBeInTheDocument();
     expect(screen.getByText("Connecting to the browser…")).toBeInTheDocument();
-    await waitFor(() => expect(createRfb).toHaveBeenCalledTimes(1));
-    expect(createRfb).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
+    await waitFor(() => expect(fakes.rfbs).toHaveLength(1));
+    expect(latestRfb().url).toEqual(
       expect.stringMatching(/^wss?:\/\/[^/]+\/api\/v1\/bots\/b1\/browser\/vnc\?ticket=t1$/),
-      2,
     );
+    expect(latestRfb().resizeSession).toBe(true);
     expect(latestRfb().viewOnly).toBe(true);
 
     await connected();
@@ -575,7 +550,7 @@ describe("BrowserPanel", () => {
     expect(screen.queryByTestId("browser-vnc")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-fullscreen")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-takeover")).not.toBeInTheDocument();
-    expect(createRfb).not.toHaveBeenCalled();
+    expect(fakes.rfbs).toHaveLength(0);
   });
 
   it("offers to open a browser that is closed, then follows it opening", async () => {

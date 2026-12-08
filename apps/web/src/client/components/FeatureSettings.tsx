@@ -143,76 +143,142 @@ function FeatureCard({
           <OptionFields keys={feature.keys} />
         </CardContent>
       )}
-      {on && feature.name !== "sandbox" && feature.keys.length > 0 && (
+      {on && feature.name === "browser" && (
         <CardContent className="space-y-4">
+          <BrowserPlace />
           <OptionFields keys={feature.keys} />
         </CardContent>
       )}
+      {on &&
+        feature.name !== "sandbox" &&
+        feature.name !== "browser" &&
+        feature.keys.length > 0 && (
+          <CardContent className="space-y-4">
+            <OptionFields keys={feature.keys} />
+          </CardContent>
+        )}
     </Card>
+  );
+}
+
+const AUTOMATIC = "auto";
+
+function PlacePicker({
+  id,
+  setting,
+  what,
+  places,
+  automatic,
+}: {
+  id: string;
+  setting: string;
+  what: string;
+  places: readonly { id: string; label: string }[];
+  automatic?: string;
+}) {
+  const options = useOptions();
+  const save = useSaveOption();
+  const [saving, setSaving] = useState(false);
+  if (options.status !== "ready") return null;
+  const provider = options.data.options.find((o) => o.key === setting);
+  const chosen = provider?.value || (automatic ? AUTOMATIC : "");
+  const choose = async (next: string) => {
+    if (!next || next === chosen) return;
+    setSaving(true);
+    try {
+      await save(setting, next === AUTOMATIC ? "" : next);
+      const label = places.find((candidate) => candidate.id === next)?.label ?? automatic ?? next;
+      toast.success(`The ${what} runs on ${label}`);
+    } catch (error) {
+      toast.error(errorMessage(error, `Failed to change where the ${what} runs`));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium" id={id}>
+        Where it runs
+      </p>
+      <ToggleGroup
+        value={chosen}
+        onValueChange={(next: string) => void choose(next)}
+        disabled={saving || provider?.env !== null}
+        spacing={0}
+        size="sm"
+        aria-labelledby={id}
+      >
+        {automatic && <ToggleGroupItem value={AUTOMATIC}>{automatic}</ToggleGroupItem>}
+        {places.map((candidate) => (
+          <ToggleGroupItem key={candidate.id} value={candidate.id}>
+            {candidate.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {provider?.env !== null && (
+        <p className="text-muted-foreground text-xs">
+          Set in the server environment as {provider?.env}.
+        </p>
+      )}
+      {chosen !== AUTOMATIC && !places.some((candidate) => candidate.id === chosen) && (
+        <p className="text-destructive text-sm">
+          No plugin here offers &quot;{chosen}&quot;. Choose another place.
+        </p>
+      )}
+    </div>
   );
 }
 
 function SandboxPlace() {
   const options = useOptions();
   const features = useFeatures();
-  const save = useSaveOption();
-  const [saving, setSaving] = useState(false);
   if (options.status !== "ready" || features.status !== "ready") return null;
   const places = features.data.sandboxPlaces;
   const provider = options.data.options.find((o) => o.key === "sandboxProvider");
   const chosen = provider?.value || "ssh";
   const place = places.find((candidate) => candidate.id === chosen);
-  const pickable = places.filter((candidate) => candidate.inSettings);
-  const choose = async (next: string) => {
-    if (!next || next === chosen) return;
-    setSaving(true);
-    try {
-      await save("sandboxProvider", next);
-      const label = places.find((candidate) => candidate.id === next)?.label ?? next;
-      toast.success(`The sandbox runs on ${label}`);
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to change where the sandbox runs"));
-    } finally {
-      setSaving(false);
-    }
-  };
   if (place && !place.inSettings) {
     return place.note ? <p className="text-muted-foreground text-sm">{place.note}</p> : null;
   }
   return (
     <div className="space-y-4">
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium" id="sandbox-place">
-          Where it runs
-        </p>
-        <ToggleGroup
-          value={chosen}
-          onValueChange={(next: string) => void choose(next)}
-          disabled={saving || provider?.env !== null}
-          spacing={0}
-          size="sm"
-          aria-labelledby="sandbox-place"
-        >
-          {pickable.map((candidate) => (
-            <ToggleGroupItem key={candidate.id} value={candidate.id}>
-              {candidate.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        {provider?.env !== null && (
-          <p className="text-muted-foreground text-xs">
-            Set in the server environment as {provider?.env}.
-          </p>
-        )}
-        {!place && (
-          <p className="text-destructive text-sm">
-            No plugin here offers &quot;{chosen}&quot;. Choose another place.
-          </p>
-        )}
-      </div>
-      <PlaceOptionFields place={chosen} />
+      <PlacePicker
+        id="sandbox-place"
+        setting="sandboxProvider"
+        what="sandbox"
+        places={places.filter((candidate) => candidate.inSettings)}
+      />
+      <PlaceOptionFields socket="sandbox" place={chosen} />
       {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}
       <SandboxKey place={chosen} />
+    </div>
+  );
+}
+
+function BrowserPlace() {
+  const options = useOptions();
+  const features = useFeatures();
+  if (options.status !== "ready" || features.status !== "ready") return null;
+  const places = features.data.browserPlaces;
+  const chosen = options.data.options.find((o) => o.key === "browserProvider")?.value;
+  const place = places.find((candidate) => candidate.id === chosen);
+  return (
+    <div className="space-y-4">
+      <PlacePicker
+        id="browser-place"
+        setting="browserProvider"
+        what="browser"
+        places={places}
+        automatic="Automatic"
+      />
+      {chosen ? (
+        <PlaceOptionFields socket="browser" place={chosen} />
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          A CDP URL if one is set, else the sandbox when it is on, else this server.
+        </p>
+      )}
+      {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}
     </div>
   );
 }
