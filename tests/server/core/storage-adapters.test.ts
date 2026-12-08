@@ -201,6 +201,15 @@ describe.each(adapters)("$name storage adapter", ({ create, storesContentType })
     expect(exact.cursor).toBeUndefined();
   });
 
+  it("streams an object's bytes, and null for a missing key", async () => {
+    const storage = await create();
+    const put = await storage.put("docs/stream.txt", "streamed ✓");
+    const found = await storage.stream!("docs/stream.txt");
+    expect(found?.object).toEqual(put);
+    expect(await new Response(found!.body).text()).toBe("streamed ✓");
+    expect(await storage.stream!("missing.txt")).toBeNull();
+  });
+
   it("copies an object over the target and keeps the source", async () => {
     const storage = await create();
     const source = await storage.put("from.txt", "copy me", { contentType: "text/plain" });

@@ -13,6 +13,7 @@ import { ProtectedRoute } from "@groot/shell/components/ProtectedRoute";
 import { ChatWorkspace } from "./pages/chats/ChatsLayout";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
+import { Consent } from "@groot/shell/pages/oauth/Consent";
 import { GrootUIProvider, LoadingState } from "@groot/ui";
 import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { BotMessageSquare, History, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
@@ -140,7 +141,7 @@ export const appRoutes: RouteObject[] = [
       {
         element: (
           <ProtectedRoute>
-            <AppShell />
+            <Outlet />
           </ProtectedRoute>
         ),
         children: [
@@ -148,44 +149,50 @@ export const appRoutes: RouteObject[] = [
             id: "guest-gate",
             element: <GuestGate />,
             children: [
-              { path: "/", element: <Navigate to="/chats" replace /> },
-              { path: "/chats", element: <ChatWorkspace /> },
-              { path: "/chats/:botId", element: <ChatWorkspace /> },
-              { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
-              { path: "/tasks", element: <Tasks /> },
-              { path: "/terminal", element: <TerminalPage /> },
-              { path: "/computer", element: <ComputerPage /> },
-              { path: "/browser", element: <BrowserPage /> },
-              { path: "/code", element: <CodeWorkspace /> },
-              { path: "/code/new", element: <CodeWorkspace /> },
-              { path: "/code/t/:threadId", element: <CodeWorkspace /> },
-              { path: "/code/p/:projectId", element: <OpenProjectChat /> },
-              { path: "/code/reviews/:reviewId", element: <CodeWorkspace /> },
-              { path: "/code/review", element: <OpenReviewLink /> },
-              { path: "/code/review/:owner/:repo/:number", element: <OpenReviewLink /> },
-              { path: "/code/review/:owner/:repo/pull/:number/*", element: <OpenReviewLink /> },
+              { path: "/connect", element: <Consent /> },
               {
-                path: "/code/settings/projects",
-                element: <Navigate to="/settings/projects" replace />,
+                element: <AppShell />,
+                children: [
+                  { path: "/", element: <Navigate to="/chats" replace /> },
+                  { path: "/chats", element: <ChatWorkspace /> },
+                  { path: "/chats/:botId", element: <ChatWorkspace /> },
+                  { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
+                  { path: "/tasks", element: <Tasks /> },
+                  { path: "/terminal", element: <TerminalPage /> },
+                  { path: "/computer", element: <ComputerPage /> },
+                  { path: "/browser", element: <BrowserPage /> },
+                  { path: "/code", element: <CodeWorkspace /> },
+                  { path: "/code/new", element: <CodeWorkspace /> },
+                  { path: "/code/t/:threadId", element: <CodeWorkspace /> },
+                  { path: "/code/p/:projectId", element: <OpenProjectChat /> },
+                  { path: "/code/reviews/:reviewId", element: <CodeWorkspace /> },
+                  { path: "/code/review", element: <OpenReviewLink /> },
+                  { path: "/code/review/:owner/:repo/:number", element: <OpenReviewLink /> },
+                  { path: "/code/review/:owner/:repo/pull/:number/*", element: <OpenReviewLink /> },
+                  {
+                    path: "/code/settings/projects",
+                    element: <Navigate to="/settings/projects" replace />,
+                  },
+                  { path: "/routines", element: <Routines /> },
+                  { path: "/skills", element: <SkillsPage /> },
+                  { path: "/skills/:id", element: <SkillsPage /> },
+                  { path: "/memory", element: <MemoryPage /> },
+                  { path: "/traces", element: <TracesPage /> },
+                  { path: "/traces/:id", element: <TraceDetailPage /> },
+                  { path: "/connections", element: <ConnectionsPage /> },
+                  { path: "/connections/:id", element: <ConnectionsPage /> },
+                  { path: "/connections/:id/tools/:tool", element: <ConnectionsPage /> },
+                  { path: "/vault", element: <VaultPage /> },
+                  { path: "/vault/new/:kind", element: <VaultPage /> },
+                  { path: "/vault/items/:handle", element: <VaultPage /> },
+                  { path: "/vault/requests/:taskId", element: <VaultPage /> },
+                  { path: "/storage", element: <Storage /> },
+                  { path: "/jobs", element: <Jobs /> },
+                  { path: "/jobs/:jobId", element: <JobDetail /> },
+                  { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
+                  { path: "/settings/*", element: <SettingsPage /> },
+                ],
               },
-              { path: "/routines", element: <Routines /> },
-              { path: "/skills", element: <SkillsPage /> },
-              { path: "/skills/:id", element: <SkillsPage /> },
-              { path: "/memory", element: <MemoryPage /> },
-              { path: "/traces", element: <TracesPage /> },
-              { path: "/traces/:id", element: <TraceDetailPage /> },
-              { path: "/connections", element: <ConnectionsPage /> },
-              { path: "/connections/:id", element: <ConnectionsPage /> },
-              { path: "/connections/:id/tools/:tool", element: <ConnectionsPage /> },
-              { path: "/vault", element: <VaultPage /> },
-              { path: "/vault/new/:kind", element: <VaultPage /> },
-              { path: "/vault/items/:handle", element: <VaultPage /> },
-              { path: "/vault/requests/:taskId", element: <VaultPage /> },
-              { path: "/storage", element: <Storage /> },
-              { path: "/jobs", element: <Jobs /> },
-              { path: "/jobs/:jobId", element: <JobDetail /> },
-              { path: "/jobs/:queueName/:jobId", element: <JobDetail /> },
-              { path: "/settings/*", element: <SettingsPage /> },
             ],
           },
         ],

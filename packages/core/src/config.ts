@@ -26,6 +26,15 @@ export interface AppConfig {
     runInline: boolean;
   };
   logging: { level: LogLevel };
+  mcp: {
+    path: string;
+    legacyClients: boolean;
+    allowedOrigins: string[];
+    dynamicClientRegistration: boolean;
+    clientIdMetadataDocuments: boolean;
+    accessTokenTtlSeconds: number;
+    refreshTokenTtlSeconds: number;
+  };
   passkey: { rpName: string; rpId: string; origin: string };
   rateLimits: {
     auth: RateLimitWindow;
@@ -33,6 +42,7 @@ export interface AppConfig {
     storage: RateLimitWindow;
     upload: RateLimitWindow;
     adminKey: RateLimitWindow;
+    oauth: RateLimitWindow;
   };
   sentry: { dsn: string; release?: string };
 }
@@ -71,6 +81,15 @@ export function defaultConfig(e: Env): AppConfig {
       runInline: true,
     },
     logging: { level: e.LOG_LEVEL ?? (isTest ? "silent" : isProduction ? "info" : "debug") },
+    mcp: {
+      path: "/mcp",
+      legacyClients: true,
+      allowedOrigins: [],
+      dynamicClientRegistration: true,
+      clientIdMetadataDocuments: true,
+      accessTokenTtlSeconds: 60 * 60,
+      refreshTokenTtlSeconds: 30 * 24 * 60 * 60,
+    },
     passkey: { rpName: e.RP_NAME, rpId: e.RP_ID, origin: e.ORIGIN },
     rateLimits: {
       auth: { windowMs: fifteenMinutes, max: 20 },
@@ -78,6 +97,7 @@ export function defaultConfig(e: Env): AppConfig {
       storage: { windowMs: fifteenMinutes, max: 100 },
       upload: { windowMs: fifteenMinutes, max: 50 },
       adminKey: { windowMs: fifteenMinutes, max: 10 },
+      oauth: { windowMs: fifteenMinutes, max: 60 },
     },
     sentry: { dsn: e.SENTRY_DSN ?? "", release: e.SENTRY_RELEASE },
   };
