@@ -34,6 +34,7 @@ import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
 import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
+import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin";
 import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
 import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
 import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
@@ -107,6 +108,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     vmSandboxPlugin,
     microvmSandboxPlugin,
     instaboxSandboxPlugin,
+    exedevSandboxPlugin,
     localBrowserPlugin,
     cdpBrowserPlugin,
     sandboxBrowserPlugin,

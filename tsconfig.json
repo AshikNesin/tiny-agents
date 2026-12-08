@@ -21,6 +21,7 @@
       "@tiny-agents/sandbox-sdk": ["./packages/sandbox-sdk/src/index.ts"],
       "@tiny-agents/sandbox-sdk/ssh": ["./packages/sandbox-sdk/src/subpaths/ssh.ts"],
       "@tiny-agents/sandbox-sdk/instabox": ["./packages/sandbox-sdk/src/subpaths/instabox.ts"],
+      "@tiny-agents/sandbox-sdk/exedev": ["./packages/sandbox-sdk/src/subpaths/exedev.ts"],
       "@tiny-agents/sandbox-sdk/microvm": ["./packages/sandbox-sdk/src/subpaths/microvm.ts"],
       "@tiny-agents/sandbox-sdk/stack": ["./packages/sandbox-sdk/src/subpaths/stack.ts"],
       "@tiny-agents/browser-sdk": ["./packages/browser-sdk/src/index.ts"],
