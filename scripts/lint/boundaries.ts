@@ -621,6 +621,13 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   })),
   {
+    id: "R29",
+    kind: "plugin",
+    scope: "tests/client/**",
+    rule: "repo/await-popups",
+    enabled: true,
+  },
+  {
     id: "R21",
     kind: "plugin",
     scope: "tests/client/**",

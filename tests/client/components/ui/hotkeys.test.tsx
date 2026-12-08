@@ -130,7 +130,7 @@ describe("useHotkey", () => {
     expect(nav.handler).toHaveBeenCalledTimes(1);
   });
 
-  it("blocks global hotkeys and other dialogs' combos while any modal dialog is open", () => {
+  it("blocks global hotkeys and other dialogs' combos while any modal dialog is open", async () => {
     const nav = bindHotkey("mod+,");
     const palette = bindHotkey("mod+k", { scope: "dialog", open: false });
     const view = render(
@@ -141,7 +141,7 @@ describe("useHotkey", () => {
         </DialogContent>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     press(",", { ctrlKey: true, code: "Comma" });
     press("k", { ctrlKey: true });
     expect(nav.handler).not.toHaveBeenCalled();

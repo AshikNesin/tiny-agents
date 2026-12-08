@@ -533,15 +533,17 @@ describe("the Code workspace", () => {
     await userEvent.click(screen.getByRole("button", { name: "Project" }));
     const search = await screen.findByPlaceholderText("Choose a project…");
     expect(
-      within(screen.getByRole("group", { name: "Recent" })).getByRole("option"),
+      await within(screen.getByRole("group", { name: "Recent" })).findByRole("option"),
     ).toHaveTextContent("docs");
     expect(
-      within(screen.getByRole("group", { name: "Projects" }))
-        .getAllByRole("option")
-        .map((o) => o.textContent),
+      (await within(screen.getByRole("group", { name: "Projects" })).findAllByRole("option")).map(
+        (o) => o.textContent,
+      ),
     ).toEqual(["webacme/web", "apiacme/api"]);
     await userEvent.type(search, "api");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["apiacme/api"]);
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
+      "apiacme/api",
+    ]);
   });
 
   it("keeps a task in the box while it starts, and leaving and coming back cannot send it twice", async () => {
@@ -698,16 +700,16 @@ describe("the Code workspace", () => {
     renderAt("/code");
     fireEvent.contextMenu(document.querySelector('[data-thread="demo:ccc"]')!);
     const menu = await screen.findByRole("menu");
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Open PR #12", "Archive", "Delete"]);
-    expect(within(menu).getByRole("menuitem", { name: "Open PR #12" })).toHaveAttribute(
+    expect((await within(menu).findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Open PR #12",
+      "Archive",
+      "Delete",
+    ]);
+    expect(await within(menu).findByRole("menuitem", { name: "Open PR #12" })).toHaveAttribute(
       "href",
       "https://x/12",
     );
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Archive" }));
+    fireEvent.click(await within(menu).findByRole("menuitem", { name: "Archive" }));
     await waitFor(() =>
       expect(posts()).toContainEqual({
         path: "/code/threads/demo%3Accc/archive",
@@ -718,7 +720,7 @@ describe("the Code workspace", () => {
     fireEvent.contextMenu(document.querySelector('[data-thread="demo:a"]')!);
     const second = await screen.findByRole("menu");
     expect(within(second).queryByRole("menuitem", { name: /Open PR/ })).toBeNull();
-    fireEvent.click(within(second).getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await within(second).findByRole("menuitem", { name: "Delete" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deletes()).toEqual(["/code/threads/demo%3Aa"]));
   });

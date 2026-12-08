@@ -119,6 +119,21 @@ const RAW_OUTBOUND_MESSAGE =
 const OUTBOUND_MODULES = new Set(["undici", "node:http", "node:https", "http", "https"]);
 const OUTBOUND_CALLS = new Set(["fetch", "request", "get"]);
 
+const POPUP_READ_MESSAGE =
+  "R29: Base UI opens options, menus, listboxes and dialogs a tick after the click, so a synchronous getBy*Role read of one passes on a fast run and fails on a slow one. Flaky reads like this were fixed one by one (efb249f, and #586, #587 and #588 in 067e9dc). Use `await screen.findByRole(...)` / `findAllByRole(...)`, or read it inside waitFor().";
+
+const POPUP_ROLES = new Set([
+  "option",
+  "listbox",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "menu",
+  "dialog",
+  "alertdialog",
+  "tooltip",
+]);
+
 const ENV_UNQUOTE_MESSAGE =
   "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
 
@@ -714,6 +729,41 @@ export default {
               (moduleBindings.has(object) && OUTBOUND_CALLS.has(property))
             ) {
               report(node);
+            }
+          },
+        };
+      },
+    },
+    "await-popups": {
+      create(context) {
+        const insideWaitFor = (node) => {
+          for (let up = node.parent; up?.parent; up = up.parent) {
+            const call = up.parent;
+            if (
+              (up.type === "ArrowFunctionExpression" || up.type === "FunctionExpression") &&
+              call.type === "CallExpression" &&
+              call.arguments[0] === up &&
+              call.callee.type === "Identifier" &&
+              call.callee.name === "waitFor"
+            ) {
+              return true;
+            }
+          }
+          return false;
+        };
+        return {
+          CallExpression(node) {
+            const { callee } = node;
+            const [role] = node.arguments;
+            if (
+              callee.type === "MemberExpression" &&
+              !callee.computed &&
+              (callee.property.name === "getByRole" || callee.property.name === "getAllByRole") &&
+              role?.type === "Literal" &&
+              POPUP_ROLES.has(role.value) &&
+              !insideWaitFor(node)
+            ) {
+              context.report({ node, message: POPUP_READ_MESSAGE });
             }
           },
         };

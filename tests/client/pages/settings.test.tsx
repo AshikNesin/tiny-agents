@@ -138,11 +138,11 @@ describe("Settings page", () => {
     const search = screen.getByRole("combobox", { name: "Search settings" });
 
     await user.type(search, "dark");
-    const list = screen.getByRole("listbox");
-    const options = within(list).getAllByRole("option");
+    const list = await screen.findByRole("listbox");
+    const options = await within(list).findAllByRole("option");
     expect(options[0]).toHaveTextContent("Appearance");
     expect(options[0]).toHaveAttribute("aria-selected", "true");
-    expect(within(list).getByRole("option", { name: /theme/i })).toHaveTextContent(
+    expect(await within(list).findByRole("option", { name: /theme/i })).toHaveTextContent(
       "Personal › Appearance",
     );
 
@@ -159,11 +159,11 @@ describe("Settings page", () => {
 
     await user.type(search, "passkey");
     await user.keyboard("{ArrowDown}");
-    const options = screen.getAllByRole("option");
+    const options = await screen.findAllByRole("option");
     expect(options[1]).toHaveAttribute("aria-selected", "true");
     expect(search).toHaveAttribute("aria-activedescendant", options[1]!.id);
 
-    await user.click(screen.getByRole("option", { name: /add a passkey/i }));
+    await user.click(await screen.findByRole("option", { name: /add a passkey/i }));
     expect(pathname()).toBe("/settings/security");
     expect(heading()).toHaveTextContent("Security");
   });
@@ -185,7 +185,7 @@ describe("Settings page", () => {
     expect(search).toHaveValue("");
 
     await user.keyboard("theme");
-    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(search).toHaveValue("");
     expect(search).not.toHaveFocus();
