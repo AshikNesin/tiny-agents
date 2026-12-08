@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import type { BrowserContext, Locator, Page, Response } from "playwright-core";
-import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./agent-cue";
+import { centerOf, hideAgentCue, showAgentCue, withAgentCueHidden } from "./agent-cue";
 import { fillSecretFields, pageOrigin, refOrigin } from "./fill";
 import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
 import { compactSnapshot, tidyText } from "./snapshot";
@@ -393,15 +393,7 @@ export function pageSession(
     },
     screenshot: async (options) => {
       const current = page;
-      const capture = async () =>
-        (
-          await current.screenshot({
-            type: "jpeg",
-            quality: 60,
-            scale: "css",
-            style: HIDE_AGENT_CUE,
-          })
-        ).toString("base64");
+      const capture = async () => (await viewportJpeg(current)).toString("base64");
       if (!options?.labels) return { data: await capture() };
       const labels = await drawRefLabels(current);
       try {
@@ -513,6 +505,52 @@ function visiblePage(pages: Page[]): Promise<Page | undefined> {
         },
       );
     }
+  });
+}
+
+const SHOT_QUALITY = 60;
+const PAINT_WAIT_MS = 200;
+const CAST_FRAME_MS = 2_000;
+
+function nextPaint(page: Page): Promise<void> {
+  return page.evaluate(
+    (ms) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+    PAINT_WAIT_MS,
+  );
+}
+
+async function compositorFrame(page: Page): Promise<Buffer | undefined> {
+  const cdp = await page.context().newCDPSession(page);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const frame = new Promise<string | undefined>((resolve) => {
+      cdp.once("Page.screencastFrame", (event) => resolve(event.data));
+      timer = setTimeout(() => resolve(undefined), CAST_FRAME_MS);
+    });
+    await cdp.send("Page.startScreencast", {
+      format: "jpeg",
+      quality: SHOT_QUALITY,
+      maxWidth: size.width,
+      maxHeight: size.height,
+    });
+    const data = await frame;
+    return data === undefined ? undefined : Buffer.from(data, "base64");
+  } finally {
+    clearTimeout(timer);
+    await cdp.detach().catch(alreadyClosed("detaching the screenshot session"));
+  }
+}
+
+function viewportJpeg(page: Page): Promise<Buffer> {
+  return withAgentCueHidden(page, async () => {
+    await nextPaint(page);
+    const frame = await compositorFrame(page).catch(survived("capturing a compositor frame"));
+    return frame ?? page.screenshot({ type: "jpeg", quality: SHOT_QUALITY, scale: "css" });
   });
 }
 

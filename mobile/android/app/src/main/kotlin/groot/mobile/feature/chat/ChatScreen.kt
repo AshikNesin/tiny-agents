@@ -167,7 +167,7 @@ fun ChatPane(
 
     val owner = bots.role == ViewerRole.Owner
     val pipShowsBrowser = pip?.let { it.botId == bot.id && it.surface == "browser" } == true
-    val liveCall = if (owner && !pipShowsBrowser) liveBrowserCall(view.messages) else null
+    val liveCall = if (owner && !pipShowsBrowser) liveBrowserCall(view.messages, view.busy) else null
     val liveBrowser = remember(liveCall, bot.id) {
         liveCall?.let { LiveBrowserTarget(it, container, bot.id, onOpen = { onOpenLive("browser") }) }
     }

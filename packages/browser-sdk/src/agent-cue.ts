@@ -5,8 +5,6 @@ const CUE_ID = "__tiny_agents_agent_cue";
 const IDLE_MS = 15_000;
 const BOX_MS = 1_000;
 
-export const HIDE_AGENT_CUE = `#${CUE_ID}{display:none!important}`;
-
 interface Point {
   x: number;
   y: number;
@@ -30,6 +28,24 @@ export async function hideAgentCue(page: Page): Promise<void> {
     .catch(survived("removing the agent cue"));
 }
 
+export async function withAgentCueHidden<T>(page: Page, work: () => Promise<T>): Promise<T> {
+  await page
+    .evaluate(setCueDisplay, { id: CUE_ID, display: "none" })
+    .catch(survived("hiding the agent cue"));
+  try {
+    return await work();
+  } finally {
+    await page
+      .evaluate(setCueDisplay, { id: CUE_ID, display: "" })
+      .catch(survived("showing the agent cue again"));
+  }
+}
+
+function setCueDisplay({ id, display }: { id: string; display: string }) {
+  const host = document.getElementById(id);
+  if (host) host.style.display = display;
+}
+
 function drawCue({ id, point, idleMs }: { id: string; point: Point | null; idleMs: number }) {
   const color = "217,119,87";
   let host = document.getElementById(id);
@@ -42,10 +58,6 @@ function drawCue({ id, point, idleMs }: { id: string; point: Point | null; idleM
     const root = host.attachShadow({ mode: "open" });
     const glow = document.createElement("div");
     glow.style.cssText = `position:absolute;inset:0;box-shadow:inset 0 0 0 3px rgba(${color},0.95),inset 0 0 36px 8px rgba(${color},0.5)`;
-    glow.animate([{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], {
-      duration: 2_400,
-      iterations: Infinity,
-    });
     const svg = "http://www.w3.org/2000/svg";
     const cursor = document.createElementNS(svg, "svg");
     cursor.setAttribute("viewBox", "0 0 24 24");

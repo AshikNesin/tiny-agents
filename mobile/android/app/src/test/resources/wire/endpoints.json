@@ -65,6 +65,14 @@
   },
   {
     "method": "DELETE",
+    "path": "/api/v1/mcp/connections/:id"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/mcp/keys/:id"
+  },
+  {
+    "method": "DELETE",
     "path": "/api/v1/memories/:id"
   },
   {
@@ -385,6 +393,22 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/mcp/authorizations/:id"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/mcp/connections"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/mcp/keys"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/mcp/server"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/models"
   },
   {
@@ -474,6 +498,10 @@
   {
     "method": "GET",
     "path": "/api/v1/storage/files/download"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/storage/folders/download"
   },
   {
     "method": "GET",
@@ -954,6 +982,14 @@
   {
     "method": "POST",
     "path": "/api/v1/jobs/schedule"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/mcp/authorizations/:id"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/mcp/keys"
   },
   {
     "method": "POST",

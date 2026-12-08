@@ -1,0 +1,5 @@
+---
+"tiny-agents": patch
+---
+
+The live browser card in a chat keeps one connection for as long as the bot keeps browsing. It used to close and reconnect each time you sent a message (web and Android), and on Android also each time the bot took another browser step, because the card was removed and put back. It now stays through the gap before a turn's first browser step (`browserUsedThisTurn` in `apps/web/src/client/lib/browser-panel.ts`, `liveBrowserCall` on Android), and Android holds the connection for a moment while the card moves. The glow the agent draws on the page it is using no longer pulses: the pulse repainted the whole page every frame, so a live view of a still page streamed about 28 Mbit/s and stuttered on a slower link. A `browser_screenshot` no longer redraws the page in the live view: Chrome re-rendered the page to shrink the capture from the 2x display, so the capture now takes a frame Chrome's compositor has already shrunk (`viewportJpeg` in `packages/browser-sdk/src/local.ts`), and falls back to the old capture when no frame arrives.

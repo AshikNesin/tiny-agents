@@ -102,7 +102,8 @@ function ChatPaneBody({
   }, [canReset]);
 
   const live = useLiveViews(bot, messages);
-  const liveBrowser = owner && !live.showBrowser && browserUsedThisTurn(messages) ? bot.id : null;
+  const liveBrowser =
+    owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
   useArtifactFollow(bot.id, messages, chat.health !== "loading");
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
