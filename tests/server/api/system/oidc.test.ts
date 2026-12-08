@@ -1,12 +1,14 @@
 import { createLocalJWKSet, decodeJwt, jwtVerify, type JSONWebKeySet } from "jose";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
-  microvmSettings,
-  sandboxAwsCredentials,
   sandboxConfigured,
   sandboxConnection,
-  sandboxHost,
+  sandboxEditorTarget,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
+import {
+  microvmSettings,
+  sandboxAwsCredentials,
+} from "../../../../apps/web/src/server/api/microvm-sandbox/microvm-sandbox.place";
 import {
   OIDC_AUDIENCE,
   OIDC_SANDBOX_SUBJECT,
@@ -110,7 +112,7 @@ describe("SANDBOX_PROVIDER=microvm", () => {
   it("counts as a configured sandbox with no SANDBOX_HOST, even in production", () => {
     const env = appEnv({ ...MICROVM, NODE_ENV: "production" });
     expect(sandboxConfigured(env)).toBe(true);
-    expect(sandboxHost(env)).toBeUndefined();
+    expect(sandboxEditorTarget(env)).toBeNull();
     expect(sandboxConfigured(appEnv({ NODE_ENV: "development" }))).toBe(false);
   });
 

@@ -1,6 +1,6 @@
 # 0060: A small core, and features as plugins
 
-- Status: **accepted** (amended by [0062](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md), [0069](0069-a-plugin-declares-its-provider-kind.md))
+- Status: **accepted** (amended by [0062](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md), [0069](0069-a-plugin-declares-its-provider-kind.md), [0071](0071-where-the-sandbox-runs-is-a-plugin.md))
 - Date: 2026-12-06
 
 ## Context

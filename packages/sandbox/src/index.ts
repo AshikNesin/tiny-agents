@@ -20,3 +20,12 @@ export { createForwardingServer } from "./browser-remote-cdp";
 export { bashScript, exitSentinel, exitWith, failureDetail, shQuote } from "./shell";
 export { checkPublicUrl, isPrivateAddress } from "./public-url";
 export { SecretValue, VaultTargetMovedError } from "./vault-target";
+export {
+  misconfiguredMachine,
+  settingsOrProblem,
+  type PlaceEditorTarget,
+  type PlaceField,
+  type PlaceInput,
+  type SandboxPlace,
+  type SandboxTarget,
+} from "./place";

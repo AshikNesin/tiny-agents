@@ -75,7 +75,7 @@ that the code alone cannot show.
 | 0057 | [Code drops Shelley; Native and Claude Code are the harnesses](0057-drop-shelley.md)                                                   | accepted (supersedes 0009)                                     |
 | 0058 | [Secrets reach the sandbox through trusted paths only](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md)                   | accepted (amends 0006, 0022)                                   |
 | 0059 | [Agent instructions live in checks, not prose](0059-agent-instructions-live-in-checks.md)                                              | accepted                                                       |
-| 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted (amended by 0062, 0069)                               |
+| 0060 | [A small core, and features as plugins](0060-a-small-core-and-plugins.md)                                                              | accepted (amended by 0062, 0069, 0071)                         |
 | 0061 | [One connection per tab for every event stream](0061-one-stream-connection-per-tab.md)                                                 | accepted (amended by 0068)                                     |
 | 0062 | [Plugins declare their feature switch and defaults; one turn lifecycle](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md)   | accepted (amends 0060)                                         |
 | 0063 | [Code drivers share one thread book](0063-code-drivers-share-one-thread-book.md)                                                       | accepted (amends 0011)                                         |
@@ -86,6 +86,7 @@ that the code alone cannot show.
 | 0068 | [An event stream is declared once, as a `stream()` descriptor](0068-an-event-stream-is-declared-once.md)                               | accepted (amends 0056, 0061)                                   |
 | 0069 | [A plugin declares its provider kind's rules](0069-a-plugin-declares-its-provider-kind.md)                                             | accepted (amends 0060)                                         |
 | 0070 | [The fake runtime stays for states the real one cannot reach](0070-the-fake-runtime-stays-for-states-the-real-one-cannot-reach.md)     | accepted                                                       |
+| 0071 | [Where the sandbox runs is a plugin](0071-where-the-sandbox-runs-is-a-plugin.md)                                                       | accepted (builds on 0054, amends 0060)                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

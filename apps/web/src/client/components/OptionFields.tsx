@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
-import type { OptionKey, OptionView } from "../../shared/api/options";
+import { isOptionKey, type OptionKey, type OptionView } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
 import { useOptions, useSaveOption } from "../queries/options";
 
@@ -41,25 +41,6 @@ const LABELS: Record<OptionKey, OptionLabel> = {
     hint: "The time zone the browser tells sites.",
     placeholder: "Asia/Kolkata",
   },
-  sandboxHost: {
-    label: "Sandbox host",
-    hint: "The VM's host name or IP, reached over SSH.",
-    placeholder: "tiny-agents-vm",
-  },
-  sandboxUser: {
-    label: "Sandbox user",
-    hint: "The SSH user on the VM. Empty uses the default.",
-    placeholder: "exedev",
-  },
-  sandboxPort: {
-    label: "Sandbox SSH port",
-    hint: "Empty uses 22.",
-    placeholder: "22",
-  },
-  sandboxSshKey: {
-    label: "Sandbox SSH private key",
-    hint: "Empty uses the key this app made.",
-  },
   sandboxEgressAllowlist: {
     label: "Sandbox outbound allowlist",
     hint: "Hosts, IPs or CIDRs that sandbox commands may reach, comma-separated. Empty allows all.",
@@ -82,7 +63,34 @@ const LABELS: Record<OptionKey, OptionLabel> = {
   },
 };
 
+function labelOf(option: OptionView): OptionLabel {
+  if (option.field) {
+    const { label, hint, placeholder } = option.field;
+    return { label, hint, placeholder: placeholder ?? undefined };
+  }
+  return isOptionKey(option.key) ? LABELS[option.key] : { label: option.key, hint: "" };
+}
+
 export function OptionFields({ keys, onSaved }: { keys: OptionKey[]; onSaved?: () => void }) {
+  return (
+    <OptionList
+      pick={(options) => keys.flatMap((key) => options.filter((o) => o.key === key))}
+      onSaved={onSaved}
+    />
+  );
+}
+
+export function PlaceOptionFields({ place }: { place: string }) {
+  return <OptionList pick={(options) => options.filter((o) => o.field?.place === place)} />;
+}
+
+function OptionList({
+  pick,
+  onSaved,
+}: {
+  pick: (options: OptionView[]) => OptionView[];
+  onSaved?: () => void;
+}) {
   const options = useOptions();
   if (options.status === "failed") {
     return <p className="text-muted-foreground text-sm">{options.loadError}</p>;
@@ -90,7 +98,7 @@ export function OptionFields({ keys, onSaved }: { keys: OptionKey[]; onSaved?: (
   if (options.status === "loading") {
     return <p className="text-muted-foreground text-sm">Loading…</p>;
   }
-  const shown = keys.flatMap((key) => options.data.options.filter((o) => o.key === key));
+  const shown = pick(options.data.options);
   return (
     <div className="space-y-4">
       {shown.map((option) => (
@@ -102,7 +110,7 @@ export function OptionFields({ keys, onSaved }: { keys: OptionKey[]; onSaved?: (
 
 function OptionField({ option, onSaved }: { option: OptionView; onSaved?: () => void }) {
   const save = useSaveOption();
-  const { label, hint, placeholder } = LABELS[option.key];
+  const { label, hint, placeholder } = labelOf(option);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const id = `option-${option.key}`;

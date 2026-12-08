@@ -5,7 +5,7 @@ import { Boom } from "@groot/core/errors";
 import { users } from "@groot/core/database/schema";
 import { db, kv } from "../../db";
 import type { AppEnv } from "../../env";
-import { option, saveOption } from "./options";
+import { option, saveSetting } from "./options";
 import { FEATURE_NAMES, type FeatureName, type Features } from "../../../shared/api/options";
 
 const ROW_PREFIX = "FEATURE:";
@@ -63,7 +63,7 @@ function seedOnce(env: AppEnv): void {
   if (!existing) return;
   const microvm = env.SANDBOX_PROVIDER === "microvm";
   const legacyHost = !microvm && !env.SANDBOX_HOST && env.NODE_ENV === "production";
-  if (legacyHost) saveOption("sandboxHost", LEGACY_SANDBOX_HOST, env);
+  if (legacyHost) saveSetting("sandboxHost", { env: "SANDBOX_HOST" }, LEGACY_SANDBOX_HOST, env);
   const sandbox = microvm || Boolean(env.SANDBOX_HOST) || legacyHost;
   const on: Features = {
     sandbox,

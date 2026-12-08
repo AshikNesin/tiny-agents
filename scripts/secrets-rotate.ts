@@ -6,6 +6,7 @@ import { resealConnectionSecrets } from "../apps/web/src/server/api/connections/
 import { resealLocalItems } from "../apps/web/src/server/api/vault/backends/local";
 import { importStoredSecrets } from "../apps/web/src/server/api/vault/vault.import";
 import { resealOptions } from "../apps/web/src/server/api/options/options";
+import { sandboxSettingDefs } from "../apps/web/src/server/api/sandbox/sandbox-settings";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (!process.env.SECRETS_KEY?.trim()) {
@@ -21,7 +22,7 @@ bootstrap({
 importStoredSecrets();
 const vault = resealLocalItems();
 const connections = await resealConnectionSecrets();
-const options = resealOptions();
+const options = resealOptions(sandboxSettingDefs());
 const done = `Re-sealed ${vault.resealed} local vault item(s), ${connections} connection secret(s) and ${options.resealed} saved setting key(s).`;
 if (options.skipped.length > 0) {
   console.error(

@@ -798,6 +798,30 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { claudeLoginShellLine } from "@tiny-agents/claude-code";\n',
     rules: [],
   },
+
+  "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/sandbox/r11-microvm-package-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    rules: ["R11"],
+    mentions: "Only the microvm-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/vm-sandbox/r11-other-provider-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    rules: ["R11"],
+    mentions: "Only the microvm-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/code/r11-sandbox-index-fail.ts": {
+    source: 'export * from "../vm-sandbox";\n',
+    rules: ["R11"],
+  },
+  "apps/web/src/server/api/code/r11-sandbox-folder-fail.ts": {
+    source: 'export { vmPlace } from "../vm-sandbox/vm-sandbox.place";\n',
+    rules: ["R11"],
+  },
+
   "packages/agent/src/r11-claude-code-fail.ts": {
     source: 'export { claudeCodeHarness } from "@tiny-agents/claude-code";\n',
     rules: ["R11"],
