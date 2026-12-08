@@ -6,12 +6,12 @@ import {
   sshMachine,
   sshPublicKey,
   type HostKeyStore,
+  type PlaceSettings,
   type SshEndpoint,
 } from "@tiny-agents/sandbox";
 import type { EditorSshTarget } from "../../../shared/api/code";
 import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
-import { hasStoredOption, readSetting, saveSetting } from "../options/options";
 import { oneWord } from "../options/option-checks";
 import { secretKeyProblem } from "../../crypto/secret-box";
 import type { AppSandboxPlace } from "../sandbox/sandbox-place";
@@ -53,17 +53,18 @@ const OPTIONS = {
 
 type VmSetting = keyof typeof OPTIONS;
 
-const read = (key: VmSetting, env: AppEnv) => readSetting(key, OPTIONS[key], env);
+export type VmSettings = PlaceSettings<VmSetting, AppEnv>;
 
-export function vmHost(env: AppEnv = appEnv()): string | undefined {
-  return read("sandboxHost", env);
+export function vmHost({ setting }: VmSettings): string | undefined {
+  return setting("sandboxHost");
 }
 
-export function vmPrivateKey(env: AppEnv = appEnv()): string | undefined {
+export function vmPrivateKey(input: VmSettings): string | undefined {
+  const { env } = input;
   const inline = env.SANDBOX_SSH_KEY;
   if (inline) return `${inline.replaceAll("\\n", "\n").trim()}\n`;
   const path = env.SANDBOX_SSH_KEY_FILE;
-  if (!path) return appSandboxKey(env);
+  if (!path) return appSandboxKey(input);
   const keyFiles = app().sandboxKeyFiles;
   if (keyFiles.has(path)) return keyFiles.get(path) || undefined;
   let key = "";
@@ -79,25 +80,25 @@ export function vmPrivateKey(env: AppEnv = appEnv()): string | undefined {
   return key || undefined;
 }
 
-function appSandboxKey(env: AppEnv): string | undefined {
-  const saved = read("sandboxSshKey", env);
+function appSandboxKey({ setting, stored, save }: VmSettings): string | undefined {
+  const saved = setting("sandboxSshKey");
   if (saved) return `${saved}\n`;
-  if (hasStoredOption("sandboxSshKey")) return undefined;
+  if (stored("sandboxSshKey")) return undefined;
   const sealing = appEnv().SECRETS_KEY;
   if (!sealing || secretKeyProblem(sealing)) return undefined;
   const made = generateSshKey();
-  saveSetting("sandboxSshKey", OPTIONS.sandboxSshKey, made, env);
+  save("sandboxSshKey", made);
   return made;
 }
 
-export function vmPublicKey(env: AppEnv = appEnv()): string | null {
-  const key = vmPrivateKey(env);
+export function vmPublicKey(input: VmSettings): string | null {
+  const key = vmPrivateKey(input);
   return (key && sshPublicKey(key)) ?? null;
 }
 
-export function writeVmPublicKey(env: AppEnv = appEnv()): void {
-  const file = env.SANDBOX_PUBLIC_KEY_FILE;
-  const key = file ? vmPublicKey(env) : null;
+export function writeVmPublicKey(input: VmSettings): void {
+  const file = input.env.SANDBOX_PUBLIC_KEY_FILE;
+  const key = file ? vmPublicKey(input) : null;
   if (!file || !key) return;
   try {
     mkdirSync(dirname(file), { recursive: true });
@@ -110,16 +111,16 @@ export function writeVmPublicKey(env: AppEnv = appEnv()): void {
   }
 }
 
-export function vmEndpoint(env: AppEnv, hostKeys: HostKeyStore): SshEndpoint | undefined {
-  const host = vmHost(env);
+export function vmEndpoint(input: VmSettings, hostKeys: HostKeyStore): SshEndpoint | undefined {
+  const host = vmHost(input);
   if (!host) return undefined;
-  const port = read("sandboxPort", env);
+  const port = input.setting("sandboxPort");
   return {
     host,
     port: port ? Number(port) : undefined,
-    user: read("sandboxUser", env),
+    user: input.setting("sandboxUser"),
     hostKeys,
-    privateKey: vmPrivateKey(env),
+    privateKey: vmPrivateKey(input),
   };
 }
 
@@ -127,14 +128,14 @@ function remoteHost(host: string): string | null {
   return /^(localhost|127\.0\.0\.1|0\.0\.0\.0|::1|\[::1\])$/i.test(host) ? null : host;
 }
 
-function vmEditor(env: AppEnv): EditorSshTarget | null {
-  const host = vmHost(env);
+function vmEditor(input: VmSettings): EditorSshTarget | null {
+  const host = vmHost(input);
   if (!host) return null;
-  const port = Number(read("sandboxPort", env));
-  const keyFile = env.SANDBOX_SSH_KEY_FILE;
+  const port = Number(input.setting("sandboxPort"));
+  const keyFile = input.env.SANDBOX_SSH_KEY_FILE;
   return {
     host: remoteHost(host),
-    user: read("sandboxUser", env) ?? DEFAULT_SSH_USER,
+    user: input.setting("sandboxUser") ?? DEFAULT_SSH_USER,
     port: Number.isInteger(port) && port > 0 && port !== 22 ? port : null,
     keyFile: keyFile ? resolve(keyFile) : null,
   };
@@ -145,14 +146,14 @@ export const vmPlace: AppSandboxPlace<VmSetting> = {
   label: "Your VM",
   inSettings: true,
   options: OPTIONS,
-  target({ env, hostKeys }) {
-    const endpoint = vmEndpoint(env, hostKeys);
+  target(input) {
+    const endpoint = vmEndpoint(input, input.hostKeys);
     if (!endpoint) return undefined;
     const { host, port, user, privateKey } = endpoint;
     return { key: JSON.stringify([host, port, user, privateKey]), machine: sshMachine(endpoint) };
   },
-  setupHint: ({ env }) =>
-    vmHost(env) ? undefined : "Set the sandbox host in Settings → Features.",
+  setupHint: (input) =>
+    vmHost(input) ? undefined : "Set the sandbox host in Settings → Features.",
   publicKey: vmPublicKey,
   editor: vmEditor,
   prepare: writeVmPublicKey,

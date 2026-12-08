@@ -13,7 +13,12 @@ import {
   sandboxConnection,
   sandboxHostKeys,
 } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { vmEndpoint, vmHost } from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import {
+  vmEndpoint,
+  vmHost,
+  vmPlace,
+} from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import { placeSettings } from "../../../apps/web/src/server/api/options/place-settings";
 import {
   generateSshKey,
   generateSshKeyPair,
@@ -157,7 +162,7 @@ describe("seedFeatures", () => {
       webSearch: false,
       voice: true,
     });
-    expect(vmHost()).toBe("tiny-agents-vm");
+    expect(vmHost(placeSettings(vmPlace, appEnv()))).toBe("tiny-agents-vm");
   });
 
   it("leaves every feature off on a new install, and runs once", () => {
@@ -181,7 +186,11 @@ describe("sandbox SSH key", () => {
     expect(publicKey).toMatch(/^ssh-ed25519 [A-Za-z0-9+/=]+ tiny-agents$/);
     expect((await key()).body.data?.publicKey).toBe(publicKey);
     vi.stubEnv("SANDBOX_HOST", "vm.example");
-    expect(sshPublicKey(vmEndpoint(appEnv(), sandboxHostKeys())?.privateKey ?? "")).toBe(publicKey);
+    expect(
+      sshPublicKey(
+        vmEndpoint(placeSettings(vmPlace, appEnv()), sandboxHostKeys())?.privateKey ?? "",
+      ),
+    ).toBe(publicKey);
   });
 
   it("shows the public half of a key set in SANDBOX_SSH_KEY instead", async () => {

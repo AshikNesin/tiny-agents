@@ -1,8 +1,10 @@
 import { Boom } from "@groot/core/errors";
+import type { PlaceSettings } from "@tiny-agents/sandbox";
 import { isOptionKey, type OptionView, type PlaceSocket } from "../../../shared/api/options";
 import { appEnv, type AppEnv } from "../../env";
 import { pluginBrowserPlaces, pluginSandboxPlaces } from "../../plugins";
 import {
+  hasStoredOption,
   readSetting,
   saveSetting,
   settingView,
@@ -114,6 +116,20 @@ export function placeSetting(place: SettingsPlace, env: AppEnv) {
   return (key: string): string | undefined => {
     const def = options[key];
     return def && readSetting(key, def, env);
+  };
+}
+
+export function placeSettings(place: SettingsPlace, env: AppEnv): PlaceSettings<string, AppEnv> {
+  const options = place.options ?? {};
+  return {
+    env,
+    setting: placeSetting(place, env),
+    stored: (key) => Object.hasOwn(options, key) && hasStoredOption(key),
+    save(key, value) {
+      const def = options[key];
+      if (!def) throw new Error(`The ${place.id} place has no setting named ${key}.`);
+      saveSetting(key, def, value, env);
+    },
   };
 }
 
