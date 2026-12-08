@@ -813,6 +813,15 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "The core knows no sandbox provider",
   },
+  "apps/web/src/server/api/exedev-sandbox/r11-place-pass.ts": {
+    source: 'export { exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/sandbox/r11-exedev-library-fail.ts": {
+    source: 'export { exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";\n',
+    rules: ["R11"],
+    mentions: "Only the exedev-sandbox plugin imports its library",
+  },
   "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: [],

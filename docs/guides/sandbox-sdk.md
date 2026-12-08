@@ -3,7 +3,7 @@
 `@tiny-agents/sandbox-sdk` (`packages/sandbox-sdk`) drives a sandbox machine from
 any project in a few lines. It holds the SSH layer the app uses too (the
 `@tiny-agents/sandbox-sdk/ssh` subpath) and each provider's machine
-(`@tiny-agents/sandbox-sdk/instabox`, `@tiny-agents/sandbox-sdk/microvm`), so every machine tiny-agents can reach
+(one subpath per provider, listed in the `exports` map of `packages/sandbox-sdk/package.json`), so every machine tiny-agents can reach
 works with it, and it imports no other `@tiny-agents` package. The design, and
 what comes next, is in issue #732.
 

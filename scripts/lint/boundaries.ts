@@ -394,6 +394,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "apps/web/src/**",
+    except: ["apps/web/src/server/api/exedev-sandbox/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/sandbox-sdk/exedev(/|$)",
+          message:
+            "R11: Only the exedev-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox-sdk/**",
     enabled: true,
     restrict: {
