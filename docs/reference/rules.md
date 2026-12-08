@@ -7,7 +7,7 @@ to the ids `scripts/lint/boundaries.ts` enforces.
 
 ## Rules and their enforcers
 
-R1 to R27 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+Rules with an R id are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
 | Rule                                                                                                                                                                                                                                             | Enforcer                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -54,6 +54,7 @@ R1 to R27 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | A write route is declared with `routes()` (`apps/web/src/server/api/routes.ts`), which takes its tier (`public`, `signedIn`, `stepUp`); a kit router is mounted with `kitRoutes()`. `pnpm routes` lists them.                                    | `pnpm typecheck`, R20, `tests/server/routes/route-access.routes.test.ts`         |
 | An endpoint is declared once with `endpoint()` or `stream()` in `apps/web/src/shared/api/`, served by `routes().on()`, called through `client()` or `subscribeSse`; hand-written routes and `apiClient` calls only shrink.                       | R26, `pnpm check:endpoints`, `tests/server/checks/endpoint-types.test.ts`        |
 | Only `apps/web/src/server/plugins.ts` imports a plugin module (`*.plugin.ts`).                                                                                                                                                                   | R27                                                                              |
+| Server code reaches a URL through `outboundFetch` or `guardedGet`, never `fetch`, `pinnedFetch`, undici or `node:http(s)` requests; a constant URL the app owns is listed in R28's except.                                                       | R28                                                                              |
 | A folder under `apps/web/src/server/api/` is one feature: its routes are mounted in `FEATURES`, and a file named for another feature lives in that feature's folder.                                                                             | `tests/server/checks/feature-shape.test.ts`                                      |
 | Each kind of resource a bot owns is in `BOT_RESOURCES`.                                                                                                                                                                                          | `tests/server/api/bot-resources.test.ts`                                         |
 | Only the session guard throws `sessionInvalid()`.                                                                                                                                                                                                | R9                                                                               |

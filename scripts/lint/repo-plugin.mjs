@@ -113,6 +113,12 @@ const isJsonParse = (node) =>
   node.callee.property.type === "Identifier" &&
   node.callee.property.name === "parse";
 
+const RAW_OUTBOUND_MESSAGE =
+  "R28: a request to a URL a user, bot or model gave must go through outboundFetch (packages/agent/src/node/outbound.ts) or guardedGet (apps/web/src/server/api/models/models.fetch.ts). They refuse private addresses, pin the resolved address against DNS rebinding and check every redirect hop. pinnedFetch pins the address but lets undici follow a redirect to an IP literal unchecked. Requests that skipped them shipped SSRF holes six times (2677cc6, e88ecdd, 47e38a4, 787fb8a, e5397e7, 4e526b1). Only a constant URL the app owns may use fetch directly: add its file to R28's except list in scripts/lint/boundaries.ts.";
+
+const OUTBOUND_MODULES = new Set(["undici", "node:http", "node:https", "http", "https"]);
+const OUTBOUND_CALLS = new Set(["fetch", "request", "get"]);
+
 const ENV_UNQUOTE_MESSAGE =
   "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
 
@@ -659,6 +665,55 @@ export default {
                 node,
                 message: `${HAND_WRITTEN_ENDPOINT_MESSAGE} Site: \`${site}\``,
               });
+            }
+          },
+        };
+      },
+    },
+    "no-raw-outbound": {
+      create(context) {
+        const report = (node) => context.report({ node, message: RAW_OUTBOUND_MESSAGE });
+        const moduleBindings = new Set(["http", "https", "undici"]);
+        const nameOf = (spec) => spec.imported.name ?? spec.imported.value;
+        const notAValue = (node) => {
+          const parent = node.parent;
+          if (parent.type === "MemberExpression")
+            return parent.property === node && !parent.computed;
+          if (parent.type === "Property" || parent.type === "PropertyDefinition") {
+            return parent.key === node && !parent.shorthand;
+          }
+          return /^TS|Specifier$|MethodDefinition/.test(parent.type);
+        };
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === "type") return;
+            const outbound = OUTBOUND_MODULES.has(String(node.source.value));
+            for (const spec of node.specifiers) {
+              if (spec.type !== "ImportSpecifier") {
+                if (outbound) moduleBindings.add(spec.local.name);
+                continue;
+              }
+              if (spec.importKind === "type") continue;
+              if (
+                nameOf(spec) === "pinnedFetch" ||
+                (outbound && OUTBOUND_CALLS.has(nameOf(spec)))
+              ) {
+                report(spec);
+              }
+            }
+          },
+          Identifier(node) {
+            if (node.name === "fetch" && !notAValue(node)) report(node);
+          },
+          MemberExpression(node) {
+            if (node.computed || node.object.type !== "Identifier") return;
+            const object = node.object.name;
+            const property = node.property.name;
+            if (
+              ((object === "globalThis" || object === "global") && property === "fetch") ||
+              (moduleBindings.has(object) && OUTBOUND_CALLS.has(property))
+            ) {
+              report(node);
             }
           },
         };
