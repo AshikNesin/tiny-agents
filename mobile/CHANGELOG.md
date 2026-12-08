@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.6
+
+### Patch Changes
+
+- The chat's live browser card keeps one connection while the bot browses, instead of reconnecting on each message and each browser step.
+
 ## 0.23.5
 
 ### Patch Changes
