@@ -14,7 +14,7 @@ import {
   type VmStackSpec,
   wipeScript,
   X_WAIT_SECONDS,
-} from "./vm-stack";
+} from "@tiny-agents/sandbox-sdk/stack";
 
 export const COMPUTER_STACK_VERSION = "v1";
 

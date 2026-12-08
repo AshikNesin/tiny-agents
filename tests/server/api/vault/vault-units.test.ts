@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { SecretRedactor } from "../../../../packages/agent/src/redact";
 import { SecretValue, VaultTargetMovedError } from "../../../../packages/agent/src/vault";
 import { OriginMismatchError } from "../../../../packages/sandbox/src/browser-fill";
-import { WindowMismatchError } from "../../../../packages/sandbox/src/computer-sessions";
+import { WindowMismatchError } from "../../../../packages/computer-sdk/src/desktop";
 import { AutofillBehavior, ItemCategory, ItemFieldType } from "@1password/sdk";
 import {
   applyDraft,

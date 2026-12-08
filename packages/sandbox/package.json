@@ -12,6 +12,7 @@
     "./testing": "./src/testing-ssh-server.ts"
   },
   "dependencies": {
+    "@tiny-agents/computer-sdk": "workspace:*",
     "@tiny-agents/sandbox-sdk": "workspace:*",
     "@tiny-agents/std": "workspace:*",
     "playwright-core": "1.64.1",

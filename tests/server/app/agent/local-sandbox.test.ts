@@ -8,7 +8,7 @@ import {
 import {
   COMPUTER_PACKAGES,
   COMPUTER_STACK_VERSION,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
+} from "../../../../packages/computer-sdk/src/vm-setup";
 
 import {
   CLAUDE_WORKER_NODE_VERSION,

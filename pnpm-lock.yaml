@@ -572,6 +572,16 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
 
+  packages/computer-sdk:
+    dependencies:
+      '@tiny-agents/sandbox-sdk':
+        specifier: workspace:*
+        version: link:../sandbox-sdk
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+
   packages/core:
     dependencies:
       '@simplewebauthn/server':
@@ -697,6 +707,9 @@ importers:
 
   packages/sandbox:
     dependencies:
+      '@tiny-agents/computer-sdk':
+        specifier: workspace:*
+        version: link:../computer-sdk
       '@tiny-agents/sandbox-sdk':
         specifier: workspace:*
         version: link:../sandbox-sdk

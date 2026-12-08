@@ -1,101 +1,19 @@
-import type { Duplex } from "node:stream";
-import { VaultTargetMovedError } from "./vault-target";
+import type { ComputerDesktop, ComputerTransport } from "@tiny-agents/computer-sdk";
 import type { BrowserClock } from "./browser-sessions";
 import {
   createLiveSessions,
   realClock,
   type LiveDriver,
   type LiveOpenState,
-  type LivePhase,
 } from "./live-sessions";
 
-type ComputerPhase = LivePhase;
-
 type ComputerDriver = LiveDriver;
-
-export type MouseButton = "left" | "right" | "middle";
-export type ScrollDirection = "up" | "down" | "left" | "right";
-export type KeyModifier = "ctrl" | "shift" | "alt" | "super";
-
-export interface ComputerWindow {
-  id: string;
-  windowClass: string;
-  title: string;
-  active: boolean;
-}
-
-export interface ComputerApp {
-  id: string;
-  name: string;
-}
-
-export interface WindowBinding {
-  windowClass: string;
-  title?: string;
-}
-
-export class WindowMismatchError extends VaultTargetMovedError {
-  constructor(active: string) {
-    super(
-      active,
-      `The active window is ${active || "unknown"}, not the one this secret is bound to.`,
-      "active window changed before typing",
-    );
-    this.name = "WindowMismatchError";
-  }
-}
-
-export class DesktopGoneError extends Error {
-  constructor(message = "The computer's desktop stopped running.") {
-    super(message);
-    this.name = "DesktopGoneError";
-  }
-}
 
 export class OwnerDrivingError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "OwnerDrivingError";
   }
-}
-
-export interface ComputerDesktop {
-  readonly width: number;
-  readonly height: number;
-  vnc?: { openStream(): Promise<Duplex> };
-  screenshot(region?: { x: number; y: number; width: number; height: number }): Promise<Buffer>;
-  cursorPosition(): Promise<{ x: number; y: number }>;
-  click(
-    x: number,
-    y: number,
-    options: { button: MouseButton; count: number; modifiers: KeyModifier[] },
-  ): Promise<void>;
-  move(x: number, y: number): Promise<void>;
-  drag(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void>;
-  scroll(x: number, y: number, direction: ScrollDirection, amount: number): Promise<void>;
-  type(text: string): Promise<void>;
-  key(chords: string[], repeat: number): Promise<void>;
-  listWindows(): Promise<ComputerWindow[]>;
-  focusWindow(id: string): Promise<void>;
-  closeWindow(id: string): Promise<void>;
-  listApps(): Promise<ComputerApp[]>;
-  openApp(id: string): Promise<void>;
-  clipboardGet(): Promise<string>;
-  clipboardSet(text: string): Promise<void>;
-  typeSecret(text: string, binding: WindowBinding): Promise<void>;
-  onDisconnect?(listener: () => void): void;
-  close(): Promise<void>;
-}
-
-interface OpenDesktopOptions {
-  width: number;
-  height: number;
-  onPhase?: (phase: ComputerPhase) => void;
-}
-
-export interface ComputerTransport {
-  open(profile: string, options: OpenDesktopOptions): Promise<ComputerDesktop>;
-  wipe(profile: string): Promise<void>;
 }
 
 export interface LiveComputer {

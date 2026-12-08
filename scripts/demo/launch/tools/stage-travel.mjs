@@ -145,12 +145,15 @@ exec /usr/bin/google-chrome-stable --no-sandbox --test-type --no-first-run --dis
   const markers = `/home/${VM_USER}/.tiny-agents`;
   mkdirSync(markers, { recursive: true });
   const version = (file, name) =>
-    readFileSync(path.join(REPO, "packages/sandbox/src", file), "utf8").match(
+    readFileSync(path.join(REPO, file), "utf8").match(
       new RegExp(`export const ${name} = "([^"]+)"`),
     )[1];
-  writeFileSync(`${markers}/browser-stack-${version("browser-vm-setup.ts", "STACK_VERSION")}`, "");
   writeFileSync(
-    `${markers}/computer-stack-${version("computer-vm-setup.ts", "COMPUTER_STACK_VERSION")}`,
+    `${markers}/browser-stack-${version("packages/sandbox/src/browser-vm-setup.ts", "STACK_VERSION")}`,
+    "",
+  );
+  writeFileSync(
+    `${markers}/computer-stack-${version("packages/computer-sdk/src/vm-setup.ts", "COMPUTER_STACK_VERSION")}`,
     "",
   );
   sh(

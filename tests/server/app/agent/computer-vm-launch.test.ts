@@ -12,14 +12,14 @@ import {
   parseDesktopLaunch,
   teardownDesktopCommand,
   wipeDesktopCommand,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
+} from "../../../../packages/computer-sdk/src/vm-setup";
 import {
   desktopCommand,
   typeBody,
   typeSecretBody,
   WINDOW_MISMATCH_EXIT,
   DESKTOP_GONE_EXIT,
-} from "../../../../packages/sandbox/src/computer-x11";
+} from "../../../../packages/computer-sdk/src/x11";
 
 const hasPython = (() => {
   try {

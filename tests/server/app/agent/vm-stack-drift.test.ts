@@ -18,7 +18,7 @@ import {
 import {
   DesktopGoneError,
   WindowMismatchError,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../../packages/computer-sdk/src/desktop";
 import {
   computerStackReadyCommand,
   DESKTOP_LAUNCH_BUDGET_MS,
@@ -27,8 +27,8 @@ import {
   parseDesktopLaunch,
   teardownDesktopCommand,
   wipeDesktopCommand,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
-import { createX11ComputerTransport } from "../../../../packages/sandbox/src/computer-x11";
+} from "../../../../packages/computer-sdk/src/vm-setup";
+import { createX11ComputerTransport } from "../../../../packages/computer-sdk/src/x11";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
 

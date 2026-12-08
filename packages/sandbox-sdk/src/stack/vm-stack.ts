@@ -1,5 +1,5 @@
-import { survived } from "./failures";
-import { bashScript, exitWith, shQuote } from "@tiny-agents/sandbox-sdk/ssh";
+import { survived } from "../failures";
+import { bashScript, exitWith, shQuote } from "../shell";
 
 const STATE_DIR = "$HOME/.tiny-agents";
 

@@ -1,0 +1,16 @@
+{
+  "name": "@tiny-agents/computer-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drive a Linux desktop on a sandbox from any project: openComputer(box) installs and starts an Xfce desktop on the box, then takes screenshots, clicks, types, presses keys, runs batches of actions in one round trip, lists and opens windows and apps, and reads and writes the clipboard. Its live view is a VNC stream for @tiny-agents/live-view. It needs @tiny-agents/sandbox-sdk and imports no other @tiny-agents package.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tiny-agents/sandbox-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5"
+  }
+}

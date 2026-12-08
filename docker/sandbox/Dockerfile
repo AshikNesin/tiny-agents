@@ -4,7 +4,7 @@
 # See docs/guides/local-sandbox.md. Built and run by `pnpm sandbox:up`.
 #
 # The app installs what it needs on first use (`browser-vm-setup.ts`,
-# `computer-vm-setup.ts`); this image installs it ahead of time and leaves
+# `packages/computer-sdk/src/vm-setup.ts`); this image installs it ahead of time and leaves
 # the same markers, so the first bot call doesn't wait on apt. The package
 # lists mirror those files; tests/server/app/agent/local-sandbox.test.ts
 # keeps them in step.
@@ -73,7 +73,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       && echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox --test-type"' > /etc/chromium.d/tiny-agents; \
     fi
 
-# Computer stack (computer-vm-setup.ts COMPUTER_PACKAGES).
+# Computer stack (packages/computer-sdk/src/vm-setup.ts COMPUTER_PACKAGES).
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update -qq \

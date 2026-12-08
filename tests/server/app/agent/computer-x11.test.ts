@@ -1,14 +1,14 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vite-plus/test";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
-import { DesktopGoneError } from "../../../../packages/sandbox/src/computer-sessions";
+import { DesktopGoneError } from "../../../../packages/computer-sdk/src/desktop";
 import {
   computerStackReadyCommand,
   installComputerStackCommand,
   parseDesktopLaunch,
   parseDesktopSize,
   parseExtraPackages,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
+} from "../../../../packages/computer-sdk/src/vm-setup";
 import {
   checkWindowId,
   clickBody,
@@ -22,7 +22,7 @@ import {
   parseWindows,
   screenshotBody,
   scrollBody,
-} from "../../../../packages/sandbox/src/computer-x11";
+} from "../../../../packages/computer-sdk/src/x11";
 import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
 
 describe("computer x11 commands", () => {

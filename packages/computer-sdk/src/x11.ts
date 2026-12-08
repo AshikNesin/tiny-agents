@@ -1,16 +1,17 @@
 import { SandboxTimeoutError } from "@tiny-agents/sandbox-sdk/ssh";
 import type { SandboxConnection } from "@tiny-agents/sandbox-sdk/ssh";
-import { survived } from "./failures";
 import {
   bashScript,
   exitSentinel,
   exitWith,
   failureDetail,
   shQuote,
+  survived,
 } from "@tiny-agents/sandbox-sdk/ssh";
 import {
   DesktopGoneError,
   WindowMismatchError,
+  type ComputerAction,
   type ComputerApp,
   type ComputerDesktop,
   type ComputerTransport,
@@ -19,7 +20,7 @@ import {
   type MouseButton,
   type ScrollDirection,
   type WindowBinding,
-} from "./computer-sessions";
+} from "./desktop";
 import {
   COMPUTER_PROFILES_DIR,
   computerVmStack,
@@ -27,7 +28,7 @@ import {
   DESKTOP_TOOL_PATH,
   DESKTOP_TOOL_PATHS,
   launchedDesktop,
-} from "./computer-vm-setup";
+} from "./vm-setup";
 
 export const DESKTOP_GONE_EXIT = 97;
 export const WINDOW_MISMATCH_EXIT = 96;
@@ -144,6 +145,59 @@ export function keyBody(chords: string[], repeat: number): string {
     if (!/^[A-Za-z0-9_+]+$/.test(chord)) throw new Error(`Not a key name: ${chord}`);
   }
   return `${TOOLS.xdotool} key --clearmodifiers --repeat ${int(repeat, "repeat")} --delay 80 -- ${chords.join(" ")}`;
+}
+
+const MODIFIERS: ReadonlySet<string> = new Set(["ctrl", "shift", "alt", "super"]);
+const MAX_ACTIONS = 50;
+const MAX_WAIT_MS = 10_000;
+
+function checkedClick(step: Extract<ComputerAction, { action: "click" }>): string {
+  const button = step.button ?? "left";
+  const modifiers = step.modifiers ?? [];
+  if (!(button in BUTTONS)) throw new Error(`Not a mouse button: ${button}`);
+  for (const m of modifiers) if (!MODIFIERS.has(m)) throw new Error(`Not a modifier: ${m}`);
+  return clickBody(step.x, step.y, { button, count: step.count ?? 1, modifiers });
+}
+
+function actionBody(step: ComputerAction): string {
+  switch (step.action) {
+    case "click":
+      return checkedClick(step);
+    case "move":
+      return moveBody(step.x, step.y);
+    case "drag":
+      return dragBody(step.from, step.to);
+    case "scroll":
+      if (!(step.direction in SCROLL_BUTTONS))
+        throw new Error(`Not a direction: ${step.direction}`);
+      return scrollBody(step.x, step.y, step.direction, step.amount ?? 3);
+    case "type":
+      return `${TOOLS.xdotool} type --clearmodifiers --delay 12 -- ${shQuote(step.text)}`;
+    case "key":
+      return keyBody(
+        typeof step.keys === "string" ? [step.keys] : [...step.keys],
+        step.repeat ?? 1,
+      );
+    case "wait":
+      if (!Number.isInteger(step.ms) || step.ms < 0 || step.ms > MAX_WAIT_MS) {
+        throw new Error(`wait takes 0 to ${MAX_WAIT_MS} ms`);
+      }
+      return `sleep ${(step.ms / 1000).toFixed(3)}`;
+    default:
+      throw new Error(`Not an action: ${(step as { action: unknown }).action}`);
+  }
+}
+
+function actionsBody(list: readonly ComputerAction[]): string {
+  if (list.length === 0 || list.length > MAX_ACTIONS) {
+    throw new Error(`actions takes 1 to ${MAX_ACTIONS} actions`);
+  }
+  return list
+    .map(
+      (step, index) =>
+        `{ ${actionBody(step)}; } || ${exitWith(1, `Action ${index + 1} (${step.action}) failed`)}`,
+    )
+    .join("\n");
 }
 
 function listWindowsBody(): string {
@@ -433,6 +487,10 @@ export function createX11ComputerTransport(
           if (result.exit === "windowMismatch") {
             throw new WindowMismatchError(result.stderr.trim().slice(0, 200));
           }
+        },
+        async actions(list) {
+          await tool(actionsBody(list), "run the actions");
+          return { applied: list.length };
         },
         onDisconnect(listener) {
           if (closed) setTimeout(listener, 0);

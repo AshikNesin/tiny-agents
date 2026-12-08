@@ -410,6 +410,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "packages/computer-sdk/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|claude-code|claude-worker|code|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          message:
+            "R11: @tiny-agents/computer-sdk is used from other projects (issue #734): it imports only its own files, node: modules, its npm dependencies and @tiny-agents/sandbox-sdk, never another @tiny-agents package, pi-durable or the app.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox/**",
     enabled: true,
     restrict: {

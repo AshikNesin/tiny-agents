@@ -90,19 +90,19 @@
     },
     {
       "path": "packages/agent/src/toolkits/browser-vm-setup.ts",
-      "replacedBy": "packages/sandbox/src/vm-stack.ts",
+      "replacedBy": "packages/sandbox-sdk/src/stack/vm-stack.ts",
       "note": "the browser's VM stack, now a VmStack spec in packages/sandbox/src/browser-vm-setup.ts",
       "step": "3.4, 3.6"
     },
     {
       "path": "packages/agent/src/toolkits/computer-vm-setup.ts",
-      "replacedBy": "packages/sandbox/src/vm-stack.ts",
-      "note": "the computer's VM stack, now a VmStack spec in packages/sandbox/src/computer-vm-setup.ts",
+      "replacedBy": "packages/sandbox-sdk/src/stack/vm-stack.ts",
+      "note": "the computer's VM stack, now a VmStack spec in packages/computer-sdk/src/vm-setup.ts",
       "step": "3.4, 3.6"
     },
     {
       "path": "packages/agent/src/toolkits/computer-x11.ts",
-      "replacedBy": "packages/sandbox/src/computer-x11.ts",
+      "replacedBy": "packages/computer-sdk/src/x11.ts",
       "step": "3.4"
     },
     {

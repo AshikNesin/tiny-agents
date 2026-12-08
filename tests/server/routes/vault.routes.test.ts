@@ -47,7 +47,7 @@ import {
   OriginMismatchError,
   type SecretFill,
 } from "../../../packages/sandbox/src/browser-fill";
-import { WindowMismatchError } from "../../../packages/sandbox/src/computer-sessions";
+import { WindowMismatchError } from "../../../packages/computer-sdk/src/desktop";
 import { secretRedactor } from "../../../packages/agent/src/redact";
 import type { CredentialRequest } from "../../../packages/agent/src/credentials";
 import { useTestRuntime } from "../fixtures";

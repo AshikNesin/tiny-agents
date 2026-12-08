@@ -25,3 +25,10 @@ export const callerSeesRejection = (forget?: () => void) => (): undefined => {
   forget?.();
   return undefined;
 };
+
+export const survived =
+  (what: string) =>
+  (error: unknown): undefined => {
+    reportFailure(`${what} failed, carrying on`, error);
+    return undefined;
+  };

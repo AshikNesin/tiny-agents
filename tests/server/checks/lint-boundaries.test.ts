@@ -837,6 +837,21 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "never another @tiny-agents package",
   },
+  "packages/computer-sdk/src/r11-sandbox-sdk-pass.ts": {
+    source:
+      'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\nexport { shQuote } from "@tiny-agents/sandbox-sdk/ssh";\nexport { createVmStack } from "@tiny-agents/sandbox-sdk/stack";\n',
+    rules: [],
+  },
+  "packages/computer-sdk/src/r11-sandbox-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/computer-sdk/src/r11-sandbox-sdk-file-fail.ts": {
+    source: 'export { survived } from "../../sandbox-sdk/src/failures";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
   "apps/web/src/server/api/sandbox/r11-microvm-library-fail.ts": {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: ["R11"],

@@ -3,11 +3,11 @@ import type {
   ComputerTransport,
   ComputerWindow,
   WindowBinding,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../../packages/computer-sdk/src/desktop";
 import {
   DesktopGoneError,
   WindowMismatchError,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../../packages/computer-sdk/src/desktop";
 
 export const FAKE_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
@@ -89,6 +89,10 @@ export function fakeComputer(): FakeComputer {
           return "copied text";
         },
         clipboardSet: (text) => call("clipboardSet", { text }),
+        async actions(list) {
+          await call("actions", list);
+          return { applied: list.length };
+        },
         async typeSecret(value, binding) {
           await call("typeSecret", { binding });
           const active = windows.find((w) => w.active);
