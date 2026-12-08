@@ -2,6 +2,7 @@ import type { Duplex } from "node:stream";
 import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
 import { generateSshKeyPair } from "../ssh/keys";
 import type { SandboxMachine } from "../ssh/machine";
+import { pollUntil, singleFlight } from "../ready";
 import { MICROVM_BRIDGE_PORT } from "./bridge";
 
 export type MicrovmState =
@@ -83,8 +84,6 @@ function websocketUrl(endpoint: string): string {
 
 export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
   const now = options.now ?? Date.now;
-  const sleep =
-    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const bridgePort = options.bridgePort ?? MICROVM_BRIDGE_PORT;
   const replaceMarginMs = options.replaceMarginMs ?? REPLACE_MARGIN_MS;
   const tokenMinutes = options.tokenMinutes ?? TOKEN_MINUTES;
@@ -92,7 +91,6 @@ export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
   const pollMs = options.pollMs ?? POLL_MS;
   let current: Current | undefined;
   let token: Token | undefined;
-  let preparing: Promise<Current> | undefined;
 
   const endsAt = (info: MicrovmInfo) =>
     info.startedAt.getTime() + info.maximumDurationSeconds * 1000;
@@ -101,20 +99,26 @@ export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
     info !== undefined && !GONE.includes(info.state) && endsAt(info) - now() > replaceMarginMs;
 
   const waitUntilRunning = async (id: string): Promise<MicrovmInfo> => {
-    const deadline = now() + startTimeoutMs;
-    for (;;) {
+    const read = async (): Promise<MicrovmInfo> => {
       const info = await options.api.get(id);
       if (!info || GONE.includes(info.state)) {
         throw new Error(`The sandbox MicroVM ${id} ended while starting.`);
       }
-      if (info.state === "RUNNING") return info;
-      if (now() >= deadline) {
-        throw new Error(
+      return info;
+    };
+    return pollUntil({
+      first: await read(),
+      next: read,
+      done: (info) => info.state === "RUNNING",
+      timedOut: (info) =>
+        new Error(
           `The sandbox MicroVM ${id} is still ${info.state} after ${Math.round(startTimeoutMs / 1000)}s.`,
-        );
-      }
-      await sleep(pollMs);
-    }
+        ),
+      timeoutMs: startTimeoutMs,
+      pollMs,
+      now,
+      sleep: options.sleep,
+    });
   };
 
   const startNew = async (previousId: string | undefined): Promise<Current> => {
@@ -125,14 +129,14 @@ export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
     return { info: await waitUntilRunning(started.id), privateKey };
   };
 
-  const prepare = async (): Promise<Current> => {
+  const prepared = singleFlight(async (): Promise<Current> => {
     const record = await options.records.get();
     const info = record ? await options.api.get(record.id) : undefined;
     if (!record || !usable(info)) return startNew(record?.id);
     if (ASLEEP.includes(info.state)) await options.api.resume(record.id);
     const running = info.state === "RUNNING" ? info : await waitUntilRunning(record.id);
     return { info: running, privateKey: record.privateKey };
-  };
+  });
 
   const authToken = async (vmId: string): Promise<string> => {
     if (token && token.vmId === vmId && token.expiresAt - now() > TOKEN_REFRESH_MS) {
@@ -147,10 +151,7 @@ export function microvmMachine(options: MicrovmMachineOptions): SandboxMachine {
     label: "aws-lambda-microvm",
 
     async ready() {
-      preparing ??= prepare().finally(() => {
-        preparing = undefined;
-      });
-      current = await preparing;
+      current = await prepared();
     },
 
     async dial(): Promise<SshEndpoint> {

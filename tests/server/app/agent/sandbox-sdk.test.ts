@@ -21,6 +21,7 @@ import {
 } from "../../../../packages/sandbox-sdk/src/index";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
+import { pollUntil, singleFlight } from "../../../../packages/sandbox-sdk/src/ready";
 import type {
   SandboxConnection,
   SandboxExecResult,
@@ -368,3 +369,48 @@ async function until(check: () => boolean): Promise<void> {
   }
   expect(check()).toBe(true);
 }
+
+describe("machine readiness", () => {
+  it("shares one preparation between callers, and prepares again once it settles", async () => {
+    let runs = 0;
+    let finish = () => {};
+    const ready = singleFlight(
+      () =>
+        new Promise<number>((resolve) => {
+          runs += 1;
+          finish = () => resolve(runs);
+        }),
+    );
+    const first = ready();
+    const second = ready();
+    finish();
+    expect(await Promise.all([first, second])).toEqual([1, 1]);
+    const third = ready();
+    finish();
+    expect(await third).toBe(2);
+  });
+
+  it("polls until done, and throws the timeout once past its deadline", async () => {
+    let clock = 0;
+    const naps: number[] = [];
+    const poll = (states: string[]) =>
+      pollUntil({
+        first: states.shift()!,
+        next: async () => states.shift()!,
+        done: (state) => state === "running",
+        timedOut: (state) => new Error(`still ${state} after 3s`),
+        timeoutMs: 3_000,
+        pollMs: 1_000,
+        now: () => clock,
+        sleep: async (ms) => {
+          naps.push(ms);
+          clock += ms;
+        },
+      });
+    expect(await poll(["starting", "starting", "running"])).toBe("running");
+    expect(naps).toEqual([1_000, 1_000]);
+    await expect(
+      poll(["starting", "starting", "starting", "starting", "starting"]),
+    ).rejects.toThrow("still starting after 3s");
+  });
+});
