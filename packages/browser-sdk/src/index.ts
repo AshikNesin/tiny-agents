@@ -27,3 +27,4 @@ export { assertRefShape, checkNavigableUrl, isBlockedPrivateUrl, parseExemptHost
 export { checkPublicUrl, isPrivateAddress } from "./public-url";
 export { filterSnapshot, pageWindow, snapshotDiff } from "./snapshot";
 export type { ResolveHost } from "./navigation-guard";
+export type { LocatorAction, LocatorTarget } from "./locate";

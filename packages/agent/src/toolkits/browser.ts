@@ -5,6 +5,7 @@ import type { VaultBroker } from "../vault";
 import type { WaitTracker } from "../waiting";
 import { checkNavigableUrl, filterSnapshot, pageWindow } from "@tiny-agents/sandbox/browser";
 import { createBrowserPage, type BrowserPageOptions } from "./browser-page";
+import { createBrowserRunTool } from "./browser-run";
 import { createBrowserVaultTools } from "./browser-vault";
 import { fail } from "./result";
 
@@ -45,7 +46,7 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
     id: "browser",
     name: "Browser",
     description:
-      "A real browser the bot drives: navigate, read, click, type, scroll, wait, go back, tabs.",
+      "A real browser the bot drives: navigate, read, click, type, scroll, wait, go back, tabs, run a script.",
     deferred: true,
     tools: [
       tool({
@@ -403,6 +404,7 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
             };
           }),
       }),
+      createBrowserRunTool(page),
       ...createBrowserVaultTools(options, page),
     ],
   });

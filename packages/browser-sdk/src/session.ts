@@ -1,5 +1,6 @@
 import type { Duplex } from "node:stream";
 import type { SecretFill } from "./fill";
+import type { LocatorAction, LocatorTarget } from "./locate";
 
 export type BrowserPhase = "installing" | "starting";
 
@@ -34,6 +35,7 @@ export interface BrowserSession {
   refOrigin?(ref: string): Promise<string>;
   fillSecret?(fill: SecretFill): Promise<{ filled: string[] }>;
   click(ref: string): Promise<{ url: string; newTab?: boolean }>;
+  locate?(target: LocatorTarget, action: LocatorAction | { do: "click" }): Promise<unknown>;
   tabs?(): Promise<{ url: string; title?: string; current: boolean }[]>;
   switchTab?(index: number): Promise<{ url: string; title?: string }>;
   closeTabAt?(index: number): Promise<void>;
