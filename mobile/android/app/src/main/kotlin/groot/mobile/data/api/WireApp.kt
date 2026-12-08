@@ -252,7 +252,7 @@ data class LiveStatus(
 
     companion object {
         fun from(json: JSONObject) = LiveStatus(
-            configured = json.bool("configured", true),
+            configured = json.boolOrNull("configured") ?: true,
             setupHint = json.stringOrNull("setupHint"),
             active = json.bool("active"),
             starting = json.bool("starting"),
@@ -285,8 +285,8 @@ data class LiveProfileList(
 ) {
     companion object {
         fun from(json: JSONObject): LiveProfileList {
-            val rows = if (json.has("browsers")) json.arr("browsers") else json.arr("desktops")
-            val available = if (json.has("liveView")) json.bool("liveView") else json.bool("configured", true)
+            val rows = json.arrOrNull("browsers") ?: json.arr("desktops")
+            val available = json.boolOrNull("liveView") ?: json.bool("configured", true)
             return LiveProfileList(
                 available = available,
                 setupHint = json.stringOrNull("setupHint"),
@@ -305,7 +305,11 @@ data class LiveProfileList(
     }
 }
 
-data class VncTicket(val path: String, val scale: Double)
+data class VncTicket(val path: String, val scale: Double) {
+    companion object {
+        fun from(json: JSONObject) = VncTicket(json.string("path"), json.doubleOrNull("scale") ?: 1.0)
+    }
+}
 
 data class DesktopApp(val id: String, val name: String)
 
@@ -335,7 +339,22 @@ data class TerminalList(
     }
 }
 
-data class UploadText(val status: String, val error: String?, val page: Int, val pages: Int, val text: String?, val rows: List<List<String>>, val entries: List<String>)
+data class UploadText(val status: String, val error: String?, val page: Int, val pages: Int, val text: String?, val rows: List<List<String>>, val entries: List<String>) {
+    companion object {
+        fun from(json: JSONObject): UploadText {
+            val rows = json.arrOrNull("rows")
+            return UploadText(
+                status = json.string("status"),
+                error = json.stringOrNull("error"),
+                page = json.int("page", 1),
+                pages = json.int("pages", 1),
+                text = json.stringOrNull("text"),
+                rows = rows?.let { (0 until it.length()).map { i -> it.optJSONArray(i)?.strings() ?: emptyList() } }.orEmpty(),
+                entries = json.arrOrNull("entries")?.mapObjects { it.string("path", it.string("name")) }.orEmpty(),
+            )
+        }
+    }
+}
 
 sealed interface Schedule {
     data class Once(val at: String) : Schedule
@@ -582,7 +601,7 @@ data class VaultItem(
                 injectFormat = inject?.stringOrNull("format"),
                 tools = json.arr("tools").strings(),
                 effectiveTools = json.arr("effectiveTools").strings(),
-                bots = if (json.isNull("bots")) null else json.arr("bots").strings(),
+                bots = json.arrOrNull("bots")?.strings(),
                 policyApproval = policyApproval,
                 approval = json.string("effectiveApproval", policyApproval),
                 allowUnattended = json.bool("allowUnattended"),
@@ -737,7 +756,11 @@ data class VaultItemDetail(
     }
 }
 
-data class StepUpToken(val token: String, val expiresAt: Long)
+data class StepUpToken(val token: String, val expiresAt: Long) {
+    companion object {
+        fun from(json: JSONObject) = StepUpToken(json.string("token"), json.long("expiresAt"))
+    }
+}
 
 data class CredentialRequestView(
     val taskId: Int,

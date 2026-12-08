@@ -1,0 +1,28 @@
+{
+  "configured": true,
+  "setupHint": null,
+  "width": 1280,
+  "height": 800,
+  "desktops": [
+    {
+      "profile": "shared",
+      "label": "Shared",
+      "bots": [
+        {
+          "id": "<id1>",
+          "name": "Echo"
+        },
+        {
+          "id": "<id2>",
+          "name": "Pinned"
+        }
+      ],
+      "active": false,
+      "driver": null,
+      "takeover": null,
+      "starting": false,
+      "phase": null,
+      "error": null
+    }
+  ]
+}

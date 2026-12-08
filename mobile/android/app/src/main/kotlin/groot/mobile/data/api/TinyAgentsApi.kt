@@ -192,19 +192,8 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.delete("/uploads/${enc(uploadId)}")
     }
 
-    suspend fun uploadText(uploadId: String, page: Int = 1): UploadText {
-        val json = client.getObject("/uploads/${enc(uploadId)}/text", mapOf("page" to page.toString()))
-        val rows = json.arr("rows")
-        return UploadText(
-            status = json.string("status"),
-            error = json.stringOrNull("error"),
-            page = json.int("page", 1),
-            pages = json.int("pages", 1),
-            text = json.stringOrNull("text"),
-            rows = (0 until rows.length()).map { rows.optJSONArray(it)?.strings() ?: emptyList() },
-            entries = json.arr("entries").mapObjects { it.string("path", it.string("name")) },
-        )
-    }
+    suspend fun uploadText(uploadId: String, page: Int = 1): UploadText =
+        UploadText.from(client.getObject("/uploads/${enc(uploadId)}/text", mapOf("page" to page.toString())))
 
     suspend fun botLiveStatus(botId: String, surface: String): LiveStatus =
         LiveStatus.from(client.getObject("/bots/${enc(botId)}/$surface"))
@@ -214,7 +203,7 @@ class TinyAgentsApi(private val client: ApiClient) {
     }
 
     suspend fun botLiveTicket(botId: String, surface: String): VncTicket =
-        ticket(client.postObject("/bots/${enc(botId)}/$surface/vnc-ticket"))
+        VncTicket.from(client.postObject("/bots/${enc(botId)}/$surface/vnc-ticket"))
 
     suspend fun botLiveDriver(botId: String, surface: String, human: Boolean) {
         client.post("/bots/${enc(botId)}/$surface/driver", jsonOf("driver" to if (human) "human" else "agent"))
@@ -235,7 +224,7 @@ class TinyAgentsApi(private val client: ApiClient) {
     }
 
     suspend fun profileTicket(surface: String, profile: String): VncTicket =
-        ticket(client.postObject("/$surface/${enc(profile)}/vnc-ticket"))
+        VncTicket.from(client.postObject("/$surface/${enc(profile)}/vnc-ticket"))
 
     suspend fun profileDriver(surface: String, profile: String, human: Boolean) {
         client.post("/$surface/${enc(profile)}/driver", jsonOf("driver" to if (human) "human" else "agent"))
@@ -255,8 +244,6 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun openDesktopApp(profile: String, appId: String) {
         client.post("/computer/${enc(profile)}/apps", jsonOf("id" to appId))
     }
-
-    private fun ticket(json: JSONObject) = VncTicket(json.string("path"), json.doubleOrNull("scale") ?: 1.0)
 
     suspend fun terminalTabs(): TerminalList = TerminalList.from(client.getObject("/terminal/sessions"))
 
@@ -398,10 +385,8 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun vaultItem(handle: String): VaultItemDetail = VaultItemDetail.from(client.getObject("/vault/items/${enc(handle)}"))
 
-    suspend fun stepUp(password: String): StepUpToken {
-        val json = client.postObject("/vault/step-up", jsonOf("password" to password))
-        return StepUpToken(json.string("token"), json.long("expiresAt"))
-    }
+    suspend fun stepUp(password: String): StepUpToken =
+        StepUpToken.from(client.postObject("/vault/step-up", jsonOf("password" to password)))
 
     suspend fun revealVaultValue(handle: String, field: String, stepUp: String, purpose: String = "reveal"): String =
         client.postObject("/vault/items/${enc(handle)}/reveal", jsonOf("field" to field, "purpose" to purpose), stepUpHeader(stepUp)).string("value")

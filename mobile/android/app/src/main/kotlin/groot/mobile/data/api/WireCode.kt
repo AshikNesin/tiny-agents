@@ -364,7 +364,7 @@ sealed interface CodeThreadEvent {
             "state" -> State(
                 working = json.bool("working"),
                 context = json.objOrNull("context")?.let(CodeContext::from),
-                queued = if (json.has("queued") && !json.isNull("queued")) json.arr("queued").mapObjects(CodeQueuedMessage::from) else null,
+                queued = json.arrOrNull("queued")?.mapObjects(CodeQueuedMessage::from),
                 settings = json.objOrNull("settings")?.let(ThreadSettings::from),
                 costUsd = json.doubleOrNull("costUsd"),
             )
@@ -384,7 +384,7 @@ sealed interface CodeListEvent {
         fun from(json: JSONObject): CodeListEvent? = when (json.string("type")) {
             "status" -> {
                 val instances = json.objOrNull("instances") ?: JSONObject()
-                Status(instances.keys().asSequence().associateWith { instances.optJSONObject(it)?.string("state").orEmpty() })
+                Status(instances.keys().asSequence().associateWith { instances.objOrNull(it)?.string("state").orEmpty() })
             }
             "list" -> Threads(json.arr("threads").mapObjects(CodeThreadSummary::from))
             "error" -> Error(json.string("message"))
@@ -444,7 +444,7 @@ data class ChangedFile(
             generated = json.bool("isGenerated"),
             hash = json.stringOrNull("hash"),
             viewed = json.bool("viewed"),
-            binary = json.bool("binary"),
+            binary = json.boolOrNull("binary") ?: false,
         )
     }
 }
@@ -518,7 +518,7 @@ data class PullView(
                 }.orEmpty(),
                 threads = snapshot?.arr("threads")?.mapObjects { thread ->
                     if (thread.bool("resolved")) return@mapObjects null
-                    val first = thread.arr("comments").optJSONObject(0) ?: JSONObject()
+                    val first = thread.arr("comments").mapObjects { it }.firstOrNull() ?: JSONObject()
                     PullThread(
                         id = thread.string("id"),
                         path = thread.string("path"),

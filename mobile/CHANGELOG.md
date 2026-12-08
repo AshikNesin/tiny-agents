@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.4
+
+### Patch Changes
+
+- The vault, PR reviews, a thread's pull request, live views and their tickets, terminal tabs, uploads, connections, the Code list stream and the events feed are now parsed against recorded server responses. Fields the server leaves out are read as optional: a browser's `configured`, a changed file's `binary`, an upload's `rows` and `entries`.
+
 ## 0.23.3
 
 ### Patch Changes

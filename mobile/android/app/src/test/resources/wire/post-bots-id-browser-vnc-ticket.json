@@ -1,0 +1,4 @@
+{
+  "path": "/api/v1/bots/<id1>/browser/vnc?ticket=<ticket>",
+  "scale": 2
+}
