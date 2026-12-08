@@ -32,4 +32,9 @@ export {
   createRemoteCdpTransport,
   type RemoteCdpTransportOptions,
 } from "@tiny-agents/browser-sdk/sandbox";
-export { chooseBrowserPlace, type BrowserPlace, type BrowserRegion } from "../browser-place";
+export {
+  chooseBrowserPlace,
+  type BrowserPlace,
+  type BrowserPlaceInput,
+  type BrowserRegion,
+} from "../browser-place";

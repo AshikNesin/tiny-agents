@@ -3,7 +3,12 @@ import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
-import { isOptionKey, type OptionKey, type OptionView } from "../../shared/api/options";
+import {
+  isOptionKey,
+  type OptionKey,
+  type OptionView,
+  type PlaceSocket,
+} from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
 import { useOptions, useSaveOption } from "../queries/options";
 
@@ -80,8 +85,14 @@ export function OptionFields({ keys, onSaved }: { keys: OptionKey[]; onSaved?: (
   );
 }
 
-export function PlaceOptionFields({ place }: { place: string }) {
-  return <OptionList pick={(options) => options.filter((o) => o.field?.place === place)} />;
+export function PlaceOptionFields({ socket, place }: { socket: PlaceSocket; place: string }) {
+  return (
+    <OptionList
+      pick={(options) =>
+        options.filter((o) => o.field?.socket === socket && o.field.place === place)
+      }
+    />
+  );
 }
 
 function OptionList({

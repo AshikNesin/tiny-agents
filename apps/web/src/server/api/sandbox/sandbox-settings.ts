@@ -34,7 +34,7 @@ function placeOptions(places: readonly AppSandboxPlace[]): Map<string, PlaceOpti
           `The sandbox place ${place.id} declares the setting ${key}, which ${owner} already has. Give it another name.`,
         );
       }
-      found.set(key, { ...def, place: place.id });
+      found.set(key, { ...def, place: place.id, socket: "sandbox" });
     }
   }
   return found;

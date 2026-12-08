@@ -19,6 +19,7 @@ import {
   OPTION_KEYS,
   type OptionKey,
   type OptionView,
+  type PlaceSocket,
 } from "../../../shared/api/options";
 
 type EnvName = {
@@ -39,6 +40,7 @@ export interface PlaceOptionDef extends OptionDef {
 
 export interface PlaceOption extends PlaceOptionDef {
   place: string;
+  socket: PlaceSocket;
 }
 
 export function isLocale(value: string): boolean {
@@ -171,6 +173,7 @@ export function settingView(
     set: value !== undefined,
     env: fromEnv !== undefined ? (def.env ?? null) : null,
     field: field && {
+      socket: field.socket,
       place: field.place,
       label: field.label,
       hint: field.hint,

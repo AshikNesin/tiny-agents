@@ -6,7 +6,7 @@
  * server environment sets is read-only.
  */
 import React from "react";
-import { render as renderBare, screen } from "@testing-library/react";
+import { render as renderBare, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { FeatureSettings } from "@/components/FeatureSettings";
@@ -17,6 +17,8 @@ import {
   type OptionsData,
   type OptionView,
   type PlaceField,
+  type BrowserPlaceView,
+  type PlaceSocket,
   type SandboxPlaceView,
 } from "../../../apps/web/src/shared/api/options";
 import { AppQueryProvider } from "../query-provider";
@@ -25,7 +27,8 @@ const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryPro
 
 let api: ReturnType<typeof fakeApi>;
 
-const field = (place: string, label: string): PlaceField => ({
+const field = (place: string, label: string, socket: PlaceSocket = "sandbox"): PlaceField => ({
+  socket,
   place,
   label,
   hint: `${label}, for ${place}.`,
@@ -36,7 +39,14 @@ const PLACE_OPTIONS: Record<string, PlaceField> = {
   sandboxHost: field("ssh", "Sandbox host"),
   sandboxUser: field("ssh", "Sandbox user"),
   cloudboxKey: field("cloudbox", "Cloud box key"),
+  browserCdpUrl: field("cdp", "CDP URL", "browser"),
 };
+
+const BROWSER_PLACES: BrowserPlaceView[] = [
+  { id: "local", label: "This server", note: null },
+  { id: "cdp", label: "A CDP URL", note: "Any browser that speaks the DevTools Protocol." },
+  { id: "sandbox", label: "The sandbox", note: null },
+];
 
 const PLACES: SandboxPlaceView[] = [
   { id: "ssh", label: "Your VM", note: null, inSettings: true },
@@ -55,7 +65,12 @@ const PLACES: SandboxPlaceView[] = [
 ];
 
 function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): OptionsData {
-  const keys = [...OPTION_KEYS, "sandboxProvider", ...Object.keys(PLACE_OPTIONS)];
+  const keys = [
+    ...OPTION_KEYS,
+    "sandboxProvider",
+    "browserProvider",
+    ...Object.keys(PLACE_OPTIONS),
+  ];
   return {
     options: keys.map((key) => ({
       key,
@@ -73,6 +88,7 @@ const featuresData = (features: Features, sandboxPlaces = PLACES) => ({
   features,
   plugins: [],
   sandboxPlaces,
+  browserPlaces: BROWSER_PLACES,
 });
 
 const ALL_ON: Features = {
@@ -202,6 +218,46 @@ describe("FeatureSettings", () => {
       ["cloudboxKey", "cb_123"],
     ]);
     expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
+  });
+
+  it("moves the browser to a CDP URL, asks for the URL, and goes back to automatic", async () => {
+    let state = data();
+    api.get("/options", () => state);
+    const saved: unknown[] = [];
+    api.put("/options/:key", (request) => {
+      const { key } = request.params as { key: string };
+      const { value } = request.body as { value: string };
+      saved.push([key, value]);
+      state = data({
+        ...(key === "browserProvider" && value ? { browserProvider: { value, set: true } } : {}),
+        ...(key === "browserCdpUrl"
+          ? { browserProvider: { value: "cdp", set: true }, browserCdpUrl: { value, set: true } }
+          : {}),
+      });
+      return state;
+    });
+    render(<FeatureSettings />);
+
+    expect(
+      await screen.findByText(
+        "A CDP URL if one is set, else the sandbox when it is on, else this server.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("CDP URL")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "A CDP URL" }));
+
+    expect(await screen.findByLabelText("CDP URL")).toBeTruthy();
+    expect(screen.getByText("Any browser that speaks the DevTools Protocol.")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("CDP URL"), "wss://browser.example/devtools/x");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Automatic" }));
+
+    expect(saved).toEqual([
+      ["browserProvider", "cdp"],
+      ["browserCdpUrl", "wss://browser.example/devtools/x"],
+      ["browserProvider", ""],
+    ]);
+    await waitFor(() => expect(screen.queryByLabelText("CDP URL")).toBeNull());
   });
 
   it("offers every sandbox place marked for Settings, and none that is set in the environment", async () => {

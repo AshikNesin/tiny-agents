@@ -5,14 +5,15 @@ import type { AppBrowserPlace } from "../bots/browser-place";
 
 const localBrowserPlace: AppBrowserPlace = {
   id: "local",
-  label: "Headless Chromium on this server",
-  claims: (env) => Boolean(env.BROWSER_EXECUTABLE_PATH),
-  transport: (env, region) =>
+  label: "This server",
+  note: "Headless Chromium on this server. It needs Chromium installed and a lot of memory, and has no live view.",
+  claims: ({ env }) => Boolean(env.BROWSER_EXECUTABLE_PATH),
+  transport: ({ env }, region) =>
     createChromiumTransport({
       ...(env.BROWSER_EXECUTABLE_PATH ? { executablePath: env.BROWSER_EXECUTABLE_PATH } : {}),
       ...region,
     }),
-  liveViewHint: (env) =>
+  liveViewHint: ({ env }) =>
     env.BROWSER_EXECUTABLE_PATH
       ? "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM."
       : "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.",

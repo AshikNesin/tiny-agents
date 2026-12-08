@@ -451,6 +451,7 @@ describe("the Instabox place's settings", () => {
       set: true,
       env: null,
       field: {
+        socket: "sandbox",
         place: "instabox",
         label: "Instabox API key",
         hint: "A key from the Instabox dashboard with machines:read and machines:write. It stays in this app.",

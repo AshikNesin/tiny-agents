@@ -15,7 +15,10 @@ export const OPTION_KEYS = [
 
 export type OptionKey = (typeof OPTION_KEYS)[number];
 
+export type PlaceSocket = "sandbox" | "browser";
+
 export interface PlaceField {
+  socket: PlaceSocket;
   place: string;
   label: string;
   hint: string;
@@ -52,10 +55,17 @@ export interface SandboxPlaceView {
   inSettings: boolean;
 }
 
+export interface BrowserPlaceView {
+  id: string;
+  label: string;
+  note: string | null;
+}
+
 export interface FeaturesData {
   features: Features;
   plugins: string[];
   sandboxPlaces: SandboxPlaceView[];
+  browserPlaces: BrowserPlaceView[];
 }
 
 export interface SaveFeatureBody {
