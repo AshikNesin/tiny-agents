@@ -813,6 +813,26 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "installable sandbox plugin",
   },
+  "packages/sandbox-sdk/src/r11-root-pass.ts": {
+    source:
+      'export { createSandboxConnection } from "@tiny-agents/sandbox";\nexport { posix } from "node:path";\nexport { SandboxError } from "./errors";\n',
+    rules: [],
+  },
+  "packages/sandbox-sdk/src/r11-sandbox-subpath-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    rules: ["R11"],
+    mentions: "imports only @tiny-agents/sandbox's root",
+  },
+  "packages/sandbox-sdk/src/r11-sandbox-file-fail.ts": {
+    source: 'export { shQuote } from "../../sandbox/src/shell";\n',
+    rules: ["R11"],
+    mentions: "imports only @tiny-agents/sandbox's root",
+  },
+  "packages/sandbox-sdk/src/r11-other-package-fail.ts": {
+    source: 'export { definePlugin } from "@tiny-agents/plugin";\n',
+    rules: ["R11"],
+    mentions: "imports only @tiny-agents/sandbox's root",
+  },
   "packages/instabox/src/r11-contract-pass.ts": {
     source:
       'export { misconfiguredMachine } from "@tiny-agents/sandbox";\nexport { definePlugin } from "@tiny-agents/plugin";\n',

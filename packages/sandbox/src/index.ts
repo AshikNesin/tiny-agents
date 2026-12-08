@@ -12,6 +12,7 @@ export type { PtySize, PtyStream } from "./ssh/pty-stream";
 export {
   createMemoryHostKeyStore,
   DEFAULT_SSH_USER,
+  HostKeyChangedError,
   SandboxTimeoutError,
   type HostKeyStore,
   type SshEndpoint,

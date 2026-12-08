@@ -395,6 +395,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "packages/sandbox-sdk/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/([^s]|s[^a]|sandbox.)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          message:
+            "R11: @tiny-agents/sandbox-sdk is used from other projects and will be published (issue #732): it imports only @tiny-agents/sandbox's root and node: modules, never sandbox files, another @tiny-agents package, pi-durable or the app.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/sandbox/**",
     enabled: true,
     restrict: {

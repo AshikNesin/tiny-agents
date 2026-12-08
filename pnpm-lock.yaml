@@ -742,6 +742,16 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
 
+  packages/sandbox-sdk:
+    dependencies:
+      '@tiny-agents/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+
   packages/shell:
     dependencies:
       '@codemirror/lang-json':

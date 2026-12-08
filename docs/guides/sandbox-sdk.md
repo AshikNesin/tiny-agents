@@ -1,0 +1,61 @@
+# The sandbox SDK
+
+`@tiny-agents/sandbox-sdk` (`packages/sandbox-sdk`) drives a sandbox machine from
+any project in a few lines. It sits on the SSH connection in
+`@tiny-agents/sandbox`, so every machine tiny-agents can reach works with it. The
+design, and what comes next, is in issue #732.
+
+## Open a box
+
+```ts
+import { createSandbox, sandbox } from "@tiny-agents/sandbox-sdk";
+import { sshMachine } from "@tiny-agents/sandbox";
+
+const box = createSandbox(sshMachine({ host: "my-vm.example.com", privateKey }));
+```
+
+`createSandbox` takes any `SandboxMachine`, so `microvmMachine` and
+`instaboxMachine` work the same way. Inside the app, wrap the pooled connection
+instead of opening a second one: `sandbox(connection)`. `close()` on such a box
+leaves the connection open, because the box does not own it.
+
+Relative paths, and commands without a `cwd`, start in the login user's home
+folder, as SSH does. Pass `workdir` (an absolute path) to start somewhere else:
+
+```ts
+const box = createSandbox(machine, { workdir: "/workspace" });
+```
+
+## Run commands
+
+```ts
+const test = await box.run("npm test", { cwd: "app", timeoutMs: 300_000 });
+if (!test.ok) console.log(test.exitCode, test.output);
+
+await box.$`wc -l ${file}`;
+await box.$({ cwd: "app" })`git status --short`;
+```
+
+A non-zero exit, a timeout (`timedOut`) and an abort (`aborted`) come back as a
+result with `ok: false`; `exitCode` is `null` for the last two. `output` is
+stdout followed by stderr. `$` quotes every value, and each item of a list.
+Commands run in the login shell, so it must understand POSIX `sh` syntax.
+
+## Files
+
+```ts
+await box.files.write("app/.env.local", "PORT=3000\n");
+await box.files.read("app/package.json");
+await box.files.read("shot.png", { as: "bytes" });
+await box.files.edit("app/src/server.ts", { find: "3000", replace: "4000" });
+await box.files.list("app/src", { recursive: true });
+```
+
+`write` makes missing folders. `edit` changes text that is in the file exactly
+once. `list` and `stat` use GNU `find`.
+
+## Errors
+
+Every failure the SDK cannot turn into a result is a `SandboxError` with a
+`code` and a `retryable` flag; the codes are `SandboxErrorCode` in
+`packages/sandbox-sdk/src/errors.ts`.

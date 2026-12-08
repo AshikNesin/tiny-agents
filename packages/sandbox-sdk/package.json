@@ -1,0 +1,16 @@
+{
+  "name": "@tiny-agents/sandbox-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small SDK to drive a tiny-agents sandbox from any project: open a box from a machine or a connection, then run commands (a failed command is a result), quote values with the $ template, and read, write, edit and list files. It sits on @tiny-agents/sandbox's SSH connection and imports only that package's root.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tiny-agents/sandbox": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5"
+  }
+}
