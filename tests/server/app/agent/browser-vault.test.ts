@@ -166,7 +166,7 @@ afterEach(async () => {
 async function open(
   page: ReturnType<typeof fakePage>,
   steps: [string, JsonObject][],
-  options: { unattended?: boolean; totp?: boolean } = {},
+  options: { unattended?: boolean; totp?: boolean; allow?: string[] } = {},
 ) {
   const tracker = new WaitTracker();
   const broker = loginBroker({ totp: options.totp });
@@ -184,7 +184,11 @@ async function open(
     systemPrompt: "",
     capabilities: {
       enabled: ["browser"],
-      permissions: { browser_fill_secret: "allow", browser_snapshot: "allow" },
+      permissions: {
+        browser_fill_secret: "allow",
+        browser_snapshot: "allow",
+        ...Object.fromEntries((options.allow ?? []).map((name) => [name, "allow"])),
+      },
       ...(options.unattended ? { unattended: true } : {}),
     },
   });
@@ -215,6 +219,22 @@ describe("browser_fill_secret", () => {
     expect(text).toContain('"filled":["password"]');
     expect(text).toContain("[vault]");
     expect(JSON.stringify(reduce(events))).not.toContain(CANARY);
+  }, 20_000);
+
+  it("leaves what the fill changed out of the next action's page changes", async () => {
+    const page = fakePage("https://github.com");
+    const { runtime, ref, events } = await open(
+      page,
+      [
+        ["browser_snapshot", {}],
+        ["browser_fill_secret", { handle: "github" }],
+        ["browser_click", { ref: "e1" }],
+      ],
+      { allow: ["browser_click"] },
+    );
+    await runtime.submit(ref, { requestId: "r1", text: "sign in" });
+    const text = await until(() => result(events), "result");
+    expect(text.split(" | ")[2]).toBe("clicked e1 — https://github.com\nNo change on the page.");
   }, 20_000);
 
   it("fills nothing when the page moves as the fill starts, and says where it went", async () => {
