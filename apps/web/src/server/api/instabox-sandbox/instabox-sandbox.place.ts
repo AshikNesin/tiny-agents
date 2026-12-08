@@ -1,4 +1,4 @@
-import { misconfiguredMachine, settingsOrProblem } from "@tiny-agents/sandbox";
+import { settingsPlace } from "@tiny-agents/sandbox";
 import { instaboxHttpApi, instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";
 import type { AppSandboxPlace } from "../sandbox/sandbox-place";
 
@@ -52,26 +52,17 @@ function instaboxSettings(setting: (key: InstaboxSetting) => string | undefined)
   };
 }
 
-export const instaboxPlace: AppSandboxPlace<InstaboxSetting> = {
+export const instaboxPlace: AppSandboxPlace<InstaboxSetting> = settingsPlace({
   id: "instabox",
   label: "Instabox",
   note: "Instabox runs the machine and can see what runs on it. The server must reach ssh.instabox.sh on port 2222.",
   inSettings: true,
   options: OPTIONS,
-  target({ setting }) {
-    const settings = settingsOrProblem(() => instaboxSettings(setting));
-    if (settings instanceof Error) {
-      return {
-        key: JSON.stringify(settings.message),
-        machine: misconfiguredMachine("instabox", settings),
-      };
-    }
-    const machine = instaboxMachine({
+  settings: ({ setting }) => instaboxSettings(setting),
+  machine: (settings) =>
+    instaboxMachine({
       api: instaboxHttpApi({ apiKey: settings.apiKey }),
       name: settings.name,
       templateId: settings.templateId,
-    });
-    return { key: JSON.stringify(settings), machine };
-  },
-  configured: () => true,
-};
+    }),
+});

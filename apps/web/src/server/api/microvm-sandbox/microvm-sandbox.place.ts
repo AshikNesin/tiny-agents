@@ -10,7 +10,7 @@ import {
 } from "@tiny-agents/sandbox-sdk/microvm";
 import { appEnv, type AppEnv } from "../../env";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
-import { misconfiguredMachine, settingsOrProblem } from "@tiny-agents/sandbox";
+import { settingsPlace } from "@tiny-agents/sandbox";
 import type { AppSandboxPlace } from "../sandbox/sandbox-place";
 
 interface MicrovmSettings {
@@ -84,28 +84,19 @@ function logReplacedMicrovm(previousId: string, nextId: string): void {
   );
 }
 
-export const microvmPlace: AppSandboxPlace = {
+export const microvmPlace: AppSandboxPlace = settingsPlace({
   id: "microvm",
   label: "AWS Lambda MicroVM",
   note: "The sandbox runs on an AWS Lambda MicroVM, set in the server environment as SANDBOX_PROVIDER.",
   inSettings: false,
-  target({ env, hostKeys }) {
-    const settings = settingsOrProblem(() => microvmSettings(env));
-    if (settings instanceof Error) {
-      return {
-        key: JSON.stringify(settings.message),
-        machine: misconfiguredMachine("aws-lambda-microvm", settings),
-      };
-    }
-    const machine = microvmMachine({
+  settings: ({ env }) => microvmSettings(env),
+  machine: (settings, { hostKeys }) =>
+    microvmMachine({
       api: microvmAwsApi({ ...settings, credentials: sandboxAwsCredentials(settings) }),
       records: microvmRecords(),
       openStream: openWebSocketStream,
       user: settings.user,
       hostKeys,
       onReplaced: logReplacedMicrovm,
-    });
-    return { key: JSON.stringify(settings), machine };
-  },
-  configured: () => true,
-};
+    }),
+});

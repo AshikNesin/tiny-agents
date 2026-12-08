@@ -73,7 +73,7 @@ export function sandboxConfigured(
 ): boolean {
   if (!featureOn("sandbox")) return false;
   const place = chosenPlace(env, places);
-  return place ? place.configured(env) : true;
+  return place ? place.configured({ env, setting: placeSetting(place, env) }) : true;
 }
 
 function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {

@@ -384,9 +384,10 @@ describe("the exe.dev place's settings", () => {
     );
   });
 
-  it("names the missing token on first use, instead of failing to start", async () => {
+  it("is not configured without a token, and names it on first use, instead of failing to start", async () => {
     savePlaceSetting("sandboxProvider", "exedev");
     try {
+      expect(sandboxConfigured(appEnv())).toBe(false);
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
         "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",

@@ -470,9 +470,10 @@ describe("the Instabox place's settings", () => {
     );
   });
 
-  it("names the missing key on first use, instead of failing to start", async () => {
+  it("is not configured without an API key, and names it on first use, instead of failing to start", async () => {
     savePlaceSetting("sandboxProvider", "instabox");
     try {
+      expect(sandboxConfigured(appEnv())).toBe(false);
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
         "The sandbox runs on Instabox but has no API key. Add it in Settings → Features → Sandbox.",
