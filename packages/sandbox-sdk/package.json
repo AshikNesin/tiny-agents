@@ -2,14 +2,16 @@
   "name": "@tiny-agents/sandbox-sdk",
   "version": "0.1.0",
   "private": true,
-  "description": "A small SDK to drive a sandbox machine from any project. Its root opens a box from a machine or a connection, then runs commands (a failed command is a result), quotes values with the $ template, and reads, writes, edits and lists files. The ./ssh subpath is the SSH layer under it: the pooled connection, SFTP, ptys, port forwarding, host keys and machines. It imports no other @tiny-agents package.",
+  "description": "A small SDK to drive a sandbox machine from any project. Its root opens a box from a machine or a connection, then runs commands (a failed command is a result), quotes values with the $ template, and reads, writes, edits and lists files. The ./ssh subpath is the SSH layer under it: the pooled connection, SFTP, ptys, port forwarding, host keys and machines. The ./instabox subpath turns an Instabox machine into one, through Instabox's HTTP API. It imports no other @tiny-agents package.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./ssh": "./src/subpaths/ssh.ts"
+    "./ssh": "./src/subpaths/ssh.ts",
+    "./instabox": "./src/subpaths/instabox.ts"
   },
   "dependencies": {
-    "ssh2": "1.17.0"
+    "ssh2": "1.17.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

@@ -2,7 +2,8 @@
 
 `@tiny-agents/sandbox-sdk` (`packages/sandbox-sdk`) drives a sandbox machine from
 any project in a few lines. It holds the SSH layer the app uses too (the
-`@tiny-agents/sandbox-sdk/ssh` subpath), so every machine tiny-agents can reach
+`@tiny-agents/sandbox-sdk/ssh` subpath) and each provider's machine (such as
+`@tiny-agents/sandbox-sdk/instabox`), so every machine tiny-agents can reach
 works with it, and it imports no other `@tiny-agents` package. The design, and
 what comes next, is in issue #732.
 
@@ -14,8 +15,18 @@ import { createSandbox, sshMachine } from "@tiny-agents/sandbox-sdk";
 const box = createSandbox(sshMachine({ host: "my-vm.example.com", privateKey }));
 ```
 
-`createSandbox` takes any `SandboxMachine`, so `microvmMachine` and
-`instaboxMachine` work the same way. Inside the app, wrap the pooled connection
+`createSandbox` takes any `SandboxMachine`. A provider's machine is a subpath
+of its own, so a project loads only the providers it uses:
+
+```ts
+import { instaboxHttpApi, instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";
+
+const api = instaboxHttpApi({ apiKey: process.env.INSTABOX_API_KEY! });
+const box = createSandbox(instaboxMachine({ api, name: "my-box" }));
+```
+
+`microvmMachine` (`@tiny-agents/sandbox/microvm`) works the same way and moves
+into the SDK next (issue #732). Inside the app, wrap the pooled connection
 instead of opening a second one: `sandbox(connection)`. `close()` on such a box
 leaves the connection open, because the box does not own it.
 

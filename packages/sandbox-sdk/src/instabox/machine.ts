@@ -1,4 +1,5 @@
-import type { HostKeyStore, SandboxMachine, SshEndpoint } from "@tiny-agents/sandbox";
+import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
+import type { SandboxMachine } from "../ssh/machine";
 import {
   InstaboxApiError,
   type InstaboxApi,

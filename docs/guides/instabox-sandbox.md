@@ -4,28 +4,34 @@ Choose Instabox under Settings → Features → Sandbox, "Where it runs", and th
 app runs its sandbox on an [Instabox](https://instabox.sh) machine instead of
 a VM you connect. Bots get the same shell, files, browser, live view, desktop
 and terminal tabs, because all of them go through the one `SandboxConnection`
-(ADR 0013), and Instabox takes SSH. Instabox is an installable plugin, the
-package `@tiny-agents/instabox` (`packages/instabox`): it offers a place for
-the sandbox (`packages/instabox/src/place.ts`) through the socket in
+(ADR 0013), and Instabox takes SSH. Instabox is a plugin, the folder
+`apps/web/src/server/api/instabox-sandbox/`: it offers a place for the sandbox
+(`instabox-sandbox.place.ts`) through the socket in
 [ADR 0071](../adr/0071-where-the-sandbox-runs-is-a-plugin.md), and no core
-file knows it.
+file knows it. The machine it connects to is
+`@tiny-agents/sandbox-sdk/instabox`
+([ADR 0072](../adr/0072-provider-machines-live-in-the-sandbox-sdk.md)), which
+other projects can use without the app:
+
+```ts
+import { createSandbox } from "@tiny-agents/sandbox-sdk";
+import { instaboxHttpApi, instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";
+
+const api = instaboxHttpApi({ apiKey });
+const box = createSandbox(instaboxMachine({ api, name: "tiny-agents" }));
+```
 
 ## Install it
 
-This build has it installed. In another build, add the package and list
-`instaboxPlugin` in `builtInPlugins()` in `apps/web/src/server/plugins.ts`:
-
-```ts
-import { instaboxPlugin } from "@tiny-agents/instabox";
-```
-
-To remove it, take both out. Saved Instabox settings stay in the database;
-if Instabox was the chosen place, the sandbox says no plugin offers it.
+This build has it installed: `builtInPlugins()` in
+`apps/web/src/server/plugins.ts` lists `instaboxSandboxPlugin`. To remove it,
+take that line out. Saved Instabox settings stay in the database; if Instabox
+was the chosen place, the sandbox says no plugin offers it.
 
 ## How it connects
 
 1. Before each new SSH connection, the machine
-   (`packages/instabox/src/machine.ts`) calls `POST /v1/machines/{id}/wake`.
+   (`packages/sandbox-sdk/src/instabox/machine.ts`) calls `POST /v1/machines/{id}/wake`.
    That records activity on a running machine, or waits for one that paused
    itself for being idle to resume. While the machine is busy (creating,
    starting, resuming, suspending or stopping), the app waits for up to 3 minutes. A machine the owner

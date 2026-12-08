@@ -9,7 +9,7 @@ import {
   type InstaboxApi,
   type InstaboxMachineInfo,
   type InstaboxState,
-} from "../../../../packages/instabox/src/index";
+} from "../../../../packages/sandbox-sdk/src/subpaths/instabox";
 import { createMemoryHostKeyStore } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";

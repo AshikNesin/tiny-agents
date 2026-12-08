@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 
 const InstaboxStateSchema = z.enum([
@@ -137,7 +136,13 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
         `Instabox ${method} ${path} answered ${response.status}${code ? ` ${code}` : ""}: ${detail}`,
       );
     }
-    return parseJson(`Instabox's answer to ${method} ${path}`, text, schema);
+    const parsed = schema.safeParse(JSON.parse(text));
+    if (!parsed.success) {
+      throw new Error(
+        `Instabox's answer to ${method} ${path} does not fit its shape: ${z.prettifyError(parsed.error)}`,
+      );
+    }
+    return parsed.data;
   };
 
   const settle = async (operation: Operation): Promise<Operation> => {
@@ -210,7 +215,7 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
 
 function errorBody(text: string): z.infer<typeof ErrorBodySchema> | undefined {
   try {
-    return parseJson("Instabox's error", text, ErrorBodySchema);
+    return ErrorBodySchema.safeParse(JSON.parse(text)).data;
   } catch {
     return undefined;
   }
