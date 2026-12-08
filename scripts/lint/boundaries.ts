@@ -628,6 +628,13 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R30",
+    kind: "plugin",
+    scope: ".agents/skills/verify-tiny-agents/journeys/**",
+    rule: "repo/journey-clock",
+    enabled: true,
+  },
+  {
     id: "R21",
     kind: "plugin",
     scope: "tests/client/**",

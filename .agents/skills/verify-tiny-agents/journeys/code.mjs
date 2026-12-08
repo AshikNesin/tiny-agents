@@ -2,7 +2,7 @@
 // GitHub (`ta-verify up --demo-agent --fake-github`): the status-grouped list, moving by
 // key, a streamed turn, steer, queue, stop, the Changes and Pull request panes, the key
 // list and the command palette.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, now } from "../scripts/lib.mjs";
 
 const LOADED = { waitUntil: "domcontentloaded" };
 
@@ -296,7 +296,7 @@ await journey(
           url: pull.url,
           author: "maria",
           draft: false,
-          updatedAt: new Date().toISOString(),
+          updatedAt: now().toISOString(),
           headSha: "",
           decision: "review_required",
           lastReview: null,

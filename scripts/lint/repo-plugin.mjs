@@ -134,6 +134,9 @@ const POPUP_ROLES = new Set([
   "tooltip",
 ]);
 
+const JOURNEY_CLOCK_MESSAGE =
+  "R30: a journey's dates must follow the frozen clock the verify run sets (TA_VERIFY_FIXED_NOW), or a golden or a due date drifts with the day it runs, as dueAt did in ca13a11. Use `now()` from .agents/skills/verify-tiny-agents/scripts/lib.mjs. Date.now() for a deadline or an elapsed time is fine.";
+
 const ENV_UNQUOTE_MESSAGE =
   "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
 
@@ -764,6 +767,21 @@ export default {
               !insideWaitFor(node)
             ) {
               context.report({ node, message: POPUP_READ_MESSAGE });
+            }
+          },
+        };
+      },
+    },
+    "journey-clock": {
+      create(context) {
+        return {
+          NewExpression(node) {
+            if (
+              node.callee.type === "Identifier" &&
+              node.callee.name === "Date" &&
+              node.arguments.length === 0
+            ) {
+              context.report({ node, message: JOURNEY_CLOCK_MESSAGE });
             }
           },
         };
