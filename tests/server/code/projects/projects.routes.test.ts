@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vite-plus/test";
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -1853,7 +1861,9 @@ describe("the GitHub App", () => {
     });
   });
 
-  it("takes a signed delivery as a hint to look now, once, and refuses a bad signature", async () => {
+  it("takes a signed delivery as a hint for the pulls plugin to look now, once, and refuses a bad signature", async () => {
+    const started = pullsPlugin.start!({} as PluginHost);
+    onTestFinished(() => started?.stop?.());
     await createApp();
     const project = await newProject();
     const thread = await newThread(project.id);

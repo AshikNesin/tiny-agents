@@ -799,6 +799,24 @@ const FIXTURES: Record<string, Fixture> = {
     rules: [],
   },
 
+  "apps/web/src/server/api/code/r11-pulls-fail.ts": {
+    source: 'export { armReconcile } from "../pulls/pulls.reconcile";\n',
+    rules: ["R11"],
+    mentions: "Code imports nothing from the pulls or reviews plugins",
+  },
+  "apps/web/src/server/api/code/r11-reviews-fail.ts": {
+    source: 'export { reviewLender } from "../reviews/reviews.service";\n',
+    rules: ["R11"],
+    mentions: "Code imports nothing from the pulls or reviews plugins",
+  },
+  "apps/web/src/server/api/code/r11-pull-types-pass.ts": {
+    source: 'export type { ThreadPullsView } from "../../../shared/api/pulls";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/pulls/r11-code-pass.ts": {
+    source: 'export { hearPullChanges } from "../code/code.webhook";\n',
+    rules: [],
+  },
   "apps/web/src/server/api/instabox-sandbox/r11-place-pass.ts": {
     source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
     rules: [],

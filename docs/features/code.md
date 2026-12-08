@@ -732,8 +732,9 @@ points to the thread for the rest.
     `pulls.yolo.ts` (what YOLO Merge waits for).
   - Pulls hears Code through the hub: turn ends (`onEvent`), and owner
     input, archive and delete (`onThreadChange`, `ThreadChange` in
-    `code.hub.ts`), so Code imports nothing from Pulls but the webhook's
-    `armReconcile`.
+    `code.hub.ts`), and the webhook's pull request deliveries through
+    `hearPullChanges` in `code.webhook.ts`, so Code imports nothing from
+    Pulls (R11).
   - `pulls.checks.ts`: a check's log excerpt for the PR tab (`GET
     /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
 - **Reviews:** `apps/web/src/server/api/reviews/`, its own feature:
@@ -743,6 +744,11 @@ points to the thread for the rest.
   - `reviews.findings.ts`: the agent's review of a PR and its findings.
   - `reviews.inbox.ts`: the review list; `reviews.prune.ts`: frees idle
     review checkouts.
+  - Reviews lends its worktrees to Code's resolver (`worktreeOf` and
+    `lendWorktrees` in `code.worktrees.ts`), which answers a thread's or a
+    `review:<id>`'s diff range and comments, and lets go of a thread's
+    worktree it borrowed when that thread is archived or deleted
+    (`onThreadChange`), so Code imports nothing from Reviews (R11).
 - **Tables:**
   - `code_threads`: every thread, under its own id, with its project,
     branch, worktree, harness address and how far you have read it.

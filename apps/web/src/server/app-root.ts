@@ -52,6 +52,7 @@ export interface App {
   codeSuggestions: Map<string, string | null>;
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
   worktreeLenders: Set<WorktreeLender>;
+  pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
   routineDispatches: Map<string, Promise<unknown>>;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
@@ -107,6 +108,7 @@ function emptyApp(): App {
     codeSuggestions: new Map(),
     reviewCheckouts: new Map(),
     worktreeLenders: new Set(),
+    pullChangeListeners: new Set(),
     routineDispatches: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
