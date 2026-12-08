@@ -48,17 +48,20 @@ export async function startAgentReview(reviewId: string): Promise<{ threadId: st
   }
 }
 
-function lastTurn(items: Array<{ kind: string; text?: string }>): {
-  question: string | null;
-  answer: string;
-} {
-  const texts: string[] = [];
-  for (let at = items.length - 1; at >= 0; at -= 1) {
-    const item = items[at]!;
-    if (item.kind === "assistant" && item.text) texts.unshift(item.text);
-    else if (item.kind === "user") return { question: item.text ?? "", answer: texts.join("\n") };
-  }
-  return { question: null, answer: texts.join("\n") };
+function latestReviewAnswer(
+  items: Array<{ kind: string; id: string; text?: string }>,
+): { requestId: string; answer: string } | undefined {
+  const at = items.findLastIndex(
+    (item) => item.kind === "user" && isReviewRequest(item.text ?? ""),
+  );
+  const startedByTheRequest = !items.some((item) => item.kind === "user");
+  if (at < 0 && !startedByTheRequest) return undefined;
+  const answer = items
+    .slice(at + 1)
+    .filter((item) => item.kind === "assistant" && item.text)
+    .map((item) => item.text)
+    .join("\n");
+  return { requestId: items[at]?.id ?? "thread-start", answer };
 }
 
 async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise<boolean> {
@@ -69,12 +72,17 @@ async function onReviewTurnEnded(hub: CodeHub, threadId: string): Promise<boolea
   const target = hub.resolve(threadId);
   if (!review || !target) return false;
   const snapshot = await target.instance.getThread(target.nativeId);
-  const { question, answer } = lastTurn(snapshot.items);
-  if (question !== null && !isReviewRequest(question)) return false;
+  const latest = latestReviewAnswer(snapshot.items);
+  if (!latest || latest.requestId === review.answeredRequestId) return false;
+  const { requestId, answer } = latest;
   const report = parseReviewReport(answer);
   db.transaction((tx) => {
     tx.update(codeReviews)
-      .set({ reviewingSince: null, ...(report ? { brief: report.brief } : {}) })
+      .set({
+        reviewingSince: null,
+        answeredRequestId: requestId,
+        ...(report ? { brief: report.brief } : {}),
+      })
       .where(eq(codeReviews.id, review.id))
       .run();
     if (!report) return;

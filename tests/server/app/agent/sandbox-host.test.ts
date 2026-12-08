@@ -1,133 +1,140 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  resetSandboxHostKeysForTests,
-  sandboxConnection,
-  sandboxEndpoint,
-  sandboxHost,
-  sandboxPrivateKey,
-  sandboxPublicKey,
-  writeSandboxPublicKey,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { appEnv } from "../../../../apps/web/src/server/env";
-import { db, kv } from "../../../../apps/web/src/server/db";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
+import { definePlugin } from "../../../../packages/plugin/src/index";
+import { misconfiguredMachine, type SandboxPlace } from "../../../../packages/sandbox/src/index";
+import {
+  sandboxConfigured,
+  sandboxConnection,
+  prepareSandboxPlaces,
+  sandboxPlaceId,
+} from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { pluginSandboxPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
+import { appEnv } from "../../../../apps/web/src/server/env";
+import {
+  saveSandboxSetting,
+  sandboxSettingDefs,
+} from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
+import { db, kv } from "../../../../apps/web/src/server/db";
 
-describe("sandboxHost", () => {
-  it("uses an explicit host anywhere, unquoted", () => {
-    expect(sandboxHost(appEnv({ SANDBOX_HOST: "100.77.69.117", NODE_ENV: "development" }))).toBe(
-      "100.77.69.117",
+const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
+  definePlugin({
+    id: pluginId,
+    surface: {
+      sandboxPlace: {
+        id: placeId,
+        label: placeId,
+        inSettings: true,
+        target: () => undefined,
+        configured: () => false,
+      },
+    },
+  });
+
+const boxPlace: SandboxPlace<"boxToken"> = {
+  id: "box",
+  label: "Box",
+  inSettings: true,
+  options: { boxToken: { label: "Box token", hint: "A token for the box." } },
+  target({ setting }) {
+    const token = setting("boxToken") ?? "none";
+    return {
+      key: token,
+      machine: misconfiguredMachine(`box:${token}`, new Error("offline")),
+    };
+  },
+  configured: () => true,
+};
+
+describe("the sandbox runs where Settings says, through the plugin that offers it", () => {
+  afterEach(() => {
+    db.delete(kv).where(eq(kv.key, "OPTION:sandboxProvider")).run();
+    db.delete(kv).where(eq(kv.key, "OPTION:boxToken")).run();
+  });
+
+  it("runs on your VM unless told otherwise", () => {
+    expect(sandboxPlaceId(appEnv())).toBe("ssh");
+    expect(sandboxPlaceId(appEnv({ SANDBOX_PROVIDER: "microvm" }))).toBe("microvm");
+  });
+
+  it("asks the chosen place for its machine, and the place reads its own settings", () => {
+    db.insert(kv)
+      .values([
+        { key: "OPTION:sandboxProvider", value: JSON.stringify("box"), expiresAt: null },
+        { key: "OPTION:boxToken", value: JSON.stringify("t1"), expiresAt: null },
+      ])
+      .run();
+    const env = appEnv({ NODE_ENV: "production" });
+    expect(sandboxConfigured(env, [boxPlace])).toBe(true);
+    const connection = sandboxConnection(env, [boxPlace]);
+    expect(connection?.host).toBe("box:t1");
+    connection?.close();
+  });
+
+  it("offers only the places a plugin lists for Settings, whichever plugins are installed", () => {
+    expect(() => saveSandboxSetting("sandboxProvider", "microvm")).toThrow(
+      '"microvm" is not a place the sandbox runs here: ssh',
     );
-    expect(sandboxHost(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" }))).toBe("my-vm");
   });
 
-  it("has no default host in production: the host is set in Settings → Features", () => {
-    expect(sandboxHost(appEnv({ NODE_ENV: "production" }))).toBeUndefined();
-    expect(sandboxHost(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" }))).toBeUndefined();
+  it("names a place no plugin offers on first use, instead of failing to start", async () => {
+    db.insert(kv)
+      .values({
+        key: "OPTION:sandboxProvider",
+        value: JSON.stringify("gone"),
+        expiresAt: null,
+      })
+      .run();
+    try {
+      const connection = sandboxConnection(appEnv());
+      await expect(connection!.exec("true")).rejects.toThrow(
+        'The sandbox runs on "gone", which no plugin here offers. Choose where it runs in Settings → Features → Sandbox.',
+      );
+      connection!.close();
+    } finally {
+      db.delete(kv).where(eq(kv.key, "OPTION:sandboxProvider")).run();
+    }
   });
 
-  it("means no sandbox elsewhere when unset or empty", () => {
-    expect(sandboxHost(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
-    expect(sandboxHost(appEnv({ SANDBOX_HOST: "  ", NODE_ENV: "test" }))).toBeUndefined();
+  it("refuses two plugins that offer the same place", () => {
+    expect(() =>
+      pluginSandboxPlaces([placePlugin("one", "box"), placePlugin("two", "box")]),
+    ).toThrow('Two plugins offer the sandbox place "box".');
+    expect(pluginSandboxPlaces([placePlugin("one", "box")]).map((place) => place.id)).toEqual([
+      "box",
+    ]);
   });
-});
 
-describe("sandboxEndpoint", () => {
-  it("is one endpoint with one host-key store for every SSH user", () => {
-    resetSandboxHostKeysForTests();
-    const env = appEnv({
-      SANDBOX_HOST: "vm",
-      SANDBOX_PORT: "2222",
-      SANDBOX_USER: '"ops"',
-      NODE_ENV: "test",
+  it("prepares only the chosen place at boot", () => {
+    const prepared: string[] = [];
+    const preparing = (id: string): SandboxPlace => ({
+      id,
+      label: id,
+      inSettings: true,
+      target: () => undefined,
+      configured: () => true,
+      prepare: () => void prepared.push(id),
     });
-    const first = sandboxEndpoint(env);
-    const second = sandboxEndpoint(env);
-    expect(first).toMatchObject({ host: "vm", port: 2222, user: "ops" });
-    expect(first?.hostKeys).toBe(second?.hostKeys);
-    expect(sandboxEndpoint(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
-  });
-});
-
-describe("sandboxConnection", () => {
-  it("is one connection per endpoint, shared by every SSH user, and none without a host", () => {
-    resetSandboxHostKeysForTests();
-    const env = appEnv({ SANDBOX_HOST: "vm", SANDBOX_PORT: "2222", NODE_ENV: "test" });
-    const first = sandboxConnection(env);
-    expect(first?.host).toBe("vm");
-    expect(sandboxConnection({ ...env })).toBe(first);
-    expect(sandboxConnection({ ...env, SANDBOX_PORT: "2223" })).not.toBe(first);
-    expect(sandboxConnection(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
-    resetSandboxHostKeysForTests();
-  });
-});
-
-describe("sandboxPrivateKey", () => {
-  const PEM =
-    "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==\n-----END OPENSSH PRIVATE KEY-----\n";
-
-  it("uses a key the app made when none is set, which Tailscale SSH also accepts", () => {
-    const made = sandboxPrivateKey(appEnv({ SANDBOX_HOST: "vm" }));
-    expect(made).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----/);
-    expect(sandboxEndpoint(appEnv({ SANDBOX_HOST: "vm" }))?.privateKey).toBe(made);
-    db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
+    prepareSandboxPlaces(appEnv({ SANDBOX_PROVIDER: "microvm" }), [
+      preparing("ssh"),
+      preparing("microvm"),
+    ]);
+    expect(prepared).toEqual(["microvm"]);
   });
 
-  it("takes an inline key, with \\n escapes from a one-line env file", () => {
-    const oneLine = PEM.trim().replaceAll("\n", "\\n");
-    expect(sandboxPrivateKey(appEnv({ SANDBOX_SSH_KEY: `"${oneLine}"` }))).toBe(PEM);
-  });
-
-  it("reads a key file, and the endpoint carries it to every SSH user", () => {
-    resetSandboxHostKeysForTests();
-    const dir = mkdtempSync(join(tmpdir(), "sandbox-key-"));
-    try {
-      const file = join(dir, "id_ed25519");
-      writeFileSync(file, PEM);
-      const env = appEnv({
-        SANDBOX_HOST: "127.0.0.1",
-        SANDBOX_PORT: "2222",
-        SANDBOX_SSH_KEY_FILE: file,
-      });
-      expect(sandboxEndpoint(env)).toMatchObject({
-        host: "127.0.0.1",
-        port: 2222,
-        privateKey: PEM,
-      });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("logs an unreadable key file once instead of throwing", () => {
-    resetSandboxHostKeysForTests();
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const env = appEnv({ SANDBOX_SSH_KEY_FILE: join(tmpdir(), "no-such-sandbox-key") });
-      expect(sandboxPrivateKey(env)).toBeUndefined();
-      expect(sandboxPrivateKey(env)).toBeUndefined();
-      expect(error).toHaveBeenCalledTimes(1);
-      expect(String(error.mock.calls[0]![0])).toContain("pnpm sandbox:up");
-    } finally {
-      error.mockRestore();
-    }
-  });
-});
-
-describe("writeSandboxPublicKey", () => {
-  it("writes the app's public key where a sandbox container reads it", () => {
-    const dir = mkdtempSync(join(tmpdir(), "sandbox-pub-"));
-    try {
-      const file = join(dir, "keys", "authorized_keys");
-      writeSandboxPublicKey(appEnv({ SANDBOX_PUBLIC_KEY_FILE: file }));
-      const written = readFileSync(file, "utf8");
-      expect(written).toMatch(/^ssh-ed25519 \S+ tiny-agents\n$/);
-      expect(written.trim()).toBe(sandboxPublicKey(appEnv({})));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-      db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
-    }
+  it("refuses a place setting the core or another place already has, before Settings loads", () => {
+    const named = (id: string, key: string): SandboxPlace => ({
+      id,
+      label: id,
+      inSettings: true,
+      options: { [key]: { label: key, hint: key } },
+      target: () => undefined,
+      configured: () => true,
+    });
+    expect(() => prepareSandboxPlaces(appEnv(), [named("box", "timeZone")])).toThrow(
+      "The sandbox place box declares the setting timeZone, which the core already has. Give it another name.",
+    );
+    expect(() => sandboxSettingDefs([named("box", "boxKey"), named("crate", "boxKey")])).toThrow(
+      "The sandbox place crate declares the setting boxKey, which box already has. Give it another name.",
+    );
   });
 });

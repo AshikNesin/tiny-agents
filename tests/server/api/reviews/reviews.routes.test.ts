@@ -559,6 +559,34 @@ describe("submitting a PR review", () => {
     });
   });
 
+  it("reads the report when the owner asks a question into the running review turn", async () => {
+    await newProject();
+    await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);
+    const review = await open();
+    await call("POST", `/reviews/${review.id}/agent-review`);
+    const asked = await call("POST", `/reviews/${review.id}/ask`, { message: "And the tests?" });
+    expect(asked.status).toBe(200);
+    expect(harness.sent.map((sent) => sent.message)).toEqual([
+      expect.stringContaining("And the tests?"),
+    ]);
+    const report = { brief: "Looked at a and its tests.", findings: [] };
+    harness.items.set("t1", [
+      { kind: "user", id: "u1", text: "Review this pull request.", attachments: [] },
+      { kind: "user", id: "u2", text: "And the tests?", attachments: [] },
+      {
+        kind: "assistant",
+        id: "a1",
+        text: `\`\`\`review-report\n${JSON.stringify(report)}\n\`\`\``,
+      },
+    ]);
+    harness.endTurn("t1");
+
+    await eventually(async () => {
+      const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
+      expect([after.reviewing, after.brief]).toEqual([false, "Looked at a and its tests."]);
+    });
+  });
+
   it("is not left reviewing when the review turn cannot start", async () => {
     await newProject();
     await forkPull([`printf 'export const a = 2;\\n' > src/a.ts`]);

@@ -46,7 +46,7 @@ afterEach(async () => {
 });
 
 describe("C10: routine run writes outside the machine's guarded moves", () => {
-  it("moves a failed run back to awaiting when the same slot is recorded awaiting", async () => {
+  it("keeps a failed run failed when the same slot is recorded awaiting", async () => {
     const notify = vi.spyOn(notificationService, "notify").mockImplementation(() => undefined);
     const bot = await seedBot({ name: "Bot", conversationId: "9701" });
     const events: BotChatEvent[] = [];
@@ -71,8 +71,8 @@ describe("C10: routine run writes outside the machine's guarded moves", () => {
     expect(awaitingId).toBe(failedId);
     const row = await runRow(awaitingId);
     expect(row).toMatchObject({
-      status: "awaiting",
-      error: null,
+      status: "failed",
+      error: expect.stringContaining("model gone"),
       requestId: runRequestId(routine.id, slot),
     });
     expect(row?.finishedAt?.getTime()).toBe(failedAt.getTime());

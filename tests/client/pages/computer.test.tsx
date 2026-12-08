@@ -189,7 +189,7 @@ describe("ComputerPage", () => {
 
     await user.click(screen.getByTestId("computer-keys"));
     const menu = await screen.findByRole("menu");
-    await user.click(within(menu).getByRole("menuitem", { name: /Switch windows/ }));
+    await user.click(await within(menu).findByRole("menuitem", { name: /Switch windows/ }));
     expect(fakes.rfbs[0]!.sendKey.mock.calls).toEqual([
       [0xffe9, "AltLeft", true],
       [0xff09, "Tab", true],

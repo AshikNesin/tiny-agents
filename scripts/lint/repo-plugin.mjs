@@ -113,6 +113,27 @@ const isJsonParse = (node) =>
   node.callee.property.type === "Identifier" &&
   node.callee.property.name === "parse";
 
+const RAW_OUTBOUND_MESSAGE =
+  "R28: a request to a URL a user, bot or model gave must go through outboundFetch (packages/agent/src/node/outbound.ts) or guardedGet (apps/web/src/server/api/models/models.fetch.ts). They refuse private addresses, pin the resolved address against DNS rebinding and check every redirect hop. pinnedFetch pins the address but lets undici follow a redirect to an IP literal unchecked. Requests that skipped them shipped SSRF holes six times (2677cc6, e88ecdd, 47e38a4, 787fb8a, e5397e7, 4e526b1). Only a constant URL the app owns may use fetch directly: add its file to R28's except list in scripts/lint/boundaries.ts.";
+
+const OUTBOUND_MODULES = new Set(["undici", "node:http", "node:https", "http", "https"]);
+const OUTBOUND_CALLS = new Set(["fetch", "request", "get"]);
+
+const POPUP_READ_MESSAGE =
+  "R29: Base UI opens options, menus, listboxes and dialogs a tick after the click, so a synchronous getBy*Role read of one passes on a fast run and fails on a slow one. Flaky reads like this were fixed one by one (efb249f, and #586, #587 and #588 in 067e9dc). Use `await screen.findByRole(...)` / `findAllByRole(...)`, or read it inside waitFor().";
+
+const POPUP_ROLES = new Set([
+  "option",
+  "listbox",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "menu",
+  "dialog",
+  "alertdialog",
+  "tooltip",
+]);
+
 const JOURNEY_CLOCK_MESSAGE =
   "R30: a journey's dates must follow the frozen clock the verify run sets (TA_VERIFY_FIXED_NOW), or a golden or a due date drifts with the day it runs, as dueAt did in ca13a11. Use `now()` from .agents/skills/verify-tiny-agents/scripts/lib.mjs. Date.now() for a deadline or an elapsed time is fine.";
 
@@ -662,6 +683,90 @@ export default {
                 node,
                 message: `${HAND_WRITTEN_ENDPOINT_MESSAGE} Site: \`${site}\``,
               });
+            }
+          },
+        };
+      },
+    },
+    "no-raw-outbound": {
+      create(context) {
+        const report = (node) => context.report({ node, message: RAW_OUTBOUND_MESSAGE });
+        const moduleBindings = new Set(["http", "https", "undici"]);
+        const nameOf = (spec) => spec.imported.name ?? spec.imported.value;
+        const notAValue = (node) => {
+          const parent = node.parent;
+          if (parent.type === "MemberExpression")
+            return parent.property === node && !parent.computed;
+          if (parent.type === "Property" || parent.type === "PropertyDefinition") {
+            return parent.key === node && !parent.shorthand;
+          }
+          return /^TS|Specifier$|MethodDefinition/.test(parent.type);
+        };
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === "type") return;
+            const outbound = OUTBOUND_MODULES.has(String(node.source.value));
+            for (const spec of node.specifiers) {
+              if (spec.type !== "ImportSpecifier") {
+                if (outbound) moduleBindings.add(spec.local.name);
+                continue;
+              }
+              if (spec.importKind === "type") continue;
+              if (
+                nameOf(spec) === "pinnedFetch" ||
+                (outbound && OUTBOUND_CALLS.has(nameOf(spec)))
+              ) {
+                report(spec);
+              }
+            }
+          },
+          Identifier(node) {
+            if (node.name === "fetch" && !notAValue(node)) report(node);
+          },
+          MemberExpression(node) {
+            if (node.computed || node.object.type !== "Identifier") return;
+            const object = node.object.name;
+            const property = node.property.name;
+            if (
+              ((object === "globalThis" || object === "global") && property === "fetch") ||
+              (moduleBindings.has(object) && OUTBOUND_CALLS.has(property))
+            ) {
+              report(node);
+            }
+          },
+        };
+      },
+    },
+    "await-popups": {
+      create(context) {
+        const insideWaitFor = (node) => {
+          for (let up = node.parent; up?.parent; up = up.parent) {
+            const call = up.parent;
+            if (
+              (up.type === "ArrowFunctionExpression" || up.type === "FunctionExpression") &&
+              call.type === "CallExpression" &&
+              call.arguments[0] === up &&
+              call.callee.type === "Identifier" &&
+              call.callee.name === "waitFor"
+            ) {
+              return true;
+            }
+          }
+          return false;
+        };
+        return {
+          CallExpression(node) {
+            const { callee } = node;
+            const [role] = node.arguments;
+            if (
+              callee.type === "MemberExpression" &&
+              !callee.computed &&
+              (callee.property.name === "getByRole" || callee.property.name === "getAllByRole") &&
+              role?.type === "Literal" &&
+              POPUP_ROLES.has(role.value) &&
+              !insideWaitFor(node)
+            ) {
+              context.report({ node, message: POPUP_READ_MESSAGE });
             }
           },
         };

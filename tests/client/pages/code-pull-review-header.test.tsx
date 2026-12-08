@@ -86,8 +86,10 @@ describe("a PR review's header", () => {
       "href",
       "https://github.com/acme/api/pull/482",
     );
-    expect(screen.getByRole("menuitem", { name: "Update to the latest commit" })).toBeVisible();
-    await user.click(screen.getByRole("menuitem", { name: "Open in terminal" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Update to the latest commit" }),
+    ).toBeVisible();
+    await user.click(await screen.findByRole("menuitem", { name: "Open in terminal" }));
 
     expect(await screen.findByText("Terminal page")).toBeInTheDocument();
   });

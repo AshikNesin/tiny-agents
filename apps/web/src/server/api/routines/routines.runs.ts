@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { RUN_TOOL_CALL_LIMIT, type AgentRuntime, type FinishedReply } from "@tiny-agents/agent";
 import { conversationRef } from "../bots/bots.conversation";
 import { awaitedSubmissions } from "../bots/bots.awaited";
@@ -229,14 +229,32 @@ export async function recordAwaiting(
   trigger: RoutineRun["trigger"],
   now: Date,
 ): Promise<string> {
-  const runId = await upsertRun(routine, scheduledFor, trigger, {
-    status: "awaiting",
-    submittedAt: now,
-    startedAt: now,
-    error: null,
-  });
+  const fields = { status: "awaiting" as const, submittedAt: now, startedAt: now, error: null };
+  const slot = and(
+    eq(routineRuns.routineId, routine.id),
+    eq(routineRuns.scheduledFor, scheduledFor),
+  );
+  await db
+    .insert(routineRuns)
+    .values({
+      routineId: routine.id,
+      scheduledFor,
+      trigger,
+      requestId: runRequestId(routine.id, scheduledFor),
+      ...fields,
+    })
+    .onConflictDoUpdate({
+      target: [routineRuns.routineId, routineRuns.scheduledFor],
+      set: fields,
+      setWhere: eq(routineRuns.status, "awaiting"),
+    });
+  await db
+    .update(routineRuns)
+    .set({ submittedAt: now })
+    .where(and(slot, isNull(routineRuns.submittedAt)));
+  const row = await db.query.routineRuns.findFirst({ where: slot, columns: { id: true } });
   await pruneRuns(routine.id);
-  return runId;
+  return row!.id;
 }
 
 function overBudgetReason(tokens: number): string {

@@ -223,19 +223,30 @@ export async function createItem(
   } catch (error) {
     backendFailure(error);
   }
-  const [inserted] = await db
-    .insert(vaultItems)
-    .values({
-      handle: input.policy.handle,
-      kind: input.kind,
-      backend: name,
-      externalId,
-      label: input.policy.label ?? input.title,
-      ...policy,
-      ...metadataOf(summary),
-    })
-    .returning();
-  const row = inserted!;
+  let inserted: VaultItemRow[];
+  try {
+    inserted = await db
+      .insert(vaultItems)
+      .values({
+        handle: input.policy.handle,
+        kind: input.kind,
+        backend: name,
+        externalId,
+        label: input.policy.label ?? input.title,
+        ...policy,
+        ...metadataOf(summary),
+      })
+      .returning();
+  } catch (error) {
+    await backend.remove?.(externalId).catch((reason: unknown) => {
+      logger.warn({ handle: input.policy.handle, error: reason }, "Vault: stray secret kept");
+    });
+    if ((error as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") {
+      throw Boom.conflict(`Handle "${input.policy.handle}" is taken`);
+    }
+    throw error;
+  }
+  const row = inserted[0]!;
   vaultItemsChanged();
   await audit({ item: row, handle: row.handle, tool: actor.via, target: name, outcome: "created" });
   return itemView(row);

@@ -23,19 +23,19 @@ function renderList(items = BOTS, active = 0) {
   return { onPick, onHover };
 }
 
-const options = () => screen.getAllByRole("option");
+const options = () => screen.findAllByRole("option");
 
 describe("MentionAutocomplete", () => {
-  it("renders every row with its description", () => {
+  it("renders every row with its description", async () => {
     renderList();
-    expect(options()).toHaveLength(3);
+    expect(await options()).toHaveLength(3);
     expect(screen.getByText("Ada")).toBeInTheDocument();
     expect(screen.getByText("Loves proofs")).toBeInTheDocument();
   });
 
-  it("marks the active row selected", () => {
+  it("marks the active row selected", async () => {
     renderList(BOTS, 2);
-    expect(options().map((row) => row.getAttribute("aria-selected"))).toEqual([
+    expect((await options()).map((row) => row.getAttribute("aria-selected"))).toEqual([
       "false",
       "false",
       "true",
@@ -47,10 +47,10 @@ describe("MentionAutocomplete", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("picks the clicked row by its index and reports the hovered one", () => {
+  it("picks the clicked row by its index and reports the hovered one", async () => {
     const { onPick, onHover } = renderList();
-    fireEvent.mouseEnter(options()[1]!);
-    fireEvent.click(options()[2]!);
+    fireEvent.mouseEnter((await options())[1]!);
+    fireEvent.click((await options())[2]!);
     expect(onHover).toHaveBeenCalledWith(1);
     expect(onPick).toHaveBeenCalledWith(2);
   });

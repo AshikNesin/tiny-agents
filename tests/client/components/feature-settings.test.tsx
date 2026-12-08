@@ -16,6 +16,8 @@ import {
   type Features,
   type OptionsData,
   type OptionView,
+  type PlaceField,
+  type SandboxPlaceView,
 } from "../../../apps/web/src/shared/api/options";
 import { AppQueryProvider } from "../query-provider";
 
@@ -23,18 +25,55 @@ const render = (ui: React.ReactElement) => renderBare(ui, { wrapper: AppQueryPro
 
 let api: ReturnType<typeof fakeApi>;
 
+const field = (place: string, label: string): PlaceField => ({
+  place,
+  label,
+  hint: `${label}, for ${place}.`,
+  placeholder: null,
+});
+
+const PLACE_OPTIONS: Record<string, PlaceField> = {
+  sandboxHost: field("ssh", "Sandbox host"),
+  sandboxUser: field("ssh", "Sandbox user"),
+  cloudboxKey: field("cloudbox", "Cloud box key"),
+};
+
+const PLACES: SandboxPlaceView[] = [
+  { id: "ssh", label: "Your VM", note: null, inSettings: true },
+  {
+    id: "microvm",
+    label: "AWS Lambda MicroVM",
+    note: "The sandbox runs on an AWS Lambda MicroVM, set in the server environment as SANDBOX_PROVIDER.",
+    inSettings: false,
+  },
+  {
+    id: "cloudbox",
+    label: "Cloud box",
+    note: "Cloud box runs the machine and can see what runs on it.",
+    inSettings: true,
+  },
+];
+
 function data(overrides: Partial<Record<string, Partial<OptionView>>> = {}): OptionsData {
+  const keys = [...OPTION_KEYS, "sandboxProvider", ...Object.keys(PLACE_OPTIONS)];
   return {
-    options: OPTION_KEYS.map((key) => ({
+    options: keys.map((key) => ({
       key,
       secret: key.endsWith("Key") || key.endsWith("Token"),
       value: null,
       set: false,
       env: null,
+      field: PLACE_OPTIONS[key] ?? null,
       ...overrides[key],
     })),
   };
 }
+
+const featuresData = (features: Features, sandboxPlaces = PLACES) => ({
+  features,
+  plugins: [],
+  sandboxPlaces,
+});
 
 const ALL_ON: Features = {
   sandbox: true,
@@ -46,20 +85,20 @@ const ALL_ON: Features = {
 
 beforeEach(() => {
   api = fakeApi();
-  api.get("/features", () => ({ features: ALL_ON, plugins: [] }));
+  api.get("/features", () => featuresData(ALL_ON));
   api.get("/features/sandbox/key", () => ({ publicKey: "ssh-ed25519 AAAAC3Nza tiny-agents" }));
 });
 
 describe("FeatureSettings", () => {
   it("turns a feature on and then shows its settings", async () => {
     let features: Features = { ...ALL_ON, browser: false };
-    api.get("/features", () => ({ features, plugins: [] }));
+    api.get("/features", () => featuresData(features));
     api.get("/options", () => data());
     const sent: unknown[] = [];
     api.put("/features/:name", (request) => {
       sent.push([request.params.name, request.body]);
       features = { ...features, browser: true };
-      return { features, plugins: [] };
+      return featuresData(features);
     });
     render(<FeatureSettings />);
 
@@ -72,10 +111,7 @@ describe("FeatureSettings", () => {
   });
 
   it("keeps Computer off until the sandbox is on", async () => {
-    api.get("/features", () => ({
-      features: { ...ALL_ON, sandbox: false, computer: false },
-      plugins: [],
-    }));
+    api.get("/features", () => featuresData({ ...ALL_ON, sandbox: false, computer: false }));
     api.get("/options", () => data());
     render(<FeatureSettings />);
 
@@ -125,5 +161,72 @@ describe("FeatureSettings", () => {
     expect(await screen.findByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy SSH key" })).toBeTruthy();
     expect(screen.getByText(/authorized_keys/)).toBeTruthy();
+  });
+
+  it("moves the sandbox to a plugin's place and asks for its key instead of a host", async () => {
+    let state = data();
+    api.get("/options", () => state);
+    api.get("/features/sandbox/key", () => ({
+      publicKey:
+        state.options.find((o) => o.key === "sandboxProvider")?.value === "cloudbox"
+          ? null
+          : "ssh-ed25519 AAAAC3Nza tiny-agents",
+    }));
+    const saved: unknown[] = [];
+    api.put("/options/:key", (request) => {
+      const { key } = request.params as { key: string };
+      const { value } = request.body as { value: string };
+      saved.push([key, value]);
+      state = data({
+        sandboxProvider: { value: "cloudbox", set: true },
+        ...(key === "cloudboxKey" ? { cloudboxKey: { set: true } } : {}),
+      });
+      return state;
+    });
+    render(<FeatureSettings />);
+
+    await screen.findByLabelText("Sandbox host");
+    await userEvent.click(screen.getByRole("radio", { name: "Cloud box" }));
+
+    expect(await screen.findByLabelText("Cloud box key")).toBeTruthy();
+    expect(screen.queryByLabelText("Sandbox host")).toBeNull();
+    expect(
+      screen.getByText("Cloud box runs the machine and can see what runs on it."),
+    ).toBeTruthy();
+    expect(screen.queryByText("ssh-ed25519 AAAAC3Nza tiny-agents")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Cloud box key"), "cb_123");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(saved).toEqual([
+      ["sandboxProvider", "cloudbox"],
+      ["cloudboxKey", "cb_123"],
+    ]);
+    expect(await screen.findByPlaceholderText("Saved. Type to replace it.")).toBeTruthy();
+  });
+
+  it("offers every sandbox place marked for Settings, and none that is set in the environment", async () => {
+    api.get("/features", () =>
+      featuresData(ALL_ON, [
+        ...PLACES,
+        { id: "boxes", label: "Boxes Inc.", note: null, inSettings: true },
+      ]),
+    );
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    expect(await screen.findByRole("radio", { name: "Boxes Inc." })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Your VM" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "AWS Lambda MicroVM" })).toBeNull();
+  });
+
+  it("says the server environment chose a MicroVM, and offers no choice", async () => {
+    api.get("/options", () =>
+      data({ sandboxProvider: { value: "microvm", set: true, env: "SANDBOX_PROVIDER" } }),
+    );
+    render(<FeatureSettings />);
+
+    expect(await screen.findByText(/runs on an AWS Lambda MicroVM/)).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Cloud box" })).toBeNull();
+    expect(screen.queryByLabelText("Sandbox host")).toBeNull();
   });
 });

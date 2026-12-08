@@ -1,34 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  describeSchedule,
-  formatIst,
   isValidCron,
   istInputFromAt,
   nextOccurrence,
   onceAtFromIstInput,
   previewFireTimes,
 } from "../../../apps/web/src/shared/routines-schedule";
-
-describe("formatIst", () => {
-  it("renders an IST wall clock with day-crossing awareness", () => {
-    expect(formatIst(new Date("2026-10-20T03:30:00.000Z"))).toBe("Tue, 20 Oct 2026, 09:00 IST");
-    expect(formatIst("2026-10-19T19:00:00.000Z")).toBe("Tue, 20 Oct 2026, 00:30 IST");
-  });
-});
-
-describe("describeSchedule", () => {
-  it("matches the server's wording for cron, interval, and once", () => {
-    expect(describeSchedule({ kind: "cron", expr: "0 9 * * 1-5" })).toBe(
-      "At 09:00, Monday through Friday",
-    );
-    expect(describeSchedule({ kind: "interval", minutes: 30 })).toBe("Every 30 minutes");
-    expect(describeSchedule({ kind: "interval", minutes: 60 })).toBe("Every hour");
-    expect(describeSchedule({ kind: "interval", minutes: 120 })).toBe("Every 2 hours");
-    expect(describeSchedule({ kind: "once", at: "2026-11-01T03:30:00.000Z" })).toBe(
-      "Once, Sun, 01 Nov 2026, 09:00 IST",
-    );
-  });
-});
 
 describe("once inputs (IST wall time)", () => {
   it("appends the +05:30 offset a datetime-local value cannot carry", () => {

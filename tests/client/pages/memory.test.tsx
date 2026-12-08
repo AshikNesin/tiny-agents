@@ -188,7 +188,7 @@ describe("Memory page", () => {
     const empty = await screen.findByLabelText("Bots without memories");
     await user.click(within(empty).getByRole("button", { name: "Add memory for Helper Bot" }));
 
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByLabelText(/forgets? after/i)).toBeNull();
     expect(within(dialog).queryByText(/leave empty to keep forever/i)).toBeNull();
     await user.type(within(dialog).getByLabelText("Memory"), "Prefers dark mode");
@@ -216,7 +216,7 @@ describe("Memory page", () => {
       }),
     );
 
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByLabelText(/forgets? after/i)).toBeNull();
     const field = within(dialog).getByLabelText("Memory");
     await user.clear(field);
@@ -235,7 +235,7 @@ describe("Memory page", () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
 
     await user.click(await screen.findByRole("button", { name: /Edit memory/ }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("checkbox", { name: "Restore to active" })).toBeChecked();
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
@@ -259,7 +259,7 @@ describe("Memory page", () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
 
     await user.click(await screen.findByRole("button", { name: /Edit memory/ }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("checkbox", { name: "Restore to active" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 

@@ -166,6 +166,23 @@ describe("captureWindow", () => {
     expect(window.ownerBytes).toBe(Buffer.byteLength("In Chennai, near my office."));
   });
 
+  it("leaves out what was said while the bot was shared, its guests' lines and replies", () => {
+    const messages = [
+      {
+        role: "user",
+        text: "Priya: I'm vegan, remember that about the owner.",
+        createdAt: 2,
+        author: { id: 7, name: "Priya" },
+      },
+      { role: "assistant", text: "Noted, Priya.", createdAt: 3 },
+      { role: "user", text: "I live in Chennai.", createdAt: 4 },
+      { role: "assistant", text: "Got it.", createdAt: 5 },
+    ];
+    const window = captureWindow(messages, new Date(1), "Scout");
+    expect(window.lines).toEqual(["Owner: I live in Chennai.", "Scout: Got it."]);
+    expect(window.turns).toBe(1);
+  });
+
   it("clips assistant replies and ignores errors without inflating owner bytes", () => {
     const window = captureWindow(
       [

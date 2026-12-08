@@ -248,7 +248,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     await user.click(await screen.findByRole("option", { name: "18:30" }));
 
     expect(await screen.findByText("At 18:30")).toBeTruthy();
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText(/\d{2}:\d{2} IST/).length).toBe(3);
 
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -271,7 +271,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect((await screen.findAllByText(`01 Nov ${year}, 09:00 IST`, { exact: false })).length).toBe(
       2,
     );
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText(`01 Nov ${year}, 09:00 IST`, { exact: false }).length).toBe(
       2,
     );

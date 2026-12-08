@@ -2,7 +2,7 @@ import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
 import { noteOwnerInput } from "../pulls/pulls.service";
-import { codeHub, sendLockKey, type CodeHub } from "./code.hub";
+import { codeHub, holdSendLock, type CodeHub, type SendLock } from "./code.hub";
 import { startRun, type RunTrigger } from "./code.runs";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
@@ -38,12 +38,11 @@ type SendTarget = NonNullable<ReturnType<CodeHub["resolve"]>>;
 
 export function withSendLock<T>(
   threadId: string,
-  work: (target: SendTarget | undefined) => Promise<T>,
+  work: (target: SendTarget | undefined, lock: SendLock) => Promise<T>,
 ): Promise<T> {
   const hub = codeHub();
-  if (!hub) return work(undefined);
-  const key = hub.resolve(threadId)?.id ?? threadId;
-  return hub.serial(sendLockKey(key), () => work(hub.resolve(threadId)));
+  const key = hub?.resolve(threadId)?.id ?? threadId;
+  return holdSendLock(hub, key, (lock) => work(hub?.resolve(threadId), lock));
 }
 
 export async function sendTurn(
