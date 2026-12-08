@@ -837,6 +837,30 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "never another @tiny-agents package",
   },
+  "packages/live-view/src/r11-novnc-pass.ts": {
+    source:
+      'export type { default as RFB } from "@novnc/novnc";\nexport { remoteWindowSize } from "./remote-window";\n',
+    rules: [],
+  },
+  "packages/live-view/src/r11-node-fail.ts": {
+    source: 'export { Buffer } from "node:buffer";\n',
+    rules: ["R11"],
+    mentions: "never a node: module",
+  },
+  "packages/live-view/src/react/r11-browser-sdk-fail.ts": {
+    source: 'export type { Browser } from "@tiny-agents/browser-sdk";\n',
+    rules: ["R11"],
+    mentions: "never a node: module, ws, a @tiny-agents package",
+  },
+  "packages/live-view/src/server/r11-ws-pass.ts": {
+    source: 'export type { WebSocket } from "ws";\nexport type { Duplex } from "node:stream";\n',
+    rules: [],
+  },
+  "packages/live-view/src/server/r11-sandbox-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox-sdk/ssh";\n',
+    rules: ["R11"],
+    mentions: "never a @tiny-agents package",
+  },
   "packages/browser-sdk/src/r11-playwright-pass.ts": {
     source:
       'export type { Page } from "playwright-core";\nexport { lookup } from "node:dns/promises";\n',

@@ -329,9 +329,6 @@ importers:
       '@hookform/resolvers':
         specifier: ^7.0.3
         version: 7.0.3(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(arktype@2.2.9)(effect@4.0.3)(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.1))(typanion@3.14.0)(typebox@1.3.27)(valibot@1.4.2(typescript@7.0.2))(zod@4.6.7)
-      '@novnc/novnc':
-        specifier: 1.7.0
-        version: 1.7.0
       '@pierre/diffs':
         specifier: 1.6.4
         version: 1.6.4(@shikijs/themes@4.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -359,6 +356,9 @@ importers:
       '@tiny-agents/github':
         specifier: workspace:*
         version: link:../../packages/github
+      '@tiny-agents/live-view':
+        specifier: workspace:*
+        version: link:../../packages/live-view
       '@tiny-agents/models':
         specifier: workspace:*
         version: link:../../packages/models
@@ -696,6 +696,25 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/live-view:
+    dependencies:
+      '@novnc/novnc':
+        specifier: 1.7.0
+        version: 1.7.0
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      ws:
+        specifier: 8.22.0
+        version: 8.22.0
 
   packages/models:
     dependencies:

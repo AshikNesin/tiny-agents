@@ -12,6 +12,7 @@ const ROOTS = [
   "packages/code",
   "packages/browser-sdk",
   "packages/computer-sdk",
+  "packages/live-view",
   "packages/git",
   "packages/github",
   "packages/models",

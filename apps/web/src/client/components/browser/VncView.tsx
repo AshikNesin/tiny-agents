@@ -7,12 +7,15 @@ import {
   useRef,
 } from "react";
 import { botVncTicket, resizeBotBrowser } from "../../lib/vnc-session";
-import { remapMetaChord, type KeyStroke } from "../../lib/browser-keys";
+import {
+  reconnectingSocket,
+  remapMetaChord,
+  remoteWindowSize,
+  type KeyStroke,
+} from "@tiny-agents/live-view";
 import { isMac } from "../../lib/platform";
 import { ignoreClipboardRefusal, sayClipboardReadRefused } from "../../lib/clipboard";
 import { createRfb, type RfbClient } from "../../lib/novnc";
-import { reconnectingSocket } from "../../lib/reconnecting-socket";
-import { remoteWindowSize } from "../../lib/remote-window";
 import type { VncTicket } from "../../../shared/api/live";
 import { socketUrl } from "../../lib/socket-url";
 

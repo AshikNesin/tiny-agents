@@ -410,6 +410,37 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "packages/live-view/**",
+    except: ["packages/live-view/src/server/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^node:|^ws$|^@earendil-works/|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          message:
+            "R11: the root and ./react of @tiny-agents/live-view run in a page (issue #734): they import only their own files, @novnc/novnc and react, never a node: module, ws, a @tiny-agents package or the app. Node code goes in packages/live-view/src/server/.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "packages/live-view/src/server/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@earendil-works/|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          message:
+            "R11: @tiny-agents/live-view/server is used from other projects (issue #734): it imports only its own files, node: modules and ws, never a @tiny-agents package, pi-durable or the app.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/browser-sdk/**",
     except: ["packages/browser-sdk/src/sandbox/**"],
     enabled: true,
