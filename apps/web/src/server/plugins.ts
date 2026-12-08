@@ -32,6 +32,7 @@ import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
+import { instaboxPlugin } from "@tiny-agents/instabox";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
 import { webPlugin } from "./api/web/web.plugin";
@@ -100,6 +101,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     sandboxPlugin,
     vmSandboxPlugin,
     microvmSandboxPlugin,
+    instaboxPlugin,
     browserPlugin,
     codePlugin,
     computerPlugin,

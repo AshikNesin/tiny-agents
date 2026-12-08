@@ -18,6 +18,7 @@
       "@tiny-agents/agent/browser": ["./packages/agent/src/subpaths/browser.ts"],
       "@tiny-agents/agent/computer": ["./packages/agent/src/subpaths/computer.ts"],
       "@tiny-agents/claude-code": ["./packages/claude-code/src/index.ts"],
+      "@tiny-agents/instabox": ["./packages/instabox/src/index.ts"],
       "@tiny-agents/agent/peer-envelope": ["./packages/agent/src/toolkits/peer-envelope.ts"],
       "@tiny-agents/agent/wire": ["./packages/agent/src/wire.ts"],
       "@tiny-agents/agent/testing": ["./packages/agent/src/testing.ts"],

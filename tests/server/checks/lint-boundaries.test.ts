@@ -803,6 +803,21 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
     rules: [],
   },
+  "apps/web/src/server/api/sandbox/r11-instabox-package-fail.ts": {
+    source: 'export { instaboxPlugin } from "@tiny-agents/instabox";\n',
+    rules: ["R11"],
+    mentions: "The core knows no sandbox provider",
+  },
+  "packages/instabox/src/r11-sandbox-file-fail.ts": {
+    source: 'export { sshMachine } from "../../sandbox/src/ssh/machine";\n',
+    rules: ["R11"],
+    mentions: "installable sandbox plugin",
+  },
+  "packages/instabox/src/r11-contract-pass.ts": {
+    source:
+      'export { misconfiguredMachine } from "@tiny-agents/sandbox";\nexport { definePlugin } from "@tiny-agents/plugin";\n',
+    rules: [],
+  },
   "apps/web/src/server/api/sandbox/r11-microvm-package-fail.ts": {
     source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
     rules: ["R11"],

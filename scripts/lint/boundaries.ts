@@ -352,9 +352,9 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "(^|/)[a-z0-9-]+-sandbox(/|$)",
+          regex: "(^|/)[a-z0-9-]+-sandbox(/|$)|^@tiny-agents/instabox(/|$)",
           message:
-            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder or package. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
         },
       ],
     },
@@ -376,6 +376,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     },
   },
 
+  {
+    id: "R11",
+    kind: "import",
+    scope: "packages/instabox/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|sandbox/)|(^|/)(agent|sandbox|plugin)/src(/|$)",
+          message:
+            "R11: @tiny-agents/instabox is an installable sandbox plugin (ADR 0071): it imports only @tiny-agents/plugin and @tiny-agents/sandbox's root (SandboxPlace, SandboxMachine, HostKeyStore), never pi-durable, @tiny-agents/agent, sandbox files or the app.",
+        },
+      ],
+    },
+  },
   {
     id: "R11",
     kind: "import",
