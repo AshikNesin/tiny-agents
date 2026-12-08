@@ -56,7 +56,20 @@ export interface HubOptions {
 
 const queueMovesOnAfterAFailureItsCallerSees = (): undefined => undefined;
 
-export const sendLockKey = (threadId: string): string => `send:${threadId}`;
+declare const sendLockHeld: unique symbol;
+
+export interface SendLock {
+  readonly [sendLockHeld]: true;
+}
+
+export function holdSendLock<T>(
+  hub: CodeHub | undefined,
+  threadKey: string,
+  work: (lock: SendLock) => Promise<T>,
+): Promise<T> {
+  const lock = {} as SendLock;
+  return hub ? hub.serial(`send:${threadKey}`, () => work(lock)) : work(lock);
+}
 
 export function createCodeHub(options: HubOptions): CodeHub {
   const byId = new Map(options.instances.map((i) => [i.id, i]));
@@ -119,16 +132,14 @@ export function createCodeHub(options: HubOptions): CodeHub {
               );
             const settled =
               event.type === "turn_ended" && !event.outcome.working
-                ? hub
-                    .serial(sendLockKey(event.id), () =>
-                      recorded.then(() => checkpointTurn(event.id)),
-                    )
-                    .catch((error: unknown) =>
-                      logger.warn(
-                        { error, threadId: event.id },
-                        "Code: could not checkpoint the turn",
-                      ),
-                    )
+                ? holdSendLock(hub, event.id, (lock) =>
+                    recorded.then(() => checkpointTurn(lock, event.id)),
+                  ).catch((error: unknown) =>
+                    logger.warn(
+                      { error, threadId: event.id },
+                      "Code: could not checkpoint the turn",
+                    ),
+                  )
                 : recorded;
             void settled.finally(() => emit(eventListeners, { instance, event }));
           }),
