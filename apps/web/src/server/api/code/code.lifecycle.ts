@@ -1,8 +1,6 @@
 import { capabilityMissing } from "@tiny-agents/code/server";
 import { eq } from "drizzle-orm";
 import { codeCheckpoints, codeReviewDrafts, codeReviewViewed, codeThreads, db } from "../../db";
-import { forgetThreadPulls } from "../pulls/pulls.service";
-import { moveLoop, openPullOf } from "../pulls/pulls.store";
 import { codeHub } from "./code.hub";
 import { onProjectThreadArchived, onProjectThreadDeleted } from "./code.projects";
 import { threadKey } from "./code.threads";
@@ -21,9 +19,7 @@ export async function archiveCodeThread(threadId: string, archived: boolean): Pr
     : [];
   for (const id of new Set([threadId, ...moved])) {
     await db.update(codeThreads).set({ archived }).where(eq(codeThreads.id, id));
-    const open = archived ? await openPullOf(id) : undefined;
-    if (open)
-      await moveLoop(open.id, "off", { reason: "The thread was archived.", autofix: false });
+    if (archived) await codeHub()?.threadChanged({ kind: "archived", threadId: id });
     await onProjectThreadArchived(id, archived);
   }
   if (target) void codeHub()?.refresh(target.instance.id);
@@ -43,7 +39,7 @@ export async function deleteCodeThread(threadId: string): Promise<void> {
   if (!target?.instance.remove) throw capabilityMissing("delete threads");
   await target.instance.remove(target.nativeId);
   await onProjectThreadDeleted(threadId);
-  await forgetThreadPulls(threadId);
+  await codeHub()?.threadChanged({ kind: "deleted", threadId });
   for (const table of THREAD_ROWS_DELETED_WITH_IT) {
     await db.delete(table).where(eq(table.threadId, threadId));
   }

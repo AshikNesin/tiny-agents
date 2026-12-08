@@ -9,12 +9,12 @@ import type { MergeMethod } from "@tiny-agents/github";
 import type { TurnOutcome } from "@tiny-agents/code/server";
 import type { CodePullRow, CodeProjectRow, CodeThreadRow } from "../../db";
 import type { ThreadPullsView } from "../../../shared/api/pulls";
-import { actionableItems, stateHash } from "../code/code.autofix";
+import { actionableItems, stateHash } from "./pulls.autofix";
 import { cancelPendingJob } from "../pending-jobs";
 import { codeGitHub } from "../code/code.github";
-import { codeHub, type CodeHub } from "../code/code.hub";
+import { codeHub, type CodeHub, type ThreadChange } from "../code/code.hub";
 import { pullTitle } from "../code/code.naming";
-import { finishPass, startPass } from "../code/code.passes";
+import { finishPass, startPass } from "./pulls.passes";
 import {
   projectSettings,
   projectThread,
@@ -202,7 +202,7 @@ export async function unlinkPull(threadId: string): Promise<void> {
   await dropPull(await requireOpenPull(threadId));
 }
 
-export async function forgetThreadPulls(threadId: string): Promise<void> {
+async function forgetThreadPulls(threadId: string): Promise<void> {
   for (const pull of await pullsOf(threadId)) await dropPull(pull);
 }
 
@@ -265,7 +265,7 @@ export async function setAutofix(threadId: string, enabled: boolean): Promise<vo
   }
 }
 
-export async function noteOwnerInput(threadId: string): Promise<void> {
+async function noteOwnerInput(threadId: string): Promise<void> {
   const open = await openPullOf(threadId);
   if (!open) return;
   await updatePull(open.id, {
@@ -381,6 +381,17 @@ export function readPullTurns(hub: CodeHub): () => void {
       logger.warn({ error, threadId: event.id }, "Pulls: a turn end was not handled"),
     );
   });
+}
+
+async function onThreadChange({ kind, threadId }: ThreadChange): Promise<void> {
+  if (kind === "owner_input") return noteOwnerInput(threadId);
+  if (kind === "deleted") return forgetThreadPulls(threadId);
+  const open = await openPullOf(threadId);
+  if (open) await moveLoop(open.id, "off", { reason: "The thread was archived.", autofix: false });
+}
+
+export function readThreadChanges(hub: CodeHub): () => void {
+  return hub.onThreadChange(onThreadChange);
 }
 
 export async function onTurnEnded(threadId: string, outcome: TurnOutcome): Promise<void> {

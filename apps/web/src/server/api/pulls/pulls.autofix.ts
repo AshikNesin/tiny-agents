@@ -1,28 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Author, PullSnapshot } from "@tiny-agents/github";
 import type { AutofixStatus } from "../../../shared/machines/autofix";
-
-export interface AutofixSettings {
-  triggers: { checks: boolean; reviews: boolean; conflicts: boolean };
-  trustedBots: string[];
-  hourlyLimit: number;
-  noOwnerLimit: number;
-  passMinutes: number;
-  quietSeconds: number;
-  conflictAttempts: number;
-  stallHours: number;
-}
-
-export const DEFAULT_AUTOFIX: AutofixSettings = {
-  triggers: { checks: true, reviews: true, conflicts: true },
-  trustedBots: [],
-  hourlyLimit: 6,
-  noOwnerLimit: 10,
-  passMinutes: 20,
-  quietSeconds: 60,
-  conflictAttempts: 3,
-  stallHours: 6,
-};
+import { DEFAULT_AUTOFIX, type AutofixSettings } from "../code/code.projects";
 
 export const APP_MARKER = "<!-- tiny-agents:autofix";
 

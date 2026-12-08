@@ -3,7 +3,6 @@ import { logger } from "@groot/core/logger";
 import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
 import type { HarnessInstance } from "@tiny-agents/code/server";
 import type { CodeProjectRow } from "../../db";
-import { noteOwnerInput } from "../pulls/pulls.service";
 import { codeHub, holdSendLock, type CodeHub, type SendLock } from "./code.hub";
 import { startProjectThread, type ProjectThreadInput } from "./code.projects";
 import { startRun, stopRun, type RunTrigger } from "./code.runs";
@@ -28,8 +27,9 @@ async function bookkeep(threadId: string, trigger: RunTrigger, follow: boolean):
   await startRun(id, trigger);
   if (trigger.trigger !== "owner") return;
   await setAttention(id, null);
-  await noteOwnerInput(id);
-  codeHub()?.listChanged();
+  const hub = codeHub();
+  await hub?.threadChanged({ kind: "owner_input", threadId: id });
+  hub?.listChanged();
 }
 
 export async function recordTurn(

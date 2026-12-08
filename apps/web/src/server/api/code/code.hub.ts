@@ -24,6 +24,11 @@ interface HubEvent {
   event: KeyedInstanceEvent;
 }
 
+export interface ThreadChange {
+  kind: "owner_input" | "archived" | "deleted";
+  threadId: string;
+}
+
 interface HubTarget {
   id: string;
   instance: HarnessInstance;
@@ -47,6 +52,8 @@ export interface CodeHub {
   onEvent(listener: (event: HubEvent) => void): () => void;
   handedOff(threadId: string): void;
   onHandoff(listener: (threadId: string) => void): () => void;
+  threadChanged(change: ThreadChange): Promise<void>;
+  onThreadChange(listener: (change: ThreadChange) => Promise<void>): () => void;
 }
 
 export interface HubOptions {
@@ -81,6 +88,7 @@ export function createCodeHub(options: HubOptions): CodeHub {
   const changeListeners = new Set<(change: HubChange) => void>();
   const eventListeners = new Set<(event: HubEvent) => void>();
   const handoffListeners = new Set<(threadId: string) => void>();
+  const threadListeners = new Set<(change: ThreadChange) => Promise<void>>();
   const unsubscribers: Array<() => void> = [];
   let running = false;
 
@@ -231,6 +239,13 @@ export function createCodeHub(options: HubOptions): CodeHub {
     onHandoff(listener) {
       handoffListeners.add(listener);
       return () => handoffListeners.delete(listener);
+    },
+    async threadChanged(change) {
+      for (const listener of threadListeners) await listener(change);
+    },
+    onThreadChange(listener) {
+      threadListeners.add(listener);
+      return () => threadListeners.delete(listener);
     },
   };
   return hub;

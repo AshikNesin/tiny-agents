@@ -26,7 +26,10 @@ import {
   setCodeHub,
 } from "../../../../apps/web/src/server/api/code/code.hub";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
-import { onTurnEnded } from "../../../../apps/web/src/server/api/pulls/pulls.service";
+import {
+  onTurnEnded,
+  readThreadChanges,
+} from "../../../../apps/web/src/server/api/pulls/pulls.service";
 import { pullsPlugin } from "../../../../apps/web/src/server/api/pulls/pulls.plugin";
 import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
@@ -123,7 +126,9 @@ beforeEach(async () => {
       requiresCwd: true,
     },
   });
-  setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+  const hub = setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!;
+  readThreadChanges(hub);
+  hub.start();
 });
 
 afterEach(() => {
@@ -1296,6 +1301,32 @@ describe("thread lifecycle", () => {
       { number: 1 },
     );
     expect([linked.status, linked.body.data?.active?.number]).toEqual([201, 1]);
+  });
+
+  it("drops a deleted thread's PR link through the pulls plugin's hub listener", async () => {
+    setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+    const started = pullsPlugin.start!({} as PluginHost);
+    harness.remove = async () => {};
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${thread.worktree} push --quiet ${bare} HEAD:refs/heads/${thread.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: thread.branch, base: "main", title: "Login fix", body: "", draft: false },
+    );
+    expect((await pr(thread.id)).active?.number).toBe(1);
+
+    const removed = await call("DELETE", `/threads/${encodeURIComponent(thread.id)}`);
+    started?.stop?.();
+
+    expect(removed.status).toBe(200);
+    expect(
+      await db.select().from(codePullRequests).where(eq(codePullRequests.threadId, thread.id)),
+    ).toEqual([]);
   });
 });
 

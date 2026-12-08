@@ -6,16 +6,16 @@ import type { HarnessInstance, TurnOutcome } from "@tiny-agents/code/server";
 import { repoSlug, type GitHubClient } from "@tiny-agents/github";
 import type { CodeAutofixPass, CodeProjectRow, CodePullRow, CodeThreadRow } from "../../db";
 import { codePullUpdate } from "../notifications/notifications.events";
-import { APP_MARKER, type AutofixItem } from "./code.autofix";
-import { codeGitHub } from "./code.github";
-import { codeHub } from "./code.hub";
+import { APP_MARKER, type AutofixItem } from "./pulls.autofix";
+import { codeGitHub } from "../code/code.github";
+import { codeHub } from "../code/code.hub";
 import {
   projectSettings,
   projectThread,
   repoOf,
   scriptsFor,
   withWorkflowInstructions,
-} from "./code.projects";
+} from "../code/code.projects";
 import {
   claimPass,
   getPull,
@@ -23,10 +23,10 @@ import {
   moveLoop,
   recordAppComment,
   updatePull,
-} from "../pulls/pulls.store";
-import { sendLocked, stopTurn, withSendLock } from "./code.turns";
+} from "./pulls.store";
+import { sendLocked, stopTurn, withSendLock } from "../code/code.turns";
 import { workflowOf } from "../../../shared/code-status";
-import { matchesGlob, WorkspaceError } from "./code.workspace";
+import { matchesGlob, WorkspaceError } from "../code/code.workspace";
 import { PASS_HEAD } from "../../../shared/code-messages";
 
 const REPORT_FENCE = "autofix-report";

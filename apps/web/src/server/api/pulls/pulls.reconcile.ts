@@ -6,22 +6,21 @@ import { registerJobHandler } from "@groot/jobs/server/worker";
 import { GitHubError, type GitHubClient, type PullSnapshot } from "@tiny-agents/github";
 import { db, jobs, type CodePullRow, type CodeProjectRow } from "../../db";
 import { codePullUpdate, type CodePullKind } from "../notifications/notifications.events";
-import {
-  checksJustFailed,
-  DEFAULT_AUTOFIX,
-  decide,
-  nextLookMs,
-  stalledChecks,
-  type AutofixSettings,
-} from "../code/code.autofix";
+import { checksJustFailed, decide, nextLookMs, stalledChecks } from "./pulls.autofix";
 import { cancelPendingJob } from "../pending-jobs";
 import { codeGitHub } from "../code/code.github";
 import { codeHub } from "../code/code.hub";
 import { archiveCodeThread } from "../code/code.lifecycle";
 import { reportPull, type PullReportKind } from "../code/code.report";
-import { finishPass, startPass, timeOutPass } from "../code/code.passes";
-import { yoloWaiting } from "../code/code.yolo";
-import { projectSettings, projectThread, repoOf } from "../code/code.projects";
+import { finishPass, startPass, timeOutPass } from "./pulls.passes";
+import { yoloWaiting } from "./pulls.yolo";
+import {
+  DEFAULT_AUTOFIX,
+  projectSettings,
+  projectThread,
+  repoOf,
+  type AutofixSettings,
+} from "../code/code.projects";
 import {
   appCommentIds,
   cacheSnapshot,
