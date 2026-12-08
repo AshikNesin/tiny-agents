@@ -1,9 +1,53 @@
 {
-  "fromVersion": "3.4.0",
+  "fromVersion": "3.5.0",
   "toVersion": "3.5.0",
-  "fromCommit": "a649c6d4b81d215f01ea4d14c1fd02b10b027cb4",
-  "toCommit": "b176128cd4be8be1506890a944bcbfd0525ac77b",
-  "generatedAt": "2026-11-29T08:40:40.642Z",
-  "conflicts": [],
-  "resolvedBy": "manual (comment-only conflicts kept local per ADR 0028; groot behavior taken where tiny-agents lacked it)"
+  "fromCommit": "b176128cd4be8be1506890a944bcbfd0525ac77b",
+  "toCommit": "e048e1492168caae0b54ee7dbbaa00da6d6d4be8",
+  "generatedAt": "2026-12-08T12:46:39.123Z",
+  "conflicts": [
+    {
+      "file": "packages/core/src/config.ts",
+      "conflicts": 2,
+      "commits": ["63e6b2c feat(core,shell): remote MCP server with OAuth 2.1 and API keys"]
+    },
+    {
+      "file": "packages/core/src/storage/adapter.ts",
+      "conflicts": 1,
+      "commits": ["e043e05 feat(core,shell): download a storage folder as a streamed ZIP"]
+    },
+    {
+      "file": "packages/shell/src/components/Layout.tsx",
+      "conflicts": 2,
+      "commits": ["73cbd66 fix: clear React Doctor findings outside vendored Fluid (#187)"]
+    },
+    {
+      "file": "docs/reference/config.md",
+      "conflicts": 1,
+      "commits": ["63e6b2c feat(core,shell): remote MCP server with OAuth 2.1 and API keys"]
+    },
+    {
+      "file": "apps/web/package.json",
+      "conflicts": 2,
+      "commits": [
+        "1dfb13a chore(deps): upgrade Hono 4.13 to 5.0",
+        "7354ca2 Merge remote-tracking branch 'origin/main' into ccr-34d1d36c-tmukkq",
+        "63e6b2c feat(core,shell): remote MCP server with OAuth 2.1 and API keys"
+      ]
+    },
+    {
+      "file": "packages/shell/src/pages/storage/hooks/useStorage.ts",
+      "conflicts": 4,
+      "commits": [
+        "609680b fix(shell): save the folder ZIP from a blob (#186)",
+        "ef0bba7 fix(shell): folder ZIP download reports server errors (#185)",
+        "e043e05 feat(core,shell): download a storage folder as a streamed ZIP"
+      ]
+    },
+    {
+      "file": "tests/server/core/storage-adapters.test.ts",
+      "conflicts": 1,
+      "commits": ["e043e05 feat(core,shell): download a storage folder as a streamed ZIP"]
+    }
+  ],
+  "resolvedBy": "manual (tiny-agents kept its Layout chrome prop, its server-endpoint file view/download, and its comment-free code per ADR 0028; groot's AccountMenu extraction, folder ZIP download and MCP server taken; R2 tests not restored)"
 }

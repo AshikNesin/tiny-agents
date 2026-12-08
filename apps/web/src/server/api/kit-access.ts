@@ -50,3 +50,10 @@ export const NOTIFICATIONS_ACCESS: KitAccess = {
   "POST /test": "signedIn",
   "POST /validate": "signedIn",
 };
+
+export const MCP_ACCESS: KitAccess = {
+  "POST /keys": "signedIn",
+  "DELETE /keys/:id": "signedIn",
+  "DELETE /connections/:id": "signedIn",
+  "POST /authorizations/:id": "signedIn",
+};
