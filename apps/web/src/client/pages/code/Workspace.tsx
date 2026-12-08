@@ -13,7 +13,7 @@ import { threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
 import { listOrder, statusSections } from "../../lib/code/list";
 import { reviewPath, useProjects } from "../../lib/code/projects";
-import { reviewsApi } from "../../lib/reviews-api";
+import { useReviewActions } from "../../lib/code/reviews";
 import { usePullActions } from "../../lib/code/use-thread-pulls";
 import type { WorkflowName } from "../../../shared/code-status";
 import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
@@ -143,6 +143,7 @@ export function CodeWorkspace() {
   const { threadId: rawId, reviewId } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const openReview = useReviewActions().open;
   const { brand } = useShellConfig();
   const harnessList = useCodeStore((s) => s.harnesses);
   const statuses = useCodeStore((s) => s.statuses);
@@ -567,7 +568,7 @@ export function CodeWorkspace() {
                     if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
                   }}
                   onReview={async (url) => {
-                    const review = await reviewsApi.open({ body: { pr: url } });
+                    const review = await openReview(url);
                     navigate(reviewPath(review.id));
                   }}
                   onArchive={archive}

@@ -62,7 +62,7 @@ function stubFetch(data: PullThreadsView) {
 }
 
 function File() {
-  const conversations = usePullConversations(REVIEW, 0)?.("src/a.ts");
+  const conversations = usePullConversations(REVIEW)?.("src/a.ts");
   return (
     <>
       {conversations?.aside}
