@@ -10,16 +10,7 @@ import { reinstallOptionCapabilities } from "../bots/bots.runtime";
 import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { listOptions, saveOption } from "./options";
-import {
-  isSandboxSetting,
-  sandboxSettingViews,
-  saveSandboxSetting,
-} from "../sandbox/sandbox-settings";
-import {
-  browserSettingViews,
-  isBrowserSetting,
-  saveBrowserSetting,
-} from "../bots/browser-settings";
+import { placeSettingSocket, placeSettingViews, savePlaceSetting } from "./place-settings";
 import { features, isFeatureName, setFeature } from "./features";
 import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
 
@@ -61,11 +52,12 @@ async function applyOption(key: string): Promise<void> {
     await notificationService.validate();
     return;
   }
-  if (isBrowserSetting(key)) {
+  const socket = placeSettingSocket(key);
+  if (socket === "browser") {
     await restartBrowserSessions();
     return;
   }
-  if (!isOptionKey(key)) {
+  if (socket === "sandbox") {
     await restartTools(true);
     return;
   }
@@ -74,19 +66,18 @@ async function applyOption(key: string): Promise<void> {
   await reinstallOptionCapabilities();
 }
 
-const allOptions = () => [...listOptions(), ...sandboxSettingViews(), ...browserSettingViews()];
+const allOptions = () => [...listOptions(), ...placeSettingViews()];
 
 router.on(E.list, (c) => reply(c, { options: allOptions() }));
 
 router.on(E.save, "signedIn", async (c) => {
   const key = c.req.param("key");
-  if (!isOptionKey(key) && !isSandboxSetting(key) && !isBrowserSetting(key)) {
+  if (!isOptionKey(key) && !placeSettingSocket(key)) {
     throw Boom.notFound(`No setting named ${key}`);
   }
   const { value } = await parseBody(c, saveSchema);
   if (isOptionKey(key)) saveOption(key, value);
-  else if (isBrowserSetting(key)) saveBrowserSetting(key, value);
-  else saveSandboxSetting(key, value);
+  else savePlaceSetting(key, value);
   await applyOption(key);
   return reply(c, { options: allOptions() });
 });

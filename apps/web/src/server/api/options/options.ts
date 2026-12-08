@@ -22,7 +22,7 @@ import {
   type PlaceSocket,
 } from "../../../shared/api/options";
 
-type EnvName = {
+export type EnvName = {
   [K in keyof AppEnv]: AppEnv[K] extends string | undefined ? K : never;
 }[keyof AppEnv];
 

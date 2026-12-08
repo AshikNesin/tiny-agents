@@ -12,14 +12,13 @@ import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
 import { pluginSandboxPlaces } from "../../plugins";
-import { sandboxProviderSetting, sandboxSettingDefs } from "./sandbox-settings";
-import { readSetting } from "../options/options";
+import { chosenPlaceId, placeSetting, placeSettingDefs } from "../options/place-settings";
 import type { AppSandboxPlace } from "./sandbox-place";
 
 const DEFAULT_PLACE = "ssh";
 
 export function sandboxPlaceId(env: AppEnv = appEnv()): string {
-  return sandboxProviderSetting(env) || DEFAULT_PLACE;
+  return chosenPlaceId("sandbox", env) || DEFAULT_PLACE;
 }
 
 type Places = readonly AppSandboxPlace[];
@@ -64,7 +63,7 @@ export function prepareSandboxPlaces(
   env: AppEnv = appEnv(),
   places: Places = pluginSandboxPlaces(),
 ): void {
-  sandboxSettingDefs(places);
+  placeSettingDefs({ sandbox: places });
   chosenPlace(env, places)?.prepare?.(env);
 }
 
@@ -90,12 +89,11 @@ function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {
       machine: misconfiguredMachine(id, error),
     };
   }
-  const options = place.options ?? {};
-  const setting = (key: string) => {
-    const def = options[key];
-    return def && readSetting(key, def, env);
-  };
-  const target = place.target({ env, hostKeys: sandboxHostKeys(), setting });
+  const target = place.target({
+    env,
+    hostKeys: sandboxHostKeys(),
+    setting: placeSetting(place, env),
+  });
   return target && { ...target, key: JSON.stringify([place.id, target.key]) };
 }
 

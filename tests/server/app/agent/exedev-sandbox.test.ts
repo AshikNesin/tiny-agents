@@ -15,9 +15,9 @@ import {
   type ExecHandler,
 } from "../../../../packages/sandbox/src/testing-ssh-server";
 import {
-  sandboxSettingViews,
-  saveSandboxSetting,
-} from "../../../../apps/web/src/server/api/sandbox/sandbox-settings";
+  placeSettingViews,
+  savePlaceSetting,
+} from "../../../../apps/web/src/server/api/options/place-settings";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import {
   sandboxConfigured,
@@ -344,29 +344,29 @@ describe("the exe.dev HTTP API", () => {
 
 describe("the exe.dev place's settings", () => {
   afterEach(() => {
-    for (const key of ["exedevToken", "exedevVm"]) saveSandboxSetting(key, "");
+    for (const key of ["exedevToken", "exedevVm"]) savePlaceSetting(key, "");
   });
 
   it("is installed as a plugin, chosen in Settings, and uses the tagged VM unless told a name", () => {
-    saveSandboxSetting("sandboxProvider", "exedev");
-    saveSandboxSetting("exedevToken", TOKEN);
+    savePlaceSetting("sandboxProvider", "exedev");
+    savePlaceSetting("exedevToken", TOKEN);
     const env = appEnv({ NODE_ENV: "production" });
     try {
       expect(sandboxConfigured(env)).toBe(true);
       expect(sandboxPublicKey(env)).toBeNull();
       expect(sandboxConnection(env)?.host).toBe("exedev:tiny-agents");
-      saveSandboxSetting("exedevVm", "bots");
+      savePlaceSetting("exedevVm", "bots");
       expect(sandboxConnection(env)?.host).toBe("exedev:bots");
     } finally {
-      saveSandboxSetting("sandboxProvider", "");
+      savePlaceSetting("sandboxProvider", "");
     }
   });
 
   it("keeps the token sealed, and lists it with its label for Settings", () => {
-    saveSandboxSetting("exedevToken", "exe1.secret-value");
+    savePlaceSetting("exedevToken", "exe1.secret-value");
     const row = db.select().from(kv).where(eq(kv.key, "OPTION:exedevToken")).get();
     expect(row?.value).not.toContain("exe1.secret-value");
-    expect(sandboxSettingViews().find((o) => o.key === "exedevToken")).toMatchObject({
+    expect(placeSettingViews().find((o) => o.key === "exedevToken")).toMatchObject({
       key: "exedevToken",
       secret: true,
       value: null,
@@ -376,16 +376,16 @@ describe("the exe.dev place's settings", () => {
   });
 
   it("refuses a token or VM name exe.dev would not take", () => {
-    expect(() => saveSandboxSetting("exedevToken", "ibk_123")).toThrow(
+    expect(() => savePlaceSetting("exedevToken", "ibk_123")).toThrow(
       "This is not an exe.dev API token, which starts exe0. or exe1.",
     );
-    expect(() => saveSandboxSetting("exedevVm", "My VM")).toThrow(
+    expect(() => savePlaceSetting("exedevVm", "My VM")).toThrow(
       '"My VM" is not a VM name: lowercase letters, digits and -, starting with a letter or digit.',
     );
   });
 
   it("names the missing token on first use, instead of failing to start", async () => {
-    saveSandboxSetting("sandboxProvider", "exedev");
+    savePlaceSetting("sandboxProvider", "exedev");
     try {
       const connection = sandboxConnection(appEnv());
       await expect(connection!.exec("true")).rejects.toThrow(
@@ -393,7 +393,7 @@ describe("the exe.dev place's settings", () => {
       );
       connection!.close();
     } finally {
-      saveSandboxSetting("sandboxProvider", "");
+      savePlaceSetting("sandboxProvider", "");
     }
   });
 });

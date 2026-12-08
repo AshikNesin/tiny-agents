@@ -64,5 +64,5 @@ Settings → Features → Browser, which also shows the chosen place's own field
 order, that claims the server, and otherwise `local`: a set
 `BROWSER_EXECUTABLE_PATH` claims `local`, a CDP URL claims `cdp`, and a
 sandbox claims `sandbox`. A place declares its fields in `options`, and the
-core stores them like any setting (`apps/web/src/server/api/bots/browser-settings.ts`),
+core stores them like any setting (`apps/web/src/server/api/options/place-settings.ts`),
 sealing a `secret` one.

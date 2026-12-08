@@ -224,24 +224,27 @@ export function pluginProviderKinds(
   );
 }
 
-export function pluginSandboxPlaces(list: readonly AppPlugin[] = plugins()): AppSandboxPlace[] {
-  const places = list.flatMap((plugin) => plugin.surface?.sandboxPlace ?? []);
+function distinctPlaces<Place extends { id: string }>(socket: string, places: Place[]): Place[] {
   const seen = new Set<string>();
   for (const place of places) {
-    if (seen.has(place.id)) throw new Error(`Two plugins offer the sandbox place "${place.id}".`);
+    if (seen.has(place.id)) throw new Error(`Two plugins offer the ${socket} place "${place.id}".`);
     seen.add(place.id);
   }
   return places;
 }
 
+export function pluginSandboxPlaces(list: readonly AppPlugin[] = plugins()): AppSandboxPlace[] {
+  return distinctPlaces(
+    "sandbox",
+    list.flatMap((plugin) => plugin.surface?.sandboxPlace ?? []),
+  );
+}
+
 export function pluginBrowserPlaces(list: readonly AppPlugin[] = plugins()): AppBrowserPlace[] {
-  const places = list.flatMap((plugin) => plugin.surface?.browserPlace ?? []);
-  const seen = new Set<string>();
-  for (const place of places) {
-    if (seen.has(place.id)) throw new Error(`Two plugins offer the browser place "${place.id}".`);
-    seen.add(place.id);
-  }
-  return places;
+  return distinctPlaces(
+    "browser",
+    list.flatMap((plugin) => plugin.surface?.browserPlace ?? []),
+  );
 }
 
 export function pluginTerminalLine(

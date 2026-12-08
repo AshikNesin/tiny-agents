@@ -9,9 +9,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { definePlugin } from "../../../../packages/plugin/src/index";
 import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
 import {
-  browserPlaceSetting,
-  browserSettingDefs,
-} from "../../../../apps/web/src/server/api/bots/browser-settings";
+  placeSetting,
+  placeSettingDefs,
+} from "../../../../apps/web/src/server/api/options/place-settings";
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import { pluginBrowserPlaces, type AppPlugin } from "../../../../apps/web/src/server/plugins";
@@ -90,10 +90,10 @@ describe("where the browser runs", () => {
       options: { [key]: { label: key, hint: "" } },
       transport: () => async () => ({}) as never,
     });
-    expect(() => browserSettingDefs([declaring("sandboxHost")])).toThrow(
+    expect(() => placeSettingDefs({ browser: [declaring("sandboxHost")] })).toThrow(
       "The browser place boxed declares the setting sandboxHost, which a sandbox place already has. Give it another name.",
     );
-    expect(() => browserSettingDefs([declaring("browserLocale")])).toThrow(
+    expect(() => placeSettingDefs({ browser: [declaring("browserLocale")] })).toThrow(
       "The browser place boxed declares the setting browserLocale, which the core already has. Give it another name.",
     );
   });
@@ -147,7 +147,7 @@ describe.skipIf(!chromiumPath)("the CDP-URL browser place", () => {
     const place = pluginBrowserPlaces().find((candidate) => candidate.id === "cdp")!;
     const env = appEnv();
     const session = await place.transport(
-      { env, setting: browserPlaceSetting(place, env) },
+      { env, setting: placeSetting(place, env) },
       { locale: "en-IN", timezone: "Asia/Kolkata" },
     )("", { viewportWidth: 1024, viewportHeight: 768, allowedPrivateHosts: "localhost" });
     cleanups.push(() => session.close());

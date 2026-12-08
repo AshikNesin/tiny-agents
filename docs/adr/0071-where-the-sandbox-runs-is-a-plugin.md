@@ -43,7 +43,7 @@ Settings, with no core code written for it.
   option store through `readSetting` and `saveSetting`
   (`apps/web/src/server/api/options/options.ts`): the same `kv` rows, the
   same sealing for a `secret` one, the same env override and refusal
-  messages. `sandbox-settings.ts` lists them with `sandboxProvider`, refuses a
+  messages. `place-settings.ts` (in `options/`) lists them with `sandboxProvider`, refuses a
   key that the core or another place already has, and serves them to the
   options routes and to reseal. The Settings card draws the chosen place's
   fields and note without knowing them. Saving one closes the sandbox
