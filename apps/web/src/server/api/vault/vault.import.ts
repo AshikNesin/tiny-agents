@@ -6,7 +6,7 @@ import { connections, db, kv, vaultItems, vaultValues, type Connection } from ".
 import { hasSecretsKey } from "../../crypto/secret-box";
 import { openHeaderSecret, writeOwnHeaderSecret } from "../connections/connection-secrets";
 import { localItemValues } from "./backends/local";
-import { vaultItemsChanged } from "./vault.admin.service";
+import { vaultItemsChanged } from "./vault.admin.views";
 
 const PREFIX = "VAULT_LOCAL:";
 const INDEX_KEY = `${PREFIX}__index`;
@@ -168,8 +168,8 @@ export function importStoredSecrets(): VaultImportReport {
     connections: importConnectionSecrets(),
   };
   const { values, connections: moved } = report;
+  if (values.moved.length > 0) vaultItemsChanged();
   if (values.moved.length + moved.moved.length > 0) {
-    vaultItemsChanged();
     logger.info(
       { values: values.moved.length, connections: moved.moved.length },
       "Moved stored secrets into the vault tables",
