@@ -71,8 +71,10 @@ runs:
         path: ~/.ci-tools
         key: ci-tools-${{ runner.os }}-${{ runner.arch }}-rg-14.1.1-gitleaks-${{ hashFiles('scripts/gitleaks-pin.sh') }}
 
+    # A cache saved under another $HOME restores to that path, so check the
+    # binaries are here, not only that the cache hit.
     - name: Download CI tools
-      if: inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true'
+      if: inputs.tools == 'true'
       shell: bash
       env:
         RIPGREP_VERSION: 14.1.1
@@ -80,6 +82,7 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         set -euo pipefail
+        if [ -x ~/.ci-tools/bin/rg ] && [ -x ~/.ci-tools/bin/gitleaks ]; then exit 0; fi
         # The pre-commit hook reads the same pin (scripts/gitleaks.sh).
         . scripts/gitleaks-pin.sh
         mkdir -p ~/.ci-tools/bin "$RUNNER_TEMP/ci-tools"
