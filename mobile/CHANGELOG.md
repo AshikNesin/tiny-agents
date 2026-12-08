@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.5
+
+### Patch Changes
+
+- The request bodies the app sends are recorded by ApiPathsTest and checked against the routes on the server.
+
 ## 0.23.4
 
 ### Patch Changes
