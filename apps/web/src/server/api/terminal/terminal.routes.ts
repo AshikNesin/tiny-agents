@@ -5,9 +5,7 @@ import { parseBody, parseStringParam, requireUser } from "@groot/core/utils/cont
 import {
   parseSessionName,
   SessionBusyError,
-  SessionLimitError,
   SessionNotFoundError,
-  TmuxMissingError,
   TerminalUnreachableError,
   type SessionName,
   type TerminalSessionRow,
@@ -16,6 +14,7 @@ import {
 import { issueTerminalTicket } from "./terminal.ws";
 import { pluginTerminalLine } from "../../plugins";
 import { getTerminalService } from "./terminal.instance";
+import { openTab } from "./terminal.open";
 import type { Deleted } from "../../../shared/api/common";
 import {
   terminalEndpoints as E,
@@ -37,9 +36,6 @@ function presetLine(preset: string): string {
   if (!line) throw Boom.badRequest(`No plugin offers the terminal preset "${preset}".`);
   return line;
 }
-
-const DEFAULT_COLS = 120;
-const DEFAULT_ROWS = 34;
 
 const nameParam = (raw: string): SessionName => {
   const parsed = parseSessionName(raw);
@@ -70,16 +66,12 @@ router.on(E.list, async (c) => {
 
 router.on(E.create, "signedIn", async (c) => {
   const body = await parseBody(c, createSchema);
-  try {
-    const created = await getTerminalService().create(
-      body.cols ?? DEFAULT_COLS,
-      body.rows ?? DEFAULT_ROWS,
-      body.run ? { typeLine: presetLine(body.run) } : undefined,
-    );
-    return reply(c, sessionDto(created), 201);
-  } catch (error) {
-    throw mapCreateError(error);
-  }
+  const created = await openTab({
+    ...(body.cols !== undefined ? { cols: body.cols } : {}),
+    ...(body.rows !== undefined ? { rows: body.rows } : {}),
+    ...(body.run ? { typeLine: presetLine(body.run) } : {}),
+  });
+  return reply(c, sessionDto(created), 201);
 });
 
 router.on(E.remove, "signedIn", async (c) => {
@@ -93,7 +85,8 @@ router.on(E.remove, "signedIn", async (c) => {
     if (error instanceof SessionBusyError) {
       throw Boom.conflict(error.message, { process: error.foreground });
     }
-    throw mapServiceError(error);
+    if (error instanceof TerminalUnreachableError) throw Boom.unavailable(error.message);
+    throw error;
   }
 });
 
@@ -106,22 +99,5 @@ router.on(E.ticket, "signedIn", async (c) => {
     })}`,
   });
 });
-
-function mapCreateError(error: unknown): unknown {
-  if (error instanceof SessionLimitError) throw Boom.conflict(error.message);
-  if (error instanceof TmuxMissingError) {
-    throw Boom.unavailable(`tmux is not installed on the sandbox. Run: ${error.installCommand}`, {
-      installCommand: error.installCommand,
-    });
-  }
-  return mapServiceError(error);
-}
-
-function mapServiceError(error: unknown): unknown {
-  if (error instanceof TerminalUnreachableError) {
-    throw Boom.unavailable(error.message);
-  }
-  throw error;
-}
 
 export default router.hono;

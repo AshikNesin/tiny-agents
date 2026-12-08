@@ -27,6 +27,10 @@ import {
 import { computerSetupHint } from "../../../../apps/web/src/server/api/bots/computer.sessions";
 import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
 import { db, kv } from "../../../../apps/web/src/server/db";
+import {
+  closeAgentRuntime,
+  openAgentRuntime,
+} from "../../../../apps/web/src/server/api/bots/bots.runtime";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -396,6 +400,33 @@ describe("the exe.dev place's settings", () => {
       );
       connection!.close();
     } finally {
+      savePlaceSetting("sandboxProvider", "");
+    }
+  });
+
+  it("asks for the missing token in the sandbox, coding and code toolkits, which are not ready", async () => {
+    savePlaceSetting("sandboxProvider", "exedev");
+    try {
+      const runtime = await openAgentRuntime({
+        storePath: ":memory:",
+        env: {},
+        models: "scripted",
+      });
+      const hints = Object.fromEntries(
+        runtime
+          .listCapabilities()
+          .filter((c) => ["sandbox", "coding", "code"].includes(c.id))
+          .map((c) => [c.id, c.setupHint]),
+      );
+      expect(hints).toEqual({
+        sandbox:
+          "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        coding:
+          "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        code: "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+      });
+    } finally {
+      await closeAgentRuntime();
       savePlaceSetting("sandboxProvider", "");
     }
   });

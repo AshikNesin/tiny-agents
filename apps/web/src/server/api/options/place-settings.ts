@@ -1,9 +1,13 @@
 import { Boom } from "@groot/core/errors";
+import type { PlaceSettings } from "@tiny-agents/sandbox";
 import { isOptionKey, type OptionView, type PlaceSocket } from "../../../shared/api/options";
 import { appEnv, type AppEnv } from "../../env";
 import { pluginBrowserPlaces, pluginSandboxPlaces } from "../../plugins";
 import {
+  coreOptionDef,
+  hasStoredOption,
   readSetting,
+  resealOptions,
   saveSetting,
   settingView,
   type EnvName,
@@ -13,7 +17,7 @@ import {
   type Restart,
 } from "./options";
 
-export interface SettingsPlace {
+export interface SettingsOwner {
   id: string;
   inSettings?: boolean;
   options?: Readonly<Record<string, PlaceOptionDef>>;
@@ -22,7 +26,7 @@ export interface SettingsPlace {
 interface Socket {
   provider: string;
   env: EnvName;
-  places: () => readonly SettingsPlace[];
+  places: () => readonly SettingsOwner[];
   restarts: readonly Restart[];
 }
 
@@ -43,9 +47,9 @@ const SOCKETS: Record<PlaceSocket, Socket> = {
 
 const SOCKET_NAMES = Object.keys(SOCKETS) as PlaceSocket[];
 
-export type PlacesBySocket = Partial<Record<PlaceSocket, readonly SettingsPlace[]>>;
+export type PlacesBySocket = Partial<Record<PlaceSocket, readonly SettingsOwner[]>>;
 
-function placesOf(socket: PlaceSocket, given: PlacesBySocket): readonly SettingsPlace[] {
+function placesOf(socket: PlaceSocket, given: PlacesBySocket): readonly SettingsOwner[] {
   return given[socket] ?? SOCKETS[socket].places();
 }
 
@@ -88,28 +92,48 @@ function placeOptions(given: PlacesBySocket): Map<string, PlaceOption> {
   return found;
 }
 
-function providerDefs(given: PlacesBySocket): Map<string, OptionDef> {
-  return new Map(
-    SOCKET_NAMES.map((socket) => [SOCKETS[socket].provider, providerDef(socket, given)]),
-  );
+interface SocketSetting {
+  def: OptionDef;
+  socket: PlaceSocket;
 }
 
-export function placeSettingDefs(given: PlacesBySocket = {}): Map<string, OptionDef> {
-  return new Map<string, OptionDef>([...providerDefs(given), ...placeOptions(given)]);
+function placeSettingDefs(): Map<string, SocketSetting> {
+  const providers = SOCKET_NAMES.map((socket): [string, SocketSetting] => [
+    SOCKETS[socket].provider,
+    { def: providerDef(socket), socket },
+  ]);
+  const options = [...placeOptions({})].map(([key, def]): [string, SocketSetting] => [
+    key,
+    { def, socket: def.socket },
+  ]);
+  return new Map([...providers, ...options]);
 }
 
-export function placeSettingRestarts(key: string): readonly Restart[] | undefined {
-  const socket =
-    SOCKET_NAMES.find((name) => SOCKETS[name].provider === key) ??
-    placeOptions({}).get(key)?.socket;
-  return socket && SOCKETS[socket].restarts;
+export function checkPlaceSettings(given: PlacesBySocket = {}): void {
+  placeOptions(given);
+}
+
+export interface SettingDef {
+  def: OptionDef;
+  restarts: readonly Restart[];
+}
+
+export function settingDef(key: string): SettingDef | undefined {
+  const core = coreOptionDef(key);
+  if (core) return { def: core, restarts: core.restarts };
+  const place = placeSettingDefs().get(key);
+  return place && { def: place.def, restarts: SOCKETS[place.socket].restarts };
+}
+
+export function resealSettings(): ReturnType<typeof resealOptions> {
+  return resealOptions((key) => settingDef(key)?.def);
 }
 
 export function chosenPlaceId(socket: PlaceSocket, env: AppEnv = appEnv()): string | undefined {
   return readSetting(SOCKETS[socket].provider, providerDef(socket), env);
 }
 
-export function placeSetting(place: SettingsPlace, env: AppEnv) {
+export function placeSetting(place: SettingsOwner, env: AppEnv) {
   const options = place.options ?? {};
   return (key: string): string | undefined => {
     const def = options[key];
@@ -117,10 +141,24 @@ export function placeSetting(place: SettingsPlace, env: AppEnv) {
   };
 }
 
+export function placeSettings(place: SettingsOwner, env: AppEnv): PlaceSettings<string, AppEnv> {
+  const options = place.options ?? {};
+  return {
+    env,
+    setting: placeSetting(place, env),
+    stored: (key) => Object.hasOwn(options, key) && hasStoredOption(key),
+    save(key, value) {
+      const def = options[key];
+      if (!def) throw new Error(`The ${place.id} place has no setting named ${key}.`);
+      saveSetting(key, def, value, env);
+    },
+  };
+}
+
 export function savePlaceSetting(key: string, raw: string, env: AppEnv = appEnv()): void {
-  const def = placeSettingDefs().get(key);
-  if (!def) throw Boom.notFound(`No setting named ${key}`);
-  saveSetting(key, def, raw, env);
+  const found = placeSettingDefs().get(key);
+  if (!found) throw Boom.notFound(`No setting named ${key}`);
+  saveSetting(key, found.def, raw, env);
 }
 
 export function placeSettingViews(env: AppEnv = appEnv()): OptionView[] {

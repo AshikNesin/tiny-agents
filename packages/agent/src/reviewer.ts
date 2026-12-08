@@ -2,6 +2,7 @@ import type { JsonObject } from "@earendil-works/pi-durable";
 import type { Classifier, ClassifierAnswer, ClassifierQuestion } from "./classifier";
 import { fromOwner, type GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
+import { errorText } from "./tool-text";
 
 export interface ReviewInput {
   tool: string;
@@ -120,7 +121,7 @@ export function createReviewer(
       verdict = {
         approve: false,
         classifier: classifier.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       };
     }
     options.onReview?.({ tool: input.tool, verdict, durationMs: Date.now() - started });

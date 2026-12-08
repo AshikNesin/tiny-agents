@@ -17,7 +17,7 @@ import { pluginSandboxPlaces, type AppPlugin } from "../../../../apps/web/src/se
 import { appEnv } from "../../../../apps/web/src/server/env";
 import {
   savePlaceSetting,
-  placeSettingDefs,
+  checkPlaceSettings,
 } from "../../../../apps/web/src/server/api/options/place-settings";
 import { db, kv } from "../../../../apps/web/src/server/db";
 
@@ -139,7 +139,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
       "The sandbox place box declares the setting timeZone, which the core already has. Give it another name.",
     );
     expect(() =>
-      placeSettingDefs({ sandbox: [named("box", "boxKey"), named("crate", "boxKey")] }),
+      checkPlaceSettings({ sandbox: [named("box", "boxKey"), named("crate", "boxKey")] }),
     ).toThrow(
       "The sandbox place crate declares the setting boxKey, which box already has. Give it another name.",
     );

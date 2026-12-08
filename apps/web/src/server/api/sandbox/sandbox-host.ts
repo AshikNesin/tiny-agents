@@ -12,7 +12,7 @@ import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
 import { pluginSandboxPlaces } from "../../plugins";
-import { chosenPlaceId, placeSetting, placeSettingDefs } from "../options/place-settings";
+import { checkPlaceSettings, chosenPlaceId, placeSettings } from "../options/place-settings";
 import type { AppSandboxPlace } from "./sandbox-place";
 
 const DEFAULT_PLACE = "ssh";
@@ -51,20 +51,23 @@ export function sandboxHostKeys(): HostKeyStore {
 }
 
 export function sandboxPublicKey(env: AppEnv = appEnv()): string | null {
-  return chosenPlace(env)?.publicKey?.(env) ?? null;
+  const place = chosenPlace(env);
+  return (place && place.publicKey?.(placeSettings(place, env))) ?? null;
 }
 
 export function sandboxEditorTarget(env: AppEnv = appEnv()): EditorSshTarget | null {
   if (!featureOn("sandbox")) return null;
-  return chosenPlace(env)?.editor?.(env) ?? null;
+  const place = chosenPlace(env);
+  return (place && place.editor?.(placeSettings(place, env))) ?? null;
 }
 
 export function prepareSandboxPlaces(
   env: AppEnv = appEnv(),
   places: Places = pluginSandboxPlaces(),
 ): void {
-  placeSettingDefs({ sandbox: places });
-  chosenPlace(env, places)?.prepare?.(env);
+  checkPlaceSettings({ sandbox: places });
+  const place = chosenPlace(env, places);
+  place?.prepare?.(placeSettings(place, env));
 }
 
 export function sandboxSetupHint(
@@ -73,7 +76,7 @@ export function sandboxSetupHint(
 ): string | undefined {
   if (!featureOn("sandbox")) return "Turn on Sandbox in Settings → Features.";
   const place = chosenPlace(env, places);
-  return place?.setupHint({ env, setting: placeSetting(place, env) });
+  return place?.setupHint(placeSettings(place, env));
 }
 
 export function sandboxConfigured(
@@ -96,11 +99,7 @@ function sandboxTarget(env: AppEnv, places: Places): SandboxTarget | undefined {
       machine: misconfiguredMachine(id, error),
     };
   }
-  const target = place.target({
-    env,
-    hostKeys: sandboxHostKeys(),
-    setting: placeSetting(place, env),
-  });
+  const target = place.target({ ...placeSettings(place, env), hostKeys: sandboxHostKeys() });
   return target && { ...target, key: JSON.stringify([place.id, target.key]) };
 }
 

@@ -16,9 +16,7 @@ describe("the Code toolset after a model change", () => {
   it("stops asking to set up once a Claude plan account is added, without a restart", async () => {
     const runtime = await openAgentRuntime({ storePath: ":memory:", env: {}, models: "scripted" });
     const codeHint = () => runtime.listCapabilities().find((c) => c.id === "code")?.setupHint;
-    expect(codeHint()).toBe(
-      "Turn on Sandbox in Settings → Features to hand coding work to a coding agent.",
-    );
+    expect(codeHint()).toBe("Set the sandbox host in Settings → Features.");
 
     await db.insert(providers).values({ name: "Claude plan", kind: "claude-plan" });
     await reloadModels();

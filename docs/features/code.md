@@ -764,7 +764,9 @@ points to the thread for the rest.
     `code_findings` (the agent's findings in a review).
 - **Client:**
   - `lib/code/`: API, live thread hook, the status-grouped list, tool
-    folding.
+    folding. `reviews.ts` owns a PR review's reads and writes: open,
+    close, update, the agent's review, deciding a finding and the Reviews
+    list settings.
   - `store/code.ts`: the app-wide list stream.
   - `pages/code/`: the workspace (`Workspace.tsx`); `CodeSettings.tsx` holds
     the Projects, GitHub and Reviews sections of `/settings`.

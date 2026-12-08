@@ -414,6 +414,38 @@ describe("MCP connections (header auth, streamable http)", () => {
     );
   });
 
+  it("the Vault page stops listing a connection's own item as soon as the connection drops it", async () => {
+    const app = buildApp();
+    const { data } = await call(app, "/api/v1/connections", 201, {
+      method: "POST",
+      json: { ...DEMO, name: "Listed", url: mcpServer.url },
+    });
+    const listed = await call(app, "/api/v1/vault", 200);
+    expect(listed.data.items.map((item: { handle: string }) => item.handle)).toEqual([
+      "mcp-listed",
+    ]);
+    expect(listed.data.unlinked).toEqual([]);
+
+    const elsewhere = mcpServer.url.replace("127.0.0.1", "localhost");
+    await call(app, `/api/v1/connections/${data.id}`, 200, {
+      method: "PATCH",
+      json: { url: elsewhere },
+    });
+    const moved = await call(app, "/api/v1/vault", 200);
+    expect(moved.data).toMatchObject({ items: [], unlinked: [] });
+
+    await call(app, `/api/v1/connections/${data.id}`, 200, {
+      method: "PATCH",
+      json: { url: mcpServer.url, secret: "again" },
+    });
+    expect((await call(app, "/api/v1/vault", 200)).data.items).toHaveLength(1);
+    await call(app, `/api/v1/connections/${data.id}`, 200, { method: "DELETE" });
+    expect((await call(app, "/api/v1/vault", 200)).data).toMatchObject({
+      items: [],
+      unlinked: [],
+    });
+  });
+
   it("refuses an app credential as a connection's header secret (S4)", async () => {
     const app = buildApp();
     const { data } = await call(app, "/api/v1/connections", 201, {

@@ -3,20 +3,8 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import type { VaultBroker } from "../vault";
 import type { WaitTracker } from "../waiting";
-import {
-  assertRefShape,
-  checkNavigableUrl,
-  conversationBrowserTarget,
-  createBrowserSessions,
-  describeBrowserError,
-  filterSnapshot,
-  pageWindow,
-  snapshotDiff,
-  type BrowserSession,
-  type BrowserSessions,
-  type BrowserSessionsOptions,
-  type BrowserTarget,
-} from "@tiny-agents/sandbox/browser";
+import { checkNavigableUrl, filterSnapshot, pageWindow } from "@tiny-agents/sandbox/browser";
+import { createBrowserPage, type BrowserPageOptions } from "./browser-page";
 import { createBrowserVaultTools } from "./browser-vault";
 import { fail } from "./result";
 
@@ -34,23 +22,15 @@ export {
   isBlockedPrivateUrl,
 } from "@tiny-agents/sandbox/browser";
 
-export interface BrowserToolkitOptions extends BrowserSessionsOptions {
-  sessions?: BrowserSessions;
-  resolveTarget?: (conversationId: number) => BrowserTarget | Promise<BrowserTarget>;
+export interface BrowserToolkitOptions extends BrowserPageOptions {
   vault?: VaultBroker;
   ownerWaits?: WaitTracker;
-  baselineLimit?: number;
 }
 
 const READ_LIMIT = 20_000;
 
-const BASELINE_LIMIT = 512;
-
 const landed = (head: string, url: string, title?: string) =>
   `${head}${url}${title ? ` · ${title}` : ""}`;
-
-const NEW_PAGE_LIMIT = 6_000;
-const CHANGE_LIMIT = 4_000;
 
 const ref = (description: string) =>
   Type.Optional(Type.String({ minLength: 2, maxLength: 32, description }));
@@ -59,64 +39,7 @@ const offset = Type.Optional(
 );
 
 export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capability {
-  const sessions = options.sessions ?? createBrowserSessions(options);
-  const targetOf = async (conversationId: number): Promise<BrowserTarget> =>
-    (options.resolveTarget ?? conversationBrowserTarget)(conversationId);
-  const readTurn = async (conversationId: number) =>
-    sessions.readTurn(await targetOf(conversationId));
-  const actionTurn = async (conversationId: number) =>
-    sessions.actionTurn(await targetOf(conversationId));
-  const describe = describeBrowserError;
-
-  const baselines = new Map<string, { url: string; tree: string }>();
-  const baselineLimit = options.baselineLimit ?? BASELINE_LIMIT;
-  const baselineKey = async (conversationId: number) => {
-    const target = await targetOf(conversationId);
-    return `${target.profile}\u0000${target.tab}`;
-  };
-  const rememberBaseline = (key: string, value: { url: string; tree: string }) => {
-    baselines.delete(key);
-    baselines.set(key, value);
-    while (baselines.size > baselineLimit) {
-      const oldest = baselines.keys().next().value;
-      if (oldest === undefined) break;
-      baselines.delete(oldest);
-    }
-  };
-
-  async function pageAfter(conversationId: number, session: BrowserSession, hide?: string) {
-    let tree: string;
-    try {
-      tree = await session.snapshot();
-    } catch {
-      return "";
-    }
-    const key = await baselineKey(conversationId);
-    const url = session.url();
-    const before = baselines.get(key);
-    rememberBaseline(key, { url, tree });
-    const say = (text: string) => (hide ? text.replaceAll(hide, "[typed text]") : text);
-    if (!before || before.url !== url) {
-      const head = pageWindow(
-        tree,
-        0,
-        NEW_PAGE_LIMIT,
-        ", or pass it query or a region's ref",
-        "browser_snapshot",
-      );
-      return say(`\nPage:\n${head.text}`);
-    }
-    const change = snapshotDiff(before.tree, tree);
-    if (change.added === 0 && change.removed === 0) return "\nNo change on the page.";
-    const counts = `+${change.added} -${change.removed} lines`;
-    if (change.added === 0) {
-      return `\nOn the page: ${change.removed} lines went, nothing new (${counts}).`;
-    }
-    if (change.text.length > CHANGE_LIMIT) {
-      return `\nThe page changed a lot (${counts}); take browser_snapshot to read it.`;
-    }
-    return say(`\nChanged on the page (${counts}):\n${change.text}`);
-  }
+  const page = createBrowserPage(options);
 
   return defineToolkit({
     id: "browser",
@@ -142,22 +65,19 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
         execute: async (args, api) => {
           let url: URL;
           try {
-            url = checkNavigableUrl(args.url, sessions.exemptHosts);
+            url = checkNavigableUrl(args.url, page.exemptHosts);
           } catch (error) {
             return fail((error as Error).message);
           }
-          try {
-            const s = await actionTurn(Number(api.conversationId));
-            const result = await s.session.navigate(url.href);
+          return page.act(api, async (turn) => {
+            const result = await turn.session.navigate(url.href);
             const head = `${result.status ?? "no status"} `;
-            const page = await pageAfter(Number(api.conversationId), s.session);
+            const after = await turn.changes();
             return {
-              output: [{ type: "text", text: landed(head, result.url, result.title) + page }],
+              output: [{ type: "text", text: landed(head, result.url, result.title) + after }],
               details: { url: result.url, status: result.status ?? null },
             };
-          } catch (error) {
-            return fail(describe(error));
-          }
+          });
         },
       }),
       tool({
@@ -184,35 +104,31 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           offset,
         }),
         replay: "safe",
-        execute: async (args, api) => {
-          try {
-            if (args.ref) assertRefShape(args.ref);
-            const s = await readTurn(Number(api.conversationId));
-            const tree = await s.session.snapshot(args.ref);
-            if (!args.ref) {
-              const key = await baselineKey(Number(api.conversationId));
-              rememberBaseline(key, { url: s.session.url(), tree });
-            }
-            if (args.query) {
-              const found = filterSnapshot(tree, args.query);
-              if (found.matches === 0) {
-                return { output: [{ type: "text", text: `No line matches "${args.query}".` }] };
+        execute: async (args, api) =>
+          page.read(
+            api,
+            async (turn) => {
+              const tree = await turn.session.snapshot(args.ref);
+              if (!args.ref) turn.remember(tree);
+              if (args.query) {
+                const found = filterSnapshot(tree, args.query);
+                if (found.matches === 0) {
+                  return { output: [{ type: "text", text: `No line matches "${args.query}".` }] };
+                }
+                const window = pageWindow(found.text, args.offset ?? 0, READ_LIMIT, "");
+                const head = `${found.matches} matching line${found.matches === 1 ? "" : "s"}:\n`;
+                return { output: [{ type: "text", text: head + window.text }] };
               }
-              const window = pageWindow(found.text, args.offset ?? 0, READ_LIMIT, "");
-              const head = `${found.matches} matching line${found.matches === 1 ? "" : "s"}:\n`;
-              return { output: [{ type: "text", text: head + window.text }] };
-            }
-            const window = pageWindow(
-              tree,
-              args.offset ?? 0,
-              READ_LIMIT,
-              ", or pass query or a region's ref to read less",
-            );
-            return { output: [{ type: "text", text: window.text }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+              const window = pageWindow(
+                tree,
+                args.offset ?? 0,
+                READ_LIMIT,
+                ", or pass query or a region's ref to read less",
+              );
+              return { output: [{ type: "text", text: window.text }] };
+            },
+            { ref: args.ref },
+          ),
       }),
       tool({
         name: "browser_read_text",
@@ -226,20 +142,20 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           "to find what to click.",
         parameters: Type.Object({ ref: ref("Read only this element"), offset }),
         replay: "safe",
-        execute: async (args, api) => {
-          try {
-            if (args.ref) assertRefShape(args.ref);
-            const s = await readTurn(Number(api.conversationId));
-            if (!s.session.text)
-              return fail("This browser cannot read page text; use browser_snapshot.");
-            const text = await s.session.text(args.ref);
-            if (!text) return { output: [{ type: "text", text: "The page has no visible text." }] };
-            const window = pageWindow(text, args.offset ?? 0, READ_LIMIT, "");
-            return { output: [{ type: "text", text: window.text }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+        execute: async (args, api) =>
+          page.read(
+            api,
+            async (turn) => {
+              if (!turn.session.text)
+                return fail("This browser cannot read page text; use browser_snapshot.");
+              const text = await turn.session.text(args.ref);
+              if (!text)
+                return { output: [{ type: "text", text: "The page has no visible text." }] };
+              const window = pageWindow(text, args.offset ?? 0, READ_LIMIT, "");
+              return { output: [{ type: "text", text: window.text }] };
+            },
+            { ref: args.ref },
+          ),
       }),
       tool({
         name: "browser_back",
@@ -249,27 +165,22 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
         description: "Go back to the previous page in this tab, like the browser's Back button.",
         parameters: Type.Object({}),
         replay: "unsafe",
-        execute: async (_args, api) => {
-          try {
-            const s = await actionTurn(Number(api.conversationId));
-            if (!s.session.back) return fail("This browser cannot go back; use browser_navigate.");
-            const result = await s.session.back();
+        execute: async (_args, api) =>
+          page.act(api, async (turn) => {
+            if (!turn.session.back)
+              return fail("This browser cannot go back; use browser_navigate.");
+            const result = await turn.session.back();
             if (!result) return fail("There is no earlier page in this tab.");
             return {
               output: [
                 {
                   type: "text",
-                  text:
-                    landed("back to ", result.url, result.title) +
-                    (await pageAfter(Number(api.conversationId), s.session)),
+                  text: landed("back to ", result.url, result.title) + (await turn.changes()),
                 },
               ],
               details: { url: result.url },
             };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+          }),
       }),
       tool({
         name: "browser_click",
@@ -282,22 +193,22 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           "(in a new tab too: you go on in that tab).",
         parameters: Type.Object({ ref: Type.String({ minLength: 2, maxLength: 32 }) }),
         replay: "unsafe",
-        execute: async (args, api) => {
-          try {
-            assertRefShape(args.ref);
-            const s = await actionTurn(Number(api.conversationId));
-            const result = await s.session.click(args.ref);
-            if (result.newTab) baselines.delete(await baselineKey(Number(api.conversationId)));
-            const page = await pageAfter(Number(api.conversationId), s.session);
-            const open = result.newTab ? ((await s.session.tabs?.())?.length ?? 2) : 0;
-            const where = result.newTab
-              ? `opened a new tab (${open} open, browser_tabs switches): ${result.url}`
-              : result.url;
-            return { output: [{ type: "text", text: `clicked ${args.ref} — ${where}${page}` }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+        execute: async (args, api) =>
+          page.act(
+            api,
+            async (turn) => {
+              const result = await turn.session.click(args.ref);
+              const after = await turn.changes({ otherTab: result.newTab === true });
+              const open = result.newTab ? ((await turn.session.tabs?.())?.length ?? 2) : 0;
+              const where = result.newTab
+                ? `opened a new tab (${open} open, browser_tabs switches): ${result.url}`
+                : result.url;
+              return {
+                output: [{ type: "text", text: `clicked ${args.ref} — ${where}${after}` }],
+              };
+            },
+            { ref: args.ref },
+          ),
       }),
       tool({
         name: "browser_type",
@@ -314,19 +225,18 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           text: Type.String({ minLength: 1, maxLength: 5000 }),
         }),
         replay: "unsafe",
-        execute: async (args, api) => {
-          try {
-            assertRefShape(args.ref);
-            const s = await actionTurn(Number(api.conversationId));
-            const result = await s.session.type(args.ref, args.text);
-            const page = await pageAfter(Number(api.conversationId), s.session, args.text);
-            return {
-              output: [{ type: "text", text: `typed into ${args.ref} — ${result.url}${page}` }],
-            };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+        execute: async (args, api) =>
+          page.act(
+            api,
+            async (turn) => {
+              const result = await turn.session.type(args.ref, args.text);
+              const after = await turn.changes({ hide: args.text });
+              return {
+                output: [{ type: "text", text: `typed into ${args.ref} — ${result.url}${after}` }],
+              };
+            },
+            { ref: args.ref },
+          ),
       }),
       tool({
         name: "browser_press_key",
@@ -355,16 +265,13 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           ),
         }),
         replay: "unsafe",
-        execute: async (args, api) => {
-          try {
-            const s = await actionTurn(Number(api.conversationId));
-            await s.session.press(args.key);
-            const page = await pageAfter(Number(api.conversationId), s.session);
-            return { output: [{ type: "text", text: `pressed ${args.key}${page}` }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+        execute: async (args, api) =>
+          page.act(api, async (turn) => {
+            await turn.session.press(args.key);
+            return {
+              output: [{ type: "text", text: `pressed ${args.key}${await turn.changes()}` }],
+            };
+          }),
       }),
       tool({
         name: "browser_wait_for",
@@ -390,13 +297,12 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           ),
         }),
         replay: "safe",
-        execute: async (args, api) => {
-          try {
-            const s = await readTurn(Number(api.conversationId));
-            if (!s.session.waitFor)
+        execute: async (args, api) =>
+          page.read(api, async (turn) => {
+            if (!turn.session.waitFor)
               return fail("This browser cannot wait; take browser_snapshot instead.");
             const seconds = args.seconds ?? (args.text ? 10 : 2);
-            const met = await s.session.waitFor({
+            const met = await turn.session.waitFor({
               ...(args.text ? { text: args.text } : {}),
               gone: args.gone ?? false,
               timeoutMs: seconds * 1000,
@@ -408,12 +314,8 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
                   ? `"${args.text}" is gone`
                   : `"${args.text}" is on the page`
                 : `still ${args.gone ? "there" : "not there"} after ${seconds} s`;
-            const page = await pageAfter(Number(api.conversationId), s.session);
-            return { output: [{ type: "text", text: said + page }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+            return { output: [{ type: "text", text: said + (await turn.changes()) }] };
+          }),
       }),
       tool({
         name: "browser_tabs",
@@ -428,10 +330,9 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           close: Type.Optional(Type.Integer({ minimum: 1, maximum: 50 })),
         }),
         replay: "unsafe",
-        execute: async (args, api) => {
-          try {
-            const s = await actionTurn(Number(api.conversationId));
-            const { tabs, switchTab, closeTabAt } = s.session;
+        execute: async (args, api) =>
+          page.act(api, async (turn) => {
+            const { tabs, switchTab, closeTabAt } = turn.session;
             const single = fail("This browser has only one tab.");
             if (args.close) {
               if (!closeTabAt) return single;
@@ -440,9 +341,8 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
             if (args.select) {
               if (!switchTab) return single;
               const result = await switchTab(args.select - 1);
-              baselines.delete(await baselineKey(Number(api.conversationId)));
-              const page = await pageAfter(Number(api.conversationId), s.session);
-              const text = landed(`on tab ${args.select}: `, result.url, result.title) + page;
+              const after = await turn.changes({ otherTab: true });
+              const text = landed(`on tab ${args.select}: `, result.url, result.title) + after;
               return { output: [{ type: "text", text }] };
             }
             if (!tabs) return single;
@@ -452,10 +352,7 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
             );
             const head = `${list.length} tab${list.length === 1 ? "" : "s"}:`;
             return { output: [{ type: "text", text: [head, ...list].join("\n") }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+          }),
       }),
       tool({
         name: "browser_scroll",
@@ -470,15 +367,11 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           ),
         }),
         replay: "unsafe",
-        execute: async (args, api) => {
-          try {
-            const s = await actionTurn(Number(api.conversationId));
-            await s.session.scroll(args.direction, args.amount ?? 600);
+        execute: async (args, api) =>
+          page.act(api, async (turn) => {
+            await turn.session.scroll(args.direction, args.amount ?? 600);
             return { output: [{ type: "text", text: `scrolled ${args.direction}` }] };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+          }),
       }),
       tool({
         name: "browser_screenshot",
@@ -494,10 +387,9 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
           labels: Type.Optional(Type.Boolean({ description: "Draw each control's ref on it" })),
         }),
         replay: "safe",
-        execute: async (args, api) => {
-          try {
-            const s = await readTurn(Number(api.conversationId));
-            const shot = await s.session.screenshot(args.labels ? { labels: true } : undefined);
+        execute: async (args, api) =>
+          page.read(api, async (turn) => {
+            const shot = await turn.session.screenshot(args.labels ? { labels: true } : undefined);
             const text =
               shot.labeled === undefined
                 ? "Screenshot captured as an attachment."
@@ -509,12 +401,9 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
               ],
               details: { screenshot: true },
             };
-          } catch (error) {
-            return fail(describe(error));
-          }
-        },
+          }),
       }),
-      ...createBrowserVaultTools(options, sessions, targetOf),
+      ...createBrowserVaultTools(options, page),
     ],
   });
 }

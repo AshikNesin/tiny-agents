@@ -1,18 +1,19 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
-import { useRefreshOn, useResource } from "../../queries/resource";
+import { useResource } from "../../queries/resource";
 import { codeKeys } from "../../lib/code/keys";
+import { useThreadWrote } from "../../lib/code/use-thread-freshness";
 import type { ReviewFile } from "../../../shared/api/code";
 import { treeOrder } from "./workspace-file";
 
 const scoped = (scope: string) => (scope === "base" ? {} : { scope });
 
 export function useReviewFiles(threadId: string, scope: string, saved = "Saved.") {
-  const [reload, setReload] = useState(0);
-  const refresh = useCallback(() => setReload((n) => n + 1), []);
+  const wrote = useThreadWrote(threadId);
+  const refresh = useCallback(() => void wrote(), [wrote]);
   const filesKey = codeKeys.reviewFiles(threadId, scope);
   const listed = useResource(
     filesKey,
@@ -23,7 +24,6 @@ export function useReviewFiles(threadId: string, scope: string, saved = "Saved."
   );
   const files = listed.latest ?? null;
   const error = listed.loadError;
-  useRefreshOn(reload, listed.refresh);
   const client = useQueryClient();
   const setFiles = (update: (list: ReviewFile[] | undefined) => ReviewFile[] | undefined) =>
     client.setQueryData<ReviewFile[]>(filesKey, update);
@@ -35,13 +35,11 @@ export function useReviewFiles(threadId: string, scope: string, saved = "Saved."
   );
 
   return {
-    reload,
     refresh,
     workspace: {
       files,
       error,
       scopeKey: `${threadId}\u0000${scope}`,
-      readKey: String(reload),
       read,
       onRefresh: refresh,
       onViewed: (file: ReviewFile, viewed: boolean) => {

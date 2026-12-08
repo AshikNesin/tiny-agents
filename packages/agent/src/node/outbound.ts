@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { checkPublicUrl, isPrivateAddress } from "@tiny-agents/sandbox";
 import { pinnedLookup } from "./pinned-lookup";
+import { errorText } from "../tool-text";
 
 export { pinnedLookup };
 
@@ -91,7 +92,7 @@ export async function resolvePublic(
   } catch (error) {
     throw new OutboundRefusedError(
       "unresolved",
-      `Could not resolve ${url.hostname}: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not resolve ${url.hostname}: ${errorText(error)}`,
       at,
     );
   }

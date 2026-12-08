@@ -1,8 +1,9 @@
+import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { Type } from "typebox";
 import {
   defineDoc,
-  type TaskId,
+  type Harness,
   type ToolExecutionResult,
   type ToolPark,
 } from "@earendil-works/pi-durable";
@@ -17,12 +18,9 @@ import { MAX_ANSWER_TEXT } from "../wire";
 import {
   isParked,
   parkForOwner,
-  pendingToolTask,
   refuseUnattended,
-  sealedAsNotPending,
+  settleOwnerWait,
   unattendedOnce,
-  wakeOwnerWait,
-  type HostTx,
   type WaitTracker,
 } from "../waiting";
 
@@ -95,33 +93,34 @@ export function questionsOf(details: unknown): QuestionView {
   };
 }
 
-export async function recordAnswers(
-  tx: HostTx,
+export function recordAnswers(
+  harness: Pick<Harness, "commit">,
   conversation: number,
   taskId: number,
   answers: readonly OwnerAnswer[] | null,
-  answeredBy?: string,
+  answeredBy: string | undefined,
+  context: Context,
 ): Promise<void> {
-  const id = taskId as TaskId;
-  const notPending = () => new QuestionNotPendingError(taskId);
-  await pendingToolTask(tx, id, conversation, notPending);
-  const doc = await tx.doc(QuestionsDoc, id);
-  if (doc.status !== "pending" || doc.questions.length === 0) throw notPending();
-  await wakeOwnerWait(tx, QuestionsDoc, id);
-  if (answers) {
-    doc.answers = checkAnswers(storedQuestions(doc), answers).map(toJson);
-    doc.answeredBy = answeredBy;
-    doc.status = "answered";
-  } else {
-    doc.status = "dismissed";
-  }
-}
-
-export function questionNotPending(error: unknown, taskId: number): never {
-  if (error instanceof QuestionNotPendingError || error instanceof InvalidAnswersError) {
-    throw error;
-  }
-  return sealedAsNotPending(error, () => new QuestionNotPendingError(taskId));
+  return settleOwnerWait(
+    harness,
+    taskId,
+    {
+      doc: QuestionsDoc,
+      conversation,
+      notPending: () => new QuestionNotPendingError(taskId),
+      pending: (doc) => doc.status === "pending" && doc.questions.length > 0,
+      write: (doc) => {
+        if (answers) {
+          doc.answers = checkAnswers(storedQuestions(doc), answers).map(toJson);
+          doc.answeredBy = answeredBy;
+          doc.status = "answered";
+        } else {
+          doc.status = "dismissed";
+        }
+      },
+    },
+    context,
+  );
 }
 
 const optionSchema = Type.Object({

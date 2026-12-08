@@ -5,9 +5,14 @@ import { vaultAlert } from "./vault.alerts";
 import { secretRedactor, type VaultKind } from "@tiny-agents/agent";
 import { KIND_DEFAULT_TOOLS } from "../../../shared/vault-kinds";
 import { connections, db, vaultAuditEvents, vaultItems } from "../../db";
-import { app } from "../../app-root";
 import { primaryBackend, readBackends, writeBackends } from "./backends";
-import { backendsView, candidates, itemView, metadataOf } from "./vault.admin.views";
+import {
+  backendsView,
+  candidates,
+  itemView,
+  metadataOf,
+  vaultItemsChanged,
+} from "./vault.admin.views";
 import { deleteLocalItem, readLocalDraft } from "./backends/local";
 import {
   BackendError,
@@ -34,11 +39,7 @@ import {
   normalizeOrigin,
   type VaultItemRow,
 } from "./vault.service";
-import { vaultPolicyDigest } from "./vault.policy";
-
-export function vaultItemsChanged(): void {
-  app().vault.candidates = undefined;
-}
+import { vaultPolicyDigest, type PolicyColumns } from "./vault.policy";
 
 function backendFor(name: string): VaultBackend {
   const backend = writeBackends().get(name as BackendName);
@@ -189,6 +190,16 @@ function policyData(policy: Partial<PolicyDTO>, kind: VaultKind) {
   };
 }
 
+async function createInBackend(name: BackendName, draft: ItemDraft, policy: PolicyColumns) {
+  const backend = backendFor(name);
+  if (!backend.create) throw Boom.badRequest(`The ${name} backend is read-only`);
+  try {
+    return { backend, ...(await backend.create(draft, vaultPolicyDigest(policy))) };
+  } catch (error) {
+    backendFailure(error);
+  }
+}
+
 async function assertHandleFree(handle: string, except?: string): Promise<void> {
   const existing = await db.query.vaultItems.findFirst({ where: eq(vaultItems.handle, handle) });
   if (existing && existing.id !== except) throw Boom.conflict(`Handle "${handle}" is taken`);
@@ -200,29 +211,18 @@ export async function createItem(
 ): Promise<VaultItemData> {
   await assertHandleFree(input.policy.handle);
   const name = primaryBackend();
-  const backend = backendFor(name);
-  if (!backend.create) throw Boom.badRequest(`The ${name} backend is read-only`);
-  const draft: ItemDraft = {
-    kind: input.kind,
-    title: input.title,
-    urls: input.urls,
-    values: input.values,
-  };
   const origins = input.policy.origins.length > 0 ? input.policy.origins : originsFrom(input.urls);
   const policy = policyData({ ...input.policy, origins }, input.kind);
-  const digest = vaultPolicyDigest({
-    audience: "bots",
-    originsJson: policy.originsJson ?? "[]",
-    hostsJson: policy.hostsJson ?? "[]",
-    injectJson: policy.injectJson ?? null,
-  });
-  let externalId: string;
-  let summary: BackendItemSummary;
-  try {
-    ({ externalId, summary } = await backend.create(draft, digest));
-  } catch (error) {
-    backendFailure(error);
-  }
+  const { backend, externalId, summary } = await createInBackend(
+    name,
+    { kind: input.kind, title: input.title, urls: input.urls, values: input.values },
+    {
+      audience: "bots",
+      originsJson: policy.originsJson ?? "[]",
+      hostsJson: policy.hostsJson ?? "[]",
+      injectJson: policy.injectJson ?? null,
+    },
+  );
   let inserted: VaultItemRow[];
   try {
     inserted = await db
@@ -263,23 +263,17 @@ export async function createAppCredential(input: {
 }): Promise<VaultItemRow> {
   await assertHandleFree(input.handle);
   const name = input.backend ?? primaryBackend();
-  const backend = backendFor(name);
-  if (!backend.create) throw Boom.badRequest(`The ${name} backend is read-only`);
   const policy = {
     audience: "app",
     originsJson: "[]",
     hostsJson: JSON.stringify(input.hosts.map((h) => h.toLowerCase())),
     injectJson: JSON.stringify(input.inject),
   };
-  let externalId: string;
-  try {
-    ({ externalId } = await backend.create(
-      { kind: "api_key", title: input.label, urls: [], values: { value: input.value } },
-      vaultPolicyDigest(policy),
-    ));
-  } catch (error) {
-    backendFailure(error);
-  }
+  const { externalId } = await createInBackend(
+    name,
+    { kind: "api_key", title: input.label, urls: [], values: { value: input.value } },
+    policy,
+  );
   const [row] = await db
     .insert(vaultItems)
     .values({

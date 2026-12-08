@@ -11,7 +11,7 @@ function accountLine(account: ClaudeCodeAccount | undefined): string {
   if (!account) return "Checking Claude Code on the sandbox.";
   switch (account.state) {
     case "unconfigured":
-      return "No sandbox is set up. Turn on Sandbox and set its host in Settings → Features.";
+      return "No sandbox is set up. Set up the sandbox in Settings → Features.";
     case "installing":
       return "Installing Claude Code on the sandbox. This takes a minute or two, once.";
     case "error":

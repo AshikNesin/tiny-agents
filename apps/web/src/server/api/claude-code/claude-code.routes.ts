@@ -2,16 +2,15 @@ import { ClaudePlan, claudePlanState } from "@tiny-agents/claude-code";
 import { claudeCodeEndpoints as C } from "../../../shared/api/bots";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import { reply, routes } from "../routes";
-import { sharedClaudeWorkerLocator } from "./claude-code.worker";
+import { claudeWorkerLocator } from "./claude-code.worker";
 
 const router = routes();
 
 function plan(): ClaudePlan {
   const runtime = getAgentRuntime();
-  const worker = sharedClaudeWorkerLocator();
   return new ClaudePlan({
     state: () => claudePlanState(runtime.catalog),
-    ...(worker ? { worker } : {}),
+    worker: claudeWorkerLocator(),
   });
 }
 

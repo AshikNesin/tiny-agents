@@ -44,7 +44,6 @@ export function DiffWorkspace<F extends WorkspaceFile>({
   files,
   error,
   scopeKey,
-  readKey = "",
   read,
   layout,
   diffStyle,
@@ -66,7 +65,6 @@ export function DiffWorkspace<F extends WorkspaceFile>({
   files: F[] | null;
   error?: string | null;
   scopeKey: string;
-  readKey?: string;
   read(path: string): Promise<ReviewFileDiff>;
   layout: "page" | "panel";
   diffStyle: DiffStyle;
@@ -110,7 +108,7 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collapse]);
 
-  const diffs = useFileDiffs(scopeKey, readKey, listed, isFolded, read);
+  const diffs = useFileDiffs(scopeKey, listed, isFolded, read);
 
   const toggleViewed = (file: F) => {
     const viewed = !file.viewed;

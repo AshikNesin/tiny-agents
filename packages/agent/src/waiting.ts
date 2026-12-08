@@ -147,12 +147,32 @@ const OwnerAnswered = defineSignal({
   schema: Type.Object({}),
 });
 
-export async function wakeOwnerWait<T extends JsonObject>(
-  tx: Pick<HostTx, "signal">,
-  doc: TaskDocToken<T>,
-  id: TaskId,
+export interface OwnerWaitAnswer<T extends JsonObject> {
+  doc: TaskDocToken<T>;
+  conversation?: number;
+  notPending: () => Error;
+  pending: (value: T) => boolean;
+  write: (value: T, tx: HostTx) => void | Promise<void>;
+}
+
+export async function settleOwnerWait<T extends JsonObject>(
+  harness: Pick<Harness, "commit">,
+  taskId: number,
+  answer: OwnerWaitAnswer<T>,
+  context: Context,
 ): Promise<void> {
-  await tx.signal(id, OwnerAnswered, doc.definition.kind, {});
+  const id = taskId as TaskId;
+  try {
+    await harness.commit(async (tx) => {
+      await pendingToolTask(tx, id, answer.conversation, answer.notPending);
+      const value = (await tx.doc(answer.doc, id)) as T;
+      if (!answer.pending(value)) throw answer.notPending();
+      await tx.signal(id, OwnerAnswered, answer.doc.definition.kind, {});
+      await answer.write(value, tx);
+    }, context);
+  } catch (error) {
+    sealedAsNotPending(error, answer.notPending);
+  }
 }
 
 export type WaitChannel = "approval" | "question";
