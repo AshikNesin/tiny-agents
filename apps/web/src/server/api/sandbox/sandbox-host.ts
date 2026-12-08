@@ -12,7 +12,7 @@ import { appEnv, type AppEnv } from "../../env";
 import { app } from "../../app-root";
 import { featureOn } from "../options/features";
 import { pluginSandboxPlaces } from "../../plugins";
-import { chosenPlaceId, placeSettingDefs, placeSettings } from "../options/place-settings";
+import { checkPlaceSettings, chosenPlaceId, placeSettings } from "../options/place-settings";
 import type { AppSandboxPlace } from "./sandbox-place";
 
 const DEFAULT_PLACE = "ssh";
@@ -65,7 +65,7 @@ export function prepareSandboxPlaces(
   env: AppEnv = appEnv(),
   places: Places = pluginSandboxPlaces(),
 ): void {
-  placeSettingDefs({ sandbox: places });
+  checkPlaceSettings({ sandbox: places });
   const place = chosenPlace(env, places);
   place?.prepare?.(placeSettings(place, env));
 }

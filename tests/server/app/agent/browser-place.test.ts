@@ -10,7 +10,7 @@ import { definePlugin } from "../../../../packages/plugin/src/index";
 import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
 import {
   placeSetting,
-  placeSettingDefs,
+  checkPlaceSettings,
 } from "../../../../apps/web/src/server/api/options/place-settings";
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import { appEnv } from "../../../../apps/web/src/server/env";
@@ -90,10 +90,10 @@ describe("where the browser runs", () => {
       options: { [key]: { label: key, hint: "" } },
       transport: () => async () => ({}) as never,
     });
-    expect(() => placeSettingDefs({ browser: [declaring("sandboxHost")] })).toThrow(
+    expect(() => checkPlaceSettings({ browser: [declaring("sandboxHost")] })).toThrow(
       "The browser place boxed declares the setting sandboxHost, which a sandbox place already has. Give it another name.",
     );
-    expect(() => placeSettingDefs({ browser: [declaring("browserLocale")] })).toThrow(
+    expect(() => checkPlaceSettings({ browser: [declaring("browserLocale")] })).toThrow(
       "The browser place boxed declares the setting browserLocale, which the core already has. Give it another name.",
     );
   });

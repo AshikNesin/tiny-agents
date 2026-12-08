@@ -5,8 +5,7 @@ import { applyDatabaseDefaults, openNodeAppDatabase } from "../apps/web/src/serv
 import { resealConnectionSecrets } from "../apps/web/src/server/api/connections/connection-secrets";
 import { resealLocalItems } from "../apps/web/src/server/api/vault/backends/local";
 import { importStoredSecrets } from "../apps/web/src/server/api/vault/vault.import";
-import { resealOptions } from "../apps/web/src/server/api/options/options";
-import { placeSettingDefs } from "../apps/web/src/server/api/options/place-settings";
+import { resealSettings } from "../apps/web/src/server/api/options/place-settings";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (!process.env.SECRETS_KEY?.trim()) {
@@ -22,7 +21,7 @@ bootstrap({
 importStoredSecrets();
 const vault = resealLocalItems();
 const connections = await resealConnectionSecrets();
-const options = resealOptions(placeSettingDefs());
+const options = resealSettings();
 const done = `Re-sealed ${vault.resealed} local vault item(s), ${connections} connection secret(s) and ${options.resealed} saved setting key(s).`;
 if (options.skipped.length > 0) {
   console.error(
