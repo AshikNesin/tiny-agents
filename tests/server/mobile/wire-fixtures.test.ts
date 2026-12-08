@@ -8,7 +8,8 @@ import { api, createTestApp, type TestApp } from "../helpers";
 import { codeProjects, codeThreads, connections, db, users } from "../../../apps/web/src/server/db";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { createWorkspace } from "../../../apps/web/src/server/api/code/code.workspace";
-import { readReviewTurns } from "../../../apps/web/src/server/api/reviews/reviews.findings";
+import { reviewsPlugin } from "../../../apps/web/src/server/api/reviews/reviews.plugin";
+import type { PluginHost } from "../../../apps/web/src/server/plugins";
 import { bareRepo, localExec, sh } from "../code/projects/local-exec";
 import { fakeGitHub } from "../code/projects/fake-github";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
@@ -52,6 +53,8 @@ let token = "";
 let stopSettled: () => Promise<void> = async () => {};
 let fake: FakeHarness;
 
+let stopReviews: (() => void | Promise<void>) | undefined;
+
 beforeEach(async () => {
   vi.stubEnv("SANDBOX_HOST", "sandbox.example.com");
   vi.stubEnv("SANDBOX_USER", "exedev");
@@ -66,6 +69,8 @@ beforeEach(async () => {
   setCodeHub(createCodeHub({ instances: [fake], listDebounceMs: 5 }))!.start();
 });
 afterEach(async () => {
+  await stopReviews?.();
+  stopReviews = undefined;
   setCodeHub(undefined);
   await stopSettled();
   await closeAppRuntime();
@@ -282,7 +287,7 @@ async function recordPulls(r: Recorder): Promise<string> {
     });
     const work = fakeHarness("work", { workspace: REVIEW_WORKSPACE });
     const hub = setCodeHub(createCodeHub({ instances: [work], listDebounceMs: 5 }))!;
-    readReviewTurns(hub);
+    stopReviews = reviewsPlugin.start!({} as PluginHost)?.stop;
     hub.start();
     const project = await send<{ id: string }>("/code/projects", "POST", {
       repo: "acme/web",
