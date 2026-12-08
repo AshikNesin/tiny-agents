@@ -9,11 +9,10 @@
     "./terminal": "./src/subpaths/terminal.ts",
     "./browser": "./src/subpaths/browser.ts",
     "./computer": "./src/subpaths/computer.ts",
-    "./testing": "./src/testing-ssh-server.ts",
-    "./microvm": "./src/subpaths/microvm.ts"
+    "./testing": "./src/testing-ssh-server.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-lambda-microvms": "3.1178.0",
+    "@tiny-agents/sandbox-sdk": "workspace:*",
     "@tiny-agents/std": "workspace:*",
     "playwright-core": "1.64.1",
     "ssh2": "1.17.0",

@@ -41,7 +41,7 @@
     "packages/*": {
       "project": ["src/**/*.{ts,tsx}"]
     },
-    "packages/sandbox": {
+    "packages/sandbox-sdk": {
       "entry": ["src/microvm/bridge-main.ts"],
       "project": ["src/**/*.{ts,tsx}"]
     }

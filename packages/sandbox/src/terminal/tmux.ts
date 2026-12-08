@@ -1,4 +1,4 @@
-import { EXIT_COMMAND_NOT_FOUND, shQuote } from "../shell";
+import { EXIT_COMMAND_NOT_FOUND, shQuote } from "@tiny-agents/sandbox-sdk/ssh";
 
 const LC_ALL = "LC_ALL=C.UTF-8";
 

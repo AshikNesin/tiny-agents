@@ -1,5 +1,5 @@
-import type { HostKeyStore } from "./ssh/connection";
-import type { SandboxMachine } from "./ssh/machine";
+import type { HostKeyStore } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxMachine } from "@tiny-agents/sandbox-sdk/ssh";
 
 export interface PlaceField {
   secret?: true;

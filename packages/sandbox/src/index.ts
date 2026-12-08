@@ -5,19 +5,26 @@ export {
   type SandboxExecOptions,
   type SandboxExecResult,
   type SandboxFile,
-} from "./ssh/sandbox-connection";
-export { sshMachine, type SandboxMachine } from "./ssh/machine";
-export { generateSshKey, sshPublicKey } from "./ssh/keys";
-export type { PtySize, PtyStream } from "./ssh/pty-stream";
+} from "@tiny-agents/sandbox-sdk/ssh";
+export { sshMachine, type SandboxMachine } from "@tiny-agents/sandbox-sdk/ssh";
+export { generateSshKey, sshPublicKey } from "@tiny-agents/sandbox-sdk/ssh";
+export type { PtySize, PtyStream } from "@tiny-agents/sandbox-sdk/ssh";
 export {
   createMemoryHostKeyStore,
   DEFAULT_SSH_USER,
+  HostKeyChangedError,
   SandboxTimeoutError,
   type HostKeyStore,
   type SshEndpoint,
-} from "./ssh/connection";
+} from "@tiny-agents/sandbox-sdk/ssh";
 export { createForwardingServer } from "./browser-remote-cdp";
-export { bashScript, exitSentinel, exitWith, failureDetail, shQuote } from "./shell";
+export {
+  bashScript,
+  exitSentinel,
+  exitWith,
+  failureDetail,
+  shQuote,
+} from "@tiny-agents/sandbox-sdk/ssh";
 export { checkPublicUrl, isPrivateAddress } from "./public-url";
 export { SecretValue, VaultTargetMovedError } from "./vault-target";
 export {

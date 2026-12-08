@@ -38,7 +38,7 @@
     },
     {
       "path": "packages/agent/src/ssh",
-      "replacedBy": "packages/sandbox/src/ssh",
+      "replacedBy": "packages/sandbox-sdk/src/ssh",
       "step": "3.4"
     },
     {
@@ -337,9 +337,9 @@
     },
     {
       "symbols": ["shQuote", "shellQuote", "bashScript", "bash"],
-      "file": "packages/sandbox/src/shell.ts",
+      "file": "packages/sandbox-sdk/src/shell.ts",
       "scope": "{packages,apps}/**",
-      "replacedBy": "packages/sandbox/src/shell.ts",
+      "replacedBy": "packages/sandbox-sdk/src/shell.ts",
       "note": "the four shell-quoting and script-wrapping helpers",
       "step": "3.6"
     }
@@ -379,9 +379,9 @@
     {
       "pattern": "'\\\\+''",
       "files": ["packages/**", "apps/**"],
-      "except": ["packages/sandbox/src/shell.ts"],
+      "except": ["packages/sandbox-sdk/src/shell.ts"],
       "what": "a shell single-quote escape written outside the one shell module",
-      "replacedBy": "packages/sandbox/src/shell.ts",
+      "replacedBy": "packages/sandbox-sdk/src/shell.ts",
       "step": "3.6"
     },
     {

@@ -352,9 +352,9 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "(^|/)[a-z0-9-]+-sandbox(/|$)|^@tiny-agents/instabox(/|$)",
+          regex: "(^|/)[a-z0-9-]+-sandbox(/|$)",
           message:
-            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder or package. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
         },
       ],
     },
@@ -368,26 +368,41 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "^@tiny-agents/sandbox/microvm(/|$)",
+          regex: "^@tiny-agents/sandbox-sdk/microvm(/|$)",
           message:
             "R11: Only the microvm-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
         },
       ],
     },
   },
-
   {
     id: "R11",
     kind: "import",
-    scope: "packages/instabox/**",
+    scope: "apps/web/src/**",
+    except: ["apps/web/src/server/api/instabox-sandbox/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^@tiny-agents/sandbox-sdk/instabox(/|$)",
+          message:
+            "R11: Only the instabox-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "packages/sandbox-sdk/**",
     enabled: true,
     restrict: {
       patterns: [
         {
           regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|sandbox/)|(^|/)(agent|sandbox|plugin)/src(/|$)",
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
           message:
-            "R11: @tiny-agents/instabox is an installable sandbox plugin (ADR 0071): it imports only @tiny-agents/plugin and @tiny-agents/sandbox's root (SandboxPlace, SandboxMachine, HostKeyStore), never pi-durable, @tiny-agents/agent, sandbox files or the app.",
+            "R11: @tiny-agents/sandbox-sdk is used from other projects and will be published (issue #732): it imports only its own files, node: modules and its npm dependencies, never another @tiny-agents package, pi-durable or the app. @tiny-agents/sandbox depends on it, not the other way round.",
         },
       ],
     },

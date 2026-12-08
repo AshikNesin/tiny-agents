@@ -1,4 +1,5 @@
-import { callerSeesRejection, survived } from "./failures";
+import { survived } from "./failures";
+import { callerSeesRejection } from "@tiny-agents/sandbox-sdk/ssh";
 
 export type LiveDriver = "agent" | "human";
 

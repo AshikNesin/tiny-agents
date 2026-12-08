@@ -1,12 +1,13 @@
 import { createServer, type Server, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import type { BrowserContext, CDPSession, Page } from "playwright-core";
-import { SandboxTimeoutError } from "./ssh/connection";
-import type { SandboxConnection } from "./ssh/sandbox-connection";
+import { SandboxTimeoutError } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxConnection } from "@tiny-agents/sandbox-sdk/ssh";
 import { loadChromium, pageSession } from "./browser-chromium";
 import { navigationGuard } from "./navigation-guard";
-import { alreadyClosed, callerSeesRejection, reportFailure, survived } from "./failures";
-import { failureDetail } from "./shell";
+import { survived } from "./failures";
+import { alreadyClosed, callerSeesRejection, reportFailure } from "@tiny-agents/sandbox-sdk/ssh";
+import { failureDetail } from "@tiny-agents/sandbox-sdk/ssh";
 import { browserVmStack, launchedStack } from "./browser-vm-setup";
 import type {
   BrowserSession,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
+import { parseJson } from "../json";
 
 const InstaboxStateSchema = z.enum([
   "creating",
@@ -210,7 +210,7 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
 
 function errorBody(text: string): z.infer<typeof ErrorBodySchema> | undefined {
   try {
-    return parseJson("Instabox's error", text, ErrorBodySchema);
+    return ErrorBodySchema.safeParse(JSON.parse(text)).data;
   } catch {
     return undefined;
   }

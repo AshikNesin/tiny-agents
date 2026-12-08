@@ -799,32 +799,51 @@ const FIXTURES: Record<string, Fixture> = {
     rules: [],
   },
 
-  "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+  "apps/web/src/server/api/instabox-sandbox/r11-place-pass.ts": {
+    source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
     rules: [],
   },
-  "apps/web/src/server/api/sandbox/r11-instabox-package-fail.ts": {
-    source: 'export { instaboxPlugin } from "@tiny-agents/instabox";\n',
+  "apps/web/src/server/api/sandbox/r11-instabox-library-fail.ts": {
+    source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
+    rules: ["R11"],
+    mentions: "Only the instabox-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/code/r11-instabox-folder-fail.ts": {
+    source: 'export { instaboxPlace } from "../instabox-sandbox/instabox-sandbox.place";\n',
     rules: ["R11"],
     mentions: "The core knows no sandbox provider",
   },
-  "packages/instabox/src/r11-sandbox-file-fail.ts": {
-    source: 'export { sshMachine } from "../../sandbox/src/ssh/machine";\n',
-    rules: ["R11"],
-    mentions: "installable sandbox plugin",
-  },
-  "packages/instabox/src/r11-contract-pass.ts": {
-    source:
-      'export { misconfiguredMachine } from "@tiny-agents/sandbox";\nexport { definePlugin } from "@tiny-agents/plugin";\n',
+  "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: [],
   },
-  "apps/web/src/server/api/sandbox/r11-microvm-package-fail.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+  "packages/sandbox-sdk/src/r11-own-files-pass.ts": {
+    source:
+      'export { createSandboxConnection } from "./ssh/sandbox-connection";\nexport { posix } from "node:path";\nexport type { ClientChannel } from "ssh2";\n',
+    rules: [],
+  },
+  "packages/sandbox-sdk/src/r11-sandbox-root-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/sandbox-sdk/src/r11-sandbox-file-fail.ts": {
+    source: 'export { survived } from "../../sandbox/src/failures";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/sandbox-sdk/src/r11-other-package-fail.ts": {
+    source: 'export { definePlugin } from "@tiny-agents/plugin";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "apps/web/src/server/api/sandbox/r11-microvm-library-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },
   "apps/web/src/server/api/vm-sandbox/r11-other-provider-fail.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },

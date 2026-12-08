@@ -13,7 +13,7 @@ key when it starts it. The decision is [ADR 0055](../adr/0055-aws-lambda-microvm
 2. With those it runs or resumes the VM (`RunMicrovm`, `ResumeMicrovm`) and
    mints a token for the VM's endpoint, good for port 8080 only.
 3. It opens a WebSocket to the VM's HTTPS endpoint. The bridge in the image
-   (`packages/sandbox/src/microvm/bridge.ts`) pipes it to sshd, and the app's
+   (`packages/sandbox-sdk/src/microvm/bridge.ts`) pipes it to sshd, and the app's
    one `SandboxConnection` speaks SSH over it as on any host.
 
 A VM lives at most 8 hours. With less than 30 minutes left, new connections go

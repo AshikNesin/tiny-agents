@@ -91,7 +91,7 @@ describe("old-modules gate", () => {
   it("fails a single-module helper declared outside its module", () => {
     const root = repo({
       ...base,
-      "packages/sandbox/src/shell.ts": "export function shQuote(v: string) { return v; }\n",
+      "packages/sandbox-sdk/src/shell.ts": "export function shQuote(v: string) { return v; }\n",
       "packages/agent/src/run.ts": "function shQuote(v: string) { return v; }\n",
       "tests/t.test.ts": "function shQuote(v: string) { return v; }\n",
     });
@@ -100,7 +100,7 @@ describe("old-modules gate", () => {
         definedOnlyIn: [
           {
             symbols: ["shQuote"],
-            file: "packages/sandbox/src/shell.ts",
+            file: "packages/sandbox-sdk/src/shell.ts",
             scope: "packages/**",
             replacedBy: NEW,
             step: "3.6",
@@ -108,7 +108,7 @@ describe("old-modules gate", () => {
         ],
       }),
     ).toEqual([
-      "packages/agent/src/run.ts:1 declares shQuote, which lives only in packages/sandbox/src/shell.ts since the rewrite (3.6). Import it from there.",
+      "packages/agent/src/run.ts:1 declares shQuote, which lives only in packages/sandbox-sdk/src/shell.ts since the rewrite (3.6). Import it from there.",
     ]);
   });
 

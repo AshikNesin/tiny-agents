@@ -7,7 +7,7 @@ import {
   type MicrovmAwsOptions,
   type MicrovmRecord,
   type MicrovmRecordStore,
-} from "@tiny-agents/sandbox/microvm";
+} from "@tiny-agents/sandbox-sdk/microvm";
 import { appEnv, type AppEnv } from "../../env";
 import { OIDC_SANDBOX_SUBJECT, oidcIssuer, signOidcToken } from "../system/oidc";
 import { misconfiguredMachine, settingsOrProblem } from "@tiny-agents/sandbox";

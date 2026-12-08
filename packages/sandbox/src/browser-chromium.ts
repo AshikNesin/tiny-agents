@@ -6,7 +6,8 @@ import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./browser-
 import { fillSecretFields, pageOrigin, refOrigin } from "./browser-fill";
 import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./browser-guard";
 import { compactSnapshot, tidyText } from "./browser-snapshot";
-import { alreadyClosed, metInTime, survived, waitTimedOut } from "./failures";
+import { metInTime, survived, waitTimedOut } from "./failures";
+import { alreadyClosed } from "@tiny-agents/sandbox-sdk/ssh";
 import { PROXY_BYPASS_FLAG, REFUSED_HEADER, startEgressProxy } from "./egress-proxy";
 import type { BrowserSession, BrowserVnc, OpenBrowserOptions } from "./browser-sessions";
 import { navigationGuard, type NavigationGuard, type ResolveHost } from "./navigation-guard";

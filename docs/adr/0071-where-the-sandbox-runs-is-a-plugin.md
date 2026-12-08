@@ -1,6 +1,6 @@
 # ADR 0071: Where the sandbox runs is a plugin
 
-- Status: **accepted** (builds on [0054](0054-a-sandbox-machine-below-the-connection.md), amends [0060](0060-a-small-core-and-plugins.md))
+- Status: **accepted** (builds on [0054](0054-a-sandbox-machine-below-the-connection.md), amends [0060](0060-a-small-core-and-plugins.md); amended by [0072](0072-provider-machines-live-in-the-sandbox-sdk.md))
 - Date: 2026-12-07
 - Issue: #729
 

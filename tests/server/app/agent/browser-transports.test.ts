@@ -13,7 +13,7 @@ import {
   stackReadyCommand,
   teardownStackCommand,
 } from "../../../../packages/sandbox/src/browser-vm-setup";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
 
 describe("CDP forwarder", () => {

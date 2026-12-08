@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ssh2 from "ssh2";
-import { generateSshKeyPair } from "../packages/sandbox/src/ssh/keys";
+import { generateSshKeyPair } from "../packages/sandbox-sdk/src/ssh/keys";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const compose = path.join(root, "docker/sandbox/compose.yml");
