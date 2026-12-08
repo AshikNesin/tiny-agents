@@ -368,7 +368,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     restrict: {
       patterns: [
         {
-          regex: "^@tiny-agents/sandbox/microvm(/|$)",
+          regex: "^@tiny-agents/sandbox-sdk/microvm(/|$)",
           message:
             "R11: Only the microvm-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
         },

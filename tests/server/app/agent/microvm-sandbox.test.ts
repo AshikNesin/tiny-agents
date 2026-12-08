@@ -7,7 +7,10 @@ import { PassThrough } from "node:stream";
 import { parseJson } from "../../../../packages/std/src/index";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import { createMicrovmBridge, HOOK_PREFIX } from "../../../../packages/sandbox/src/microvm/bridge";
+import {
+  createMicrovmBridge,
+  HOOK_PREFIX,
+} from "../../../../packages/sandbox-sdk/src/microvm/bridge";
 import {
   microvmMachine,
   type MicrovmApi,
@@ -15,8 +18,8 @@ import {
   type MicrovmRecord,
   type MicrovmState,
   type OpenStream,
-} from "../../../../packages/sandbox/src/microvm/machine";
-import { openWebSocketStream } from "../../../../packages/sandbox/src/microvm/websocket";
+} from "../../../../packages/sandbox-sdk/src/microvm/machine";
+import { openWebSocketStream } from "../../../../packages/sandbox-sdk/src/microvm/websocket";
 import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
 import type { SandboxMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import {

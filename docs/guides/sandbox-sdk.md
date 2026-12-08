@@ -2,8 +2,8 @@
 
 `@tiny-agents/sandbox-sdk` (`packages/sandbox-sdk`) drives a sandbox machine from
 any project in a few lines. It holds the SSH layer the app uses too (the
-`@tiny-agents/sandbox-sdk/ssh` subpath) and each provider's machine (such as
-`@tiny-agents/sandbox-sdk/instabox`), so every machine tiny-agents can reach
+`@tiny-agents/sandbox-sdk/ssh` subpath) and each provider's machine
+(`@tiny-agents/sandbox-sdk/instabox`, `@tiny-agents/sandbox-sdk/microvm`), so every machine tiny-agents can reach
 works with it, and it imports no other `@tiny-agents` package. The design, and
 what comes next, is in issue #732.
 
@@ -25,8 +25,11 @@ const api = instaboxHttpApi({ apiKey: process.env.INSTABOX_API_KEY! });
 const box = createSandbox(instaboxMachine({ api, name: "my-box" }));
 ```
 
-`microvmMachine` (`@tiny-agents/sandbox/microvm`) works the same way and moves
-into the SDK next (issue #732). Inside the app, wrap the pooled connection
+`@tiny-agents/sandbox-sdk/microvm` does the same for an AWS Lambda MicroVM:
+`microvmMachine({ api: microvmAwsApi({ region, image }), records, openStream: openWebSocketStream })`,
+where `records` is where you keep the VM's id and SSH key between runs. Its
+AWS client needs `@aws-sdk/client-lambda-microvms` installed, which the SDK
+lists as an optional peer dependency. Inside the app, wrap the pooled connection
 instead of opening a second one: `sandbox(connection)`. `close()` on such a box
 leaves the connection open, because the box does not own it.
 

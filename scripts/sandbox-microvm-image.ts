@@ -56,7 +56,7 @@ async function main(): Promise<void> {
       filter: (source) => !source.endsWith("compose.override.yml"),
     });
     await esbuild.build({
-      entryPoints: [path.join(root, "packages/sandbox/src/microvm/bridge-main.ts")],
+      entryPoints: [path.join(root, "packages/sandbox-sdk/src/microvm/bridge-main.ts")],
       outfile: path.join(context, "microvm-bridge.mjs"),
       bundle: true,
       platform: "node",

@@ -814,7 +814,7 @@ const FIXTURES: Record<string, Fixture> = {
     mentions: "The core knows no sandbox provider",
   },
   "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: [],
   },
   "packages/sandbox-sdk/src/r11-own-files-pass.ts": {
@@ -837,13 +837,13 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "never another @tiny-agents package",
   },
-  "apps/web/src/server/api/sandbox/r11-microvm-package-fail.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+  "apps/web/src/server/api/sandbox/r11-microvm-library-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },
   "apps/web/src/server/api/vm-sandbox/r11-other-provider-fail.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
     rules: ["R11"],
     mentions: "Only the microvm-sandbox plugin imports its library",
   },

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { parseJson } from "../json";
 
 const InstaboxStateSchema = z.enum([
   "creating",
@@ -136,13 +137,7 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
         `Instabox ${method} ${path} answered ${response.status}${code ? ` ${code}` : ""}: ${detail}`,
       );
     }
-    const parsed = schema.safeParse(JSON.parse(text));
-    if (!parsed.success) {
-      throw new Error(
-        `Instabox's answer to ${method} ${path} does not fit its shape: ${z.prettifyError(parsed.error)}`,
-      );
-    }
-    return parsed.data;
+    return parseJson(`Instabox's answer to ${method} ${path}`, text, schema);
   };
 
   const settle = async (operation: Operation): Promise<Operation> => {

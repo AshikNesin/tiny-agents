@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect, type Socket } from "node:net";
-import { parseJson } from "@tiny-agents/std";
 import { createWebSocketStream, WebSocketServer } from "ws";
 import { z } from "zod";
+import { parseJson } from "../json";
 
 export const HOOK_PREFIX = "/aws/lambda-microvms/runtime/v1/";
 export const MICROVM_BRIDGE_PORT = 8080;

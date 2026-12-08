@@ -41,7 +41,7 @@ fields and plugin registration are.
 - One package to publish for every project, with a subpath per provider, as
   [sandbox-sdk.app](https://sandbox-sdk.app) does. A provider with a heavy
   dependency makes it optional and loads it only from its subpath.
-- The MicroVM's library moves into the SDK the same way, as
+- The MicroVM's library moved into the SDK the same way, as
   `@tiny-agents/sandbox-sdk/microvm`.
 - The SDK depends on no other `@tiny-agents` package, so a provider subpath
   cannot use app helpers such as `@tiny-agents/std`.
