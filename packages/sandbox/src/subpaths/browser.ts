@@ -23,6 +23,8 @@ export {
   snapshotDiff,
   type BrowserSession,
   type BrowserTransport,
+  type LocatorAction,
+  type LocatorTarget,
   type BrowserVnc,
   type ChromiumTransportOptions,
   type SecretFill,

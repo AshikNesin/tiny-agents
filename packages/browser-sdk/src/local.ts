@@ -6,7 +6,8 @@ import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./agent-cu
 import { fillSecretFields, pageOrigin, refOrigin } from "./fill";
 import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
 import { compactSnapshot, tidyText } from "./snapshot";
-import { describeActionFailure, metInTime, missingRef, survived, waitTimedOut } from "./failures";
+import { metInTime, survived, waitTimedOut } from "./failures";
+import { actOn, describeTarget, explained, locatorOf, present, type LocatorTarget } from "./locate";
 import { alreadyClosed } from "./failures";
 import { PROXY_BYPASS_FLAG, REFUSED_HEADER, startEgressProxy } from "./egress-proxy";
 import type { BrowserSession, BrowserVnc, OpenBrowserOptions } from "./session";
@@ -201,15 +202,18 @@ export function pageSession(
     await watch(current);
     return action(current);
   };
-  const cueAt = async (current: Page, ref?: string) => {
+  const cueAt = async (current: Page, target?: LocatorTarget) => {
     if (!cue) return undefined;
-    if (ref) assertRefShape(ref);
-    const point = ref ? await centerOf(current.getByRef(ref)) : undefined;
+    const point = target ? await centerOf(locatorOf(current, target).first()) : undefined;
     await showAgentCue(current, point);
     return point;
   };
-  const cued = async <T>(current: Page, ref: string | undefined, action: () => Promise<T>) => {
-    const point = await cueAt(current, ref);
+  const cued = async <T>(
+    current: Page,
+    target: LocatorTarget | undefined,
+    action: () => Promise<T>,
+  ) => {
+    const point = await cueAt(current, target);
     const result = await action();
     if (cue) await showAgentCue(current, point);
     return result;
@@ -237,6 +241,35 @@ export function pageSession(
     });
   }
   hold(page);
+
+  const clickOn = (target: LocatorTarget) =>
+    guarded(async (current) => {
+      let opened: Page | undefined;
+      const onPopup = (tab: Page) => {
+        opened ??= tab;
+      };
+      let lateTab: Promise<Page | undefined> | undefined;
+      current.on("popup", onPopup);
+      try {
+        await cued(current, target, () =>
+          settleAfter(current, async () => {
+            await clickTarget(current, target);
+            lateTab = current
+              .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
+              .catch(waitTimedOut);
+          }),
+        );
+        opened ??= await lateTab;
+      } finally {
+        current.off("popup", onPopup);
+      }
+      if (!opened) return { url: current.url() };
+      await opened.waitForLoadState("domcontentloaded", { timeout: SETTLE_MS }).catch(waitTimedOut);
+      await settle(opened);
+      await switchTo(opened);
+      if (cue) await showAgentCue(opened);
+      return { url: opened.url(), newTab: true };
+    });
 
   const session: BrowserSession = {
     vnc: teardown.vnc,
@@ -321,36 +354,15 @@ export function pageSession(
     origin: () => pageOrigin(page),
     refOrigin: (ref) => refOrigin(page, ref),
     fillSecret: (fill) => guarded((current) => fillSecretFields(current, fill)),
-    click: (ref) =>
-      guarded(async (current) => {
-        let opened: Page | undefined;
-        const onPopup = (tab: Page) => {
-          opened ??= tab;
-        };
-        let lateTab: Promise<Page | undefined> | undefined;
-        current.on("popup", onPopup);
-        try {
-          await cued(current, ref, () =>
-            settleAfter(current, async () => {
-              await clickRef(current, ref);
-              lateTab = current
-                .waitForEvent("popup", { timeout: NAVIGATION_START_MS })
-                .catch(waitTimedOut);
-            }),
-          );
-          opened ??= await lateTab;
-        } finally {
-          current.off("popup", onPopup);
-        }
-        if (!opened) return { url: current.url() };
-        await opened
-          .waitForLoadState("domcontentloaded", { timeout: SETTLE_MS })
-          .catch(waitTimedOut);
-        await settle(opened);
-        await switchTo(opened);
-        if (cue) await showAgentCue(opened);
-        return { url: opened.url(), newTab: true };
-      }),
+    click: (ref) => clickOn({ ref }),
+    locate: (target, action) =>
+      action.do === "click"
+        ? clickOn(target)
+        : guarded((current) =>
+            action.do === "text" || action.do === "count" || action.do === "wait"
+              ? actOn(current, target, action)
+              : cued(current, target, () => actOn(current, target, action)),
+          ),
     tabs: () =>
       Promise.all(
         mine.map(async (tab) => {
@@ -375,7 +387,7 @@ export function pageSession(
       await target.close();
     },
     type: (ref, text) =>
-      guarded((current) => cued(current, ref, () => typeRef(current, ref, text))),
+      guarded((current) => cued(current, { ref }, () => typeRef(current, ref, text))),
     press: (key) =>
       guarded((current) =>
         cued(current, undefined, () =>
@@ -574,25 +586,9 @@ async function titleOf(page: Page): Promise<string | undefined> {
   return title?.trim() || undefined;
 }
 
-async function onPage(page: Page, ref: string): Promise<Locator> {
-  assertRefShape(ref);
-  const locator = page.getByRef(ref);
-  if ((await locator.count()) === 0) throw missingRef(ref);
-  return locator;
-}
-
-async function explained<T>(ref: string, action: () => Promise<T>): Promise<T> {
-  try {
-    return await action();
-  } catch (error) {
-    throw describeActionFailure(ref, error);
-  }
-}
-
-async function clickRef(page: Page, ref: string) {
-  const locator = await onPage(page, ref);
-  await explained(ref, () => locator.click({ timeout: ACTION_TIMEOUT_MS }));
-  return { url: page.url() };
+async function clickTarget(page: Page, target: LocatorTarget) {
+  const locator = await present(page, target);
+  await explained(describeTarget(target), () => locator.click({ timeout: ACTION_TIMEOUT_MS }));
 }
 
 async function fieldKind(locator: Locator, ref: string): Promise<"text" | "set" | "select"> {
@@ -625,7 +621,7 @@ async function fieldKind(locator: Locator, ref: string): Promise<"text" | "set" 
 }
 
 async function typeRef(page: Page, ref: string, text: string) {
-  const locator = await onPage(page, ref);
+  const locator = await present(page, { ref });
   const kind = await fieldKind(locator, ref);
   await explained(ref, async () => {
     if (kind === "select") {

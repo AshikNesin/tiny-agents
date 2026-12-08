@@ -1,4 +1,5 @@
 import type { SecretFill } from "./fill";
+import type { LocatorAction, LocatorTarget } from "./locate";
 import type { BrowserSession, BrowserVnc } from "./session";
 
 export type BrowserLive =
@@ -20,6 +21,7 @@ export interface Browser {
   text(scope?: string): Promise<string>;
   waitFor(wait: { text?: string; gone?: boolean; timeoutMs?: number }): Promise<boolean>;
   click(ref: string): Promise<{ url: string; newTab?: boolean }>;
+  locate(target: LocatorTarget, action: LocatorAction | { do: "click" }): Promise<unknown>;
   type(ref: string, text: string): Promise<{ url: string }>;
   press(key: string): Promise<void>;
   scroll(direction: "up" | "down", amount?: number): Promise<void>;
@@ -61,6 +63,8 @@ export function browserOf(
         timeoutMs: wait.timeoutMs ?? DEFAULT_WAIT_MS,
       }),
     click: (ref) => session.click(ref),
+    locate: (target, action) =>
+      needs(session.locate, "find by role or text").call(session, target, action),
     type: (ref, text) => session.type(ref, text),
     press: (key) => session.press(key),
     scroll: (direction, amount = 3) => session.scroll(direction, amount),

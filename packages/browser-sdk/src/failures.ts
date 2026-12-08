@@ -63,10 +63,11 @@ function plainLog(error: unknown): string {
   return stripVTControlCharacters(messageOf(error));
 }
 
-export function missingRef(ref: string): Error {
-  return new Error(
-    `${ref} is not on the page now. Refs change when the page changes: take browser_snapshot for new refs. Nothing was done.`,
-  );
+export function notOnPage(label: string, isRef: boolean): Error {
+  const hint = isRef
+    ? "Refs change when the page changes: take browser_snapshot for new refs."
+    : "Check the role and name in browser_snapshot.";
+  return new Error(`${label} is not on the page now. ${hint} Nothing was done.`);
 }
 
 export function describeActionFailure(ref: string, error: unknown): Error {
@@ -87,7 +88,14 @@ export function describeActionFailure(ref: string, error: unknown): Error {
   if (/element is not editable/.test(log)) {
     return new Error(`${ref} is read-only. Nothing was done.`);
   }
-  if (isTimeout(error) && !/locator resolved to/.test(log)) return missingRef(ref);
+  const many = /strict mode violation: .*? resolved to (\d+) elements/.exec(log)?.[1];
+  if (many) {
+    return new Error(
+      `${ref} matches ${many} elements. Add a name, exact: true or .nth(i), or use a ref from browser_snapshot. Nothing was done.`,
+    );
+  }
+  if (isTimeout(error) && !/locator resolved to/.test(log))
+    return notOnPage(ref, /^f?\d*e\d+$/.test(ref));
   const head = log.split("\n")[0] ?? log;
   return new Error(head.length > 300 ? `${head.slice(0, 300)}…` : head);
 }
