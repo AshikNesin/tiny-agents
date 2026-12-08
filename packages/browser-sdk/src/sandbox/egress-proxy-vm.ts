@@ -1,4 +1,4 @@
-import { REFUSED_HEADER, REFUSED_MESSAGE } from "./egress-proxy";
+import { REFUSED_HEADER, REFUSED_MESSAGE } from "../egress-proxy";
 
 export const VM_EGRESS_PROXY = `import asyncio, ipaddress, socket, sys
 from urllib.parse import urlsplit

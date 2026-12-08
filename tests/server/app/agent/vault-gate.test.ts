@@ -14,7 +14,7 @@ import {
   openTestRuntime,
   TEST_MODEL,
 } from "../../../../packages/agent/src/testing";
-import { OriginMismatchError } from "../../../../packages/sandbox/src/browser-fill";
+import { OriginMismatchError } from "../../../../packages/browser-sdk/src/fill";
 import {
   vaultUseAllFromSink,
   vaultUseFromSink,

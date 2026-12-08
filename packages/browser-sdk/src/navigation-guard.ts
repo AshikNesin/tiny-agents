@@ -1,8 +1,8 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { Browser, Page } from "playwright-core";
-import { isBlockedPrivateUrl } from "./browser-guard";
-import { alreadyClosed, callerSeesRejection, reportFailure } from "@tiny-agents/sandbox-sdk/ssh";
+import { isBlockedPrivateUrl } from "./guard";
+import { alreadyClosed, callerSeesRejection, reportFailure } from "./failures";
 import { isPrivateAddress } from "./public-url";
 
 export type ResolveHost = (hostname: string) => Promise<string[]>;

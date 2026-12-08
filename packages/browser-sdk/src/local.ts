@@ -2,14 +2,14 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import type { BrowserContext, Locator, Page, Response } from "playwright-core";
-import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./browser-agent-cue";
-import { fillSecretFields, pageOrigin, refOrigin } from "./browser-fill";
-import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./browser-guard";
-import { compactSnapshot, tidyText } from "./browser-snapshot";
+import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./agent-cue";
+import { fillSecretFields, pageOrigin, refOrigin } from "./fill";
+import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
+import { compactSnapshot, tidyText } from "./snapshot";
 import { metInTime, survived, waitTimedOut } from "./failures";
-import { alreadyClosed } from "@tiny-agents/sandbox-sdk/ssh";
+import { alreadyClosed } from "./failures";
 import { PROXY_BYPASS_FLAG, REFUSED_HEADER, startEgressProxy } from "./egress-proxy";
-import type { BrowserSession, BrowserVnc, OpenBrowserOptions } from "./browser-sessions";
+import type { BrowserSession, BrowserVnc, OpenBrowserOptions } from "./session";
 import { navigationGuard, type NavigationGuard, type ResolveHost } from "./navigation-guard";
 
 export interface ChromiumTransportOptions {

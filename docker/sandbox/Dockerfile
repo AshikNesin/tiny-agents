@@ -3,7 +3,7 @@
 # terminal's tmux), reached over plain SSH with a key instead of Tailscale.
 # See docs/guides/local-sandbox.md. Built and run by `pnpm sandbox:up`.
 #
-# The app installs what it needs on first use (`browser-vm-setup.ts`,
+# The app installs what it needs on first use (`packages/browser-sdk/src/sandbox/vm-setup.ts`,
 # `packages/computer-sdk/src/vm-setup.ts`); this image installs it ahead of time and leaves
 # the same markers, so the first bot call doesn't wait on apt. The package
 # lists mirror those files; tests/server/app/agent/local-sandbox.test.ts
@@ -53,7 +53,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       python3 python3-pip python3-venv git jq less nano vim-tiny unzip zip \
       procps psmisc util-linux iproute2 iputils-ping bind9-dnsutils build-essential
 
-# Browser stack (browser-vm-setup.ts installStackCommand). The app starts
+# Browser stack (packages/browser-sdk/src/sandbox/vm-setup.ts installStackCommand). The app starts
 # `google-chrome-stable`: Google Chrome on amd64, as on the VM; Debian's
 # Chromium on arm64 (Chrome has no Linux arm64 build), under the same name
 # via the wrapper below.

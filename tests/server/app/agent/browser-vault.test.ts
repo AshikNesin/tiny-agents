@@ -18,10 +18,7 @@ import {
   createBrowserToolkit,
   type BrowserSession,
 } from "../../../../packages/agent/src/toolkits/browser";
-import {
-  OriginMismatchError,
-  type SecretFill,
-} from "../../../../packages/sandbox/src/browser-fill";
+import { OriginMismatchError, type SecretFill } from "../../../../packages/browser-sdk/src/fill";
 import type { ChatEvent, ChatState, ChatToolCall } from "../../../../packages/agent/src/types";
 import {
   SecretValue,

@@ -2,17 +2,17 @@ import { Server as HttpServer } from "node:http";
 import net from "node:net";
 import type { BrowserContext, Page } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
 import {
-  createForwardingServer,
   createRemoteCdpTransport,
   createWindowResizer,
-} from "../../../../packages/sandbox/src/browser-remote-cdp";
+} from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
+import { createForwardingServer } from "../../../../packages/sandbox-sdk/src/ssh/forwarding-server";
 import {
   installStackCommand,
   stackReadyCommand,
   teardownStackCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
 

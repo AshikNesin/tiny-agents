@@ -1,7 +1,7 @@
 import type { Frame, Page } from "playwright-core";
-import type { SecretValue } from "./vault-target";
-import { VaultTargetMovedError } from "./vault-target";
-import { assertRefShape } from "./browser-guard";
+import type { SecretValue } from "./secret";
+import { VaultTargetMovedError } from "./secret";
+import { assertRefShape } from "./guard";
 import { survived, waitTimedOut } from "./failures";
 
 export interface SecretFillField {

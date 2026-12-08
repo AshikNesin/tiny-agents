@@ -506,6 +506,19 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
 
+  packages/browser-sdk:
+    dependencies:
+      playwright-core:
+        specifier: 1.64.1
+        version: 1.64.1
+    devDependencies:
+      '@tiny-agents/sandbox-sdk':
+        specifier: workspace:*
+        version: link:../sandbox-sdk
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+
   packages/claude-code:
     dependencies:
       '@tiny-agents/agent':
@@ -707,6 +720,9 @@ importers:
 
   packages/sandbox:
     dependencies:
+      '@tiny-agents/browser-sdk':
+        specifier: workspace:*
+        version: link:../browser-sdk
       '@tiny-agents/computer-sdk':
         specifier: workspace:*
         version: link:../computer-sdk

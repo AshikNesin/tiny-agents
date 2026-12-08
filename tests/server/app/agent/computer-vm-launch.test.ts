@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
-import { LAUNCH_LOCK_FILE } from "../../../../packages/sandbox/src/browser-vm-setup";
+import { LAUNCH_LOCK_FILE } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   DESKTOP_ENV_FILE,
   DESKTOP_PID_FILE,

@@ -5,7 +5,7 @@ import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
 import { createAttachmentsToolkit } from "../../../../packages/agent/src/toolkits/attachments";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
-import { createRemoteCdpTransport } from "../../../../packages/sandbox/src/browser-remote-cdp";
+import { createRemoteCdpTransport } from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
 import {
   installStackCommand,
   LAUNCH_BUDGET_MS,
@@ -14,7 +14,7 @@ import {
   stackReadyCommand,
   teardownStackCommand,
   wipeProfileCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   DesktopGoneError,
   WindowMismatchError,

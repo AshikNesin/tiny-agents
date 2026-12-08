@@ -10,6 +10,7 @@ const ROOTS = [
   "packages/agent",
   "packages/claude-worker",
   "packages/code",
+  "packages/browser-sdk",
   "packages/computer-sdk",
   "packages/git",
   "packages/github",

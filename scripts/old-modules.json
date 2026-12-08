@@ -53,7 +53,7 @@
     },
     {
       "path": "packages/agent/src/vault-target.ts",
-      "replacedBy": "packages/sandbox/src/vault-target.ts",
+      "replacedBy": "packages/browser-sdk/src/secret.ts",
       "step": "3.4"
     },
     {
@@ -70,28 +70,28 @@
     },
     {
       "path": "packages/agent/src/toolkits/browser-chromium.ts",
-      "replacedBy": "packages/sandbox/src/browser-chromium.ts",
+      "replacedBy": "packages/browser-sdk/src/local.ts",
       "step": "3.4"
     },
     {
       "path": "packages/agent/src/toolkits/browser-fill.ts",
-      "replacedBy": "packages/sandbox/src/browser-fill.ts",
+      "replacedBy": "packages/browser-sdk/src/fill.ts",
       "step": "3.4"
     },
     {
       "path": "packages/agent/src/toolkits/browser-guard.ts",
-      "replacedBy": "packages/sandbox/src/browser-guard.ts",
+      "replacedBy": "packages/browser-sdk/src/guard.ts",
       "step": "3.4"
     },
     {
       "path": "packages/agent/src/toolkits/browser-remote-cdp.ts",
-      "replacedBy": "packages/sandbox/src/browser-remote-cdp.ts",
+      "replacedBy": "packages/browser-sdk/src/sandbox/remote-cdp.ts",
       "step": "3.4"
     },
     {
       "path": "packages/agent/src/toolkits/browser-vm-setup.ts",
       "replacedBy": "packages/sandbox-sdk/src/stack/vm-stack.ts",
-      "note": "the browser's VM stack, now a VmStack spec in packages/sandbox/src/browser-vm-setup.ts",
+      "note": "the browser's VM stack, now a VmStack spec in packages/browser-sdk/src/sandbox/vm-setup.ts",
       "step": "3.4, 3.6"
     },
     {
@@ -107,7 +107,7 @@
     },
     {
       "path": "packages/agent/src/toolkits/public-url.ts",
-      "replacedBy": "packages/sandbox/src/public-url.ts",
+      "replacedBy": "packages/browser-sdk/src/public-url.ts",
       "step": "3.4"
     },
     {

@@ -410,6 +410,39 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "packages/browser-sdk/**",
+    except: ["packages/browser-sdk/src/sandbox/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          message:
+            "R11: the root of @tiny-agents/browser-sdk drives a browser with no sandbox (issue #734): it imports only its own files, node: modules and its npm dependencies, never a @tiny-agents package, pi-durable or the app. Code that needs @tiny-agents/sandbox-sdk goes in packages/browser-sdk/src/sandbox/.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
+    scope: "packages/browser-sdk/src/sandbox/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex:
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|claude-code|claude-worker|code|computer-sdk|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+          message:
+            "R11: @tiny-agents/browser-sdk/sandbox is used from other projects (issue #734): it imports only its own package's files, node: modules, its npm dependencies and @tiny-agents/sandbox-sdk, never another @tiny-agents package, pi-durable or the app.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "packages/computer-sdk/**",
     enabled: true,
     restrict: {
@@ -658,8 +691,8 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/agent/src/node/outbound.ts",
       "apps/web/src/server/api/models/models.fetch.ts",
       "apps/web/src/server/api/dictation/dictation.engine.ts",
-      "packages/sandbox/src/browser-remote-cdp.ts",
-      "packages/sandbox/src/egress-proxy.ts",
+      "packages/browser-sdk/src/sandbox/remote-cdp.ts",
+      "packages/browser-sdk/src/egress-proxy.ts",
       "packages/agent/src/toolkits/web.ts",
       "packages/github/src/https-transport.ts",
       "packages/github/src/app-auth.ts",

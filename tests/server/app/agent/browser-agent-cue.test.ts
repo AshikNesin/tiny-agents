@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
-import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
 
 const chromiumPath = [
   chromium.executablePath(),

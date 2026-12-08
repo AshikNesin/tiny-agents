@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   installStackCommand,
   STACK_VERSION,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   COMPUTER_PACKAGES,
   COMPUTER_STACK_VERSION,

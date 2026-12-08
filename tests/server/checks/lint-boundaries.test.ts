@@ -837,6 +837,26 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "never another @tiny-agents package",
   },
+  "packages/browser-sdk/src/r11-playwright-pass.ts": {
+    source:
+      'export type { Page } from "playwright-core";\nexport { lookup } from "node:dns/promises";\n',
+    rules: [],
+  },
+  "packages/browser-sdk/src/r11-sandbox-sdk-fail.ts": {
+    source: 'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\n',
+    rules: ["R11"],
+    mentions: "drives a browser with no sandbox",
+  },
+  "packages/browser-sdk/src/sandbox/r11-sandbox-sdk-pass.ts": {
+    source:
+      'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\nexport { createForwardingServer } from "@tiny-agents/sandbox-sdk/ssh";\nexport { browserOf } from "../browser";\n',
+    rules: [],
+  },
+  "packages/browser-sdk/src/sandbox/r11-computer-sdk-fail.ts": {
+    source: 'export { openComputer } from "@tiny-agents/computer-sdk";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
   "packages/computer-sdk/src/r11-sandbox-sdk-pass.ts": {
     source:
       'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\nexport { shQuote } from "@tiny-agents/sandbox-sdk/ssh";\nexport { createVmStack } from "@tiny-agents/sandbox-sdk/stack";\n',

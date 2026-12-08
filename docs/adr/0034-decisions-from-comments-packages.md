@@ -182,8 +182,8 @@ Sites' bot checks turn away a browser that says it is automated, so the
 browser looks like a person's Chrome: no `--enable-automation`, a user agent
 without `HeadlessChrome` (major version only, per user-agent reduction), and
 the owner's locale and time zone rather than a UTC clock and en-US
-(`packages/sandbox/src/browser-chromium.ts`,
-`packages/sandbox/src/browser-vm-setup.ts`). A self-solving bot check (AWS
+(`packages/browser-sdk/src/local.ts`,
+`packages/browser-sdk/src/sandbox/vm-setup.ts`). A self-solving bot check (AWS
 WAF, Cloudflare, announced in a response header) is waited out for up to
 15 s while it reloads into the real page; a CAPTCHA is returned as it is.
 
@@ -201,13 +201,13 @@ picker. A value is filled in one call, because a key per character is a
 round trip each on the VM link. The mouse is parked in the page before a
 wheel scroll. Screenshots use CSS scale so a 2x desktop does not double the
 pixels the model pays for. The snapshot is compacted
-(`packages/sandbox/src/browser-snapshot.ts`) because Playwright's raw `ai`
+(`packages/browser-sdk/src/snapshot.ts`) because Playwright's raw `ai`
 snapshot runs 5 to 12 times the page's text; `[active]` is dropped because
 focus moves on every action and would show in every diff.
 
 ## Remote browser transport (sandbox)
 
-`createForwardingServer` in `packages/sandbox/src/browser-remote-cdp.ts` is a
+`createForwardingServer` in `packages/browser-sdk/src/sandbox/remote-cdp.ts` is a
 raw TCP server: `node:http` cuts any connection without a full request
 header within 60 s, which killed Playwright's idle CDP websocket. It buffers
 a socket's first bytes until the SSH channel opens, since CDP clients write
@@ -233,7 +233,7 @@ owner left in front.
 
 A vault value is filled by one in-page function that asserts the frame's
 origin before writing and reports only whether a field was filled; a field
-in another site's frame is never filled (`packages/sandbox/src/browser-fill.ts`).
+in another site's frame is never filled (`packages/browser-sdk/src/fill.ts`).
 On the desktop, typed text, clipboard text and vault values travel on the
 exec's stdin, never its command line, because `ps` on the VM shows argv; a
 secret is typed in the same exec that checks the active window, so nothing

@@ -1,5 +1,5 @@
-import { parseExemptHosts } from "./browser-guard";
-import { PROXY_BYPASS_FLAG } from "./egress-proxy";
+import { parseExemptHosts } from "../guard";
+import { PROXY_BYPASS_FLAG } from "../egress-proxy";
 import { VM_EGRESS_PROXY } from "./egress-proxy-vm";
 import { shQuote } from "@tiny-agents/sandbox-sdk/ssh";
 import {

@@ -149,7 +149,7 @@ exec /usr/bin/google-chrome-stable --no-sandbox --test-type --no-first-run --dis
       new RegExp(`export const ${name} = "([^"]+)"`),
     )[1];
   writeFileSync(
-    `${markers}/browser-stack-${version("packages/sandbox/src/browser-vm-setup.ts", "STACK_VERSION")}`,
+    `${markers}/browser-stack-${version("packages/browser-sdk/src/sandbox/vm-setup.ts", "STACK_VERSION")}`,
     "",
   );
   writeFileSync(

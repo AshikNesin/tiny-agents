@@ -32,3 +32,4 @@ export {
   reportFailure,
   survived,
 } from "../failures";
+export { createForwardingServer, type ForwardingAuth } from "../ssh/forwarding-server";
