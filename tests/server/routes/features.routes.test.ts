@@ -61,9 +61,11 @@ describe("feature switches", () => {
   it("give the terminal the sandbox once it is turned on, with no restart", async () => {
     vi.stubEnv("SANDBOX_HOST", "vm.example");
     await turn("sandbox", false);
-    const before = getTerminalService();
+    const terminal = getTerminalService();
+    expect(await terminal.status()).toEqual({ kind: "unconfigured" });
     await turn("sandbox", true);
-    expect(getTerminalService()).not.toBe(before);
+    expect(getTerminalService()).toBe(terminal);
+    expect((await terminal.status()).kind).toBe("unreachable");
   });
 
   it("refuse Computer while the sandbox is off", async () => {

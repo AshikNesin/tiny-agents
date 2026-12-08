@@ -4,7 +4,6 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { parseBody } from "@groot/core/utils/controller.utils";
 import { optionEndpoints as E, isOptionKey } from "../../../shared/api/options";
 import { closeSandboxConnections, sandboxPublicKey } from "../sandbox/sandbox-host";
-import { resetTerminalService } from "../terminal/terminal.instance";
 import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
 import { restartBrowserSessions } from "../bots/browser.sessions";
@@ -21,10 +20,7 @@ const featureSchema = z.object({ on: z.boolean() });
 
 const RESTART: Record<Restart, () => Promise<unknown> | void> = {
   notifications: () => notificationService.validate(),
-  sandbox: () => {
-    closeSandboxConnections();
-    resetTerminalService();
-  },
+  sandbox: closeSandboxConnections,
   browser: restartBrowserSessions,
   computer: restartComputerSessions,
   capabilities: reinstallOptionCapabilities,

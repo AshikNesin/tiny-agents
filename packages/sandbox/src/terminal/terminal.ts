@@ -80,7 +80,7 @@ export interface TerminalService {
 }
 
 export interface TerminalServiceOptions {
-  connection?: TerminalConnection;
+  connection?: TerminalConnection | (() => TerminalConnection | undefined);
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -88,10 +88,11 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export function createTerminalService(
   options: TerminalServiceOptions = {},
 ): TerminalService & { readonly configured: boolean } {
-  const connection = options.connection;
-  const configured = Boolean(connection);
+  const given = options.connection;
+  const current = typeof given === "function" ? given : () => given;
 
   const exec = async (command: string): Promise<TerminalExecResult> => {
+    const connection = current();
     if (!connection) {
       throw new TerminalUnreachableError(
         "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
@@ -110,7 +111,7 @@ export function createTerminalService(
   };
 
   const listInternal = async (): Promise<TerminalServiceListResult> => {
-    if (!configured) return { status: { kind: "unconfigured" }, sessions: [] };
+    if (!current()) return { status: { kind: "unconfigured" }, sessions: [] };
     let result: TerminalExecResult;
     try {
       result = await exec(listCommand());
@@ -157,7 +158,9 @@ export function createTerminalService(
   const singleLine = (result: TerminalExecResult): string => result.stdout.trim();
 
   return {
-    configured,
+    get configured() {
+      return Boolean(current());
+    },
     async status() {
       return (await listInternal()).status;
     },
@@ -200,6 +203,7 @@ export function createTerminalService(
       return (await exec(hasSessionCommand(name))).exitCode === 0;
     },
     async attach(name, init) {
+      const connection = current();
       if (!connection) {
         throw new TerminalUnreachableError(
           "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
