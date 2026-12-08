@@ -1,9 +1,21 @@
-import { eq } from "drizzle-orm";
+import { eq, getTableName, sql } from "drizzle-orm";
 import { userInfo } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, createTestApp } from "../helpers";
 import { authToken, eventually, resetAppTables, seedBot } from "../fixtures";
-import { codeProjects, codeThreads, db, guests } from "../../../apps/web/src/server/db";
+import {
+  codeCheckpoints,
+  codeProjects,
+  codeReviewDrafts,
+  codeReviewViewed,
+  codeThreads,
+  db,
+  guests,
+} from "../../../apps/web/src/server/db";
+import {
+  THREAD_ROWS_DELETED_WITH_IT,
+  THREAD_ROWS_THAT_OUTLIVE_IT,
+} from "../../../apps/web/src/server/api/code/code.lifecycle";
 import { codeHub, createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { runsOf } from "../../../apps/web/src/server/api/code/code.runs";
 import { recordHandoff } from "../../../apps/web/src/server/api/code/code.handoffs";
@@ -199,6 +211,55 @@ describe("Code API", () => {
     expect(deleted.status).toBe(200);
     expect(removed).toEqual(["t13"]);
     expect(await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, id) })).toBeUndefined();
+  });
+
+  it("deletes a thread's checkpoints, review drafts and viewed marks with it", async () => {
+    const id = await ensureThread("fake", "t14", {});
+    fake.remove = async () => {};
+    await db
+      .insert(codeCheckpoints)
+      .values({ threadId: id, seq: 0, sha: "c0", headSha: "h0", reason: "start" });
+    await db
+      .insert(codeReviewDrafts)
+      .values({ threadId: id, path: "src/a.ts", startLine: 1, endLine: 1, body: "Why 2?" });
+    await db.insert(codeReviewViewed).values({ threadId: id, path: "src/a.ts", contentHash: "x" });
+
+    const deleted = await api(app, `/api/v1/code/threads/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+    });
+
+    expect(deleted.status).toBe(200);
+    const left = await Promise.all([
+      db.select().from(codeCheckpoints).where(eq(codeCheckpoints.threadId, id)),
+      db.select().from(codeReviewDrafts).where(eq(codeReviewDrafts.threadId, id)),
+      db.select().from(codeReviewViewed).where(eq(codeReviewViewed.threadId, id)),
+    ]);
+    expect(left).toEqual([[], [], []]);
+  });
+
+  it("decides for every Code table that names a thread whether its rows go with the thread", () => {
+    const naming = db
+      .all<{ name: string }>(
+        sql`select m.name from sqlite_master m, pragma_table_info(m.name) c
+            where m.type = 'table' and m.name like 'code_%' and c.name = 'thread_id'`,
+      )
+      .map((row) => row.name);
+    const cascaded = db
+      .all<{ name: string }>(
+        sql`select m.name from sqlite_master m, pragma_foreign_key_list(m.name) f
+            where f."table" = 'code_threads' and f."on_delete" = 'CASCADE'`,
+      )
+      .map((row) => row.name);
+    const decided = [
+      ...THREAD_ROWS_DELETED_WITH_IT.map((table) => getTableName(table)),
+      ...THREAD_ROWS_THAT_OUTLIVE_IT,
+      ...cascaded,
+      "code_pull_requests",
+    ];
+
+    expect(naming.filter((name) => !decided.includes(name))).toEqual([]);
+    expect(decided.filter((name) => !naming.includes(name))).toEqual([]);
   });
 
   it("resolves a thread's harness address to the thread's own id", async () => {
