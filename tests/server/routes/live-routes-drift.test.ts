@@ -879,7 +879,7 @@ describe("computer, by profile", () => {
   });
 });
 
-describe("who stamps a takeover", () => {
+describe("who stamps owner activity", () => {
   const clock = {
     now: () => 5,
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
@@ -888,7 +888,7 @@ describe("who stamps a takeover", () => {
     clearInterval: () => {},
   };
 
-  it("the browser's routes write the wall clock over the manager's", async () => {
+  it("the browser's routes stamp the manager's clock on a takeover", async () => {
     const fake = fakeBrowser();
     const sessions = createBrowserSessions({
       profilesDir: "/tmp/ta-live-drift",
@@ -900,15 +900,15 @@ describe("who stamps a takeover", () => {
     await sessions.start({ profile: "shared", tab: id });
     const live = sessions.get({ profile: "shared", tab: id })!;
     await post(`/api/v1/bots/${id}/browser/driver`, { driver: "human" });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(5);
     await post(`/api/v1/bots/${id}/browser/driver`, { driver: "agent" });
     live.lastActivity = 0;
     await post("/api/v1/browser/shared/driver", { driver: "human" });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(5);
     await sessions.closeAll();
   });
 
-  it("the computer's routes leave the manager's stamp", async () => {
+  it("the computer's routes stamp the manager's clock on a takeover", async () => {
     const sessions = createComputerSessions({ transport: fakeComputer().transport, clock });
     setComputerSessionsForTests(sessions);
     const id = await createBot("Alpha");
@@ -920,6 +920,70 @@ describe("who stamps a takeover", () => {
     live.lastActivity = 0;
     await post("/api/v1/computer/shared/driver", { driver: "human" });
     expect(live.lastActivity).toBe(5);
+    await sessions.closeAll();
+  });
+});
+
+describe("a ticket keeps the session from the idle sweep", () => {
+  function manualClock() {
+    let now = 0;
+    const intervals: (() => void)[] = [];
+    return {
+      clock: {
+        now: () => now,
+        setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+        clearTimeout: (handle: unknown) => clearTimeout(handle as never),
+        setInterval: (fn: () => void) => {
+          intervals.push(fn);
+          return 0;
+        },
+        clearInterval: () => {},
+      },
+      sweepAt(ms: number) {
+        now = ms;
+        intervals.forEach((tick) => tick());
+      },
+      set(ms: number) {
+        now = ms;
+      },
+    };
+  }
+
+  it("browser: idle one minute after the owner's ticket, not before", async () => {
+    const time = manualClock();
+    const sessions = createBrowserSessions({
+      profilesDir: "/tmp/ta-live-drift",
+      transport: fakeBrowser().transport,
+      idleMinutes: 1,
+      clock: time.clock,
+    });
+    setBrowserSessionsForTests(sessions);
+    const id = await createBot("Alpha");
+    await sessions.start({ profile: "shared", tab: id });
+    time.set(50_000);
+    expect((await post("/api/v1/browser/shared/vnc-ticket")).status).toBe(200);
+    time.sweepAt(110_000);
+    expect(sessions.profiles()).toEqual(["shared"]);
+    time.sweepAt(110_001);
+    expect(sessions.profiles()).toEqual([]);
+    await sessions.closeAll();
+  });
+
+  it("computer: idle one minute after the owner's ticket, not before", async () => {
+    const time = manualClock();
+    const sessions = createComputerSessions({
+      transport: fakeComputer().transport,
+      idleMinutes: 1,
+      clock: time.clock,
+    });
+    setComputerSessionsForTests(sessions);
+    await sessions.acquire("shared");
+    time.set(50_000);
+    expect((await post("/api/v1/computer/shared/vnc-ticket")).status).toBe(200);
+    time.sweepAt(110_000);
+    expect(sessions.profiles()).toEqual(["shared"]);
+    time.sweepAt(110_001);
+    expect(sessions.profiles()).toEqual([]);
     await sessions.closeAll();
   });
 });

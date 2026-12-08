@@ -46,10 +46,7 @@ function desktopTarget(profile: string): VncTarget | undefined {
   if (!vnc) return undefined;
   return {
     openStream: () => vnc.openStream(),
-    touch() {
-      const live = getComputerSessions()?.get(profile);
-      if (live) live.lastActivity = Date.now();
-    },
+    touch: () => getComputerSessions()?.ownerTouch(profile),
     ownerInput: () => getComputerSessions()?.ownerInput(profile),
   };
 }

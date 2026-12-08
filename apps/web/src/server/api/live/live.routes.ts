@@ -49,13 +49,13 @@ const browser: LiveSurface<LiveBrowser> = {
       get: (at) => sessions.get(at),
       start: (at) => sessions.start(at),
       setDriver: (at, driver) => sessions.setDriver(at, driver),
+      touch: (at) => sessions.ownerTouch(at.profile),
       reset: (at) => sessions.close(at, { wipeProfile: true }),
     };
   },
   view: (live) => live.session.vnc,
   noView: "This browser is headless and has no live view.",
   resetFailed: "Could not reset the browser.",
-  touchOnTakeover: true,
   resize: { cannot: "This browser cannot be resized.", failed: "Could not resize the browser." },
   profiles: {
     endpoints: browserPageEndpoints,
@@ -118,13 +118,13 @@ const computer: LiveSurface<LiveComputer> = {
       get: (at) => sessions.get(at.profile),
       start: (at) => sessions.start(at.profile),
       setDriver: (at, driver) => sessions.setDriver(at.profile, driver),
+      touch: (at) => sessions.ownerTouch(at.profile),
       reset: (at) => sessions.close(at.profile, { wipe: true }),
     };
   },
   view: (live) => (live.desktop.vnc ? { scale: 1 } : undefined),
   noView: "This desktop has no live view.",
   resetFailed: "Could not reset the computer.",
-  touchOnTakeover: false,
   apps: {
     list: (live) => live.desktop.listApps(),
     open: (live, id) => live.desktop.openApp(id),

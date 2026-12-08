@@ -32,7 +32,6 @@ export interface LiveAddress {
 
 interface LiveEntry {
   driver: Driver;
-  lastActivity: number;
 }
 
 interface LiveView {
@@ -44,6 +43,7 @@ interface LiveOps<L extends LiveEntry> {
   get(at: LiveAddress): L | undefined;
   start(at: LiveAddress): Promise<unknown>;
   setDriver(at: LiveAddress, driver: Driver): Promise<void>;
+  touch(at: LiveAddress): void;
   reset(at: LiveAddress): Promise<void>;
 }
 
@@ -83,7 +83,6 @@ export interface LiveSurface<L extends LiveEntry> {
   view(live: L): LiveView | undefined;
   noView: string;
   resetFailed: string;
-  touchOnTakeover: boolean;
   resize?: { cannot: string; failed: string };
   apps?: {
     list(live: L): Promise<DesktopApp[]>;
@@ -205,7 +204,7 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
       scope,
       viewOnly: watchOnly(c.get("viewer")),
     });
-    live.lastActivity = Date.now();
+    ops.touch(at);
     return reply(c, { path: `${a.vncPath(scope)}?ticket=${ticket}`, scale: view.scale });
   });
 
@@ -213,7 +212,8 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
   if (resize && E.resize) {
     router.on(E.resize, "signedIn", async (c) => {
       const [{ at }, body] = await a.withBody(c, resizeSchema);
-      const live = surface.ops().get(at);
+      const ops = surface.ops();
+      const live = ops.get(at);
       if (!live) throw Boom.notFound(a.notRunning);
       const view = surface.view(live);
       if (!view?.resize) throw Boom.conflict(resize.cannot);
@@ -222,7 +222,7 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
       } catch (error) {
         badGateway(error, resize.failed);
       }
-      live.lastActivity = Date.now();
+      ops.touch(at);
       return reply(c, { width: body.width, height: body.height });
     });
   }
@@ -230,10 +230,8 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
   router.on(E.driver, "signedIn", async (c) => {
     const [{ at }, body] = await a.withBody(c, driverSchema);
     const ops = surface.ops();
-    const live = ops.get(at);
-    if (!live) throw Boom.notFound(a.notRunning);
+    if (!ops.get(at)) throw Boom.notFound(a.notRunning);
     await ops.setDriver(at, body.driver);
-    if (surface.touchOnTakeover && body.driver === "human") live.lastActivity = Date.now();
     return reply(c, { driver: body.driver });
   });
 }
@@ -259,7 +257,8 @@ function registerApps(
 
   router.on(E.openApp, "signedIn", async (c) => {
     const [{ at }, body] = await a.withBody(c, openAppSchema);
-    const live = surface.ops().get(at);
+    const ops = surface.ops();
+    const live = ops.get(at);
     if (!live) throw Boom.notFound(a.notRunning);
     if (live.driver !== "human") throw Boom.conflict(apps.notDriving);
     try {
@@ -267,7 +266,7 @@ function registerApps(
     } catch (error) {
       badGateway(error, apps.openFailed);
     }
-    live.lastActivity = Date.now();
+    ops.touch(at);
     return reply(c, { opened: body.id });
   });
 }
