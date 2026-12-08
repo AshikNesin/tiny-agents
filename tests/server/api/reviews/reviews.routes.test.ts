@@ -14,7 +14,10 @@ import { reviewsPlugin } from "../../../../apps/web/src/server/api/reviews/revie
 import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
-import type { TerminalService } from "../../../../packages/sandbox/src/terminal/terminal";
+import {
+  TmuxMissingError,
+  type TerminalService,
+} from "../../../../packages/sandbox/src/terminal/terminal";
 import type {
   ProjectView,
   ReviewDraft,
@@ -1321,6 +1324,24 @@ describe("changing the PR's code", () => {
     expect(res.status).toBe(201);
     expect(res.body.data!.name).toBe("ta-term-2");
     expect(typed).toEqual([`cd '${WORKTREE()}'`]);
+  });
+
+  it("names the tmux install command when the sandbox has no tmux", async () => {
+    const { review } = await reviewWith([]);
+    setTerminalServiceForTests({
+      create: async () => {
+        throw new TmuxMissingError("sudo apt-get install -y tmux");
+      },
+    } as Partial<TerminalService> as TerminalService);
+
+    const res = await call("POST", `/reviews/${review.id}/terminal`);
+
+    setTerminalServiceForTests(undefined);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatchObject({
+      message: "tmux is not installed on the sandbox. Run: sudo apt-get install -y tmux",
+      details: { installCommand: "sudo apt-get install -y tmux" },
+    });
   });
 });
 

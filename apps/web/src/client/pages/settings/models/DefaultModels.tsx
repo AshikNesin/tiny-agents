@@ -16,22 +16,13 @@ function fallbackLabel(options: ModelPickerOption[], modelId: string | null): st
   return `${option.group ? `${option.group} / ` : ""}${option.label} (fallback)`;
 }
 
-export function DefaultModels({
-  accounts,
-  roles,
-  onChanged,
-}: {
-  accounts: Account[];
-  roles: Roles | null;
-  onChanged: () => void;
-}) {
+export function DefaultModels({ accounts, roles }: { accounts: Account[]; roles: Roles | null }) {
   const chat = useMemo(() => modelOptions(accounts), [accounts]);
   const classifiers = useMemo(() => modelOptions(accounts, "classifier"), [accounts]);
   const { setRoles } = useModelMutations();
   const setRole = async (role: ModelRole, modelId: string | null) => {
     try {
       await setRoles.mutateAsync({ [role]: modelId });
-      onChanged();
     } catch (error) {
       toast.error(errorMessage(error, "Couldn't set the model"));
     }

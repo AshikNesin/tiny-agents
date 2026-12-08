@@ -96,6 +96,16 @@ describe("terminal service (unit)", () => {
     expect(listed.sessions).toEqual([]);
   });
 
+  it("reports unconfigured, in its caller's words, while the sandbox has a setup hint", async () => {
+    const hint =
+      "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.";
+    const connection = fakeSandboxConnection();
+    const service = createTerminalService({ connection, setupHint: hint });
+    expect(await service.status()).toEqual({ kind: "unconfigured" });
+    await expect(service.create(80, 24)).rejects.toThrow(`Sandbox is not configured. ${hint}`);
+    expect(connection.execs).toEqual([]);
+  });
+
   it("maps a dead sandbox to the unreachable status, in the connection's words", async () => {
     const unreachable =
       "Cannot reach the sandbox (getaddrinfo ENOTFOUND tiny-agents-vm). Is it online and on the tailnet?";

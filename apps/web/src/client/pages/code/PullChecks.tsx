@@ -18,6 +18,7 @@ import { formatDuration } from "../../lib/format";
 import { pullsApi } from "../../lib/pulls-api";
 import { useRefreshOn, useResource } from "../../queries/resource";
 import type { CheckLogView, CheckStepView, PullView } from "../../../shared/api/pulls";
+import type { PullVerb } from "../../lib/code/use-thread-pulls";
 
 type PullCheck = NonNullable<PullView["snapshot"]>["checks"][number];
 
@@ -97,7 +98,7 @@ export function PullChecks({
 }: {
   threadId: string;
   pr: PullView;
-  busy: string | null;
+  busy: PullVerb | null;
   onFix(): void;
 }) {
   const { checks, passed, failed, pending, tally } = useMemo(
@@ -128,7 +129,7 @@ export function PullChecks({
                 {failed === 1 ? "1 failing check" : `${failed} failing checks`}
               </span>
               <Button size="xs" variant="outline" onClick={onFix} disabled={busy !== null}>
-                {busy === "start a pass" ? <Spinner /> : <Wrench />}
+                {busy === "runWorkflow" ? <Spinner /> : <Wrench />}
                 Fix CI
               </Button>
             </div>

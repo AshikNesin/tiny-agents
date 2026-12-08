@@ -17,6 +17,10 @@ import {
 const CANDIDATES_TTL_MS = 5 * 60_000;
 const UNREADABLE_TITLE = "Unreadable item";
 
+export function vaultItemsChanged(): void {
+  app().vault.candidates = undefined;
+}
+
 export async function candidates(force = false) {
   const cached = app().vault.candidates;
   if (!force && cached && Date.now() - cached.at < CANDIDATES_TTL_MS) {

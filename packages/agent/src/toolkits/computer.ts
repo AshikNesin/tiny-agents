@@ -7,6 +7,7 @@ import { normalizeKeys } from "./computer-keys";
 import { fillSecretTool } from "./computer-secret";
 import { takeoverTool } from "./computer-takeover";
 import { fail } from "./result";
+import { truncated } from "../tool-text";
 
 export { createComputerSessions, type ComputerSessions } from "@tiny-agents/sandbox/computer";
 
@@ -395,8 +396,11 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
             const text = await read(Number(api.conversationId), (live) =>
               live.desktop.clipboardGet(),
             );
-            const capped = text.length > 20_000 ? `${text.slice(0, 20_000)}\n…(truncated)` : text;
-            return { output: [{ type: "text", text: capped || "The clipboard is empty." }] };
+            return {
+              output: [
+                { type: "text", text: truncated(text, 20_000) || "The clipboard is empty." },
+              ],
+            };
           } catch (error) {
             return fail(error instanceof OwnerDrivingError ? error.message : describe(error));
           }

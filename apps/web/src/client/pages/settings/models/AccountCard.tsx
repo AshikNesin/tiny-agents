@@ -58,12 +58,10 @@ interface Moving {
 export function AccountCard({
   account,
   accounts,
-  onChanged,
   onEdit,
 }: {
   account: Account;
   accounts: Account[];
-  onChanged: () => void;
   onEdit: () => void;
 }) {
   const { run } = useStepUp();
@@ -82,7 +80,6 @@ export function AccountCard({
   const act = async (work: () => Promise<unknown>, failed: string): Promise<boolean> => {
     try {
       await work();
-      onChanged();
       return true;
     } catch (error) {
       toast.error(errorMessage(error, failed));
@@ -96,7 +93,7 @@ export function AccountCard({
     failed: string,
   ) => {
     try {
-      if (await attempt()) onChanged();
+      await attempt();
     } catch (error) {
       const users = inUseText(error);
       if (!users) return toast.error(errorMessage(error, failed));
@@ -271,11 +268,7 @@ export function AccountCard({
         </CardContent>
       )}
       {customizing && (
-        <GatewayCustomProvidersDialog
-          account={account}
-          onClose={() => setCustomizing(false)}
-          onChanged={onChanged}
-        />
+        <GatewayCustomProvidersDialog account={account} onClose={() => setCustomizing(false)} />
       )}
       {moving && (
         <MoveDialog

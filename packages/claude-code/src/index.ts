@@ -7,6 +7,7 @@ export {
   type ClaudeWorkerMode,
   type ClaudeWorkerTarget,
   type SandboxWorkerOptions,
+  workerlessLocator,
 } from "./sandbox-worker";
 export { claudeLoginShellLine } from "./sandbox-setup";
 export { discoverClaudePlan, listClaudeCodeModels, type ClaudeCodeModel } from "./models";

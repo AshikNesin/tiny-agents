@@ -13,7 +13,12 @@ import {
   sandboxConnection,
   sandboxHostKeys,
 } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
-import { vmEndpoint, vmHost } from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import {
+  vmEndpoint,
+  vmHost,
+  vmPlace,
+} from "../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
+import { placeSettings } from "../../../apps/web/src/server/api/options/place-settings";
 import {
   generateSshKey,
   generateSshKeyPair,
@@ -61,9 +66,11 @@ describe("feature switches", () => {
   it("give the terminal the sandbox once it is turned on, with no restart", async () => {
     vi.stubEnv("SANDBOX_HOST", "vm.example");
     await turn("sandbox", false);
-    const before = getTerminalService();
+    const terminal = getTerminalService();
+    expect(await terminal.status()).toEqual({ kind: "unconfigured" });
     await turn("sandbox", true);
-    expect(getTerminalService()).not.toBe(before);
+    expect(getTerminalService()).toBe(terminal);
+    expect((await terminal.status()).kind).toBe("unreachable");
   });
 
   it("refuse Computer while the sandbox is off", async () => {
@@ -128,7 +135,7 @@ describe("feature switches", () => {
     const res = await api(app, "/api/v1/code/reviews/inbox", { token });
     expect(res.status).toBe(409);
     expect(JSON.stringify(res.body)).toContain(
-      "Turn on Sandbox and set its host in Settings → Features",
+      "Code projects need a sandbox. Turn on Sandbox in Settings → Features.",
     );
   });
 
@@ -155,7 +162,7 @@ describe("seedFeatures", () => {
       webSearch: false,
       voice: true,
     });
-    expect(vmHost()).toBe("tiny-agents-vm");
+    expect(vmHost(placeSettings(vmPlace, appEnv()))).toBe("tiny-agents-vm");
   });
 
   it("leaves every feature off on a new install, and runs once", () => {
@@ -179,7 +186,11 @@ describe("sandbox SSH key", () => {
     expect(publicKey).toMatch(/^ssh-ed25519 [A-Za-z0-9+/=]+ tiny-agents$/);
     expect((await key()).body.data?.publicKey).toBe(publicKey);
     vi.stubEnv("SANDBOX_HOST", "vm.example");
-    expect(sshPublicKey(vmEndpoint(appEnv(), sandboxHostKeys())?.privateKey ?? "")).toBe(publicKey);
+    expect(
+      sshPublicKey(
+        vmEndpoint(placeSettings(vmPlace, appEnv()), sandboxHostKeys())?.privateKey ?? "",
+      ),
+    ).toBe(publicKey);
   });
 
   it("shows the public half of a key set in SANDBOX_SSH_KEY instead", async () => {

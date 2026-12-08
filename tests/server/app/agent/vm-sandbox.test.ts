@@ -11,29 +11,34 @@ import {
 import {
   vmEndpoint,
   vmHost,
+  vmPlace,
   vmPrivateKey,
   vmPublicKey,
   writeVmPublicKey,
 } from "../../../../apps/web/src/server/api/vm-sandbox/vm-sandbox.place";
-import { appEnv } from "../../../../apps/web/src/server/env";
+import { sshPublicKey } from "../../../../packages/sandbox-sdk/src/ssh/keys";
+import { placeSettings } from "../../../../apps/web/src/server/api/options/place-settings";
+import { appEnv, type AppEnv } from "../../../../apps/web/src/server/env";
 import { db, kv } from "../../../../apps/web/src/server/db";
+
+const vm = (env: AppEnv) => placeSettings(vmPlace, env);
 
 describe("vmHost", () => {
   it("uses an explicit host anywhere, unquoted", () => {
-    expect(vmHost(appEnv({ SANDBOX_HOST: "100.77.69.117", NODE_ENV: "development" }))).toBe(
+    expect(vmHost(vm(appEnv({ SANDBOX_HOST: "100.77.69.117", NODE_ENV: "development" })))).toBe(
       "100.77.69.117",
     );
-    expect(vmHost(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" }))).toBe("my-vm");
+    expect(vmHost(vm(appEnv({ SANDBOX_HOST: '"my-vm"', NODE_ENV: "production" })))).toBe("my-vm");
   });
 
   it("has no default host in production: the host is set in Settings → Features", () => {
-    expect(vmHost(appEnv({ NODE_ENV: "production" }))).toBeUndefined();
-    expect(vmHost(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" }))).toBeUndefined();
+    expect(vmHost(vm(appEnv({ NODE_ENV: "production" })))).toBeUndefined();
+    expect(vmHost(vm(appEnv({ SANDBOX_HOST: "", NODE_ENV: "production" })))).toBeUndefined();
   });
 
   it("means no sandbox elsewhere when unset or empty", () => {
-    expect(vmHost(appEnv({ NODE_ENV: "development" }))).toBeUndefined();
-    expect(vmHost(appEnv({ SANDBOX_HOST: "  ", NODE_ENV: "test" }))).toBeUndefined();
+    expect(vmHost(vm(appEnv({ NODE_ENV: "development" })))).toBeUndefined();
+    expect(vmHost(vm(appEnv({ SANDBOX_HOST: "  ", NODE_ENV: "test" })))).toBeUndefined();
   });
 });
 
@@ -46,11 +51,11 @@ describe("vmEndpoint", () => {
       SANDBOX_USER: '"ops"',
       NODE_ENV: "test",
     });
-    const first = vmEndpoint(env, sandboxHostKeys());
-    const second = vmEndpoint(env, sandboxHostKeys());
+    const first = vmEndpoint(vm(env), sandboxHostKeys());
+    const second = vmEndpoint(vm(env), sandboxHostKeys());
     expect(first).toMatchObject({ host: "vm", port: 2222, user: "ops" });
     expect(first?.hostKeys).toBe(second?.hostKeys);
-    expect(vmEndpoint(appEnv({ NODE_ENV: "development" }), sandboxHostKeys())).toBeUndefined();
+    expect(vmEndpoint(vm(appEnv({ NODE_ENV: "development" })), sandboxHostKeys())).toBeUndefined();
   });
 });
 
@@ -79,14 +84,16 @@ describe("vmPrivateKey", () => {
     "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==\n-----END OPENSSH PRIVATE KEY-----\n";
 
   it("uses a key the app made when none is set, which Tailscale SSH also accepts", () => {
-    const made = vmPrivateKey(appEnv({ SANDBOX_HOST: "vm" }));
+    const made = vmPrivateKey(vm(appEnv({ SANDBOX_HOST: "vm" })));
     expect(made).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----/);
-    expect(vmEndpoint(appEnv({ SANDBOX_HOST: "vm" }), sandboxHostKeys())?.privateKey).toBe(made);
+    expect(vmEndpoint(vm(appEnv({ SANDBOX_HOST: "vm" })), sandboxHostKeys())?.privateKey).toBe(
+      made,
+    );
   });
 
   it("takes an inline key, with \\n escapes from a one-line env file", () => {
     const oneLine = PEM.trim().replaceAll("\n", "\\n");
-    expect(vmPrivateKey(appEnv({ SANDBOX_SSH_KEY: `"${oneLine}"` }))).toBe(PEM);
+    expect(vmPrivateKey(vm(appEnv({ SANDBOX_SSH_KEY: `"${oneLine}"` })))).toBe(PEM);
   });
 
   it("reads a key file, and the endpoint carries it to every SSH user", () => {
@@ -100,7 +107,7 @@ describe("vmPrivateKey", () => {
         SANDBOX_PORT: "2222",
         SANDBOX_SSH_KEY_FILE: file,
       });
-      expect(vmEndpoint(env, sandboxHostKeys())).toMatchObject({
+      expect(vmEndpoint(vm(env), sandboxHostKeys())).toMatchObject({
         host: "127.0.0.1",
         port: 2222,
         privateKey: PEM,
@@ -115,8 +122,8 @@ describe("vmPrivateKey", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const env = appEnv({ SANDBOX_SSH_KEY_FILE: join(tmpdir(), "no-such-sandbox-key") });
-      expect(vmPrivateKey(env)).toBeUndefined();
-      expect(vmPrivateKey(env)).toBeUndefined();
+      expect(vmPrivateKey(vm(env))).toBeUndefined();
+      expect(vmPrivateKey(vm(env))).toBeUndefined();
       expect(error).toHaveBeenCalledTimes(1);
       expect(String(error.mock.calls[0]![0])).toContain("pnpm sandbox:up");
     } finally {
@@ -130,13 +137,54 @@ describe("writeVmPublicKey", () => {
     const dir = mkdtempSync(join(tmpdir(), "sandbox-pub-"));
     try {
       const file = join(dir, "keys", "authorized_keys");
-      writeVmPublicKey(appEnv({ SANDBOX_PUBLIC_KEY_FILE: file }));
+      writeVmPublicKey(vm(appEnv({ SANDBOX_PUBLIC_KEY_FILE: file })));
       const written = readFileSync(file, "utf8");
       expect(written).toMatch(/^ssh-ed25519 \S+ tiny-agents\n$/);
-      expect(written.trim()).toBe(vmPublicKey(appEnv({})));
+      expect(written.trim()).toBe(vmPublicKey(vm(appEnv({}))));
     } finally {
       rmSync(dir, { recursive: true, force: true });
       db.delete(kv).where(eq(kv.key, "OPTION:sandboxSshKey")).run();
     }
+  });
+});
+
+describe("the VM place's settings input", () => {
+  it("reads the host, port and user it is given, not its own store", () => {
+    const given: Record<string, string> = {
+      sandboxHost: "given-vm",
+      sandboxPort: "2200",
+      sandboxUser: "ops",
+    };
+    const input = {
+      env: appEnv({ NODE_ENV: "production", SANDBOX_SSH_KEY_FILE: "/keys/id" }),
+      setting: (key: string) => given[key],
+      stored: () => false,
+      save: () => {},
+    };
+
+    expect(vmPlace.setupHint(input)).toBeUndefined();
+    expect(vmPlace.editor?.(input)).toEqual({
+      host: "given-vm",
+      user: "ops",
+      port: 2200,
+      keyFile: "/keys/id",
+    });
+  });
+
+  it("saves the key it makes through the input, and keeps one it cannot read", () => {
+    const saved = new Map<string, string>();
+    const input = {
+      env: appEnv({}),
+      setting: () => undefined,
+      stored: (key: string) => saved.has(key),
+      save: (key: string, value: string) => void saved.set(key, value),
+    };
+
+    const publicKey = vmPlace.publicKey?.(input);
+
+    expect([...saved.keys()]).toEqual(["sandboxSshKey"]);
+    expect(publicKey).toBe(sshPublicKey(saved.get("sandboxSshKey")!));
+    expect(vmPlace.publicKey?.(input)).toBeNull();
+    expect(saved.size).toBe(1);
   });
 });

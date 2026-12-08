@@ -102,8 +102,14 @@ function useLoadError(
 
 export function useSecretMutation<TVariables, TData>(
   mutationFn: (variables: TVariables) => Promise<TData>,
+  options: { onSuccess?: () => void } = {},
 ): { mutateAsync: (variables: TVariables) => Promise<TData> } {
-  const { mutateAsync, reset } = useMutation({ mutationFn, ...RESOURCE_MUTATION, gcTime: 0 });
+  const { mutateAsync, reset } = useMutation({
+    mutationFn,
+    ...RESOURCE_MUTATION,
+    gcTime: 0,
+    ...(options.onSuccess ? { onSuccess: options.onSuccess } : {}),
+  });
   const run = useCallback(
     async (variables: TVariables) => {
       try {

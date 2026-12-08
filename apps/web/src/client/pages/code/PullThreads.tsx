@@ -5,7 +5,7 @@ import { Badge, Button, Textarea } from "@groot/ui";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { reviewsApi } from "../../lib/reviews-api";
-import { useRefreshOn, useResource } from "../../queries/resource";
+import { useReviewThreads } from "../../lib/code/reviews";
 import type { PullReviewView, PullThreadView } from "../../../shared/api/reviews";
 import { CommentBody, CommentByline } from "./PullComments";
 import type { LineNote } from "./UnifiedDiff";
@@ -183,18 +183,10 @@ function Elsewhere({
 
 export function usePullConversations(
   review: PullReviewView | null,
-  reload: unknown,
 ): ((path: string) => FileConversations) | undefined {
-  const id = review?.id;
-  const threads = useResource(
-    ["code", "reviews", "threads", id],
-    () => reviewsApi.threads({ params: { review: id! } }),
-    "",
-    { enabled: Boolean(id) },
-  );
+  const threads = useReviewThreads(review?.id);
   const data = threads.latest ?? null;
   const read = threads.refresh;
-  useRefreshOn(reload, read);
 
   return useMemo(() => {
     if (!data || !review) return undefined;

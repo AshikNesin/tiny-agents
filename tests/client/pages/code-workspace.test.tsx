@@ -36,6 +36,7 @@ import type { Deleted } from "../../../apps/web/src/shared/api/common";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { streamAt } from "../fakes/sse";
+import { toast } from "sonner";
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
@@ -684,6 +685,82 @@ describe("the Code workspace", () => {
     expect(thread).toHaveAttribute("hidden");
     press("\\");
     expect(thread).not.toHaveAttribute("hidden");
+  });
+
+  it("a merge started with M disables the PR tab's Merge button until it ends", async () => {
+    const pull = (state: "open" | "merged"): ThreadPullsView => ({
+      project,
+      branch: "ta/fix",
+      ahead: 0,
+      uncommitted: 0,
+      landed: null,
+      earlier: [],
+      active: {
+        id: "pr12",
+        number: 12,
+        url: "https://x/12",
+        title: "Fix the login",
+        state,
+        draft: false,
+        headRef: "ta/fix",
+        baseRef: "main",
+        syncedAt: null,
+        autofix: false,
+        loop: { status: "off", reason: null },
+        yolo: null,
+        stalled: [],
+        ignored: [],
+        passes: [],
+        snapshot: {
+          id: "n12",
+          number: 12,
+          url: "https://x/12",
+          title: "Fix the login",
+          body: "",
+          state,
+          draft: false,
+          headRef: "ta/fix",
+          headSha: "abc",
+          baseRef: "main",
+          fromFork: false,
+          headRepo: { owner: "acme", name: "web" },
+          maintainerCanModify: false,
+          mergeable: "mergeable",
+          mergeMethods: ["squash"],
+          inMergeQueue: false,
+          queueRemovals: [],
+          author: "ada",
+          checks: [],
+          reviews: [],
+          threads: [],
+          comments: [],
+        },
+      },
+    });
+    let finish: (view: ThreadPullsView) => void = () => undefined;
+    api.get("/code/threads/:id/pr", () => pull("open"));
+    api.post(
+      "/code/threads/:id/pr/merge",
+      () => new Promise<ThreadPullsView>((resolve) => (finish = resolve)),
+    );
+    useUiStore.setState({ codePane: "pr" });
+    renderAt(`/code/t/${encodeURIComponent(reviewed.id)}`);
+    open(reviewed);
+    const mergeButton = await screen.findByRole("button", { name: "Merge" });
+    expect(mergeButton).toBeEnabled();
+
+    press("M", { shiftKey: true });
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Merge" }));
+
+    await waitFor(() =>
+      expect(posts().map((post) => post.path)).toContain("/code/threads/demo%3Accc/pr/merge"),
+    );
+    expect(mergeButton).toBeDisabled();
+    expect(within(mergeButton).getByRole("status", { name: "Loading" })).toBeInTheDocument();
+
+    await act(async () => finish(pull("merged")));
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Merged #12");
   });
 
   it(": opens the app's command palette, the one menu for every command", async () => {

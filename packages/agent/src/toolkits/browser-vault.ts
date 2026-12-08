@@ -23,14 +23,13 @@ import {
   describeBrowserError,
   parseExemptHosts,
   type BrowserSession,
-  type BrowserSessions,
-  type BrowserTarget,
-  type LiveBrowserTab,
   type SecretFill,
   type SecretFillField,
 } from "@tiny-agents/sandbox/browser";
+import type { BrowserPage } from "./browser-page";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
 import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 export interface BrowserVaultOptions {
   vault?: VaultBroker;
@@ -188,9 +187,6 @@ function normalizeCredentialRequest(
   };
 }
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 async function frameOriginOf(
   session: BrowserSession,
   request: CredentialRequest,
@@ -205,7 +201,7 @@ async function frameOriginOf(
       origin = await session.refOrigin(field.ref);
     } catch (error) {
       throw new Error(
-        `Could not check which site field "${field.key}" (${field.ref}) sits on: ${reasonOf(error)} Take a new snapshot and use a current ref.`,
+        `Could not check which site field "${field.key}" (${field.ref}) sits on: ${errorText(error)} Take a new snapshot and use a current ref.`,
         { cause: error },
       );
     }
@@ -235,11 +231,7 @@ async function frameOriginOf(
   return url.origin;
 }
 
-export function createBrowserVaultTools(
-  options: BrowserVaultOptions,
-  sessions: BrowserSessions,
-  targetOf: (conversationId: number) => Promise<BrowserTarget>,
-) {
+export function createBrowserVaultTools(options: BrowserVaultOptions, page: BrowserPage) {
   const broker = options.vault;
   const tracker = options.ownerWaits;
   const openRequests = new Map<number, number>();
@@ -256,11 +248,8 @@ export function createBrowserVaultTools(
     tracker?.remove(conversation, taskId);
   };
 
-  const peek = async (conversationId: number): Promise<LiveBrowserTab | undefined> =>
-    sessions.peek(await targetOf(conversationId));
-
-  const plannedOrigin = async (conversationId: number): Promise<string | undefined> => {
-    const tab = await peek(conversationId);
+  const plannedOrigin = async (api: ToolExecutionApi): Promise<string | undefined> => {
+    const tab = await page.peek(api);
     if (!tab) return undefined;
     const origin = await currentOrigin(tab.session);
     return /^https?:\/\//.test(origin) ? origin : undefined;
@@ -282,13 +271,13 @@ export function createBrowserVaultTools(
           "Nobody can fill credentials here: this is a scheduled routine run. Use a saved vault item, or say in your reply what is needed.",
         );
       }
-      const tab = await peek(conversation);
+      const tab = await page.peek(api);
       let pageOrigin = "null";
       if (tab) {
         try {
           pageOrigin = await currentOrigin(tab.session);
         } catch (error) {
-          return fail(`Could not read which site the browser is on: ${reasonOf(error)}`);
+          return fail(`Could not read which site the browser is on: ${errorText(error)}`);
         }
       }
       const normalized = normalizeCredentialRequest(args, pageOrigin, options.allowedPrivateHosts);
@@ -323,7 +312,7 @@ export function createBrowserVaultTools(
           });
         } catch (error) {
           return fail(
-            `Could not check the vault for a saved login, so nothing was asked: ${reasonOf(error)}`,
+            `Could not check the vault for a saved login, so nothing was asked: ${errorText(error)}`,
           );
         }
       }
@@ -406,7 +395,7 @@ export function createBrowserVaultTools(
       execute: async (args, api, context) => {
         try {
           if (args.ref) assertRefShape(args.ref);
-          const s = await sessions.actionTurn(await targetOf(Number(api.conversationId)));
+          const s = await page.actionTurn(api);
           const origin = await currentOrigin(s.session);
           let chosen = "password" as FillableField;
           const result = await vaultUseFromSink(
@@ -484,6 +473,7 @@ export function createBrowserVaultTools(
             },
             ORIGIN_MOVED,
           );
+          await s.settle();
           const filled = [
             ...new Set(result.filled.map((key) => key.replace(/_(month|year)$/, ""))),
           ];
@@ -505,7 +495,7 @@ export function createBrowserVaultTools(
         }
       },
       gate: vaultGatePlan(broker, true, async (args: { handle: string }, api) => {
-        const origin = await plannedOrigin(Number(api.conversationId));
+        const origin = await plannedOrigin(api);
         if (!origin) return { refuse: OPEN_PAGE_FIRST };
         return {
           handle: args.handle,
@@ -560,7 +550,7 @@ export function createBrowserVaultTools(
             const asked = await api.snapshot(CredentialRequestDoc, api.taskId, context);
             if (asked?.request) return await askOwner();
           }
-          const s = await sessions.actionTurn(await targetOf(Number(api.conversationId)));
+          const s = await page.actionTurn(api);
           const origin = await currentOrigin(s.session);
           let hasSeed = true;
           const result = await vaultUseFromSink(
@@ -593,6 +583,7 @@ export function createBrowserVaultTools(
                 : { filled: [] },
             ORIGIN_MOVED,
           );
+          await s.settle();
           if (!hasSeed) return await askOwner();
           if (result.filled.length === 0) {
             return fail(
@@ -617,7 +608,7 @@ export function createBrowserVaultTools(
         replaySafe: (args: { handle?: string }) => !args.handle,
         ...vaultGatePlan(broker, false, async (args: { handle?: string }, api) => {
           if (!args.handle) return undefined;
-          const origin = await plannedOrigin(Number(api.conversationId));
+          const origin = await plannedOrigin(api);
           if (!origin) return { refuse: "Open the page asking for the code first." };
           return {
             handle: args.handle,

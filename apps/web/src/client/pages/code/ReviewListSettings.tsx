@@ -1,20 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Spinner } from "../../components/ui/spinner";
-import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/reviews-api";
-import { useResource } from "../../queries/resource";
-import type { ReviewInboxSettings } from "../../../shared/api/reviews";
-import { INBOX_SETTINGS_KEY } from "./ReviewList";
+import { useReviewActions, useReviewInboxSettings } from "../../lib/code/reviews";
 import { SettingsGroup, SettingsRow, SwitchRow, TextField, list } from "./SettingsRows";
 
 export function ReviewListSettings() {
-  const client = useQueryClient();
-  const stored = useResource(
-    INBOX_SETTINGS_KEY,
-    () => reviewsApi.settings(),
-    "Could not read your review list settings.",
-  );
+  const stored = useReviewInboxSettings();
+  const save = useReviewActions().saveInboxSettings;
   const settings = stored.latest;
   if (!settings) {
     return (
@@ -23,14 +14,6 @@ export function ReviewListSettings() {
       </div>
     );
   }
-  const save = async (change: Partial<ReviewInboxSettings>) => {
-    try {
-      client.setQueryData(INBOX_SETTINGS_KEY, await reviewsApi.saveSettings({ body: change }));
-      void client.invalidateQueries({ queryKey: ["code", "reviews", "inbox"] });
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not save the review list settings."));
-    }
-  };
   return (
     <>
       <SettingsGroup title="Show">

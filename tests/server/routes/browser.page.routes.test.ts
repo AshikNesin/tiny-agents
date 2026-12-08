@@ -168,8 +168,8 @@ describe("browser page routes", () => {
     vi.stubEnv("SANDBOX_HOST", "");
     const res = await call("/api/v1/browser");
     expect(res.body.data.liveView).toBe(false);
-    expect(res.body.data.setupHint).toMatch(
-      /Turn on Sandbox and set its host in Settings → Features/,
+    expect(res.body.data.setupHint).toBe(
+      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Set the sandbox host in Settings → Features.",
     );
   });
 

@@ -12,6 +12,8 @@ export interface PlaceField {
 export interface PlaceSettings<Key extends string, Env> {
   env: Env;
   setting(key: Key): string | undefined;
+  stored(key: Key): boolean;
+  save(key: Key, value: string): void;
 }
 
 export interface PlaceInput<Key extends string, Env> extends PlaceSettings<Key, Env> {
@@ -42,9 +44,9 @@ export interface SandboxPlace<
   options?: Readonly<Record<Key, Field>>;
   target(input: PlaceInput<Key, Env>): SandboxTarget | undefined;
   setupHint(input: PlaceSettings<Key, Env>): string | undefined;
-  publicKey?(env: Env): string | null;
-  editor?(env: Env): PlaceEditorTarget | null;
-  prepare?(env: Env): void;
+  publicKey?(input: PlaceSettings<Key, Env>): string | null;
+  editor?(input: PlaceSettings<Key, Env>): PlaceEditorTarget | null;
+  prepare?(input: PlaceSettings<Key, Env>): void;
 }
 
 export interface SettingsPlace<

@@ -66,7 +66,7 @@ export async function addGuest(data: CreateUserDTO): Promise<GuestData> {
 }
 
 export async function removeGuest(userId: number): Promise<GuestRemoved> {
-  if (!(await isGuestAccount(userId))) throw Boom.notFound("Guest not found");
+  if (!isGuestAccount(userId)) throw Boom.notFound("Guest not found");
   await db.delete(users).where(eq(users.id, userId));
   revokeLiveAccess({ userId });
   return { removed: true };
