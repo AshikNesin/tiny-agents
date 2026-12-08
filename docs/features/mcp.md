@@ -4,7 +4,7 @@ Every groot app is a remote [Model Context Protocol](https://modelcontextprotoco
 server. MCP clients such as Claude, ChatGPT, Cursor and VS Code connect to
 `<ORIGIN>/mcp` and call the app's tools as the signed-in user. A client signs
 in through the app's built-in OAuth 2.1 server, or sends an API key the user
-made in **Settings → MCP**. Both runtimes serve it: Node and Cloudflare Workers.
+made in **Settings → MCP**.
 
 ## What ships
 
@@ -174,8 +174,7 @@ and grants.
 | `refreshTokenTtlSeconds`    | 30 days | Restarts on every refresh                                      |
 
 `config.rateLimits.oauth` (60 requests per 15 minutes per IP) covers the four
-`/oauth/*` endpoints. On Workers, bind `OAUTH_RATE_LIMITER` to count across
-isolates (see [Deploy (Workers)](../guides/deploy-cloudflare.md)).
+`/oauth/*` endpoints.
 
 **`ORIGIN` must be the public URL.** The issuer, the resource and every URL
 in the metadata come from it. A client refuses metadata whose issuer does not
@@ -186,11 +185,8 @@ match the URL it fetched.
 - **Node**: `isServerRoute()` in `apps/web/src/server/static-assets.ts` sends
   `/mcp`, `/oauth/*` and `/.well-known/*` to the app rather than to Vite (in
   development) or the SPA fallback (in production).
-- **Workers**: `wrangler.jsonc` lists the same paths in `run_worker_first`.
-  The SDK's `workerd` build validates tool schemas with `@cfworker/json-schema`,
-  since Workers cannot run Ajv's generated code.
 - `subscriptions/listen` streams, and the `notify` change events behind them,
-  are held in memory, per process on Node and per isolate on Workers.
+  are held in memory, per process.
 
 ## Tests
 
