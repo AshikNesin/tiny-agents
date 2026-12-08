@@ -13,10 +13,8 @@ import { threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
 import { listOrder, statusSections } from "../../lib/code/list";
 import { reviewPath, useProjects } from "../../lib/code/projects";
-import { pullsApi } from "../../lib/pulls-api";
 import { reviewsApi } from "../../lib/reviews-api";
 import { usePullActions } from "../../lib/code/use-thread-pulls";
-import { errorMessage } from "../../lib/errors";
 import type { WorkflowName } from "../../../shared/code-status";
 import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
 import { useThreadRow } from "../../lib/code/use-thread";
@@ -199,35 +197,32 @@ export function CodeWorkspace() {
   );
   const confirm = useConfirm();
   const prNumber = row?.pr?.number;
+  const {
+    runWorkflow: startWorkflow,
+    pushCommits,
+    createPull,
+    pushBase: pushBaseBranch,
+    merge: mergePull,
+  } = usePullActions(threadId ?? "");
   const runWorkflow = useCallback(
     (name: WorkflowName) => {
-      if (!threadId) return;
-      void pullsApi
-        .runWorkflow({ params: { id: threadId, name } })
-        .then((result) =>
-          result.started
-            ? toast.success("Started. The agent works in this thread.")
-            : toast.message(result.reason ?? "Nothing to do."),
-        )
-        .catch((error: unknown) => toast.error(errorMessage(error, "Could not start it.")));
+      if (threadId) startWorkflow(name);
     },
-    [threadId],
+    [threadId, startWorkflow],
   );
-  const { act } = usePullActions(threadId ?? "");
+  const hasPull = Boolean(row?.pr);
   const publish = useCallback(() => {
     if (!threadId) return;
     setPane("pr");
-    void act("publish", () =>
-      pullsApi.publish({ params: { id: threadId }, body: { commit: true } }),
-    ).then((done) => done && toast.success("Pushed to GitHub"));
-  }, [threadId, setPane, act]);
+    if (hasPull) pushCommits();
+    else createPull({ commit: true });
+  }, [threadId, hasPull, setPane, pushCommits, createPull]);
+  const baseBranch = project?.baseBranch;
   const pushBase = useCallback(() => {
-    if (!threadId) return;
+    if (!threadId || !baseBranch) return;
     setPane("pr");
-    void act("push", () => pullsApi.pushBase({ params: { id: threadId } })).then(
-      (done) => done && toast.success("Pushed to GitHub"),
-    );
-  }, [threadId, setPane, act]);
+    pushBaseBranch(baseBranch);
+  }, [threadId, baseBranch, setPane, pushBaseBranch]);
   const archiveThread = useArchive();
   const archive = useCallback(() => {
     if (!threadId) return;
@@ -241,12 +236,9 @@ export function CodeWorkspace() {
       description: "It merges on GitHub with the repository's default method.",
       confirmLabel: "Merge",
     }).then((yes) => {
-      if (!yes) return;
-      void act("merge", () => pullsApi.merge({ params: { id: threadId }, body: {} })).then(
-        (done) => done && toast.success(`Merged #${prNumber}`),
-      );
+      if (yes) mergePull(prNumber);
     });
-  }, [threadId, prNumber, setPane, confirm, act]);
+  }, [threadId, prNumber, setPane, confirm, mergePull]);
   const commenting = useThreadCommenting(threadId, (text) => {
     setInsert({ text, nonce: Date.now() });
     if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);

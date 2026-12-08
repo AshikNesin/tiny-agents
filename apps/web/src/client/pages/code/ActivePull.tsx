@@ -16,6 +16,7 @@ import { PullChecks } from "./PullChecks";
 import { PullComments } from "./PullComments";
 import { autofixLabels } from "../../../shared/machines/autofix";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
+import type { PullVerb } from "../../lib/code/use-thread-pulls";
 
 const OUTCOME_LABEL: Record<string, string> = {
   pushed: "Pushed",
@@ -42,7 +43,7 @@ export function ActivePull({
 }: {
   threadId: string;
   pr: PullView;
-  busy: string | null;
+  busy: PullVerb | null;
   onAutofix(enabled: boolean): void;
   onFix(workflow: WorkflowName): void;
   onMerge(method: MergeMethod): void;
@@ -121,7 +122,7 @@ export function ActivePull({
             title="Resolves every open comment, waits for the checks, then merges by itself"
             data-testid="code-yolo-merge"
           >
-            {busy === "arm YOLO Merge" ? <Spinner /> : <Zap />}
+            {busy === "yolo" ? <Spinner /> : <Zap />}
             YOLO Merge
           </Button>
         )}
@@ -139,7 +140,7 @@ export function ActivePull({
             title="The agent answers the open review comments in this thread"
             data-testid="code-address-comments"
           >
-            {busy === "start a pass" ? <Spinner /> : <Wrench />}
+            {busy === "runWorkflow" ? <Spinner /> : <Wrench />}
             Address comments
             <Kbd keys="a" />
           </Button>
@@ -199,7 +200,7 @@ export function ActivePull({
             title="A draft is not ready for review, and cannot be merged"
           >
             <span className="min-w-0 flex-1">Draft</span>
-            {(busy === "mark it ready" || busy === "convert it to a draft") && <Spinner />}
+            {busy === "draft" && <Spinner />}
             <Switch
               checked={pr.draft}
               onCheckedChange={onDraft}

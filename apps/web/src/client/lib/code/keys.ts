@@ -4,6 +4,7 @@ export const codeKeys = {
   projectChat: (projectId: string) => ["code", "project-chat", projectId] as const,
   reviewDetail: (reviewId: string) => ["code", "reviews", "detail", reviewId] as const,
   threadPulls: (id: string) => ["code", "thread-pulls", id] as const,
+  pullActions: (id: string) => ["code", "pull-actions", id] as const,
   reviewFiles: (id: string, scope?: string) =>
     scope === undefined
       ? (["code", "review-files", id] as const)
