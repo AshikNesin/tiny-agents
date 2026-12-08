@@ -1,10 +1,10 @@
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
-import type { HarnessInstance } from "@tiny-agents/code/server";
+import type { CreateThreadInput, HarnessInstance } from "@tiny-agents/code/server";
 import type { CodeProjectRow } from "../../db";
 import { codeHub, holdSendLock, type CodeHub, type SendLock } from "./code.hub";
-import { startProjectThread, type ProjectThreadInput } from "./code.projects";
+import { openThread, startProjectThread, type ProjectThreadInput } from "./code.projects";
 import { startRun, stopRun, type RunTrigger } from "./code.runs";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
@@ -32,7 +32,7 @@ async function bookkeep(threadId: string, trigger: RunTrigger, follow: boolean):
   hub?.listChanged();
 }
 
-export async function recordTurn(
+async function recordTurn(
   threadId: string,
   trigger: RunTrigger,
   follow = trigger.trigger === "owner",
@@ -81,11 +81,28 @@ export async function startFirstTurn(
   trigger: RunTrigger,
 ): Promise<{ threadId: string }> {
   const started = await startProjectThread(project, instance, input);
-  await startRun(started.threadId, trigger).catch(
-    keepTheSentTurnWhenBookkeepingFails(started.threadId),
-  );
-  void codeHub()?.refresh(instance.id);
+  await firstRun(instance, started.threadId, trigger);
   return started;
+}
+
+export async function startTurnIn(
+  instance: HarnessInstance,
+  create: CreateThreadInput & { cwd: string },
+  title: string,
+  trigger: RunTrigger,
+): Promise<string> {
+  const { threadId } = await openThread(instance, create, { title });
+  await firstRun(instance, threadId, trigger);
+  return threadId;
+}
+
+async function firstRun(
+  instance: HarnessInstance,
+  threadId: string,
+  trigger: RunTrigger,
+): Promise<void> {
+  await startRun(threadId, trigger).catch(keepTheSentTurnWhenBookkeepingFails(threadId));
+  void codeHub()?.refresh(instance.id);
 }
 
 export async function stopTurn(target: SendTarget): Promise<void> {

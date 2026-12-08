@@ -11,6 +11,8 @@ import { fakeHarness, type FakeHarness } from "../fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "./local-exec";
 import { fakeGitHub, type FakeGitHub } from "./fake-github";
 import type { ProjectView } from "../../../../apps/web/src/shared/api/code";
+import { reviewsPlugin } from "../../../../apps/web/src/server/api/reviews/reviews.plugin";
+import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 
 const token = await authToken("code-delete@example.com");
 const app = createTestApp();
@@ -19,6 +21,7 @@ let local: LocalExec;
 let bare: string;
 let github: FakeGitHub;
 let harness: FakeHarness;
+let stopReviews: (() => void | Promise<void>) | undefined;
 
 beforeEach(async () => {
   await resetAppTables();
@@ -54,9 +57,11 @@ beforeEach(async () => {
     },
   });
   setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+  stopReviews = reviewsPlugin.start!({} as PluginHost)?.stop;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await stopReviews?.();
   setCodeHub(undefined);
   installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
@@ -91,7 +96,7 @@ async function newThread(projectId: string) {
 }
 
 describe("deleting a project", () => {
-  it("removes its threads' worktrees from the sandbox instead of stranding them", async () => {
+  it("removes its threads' and reviews' worktrees from the sandbox instead of stranding them", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     await sh(
@@ -101,6 +106,8 @@ describe("deleting a project", () => {
     expect(existsSync(thread.worktree)).toBe(true);
 
     const review = `${project.checkoutPath.replace(/\/checkout$/, "")}/reviews/pr-7`;
+    await sh(local, `git -C ${project.checkoutPath} worktree add --quiet --detach ${review}`);
+    expect(existsSync(review)).toBe(true);
     await db.insert(codeReviews).values({
       projectId: project.id,
       number: 7,
@@ -114,6 +121,7 @@ describe("deleting a project", () => {
     const deleted = await call("DELETE", `/projects/${project.id}`);
     expect(deleted.status).toBe(200);
     expect(existsSync(thread.worktree)).toBe(false);
+    expect(existsSync(review)).toBe(false);
     expect((await db.select().from(codeProjects)).filter((p) => p.id === project.id)).toEqual([]);
     const threads = await db.select().from(codeThreads).where(eq(codeThreads.id, thread.id));
     expect(threads[0]?.projectId).toBeNull();

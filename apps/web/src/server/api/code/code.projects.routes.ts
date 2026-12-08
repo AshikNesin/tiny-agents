@@ -12,9 +12,8 @@ import {
   projectEndpoints as P,
   type CheckpointView,
 } from "../../../shared/api/code";
-import { reviewComments, reviewIdOfKey } from "../reviews/reviews.service";
 import { terminalIn } from "../terminal/terminal.open";
-import { reviewRange } from "./code.worktrees";
+import { worktreeOf } from "./code.worktrees";
 import {
   codeGitHub,
   disconnectGitHubApp,
@@ -197,7 +196,7 @@ router.on(P.revert, "signedIn", async (c) => {
 
 router.on(P.reviewFiles, async (c) => {
   const id = threadParam(c.req.param("id"));
-  const { ws, worktree, from, to, viewable } = await reviewRange(id, c.req.query("scope"));
+  const { ws, worktree, from, to, viewable } = await worktreeOf(id).range(c.req.query("scope"));
   const files = to === from ? [] : await ws.files(worktree, from, to).catch(saying);
   return reply(
     c,
@@ -210,7 +209,7 @@ router.on(P.reviewFiles, async (c) => {
 router.on(P.reviewFile, async (c) => {
   const id = threadParam(c.req.param("id"));
   const path = safePath(c.req.query("path"));
-  const { ws, worktree, from, to } = await reviewRange(id, c.req.query("scope"));
+  const { ws, worktree, from, to } = await worktreeOf(id).range(c.req.query("scope"));
   return reply(c, {
     path,
     ...(await ws.file(worktree, path, from, to).catch(saying)),
@@ -228,7 +227,7 @@ router.on(P.editFile, "signedIn", async (c) => {
     }),
   );
   const path = safePath(body.path);
-  const { worktree, ws } = await reviewRange(id);
+  const { worktree, ws } = await worktreeOf(id).range();
   const expected = createHash("sha256").update(body.original, "utf8").digest("hex");
   const outcome = await ws.writeFile(worktree, path, expected, body.content).catch(saying);
   if (outcome === "outside") {
@@ -285,14 +284,8 @@ router.on(P.setViewed, "signedIn", async (c) => {
   return reply(c, { viewed: body.viewed });
 });
 
-async function draftsOf(c: Context<AppEnv>) {
-  const id = threadParam(c.req.param("id"));
-  const target = c.req.query("target");
-  if (target === undefined) return threadReview(id);
-  if (target !== "github") throw Boom.badRequest("Unknown comment target.");
-  const reviewId = reviewIdOfKey(id);
-  if (!reviewId) throw Boom.badRequest("Only a pull request review has GitHub comments.");
-  return reviewComments(reviewId);
+function draftsOf(c: Context<AppEnv>) {
+  return worktreeOf(threadParam(c.req.param("id"))).drafts(c.req.query("target"));
 }
 
 router.on(P.drafts, async (c) => reply(c, await (await draftsOf(c)).drafts()));

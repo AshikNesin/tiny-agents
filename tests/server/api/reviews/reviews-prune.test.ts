@@ -8,6 +8,8 @@ import { FIXED_NOW } from "../../../test-clock";
 import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { pruneReviewCheckouts } from "../../../../apps/web/src/server/api/reviews/reviews.prune";
+import { reviewsPlugin } from "../../../../apps/web/src/server/api/reviews/reviews.plugin";
+import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import type { ProjectView, ReviewFile } from "../../../../apps/web/src/shared/api/code";
 import type { PullReviewView } from "../../../../apps/web/src/shared/api/reviews";
 import { bareRepo, localExec, sh, type LocalExec } from "../../code/projects/local-exec";
@@ -21,6 +23,7 @@ const AN_HOUR_LATER = new Date(Date.parse(FIXED_NOW) + 3_600_000);
 let local: LocalExec;
 let bare: string;
 let github: FakeGitHub;
+let stopReviews: (() => void | Promise<void>) | undefined;
 
 beforeEach(async () => {
   await resetAppTables();
@@ -45,9 +48,11 @@ beforeEach(async () => {
       },
     },
   });
+  stopReviews = reviewsPlugin.start!({} as PluginHost)?.stop;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await stopReviews?.();
   installAppForTests({ codeGitHub: undefined });
   local.cleanup();
 });
