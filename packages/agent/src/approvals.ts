@@ -2,7 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import {
   defineDoc,
   type ConversationId,
-  type TaskId,
+  type Harness,
   type ToolExecutionApi,
   type ToolExecutionResult,
   type ToolPark,
@@ -16,10 +16,7 @@ import { GrantsDoc, VAULT_KINDS } from "./vault";
 import {
   isParked,
   parkForOwner,
-  pendingToolTask,
-  sealedAsNotPending,
-  wakeOwnerWait,
-  type HostTx,
+  settleOwnerWait,
   type WaitInfo,
   type WaitTracker,
 } from "./waiting";
@@ -130,43 +127,54 @@ export function declinedResult(
   };
 }
 
-export async function recordDecision(
-  tx: HostTx,
+export function recordDecision(
+  harness: Pick<Harness, "commit">,
   conversation: number,
   taskId: number,
   decision: ApprovalDecision,
-  options: { grant?: boolean } = {},
+  options: { grant?: boolean },
+  context: Context,
 ): Promise<void> {
-  const id = taskId as TaskId;
-  const notPending = () => new ApprovalNotPendingError(taskId);
-  await pendingToolTask(tx, id, conversation, notPending);
-  const doc = await tx.doc(ApprovalDoc, id);
-  if (doc.asked !== true || doc.status !== "pending") throw notPending();
-  await wakeOwnerWait(tx, ApprovalDoc, id);
-  doc.status = decision;
-  if (decision === "approved" && options.grant && doc.grant) {
-    const grants = await tx.doc(GrantsDoc, conversation as ConversationId);
-    if (!grants.grants.includes(doc.grant)) grants.grants.push(doc.grant);
-  }
+  return settleOwnerWait(
+    harness,
+    taskId,
+    {
+      doc: ApprovalDoc,
+      conversation,
+      notPending: () => new ApprovalNotPendingError(taskId),
+      pending: (doc) => doc.asked === true && doc.status === "pending",
+      write: async (doc, tx) => {
+        doc.status = decision;
+        if (decision === "approved" && options.grant && doc.grant) {
+          const grants = await tx.doc(GrantsDoc, conversation as ConversationId);
+          if (!grants.grants.includes(doc.grant)) grants.grants.push(doc.grant);
+        }
+      },
+    },
+    context,
+  );
 }
 
-export async function recordYoloDecision(
-  tx: HostTx,
+export function recordYoloDecision(
+  harness: Pick<Harness, "commit">,
   conversation: number,
   taskId: number,
+  context: Context,
 ): Promise<void> {
-  const id = taskId as TaskId;
-  const notPending = () => new ApprovalNotPendingError(taskId);
-  await pendingToolTask(tx, id, conversation, notPending);
-  const doc = await tx.doc(ApprovalDoc, id);
-  if (doc.asked !== true || doc.status !== "pending" || doc.vault === true) throw notPending();
-  await wakeOwnerWait(tx, ApprovalDoc, id);
-  doc.status = "approved";
-}
-
-export function approvalNotPending(error: unknown, taskId: number): never {
-  if (error instanceof ApprovalNotPendingError) throw error;
-  return sealedAsNotPending(error, () => new ApprovalNotPendingError(taskId));
+  return settleOwnerWait(
+    harness,
+    taskId,
+    {
+      doc: ApprovalDoc,
+      conversation,
+      notPending: () => new ApprovalNotPendingError(taskId),
+      pending: (doc) => doc.asked === true && doc.status === "pending" && doc.vault !== true,
+      write: (doc) => {
+        doc.status = "approved";
+      },
+    },
+    context,
+  );
 }
 
 export interface GatePlan {

@@ -19,7 +19,6 @@ import { createNodePhotonImages } from "@earendil-works/pi-durable/images/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import {
   ApprovalNotPendingError,
-  approvalNotPending,
   recordDecision,
   recordYoloDecision,
   type ApprovalDecision,
@@ -68,7 +67,6 @@ import { compilePolicy } from "./policy";
 import {
   createQuestionsCapability,
   QuestionNotPendingError,
-  questionNotPending,
   recordAnswers,
 } from "./toolkits/questions";
 import { finishedReplyOf } from "./replies";
@@ -321,23 +319,10 @@ export class AgentRuntime {
         ...(options.hooks ? { toolHooks: options.hooks } : {}),
         report,
         store: {
-          decide: async (conversation, taskId, decision, grant) => {
-            try {
-              await harness!.commit(
-                (tx) => recordDecision(tx, conversation, taskId, decision, grant),
-                ctx,
-              );
-            } catch (error) {
-              approvalNotPending(error, taskId);
-            }
-          },
-          approveForYolo: async (conversation, taskId) => {
-            try {
-              await harness!.commit((tx) => recordYoloDecision(tx, conversation, taskId), ctx);
-            } catch (error) {
-              approvalNotPending(error, taskId);
-            }
-          },
+          decide: (conversation, taskId, decision, grant) =>
+            recordDecision(harness!, conversation, taskId, decision, grant, ctx),
+          approveForYolo: (conversation, taskId) =>
+            recordYoloDecision(harness!, conversation, taskId, ctx),
           grant: (conversation, grant) =>
             harness!.commit(async (tx) => {
               const grants = await tx.doc(GrantsDoc, conversation as ConversationId);
@@ -600,11 +585,7 @@ export class AgentRuntime {
   }
 
   async settleCredentialRequest(taskId: number, outcome: CredentialRequestOutcome): Promise<void> {
-    try {
-      await this.#store.harness.commit((tx) => settleRequest(tx, taskId, outcome), ctx);
-    } catch (error) {
-      credentialRequestNotPending(error, taskId);
-    }
+    await settleRequest(this.#store.harness, taskId, outcome, ctx);
   }
 
   pendingQuestions(ref: ConversationRef): number {
@@ -617,14 +598,7 @@ export class AgentRuntime {
     answers: OwnerAnswer[] | null,
     options: { answeredBy?: string } = {},
   ): Promise<void> {
-    try {
-      await this.#store.harness.commit(
-        (tx) => recordAnswers(tx, ref, taskId, answers, options.answeredBy),
-        ctx,
-      );
-    } catch (error) {
-      questionNotPending(error, taskId);
-    }
+    await recordAnswers(this.#store.harness, ref, taskId, answers, options.answeredBy, ctx);
   }
 
   async dismissQuestions(ref: ConversationRef): Promise<void> {
