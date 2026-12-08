@@ -1,3 +1,5 @@
+import { stripVTControlCharacters } from "node:util";
+
 const CLOSED =
   /has been closed|Target closed|Session closed|Connection closed|Browser closed|Not connected|Channel closed|ERR_STREAM_DESTROYED|ECONNRESET|EPIPE/i;
 
@@ -53,4 +55,39 @@ export async function metInTime(wait: Promise<unknown>): Promise<boolean> {
     if (isTimeout(error)) return false;
     throw error;
   }
+}
+
+const SNIPPET_LIMIT = 160;
+
+function plainLog(error: unknown): string {
+  return stripVTControlCharacters(messageOf(error));
+}
+
+export function missingRef(ref: string): Error {
+  return new Error(
+    `${ref} is not on the page now. Refs change when the page changes: take browser_snapshot for new refs. Nothing was done.`,
+  );
+}
+
+export function describeActionFailure(ref: string, error: unknown): Error {
+  const log = plainLog(error);
+  const covered = /- (<.+?>.*?) intercepts pointer events/.exec(log)?.[1];
+  if (covered) {
+    const cover = covered.length > SNIPPET_LIMIT ? `${covered.slice(0, SNIPPET_LIMIT)}…` : covered;
+    return new Error(
+      `${ref} is covered by ${cover}. Close or accept that first (find it with browser_snapshot), then try again. Nothing was done.`,
+    );
+  }
+  if (/element is not enabled/.test(log)) return new Error(`${ref} is disabled. Nothing was done.`);
+  if (/element is not visible/.test(log)) {
+    return new Error(
+      `${ref} is not visible. Open the menu or section that holds it, or scroll, then try again. Nothing was done.`,
+    );
+  }
+  if (/element is not editable/.test(log)) {
+    return new Error(`${ref} is read-only. Nothing was done.`);
+  }
+  if (isTimeout(error) && !/locator resolved to/.test(log)) return missingRef(ref);
+  const head = log.split("\n")[0] ?? log;
+  return new Error(head.length > 300 ? `${head.slice(0, 300)}…` : head);
 }

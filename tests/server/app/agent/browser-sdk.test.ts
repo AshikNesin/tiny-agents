@@ -47,9 +47,11 @@ async function chromeWithDebugPort(): Promise<string> {
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
-  cleanups.push(() => {
+  const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  cleanups.push(async () => {
     child.kill("SIGKILL");
-    rmSync(profile, { recursive: true, force: true });
+    await exited;
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
   return new Promise((resolve, reject) => {
     let seen = "";

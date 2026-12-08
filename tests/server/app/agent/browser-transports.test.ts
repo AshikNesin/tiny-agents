@@ -553,6 +553,7 @@ describe("page interaction", () => {
       getByRef: (ref: string) => {
         calls.push(`ref:${ref}`);
         return {
+          count: async () => 1,
           evaluate: async (fn: (el: unknown) => string) => {
             calls.push("eval");
             return fn(element);

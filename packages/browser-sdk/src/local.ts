@@ -6,7 +6,7 @@ import { centerOf, HIDE_AGENT_CUE, hideAgentCue, showAgentCue } from "./agent-cu
 import { fillSecretFields, pageOrigin, refOrigin } from "./fill";
 import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
 import { compactSnapshot, tidyText } from "./snapshot";
-import { metInTime, survived, waitTimedOut } from "./failures";
+import { describeActionFailure, metInTime, missingRef, survived, waitTimedOut } from "./failures";
 import { alreadyClosed } from "./failures";
 import { PROXY_BYPASS_FLAG, REFUSED_HEADER, startEgressProxy } from "./egress-proxy";
 import type { BrowserSession, BrowserVnc, OpenBrowserOptions } from "./session";
@@ -574,9 +574,24 @@ async function titleOf(page: Page): Promise<string | undefined> {
   return title?.trim() || undefined;
 }
 
-async function clickRef(page: Page, ref: string) {
+async function onPage(page: Page, ref: string): Promise<Locator> {
   assertRefShape(ref);
-  await page.getByRef(ref).click({ timeout: ACTION_TIMEOUT_MS });
+  const locator = page.getByRef(ref);
+  if ((await locator.count()) === 0) throw missingRef(ref);
+  return locator;
+}
+
+async function explained<T>(ref: string, action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    throw describeActionFailure(ref, error);
+  }
+}
+
+async function clickRef(page: Page, ref: string) {
+  const locator = await onPage(page, ref);
+  await explained(ref, () => locator.click({ timeout: ACTION_TIMEOUT_MS }));
   return { url: page.url() };
 }
 
@@ -610,15 +625,16 @@ async function fieldKind(locator: Locator, ref: string): Promise<"text" | "set" 
 }
 
 async function typeRef(page: Page, ref: string, text: string) {
-  assertRefShape(ref);
-  const locator = page.getByRef(ref);
+  const locator = await onPage(page, ref);
   const kind = await fieldKind(locator, ref);
-  if (kind === "select") {
-    await locator.selectOption(text, { timeout: ACTION_TIMEOUT_MS });
-    return { url: page.url() };
-  }
-  if (kind === "text") await locator.click({ timeout: ACTION_TIMEOUT_MS });
-  await locator.fill(text, { timeout: ACTION_TIMEOUT_MS });
+  await explained(ref, async () => {
+    if (kind === "select") {
+      await locator.selectOption(text, { timeout: ACTION_TIMEOUT_MS });
+      return;
+    }
+    if (kind === "text") await locator.click({ timeout: ACTION_TIMEOUT_MS });
+    await locator.fill(text, { timeout: ACTION_TIMEOUT_MS });
+  });
   return { url: page.url() };
 }
 
