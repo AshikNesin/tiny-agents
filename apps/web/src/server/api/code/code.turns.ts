@@ -1,15 +1,18 @@
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { threadIdOf, type SendInput } from "@tiny-agents/code/contracts";
+import type { HarnessInstance } from "@tiny-agents/code/server";
+import type { CodeProjectRow } from "../../db";
 import { noteOwnerInput } from "../pulls/pulls.service";
 import { codeHub, holdSendLock, type CodeHub, type SendLock } from "./code.hub";
-import { startRun, type RunTrigger } from "./code.runs";
+import { startProjectThread, type ProjectThreadInput } from "./code.projects";
+import { startRun, stopRun, type RunTrigger } from "./code.runs";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
-async function rowOf(threadId: string, owner: boolean): Promise<string | undefined> {
+async function rowOf(threadId: string, follow: boolean): Promise<string | undefined> {
   const ref = threadRef(threadId);
   if (!ref) return undefined;
-  if (owner) return ensureThread(ref.instanceId, ref.nativeId, { followed: true });
+  if (follow) return ensureThread(ref.instanceId, ref.nativeId, { followed: true });
   const id = threadKey(ref.instanceId, ref.nativeId);
   return id === threadIdOf(ref.instanceId, ref.nativeId) ? undefined : id;
 }
@@ -19,22 +22,25 @@ function keepTheSentTurnWhenBookkeepingFails(threadId: string) {
     logger.warn({ error, threadId }, "Code: a sent turn could not be recorded");
 }
 
-async function bookkeep(threadId: string, trigger: RunTrigger): Promise<void> {
-  const owner = trigger.trigger === "owner";
-  const id = await rowOf(threadId, owner);
+async function bookkeep(threadId: string, trigger: RunTrigger, follow: boolean): Promise<void> {
+  const id = await rowOf(threadId, follow);
   if (!id) return;
   await startRun(id, trigger);
-  if (!owner) return;
+  if (trigger.trigger !== "owner") return;
   await setAttention(id, null);
   await noteOwnerInput(id);
   codeHub()?.listChanged();
 }
 
-export async function recordTurn(threadId: string, trigger: RunTrigger): Promise<void> {
-  await bookkeep(threadId, trigger).catch(keepTheSentTurnWhenBookkeepingFails(threadId));
+export async function recordTurn(
+  threadId: string,
+  trigger: RunTrigger,
+  follow = trigger.trigger === "owner",
+): Promise<void> {
+  await bookkeep(threadId, trigger, follow).catch(keepTheSentTurnWhenBookkeepingFails(threadId));
 }
 
-type SendTarget = NonNullable<ReturnType<CodeHub["resolve"]>>;
+export type SendTarget = NonNullable<ReturnType<CodeHub["resolve"]>>;
 
 export function withSendLock<T>(
   threadId: string,
@@ -45,15 +51,44 @@ export function withSendLock<T>(
   return holdSendLock(hub, key, (lock) => work(hub?.resolve(threadId), lock));
 }
 
+export async function sendLocked(
+  _lock: SendLock,
+  target: SendTarget,
+  input: SendInput,
+  trigger: RunTrigger,
+  follow?: boolean,
+): Promise<{ status: "accepted" | "queued" }> {
+  const result = await target.instance.send(target.nativeId, input);
+  await recordTurn(target.id, trigger, follow);
+  return result;
+}
+
 export async function sendTurn(
   threadId: string,
   input: SendInput,
   trigger: RunTrigger,
 ): Promise<{ status: "accepted" | "queued" }> {
-  return withSendLock(threadId, async (target) => {
+  return withSendLock(threadId, async (target, lock) => {
     if (!target) throw Boom.notFound("No harness serves this thread");
-    const result = await target.instance.send(target.nativeId, input);
-    await recordTurn(target.id, trigger);
-    return result;
+    return sendLocked(lock, target, input, trigger);
   });
+}
+
+export async function startFirstTurn(
+  project: CodeProjectRow,
+  instance: HarnessInstance,
+  input: ProjectThreadInput,
+  trigger: RunTrigger,
+): Promise<{ threadId: string }> {
+  const started = await startProjectThread(project, instance, input);
+  await startRun(started.threadId, trigger).catch(
+    keepTheSentTurnWhenBookkeepingFails(started.threadId),
+  );
+  void codeHub()?.refresh(instance.id);
+  return started;
+}
+
+export async function stopTurn(target: SendTarget): Promise<void> {
+  await stopRun(target.id);
+  await target.instance.interrupt(target.nativeId);
 }

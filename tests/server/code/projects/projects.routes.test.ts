@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plu
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import { createNamespaceKv } from "@groot/core/kv";
 import { FIXED_NOW } from "../../../test-clock";
@@ -22,6 +22,7 @@ import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import {
   codeHub,
   createCodeHub,
+  holdSendLock,
   setCodeHub,
 } from "../../../../apps/web/src/server/api/code/code.hub";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
@@ -950,6 +951,88 @@ describe("Auto-fix", () => {
       },
     ];
     expect((await pr(thread.id)).active?.loop.status).toBe("watching");
+  });
+
+  it("records a pass that ran too long as stopped once its turn ends", async () => {
+    const thread = await publishedThread();
+    harness.endTurn(thread.nativeId);
+    await eventually(async () =>
+      expect((await runsOf(thread.id)).map((r) => r.status)).toEqual(["done"]),
+    );
+    github.pull(1).checks = [failing()];
+    expect((await pr(thread.id)).active?.loop.status).toBe("fixing");
+    harness.outcomes.set(thread.nativeId, {
+      working: true,
+      title: "t",
+      cwd: null,
+      text: "",
+      failed: false,
+      cursor: 1,
+    });
+    await db
+      .update(codeAutofixPasses)
+      .set({ startedAt: new Date(Date.now() - 25 * 60_000) })
+      .where(eq(codeAutofixPasses.status, "running"));
+
+    expect((await pr(thread.id)).active?.loop.status).toBe("needs_input");
+    harness.outcomes.delete(thread.nativeId);
+    harness.endTurn(thread.nativeId);
+
+    await eventually(async () =>
+      expect((await runsOf(thread.id)).at(-1)).toMatchObject({
+        workflow: "fix_ci",
+        status: "stopped",
+      }),
+    );
+  });
+
+  it("syncs and sends a pass only once the thread's send lock is free", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    const order: string[] = [];
+    const send = harness.send.bind(harness);
+    harness.send = async (nativeId, input) => {
+      order.push("pass sent");
+      return send(nativeId, input);
+    };
+    const rewind = holdSendLock(codeHub(), thread.id, async () => {
+      await eventually(async () =>
+        expect(await db.select().from(codeAutofixPasses)).toHaveLength(1),
+      );
+      await eventually(() => expect(order).toContain("pass sent"), 1_000).catch(() => undefined);
+      order.push("rewind done");
+    });
+
+    const view = await pr(thread.id);
+    await rewind;
+
+    expect(view.active?.loop.status).toBe("fixing");
+    expect(order).toEqual(["rewind done", "pass sent"]);
+  });
+
+  it("keeps a sent pass running when its run cannot be recorded", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    const send = harness.send.bind(harness);
+    harness.send = async (nativeId, input) => {
+      const result = await send(nativeId, input);
+      db.run(
+        sql.raw(
+          "CREATE TEMP TRIGGER refuse_code_runs_insert BEFORE INSERT ON code_runs BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END",
+        ),
+      );
+      return result;
+    };
+
+    try {
+      expect((await pr(thread.id)).active?.loop.status).toBe("fixing");
+    } finally {
+      db.run(sql.raw("DROP TRIGGER IF EXISTS temp.refuse_code_runs_insert"));
+    }
+
+    const passes = await db.select().from(codeAutofixPasses);
+    expect(passes.map((p) => [p.status, p.outcome])).toEqual([["running", null]]);
+    expect(harness.sent.at(-1)?.message).toContain("----- BEGIN UNTRUSTED PR DATA -----");
   });
 
   const openThread = (id: string) => ({

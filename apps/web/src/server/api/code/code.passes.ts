@@ -24,7 +24,7 @@ import {
   recordAppComment,
   updatePull,
 } from "../pulls/pulls.store";
-import { startRun } from "./code.runs";
+import { sendLocked, stopTurn, withSendLock } from "./code.turns";
 import { workflowOf } from "../../../shared/code-status";
 import { matchesGlob, WorkspaceError } from "./code.workspace";
 import { PASS_HEAD } from "../../../shared/code-messages";
@@ -213,42 +213,52 @@ export async function startPass(
   const services = codeGitHub();
   const ws = await services.workspace(ctx.project);
   const repo = repoOf(ctx.project);
-  try {
-    await ws.syncToRemote(ctx.thread.worktree!, repo, ctx.thread.branch!);
-  } catch (error) {
-    await stop(
-      pass,
-      pull,
-      error instanceof WorkspaceError && error.code === "diverged" ? "diverged" : "send_failed",
-      error instanceof Error ? error.message : String(error),
-    );
-    return undefined;
-  }
-  try {
-    const github = await services.client(ctx.project);
-    const settings = projectSettings(ctx.project.settings);
-    const scripts = await scriptsFor(ctx.project, ws, ctx.thread.worktree!);
-    const startSha = await ws.headSha(ctx.thread.worktree!);
-    const message = withWorkflowInstructions(
-      passMessage(await withLogs(github, ctx.project, items), {
-        check: scripts.check,
-        protectedPaths: settings.protectedPaths,
-      }),
-      ctx.project,
-    );
-    const startCostUsd = await threadCost(pull.threadId);
-    await movePass(pass.id, "running", { startSha, startCostUsd, startedAt: new Date() });
-    await ctx.instance.send(ctx.nativeId, { message, queue: true });
-    await startRun(pull.threadId, {
-      trigger: "workflow",
-      workflow: workflowOf(items.map((item) => item.kind)),
-      event: { trigger, items: items.map((item) => item.id) },
-    });
-    return { ...pass, status: "running", startSha, startCostUsd };
-  } catch (error) {
-    await stop(pass, pull, "send_failed", error instanceof Error ? error.message : String(error));
-    return undefined;
-  }
+  return withSendLock(pull.threadId, async (target, lock) => {
+    if (!target) {
+      await stop(pass, pull, "send_failed", "No harness serves the thread now.");
+      return undefined;
+    }
+    try {
+      await ws.syncToRemote(ctx.thread.worktree!, repo, ctx.thread.branch!);
+    } catch (error) {
+      await stop(
+        pass,
+        pull,
+        error instanceof WorkspaceError && error.code === "diverged" ? "diverged" : "send_failed",
+        error instanceof Error ? error.message : String(error),
+      );
+      return undefined;
+    }
+    try {
+      const github = await services.client(ctx.project);
+      const settings = projectSettings(ctx.project.settings);
+      const scripts = await scriptsFor(ctx.project, ws, ctx.thread.worktree!);
+      const startSha = await ws.headSha(ctx.thread.worktree!);
+      const message = withWorkflowInstructions(
+        passMessage(await withLogs(github, ctx.project, items), {
+          check: scripts.check,
+          protectedPaths: settings.protectedPaths,
+        }),
+        ctx.project,
+      );
+      const startCostUsd = await threadCost(pull.threadId);
+      await movePass(pass.id, "running", { startSha, startCostUsd, startedAt: new Date() });
+      await sendLocked(
+        lock,
+        target,
+        { message, queue: true },
+        {
+          trigger: "workflow",
+          workflow: workflowOf(items.map((item) => item.kind)),
+          event: { trigger, items: items.map((item) => item.id) },
+        },
+      );
+      return { ...pass, status: "running" as const, startSha, startCostUsd };
+    } catch (error) {
+      await stop(pass, pull, "send_failed", error instanceof Error ? error.message : String(error));
+      return undefined;
+    }
+  });
 }
 
 async function lastAnswer(ctx: PassContext, outcome?: TurnOutcome): Promise<string> {
@@ -378,9 +388,11 @@ export async function timeOutPass(pass: CodeAutofixPass): Promise<void> {
   const pull = await getPull(pass.pullId);
   if (!pull) return;
   const target = codeHub()?.resolve(pull.threadId);
-  await target?.instance.interrupt(target.nativeId).catch((error: unknown) => {
-    logger.warn({ error, pull: pull.id }, "Auto-fix: could not interrupt a pass that ran too long");
-  });
+  if (target) {
+    await stopTurn(target).catch((error: unknown) => {
+      logger.warn({ error, pull: pull.id }, "Auto-fix: could not stop a pass that ran too long");
+    });
+  }
   const minutes = projectSettings((await projectThread(pull.threadId))?.project.settings ?? "{}")
     .autofix.passMinutes;
   await stop(pass, pull, "timed_out", `The pass ran past ${minutes} minutes and was stopped.`);

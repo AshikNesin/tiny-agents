@@ -18,21 +18,14 @@ import { checkToolPicks } from "../bots/tool-choices";
 import { TOOL_PICK, TOOL_PICKS_MAX, withToolPicks } from "../../../shared/tool-picks";
 import { codeHub, type CodeHub } from "./code.hub";
 import { markSeen } from "./code.store";
-import {
-  getProject,
-  projectThread,
-  repoOf,
-  startProjectThread,
-  withWorkflowInstructions,
-} from "./code.projects";
+import { getProject, projectThread, repoOf, withWorkflowInstructions } from "./code.projects";
 import { codeChanges } from "./code.changes";
 import { editorSshTarget } from "./code.editor";
 import { codeGitHub } from "./code.github";
 import { archiveCodeThread, deleteCodeThread, renameCodeThread } from "./code.lifecycle";
 import { threadReview } from "./code.review";
-import { sendTurn } from "./code.turns";
+import { sendTurn, startFirstTurn, stopTurn } from "./code.turns";
 import { rewindThread, undoRewind } from "./code.rewind";
-import { startRun, stopRun } from "./code.runs";
 import { decorateThreads, setAttention, withThreadKeys } from "./code.threads";
 import { codeAsset, codeEndpoints as E, codeStreams as S } from "../../../shared/api/code";
 
@@ -231,21 +224,21 @@ router.on(E.create, "signedIn", async (c) => {
   const tools = await pickedTools(instance, picks);
   const issue = await issueFor(project, input.message);
   const started = await run(() =>
-    startProjectThread(project, instance, {
-      ...input,
-      tools,
-      message: issue
-        ? withWorkflowInstructions(`${input.message}\n\n${issue.text}`, project)
-        : input.message,
-    }),
+    startFirstTurn(
+      project,
+      instance,
+      {
+        ...input,
+        tools,
+        message: issue
+          ? withWorkflowInstructions(`${input.message}\n\n${issue.text}`, project)
+          : input.message,
+      },
+      issue
+        ? { trigger: "workflow", workflow: "fix_issue", event: { issue: issue.number } }
+        : { trigger: "owner" },
+    ),
   );
-  await startRun(
-    started.threadId,
-    issue
-      ? { trigger: "workflow", workflow: "fix_issue", event: { issue: issue.number } }
-      : { trigger: "owner" },
-  );
-  void hub().refresh(instance.id);
   return reply(c, { threadId: started.threadId }, 201);
 });
 
@@ -322,9 +315,8 @@ router.on(E.send, "signedIn", async (c) => {
 });
 
 router.on(E.interrupt, "signedIn", async (c) => {
-  const { instance, nativeId, id } = thread(c);
-  await stopRun(id);
-  await run(() => instance.interrupt(nativeId));
+  const target = thread(c);
+  await run(() => stopTurn(target));
   return reply(c, { stopped: true });
 });
 

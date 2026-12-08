@@ -7,7 +7,7 @@ import { codeCheckpoints, codeThreads, db } from "../../db";
 import { takeCheckpoint } from "./code.checkpoints";
 import type { CodeHub, SendLock } from "./code.hub";
 import { threadWorktree } from "./code.projects";
-import { recordTurn, withSendLock } from "./code.turns";
+import { sendLocked, stopTurn, withSendLock } from "./code.turns";
 import { runsOf } from "./code.runs";
 
 function parsed(data: string): Record<string, unknown> {
@@ -115,8 +115,12 @@ async function rewindNow(
       .run();
   });
   if (instance.capabilities().threads.archive) await instance.archive?.(nativeId, true);
-  await instance.send(forked.nativeId, { message: input.text });
-  await recordTurn(threadId, { trigger: "owner" });
+  await sendLocked(
+    lock,
+    { id: threadId, instance, nativeId: forked.nativeId },
+    { message: input.text },
+    { trigger: "owner" },
+  );
   await hub.refresh(instance.id);
   return { filesRestored: Boolean(checkpoint), replaced };
 }
@@ -131,8 +135,8 @@ async function undoRewindNow(hub: CodeHub, threadId: string, replaced: string): 
   if (!kept || !target || parsed(kept.data).replacedBy !== threadId) {
     throw Boom.notFound("That edit can no longer be undone.");
   }
-  const { instance, nativeId } = target;
-  await instance.interrupt(nativeId);
+  const { instance } = target;
+  await stopTurn(target);
   const { worktree, ws } = await threadWorktree(threadId);
   const [before] = await db
     .select()
