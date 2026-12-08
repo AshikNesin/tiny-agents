@@ -221,14 +221,14 @@ data class Capability(
                     label = t.string("label"),
                     askLabel = t.stringOrNull("askLabel"),
                     description = t.string("description"),
-                    readOnly = t.bool("readOnly"),
-                    allowByDefault = t.bool("allowByDefault"),
-                    askOnly = t.bool("askOnly"),
-                    unattendedOnly = t.bool("unattendedOnly"),
+                    readOnly = t.boolOrNull("readOnly") ?: false,
+                    allowByDefault = t.boolOrNull("allowByDefault") ?: false,
+                    askOnly = t.boolOrNull("askOnly") ?: false,
+                    unattendedOnly = t.boolOrNull("unattendedOnly") ?: false,
                 )
             },
             setupHint = json.stringOrNull("setupHint"),
-            auto = json.bool("auto"),
+            auto = json.boolOrNull("auto") ?: false,
         )
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.3
+
+### Patch Changes
+
+- The Android parsers are checked against the whole shape of each recorded server response, and fields the server leaves out are read as optional.
+
 ## 0.23.2
 
 ### Patch Changes

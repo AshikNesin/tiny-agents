@@ -72,7 +72,8 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
 - **Wire fixtures.** `android/app/src/test/resources/wire/` holds what the server answers for each endpoint the app
   parses, written by `tests/server/mobile/wire-fixtures.test.ts` in the parent repo, which fails when a response
   changes until `pnpm mobile:fixtures` rewrites them. `WireFixturesTest` parses each with the app's `from(...)`
-  parsers; a new fixture needs a case there.
+  parsers, listed in its `PARSERS`, and fails on a key the parser requires that the fixture lacks or a fixture key the
+  parser never reads and `IGNORED` does not list. A field the server may leave out is read with an `…OrNull` reader.
 - **Chat rules** in `android/app/src/main/kotlin/groot/mobile/data/chat/` are ports of the web client's
   `lib/chat-session.ts`, `lib/tool-call-text.ts`, `lib/tool-call-view.ts` and `lib/attachment-notes.ts`. Change
   both clients together.

@@ -138,12 +138,12 @@ data class CodeThreadSummary(
             archived = json.bool("archived"),
             cursor = json.int("cursor"),
             preview = json.stringOrNull("preview"),
-            queuedCount = json.int("queuedCount"),
-            turnInterrupted = json.bool("turnInterrupted"),
+            queuedCount = json.intOrNull("queuedCount") ?: 0,
+            turnInterrupted = json.boolOrNull("turnInterrupted") ?: false,
             repoRoot = json.stringOrNull("repoRoot"),
             permissionMode = json.stringOrNull("permissionMode"),
             externalUrl = json.stringOrNull("externalUrl"),
-            unread = json.bool("unread"),
+            unread = json.boolOrNull("unread") ?: false,
             projectId = json.stringOrNull("projectId"),
             pr = json.objOrNull("pr")?.let { ThreadPr(it.int("number"), it.string("loop")) },
             branch = json.stringOrNull("branch"),
@@ -208,7 +208,7 @@ sealed interface ApprovalRequest {
                 name = json.string("name"),
                 summary = json.string("summary"),
                 reason = json.stringOrNull("reason"),
-                input = inputText(json.opt("input")),
+                input = inputText(json.anyOrNull("input")),
             )
         }
     }
@@ -288,9 +288,9 @@ sealed interface TranscriptItem {
                         name = json.string("name"),
                         summary = json.string("summary"),
                         status = json.string("status", "done"),
-                        input = inputText(json.opt("input")),
+                        input = inputText(json.anyOrNull("input")),
                         output = json.stringOrNull("output"),
-                        live = json.bool("live"),
+                        live = json.boolOrNull("live") ?: false,
                         durationMs = json.longOrNull("durationMs"),
                         diff = diff?.stringOrNull("diff"),
                         diffPath = diff?.stringOrNull("path"),
@@ -399,7 +399,7 @@ data class CodeModel(val id: String, val label: String, val isDefault: Boolean, 
             json.string("id"),
             json.stringOrNull("label")?.takeIf { it.isNotBlank() } ?: json.string("id"),
             json.bool("isDefault"),
-            json.bool("ready", true),
+            json.boolOrNull("ready") ?: true,
         )
     }
 }

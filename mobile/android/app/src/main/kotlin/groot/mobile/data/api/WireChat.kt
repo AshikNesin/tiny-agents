@@ -219,11 +219,11 @@ data class ChatMessage(
                 else -> MessageRole.Assistant
             },
             text = json.string("text"),
-            attachments = json.arr("attachments").mapObjects(AttachmentRef::from),
+            attachments = json.arrOrNull("attachments")?.mapObjects(AttachmentRef::from).orEmpty(),
             requestId = json.stringOrNull("requestId"),
             peer = json.objOrNull("peer")?.let { ChatPeer(it.string("kind"), it.stringOrNull("name") ?: it.string("hostName")) },
             author = json.objOrNull("author")?.let { ChatAuthor(it.int("id"), it.string("name")) },
-            toolCalls = json.arr("toolCalls").mapObjects(ToolCall::from),
+            toolCalls = json.arrOrNull("toolCalls")?.mapObjects(ToolCall::from).orEmpty(),
             reasoning = json.stringOrNull("reasoning")?.takeIf { it.isNotEmpty() },
             status = when (json.string("status")) {
                 "streaming" -> MessageStatus.Streaming
@@ -236,8 +236,8 @@ data class ChatMessage(
             model = json.stringOrNull("model"),
             createdAt = json.long("createdAt"),
             marker = json.stringOrNull("marker"),
-            quiet = json.bool("quiet"),
-            sent = json.arr("sent").strings(),
+            quiet = json.boolOrNull("quiet") ?: false,
+            sent = json.arrOrNull("sent")?.strings().orEmpty(),
         )
     }
 }
