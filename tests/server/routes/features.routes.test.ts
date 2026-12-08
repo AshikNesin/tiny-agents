@@ -4,6 +4,7 @@ import { users } from "@groot/core/database/schema";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { appEnv } from "../../../apps/web/src/server/env";
 import {
+  FEATURE_NAMES,
   features,
   seedFeatures,
   setFeature,
@@ -19,12 +20,14 @@ import {
   sshPublicKey,
 } from "../../../packages/sandbox-sdk/src/ssh/keys";
 import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
-import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import {
-  FEATURE_NAMES,
-  type FeaturesData,
-  type SandboxKeyData,
-} from "../../../apps/web/src/shared/api/options";
+  browserLiveViewHint,
+  setBrowserSessionsForTests,
+} from "../../../apps/web/src/server/api/bots/browser.sessions";
+import type { FeaturesData, SandboxKeyData } from "../../../apps/web/src/shared/api/options";
+import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
+import type { BrowserSessions } from "../../../packages/sandbox/src/browser-sessions";
+import type { ComputerSessions } from "../../../packages/sandbox/src/computer-sessions";
 import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 
@@ -66,7 +69,46 @@ describe("feature switches", () => {
   it("refuse Computer while the sandbox is off", async () => {
     await turn("sandbox", false);
     await turn("computer", false);
-    expect((await turn("computer", true)).status).toBe(409);
+    const res = await turn("computer", true);
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(res.body)).toContain("Computer needs Sandbox. Turn on Sandbox first.");
+  });
+
+  it("send each switch's title, description and the switch it needs, in Settings order", async () => {
+    const res = await api<FeaturesData>(app, "/api/v1/features", { token });
+    const switches = res.body.data!.switches;
+    expect(switches.map(({ name, title, needs }) => [name, title, needs])).toEqual([
+      ["sandbox", "Sandbox", null],
+      ["browser", "Browser", null],
+      ["computer", "Computer", "sandbox"],
+      ["webSearch", "Web search", null],
+      ["voice", "Voice input", null],
+    ]);
+    expect(switches[2]?.description).toBe("A desktop on the sandbox that bots see and click.");
+  });
+
+  it("restart only what a flipped switch declares", async () => {
+    const closed: string[] = [];
+    const flip = async (name: string) => {
+      closed.length = 0;
+      setBrowserSessionsForTests({
+        closeAll: async () => void closed.push("browser"),
+      } as unknown as BrowserSessions);
+      setComputerSessionsForTests({
+        closeAll: async () => void closed.push("computer"),
+      } as unknown as ComputerSessions);
+      expect((await turn(name, false)).status).toBe(200);
+      return [...closed];
+    };
+    try {
+      expect(await flip("computer")).toEqual(["browser", "computer"]);
+      expect(await flip("browser")).toEqual(["browser", "computer"]);
+      expect(await flip("voice")).toEqual([]);
+      expect(await flip("sandbox")).toEqual(["browser", "computer"]);
+    } finally {
+      setBrowserSessionsForTests(undefined);
+      setComputerSessionsForTests(undefined);
+    }
   });
 
   it("say where to turn the browser on when it is off", async () => {
