@@ -5,12 +5,53 @@ import { Boom } from "@groot/core/errors";
 import { users } from "@groot/core/database/schema";
 import { db, kv } from "../../db";
 import type { AppEnv } from "../../env";
-import { option, saveSetting } from "./options";
-import { FEATURE_NAMES, type FeatureName, type Features } from "../../../shared/api/options";
+import { option, saveSetting, type Restart } from "./options";
+import type { FeatureName, Features, FeatureSwitchView } from "../../../shared/api/options";
 
 const ROW_PREFIX = "FEATURE:";
 const SEEDED = `${ROW_PREFIX}seeded`;
 const LEGACY_SANDBOX_HOST = "tiny-agents-vm";
+
+interface FeatureSwitch {
+  title: string;
+  description: string;
+  needs?: FeatureName;
+  restarts: readonly Restart[];
+}
+
+const SWITCHES: Record<FeatureName, FeatureSwitch> = {
+  sandbox: {
+    title: "Sandbox",
+    description:
+      "Bots run commands, use files and the terminal on the place you choose: a VM you connect, or a machine a plugin offers. Code needs it too; Code starts or stops after a restart.",
+    restarts: ["sandbox", "browser", "computer", "capabilities"],
+  },
+  browser: {
+    title: "Browser",
+    description:
+      "Bots open and use web pages. Without the sandbox, Chromium must be installed on this server and needs a lot of memory.",
+    restarts: ["browser", "computer", "capabilities"],
+  },
+  computer: {
+    title: "Computer",
+    description: "A desktop on the sandbox that bots see and click.",
+    needs: "sandbox",
+    restarts: ["browser", "computer", "capabilities"],
+  },
+  webSearch: {
+    title: "Web search",
+    description: "Bots search and read the web through TinyFish.",
+    restarts: ["capabilities"],
+  },
+  voice: {
+    title: "Voice input",
+    description:
+      "A mic button in the composers. The first use downloads a speech model of about 730 MB.",
+    restarts: ["capabilities"],
+  },
+};
+
+export const FEATURE_NAMES = Object.keys(SWITCHES) as FeatureName[];
 
 function saved(name: FeatureName): boolean {
   const row = db
@@ -22,8 +63,19 @@ function saved(name: FeatureName): boolean {
 }
 
 export function featureOn(name: FeatureName): boolean {
-  if (name === "computer") return saved("computer") && saved("sandbox");
-  return saved(name);
+  const needs = SWITCHES[name].needs;
+  return saved(name) && (needs === undefined || featureOn(needs));
+}
+
+export function featureRestarts(name: FeatureName): readonly Restart[] {
+  return SWITCHES[name].restarts;
+}
+
+export function featureSwitches(): FeatureSwitchView[] {
+  return FEATURE_NAMES.map((name) => {
+    const { title, description, needs } = SWITCHES[name];
+    return { name, title, description, needs: needs ?? null };
+  });
 }
 
 export function features(): Features {
@@ -38,8 +90,10 @@ function write(key: string, value: string): void {
 }
 
 export function setFeature(name: FeatureName, on: boolean): void {
-  if (name === "computer" && on && !saved("sandbox")) {
-    throw Boom.conflict("Computer runs on the sandbox. Turn on Sandbox first.");
+  const needs = SWITCHES[name].needs;
+  if (on && needs !== undefined && !featureOn(needs)) {
+    const { title } = SWITCHES[needs];
+    throw Boom.conflict(`${SWITCHES[name].title} needs ${title}. Turn on ${title} first.`);
   }
   write(ROW_PREFIX + name, JSON.stringify(on));
 }

@@ -346,6 +346,21 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
+    scope: "apps/web/src/server/api/code/**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "(^|/)api/(pulls|reviews)/|^\\.\\./(pulls|reviews)/",
+          message:
+            "R11: Code imports nothing from the pulls or reviews plugins, so the dependency stays one-way (ADR 0060). Offer a socket in Code that the plugin plugs into from its start(): the hub's listeners, hearPullChanges in code.webhook.ts or lendWorktrees in code.worktrees.ts.",
+        },
+      ],
+    },
+  },
+  {
+    id: "R11",
+    kind: "import",
     scope: "apps/web/src/**",
     except: ["apps/web/src/server/plugins.ts"],
     enabled: true,

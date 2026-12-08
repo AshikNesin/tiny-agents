@@ -1,0 +1,13 @@
+{
+  "status": {
+    "kind": "ready"
+  },
+  "sessions": [
+    {
+      "name": "ta-term-1",
+      "process": "bash",
+      "attached": false,
+      "createdAt": "2026-11-06T06:30:00.000Z"
+    }
+  ]
+}

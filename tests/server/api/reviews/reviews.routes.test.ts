@@ -10,7 +10,8 @@ import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import { createCodeHub, setCodeHub } from "../../../../apps/web/src/server/api/code/code.hub";
 import { threadRef } from "../../../../apps/web/src/server/api/code/code.threads";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
-import { readReviewTurns } from "../../../../apps/web/src/server/api/reviews/reviews.findings";
+import { reviewsPlugin } from "../../../../apps/web/src/server/api/reviews/reviews.plugin";
+import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
 import { setTerminalServiceForTests } from "../../../../apps/web/src/server/api/terminal/terminal.instance";
 import type { TerminalService } from "../../../../packages/sandbox/src/terminal/terminal";
@@ -37,6 +38,7 @@ let local: LocalExec;
 let bare: string;
 let github: FakeGitHub;
 let harness: FakeHarness;
+let stopReviews: (() => void | Promise<void>) | undefined;
 
 beforeEach(async () => {
   await resetAppTables();
@@ -74,11 +76,12 @@ beforeEach(async () => {
     },
   });
   const hub = setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!;
-  readReviewTurns(hub);
+  stopReviews = reviewsPlugin.start!({} as PluginHost)?.stop;
   hub.start();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await stopReviews?.();
   setCodeHub(undefined);
   installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
@@ -242,6 +245,15 @@ describe("PR reviews", () => {
     expect(harness.renamed).toEqual([
       { nativeId: "t1", title: "Review #7: Retry webhooks with backoff" },
     ]);
+    expect(
+      await db.query.codeThreads.findFirst({
+        where: eq(codeThreads.id, asked.body.data!.threadId),
+      }),
+    ).toMatchObject({
+      title: "Review #7: Retry webhooks with backoff",
+      cwd: worktree,
+      followed: true,
+    });
     const after = (await call<PullReviewView>("GET", `/reviews/${review.id}`)).body.data!;
     expect(after.threadId).toBe(asked.body.data!.threadId);
     const waiting = (

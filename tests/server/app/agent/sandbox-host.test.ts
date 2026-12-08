@@ -9,6 +9,7 @@ import {
 import {
   sandboxConfigured,
   sandboxConnection,
+  sandboxSetupHint,
   prepareSandboxPlaces,
   sandboxPlaceId,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
@@ -29,7 +30,7 @@ const placePlugin = (pluginId: string, placeId: string): AppPlugin =>
         label: placeId,
         inSettings: true,
         target: () => undefined,
-        configured: () => false,
+        setupHint: () => `Set up ${placeId}.`,
       },
     },
   });
@@ -46,7 +47,7 @@ const boxPlace: SandboxPlace<"boxToken"> = {
       machine: misconfiguredMachine(`box:${token}`, new Error("offline")),
     };
   },
-  configured: () => true,
+  setupHint: () => undefined,
 };
 
 describe("the sandbox runs where Settings says, through the plugin that offers it", () => {
@@ -115,7 +116,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
       label: id,
       inSettings: true,
       target: () => undefined,
-      configured: () => true,
+      setupHint: () => undefined,
       prepare: () => void prepared.push(id),
     });
     prepareSandboxPlaces(appEnv({ SANDBOX_PROVIDER: "microvm" }), [
@@ -132,7 +133,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
       inSettings: true,
       options: { [key]: { label: key, hint: key } },
       target: () => undefined,
-      configured: () => true,
+      setupHint: () => undefined,
     });
     expect(() => prepareSandboxPlaces(appEnv(), [named("box", "timeZone")])).toThrow(
       "The sandbox place box declares the setting timeZone, which the core already has. Give it another name.",
@@ -151,7 +152,7 @@ describe("the sandbox runs where Settings says, through the plugin that offers i
       inSettings: true,
       options: { browserCdpUrl: { label: "URL", hint: "" } },
       target: () => undefined,
-      configured: () => true,
+      setupHint: () => undefined,
     };
     expect(() => prepareSandboxPlaces(appEnv(), [declaring])).toThrow(
       "The browser place cdp declares the setting browserCdpUrl, which a sandbox place already has. Give it another name.",
@@ -195,6 +196,7 @@ describe("a place that states its settings", () => {
     save("sandboxProvider", "crate");
     const env = appEnv({ NODE_ENV: "production" });
     expect(sandboxConfigured(env, [cratePlace])).toBe(false);
+    expect(sandboxSetupHint(env, [cratePlace])).toBe("The sandbox runs on Crate but has no key.");
     const connection = sandboxConnection(env, [cratePlace]);
     expect(connection?.host).toBe("crate");
     await expect(connection!.exec("true")).rejects.toThrow(

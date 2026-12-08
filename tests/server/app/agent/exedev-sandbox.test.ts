@@ -24,6 +24,8 @@ import {
   sandboxConnection,
   sandboxPublicKey,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
+import { computerSetupHint } from "../../../../apps/web/src/server/api/bots/computer.sessions";
+import { browserLiveViewHint } from "../../../../apps/web/src/server/api/bots/browser.sessions";
 import { db, kv } from "../../../../apps/web/src/server/db";
 
 const cleanups: (() => void)[] = [];
@@ -393,6 +395,21 @@ describe("the exe.dev place's settings", () => {
         "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
       );
       connection!.close();
+    } finally {
+      savePlaceSetting("sandboxProvider", "");
+    }
+  });
+
+  it("asks for the missing token where the computer and the live browser say how to set them up", () => {
+    savePlaceSetting("sandboxProvider", "exedev");
+    const env = appEnv({ BROWSER_PROVIDER: "", BROWSER_EXECUTABLE_PATH: "", BROWSER_CDP_URL: "" });
+    try {
+      expect(computerSetupHint(env)).toBe(
+        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+      );
+      expect(browserLiveViewHint(env)).toBe(
+        "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+      );
     } finally {
       savePlaceSetting("sandboxProvider", "");
     }

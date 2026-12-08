@@ -1,20 +1,30 @@
 package groot.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.Bot
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.BotStreamEvent
 import groot.mobile.data.api.Capability
+import groot.mobile.data.api.ChangedFile
 import groot.mobile.data.api.ChatPage
 import groot.mobile.data.api.CodeHarness
+import groot.mobile.data.api.CodeListEvent
 import groot.mobile.data.api.CodeModel
 import groot.mobile.data.api.CodeProject
+import groot.mobile.data.api.CodeReview
 import groot.mobile.data.api.CodeThreadEvent
 import groot.mobile.data.api.CodeThreadSnapshot
 import groot.mobile.data.api.CodeThreadSummary
+import groot.mobile.data.api.Connection
+import groot.mobile.data.api.FeedEvent
+import groot.mobile.data.api.FileContents
 import groot.mobile.data.api.Guest
+import groot.mobile.data.api.InboxPull
 import groot.mobile.data.api.JsonReadListener
 import groot.mobile.data.api.JsonReads
+import groot.mobile.data.api.LiveProfileList
+import groot.mobile.data.api.LiveStatus
 import groot.mobile.data.api.Memory
 import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.ModelsResponse
@@ -22,14 +32,30 @@ import groot.mobile.data.api.NotificationSettingsView
 import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.PastChat
 import groot.mobile.data.api.PastChatView
+import groot.mobile.data.api.PullConversation
+import groot.mobile.data.api.PullThread
+import groot.mobile.data.api.PushoverStatus
+import groot.mobile.data.api.ReviewDraft
+import groot.mobile.data.api.ReviewFinding
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.RoutineRun
 import groot.mobile.data.api.Schedule
 import groot.mobile.data.api.SessionUser
 import groot.mobile.data.api.Skill
+import groot.mobile.data.api.StepUpToken
+import groot.mobile.data.api.TerminalList
+import groot.mobile.data.api.TerminalTab
+import groot.mobile.data.api.ThreadPulls
+import groot.mobile.data.api.ThreadSettings
 import groot.mobile.data.api.TranscriptItem
+import groot.mobile.data.api.UploadText
+import groot.mobile.data.api.VaultItem
+import groot.mobile.data.api.VaultItemDetail
+import groot.mobile.data.api.VaultOverview
+import groot.mobile.data.api.VncTicket
 import groot.mobile.data.api.arr
 import groot.mobile.data.api.mapObjects
+import groot.mobile.data.api.objOrNull
 import groot.mobile.data.api.string
 import org.json.JSONArray
 import org.json.JSONObject
@@ -280,6 +306,124 @@ class WireFixturesTest {
     }
 
     @Test
+    fun `the code list stream and thread settings parse`() {
+        val events = parsed<List<CodeListEvent?>>("get-code-events")
+        assertEquals(CodeListEvent.Status(mapOf("fake" to "connected")), events[0])
+        assertEquals(listOf("Fix the login callback"), (events[1] as CodeListEvent.Threads).threads.map { it.title })
+        assertEquals(ThreadSettings("model-1", null, null), parsed<ThreadSettings>("post-code-threads-id-settings"))
+    }
+
+    @Test
+    fun `a thread's pull request parses`() {
+        val pulls = parsed<ThreadPulls>("get-code-threads-id-pr")
+        assertEquals("ta/fix-login-flow", pulls.branch)
+        assertEquals(1, pulls.ahead)
+        val pull = pulls.active!!
+        assertEquals(1, pull.number)
+        assertTrue(pull.draft)
+        assertEquals("off", pull.loopStatus)
+        assertEquals(listOf("squash", "merge"), pull.mergeMethods)
+        assertEquals("failure", pull.checks.single().state)
+        assertEquals("carol", pull.reviews.single().author)
+        assertEquals(PullThread("T_1", "src/login.ts", 1, "carol", "Why x?"), pull.threads.single())
+        assertEquals(1, parsed<ThreadPulls>("post-code-threads-id-publish").active?.number)
+    }
+
+    @Test
+    fun `PR reviews, their findings, files and conversations parse`() {
+        val review = parsed<CodeReview>("get-code-reviews-id")
+        assertEquals("acme/web", review.repo)
+        assertEquals(7, review.number)
+        assertEquals("maria", review.author)
+        assertEquals("Retries three times.", review.brief)
+        assertEquals(listOf("Name it"), review.openFindings.map { it.title })
+        assertEquals(now, review.updatedAt)
+        assertEquals(listOf(review.id), parsed<List<CodeReview>>("get-code-reviews").map { it.id })
+        assertEquals(review.id, parsed<CodeReview>("post-code-reviews").id)
+        assertEquals(listOf("dismissed"), parsed<List<ReviewFinding>>("post-code-reviews-id-findings-findingid").map { it.state })
+
+        val conversation = parsed<List<PullConversation>>("get-code-reviews-id-threads").single()
+        assertEquals("src/retry.ts", conversation.path)
+        assertEquals(listOf("Why 3?"), conversation.comments.map { it.body })
+
+        val inbox = parsed<List<InboxPull>>("get-code-reviews-inbox").single()
+        assertEquals("needs", inbox.section)
+        assertEquals(review.id, inbox.reviewId)
+
+        val files = parsed<List<ChangedFile>>("get-code-threads-id-review-files")
+        assertEquals(listOf("src/a.ts" to "modified", "src/retry.ts" to "added"), files.map { it.path to it.status })
+        assertEquals(false, files[0].binary)
+        assertEquals("export const a = 2;\n", parsed<FileContents>("get-code-threads-id-review-file").newContent)
+        assertEquals("Why 2?", parsed<List<ReviewDraft>>("get-code-threads-id-review-drafts-github").single().body)
+    }
+
+    @Test
+    fun `live views, their tickets and terminal tabs parse`() {
+        val browser = parsed<LiveStatus>("get-bots-id-browser")
+        assertTrue(browser.configured && browser.viewable)
+        assertEquals(2.0, browser.scale)
+        assertEquals(1280, parsed<LiveStatus>("get-bots-id-computer").width)
+        val browsers = parsed<LiveProfileList>("get-browser")
+        assertTrue(browsers.available)
+        assertEquals(listOf("Echo", "Pinned"), browsers.profiles.single().botNames)
+        assertEquals(800, parsed<LiveProfileList>("get-computer").height)
+        val ticket = parsed<VncTicket>("post-bots-id-browser-vnc-ticket")
+        assertTrue(ticket.path.endsWith("/browser/vnc?ticket=<ticket>"))
+        assertEquals(2.0, ticket.scale, 0.0)
+
+        val tabs = parsed<TerminalList>("get-terminal-sessions")
+        assertEquals("ready", tabs.status)
+        assertEquals(listOf("ta-term-1"), tabs.tabs.map { it.name })
+        assertEquals(now, tabs.tabs[0].createdAt)
+        assertEquals("ta-term-2", parsed<TerminalTab>("post-terminal-sessions").name)
+    }
+
+    @Test
+    fun `the vault, a step-up and a revealed value parse`() {
+        val overview = parsed<VaultOverview>("get-vault")
+        assertTrue(overview.canCreate)
+        val item = overview.items.single()
+        assertEquals("bank", item.handle)
+        assertEquals(null, item.bots)
+        assertEquals(listOf("https://bank.example.com"), item.origins)
+        assertEquals(setOf("login", "card", "identity", "api_key"), overview.kindDefaults.keys)
+        assertEquals(item, parsed<VaultItem>("post-vault-items"))
+
+        val detail = parsed<VaultItemDetail>("get-vault-items-handle")
+        assertEquals(listOf("username", "password"), detail.fields)
+        assertTrue(detail.canReveal)
+        assertEquals("created", detail.events.single().outcome)
+        assertEquals("hunter2", parsed<String>("post-vault-items-handle-reveal"))
+        assertEquals(StepUpToken("<token>", 1793946900000L), parsed<StepUpToken>("post-vault-step-up"))
+    }
+
+    @Test
+    fun `connections parse`() {
+        val connection = parsed<List<Connection>>("get-connections").single()
+        assertEquals("Docs", connection.name)
+        assertEquals("connecting", connection.status)
+        assertTrue(connection.allBots)
+        val tool = connection.tools.single()
+        assertEquals("mcp__docs__search" to "Search", tool.name to tool.label)
+        assertTrue(tool.readOnly && tool.enabled)
+        assertEquals(connection, parsed<Connection>("get-connections-id"))
+    }
+
+    @Test
+    fun `uploads, the events feed and Pushover status parse`() {
+        val ref = parsed<AttachmentRef>("post-uploads")
+        assertEquals("notes.txt", ref.name)
+        assertEquals(19L, ref.size)
+        val text = parsed<UploadText>("get-uploads-id-text")
+        assertEquals("Pack the passports.", text.text)
+        assertEquals(emptyList<List<String>>(), text.rows)
+        assertEquals(FeedEvent.BusySnapshot(emptySet()), parsed<FeedEvent>("get-events"))
+        val pushover = parsed<PushoverStatus>("get-notifications-status")
+        assertEquals("not_configured", pushover.state)
+        assertEquals(listOf("PUSHOVER_API_TOKEN", "PUSHOVER_USER_KEY"), pushover.requiredEnv)
+    }
+
+    @Test
     fun `the served routes list parses`() {
         val routes = parsed<List<Pair<String, String>>>("endpoints")
         assertTrue("GET" to "/api/v1/code/threads/:id/events" in routes)
@@ -314,6 +458,37 @@ class WireFixturesTest {
             "get-routines-id-runs" to obj { it.arr("runs").mapObjects(RoutineRun::from) },
             "get-skills" to list(Skill::from),
             "get-tasks" to list(OwnerTask::from),
+            "get-bots-id-browser" to obj(LiveStatus::from),
+            "get-bots-id-computer" to obj(LiveStatus::from),
+            "get-browser" to obj(LiveProfileList::from),
+            "get-code-events" to list(CodeListEvent::from),
+            "get-connections" to list(Connection::from),
+            "get-connections-id" to obj(Connection::from),
+            "get-code-reviews" to list(CodeReview::from),
+            "get-code-reviews-id" to obj(CodeReview::from),
+            "get-code-reviews-id-threads" to obj { it.arr("threads").mapObjects(PullConversation::from) },
+            "get-code-reviews-inbox" to list(InboxPull::from),
+            "get-code-threads-id-pr" to obj(ThreadPulls::from),
+            "get-code-threads-id-review-drafts-github" to list(ReviewDraft::from),
+            "get-code-threads-id-review-file" to obj(FileContents::from),
+            "get-code-threads-id-review-files" to list(ChangedFile::from),
+            "get-computer" to obj(LiveProfileList::from),
+            "get-events" to obj(FeedEvent::from),
+            "get-notifications-status" to obj(PushoverStatus::from),
+            "get-terminal-sessions" to obj(TerminalList::from),
+            "get-uploads-id-text" to obj(UploadText::from),
+            "get-vault" to obj(VaultOverview::from),
+            "get-vault-items-handle" to obj(VaultItemDetail::from),
+            "post-bots-id-browser-vnc-ticket" to obj(VncTicket::from),
+            "post-code-reviews" to obj(CodeReview::from),
+            "post-code-reviews-id-findings-findingid" to list(ReviewFinding::from),
+            "post-code-threads-id-publish" to obj(ThreadPulls::from),
+            "post-code-threads-id-settings" to obj(ThreadSettings::from),
+            "post-terminal-sessions" to obj(TerminalTab::from),
+            "post-uploads" to obj { AttachmentRef.from(it.objOrNull("ref") ?: JSONObject()) },
+            "post-vault-items" to obj(VaultItem::from),
+            "post-vault-items-handle-reveal" to obj { it.string("value") },
+            "post-vault-step-up" to obj(StepUpToken::from),
         )
 
         val IGNORED: Map<String, Set<String>> = mapOf(
@@ -323,15 +498,28 @@ class WireFixturesTest {
                 "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
                 "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.projectId", "$.updatedAt",
             ),
+            "get-bots-id-browser" to setOf("$.profile"),
             "get-bots-id-chats-chatid" to setOf("$.state.cursor"),
+            "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-memories" to setOf(
                 "$.memories[].supersededAt", "$.memories[].supersededById", "$.memories[].until", "$.memories[].updatedAt",
             ),
             "get-bots-id-stream" to setOf("$.state.cursor"),
+            "get-browser" to setOf("$.browsers[].bots[].id"),
             "get-capabilities" to setOf("$.capabilities[].tools[].chatOnly"),
+            "get-code-events" to setOf("$[].threads[].followed", "$[].threads[].nativeId", "$[].threads[].offline", "$[].threads[].role"),
             "get-code-projects" to setOf(
                 "$[].chatBotId", "$[].checkoutPath", "$[].createdAt", "$[].defaultModel", "$[].settings", "$[].transport",
             ),
+            "get-code-reviews" to setOf(
+                "$[].archived", "$[].assistant", "$[].codingThreadId", "$[].fromFork", "$[].projectId", "$[].threadId",
+                "$[].worktreeThreadId",
+            ),
+            "get-code-reviews-id" to setOf(
+                "$.archived", "$.assistant", "$.codingThreadId", "$.fromFork", "$.projectId", "$.threadId", "$.worktreeThreadId",
+            ),
+            "get-code-reviews-id-threads" to setOf("$.headSha", "$.threads[].side"),
+            "get-code-reviews-inbox" to setOf("$[].lastReviewAt"),
             "get-code-status" to setOf(
                 "$.harnesses[].capabilities.approvals", "$.harnesses[].capabilities.extras", "$.harnesses[].capabilities.workspace",
                 "$.harnesses[].capabilities.threads.changeCwd", "$.harnesses[].capabilities.threads.discover",
@@ -341,11 +529,31 @@ class WireFixturesTest {
             "get-code-threads" to setOf("$[].followed", "$[].nativeId", "$[].offline", "$[].role"),
             "get-code-threads-id" to setOf("$.jobs", "$.thread.nativeId"),
             "get-code-threads-id-events" to setOf("$[].snapshot.jobs", "$[].snapshot.thread.nativeId"),
+            "get-code-threads-id-pr" to setOf(
+                "$.active.id", "$.active.snapshot.author", "$.active.snapshot.baseRef", "$.active.snapshot.body",
+                "$.active.snapshot.checks[].completedAt", "$.active.snapshot.checks[].jobId", "$.active.snapshot.checks[].startedAt",
+                "$.active.snapshot.comments", "$.active.snapshot.draft", "$.active.snapshot.fromFork", "$.active.snapshot.headRef",
+                "$.active.snapshot.headRepo", "$.active.snapshot.headSha", "$.active.snapshot.id", "$.active.snapshot.maintainerCanModify",
+                "$.active.snapshot.number", "$.active.snapshot.queueRemovals", "$.active.snapshot.reviews[].author.association",
+                "$.active.snapshot.reviews[].author.type", "$.active.snapshot.reviews[].body", "$.active.snapshot.reviews[].id",
+                "$.active.snapshot.reviews[].submittedAt", "$.active.snapshot.state",
+                "$.active.snapshot.threads[].comments[].author.association", "$.active.snapshot.threads[].comments[].author.type",
+                "$.active.snapshot.threads[].comments[].createdAt", "$.active.snapshot.threads[].comments[].databaseId",
+                "$.active.snapshot.threads[].comments[].id", "$.active.snapshot.threads[].outdated", "$.active.snapshot.threads[].side",
+                "$.active.snapshot.threads[].startLine", "$.active.snapshot.title", "$.active.snapshot.url", "$.active.syncedAt",
+                "$.active.yolo", "$.landed", "$.project.chatBotId", "$.project.checkoutPath", "$.project.createdAt",
+                "$.project.defaultModel", "$.project.settings", "$.project.transport", "$.uncommitted",
+            ),
+            "get-code-threads-id-review-drafts-github" to setOf("$[].createdAt", "$[].quote", "$[].side"),
+            "get-computer" to setOf("$.desktops[].bots[].id"),
+            "get-connections" to setOf("$[].createdAt", "$[].hasSecret", "$[].headerName", "$[].secretRef", "$[].slug", "$[].transport"),
+            "get-connections-id" to setOf("$.createdAt", "$.hasSecret", "$.headerName", "$.secretRef", "$.slug", "$.transport"),
             "get-models" to setOf(
                 "$.models[].contextWindow", "$.models[].engine", "$.models[].maxOutputTokens",
                 "$.models[].providerId", "$.models[].providerKind", "$.models[].type",
             ),
             "get-notifications-settings" to setOf("$.settings.throttle"),
+            "get-notifications-status" to setOf("$.channel"),
             "get-people" to setOf("$.guests[].createdAt"),
             "get-routines" to setOf("$[].createdAt", "$[].hasHook", "$[].messageRate", "$[].progress", "$[].updatedAt"),
             "get-routines-id-runs" to setOf(
@@ -354,6 +562,28 @@ class WireFixturesTest {
             ),
             "get-skills" to setOf("$[].createdAt", "$[].updatedAt"),
             "get-tasks" to setOf("$[].updatedAt"),
+            "get-uploads-id-text" to setOf("$.format", "$.label"),
+            "get-vault" to setOf(
+                "$.backends[].capabilities.delete", "$.backends[].capabilities.reveal", "$.backends[].capabilities.update",
+                "$.items[].createdAt",
+            ),
+            "get-vault-items-handle" to setOf(
+                "$.capabilities.create", "$.events[].botId", "$.events[].conversationId", "$.events[].handle", "$.events[].id",
+                "$.events[].itemId", "$.events[].taskId", "$.item.createdAt",
+            ),
+            "post-code-reviews" to setOf(
+                "$.archived", "$.assistant", "$.codingThreadId", "$.fromFork", "$.projectId", "$.threadId", "$.worktreeThreadId",
+            ),
+            "post-code-threads-id-publish" to setOf(
+                "$.active.id", "$.active.snapshot.author", "$.active.snapshot.baseRef", "$.active.snapshot.body",
+                "$.active.snapshot.comments", "$.active.snapshot.draft", "$.active.snapshot.fromFork", "$.active.snapshot.headRef",
+                "$.active.snapshot.headRepo", "$.active.snapshot.headSha", "$.active.snapshot.id", "$.active.snapshot.maintainerCanModify",
+                "$.active.snapshot.number", "$.active.snapshot.queueRemovals", "$.active.snapshot.state", "$.active.snapshot.title",
+                "$.active.snapshot.url", "$.active.syncedAt", "$.active.yolo", "$.landed", "$.project.chatBotId", "$.project.checkoutPath",
+                "$.project.createdAt", "$.project.defaultModel", "$.project.settings", "$.project.transport", "$.uncommitted",
+            ),
+            "post-vault-items" to setOf("$.createdAt"),
+            "post-vault-items-handle-reveal" to setOf("$.field"),
         )
     }
 }

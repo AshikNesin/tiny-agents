@@ -4,10 +4,17 @@ import { serveLiveView } from "@tiny-agents/live-view/server";
 import { WebSocketServer, type WebSocket } from "ws";
 import { logger } from "@groot/core/logger";
 import { holdLiveAccess, type LiveGrant } from "../people/live-access";
-import { isOriginAllowed, onUpgrade, rejectUpgrade, type TicketStore } from "../ws/upgrade";
+import {
+  createTicketStore,
+  isOriginAllowed,
+  onUpgrade,
+  rejectUpgrade,
+  type TicketStore,
+} from "../ws/upgrade";
 
 const MAX_VIEWERS_PER_BOT = 4;
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
+const TICKET_RATE_LIMIT = 10;
 
 export interface VncTarget {
   openStream(): Promise<Duplex>;
@@ -78,4 +85,61 @@ const REVOKE_CLOSE_GRACE_MS = 1_000;
 function revoke(ws: WebSocket): void {
   ws.close(1008, "Access removed");
   setTimeout(() => ws.terminate(), REVOKE_CLOSE_GRACE_MS).unref();
+}
+
+interface LiveVncOptions<B, P> {
+  kind: "browser" | "computer";
+  resolve(ticket: B | P): VncTarget | undefined;
+}
+
+export interface LiveVncAttachOptions {
+  isOriginAllowed?: (req: IncomingMessage) => boolean;
+}
+
+export function createLiveVnc<
+  B extends LiveGrant & { botId: string },
+  P extends LiveGrant & { profile: string },
+>({ kind, resolve }: LiveVncOptions<B, P>) {
+  const limits = {
+    perUserLimit: TICKET_RATE_LIMIT,
+    limitMessage: "Too many VNC tickets requested. Wait a moment.",
+  };
+  const botTickets = createTicketStore<B>(limits);
+  const pageTickets = createTicketStore<P>(limits);
+  return {
+    issueBot: (input: B): string => botTickets.issue(input),
+    issuePage: (input: P): string => pageTickets.issue(input),
+    redeemBot: (ticket: string, botId: string): B | undefined =>
+      botTickets.redeem(ticket, (found) => found.botId === botId),
+    redeemPage: (ticket: string, profile: string): P | undefined =>
+      pageTickets.redeem(ticket, (found) => found.profile === profile),
+    reset(): void {
+      botTickets.reset();
+      pageTickets.reset();
+    },
+    attach(httpServer: Server, options: LiveVncAttachOptions = {}): { close(): void } {
+      const bots = attachVncBridge<B>(httpServer, {
+        path: new RegExp(`^/api/v1/bots/([^/]+)/${kind}/vnc$`),
+        tickets: botTickets,
+        scope: (ticket) => ticket.botId,
+        kind,
+        isOriginAllowed: options.isOriginAllowed,
+        resolve,
+      });
+      const page = attachVncBridge<P>(httpServer, {
+        path: new RegExp(`^/api/v1/${kind}/([^/]+)/vnc$`),
+        tickets: pageTickets,
+        scope: (ticket) => ticket.profile,
+        kind,
+        isOriginAllowed: options.isOriginAllowed,
+        resolve,
+      });
+      return {
+        close() {
+          bots.close();
+          page.close();
+        },
+      };
+    },
+  };
 }

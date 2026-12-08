@@ -12,7 +12,6 @@ import {
   bots,
   codeCheckpoints,
   codeProjects,
-  codeReviews,
   codeThreads,
   db,
   type CodeProjectRow,
@@ -28,6 +27,7 @@ import { codeGitHub } from "./code.github";
 import { applyTitle, threadNames } from "./code.naming";
 import { checkpointRef, type ProjectScripts, type Workspace } from "./code.workspace";
 import { branchName, cleanBranchPrefix, DEFAULT_BRANCH_PREFIX } from "./code.branches";
+import { lentWorktrees } from "./code.worktrees";
 import {
   PROJECT_RULE,
   branchTitle,
@@ -278,10 +278,10 @@ export async function updateProject(
 export async function deleteProject(id: string): Promise<void> {
   const project = await getProject(id);
   const threads = await db.select().from(codeThreads).where(eq(codeThreads.projectId, id));
-  const reviews = await db.select().from(codeReviews).where(eq(codeReviews.projectId, id));
-  const taken = new Set(
-    [...threads, ...reviews].map((row) => row.worktree).filter((path): path is string => !!path),
-  );
+  const taken = new Set([
+    ...threads.map((row) => row.worktree).filter((path): path is string => !!path),
+    ...(await lentWorktrees(id)),
+  ]);
   await codeGitHub()
     .workspace(project)
     .then(async (ws) => {
@@ -325,15 +325,17 @@ export async function requireProjectThread(
   return found;
 }
 
+export type LiveThread = CodeThreadRow & { worktree: string; branch: string };
+
 export async function threadWorktree(threadId: string) {
   const { thread, project } = await requireProjectThread(threadId);
-  if (!thread.worktree || !thread.branch) {
-    throw Boom.notFound(
-      "Its worktree went when the thread was archived. Unarchive it to see the changes.",
-    );
+  const { worktree, branch } = thread;
+  if (!worktree || !branch) {
+    throw Boom.notFound("Its worktree went when the thread was archived. Unarchive it first.");
   }
   const ws = await codeGitHub().workspace(project);
-  return { thread, project, worktree: thread.worktree, branch: thread.branch, ws };
+  const live: LiveThread = { ...thread, worktree, branch };
+  return { thread: live, project, worktree, branch, ws };
 }
 
 export async function scriptsFor(
@@ -418,14 +420,24 @@ export async function startProjectThread(
       return undefined;
     });
   const { branch: _branch, tools = [], ...create } = input;
-  let created: { nativeId: string };
+  let opened: { threadId: string; nativeId: string };
   try {
-    created = await instance.createThread({
-      ...create,
-      cwd: path,
-      message: `${projectPreamble(project, branch, scripts, setupFailure)}\n\n${withToolPicks(input.message, tools)}`,
-      model: input.model ?? projectModel(project, instance.id),
-    });
+    opened = await openThread(
+      instance,
+      {
+        ...create,
+        cwd: path,
+        message: `${projectPreamble(project, branch, scripts, setupFailure)}\n\n${withToolPicks(input.message, tools)}`,
+        model: input.model ?? projectModel(project, instance.id),
+      },
+      {
+        title: names?.title ?? branchTitle(branch) ?? "",
+        projectId: project.id,
+        branch,
+        baseSha,
+        worktree: path,
+      },
+    );
   } catch (error) {
     await ws.removeWorktree(project.checkoutPath, path).catch((cleanup: unknown) => {
       logger.warn(
@@ -435,17 +447,7 @@ export async function startProjectThread(
     });
     throw error;
   }
-  await applyTitle(instance, created.nativeId, names?.title ?? branchTitle(branch));
-  const title = names?.title ?? branchTitle(branch) ?? "";
-  const id = await ensureThread(instance.id, created.nativeId, {
-    projectId: project.id,
-    branch,
-    baseSha,
-    worktree: path,
-    cwd: path,
-    title,
-    followed: true,
-  });
+  const { threadId: id, nativeId } = opened;
   if (startCheckpoint) {
     await db
       .insert(codeCheckpoints)
@@ -453,7 +455,22 @@ export async function startProjectThread(
       .onConflictDoNothing();
   }
   await installThreadTrailer(ws, project, branch, path, id);
-  return { threadId: id, nativeId: created.nativeId, branch, worktree: path };
+  return { threadId: id, nativeId, branch, worktree: path };
+}
+
+export async function openThread(
+  instance: HarnessInstance,
+  create: CreateThreadInput & { cwd: string },
+  row: Partial<typeof codeThreads.$inferInsert> & { title: string },
+): Promise<{ threadId: string; nativeId: string }> {
+  const { nativeId } = await instance.createThread(create);
+  await applyTitle(instance, nativeId, row.title || null);
+  const threadId = await ensureThread(instance.id, nativeId, {
+    ...row,
+    cwd: create.cwd,
+    followed: true,
+  });
+  return { threadId, nativeId };
 }
 
 async function installThreadTrailer(
@@ -473,10 +490,11 @@ async function installThreadTrailer(
 
 export async function onProjectThreadArchived(threadId: string, archived: boolean): Promise<void> {
   const found = await projectThread(threadId);
-  if (!found?.thread.branch) return;
+  const branch = found?.thread.branch;
+  if (!found || !branch) return;
   const { thread, project } = found;
   const ws = await codeGitHub().workspace(project);
-  const path = thread.worktree ?? worktreePath(project, thread.branch!);
+  const path = thread.worktree ?? worktreePath(project, branch);
   if (archived) {
     if (!thread.worktree) return;
     const scripts = await scriptsFor(project, ws, path);
@@ -487,12 +505,11 @@ export async function onProjectThreadArchived(threadId: string, archived: boolea
     }
     await ws.removeWorktree(project.checkoutPath, path);
     await db.update(codeThreads).set({ worktree: null }).where(eq(codeThreads.id, threadId));
-    await releaseReviews(path);
     return;
   }
   if (thread.worktree && (await ws.exists(thread.worktree))) return;
-  await ws.addWorktreeForBranch(project.checkoutPath, path, thread.branch!);
-  await installThreadTrailer(ws, project, thread.branch!, path, threadId);
+  await ws.addWorktreeForBranch(project.checkoutPath, path, branch);
+  await installThreadTrailer(ws, project, branch, path, threadId);
   const scripts = await scriptsFor(project, ws, path);
   if (scripts.setup) await ws.runScript(path, scripts.setup);
   await db.update(codeThreads).set({ worktree: path }).where(eq(codeThreads.id, threadId));
@@ -503,12 +520,4 @@ export async function onProjectThreadDeleted(threadId: string): Promise<void> {
   if (!found?.thread.worktree) return;
   const ws = await codeGitHub().workspace(found.project);
   await ws.removeWorktree(found.project.checkoutPath, found.thread.worktree);
-  await releaseReviews(found.thread.worktree);
-}
-
-async function releaseReviews(worktree: string): Promise<void> {
-  await db
-    .update(codeReviews)
-    .set({ worktree: null, updatedAt: new Date() })
-    .where(eq(codeReviews.worktree, worktree));
 }

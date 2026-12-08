@@ -171,23 +171,15 @@ data class ToolCall(
             code = json.objOrNull("code")?.let {
                 CodeThread(it.string("threadId"), it.string("harness"), it.stringOrNull("title"), it.stringOrNull("cwd"), it.string("url"))
             },
-            questions = if (json.has("questions") && !json.isNull("questions")) {
-                json.arr("questions").mapObjects { q ->
-                    OwnerQuestion(
-                        question = q.string("question"),
-                        description = q.stringOrNull("description"),
-                        options = q.arr("options").mapObjects { o -> QuestionOption(o.string("label"), o.stringOrNull("description")) },
-                        multiple = q.bool("multiple"),
-                    )
-                }
-            } else {
-                null
+            questions = json.arrOrNull("questions")?.mapObjects { q ->
+                OwnerQuestion(
+                    question = q.string("question"),
+                    description = q.stringOrNull("description"),
+                    options = q.arr("options").mapObjects { o -> QuestionOption(o.string("label"), o.stringOrNull("description")) },
+                    multiple = q.bool("multiple"),
+                )
             },
-            answers = if (json.has("answers") && !json.isNull("answers")) {
-                json.arr("answers").mapObjects { a -> OwnerAnswer(a.arr("selected").strings(), a.stringOrNull("text")) }
-            } else {
-                null
-            },
+            answers = json.arrOrNull("answers")?.mapObjects { a -> OwnerAnswer(a.arr("selected").strings(), a.stringOrNull("text")) },
         )
     }
 }
@@ -349,11 +341,8 @@ sealed interface FeedEvent {
     companion object {
         fun from(json: JSONObject): FeedEvent? = when (json.string("type")) {
             "activity" ->
-                if (json.has("conversation")) {
-                    Activity(json.string("conversation"), json.bool("busy"), json.int("approvals"), json.int("questions"))
-                } else {
-                    BusySnapshot(json.arr("busy").strings().toSet())
-                }
+                json.stringOrNull("conversation")?.let { Activity(it, json.bool("busy"), json.int("approvals"), json.int("questions")) }
+                    ?: BusySnapshot(json.arr("busy").strings().toSet())
             "connection" -> Connection(json.string("id"), json.string("status"), json.stringOrNull("error"))
             "models.changed" -> ModelsChanged
             else -> null

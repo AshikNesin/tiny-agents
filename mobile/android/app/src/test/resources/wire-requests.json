@@ -1,0 +1,1251 @@
+[
+  {
+    "body": {
+      "email": "a@example.com",
+      "password": "correct horse"
+    },
+    "call": "login",
+    "method": "POST",
+    "path": "/api/v1/auth/login",
+    "route": "/api/v1/auth/login"
+  },
+  {
+    "body": {
+      "email": "a@example.com",
+      "name": "A",
+      "password": "correct horse"
+    },
+    "call": "setup",
+    "method": "POST",
+    "path": "/api/v1/auth/setup",
+    "route": "/api/v1/auth/setup"
+  },
+  {
+    "body": {},
+    "call": "logout",
+    "method": "POST",
+    "path": "/api/v1/auth/logout",
+    "route": "/api/v1/auth/logout"
+  },
+  {
+    "body": {
+      "autoReview": false,
+      "browserProfile": "own",
+      "connectionIds": [
+        "c1"
+      ],
+      "description": "d",
+      "guestIds": [
+        2
+      ],
+      "memoryEnabled": true,
+      "modelId": "m",
+      "name": "A",
+      "skillIds": [
+        "s1"
+      ],
+      "systemPrompt": "s",
+      "toolPermissions": {
+        "run_command": "ask"
+      },
+      "yoloByDefault": false
+    },
+    "call": "createBot",
+    "method": "POST",
+    "path": "/api/v1/bots",
+    "route": "/api/v1/bots"
+  },
+  {
+    "body": {
+      "autoReview": false,
+      "browserProfile": "own",
+      "connectionIds": [
+        "c1"
+      ],
+      "description": "d",
+      "guestIds": [
+        2
+      ],
+      "memoryEnabled": true,
+      "modelId": "m",
+      "name": "A",
+      "skillIds": [
+        "s1"
+      ],
+      "systemPrompt": "s",
+      "toolPermissions": {
+        "run_command": "ask"
+      },
+      "yoloByDefault": false
+    },
+    "call": "updateBot",
+    "method": "PATCH",
+    "path": "/api/v1/bots/id1",
+    "route": "/api/v1/bots/:id"
+  },
+  {
+    "body": {
+      "pinned": true
+    },
+    "call": "pinBot",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/pin",
+    "route": "/api/v1/bots/:id/pin"
+  },
+  {
+    "body": {},
+    "call": "markRead",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/read",
+    "route": "/api/v1/bots/:id/read"
+  },
+  {
+    "body": {
+      "attachments": [
+        "0123456789abcdef01234567"
+      ],
+      "mentions": [
+        "b2"
+      ],
+      "requestId": "wire-request-1",
+      "text": "hi",
+      "whenBusy": "followUp"
+    },
+    "call": "sendMessage",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/messages",
+    "route": "/api/v1/bots/:id/messages"
+  },
+  {
+    "body": {},
+    "call": "abort",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/abort",
+    "route": "/api/v1/bots/:id/abort"
+  },
+  {
+    "body": {},
+    "call": "resetChat",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/reset",
+    "route": "/api/v1/bots/:id/reset"
+  },
+  {
+    "body": {
+      "decision": "approved"
+    },
+    "call": "decideApproval",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/approvals/1",
+    "route": "/api/v1/bots/:id/approvals/:taskId"
+  },
+  {
+    "body": {
+      "alwaysAllow": "run_command",
+      "decision": "approved"
+    },
+    "call": "decideApproval",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/approvals/1",
+    "route": "/api/v1/bots/:id/approvals/:taskId"
+  },
+  {
+    "body": {
+      "decision": "approved",
+      "everyBot": true,
+      "grant": true
+    },
+    "call": "decideApproval",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/approvals/1",
+    "route": "/api/v1/bots/:id/approvals/:taskId"
+  },
+  {
+    "body": {
+      "appVersion": "1.0.0",
+      "distributor": "fcm",
+      "endpoint": "https://push.test",
+      "keys": {
+        "auth": "a",
+        "p256dh": "p"
+      },
+      "label": "Pixel"
+    },
+    "call": "registerPushDevice",
+    "method": "POST",
+    "path": "/api/v1/notifications/devices",
+    "route": "/api/v1/notifications/devices"
+  },
+  {
+    "body": {},
+    "call": "testPushDevice",
+    "method": "POST",
+    "path": "/api/v1/notifications/devices/id1/test",
+    "route": "/api/v1/notifications/devices/:id/test"
+  },
+  {
+    "body": {
+      "coalesceSeconds": 30,
+      "deliverTo": "auto",
+      "device": "",
+      "events": {},
+      "longRunMinutes": 5,
+      "quietHours": {
+        "enabled": false,
+        "end": "07:00",
+        "start": "22:00",
+        "timezone": "Asia/Kolkata",
+        "urgentBypass": false
+      },
+      "reminderMinutes": 15
+    },
+    "call": "saveNotificationSettings",
+    "method": "PUT",
+    "path": "/api/v1/notifications/settings",
+    "route": "/api/v1/notifications/settings"
+  },
+  {
+    "body": {},
+    "call": "checkPushover",
+    "method": "POST",
+    "path": "/api/v1/notifications/validate",
+    "route": "/api/v1/notifications/validate"
+  },
+  {
+    "body": {},
+    "call": "testPushover",
+    "method": "POST",
+    "path": "/api/v1/notifications/test",
+    "route": "/api/v1/notifications/test"
+  },
+  {
+    "body": {
+      "answers": [
+        {
+          "selected": [
+            "yes"
+          ],
+          "text": "because"
+        }
+      ]
+    },
+    "call": "answerQuestions",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/questions/1",
+    "route": "/api/v1/bots/:id/questions/:taskId"
+  },
+  {
+    "body": {
+      "dismissed": true
+    },
+    "call": "answerQuestions",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/questions/1",
+    "route": "/api/v1/bots/:id/questions/:taskId"
+  },
+  {
+    "body": {
+      "on": true
+    },
+    "call": "setYolo",
+    "method": "PUT",
+    "path": "/api/v1/bots/id1/yolo",
+    "route": "/api/v1/bots/:id/yolo"
+  },
+  {
+    "body": {},
+    "call": "continuePastChat",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/chats/c1/continue",
+    "route": "/api/v1/bots/:id/chats/:chatId/continue"
+  },
+  {
+    "body": {},
+    "call": "botLiveStart",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/browser/start",
+    "route": "/api/v1/bots/:id/browser/start"
+  },
+  {
+    "body": {},
+    "call": "botLiveStart",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/computer/start",
+    "route": "/api/v1/bots/:id/computer/start"
+  },
+  {
+    "body": {},
+    "call": "botLiveTicket",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/browser/vnc-ticket",
+    "route": "/api/v1/bots/:id/browser/vnc-ticket"
+  },
+  {
+    "body": {},
+    "call": "botLiveTicket",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/computer/vnc-ticket",
+    "route": "/api/v1/bots/:id/computer/vnc-ticket"
+  },
+  {
+    "body": {
+      "driver": "human"
+    },
+    "call": "botLiveDriver",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/browser/driver",
+    "route": "/api/v1/bots/:id/browser/driver"
+  },
+  {
+    "body": {
+      "driver": "human"
+    },
+    "call": "botLiveDriver",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/computer/driver",
+    "route": "/api/v1/bots/:id/computer/driver"
+  },
+  {
+    "body": {},
+    "call": "profileStart",
+    "method": "POST",
+    "path": "/api/v1/browser/shared/start",
+    "route": "/api/v1/browser/:profile/start"
+  },
+  {
+    "body": {},
+    "call": "profileStart",
+    "method": "POST",
+    "path": "/api/v1/computer/shared/start",
+    "route": "/api/v1/computer/:profile/start"
+  },
+  {
+    "body": {},
+    "call": "profileTicket",
+    "method": "POST",
+    "path": "/api/v1/browser/shared/vnc-ticket",
+    "route": "/api/v1/browser/:profile/vnc-ticket"
+  },
+  {
+    "body": {},
+    "call": "profileTicket",
+    "method": "POST",
+    "path": "/api/v1/computer/shared/vnc-ticket",
+    "route": "/api/v1/computer/:profile/vnc-ticket"
+  },
+  {
+    "body": {
+      "driver": "human"
+    },
+    "call": "profileDriver",
+    "method": "POST",
+    "path": "/api/v1/browser/shared/driver",
+    "route": "/api/v1/browser/:profile/driver"
+  },
+  {
+    "body": {
+      "driver": "human"
+    },
+    "call": "profileDriver",
+    "method": "POST",
+    "path": "/api/v1/computer/shared/driver",
+    "route": "/api/v1/computer/:profile/driver"
+  },
+  {
+    "body": {
+      "height": 600,
+      "width": 800
+    },
+    "call": "botLiveResize",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/browser/resize",
+    "route": "/api/v1/bots/:id/browser/resize"
+  },
+  {
+    "body": {
+      "height": 600,
+      "width": 800
+    },
+    "call": "profileResize",
+    "method": "POST",
+    "path": "/api/v1/browser/shared/resize",
+    "route": "/api/v1/browser/:profile/resize"
+  },
+  {
+    "body": {
+      "id": "a1"
+    },
+    "call": "openDesktopApp",
+    "method": "POST",
+    "path": "/api/v1/computer/shared/apps",
+    "route": "/api/v1/computer/:profile/apps"
+  },
+  {
+    "body": {
+      "cols": 80,
+      "rows": 24
+    },
+    "call": "createTerminalTab",
+    "method": "POST",
+    "path": "/api/v1/terminal/sessions",
+    "route": "/api/v1/terminal/sessions"
+  },
+  {
+    "body": {},
+    "call": "terminalTicket",
+    "method": "POST",
+    "path": "/api/v1/terminal/sessions/t1/ticket",
+    "route": "/api/v1/terminal/sessions/:name/ticket"
+  },
+  {
+    "body": {},
+    "call": "dictationTicket",
+    "method": "POST",
+    "path": "/api/v1/dictation/ticket",
+    "route": "/api/v1/dictation/ticket"
+  },
+  {
+    "body": {
+      "botId": "id1",
+      "name": "R",
+      "prompt": "p",
+      "schedule": {
+        "kind": "interval",
+        "minutes": 60
+      }
+    },
+    "call": "createRoutine",
+    "method": "POST",
+    "path": "/api/v1/routines",
+    "route": "/api/v1/routines"
+  },
+  {
+    "body": {
+      "botId": "id1",
+      "name": "R",
+      "prompt": "p",
+      "schedule": {
+        "expr": "0 9 * * *",
+        "kind": "cron"
+      }
+    },
+    "call": "createRoutine",
+    "method": "POST",
+    "path": "/api/v1/routines",
+    "route": "/api/v1/routines"
+  },
+  {
+    "body": {
+      "botId": "id1",
+      "name": "R",
+      "prompt": "p",
+      "schedule": {
+        "at": "2026-12-09T09:00:00.000Z",
+        "kind": "once"
+      }
+    },
+    "call": "createRoutine",
+    "method": "POST",
+    "path": "/api/v1/routines",
+    "route": "/api/v1/routines"
+  },
+  {
+    "body": {
+      "botId": "id1",
+      "name": "R",
+      "prompt": "p",
+      "schedule": {
+        "kind": "interval",
+        "minutes": 30
+      }
+    },
+    "call": "updateRoutine",
+    "method": "PATCH",
+    "path": "/api/v1/routines/id1",
+    "route": "/api/v1/routines/:id"
+  },
+  {
+    "body": {},
+    "call": "pauseRoutine",
+    "method": "POST",
+    "path": "/api/v1/routines/id1/pause",
+    "route": "/api/v1/routines/:id/pause"
+  },
+  {
+    "body": {},
+    "call": "resumeRoutine",
+    "method": "POST",
+    "path": "/api/v1/routines/id1/resume",
+    "route": "/api/v1/routines/:id/resume"
+  },
+  {
+    "body": {},
+    "call": "runRoutine",
+    "method": "POST",
+    "path": "/api/v1/routines/id1/run",
+    "route": "/api/v1/routines/:id/run"
+  },
+  {
+    "body": {
+      "description": "d",
+      "priority": "high",
+      "title": "T"
+    },
+    "call": "createTask",
+    "method": "POST",
+    "path": "/api/v1/tasks",
+    "route": "/api/v1/tasks"
+  },
+  {
+    "body": {
+      "description": "d",
+      "priority": "low",
+      "status": "done",
+      "title": "T"
+    },
+    "call": "updateTask",
+    "method": "PATCH",
+    "path": "/api/v1/tasks/id1",
+    "route": "/api/v1/tasks/:id"
+  },
+  {
+    "body": {
+      "body": "b",
+      "description": "d",
+      "name": "s"
+    },
+    "call": "createSkill",
+    "method": "POST",
+    "path": "/api/v1/skills",
+    "route": "/api/v1/skills"
+  },
+  {
+    "body": {
+      "allBots": false,
+      "body": "b",
+      "botIds": [
+        "b1"
+      ],
+      "description": "d",
+      "name": "s"
+    },
+    "call": "updateSkill",
+    "method": "PATCH",
+    "path": "/api/v1/skills/id1",
+    "route": "/api/v1/skills/:id"
+  },
+  {
+    "body": {
+      "category": "preference",
+      "text": "m"
+    },
+    "call": "createMemory",
+    "method": "POST",
+    "path": "/api/v1/bots/id1/memories",
+    "route": "/api/v1/bots/:id/memories"
+  },
+  {
+    "body": {
+      "category": "preference",
+      "restore": true,
+      "text": "m"
+    },
+    "call": "updateMemory",
+    "method": "PATCH",
+    "path": "/api/v1/memories/id1",
+    "route": "/api/v1/memories/:id"
+  },
+  {
+    "body": {
+      "authType": "none",
+      "name": "c",
+      "url": "https://mcp.test"
+    },
+    "call": "createConnection",
+    "method": "POST",
+    "path": "/api/v1/connections",
+    "route": "/api/v1/connections"
+  },
+  {
+    "body": {
+      "authType": "header",
+      "headerName": "x-api-key",
+      "name": "c",
+      "secret": "secret",
+      "url": "https://mcp.test"
+    },
+    "call": "createConnection",
+    "method": "POST",
+    "path": "/api/v1/connections",
+    "route": "/api/v1/connections"
+  },
+  {
+    "body": {
+      "botIds": [
+        "b1"
+      ]
+    },
+    "call": "setConnectionBots",
+    "method": "PATCH",
+    "path": "/api/v1/connections/id1",
+    "route": "/api/v1/connections/:id"
+  },
+  {
+    "body": {
+      "allBots": true
+    },
+    "call": "setConnectionAllBots",
+    "method": "PATCH",
+    "path": "/api/v1/connections/id1",
+    "route": "/api/v1/connections/:id"
+  },
+  {
+    "body": {},
+    "call": "reconnectConnection",
+    "method": "POST",
+    "path": "/api/v1/connections/id1/reconnect",
+    "route": "/api/v1/connections/:id/reconnect"
+  },
+  {
+    "body": {},
+    "call": "authorizeConnection",
+    "method": "POST",
+    "path": "/api/v1/connections/id1/authorize",
+    "route": "/api/v1/connections/:id/authorize"
+  },
+  {
+    "body": {
+      "enabled": true
+    },
+    "call": "setConnectionTool",
+    "method": "PATCH",
+    "path": "/api/v1/connections/id1/tools/server",
+    "route": "/api/v1/connections/:id/tools/:tool"
+  },
+  {
+    "body": {
+      "password": "pw"
+    },
+    "call": "stepUp",
+    "method": "POST",
+    "path": "/api/v1/vault/step-up",
+    "route": "/api/v1/vault/step-up"
+  },
+  {
+    "body": {
+      "field": "password",
+      "purpose": "reveal"
+    },
+    "call": "revealVaultValue",
+    "method": "POST",
+    "path": "/api/v1/vault/items/h1/reveal",
+    "route": "/api/v1/vault/items/:handle/reveal"
+  },
+  {
+    "body": {
+      "kind": "login",
+      "policy": {
+        "allowUnattended": false,
+        "approval": "per_conversation",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": null,
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      },
+      "title": "Bank",
+      "urls": [
+        "https://bank.test"
+      ],
+      "values": {
+        "password": "pw"
+      }
+    },
+    "call": "createVaultItem",
+    "method": "POST",
+    "path": "/api/v1/vault/items",
+    "route": "/api/v1/vault/items"
+  },
+  {
+    "body": {
+      "kind": "card",
+      "policy": {
+        "allowUnattended": false,
+        "approval": "every_use",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": null,
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      },
+      "title": "Bank",
+      "urls": [
+        "https://bank.test"
+      ],
+      "values": {
+        "password": "pw"
+      }
+    },
+    "call": "createVaultItem",
+    "method": "POST",
+    "path": "/api/v1/vault/items",
+    "route": "/api/v1/vault/items"
+  },
+  {
+    "body": {
+      "kind": "api_key",
+      "policy": {
+        "allowUnattended": false,
+        "approval": "per_conversation",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": {
+          "as": "header",
+          "format": "Bearer {value}",
+          "name": "Authorization"
+        },
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      },
+      "title": "Bank",
+      "urls": [],
+      "values": {
+        "password": "pw"
+      }
+    },
+    "call": "createVaultItem",
+    "method": "POST",
+    "path": "/api/v1/vault/items",
+    "route": "/api/v1/vault/items"
+  },
+  {
+    "body": {
+      "policy": {
+        "allowUnattended": false,
+        "approval": "per_conversation",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": null,
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      }
+    },
+    "call": "updateVaultItem",
+    "method": "PUT",
+    "path": "/api/v1/vault/items/h1",
+    "route": "/api/v1/vault/items/:handle"
+  },
+  {
+    "body": {
+      "policy": {
+        "allowUnattended": false,
+        "approval": "every_use",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": null,
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      }
+    },
+    "call": "updateVaultItem",
+    "method": "PUT",
+    "path": "/api/v1/vault/items/h1",
+    "route": "/api/v1/vault/items/:handle"
+  },
+  {
+    "body": {
+      "policy": {
+        "allowUnattended": false,
+        "approval": "per_conversation",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": {
+          "as": "header",
+          "format": "Bearer {value}",
+          "name": "Authorization"
+        },
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      }
+    },
+    "call": "updateVaultItem",
+    "method": "PUT",
+    "path": "/api/v1/vault/items/h1",
+    "route": "/api/v1/vault/items/:handle"
+  },
+  {
+    "body": {
+      "values": {
+        "password": "pw"
+      }
+    },
+    "call": "updateVaultItem",
+    "method": "PUT",
+    "path": "/api/v1/vault/items/h1",
+    "route": "/api/v1/vault/items/:handle"
+  },
+  {
+    "body": {
+      "backend": "onepassword",
+      "externalId": "x",
+      "policy": {
+        "allowUnattended": false,
+        "approval": "per_conversation",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": null,
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      }
+    },
+    "call": "linkVaultItem",
+    "method": "POST",
+    "path": "/api/v1/vault/links",
+    "route": "/api/v1/vault/links"
+  },
+  {
+    "body": {
+      "backend": "onepassword",
+      "externalId": "x",
+      "policy": {
+        "allowUnattended": false,
+        "approval": "every_use",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": null,
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      }
+    },
+    "call": "linkVaultItem",
+    "method": "POST",
+    "path": "/api/v1/vault/links",
+    "route": "/api/v1/vault/links"
+  },
+  {
+    "body": {
+      "backend": "onepassword",
+      "externalId": "x",
+      "policy": {
+        "allowUnattended": false,
+        "approval": "per_conversation",
+        "bots": [
+          "b1"
+        ],
+        "disabled": false,
+        "handle": "h1",
+        "hosts": [],
+        "inject": {
+          "as": "header",
+          "format": "Bearer {value}",
+          "name": "Authorization"
+        },
+        "origins": [
+          "https://bank.test"
+        ],
+        "tools": [],
+        "whenToUse": ""
+      }
+    },
+    "call": "linkVaultItem",
+    "method": "POST",
+    "path": "/api/v1/vault/links",
+    "route": "/api/v1/vault/links"
+  },
+  {
+    "body": {},
+    "call": "moveVaultToOnePassword",
+    "method": "POST",
+    "path": "/api/v1/vault/move-to-1password",
+    "route": "/api/v1/vault/move-to-1password"
+  },
+  {
+    "body": {
+      "save": false,
+      "values": {
+        "a": "b"
+      }
+    },
+    "call": "submitCredentials",
+    "method": "POST",
+    "path": "/api/v1/vault/requests/1/submit",
+    "route": "/api/v1/vault/requests/:taskId/submit"
+  },
+  {
+    "body": {},
+    "call": "cancelCredentialRequest",
+    "method": "POST",
+    "path": "/api/v1/vault/requests/1/cancel",
+    "route": "/api/v1/vault/requests/:taskId/cancel"
+  },
+  {
+    "body": {
+      "email": "g@example.com",
+      "password": "correct horse"
+    },
+    "call": "addGuest",
+    "method": "POST",
+    "path": "/api/v1/people",
+    "route": "/api/v1/people"
+  },
+  {
+    "body": {
+      "effort": "high",
+      "instanceId": "fake",
+      "message": "hi",
+      "model": "m",
+      "permissionMode": "default",
+      "projectId": "p1"
+    },
+    "call": "code.create",
+    "method": "POST",
+    "path": "/api/v1/code/threads",
+    "route": "/api/v1/code/threads"
+  },
+  {
+    "body": {
+      "cursor": 1
+    },
+    "call": "code.markSeen",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/seen",
+    "route": "/api/v1/code/threads/:id/seen"
+  },
+  {
+    "body": {
+      "message": "hi"
+    },
+    "call": "code.send",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/messages",
+    "route": "/api/v1/code/threads/:id/messages"
+  },
+  {
+    "body": {
+      "message": "hi",
+      "queue": true
+    },
+    "call": "code.send",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/messages",
+    "route": "/api/v1/code/threads/:id/messages"
+  },
+  {
+    "body": {},
+    "call": "code.interrupt",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/interrupt",
+    "route": "/api/v1/code/threads/:id/interrupt"
+  },
+  {
+    "body": {
+      "decision": "allow"
+    },
+    "call": "code.allow",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/requests/q1",
+    "route": "/api/v1/code/threads/:id/requests/:rid"
+  },
+  {
+    "body": {
+      "answers": {
+        "a": "b"
+      }
+    },
+    "call": "code.answer",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/requests/q1",
+    "route": "/api/v1/code/threads/:id/requests/:rid"
+  },
+  {
+    "body": {
+      "action": "retry"
+    },
+    "call": "code.recover",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/recover",
+    "route": "/api/v1/code/threads/:id/recover"
+  },
+  {
+    "body": {},
+    "call": "code.queued",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/queued/q1/remove",
+    "route": "/api/v1/code/threads/:id/queued/:qid/:action"
+  },
+  {
+    "body": {
+      "model": "m",
+      "permissionMode": "default"
+    },
+    "call": "code.settings",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/settings",
+    "route": "/api/v1/code/threads/:id/settings"
+  },
+  {
+    "body": {
+      "effort": "high"
+    },
+    "call": "code.setEffort",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/settings",
+    "route": "/api/v1/code/threads/:id/settings"
+  },
+  {
+    "body": {
+      "effort": null
+    },
+    "call": "code.setEffort",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/settings",
+    "route": "/api/v1/code/threads/:id/settings"
+  },
+  {
+    "body": {
+      "archived": true
+    },
+    "call": "code.archive",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/archive",
+    "route": "/api/v1/code/threads/:id/archive"
+  },
+  {
+    "body": {
+      "title": "T"
+    },
+    "call": "code.rename",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/rename",
+    "route": "/api/v1/code/threads/:id/rename"
+  },
+  {
+    "body": {
+      "hash": "h",
+      "path": "a.ts",
+      "viewed": true
+    },
+    "call": "code.markViewed",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/review/viewed",
+    "route": "/api/v1/code/threads/:id/review/viewed"
+  },
+  {
+    "body": {
+      "body": "b",
+      "endLine": 1,
+      "path": "a.ts",
+      "quote": "q",
+      "side": "new",
+      "startLine": 1
+    },
+    "call": "code.addReviewDraft",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/review/drafts",
+    "route": "/api/v1/code/threads/:id/review/drafts"
+  },
+  {
+    "body": {},
+    "call": "code.sendReview",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/review/send",
+    "route": "/api/v1/code/threads/:id/review/send"
+  },
+  {
+    "body": {},
+    "call": "code.publish",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/publish",
+    "route": "/api/v1/code/threads/:id/publish"
+  },
+  {
+    "body": {
+      "number": 1
+    },
+    "call": "code.linkPull",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/pr/link",
+    "route": "/api/v1/code/threads/:id/pr/link"
+  },
+  {
+    "body": {},
+    "call": "code.unlinkPull",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/pr/unlink",
+    "route": "/api/v1/code/threads/:id/pr/unlink"
+  },
+  {
+    "body": {
+      "enabled": true
+    },
+    "call": "code.setAutofix",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/pr/autofix",
+    "route": "/api/v1/code/threads/:id/pr/autofix"
+  },
+  {
+    "body": {},
+    "call": "code.runWorkflow",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/workflows/ship",
+    "route": "/api/v1/code/threads/:id/workflows/:name"
+  },
+  {
+    "body": {
+      "at": "u1",
+      "text": "hi",
+      "turn": 1,
+      "turns": 1
+    },
+    "call": "code.rewind",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/rewind",
+    "route": "/api/v1/code/threads/:id/rewind"
+  },
+  {
+    "body": {
+      "method": "squash"
+    },
+    "call": "code.merge",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/pr/merge",
+    "route": "/api/v1/code/threads/:id/pr/merge"
+  },
+  {
+    "body": {
+      "pr": "acme/web#1"
+    },
+    "call": "code.openReview",
+    "method": "POST",
+    "path": "/api/v1/code/reviews",
+    "route": "/api/v1/code/reviews"
+  },
+  {
+    "body": {},
+    "call": "code.agentReview",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/agent-review",
+    "route": "/api/v1/code/reviews/:review/agent-review"
+  },
+  {
+    "body": {
+      "action": "add"
+    },
+    "call": "code.decideFinding",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/findings/f1",
+    "route": "/api/v1/code/reviews/:review/findings/:finding"
+  },
+  {
+    "body": {},
+    "call": "code.archiveReview",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/archive",
+    "route": "/api/v1/code/reviews/:review/archive"
+  },
+  {
+    "body": {
+      "event": "APPROVE"
+    },
+    "call": "code.submitReview",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/submit",
+    "route": "/api/v1/code/reviews/:review/submit"
+  },
+  {
+    "body": {
+      "body": "Fix it",
+      "event": "REQUEST_CHANGES"
+    },
+    "call": "code.submitReview",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/submit",
+    "route": "/api/v1/code/reviews/:review/submit"
+  },
+  {
+    "body": {
+      "body": "b"
+    },
+    "call": "code.replyToConversation",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/threads/c1/reply",
+    "route": "/api/v1/code/reviews/:review/threads/:thread/reply"
+  },
+  {
+    "body": {},
+    "call": "code.resolveConversation",
+    "method": "POST",
+    "path": "/api/v1/code/reviews/r1/threads/c1/resolve",
+    "route": "/api/v1/code/reviews/:review/threads/:thread/resolve"
+  },
+  {
+    "body": {
+      "body": "b",
+      "endLine": 1,
+      "path": "a.ts",
+      "quote": "q",
+      "side": "new",
+      "startLine": 1
+    },
+    "call": "code.addGithubDraft",
+    "method": "POST",
+    "path": "/api/v1/code/threads/fake%3At1/review/drafts?target=github",
+    "route": "/api/v1/code/threads/:id/review/drafts"
+  }
+]

@@ -1,0 +1,95 @@
+{
+  "project": {
+    "id": "<id15>",
+    "name": "web",
+    "repo": {
+      "owner": "acme",
+      "name": "web"
+    },
+    "transport": "gh",
+    "baseBranch": "main",
+    "checkoutPath": "/home/wire/tiny-agents-code/acme--web/checkout",
+    "defaultInstanceId": "work",
+    "defaultModel": null,
+    "settings": {
+      "scripts": {},
+      "archiveOnMerge": true,
+      "draftPulls": true,
+      "branchPrefix": "ta/",
+      "protectedPaths": [
+        ".github/workflows/**"
+      ],
+      "workflowInstructions": "",
+      "instructions": "",
+      "autofix": {
+        "triggers": {
+          "checks": true,
+          "reviews": true,
+          "conflicts": true
+        },
+        "trustedBots": [],
+        "hourlyLimit": 6,
+        "noOwnerLimit": 10,
+        "passMinutes": 20,
+        "onByDefault": false
+      }
+    },
+    "chatBotId": null,
+    "createdAt": "2026-11-06T06:30:00.000Z"
+  },
+  "branch": "ta/fix-login-flow",
+  "active": {
+    "id": "<id16>",
+    "number": 1,
+    "url": "https://github.com/acme/web/pull/1",
+    "title": "Fix login flow",
+    "state": "open",
+    "draft": true,
+    "headRef": "ta/fix-login-flow",
+    "baseRef": "main",
+    "syncedAt": "2026-11-06T06:30:00.000Z",
+    "autofix": false,
+    "loop": {
+      "status": "off",
+      "reason": null
+    },
+    "yolo": null,
+    "snapshot": {
+      "id": "PR_1",
+      "number": 1,
+      "url": "https://github.com/acme/web/pull/1",
+      "title": "Fix login flow",
+      "body": "- Fix the login flow (<sha>)\n\nOpened from tiny-agents Code.",
+      "state": "open",
+      "draft": true,
+      "headRef": "ta/fix-login-flow",
+      "headSha": "<sha>",
+      "baseRef": "main",
+      "fromFork": false,
+      "headRepo": {
+        "owner": "acme",
+        "name": "web"
+      },
+      "maintainerCanModify": false,
+      "mergeable": "mergeable",
+      "mergeMethods": [
+        "squash",
+        "merge"
+      ],
+      "inMergeQueue": false,
+      "queueRemovals": [],
+      "author": "ashik",
+      "checks": [],
+      "reviews": [],
+      "threads": [],
+      "comments": []
+    },
+    "stalled": [],
+    "ignored": [],
+    "passes": []
+  },
+  "earlier": [],
+  "ahead": 1,
+  "uncommitted": 0,
+  "landed": null
+}

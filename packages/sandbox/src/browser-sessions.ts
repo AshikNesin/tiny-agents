@@ -184,14 +184,14 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
 
   async function tabOf(entry: LiveBrowserSession, target: BrowserTarget): Promise<LiveBrowserTab> {
     const tab = await tabIn(target.profile, entry, target.tab);
-    entry.lastActivity = clock.now();
+    live.agentTouch(entry);
     return { browser: entry, session: tab };
   }
 
   async function acquire(target: BrowserTarget): Promise<LiveBrowserTab> {
     const entry = await live.open(target.profile);
     const tab = await tabIn(target.profile, entry, target.tab);
-    entry.lastActivity = clock.now();
+    live.agentTouch(entry);
     return { browser: entry, session: tab };
   }
 

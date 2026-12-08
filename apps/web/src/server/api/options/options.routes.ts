@@ -11,7 +11,7 @@ import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { listOptions, optionRestarts, saveOption, type Restart } from "./options";
 import { placeSettingRestarts, placeSettingViews, savePlaceSetting } from "./place-settings";
-import { features, isFeatureName, setFeature } from "./features";
+import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
 import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
 
 const router = routes();
@@ -34,13 +34,10 @@ async function restart(what: readonly Restart[]): Promise<void> {
   for (const step of what) await RESTART[step]();
 }
 
-async function restartTools(sandbox: boolean): Promise<void> {
-  await restart([...(sandbox ? ["sandbox" as const] : []), "browser", "computer", "capabilities"]);
-}
-
 function featuresData() {
   return {
     features: features(),
+    switches: featureSwitches(),
     plugins: pluginIds(),
     sandboxPlaces: pluginSandboxPlaces().map(({ id, label, note, inSettings }) => ({
       id,
@@ -78,8 +75,7 @@ router.on(E.saveFeature, "signedIn", async (c) => {
   if (!isFeatureName(name)) throw Boom.notFound(`No feature named ${name}`);
   const { on } = await parseBody(c, featureSchema);
   setFeature(name, on);
-  if (name === "webSearch" || name === "voice") await reinstallOptionCapabilities();
-  else await restartTools(name === "sandbox");
+  await restart(featureRestarts(name));
   return reply(c, featuresData());
 });
 

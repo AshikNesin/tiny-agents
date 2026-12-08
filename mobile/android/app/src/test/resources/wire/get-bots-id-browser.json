@@ -1,0 +1,11 @@
+{
+  "active": true,
+  "profile": "shared",
+  "url": "https://example.com/",
+  "driver": "agent",
+  "mode": "vnc",
+  "scale": 2,
+  "starting": false,
+  "phase": null,
+  "error": null
+}

@@ -1,0 +1,28 @@
+{
+  "id": "wire-docs",
+  "name": "Docs",
+  "slug": "docs",
+  "url": "https://docs.example.com/mcp",
+  "transport": "streamable-http",
+  "authType": "none",
+  "headerName": null,
+  "hasSecret": false,
+  "secretRef": null,
+  "tools": [
+    {
+      "name": "mcp__docs__search",
+      "serverName": "search",
+      "label": "Search",
+      "description": "Search the docs",
+      "readOnly": true,
+      "enabled": true
+    }
+  ],
+  "allBots": true,
+  "botIds": [
+    "<id1>",
+    "<id2>"
+  ],
+  "status": "connecting",
+  "createdAt": "2026-11-06T06:30:00.000Z"
+}

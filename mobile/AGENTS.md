@@ -74,6 +74,8 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
   changes until `pnpm mobile:fixtures` rewrites them. `WireFixturesTest` parses each with the app's `from(...)`
   parsers, listed in its `PARSERS`, and fails on a key the parser requires that the fixture lacks or a fixture key the
   parser never reads and `IGNORED` does not list. A field the server may leave out is read with an `…OrNull` reader.
+  `ApiPathsTest` writes every JSON body the app sends to `android/app/src/test/resources/wire-requests.json`
+  (`WIRE_REQUESTS_UPDATE=1`), and `tests/server/mobile/request-bodies.test.ts` sends each to its route.
 - **Chat rules** in `android/app/src/main/kotlin/groot/mobile/data/chat/` are ports of the web client's
   `lib/chat-session.ts`, `lib/tool-call-text.ts`, `lib/tool-call-view.ts` and `lib/attachment-notes.ts`. Change
   both clients together.
