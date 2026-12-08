@@ -1,0 +1,24 @@
+import { definePlugin } from "@tiny-agents/plugin";
+import { createChromiumTransport } from "@tiny-agents/sandbox/browser";
+import type { AppPlugin } from "../../plugins";
+import type { AppBrowserPlace } from "../bots/browser-place";
+
+const localBrowserPlace: AppBrowserPlace = {
+  id: "local",
+  label: "Headless Chromium on this server",
+  claims: (env) => Boolean(env.BROWSER_EXECUTABLE_PATH),
+  transport: (env, region) =>
+    createChromiumTransport({
+      ...(env.BROWSER_EXECUTABLE_PATH ? { executablePath: env.BROWSER_EXECUTABLE_PATH } : {}),
+      ...region,
+    }),
+  liveViewHint: (env) =>
+    env.BROWSER_EXECUTABLE_PATH
+      ? "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM."
+      : "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.",
+};
+
+export const localBrowserPlugin: AppPlugin = definePlugin({
+  id: "local-browser",
+  surface: { browserPlace: localBrowserPlace },
+});

@@ -13,6 +13,7 @@ export {
 export {
   assertRefShape,
   checkNavigableUrl,
+  createCdpTransport,
   createChromiumTransport,
   filterSnapshot,
   FrameOriginError,
@@ -31,3 +32,4 @@ export {
   createRemoteCdpTransport,
   type RemoteCdpTransportOptions,
 } from "@tiny-agents/browser-sdk/sandbox";
+export { chooseBrowserPlace, type BrowserPlace, type BrowserRegion } from "../browser-place";

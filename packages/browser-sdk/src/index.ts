@@ -1,8 +1,10 @@
 export type { Browser, BrowserLive, BrowserTab } from "./browser";
 export {
   connectBrowser,
+  createCdpTransport,
   openLocalBrowser,
   type BrowserViewport,
+  type CdpTransportOptions,
   type ConnectBrowserOptions,
   type OpenLocalBrowserOptions,
 } from "./open";
