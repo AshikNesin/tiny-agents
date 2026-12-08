@@ -401,9 +401,9 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       patterns: [
         {
           regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/([^s]|s[^a]|sandbox.)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
           message:
-            "R11: @tiny-agents/sandbox-sdk is used from other projects and will be published (issue #732): it imports only @tiny-agents/sandbox's root and node: modules, never sandbox files, another @tiny-agents package, pi-durable or the app.",
+            "R11: @tiny-agents/sandbox-sdk is used from other projects and will be published (issue #732): it imports only its own files, node: modules and its npm dependencies, never another @tiny-agents package, pi-durable or the app. @tiny-agents/sandbox depends on it, not the other way round.",
         },
       ],
     },

@@ -29,7 +29,7 @@ import {
   wipeDesktopCommand,
 } from "../../../../packages/sandbox/src/computer-vm-setup";
 import { createX11ComputerTransport } from "../../../../packages/sandbox/src/computer-x11";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
 
 const DESKTOP_DIR = ".tiny-agents/computer-profiles/bot-1";

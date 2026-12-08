@@ -716,6 +716,9 @@ importers:
       '@aws-sdk/client-lambda-microvms':
         specifier: 3.1178.0
         version: 3.1178.0
+      '@tiny-agents/sandbox-sdk':
+        specifier: workspace:*
+        version: link:../sandbox-sdk
       '@tiny-agents/std':
         specifier: workspace:*
         version: link:../std
@@ -744,13 +747,16 @@ importers:
 
   packages/sandbox-sdk:
     dependencies:
-      '@tiny-agents/sandbox':
-        specifier: workspace:*
-        version: link:../sandbox
+      ssh2:
+        specifier: 1.17.0
+        version: 1.17.0
     devDependencies:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
+      '@types/ssh2':
+        specifier: 1.15.6
+        version: 1.15.6
 
   packages/shell:
     dependencies:

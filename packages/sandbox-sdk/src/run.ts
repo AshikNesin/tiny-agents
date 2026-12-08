@@ -1,4 +1,4 @@
-import { SandboxTimeoutError, shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
+import { SandboxTimeoutError, shQuote, type SandboxConnection } from "./subpaths/ssh";
 import { asSandboxError, SandboxError } from "./errors";
 
 export interface RunOptions {

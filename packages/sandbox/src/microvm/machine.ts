@@ -1,7 +1,7 @@
 import type { Duplex } from "node:stream";
-import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
-import { generateSshKeyPair } from "../ssh/keys";
-import type { SandboxMachine } from "../ssh/machine";
+import type { HostKeyStore, SshEndpoint } from "@tiny-agents/sandbox-sdk/ssh";
+import { generateSshKeyPair } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxMachine } from "@tiny-agents/sandbox-sdk/ssh";
 import { MICROVM_BRIDGE_PORT } from "./bridge";
 
 export type MicrovmState =

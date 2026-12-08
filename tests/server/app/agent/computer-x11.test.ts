@@ -1,6 +1,6 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vite-plus/test";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { DesktopGoneError } from "../../../../packages/sandbox/src/computer-sessions";
 import {
   computerStackReadyCommand,

@@ -17,7 +17,7 @@ import {
   generateSshKey,
   generateSshKeyPair,
   sshPublicKey,
-} from "../../../packages/sandbox/src/ssh/keys";
+} from "../../../packages/sandbox-sdk/src/ssh/keys";
 import { getTerminalService } from "../../../apps/web/src/server/api/terminal/terminal.instance";
 import { browserLiveViewHint } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import {

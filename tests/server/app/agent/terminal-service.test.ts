@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { createMemoryHostKeyStore } from "../../../../packages/sandbox/src/ssh/connection";
+import { createMemoryHostKeyStore } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
-import { sshMachine } from "../../../../packages/sandbox/src/ssh/machine";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   fakePty,
   startFakeSandboxServer,

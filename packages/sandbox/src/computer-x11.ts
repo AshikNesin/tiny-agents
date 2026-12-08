@@ -1,7 +1,13 @@
-import { SandboxTimeoutError } from "./ssh/connection";
-import type { SandboxConnection } from "./ssh/sandbox-connection";
+import { SandboxTimeoutError } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxConnection } from "@tiny-agents/sandbox-sdk/ssh";
 import { survived } from "./failures";
-import { bashScript, exitSentinel, exitWith, failureDetail, shQuote } from "./shell";
+import {
+  bashScript,
+  exitSentinel,
+  exitWith,
+  failureDetail,
+  shQuote,
+} from "@tiny-agents/sandbox-sdk/ssh";
 import {
   DesktopGoneError,
   WindowMismatchError,

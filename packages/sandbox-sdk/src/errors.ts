@@ -1,4 +1,4 @@
-import { HostKeyChangedError } from "@tiny-agents/sandbox";
+import { HostKeyChangedError } from "./subpaths/ssh";
 
 export type SandboxErrorCode =
   | "unreachable"

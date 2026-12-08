@@ -19,12 +19,12 @@ import {
   SandboxError,
   type Sandbox,
 } from "../../../../packages/sandbox-sdk/src/index";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
-import { sshMachine } from "../../../../packages/sandbox/src/ssh/machine";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
+import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import type {
   SandboxConnection,
   SandboxExecResult,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
 import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
 
 const cleanups: (() => void)[] = [];

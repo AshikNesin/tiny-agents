@@ -1,4 +1,4 @@
-import { shQuote } from "./shell";
+import { shQuote } from "@tiny-agents/sandbox-sdk/ssh";
 import {
   createVmStack,
   installScript,

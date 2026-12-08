@@ -20,6 +20,7 @@
       "@tiny-agents/claude-code": ["./packages/claude-code/src/index.ts"],
       "@tiny-agents/instabox": ["./packages/instabox/src/index.ts"],
       "@tiny-agents/sandbox-sdk": ["./packages/sandbox-sdk/src/index.ts"],
+      "@tiny-agents/sandbox-sdk/ssh": ["./packages/sandbox-sdk/src/subpaths/ssh.ts"],
       "@tiny-agents/agent/peer-envelope": ["./packages/agent/src/toolkits/peer-envelope.ts"],
       "@tiny-agents/agent/wire": ["./packages/agent/src/wire.ts"],
       "@tiny-agents/agent/testing": ["./packages/agent/src/testing.ts"],

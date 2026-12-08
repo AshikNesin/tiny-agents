@@ -7,7 +7,7 @@ import {
 } from "node:http";
 import { connect, isIP, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { reportFailure } from "./failures";
+import { reportFailure } from "@tiny-agents/sandbox-sdk/ssh";
 import type { ResolveHost } from "./navigation-guard";
 import { isPrivateAddress } from "./public-url";
 

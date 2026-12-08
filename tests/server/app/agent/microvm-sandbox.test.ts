@@ -17,8 +17,8 @@ import {
   type OpenStream,
 } from "../../../../packages/sandbox/src/microvm/machine";
 import { openWebSocketStream } from "../../../../packages/sandbox/src/microvm/websocket";
-import { createSandboxConnection } from "../../../../packages/sandbox/src/ssh/sandbox-connection";
-import type { SandboxMachine } from "../../../../packages/sandbox/src/ssh/machine";
+import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import type { SandboxMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   startFakeSandboxServer,
   type ExecHandler,

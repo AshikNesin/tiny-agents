@@ -21,12 +21,12 @@ import {
   type CodingPermissionMode,
 } from "../../../../packages/agent/src/toolkits/coding";
 import type { ChatToolCall } from "../../../../packages/agent/src/types";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
-import { sshMachine } from "../../../../packages/sandbox/src/ssh/machine";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
 import { until } from "../../fixtures/until";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";

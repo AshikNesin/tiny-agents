@@ -14,3 +14,11 @@ export {
 } from "./run";
 export { DEFAULT_READ_BYTES, type FileEntry, type FileType, type Files } from "./files";
 export { SandboxError, type SandboxErrorCode } from "./errors";
+export {
+  createMemoryHostKeyStore,
+  sshMachine,
+  type HostKeyStore,
+  type SandboxConnection,
+  type SandboxMachine,
+  type SshEndpoint,
+} from "./subpaths/ssh";

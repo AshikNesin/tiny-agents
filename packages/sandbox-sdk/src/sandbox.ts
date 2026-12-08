@@ -6,7 +6,7 @@ import {
   type SandboxConnection,
   type SandboxConnectionOptions,
   type SandboxMachine,
-} from "@tiny-agents/sandbox";
+} from "./subpaths/ssh";
 import { asSandboxError, SandboxError } from "./errors";
 import { files, type Files } from "./files";
 import { checkWorkdir, resolver } from "./paths";

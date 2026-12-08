@@ -813,25 +813,25 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
     mentions: "installable sandbox plugin",
   },
-  "packages/sandbox-sdk/src/r11-root-pass.ts": {
+  "packages/sandbox-sdk/src/r11-own-files-pass.ts": {
     source:
-      'export { createSandboxConnection } from "@tiny-agents/sandbox";\nexport { posix } from "node:path";\nexport { SandboxError } from "./errors";\n',
+      'export { createSandboxConnection } from "./ssh/sandbox-connection";\nexport { posix } from "node:path";\nexport type { ClientChannel } from "ssh2";\n',
     rules: [],
   },
-  "packages/sandbox-sdk/src/r11-sandbox-subpath-fail.ts": {
-    source: 'export { microvmMachine } from "@tiny-agents/sandbox/microvm";\n',
+  "packages/sandbox-sdk/src/r11-sandbox-root-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox";\n',
     rules: ["R11"],
-    mentions: "imports only @tiny-agents/sandbox's root",
+    mentions: "never another @tiny-agents package",
   },
   "packages/sandbox-sdk/src/r11-sandbox-file-fail.ts": {
-    source: 'export { shQuote } from "../../sandbox/src/shell";\n',
+    source: 'export { survived } from "../../sandbox/src/failures";\n',
     rules: ["R11"],
-    mentions: "imports only @tiny-agents/sandbox's root",
+    mentions: "never another @tiny-agents package",
   },
   "packages/sandbox-sdk/src/r11-other-package-fail.ts": {
     source: 'export { definePlugin } from "@tiny-agents/plugin";\n',
     rules: ["R11"],
-    mentions: "imports only @tiny-agents/sandbox's root",
+    mentions: "never another @tiny-agents package",
   },
   "packages/instabox/src/r11-contract-pass.ts": {
     source:

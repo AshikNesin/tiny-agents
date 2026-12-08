@@ -1,5 +1,5 @@
-import type { PtyStream } from "../ssh/pty-stream";
-import type { SandboxConnection } from "../ssh/sandbox-connection";
+import type { PtyStream } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxConnection } from "@tiny-agents/sandbox-sdk/ssh";
 import {
   MAX_SESSIONS,
   TERM,
@@ -23,7 +23,7 @@ interface TerminalExecResult {
   exitCode: number;
 }
 
-export type { PtyStream } from "../ssh/pty-stream";
+export type { PtyStream } from "@tiny-agents/sandbox-sdk/ssh";
 
 export type TerminalConnection = Pick<SandboxConnection, "exec" | "pty">;
 

@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { shQuote, type SandboxConnection, type SandboxExecResult } from "@tiny-agents/sandbox";
+import { shQuote, type SandboxConnection, type SandboxExecResult } from "./subpaths/ssh";
 import { asSandboxError, SandboxError } from "./errors";
 import type { Resolve } from "./paths";
 

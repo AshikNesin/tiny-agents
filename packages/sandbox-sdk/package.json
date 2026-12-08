@@ -2,15 +2,17 @@
   "name": "@tiny-agents/sandbox-sdk",
   "version": "0.1.0",
   "private": true,
-  "description": "A small SDK to drive a tiny-agents sandbox from any project: open a box from a machine or a connection, then run commands (a failed command is a result), quote values with the $ template, and read, write, edit and list files. It sits on @tiny-agents/sandbox's SSH connection and imports only that package's root.",
+  "description": "A small SDK to drive a sandbox machine from any project. Its root opens a box from a machine or a connection, then runs commands (a failed command is a result), quotes values with the $ template, and reads, writes, edits and lists files. The ./ssh subpath is the SSH layer under it: the pooled connection, SFTP, ptys, port forwarding, host keys and machines. It imports no other @tiny-agents package.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./ssh": "./src/subpaths/ssh.ts"
   },
   "dependencies": {
-    "@tiny-agents/sandbox": "workspace:*"
+    "ssh2": "1.17.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5"
+    "@types/node": "^26.6.5",
+    "@types/ssh2": "1.15.6"
   }
 }

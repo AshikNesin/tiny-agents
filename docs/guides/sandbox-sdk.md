@@ -1,15 +1,15 @@
 # The sandbox SDK
 
 `@tiny-agents/sandbox-sdk` (`packages/sandbox-sdk`) drives a sandbox machine from
-any project in a few lines. It sits on the SSH connection in
-`@tiny-agents/sandbox`, so every machine tiny-agents can reach works with it. The
-design, and what comes next, is in issue #732.
+any project in a few lines. It holds the SSH layer the app uses too (the
+`@tiny-agents/sandbox-sdk/ssh` subpath), so every machine tiny-agents can reach
+works with it, and it imports no other `@tiny-agents` package. The design, and
+what comes next, is in issue #732.
 
 ## Open a box
 
 ```ts
-import { createSandbox, sandbox } from "@tiny-agents/sandbox-sdk";
-import { sshMachine } from "@tiny-agents/sandbox";
+import { createSandbox, sshMachine } from "@tiny-agents/sandbox-sdk";
 
 const box = createSandbox(sshMachine({ host: "my-vm.example.com", privateKey }));
 ```

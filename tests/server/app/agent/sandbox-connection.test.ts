@@ -11,13 +11,13 @@ import {
   hostKeyHash,
   SandboxTimeoutError,
   type SshEndpoint,
-} from "../../../../packages/sandbox/src/ssh/connection";
+} from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
   type SandboxConnectionOptions,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
-import { sshMachine, type SandboxMachine } from "../../../../packages/sandbox/src/ssh/machine";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine, type SandboxMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   fakePty,
   startFakeSandboxServer,

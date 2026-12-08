@@ -10,9 +10,9 @@ import {
   type InstaboxMachineInfo,
   type InstaboxState,
 } from "../../../../packages/instabox/src/index";
-import { createMemoryHostKeyStore } from "../../../../packages/sandbox/src/ssh/connection";
-import { sshMachine } from "../../../../packages/sandbox/src/ssh/machine";
-import { createSandboxConnection } from "../../../../packages/sandbox/src/ssh/sandbox-connection";
+import { createMemoryHostKeyStore } from "../../../../packages/sandbox-sdk/src/ssh/connection";
+import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
+import { createSandboxConnection } from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
 import {
   startFakeSandboxServer,
   type ExecHandler,
