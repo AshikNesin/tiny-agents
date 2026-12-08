@@ -457,6 +457,7 @@ describe("the Instabox place's settings", () => {
         hint: "A key from the Instabox dashboard with machines:read and machines:write. It stays in this app.",
         placeholder: null,
       },
+      core: null,
     });
   });
 

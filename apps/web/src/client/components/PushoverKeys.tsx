@@ -5,7 +5,7 @@ export function PushoverKeys() {
   const queryClient = useQueryClient();
   return (
     <OptionFields
-      keys={["pushoverApiToken", "pushoverUserKey"]}
+      feature="notifications"
       onSaved={() => void queryClient.invalidateQueries({ queryKey: ["notifications"] })}
     />
   );

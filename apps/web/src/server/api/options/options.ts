@@ -17,6 +17,8 @@ import {
 import {
   isOptionKey,
   OPTION_KEYS,
+  type CoreField,
+  type OptionCard,
   type OptionKey,
   type OptionView,
   type PlaceSocket,
@@ -43,6 +45,13 @@ export interface PlaceOption extends PlaceOptionDef {
   socket: PlaceSocket;
 }
 
+export type Restart = "notifications" | "sandbox" | "browser" | "computer" | "capabilities";
+
+interface CoreOptionDef extends PlaceOptionDef {
+  feature: OptionCard;
+  restarts: readonly Restart[];
+}
+
 export function isLocale(value: string): boolean {
   try {
     return Intl.getCanonicalLocales(value).length === 1;
@@ -63,16 +72,57 @@ export function isTimeZone(value: string): boolean {
 const timeZoneProblem = (value: string) =>
   isTimeZone(value) ? undefined : `"${value}" is not a time zone, e.g. Asia/Kolkata.`;
 
-const OPTIONS: Record<OptionKey, OptionDef> = {
-  pushoverApiToken: { env: "PUSHOVER_API_TOKEN", secret: true },
-  pushoverUserKey: { env: "PUSHOVER_USER_KEY", secret: true },
-  tinyfishApiKey: { env: "TINYFISH_API_KEY", secret: true },
-  browserAllowedPrivateHosts: { env: "BROWSER_ALLOWED_PRIVATE_HOSTS" },
+const OPTIONS: Record<OptionKey, CoreOptionDef> = {
+  pushoverApiToken: {
+    env: "PUSHOVER_API_TOKEN",
+    secret: true,
+    feature: "notifications",
+    restarts: ["notifications"],
+    label: "Pushover application token",
+    hint: "Make an application on pushover.net and paste its API token.",
+  },
+  pushoverUserKey: {
+    env: "PUSHOVER_USER_KEY",
+    secret: true,
+    feature: "notifications",
+    restarts: ["notifications"],
+    label: "Pushover user key",
+    hint: "Your user (or group) key from the pushover.net dashboard.",
+  },
+  tinyfishApiKey: {
+    env: "TINYFISH_API_KEY",
+    secret: true,
+    feature: "webSearch",
+    restarts: ["capabilities"],
+    label: "TinyFish API key",
+    hint: "Turns on web search and web page reading for bots.",
+  },
+  browserAllowedPrivateHosts: {
+    env: "BROWSER_ALLOWED_PRIVATE_HOSTS",
+    feature: "browser",
+    restarts: ["browser", "capabilities"],
+    label: "Private hosts the browser may open",
+    hint: "Comma-separated hosts on your own network. Empty blocks all private hosts.",
+    placeholder: "router.lan, 192.168.1.10",
+  },
   browserLocale: {
     env: "BROWSER_LOCALE",
     problem: (value) => (isLocale(value) ? undefined : `"${value}" is not a language, e.g. en-IN.`),
+    feature: "browser",
+    restarts: ["browser", "capabilities"],
+    label: "Browser language",
+    hint: "The language the browser tells sites.",
+    placeholder: "en-IN",
   },
-  browserTimezone: { env: "BROWSER_TIMEZONE", problem: timeZoneProblem },
+  browserTimezone: {
+    env: "BROWSER_TIMEZONE",
+    problem: timeZoneProblem,
+    feature: "browser",
+    restarts: ["browser", "capabilities"],
+    label: "Browser time zone",
+    hint: "The time zone the browser tells sites.",
+    placeholder: "Asia/Kolkata",
+  },
   sandboxEgressAllowlist: {
     env: "SANDBOX_EGRESS_ALLOWLIST",
     problem: (value) => {
@@ -81,6 +131,11 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
         ? `These aren't hosts, IPs or CIDRs: ${invalid.join(", ")}`
         : undefined;
     },
+    feature: "sandbox",
+    restarts: ["capabilities"],
+    label: "Sandbox outbound allowlist",
+    hint: "Hosts, IPs or CIDRs that sandbox commands may reach, comma-separated. Empty allows all.",
+    placeholder: "github.com, 10.0.0.0/8",
   },
   computerDesktopSize: {
     env: "COMPUTER_DESKTOP_SIZE",
@@ -88,6 +143,11 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
       parseDesktopSize(value).invalid
         ? `"${value}" is not WIDTHxHEIGHT between 640x480 and 1920x1200.`
         : undefined,
+    feature: "computer",
+    restarts: ["computer", "capabilities"],
+    label: "Desktop size",
+    hint: "The size of the bots' desktop, WIDTHxHEIGHT.",
+    placeholder: "1280x800",
   },
   computerExtraPackages: {
     env: "COMPUTER_EXTRA_PACKAGES",
@@ -95,14 +155,30 @@ const OPTIONS: Record<OptionKey, OptionDef> = {
       const { invalid } = parseExtraPackages(value);
       return invalid.length > 0 ? `These aren't package names: ${invalid.join(", ")}` : undefined;
     },
+    feature: "computer",
+    restarts: ["computer", "capabilities"],
+    label: "Extra desktop packages",
+    hint: "Debian packages to install on the desktop, comma-separated.",
+    placeholder: "libreoffice-calc, gimp",
   },
-  timeZone: { problem: timeZoneProblem },
+  timeZone: {
+    problem: timeZoneProblem,
+    feature: "clock",
+    restarts: ["capabilities"],
+    label: "Time zone",
+    hint: "The time zone bots use for today's date. Empty uses the server's.",
+    placeholder: "Asia/Kolkata",
+  },
 };
 
 const ROW_PREFIX = "OPTION:";
 
-function coreDef(key: OptionKey): OptionDef {
+function coreDef(key: OptionKey): CoreOptionDef {
   return OPTIONS[key];
+}
+
+export function optionRestarts(key: OptionKey): readonly Restart[] {
+  return coreDef(key).restarts;
 }
 
 const binding = (key: string): SecretBinding => ({
@@ -162,6 +238,7 @@ export function settingView(
   def: OptionDef,
   env: AppEnv,
   field: PlaceOption | null = null,
+  core: CoreField | null = null,
 ): OptionView {
   const fromEnv = envValue(def, env);
   const secret = def.secret === true;
@@ -179,6 +256,7 @@ export function settingView(
       hint: field.hint,
       placeholder: field.placeholder ?? null,
     },
+    core,
   };
 }
 
@@ -197,7 +275,15 @@ function unreadableAsUnset(key: string, error: unknown): undefined {
 }
 
 export function listOptions(env: AppEnv = appEnv()): OptionView[] {
-  return OPTION_KEYS.map((key) => settingView(key, coreDef(key), env));
+  return OPTION_KEYS.map((key) => {
+    const def = coreDef(key);
+    return settingView(key, def, env, null, {
+      feature: def.feature,
+      label: def.label,
+      hint: def.hint,
+      placeholder: def.placeholder ?? null,
+    });
+  });
 }
 
 export function saveOption(key: OptionKey, raw: string, env: AppEnv = appEnv()): void {

@@ -9,8 +9,8 @@ import { reply, routes } from "../routes";
 import { reinstallOptionCapabilities } from "../bots/bots.runtime";
 import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
-import { listOptions, saveOption } from "./options";
-import { placeSettingSocket, placeSettingViews, savePlaceSetting } from "./place-settings";
+import { listOptions, optionRestarts, saveOption, type Restart } from "./options";
+import { placeSettingRestarts, placeSettingViews, savePlaceSetting } from "./place-settings";
 import { features, isFeatureName, setFeature } from "./features";
 import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
 
@@ -19,14 +19,23 @@ const router = routes();
 const saveSchema = z.object({ value: z.string().max(10_000) });
 const featureSchema = z.object({ on: z.boolean() });
 
-async function restartTools(sandbox: boolean): Promise<void> {
-  if (sandbox) {
+const RESTART: Record<Restart, () => Promise<unknown> | void> = {
+  notifications: () => notificationService.validate(),
+  sandbox: () => {
     closeSandboxConnections();
     resetTerminalService();
-  }
-  await restartBrowserSessions();
-  await restartComputerSessions();
-  await reinstallOptionCapabilities();
+  },
+  browser: restartBrowserSessions,
+  computer: restartComputerSessions,
+  capabilities: reinstallOptionCapabilities,
+};
+
+async function restart(what: readonly Restart[]): Promise<void> {
+  for (const step of what) await RESTART[step]();
+}
+
+async function restartTools(sandbox: boolean): Promise<void> {
+  await restart([...(sandbox ? ["sandbox" as const] : []), "browser", "computer", "capabilities"]);
 }
 
 function featuresData() {
@@ -47,38 +56,18 @@ function featuresData() {
   };
 }
 
-async function applyOption(key: string): Promise<void> {
-  if (key.startsWith("pushover")) {
-    await notificationService.validate();
-    return;
-  }
-  const socket = placeSettingSocket(key);
-  if (socket === "browser") {
-    await restartBrowserSessions();
-    return;
-  }
-  if (socket === "sandbox") {
-    await restartTools(true);
-    return;
-  }
-  if (key.startsWith("browser")) await restartBrowserSessions();
-  if (key.startsWith("computer")) await restartComputerSessions();
-  await reinstallOptionCapabilities();
-}
-
 const allOptions = () => [...listOptions(), ...placeSettingViews()];
 
 router.on(E.list, (c) => reply(c, { options: allOptions() }));
 
 router.on(E.save, "signedIn", async (c) => {
   const key = c.req.param("key");
-  if (!isOptionKey(key) && !placeSettingSocket(key)) {
-    throw Boom.notFound(`No setting named ${key}`);
-  }
+  const restarts = isOptionKey(key) ? optionRestarts(key) : placeSettingRestarts(key);
+  if (!restarts) throw Boom.notFound(`No setting named ${key}`);
   const { value } = await parseBody(c, saveSchema);
   if (isOptionKey(key)) saveOption(key, value);
   else savePlaceSetting(key, value);
-  await applyOption(key);
+  await restart(restarts);
   return reply(c, { options: allOptions() });
 });
 

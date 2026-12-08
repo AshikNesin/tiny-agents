@@ -10,6 +10,7 @@ import {
   type OptionDef,
   type PlaceOption,
   type PlaceOptionDef,
+  type Restart,
 } from "./options";
 
 export interface SettingsPlace {
@@ -22,6 +23,7 @@ interface Socket {
   provider: string;
   env: EnvName;
   places: () => readonly SettingsPlace[];
+  restarts: readonly Restart[];
 }
 
 const SOCKETS: Record<PlaceSocket, Socket> = {
@@ -29,11 +31,13 @@ const SOCKETS: Record<PlaceSocket, Socket> = {
     provider: "sandboxProvider",
     env: "SANDBOX_PROVIDER",
     places: () => pluginSandboxPlaces(),
+    restarts: ["sandbox", "browser", "computer", "capabilities"],
   },
   browser: {
     provider: "browserProvider",
     env: "BROWSER_PROVIDER",
     places: () => pluginBrowserPlaces(),
+    restarts: ["browser"],
   },
 };
 
@@ -94,9 +98,11 @@ export function placeSettingDefs(given: PlacesBySocket = {}): Map<string, Option
   return new Map<string, OptionDef>([...providerDefs(given), ...placeOptions(given)]);
 }
 
-export function placeSettingSocket(key: string): PlaceSocket | undefined {
-  const provider = SOCKET_NAMES.find((socket) => SOCKETS[socket].provider === key);
-  return provider ?? placeOptions({}).get(key)?.socket;
+export function placeSettingRestarts(key: string): readonly Restart[] | undefined {
+  const socket =
+    SOCKET_NAMES.find((name) => SOCKETS[name].provider === key) ??
+    placeOptions({}).get(key)?.socket;
+  return socket && SOCKETS[socket].restarts;
 }
 
 export function chosenPlaceId(socket: PlaceSocket, env: AppEnv = appEnv()): string | undefined {
