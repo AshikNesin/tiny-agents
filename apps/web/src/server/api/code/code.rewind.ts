@@ -7,7 +7,7 @@ import { codeCheckpoints, codeThreads, db } from "../../db";
 import { takeCheckpoint } from "./code.checkpoints";
 import type { CodeHub, SendLock } from "./code.hub";
 import { threadWorktree } from "./code.projects";
-import { sendLocked, stopTurn, withSendLock } from "./code.turns";
+import { abandonTurn, sendLocked, withSendLock } from "./code.turns";
 import { runsOf } from "./code.runs";
 
 function parsed(data: string): Record<string, unknown> {
@@ -136,7 +136,7 @@ async function undoRewindNow(hub: CodeHub, threadId: string, replaced: string): 
     throw Boom.notFound("That edit can no longer be undone.");
   }
   const { instance } = target;
-  await stopTurn(target);
+  await abandonTurn(target);
   const { worktree, ws } = await threadWorktree(threadId);
   const [before] = await db
     .select()

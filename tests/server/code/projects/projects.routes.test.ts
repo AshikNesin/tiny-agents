@@ -1595,6 +1595,38 @@ describe("editing an earlier turn", () => {
     expect(row.nativeId).toBe(thread.nativeId);
   });
 
+  it("records the edited turn as the owner's run, and undo ends it stopped, as the fork's late turn end cannot", async () => {
+    const { thread, enc } = await twoTurns();
+    const interrupted: string[] = [];
+    harness.interrupt = async (nativeId) => {
+      interrupted.push(nativeId);
+    };
+    const rewound = await call<{ replaced: string }>("POST", `/threads/${enc}/rewind`, {
+      at: "u2",
+      turn: 1,
+      turns: 2,
+      text: "differently",
+    });
+    expect((await runsOf(thread.id)).map((run) => [run.trigger, run.status])).toEqual([
+      ["owner", "done"],
+      ["owner", "done"],
+      ["owner", "running"],
+    ]);
+
+    await call("POST", `/threads/${enc}/rewind/undo`, { replaced: rewound.body.data!.replaced });
+
+    expect(interrupted).toEqual([`${thread.nativeId}-before-u2`]);
+    const stopped = ["done", "done", "stopped"];
+    expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(stopped);
+    expect(
+      await db.query.codeThreads.findFirst({
+        where: eq(codeThreads.id, rewound.body.data!.replaced),
+      }),
+    ).toBeUndefined();
+    await turnEnds(`${thread.nativeId}-before-u2`);
+    expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(stopped);
+  });
+
   it("refuses while the agent works, and for an agent that cannot go back", async () => {
     const { thread, enc } = await twoTurns();
     const body = { at: "u2", turn: 1, turns: 2, text: "x" };

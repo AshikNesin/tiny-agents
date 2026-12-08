@@ -5,7 +5,7 @@ import type { CreateThreadInput, HarnessInstance } from "@tiny-agents/code/serve
 import type { CodeProjectRow } from "../../db";
 import { codeHub, holdSendLock, type CodeHub, type SendLock } from "./code.hub";
 import { openThread, startProjectThread, type ProjectThreadInput } from "./code.projects";
-import { startRun, stopRun, type RunTrigger } from "./code.runs";
+import { endStoppingRun, startRun, stopRun, type RunTrigger } from "./code.runs";
 import { ensureThread, setAttention, threadKey, threadRef } from "./code.threads";
 
 async function rowOf(threadId: string, follow: boolean): Promise<string | undefined> {
@@ -108,4 +108,9 @@ async function firstRun(
 export async function stopTurn(target: SendTarget): Promise<void> {
   await stopRun(target.id);
   await target.instance.interrupt(target.nativeId);
+}
+
+export async function abandonTurn(target: SendTarget): Promise<void> {
+  await stopTurn(target);
+  await endStoppingRun(target.id);
 }
