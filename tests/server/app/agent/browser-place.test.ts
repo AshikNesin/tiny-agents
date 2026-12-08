@@ -65,7 +65,7 @@ describe("where the browser runs", () => {
     onlyBrowserPlace({});
     setFeature("sandbox", false);
     expect(browserLiveViewHint()).toBe(
-      "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.",
+      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Turn on Sandbox in Settings → Features.",
     );
   });
 

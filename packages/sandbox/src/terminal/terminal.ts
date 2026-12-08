@@ -81,6 +81,7 @@ export interface TerminalService {
 
 export interface TerminalServiceOptions {
   connection?: TerminalConnection | (() => TerminalConnection | undefined);
+  setupHint?: string | (() => string | undefined);
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -89,14 +90,19 @@ export function createTerminalService(
   options: TerminalServiceOptions = {},
 ): TerminalService & { readonly configured: boolean } {
   const given = options.connection;
-  const current = typeof given === "function" ? given : () => given;
+  const hint = options.setupHint;
+  const hintOf = typeof hint === "function" ? hint : () => hint;
+  const current = () => {
+    if (hintOf() !== undefined) return undefined;
+    return typeof given === "function" ? given() : given;
+  };
+  const notConfigured = () =>
+    `Sandbox is not configured. ${hintOf() ?? "Set up the sandbox in Settings → Features."}`;
 
   const exec = async (command: string): Promise<TerminalExecResult> => {
     const connection = current();
     if (!connection) {
-      throw new TerminalUnreachableError(
-        "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
-      );
+      throw new TerminalUnreachableError(notConfigured());
     }
     try {
       const result = await connection.exec(command);
@@ -147,9 +153,7 @@ export function createTerminalService(
     if (status.kind === "tmux-missing") throw new TmuxMissingError(status.installCommand);
     if (status.kind !== "ready") {
       throw new TerminalUnreachableError(
-        status.kind === "unreachable"
-          ? status.message
-          : "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
+        status.kind === "unreachable" ? status.message : notConfigured(),
       );
     }
     return sessions;
@@ -205,9 +209,7 @@ export function createTerminalService(
     async attach(name, init) {
       const connection = current();
       if (!connection) {
-        throw new TerminalUnreachableError(
-          "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
-        );
+        throw new TerminalUnreachableError(notConfigured());
       }
       try {
         return await connection.pty(attachCommand(name), {

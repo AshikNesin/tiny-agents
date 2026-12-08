@@ -130,7 +130,7 @@ describe("feature switches", () => {
     const res = await api(app, "/api/v1/code/reviews/inbox", { token });
     expect(res.status).toBe(409);
     expect(JSON.stringify(res.body)).toContain(
-      "Turn on Sandbox and set its host in Settings → Features",
+      "Code projects need a sandbox. Turn on Sandbox in Settings → Features.",
     );
   });
 

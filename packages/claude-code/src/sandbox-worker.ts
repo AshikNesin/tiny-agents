@@ -46,19 +46,19 @@ export interface ClaudeWorkerLocator {
   close(): void;
 }
 
-export const noWorkerLocator: ClaudeWorkerLocator = {
-  mode: "none",
-  resolve: () =>
-    Promise.reject(
-      new Error(
-        "Claude subscription engine has no sandbox to run on. Turn on Sandbox and set its host in Settings → Features.",
-      ),
-    ),
-  prepare: () => {},
-  account: async () => ({ state: "unconfigured" }),
-  invalidate: () => {},
-  close: () => {},
-};
+export function workerlessLocator(setupHint?: string): ClaudeWorkerLocator {
+  const message = "Claude subscription engine has no sandbox to run on.";
+  return {
+    mode: "none",
+    resolve: () => Promise.reject(new Error(setupHint ? `${message} ${setupHint}` : message)),
+    prepare: () => {},
+    account: async () => ({ state: "unconfigured" }),
+    invalidate: () => {},
+    close: () => {},
+  };
+}
+
+export const noWorkerLocator = workerlessLocator();
 
 export interface SandboxWorkerOptions {
   connection: SandboxConnection;

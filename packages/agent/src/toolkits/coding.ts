@@ -15,6 +15,7 @@ import {
   execCapped,
   fail,
   OUTPUT_CHARS,
+  sandboxHint,
   sandboxOrThrow,
   utf8TextOf,
 } from "./sandbox-io";
@@ -65,6 +66,7 @@ export function codingResultOf(details: unknown): CodingResult {
 
 export interface CodingToolkitOptions {
   connection?: SandboxConnection;
+  setupHint?: string;
   defaultTimeoutSecs?: number;
 }
 
@@ -101,7 +103,7 @@ function windowOf(text: string, offset: number, limit: number, cut: boolean): st
 }
 
 export function createCodingToolkit(options: CodingToolkitOptions = {}): Capability {
-  const sandbox = () => sandboxOrThrow(options.connection);
+  const sandbox = () => sandboxOrThrow(options.connection, options.setupHint);
 
   const inCwd = async (
     api: ToolExecutionApi,
@@ -299,8 +301,6 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     auto: true,
     tools: [read, write, edit, bash, find],
     sections: [prompt],
-    setupHint: options.connection
-      ? undefined
-      : "Turn on Sandbox and set its host in Settings → Features to give the coding agent a sandbox.",
+    setupHint: sandboxHint(options.connection, options.setupHint),
   });
 }

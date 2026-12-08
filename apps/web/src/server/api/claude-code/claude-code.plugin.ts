@@ -8,13 +8,12 @@ import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import { claudeCodeCodeHarness } from "./claude-code.code";
 import claudeCodeRoutes from "./claude-code.routes";
-import { sharedClaudeWorkerLocator } from "./claude-code.worker";
+import { claudeWorkerLocator, sharedClaudeWorkerLocator } from "./claude-code.worker";
 
 export const claudeCodePlugin: AppPlugin = definePlugin({
   id: "claude-code",
   harnesses: ({ env }) => {
-    const worker = sharedClaudeWorkerLocator(env);
-    return [claudeCodeHarness(worker ? { worker } : {})];
+    return [claudeCodeHarness({ worker: claudeWorkerLocator(env) })];
   },
   surface: {
     routes: claudeCodeRoutes,

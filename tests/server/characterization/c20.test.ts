@@ -10,7 +10,10 @@ import {
 } from "../../../packages/agent/src/testing";
 import { createSandboxToolkit } from "../../../packages/agent/src/toolkits/sandbox";
 import { createWebToolkit } from "../../../packages/agent/src/toolkits/web";
-import { sandboxConnection } from "../../../apps/web/src/server/api/sandbox/sandbox-host";
+import {
+  sandboxConnection,
+  sandboxSetupHint,
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { appEnv } from "../../../apps/web/src/server/env";
 import { until } from "../fixtures";
 
@@ -37,10 +40,11 @@ function toolsOffered(context: PiContext): string[] {
 
 describe("C20: the sandbox toolkit with no sandbox", () => {
   it("offers run_command, read_file and write_file to the model, which then fail", async () => {
-    const connection = sandboxConnection(appEnv({}));
+    const env = appEnv({});
+    const connection = sandboxConnection(env);
     expect(connection).toBeUndefined();
-    const sandbox = createSandboxToolkit({ connection });
-    expect(sandbox.setupHint).toBe("Turn on Sandbox and set its host in Settings → Features.");
+    const sandbox = createSandboxToolkit({ connection, setupHint: sandboxSetupHint(env) });
+    expect(sandbox.setupHint).toBe("Set the sandbox host in Settings → Features.");
 
     const offered: string[][] = [];
     const runtime = await openTestRuntime({
@@ -73,7 +77,7 @@ describe("C20: the sandbox toolkit with no sandbox", () => {
     expect(offered[0]).not.toContain("web_search");
     expect(offered[0]).not.toContain("web_fetch");
     expect(reply).toBe(
-      "RESULT:Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
+      "RESULT:Sandbox is not configured. Set the sandbox host in Settings → Features.",
     );
   }, 15_000);
 });

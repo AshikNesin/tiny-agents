@@ -476,12 +476,25 @@ describe("coding toolkit (in-memory connection)", () => {
 
     const result = await run(toolkit, "bash", { command: "ls" });
 
-    expect(toolkit.setupHint).toBe(
-      "Turn on Sandbox and set its host in Settings → Features to give the coding agent a sandbox.",
-    );
+    expect(toolkit.setupHint).toBe("Set up the sandbox in Settings → Features.");
     expect(result).toMatchObject({
       isError: true,
-      text: "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
+      text: "Sandbox is not configured. Set up the sandbox in Settings → Features.",
+    });
+  });
+
+  it("shows the setup hint its caller gives, even with a connection", async () => {
+    const hint = "The sandbox runs on Crate but has no key.";
+    const withConnection = createCodingToolkit({
+      connection: fakeSandboxConnection(),
+      setupHint: hint,
+    });
+    const without = createCodingToolkit({ setupHint: hint });
+
+    expect(withConnection.setupHint).toBe(hint);
+    expect(await run(without, "bash", { command: "ls" })).toMatchObject({
+      isError: true,
+      text: `Sandbox is not configured. ${hint}`,
     });
   });
 

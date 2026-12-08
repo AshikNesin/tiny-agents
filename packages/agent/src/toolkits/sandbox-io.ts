@@ -15,11 +15,20 @@ export { fail } from "./result";
 export const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-export function sandboxOrThrow(connection: SandboxConnection | undefined): SandboxConnection {
-  if (!connection)
-    throw new Error(
-      "Sandbox is not configured: turn on Sandbox and set its host in Settings → Features.",
-    );
+const NO_SANDBOX = "Set up the sandbox in Settings → Features.";
+
+export function sandboxHint(
+  connection: SandboxConnection | undefined,
+  setupHint: string | undefined,
+): string | undefined {
+  return setupHint ?? (connection ? undefined : NO_SANDBOX);
+}
+
+export function sandboxOrThrow(
+  connection: SandboxConnection | undefined,
+  setupHint: string | undefined,
+): SandboxConnection {
+  if (!connection) throw new Error(`Sandbox is not configured. ${setupHint ?? NO_SANDBOX}`);
   return connection;
 }
 

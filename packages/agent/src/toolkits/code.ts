@@ -145,11 +145,7 @@ function presentThread(t: CodeProjectThread): string {
 
 function codeTools(options: CodeToolkitOptions) {
   const { store } = options;
-  const notConfigured = () =>
-    fail(
-      options.setupHint ??
-        "No coding agent is configured: turn on Sandbox and set its host in Settings → Features.",
-    );
+  const notConfigured = () => fail(options.setupHint ?? "No coding agent is configured.");
 
   async function startTool(
     args: { task: string; harness?: string; project?: string; model?: string },
