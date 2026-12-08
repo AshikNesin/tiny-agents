@@ -294,6 +294,24 @@ describe("revoking a guest's access", () => {
       expect(redeemVncTicket(ticket, bot), "ticket minted after the unshare").toBeUndefined();
   });
 
+  it("lets a guest open a bot and hold its live view by the same rule: the bot is shared with them", async () => {
+    const guest = await addGuest();
+    made.push(guest.id);
+    const shared = await createBot("Shared helper", [guest.id]);
+    const unshared = await createBot("Private helper", []);
+
+    const opened = async (bot: string, token: string) => {
+      const closed = vi.fn();
+      const release = holdLiveAccess({ userId: guest.id, botId: bot }, closed);
+      release();
+      const route = await api<Data>(app, `/api/v1/bots/${bot}`, { token });
+      return { route: route.status, live: closed.mock.calls.length === 0 };
+    };
+
+    expect(await opened(shared, guest.token)).toEqual({ route: 200, live: true });
+    expect(await opened(unshared, guest.token)).toEqual({ route: 404, live: false });
+  });
+
   it("closes a live connection registered after its access is gone", async () => {
     const guest = await addGuest();
     const bot = await createBot("Gone helper", [guest.id]);

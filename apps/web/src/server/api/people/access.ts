@@ -5,24 +5,26 @@ import { db, botGuests, bots, guests, uploads } from "../../db";
 
 export type Viewer = { kind: "owner"; userId: number } | { kind: "guest"; userId: number };
 
-export async function isGuestAccount(userId: number): Promise<boolean> {
-  const row = await db.query.guests.findFirst({
-    where: eq(guests.userId, userId),
-    columns: { userId: true },
-  });
+export function isGuestAccount(userId: number): boolean {
+  const row = db
+    .select({ userId: guests.userId })
+    .from(guests)
+    .where(eq(guests.userId, userId))
+    .get();
   return row !== undefined;
 }
 
-export async function resolveViewer(userId: number): Promise<Viewer> {
-  return { kind: (await isGuestAccount(userId)) ? "guest" : "owner", userId };
+export function resolveViewer(userId: number): Viewer {
+  return { kind: isGuestAccount(userId) ? "guest" : "owner", userId };
 }
 
-export async function canOpenBot(viewer: Viewer, botId: string): Promise<boolean> {
+export function canOpenBot(viewer: Viewer, botId: string): boolean {
   if (viewer.kind === "owner") return true;
-  const row = await db.query.botGuests.findFirst({
-    where: and(eq(botGuests.botId, botId), eq(botGuests.userId, viewer.userId)),
-    columns: { botId: true },
-  });
+  const row = db
+    .select({ botId: botGuests.botId })
+    .from(botGuests)
+    .where(and(eq(botGuests.botId, botId), eq(botGuests.userId, viewer.userId)))
+    .get();
   return row !== undefined;
 }
 
@@ -59,9 +61,7 @@ export async function canReachUpload(
   });
   if (!row) return false;
   if (row.uploadedBy === viewer.userId) return true;
-  return (
-    reach === "uploadedOrShared" && row.botId !== null && (await canOpenBot(viewer, row.botId))
-  );
+  return reach === "uploadedOrShared" && row.botId !== null && canOpenBot(viewer, row.botId);
 }
 
 export async function requireAttachable(viewer: Viewer, uploadIds: string[]): Promise<void> {

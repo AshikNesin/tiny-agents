@@ -55,13 +55,13 @@ export function guestGuard(prefix = "/api/v1"): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = c.get("user");
     if (!user) throw Boom.unauthorized("Authentication required");
-    const viewer = await resolveViewer(user.userId);
+    const viewer = resolveViewer(user.userId);
     c.set("viewer", viewer);
     if (viewer.kind === "owner") return next();
     const path = c.req.path.startsWith(prefix) ? c.req.path.slice(prefix.length) : c.req.path;
     const allowed = matchGuestRoute(c.req.method, path);
     if (!allowed) throw Boom.forbidden("Only the owner can do that");
-    if (allowed.botId !== undefined && !(await canOpenBot(viewer, allowed.botId))) {
+    if (allowed.botId !== undefined && !canOpenBot(viewer, allowed.botId)) {
       throw Boom.notFound("Bot not found");
     }
     const { upload } = allowed;
