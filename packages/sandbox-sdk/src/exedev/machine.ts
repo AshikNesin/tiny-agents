@@ -1,4 +1,4 @@
-import type { HostKeyStore, SshEndpoint } from "../ssh/connection";
+import { createMemoryHostKeyStore, type HostKeyStore, type SshEndpoint } from "../ssh/connection";
 import type { SandboxMachine } from "../ssh/machine";
 import type { ExedevApi, ExedevVm } from "./api";
 import { exedevSshKey } from "./key";
@@ -31,6 +31,7 @@ export function exedevMachine(options: ExedevMachineOptions): SandboxMachine {
   const pollMs = options.pollMs ?? POLL_MS;
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? pause;
+  const hostKeys = options.hostKeys ?? createMemoryHostKeyStore();
   const keyed = new Set<string>();
   let current: ExedevVm | undefined;
   let preparing: Promise<void> | undefined;
@@ -40,7 +41,7 @@ export function exedevMachine(options: ExedevMachineOptions): SandboxMachine {
       const named = vms.find((vm) => vm.vm_name === options.vm);
       if (!named) {
         throw new Error(
-          `You have no exe.dev VM named ${options.vm}. Check the name in Settings, or empty it to use the VM tagged ${tag}.`,
+          `The token sees no exe.dev VM named ${options.vm}. Check the name in Settings; a token made with --tag=${tag} sees only VMs with that tag. Or empty the name to use the VM tagged ${tag}.`,
         );
       }
       return named;
@@ -107,7 +108,7 @@ export function exedevMachine(options: ExedevMachineOptions): SandboxMachine {
         host: current.ssh_dest,
         port: options.port ?? 22,
         user: current.ssh_user ?? EXEDEV_DEFAULT_USER,
-        hostKeys: options.hostKeys,
+        hostKeys,
         privateKey: exedevSshKey(token, current.vm_name).privateKey,
       };
     },

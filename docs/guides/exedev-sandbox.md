@@ -18,6 +18,7 @@ import { exedevHttpApi, exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";
 
 const api = exedevHttpApi({ token });
 const box = createSandbox(exedevMachine({ api, token }));
+// Pass hostKeys to keep pinned host keys between runs; the default forgets them on exit.
 ```
 
 The design is issue #737.
@@ -40,9 +41,10 @@ Before each new SSH connection the machine
    users, so the app finds its VM by tag. With no tagged VM it runs
    `new --json --no-email --tag=tiny-agents`, and exe.dev picks the name.
    Two tagged VMs and no name in Settings is an error that asks you to name one.
-2. Runs `resume <vm>` if the VM is `paused`, and waits up to 3 minutes for it
-   to be `running`.
-3. Runs `ssh-key add --vm=<vm> '<public key>'` once per process. exe.dev
+2. Runs `resume <vm>` if the VM is `paused`, and waits for it to be
+   `running` (the limit is `SETTLE_TIMEOUT_MS` in `machine.ts`).
+3. Runs `ssh-key add --vm=<vm> '<public key>'` the first time each machine
+   connects; the app makes a new machine when its settings change. exe.dev
    answers 422 "already associated" for a key it has; the app takes that as
    added.
 4. Connects to the VM's `ssh_dest` (`<vm>.exe.xyz`) on port 22 as `exedev`.
@@ -76,7 +78,9 @@ in your account until you remove it (`ssh exe.dev ssh-key remove`).
    runs", and paste the token. The app seals it with `SECRETS_KEY` and never
    shows it again. If the server sets `SANDBOX_PROVIDER`, unset it first.
 3. Optionally name a VM you already have. Empty uses the VM tagged
-   `tiny-agents`, and creates one if there is none.
+   `tiny-agents`, and creates one if there is none. A token made with
+   `--tag=tiny-agents` sees only VMs with that tag, so tag a VM you name
+   (`ssh exe.dev tag <vm> tiny-agents`) or make the token without `--tag`.
 
 exe.dev needs an active plan to create VMs. The server that runs tiny-agents
 must be able to open outbound TCP connections to port 22.

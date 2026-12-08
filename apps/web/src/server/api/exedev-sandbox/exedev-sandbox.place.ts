@@ -18,7 +18,7 @@ const OPTIONS = {
         ? undefined
         : `"${value}" is not a VM name: lowercase letters, digits and -, starting with a letter or digit.`,
     label: "exe.dev VM name",
-    hint: "Empty uses the VM tagged tiny-agents, and creates one if there is none.",
+    hint: "Empty uses the VM tagged tiny-agents, and creates one if there is none. A VM you name needs that tag too when the token was made with --tag=tiny-agents.",
     placeholder: "tagged tiny-agents",
   },
 } as const;

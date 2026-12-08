@@ -206,12 +206,13 @@ describe("the exe.dev sandbox machine", () => {
       "2 exe.dev VMs are tagged tiny-agents (a, b). Name the one to use in Settings.",
     );
     await expect(missing.exec("true")).rejects.toThrow(
-      "You have no exe.dev VM named gone. Check the name in Settings, or empty it to use the VM tagged tiny-agents.",
+      "The token sees no exe.dev VM named gone. Check the name in Settings; a token made with --tag=tiny-agents sees only VMs with that tag. Or empty the name to use the VM tagged tiny-agents.",
     );
   });
 });
 
 interface Seen {
+  method: string;
   url: string;
   authorization?: string;
   body: string;
@@ -225,7 +226,12 @@ async function exedevServer(
     let body = "";
     req.on("data", (chunk: Buffer) => (body += chunk.toString()));
     req.on("end", () => {
-      const entry = { url: req.url!, authorization: req.headers.authorization, body };
+      const entry = {
+        method: req.method!,
+        url: req.url!,
+        authorization: req.headers.authorization,
+        body,
+      };
       seen.push(entry);
       answer(entry, res);
     });
@@ -270,13 +276,19 @@ describe("the exe.dev HTTP API", () => {
     await api.create("tiny-agents");
     await api.resume("bots");
     expect(seen).toEqual([
-      { url: "/exec", authorization: `Bearer ${TOKEN}`, body: "ls --json" },
+      { method: "POST", url: "/exec", authorization: `Bearer ${TOKEN}`, body: "ls --json" },
       {
+        method: "POST",
         url: "/exec",
         authorization: `Bearer ${TOKEN}`,
         body: "new --json --no-email --tag=tiny-agents",
       },
-      { url: "/exec", authorization: `Bearer ${TOKEN}`, body: "resume --json bots" },
+      {
+        method: "POST",
+        url: "/exec",
+        authorization: `Bearer ${TOKEN}`,
+        body: "resume --json bots",
+      },
     ]);
   });
 
@@ -296,6 +308,19 @@ describe("the exe.dev HTTP API", () => {
       "ssh-key add --json --vm=bots 'ssh-ed25519 AAAA tiny-agents-bots'",
       "ssh-key add --json --vm=bots 'ssh-ed25519 AAAA tiny-agents-bots'",
     ]);
+  });
+
+  it("refuses a VM name or key that would change the command, and sends nothing", async () => {
+    const { baseUrl, seen } = await exedevServer((_req, res) => json(res, 200, {}));
+    const api = exedevHttpApi({ token: TOKEN, baseUrl });
+
+    await expect(api.resume("bots; rm bots")).rejects.toThrow(
+      '"bots; rm bots" is not a VM name exe.dev takes, so it was not sent.',
+    );
+    await expect(api.addVmKey("bots", "ssh-ed25519 AAAA' x")).rejects.toThrow(
+      `"ssh-ed25519 AAAA' x" is not an SSH public key exe.dev takes, so it was not sent.`,
+    );
+    expect(seen).toEqual([]);
   });
 
   it("says which command the token does not allow, and how to fix it", async () => {
