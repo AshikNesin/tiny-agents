@@ -17,7 +17,7 @@ export {
   type HostKeyStore,
   type SshEndpoint,
 } from "@tiny-agents/sandbox-sdk/ssh";
-export { createForwardingServer } from "./browser-remote-cdp";
+export { createForwardingServer } from "@tiny-agents/sandbox-sdk/ssh";
 export {
   bashScript,
   exitSentinel,
@@ -25,8 +25,12 @@ export {
   failureDetail,
   shQuote,
 } from "@tiny-agents/sandbox-sdk/ssh";
-export { checkPublicUrl, isPrivateAddress } from "./public-url";
-export { SecretValue, VaultTargetMovedError } from "./vault-target";
+export {
+  checkPublicUrl,
+  isPrivateAddress,
+  SecretValue,
+  VaultTargetMovedError,
+} from "@tiny-agents/browser-sdk";
 export {
   misconfiguredMachine,
   settingsOrProblem,

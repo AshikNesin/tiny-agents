@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VaultBroker } from "../../../../packages/agent/src/vault";
 import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
 import { pinnedFetch, type PinnedFetch } from "../../../../packages/agent/src/node/outbound";
-import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
 import {
   navigationGuard,
   refusesNavigation,
-} from "../../../../packages/sandbox/src/navigation-guard";
-import { checkPublicUrl, isPrivateAddress } from "../../../../packages/sandbox/src/public-url";
+} from "../../../../packages/browser-sdk/src/navigation-guard";
+import { checkPublicUrl, isPrivateAddress } from "../../../../packages/browser-sdk/src/public-url";
 
 const servers: Server[] = [];
 afterEach(async () => {

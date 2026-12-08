@@ -5,12 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import {
-  createChromiumTransport,
-  pageSession,
-} from "../../../../packages/sandbox/src/browser-chromium";
-import type { BrowserSession } from "../../../../packages/sandbox/src/browser-sessions";
-import { navigationGuard } from "../../../../packages/sandbox/src/navigation-guard";
+import { createChromiumTransport, pageSession } from "../../../../packages/browser-sdk/src/local";
+import type { BrowserSession } from "../../../../packages/browser-sdk/src/session";
+import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
 
 const chromiumPath = [
   chromium.executablePath(),

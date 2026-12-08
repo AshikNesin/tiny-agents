@@ -1,5 +1,5 @@
-import { parseExemptHosts } from "./browser-guard";
-import { PROXY_BYPASS_FLAG } from "./egress-proxy";
+import { parseExemptHosts } from "../guard";
+import { PROXY_BYPASS_FLAG } from "../egress-proxy";
 import { VM_EGRESS_PROXY } from "./egress-proxy-vm";
 import { shQuote } from "@tiny-agents/sandbox-sdk/ssh";
 import {
@@ -15,9 +15,9 @@ import {
   type VmStack,
   type VmStackSpec,
   wipeScript,
-} from "./vm-stack";
+} from "@tiny-agents/sandbox-sdk/stack";
 
-export { LAUNCH_LOCK_FILE } from "./vm-stack";
+export { LAUNCH_LOCK_FILE } from "@tiny-agents/sandbox-sdk/stack";
 export { shQuote };
 
 export const STACK_VERSION = "v2";

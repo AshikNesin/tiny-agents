@@ -11,7 +11,7 @@ import {
   launchStackCommand,
   parseLaunchOutput,
   teardownStackCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 
 const hasPython = (() => {
   try {

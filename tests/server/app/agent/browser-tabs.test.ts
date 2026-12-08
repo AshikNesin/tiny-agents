@@ -3,8 +3,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
-import { navigationGuard } from "../../../../packages/sandbox/src/navigation-guard";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
+import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
 
 const chromiumPath = [
   chromium.executablePath(),

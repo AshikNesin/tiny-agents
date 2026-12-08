@@ -1,9 +1,9 @@
-import { survived } from "./failures";
+import { survived } from "@tiny-agents/sandbox-sdk/ssh";
 import { callerSeesRejection } from "@tiny-agents/sandbox-sdk/ssh";
 
 export type LiveDriver = "agent" | "human";
 
-export type LivePhase = "installing" | "starting";
+type LivePhase = "installing" | "starting";
 
 export type LiveOpenState =
   | { opening: true; phase: LivePhase }

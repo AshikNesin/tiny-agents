@@ -5,7 +5,7 @@ import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
 import { createAttachmentsToolkit } from "../../../../packages/agent/src/toolkits/attachments";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
-import { createRemoteCdpTransport } from "../../../../packages/sandbox/src/browser-remote-cdp";
+import { createRemoteCdpTransport } from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
 import {
   installStackCommand,
   LAUNCH_BUDGET_MS,
@@ -14,11 +14,11 @@ import {
   stackReadyCommand,
   teardownStackCommand,
   wipeProfileCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   DesktopGoneError,
   WindowMismatchError,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../../packages/computer-sdk/src/desktop";
 import {
   computerStackReadyCommand,
   DESKTOP_LAUNCH_BUDGET_MS,
@@ -27,8 +27,8 @@ import {
   parseDesktopLaunch,
   teardownDesktopCommand,
   wipeDesktopCommand,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
-import { createX11ComputerTransport } from "../../../../packages/sandbox/src/computer-x11";
+} from "../../../../packages/computer-sdk/src/vm-setup";
+import { createX11ComputerTransport } from "../../../../packages/computer-sdk/src/x11";
 import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
 

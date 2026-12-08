@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./ssh": "./src/subpaths/ssh.ts",
     "./instabox": "./src/subpaths/instabox.ts",
-    "./microvm": "./src/subpaths/microvm.ts"
+    "./microvm": "./src/subpaths/microvm.ts",
+    "./stack": "./src/subpaths/stack.ts"
   },
   "dependencies": {
     "ssh2": "1.17.0",

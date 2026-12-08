@@ -1,0 +1,33 @@
+{
+  "name": "@tiny-agents/live-view",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Show a live browser or desktop in a page, and serve it safely. The root is for the page: createLiveView(element, { url }) connects a noVNC viewer that reconnects on its own, and ./react wraps it as <LiveView>. ./server is for Node: serveLiveView(ws, view, { input }) pipes a VNC stream to a WebSocket, and with input \"view-only\" it drops every key and pointer event. The root imports no node: module, and no part imports another @tiny-agents package.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react/index.tsx",
+    "./server": "./src/server/index.ts"
+  },
+  "dependencies": {
+    "@novnc/novnc": "1.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/ws": "8.18.2",
+    "react": "^19.3.1",
+    "ws": "8.22.0"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "ws": "8.22.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "ws": {
+      "optional": true
+    }
+  }
+}

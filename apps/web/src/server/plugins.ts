@@ -18,6 +18,7 @@ import type { Feature } from "./api/features";
 import type { SideCaller } from "./api/bots/side-call";
 import type { ConversationOwner } from "./api/bots/bots.owner";
 import type { AppSandboxPlace } from "./api/sandbox/sandbox-place";
+import type { AppBrowserPlace } from "./api/bots/browser-place";
 import { botChannel } from "./api/bots/bots.channel";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
@@ -33,6 +34,9 @@ import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
 import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
+import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
+import { cdpBrowserPlugin } from "./api/cdp-browser/cdp-browser.plugin";
+import { sandboxBrowserPlugin } from "./api/sandbox-browser/sandbox-browser.plugin";
 import { skillsPlugin } from "./api/skills/skills.plugin";
 import { tasksPlugin } from "./api/tasks/tasks.plugin";
 import { webPlugin } from "./api/web/web.plugin";
@@ -56,6 +60,7 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   attach?: (server: Server) => { close(): void };
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
   sandboxPlace?: AppSandboxPlace;
+  browserPlace?: AppBrowserPlace;
 };
 
 export interface ToolsetInput {
@@ -102,6 +107,9 @@ function builtInPlugins(): readonly AppPlugin[] {
     vmSandboxPlugin,
     microvmSandboxPlugin,
     instaboxSandboxPlugin,
+    localBrowserPlugin,
+    cdpBrowserPlugin,
+    sandboxBrowserPlugin,
     browserPlugin,
     codePlugin,
     computerPlugin,
@@ -219,6 +227,16 @@ export function pluginSandboxPlaces(list: readonly AppPlugin[] = plugins()): App
   const seen = new Set<string>();
   for (const place of places) {
     if (seen.has(place.id)) throw new Error(`Two plugins offer the sandbox place "${place.id}".`);
+    seen.add(place.id);
+  }
+  return places;
+}
+
+export function pluginBrowserPlaces(list: readonly AppPlugin[] = plugins()): AppBrowserPlace[] {
+  const places = list.flatMap((plugin) => plugin.surface?.browserPlace ?? []);
+  const seen = new Set<string>();
+  for (const place of places) {
+    if (seen.has(place.id)) throw new Error(`Two plugins offer the browser place "${place.id}".`);
     seen.add(place.id);
   }
   return places;

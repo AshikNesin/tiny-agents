@@ -25,4 +25,11 @@ export {
   failureDetail,
   shQuote,
 } from "../shell";
-export { alreadyClosed, callerSeesRejection, isAlreadyClosed, reportFailure } from "../failures";
+export {
+  alreadyClosed,
+  callerSeesRejection,
+  isAlreadyClosed,
+  reportFailure,
+  survived,
+} from "../failures";
+export { createForwardingServer, type ForwardingAuth } from "../ssh/forwarding-server";

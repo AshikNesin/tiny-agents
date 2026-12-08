@@ -1,23 +1,24 @@
 import {
+  chooseBrowserPlace,
   createBrowserSessions,
-  createChromiumTransport,
-  createRemoteCdpTransport,
   type BrowserSessions,
   type BrowserTransport,
 } from "@tiny-agents/sandbox/browser";
-import { sandboxConfigured, sandboxConnection } from "../sandbox/sandbox-host";
+import { pluginBrowserPlaces } from "../../plugins";
+import type { AppBrowserPlace } from "./browser-place";
 import { appEnv, type AppEnv } from "../../env";
 import { isLocale, isTimeZone, option } from "../options/options";
 import { featureOn } from "../options/features";
 import { app } from "../../app-root";
 
+const FALLBACK_PLACE = "local";
+
+function browserPlace(env: AppEnv): AppBrowserPlace {
+  return chooseBrowserPlace(pluginBrowserPlaces(), env, env.BROWSER_PROVIDER, FALLBACK_PLACE);
+}
+
 function browserTransport(env: AppEnv = appEnv()): BrowserTransport {
-  const region = browserRegion(env);
-  const executable = env.BROWSER_EXECUTABLE_PATH;
-  if (executable) return createChromiumTransport({ executablePath: executable, ...region });
-  const connection = sandboxConnection(env);
-  if (connection) return createRemoteCdpTransport({ connection, ...region });
-  return createChromiumTransport(region);
+  return browserPlace(env).transport(env, browserRegion(env));
 }
 
 const DEFAULT_REGION = { locale: "en-IN", timezone: "Asia/Kolkata" };
@@ -33,13 +34,7 @@ function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: stri
 
 export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined {
   if (!featureOn("browser")) return "Turn on Browser in Settings → Features.";
-  if (env.BROWSER_EXECUTABLE_PATH) {
-    return "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and turn on Sandbox in Settings → Features for a live browser on the sandbox VM.";
-  }
-  if (!sandboxConfigured(env)) {
-    return "Bots browse headless on this server, so there is nothing to show. Turn on Sandbox and set its host in Settings → Features for a live browser on the sandbox VM.";
-  }
-  return undefined;
+  return browserPlace(env).liveViewHint?.(env);
 }
 
 export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {

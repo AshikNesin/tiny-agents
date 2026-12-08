@@ -11,7 +11,7 @@ import {
   stackReadyCommand,
   teardownStackCommand,
   wipeProfileCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 
 function assertValidShell(command: string) {
   expect(command.startsWith("bash -c ")).toBe(true);

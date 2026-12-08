@@ -9,7 +9,7 @@ import {
   OriginMismatchError,
   pageOrigin,
   refOrigin,
-} from "../../../../packages/sandbox/src/browser-fill";
+} from "../../../../packages/browser-sdk/src/fill";
 import { SecretValue, VaultTargetMovedError } from "../../../../packages/agent/src/vault";
 
 const executable = [

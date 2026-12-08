@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { boundaryOverrides } from "./scripts/lint/boundaries";
@@ -50,6 +51,20 @@ const aliases = [
   {
     find: "@tiny-agents/code/contracts",
     replacement: path.resolve(packagesDir, "code/src/contracts/index.ts"),
+  },
+  {
+    find: /^@novnc\/novnc$/,
+    replacement: createRequire(path.resolve(packagesDir, "live-view/package.json")).resolve(
+      "@novnc/novnc",
+    ),
+  },
+  {
+    find: "@tiny-agents/live-view/react",
+    replacement: path.resolve(packagesDir, "live-view/src/react/index.tsx"),
+  },
+  {
+    find: /^@tiny-agents\/live-view$/,
+    replacement: path.resolve(packagesDir, "live-view/src/index.ts"),
   },
   { find: "@", replacement: clientSrc },
 ];

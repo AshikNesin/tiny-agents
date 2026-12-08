@@ -164,7 +164,7 @@ Docker reads the mounts when it creates the container, so run
 ## How it is put together
 
 - `docker/sandbox/Dockerfile` installs what the app would install on the VM
-  on first use (the lists in `browser-vm-setup.ts` and `computer-vm-setup.ts`)
+  on first use (the lists in `packages/browser-sdk/src/sandbox/vm-setup.ts` and `packages/computer-sdk/src/vm-setup.ts`)
   and leaves the same markers, so the first bot call doesn't wait on apt.
   `tests/server/app/agent/local-sandbox.test.ts` fails when the lists drift.
 - `docker/sandbox/compose.yml` publishes SSH on **127.0.0.1 only**;

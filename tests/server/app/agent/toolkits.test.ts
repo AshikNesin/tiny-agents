@@ -3,7 +3,7 @@ import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-d
 import { describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { createTodayCapability } from "../../../../packages/agent/src/toolkits/today";
-import { checkPublicUrl } from "../../../../packages/sandbox/src/public-url";
+import { checkPublicUrl } from "../../../../packages/browser-sdk/src/public-url";
 import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
 
 async function run(capability: Capability, name: string, args: Record<string, unknown>) {
