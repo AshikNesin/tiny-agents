@@ -13,8 +13,8 @@ import {
   type EgressEntry,
 } from "./sandbox-egress";
 import { exitSentinel, shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
+import { errorText as message } from "../tool-text";
 import {
-  errorText as message,
   execCapped,
   fail,
   sandboxHint,

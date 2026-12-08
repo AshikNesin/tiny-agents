@@ -211,3 +211,21 @@ describe("http_request when the host does not resolve", () => {
     expect(log).toEqual([]);
   });
 });
+
+describe("http_request on a long body", () => {
+  it("keeps the first 20,000 characters and says how many more there were", async () => {
+    const web = createWebToolkit({
+      vault: broker().broker,
+      sendPinned: (async () =>
+        new Response("z".repeat(20_005), {
+          status: 200,
+          headers: { "content-type": "text/plain" },
+        })) as PinnedFetch,
+      resolveHost: async () => ["93.184.216.34"],
+    });
+    const result = await run(web, { url: "https://api.example.com/big" });
+    expect(result.text).toBe(
+      `HTTP 200 \ncontent-type: text/plain\n\n${"z".repeat(20_000)}\n… (5 more characters)`,
+    );
+  });
+});

@@ -7,6 +7,7 @@ import {
   type LiveComputer,
 } from "@tiny-agents/sandbox/computer";
 import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 const SHARED_COMPUTER_PROFILE = "shared";
 
@@ -40,7 +41,7 @@ export function computerDesktop(options: ComputerToolkitOptions) {
     if (error instanceof DesktopGoneError) {
       return "The desktop stopped (the VM may have restarted). Nothing was done; the next call starts a fresh desktop, so take a screenshot first.";
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     return /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EHOSTUNREACH/.test(message)
       ? `Cannot reach the sandbox VM (${message}). Is it online and on the tailnet?`
       : message;

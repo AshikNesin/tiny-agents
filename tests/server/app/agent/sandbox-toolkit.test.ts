@@ -56,8 +56,7 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     const sandbox = createSandboxToolkit({ connection });
     expect((await run(sandbox, "run_command", { command: "noisy" })).text).toBe("out\n\nwarn");
     const big = await run(sandbox, "run_command", { command: "big" });
-    expect(big.text).toHaveLength(30_000 + "\n… (truncated)".length);
-    expect(big.text.endsWith("… (truncated)")).toBe(true);
+    expect(big.text).toBe(`${"y".repeat(30_000)}\n… (10000 more characters)`);
   });
 
   it("wraps nonzero exit codes as tool errors with the code and output", async () => {

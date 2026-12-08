@@ -29,6 +29,7 @@ import {
 import type { BrowserPage } from "./browser-page";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
 import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 export interface BrowserVaultOptions {
   vault?: VaultBroker;
@@ -186,9 +187,6 @@ function normalizeCredentialRequest(
   };
 }
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 async function frameOriginOf(
   session: BrowserSession,
   request: CredentialRequest,
@@ -203,7 +201,7 @@ async function frameOriginOf(
       origin = await session.refOrigin(field.ref);
     } catch (error) {
       throw new Error(
-        `Could not check which site field "${field.key}" (${field.ref}) sits on: ${reasonOf(error)} Take a new snapshot and use a current ref.`,
+        `Could not check which site field "${field.key}" (${field.ref}) sits on: ${errorText(error)} Take a new snapshot and use a current ref.`,
         { cause: error },
       );
     }
@@ -279,7 +277,7 @@ export function createBrowserVaultTools(options: BrowserVaultOptions, page: Brow
         try {
           pageOrigin = await currentOrigin(tab.session);
         } catch (error) {
-          return fail(`Could not read which site the browser is on: ${reasonOf(error)}`);
+          return fail(`Could not read which site the browser is on: ${errorText(error)}`);
         }
       }
       const normalized = normalizeCredentialRequest(args, pageOrigin, options.allowedPrivateHosts);
@@ -314,7 +312,7 @@ export function createBrowserVaultTools(options: BrowserVaultOptions, page: Brow
           });
         } catch (error) {
           return fail(
-            `Could not check the vault for a saved login, so nothing was asked: ${reasonOf(error)}`,
+            `Could not check the vault for a saved login, so nothing was asked: ${errorText(error)}`,
           );
         }
       }

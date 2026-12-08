@@ -439,8 +439,7 @@ describe("coding toolkit (in-memory connection)", () => {
 
     const result = await run(createCodingToolkit({ connection }), "bash", { command: "yes" });
 
-    expect(result.text).toHaveLength(30_000 + "\n… (truncated)".length);
-    expect(result.text.endsWith("\n… (truncated)")).toBe(true);
+    expect(result.text).toBe(`${"y".repeat(30_000)}\n… (10000 more characters)`);
   });
 
   it("says a command timed out, with the limit it ran under", async () => {

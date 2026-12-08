@@ -15,6 +15,7 @@ import { VAULT_RULE, type VaultBroker } from "../vault";
 import { checkPublicUrl } from "@tiny-agents/sandbox";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
 import { fail } from "./result";
+import { errorText, truncated } from "../tool-text";
 
 export interface WebToolkitOptions {
   apiKey?: string;
@@ -81,7 +82,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
     } catch (error) {
       if (!response.ok) throw new Error(describeFailure(response, undefined), { cause: error });
       throw new Error(
-        `TinyFish ${response.status}: the response was not JSON (${describeError(error)})`,
+        `TinyFish ${response.status}: the response was not JSON (${errorText(error)})`,
         { cause: error },
       );
     }
@@ -129,7 +130,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           .join("\n\n");
         return { output: [{ type: "text", text }], details: { sources } };
       } catch (error) {
-        return fail(`Search failed: ${error instanceof Error ? error.message : String(error)}`);
+        return fail(`Search failed: ${errorText(error)}`);
       }
     },
   });
@@ -174,10 +175,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
             : "no page text";
           return fail(`Fetch failed: ${why}`);
         }
-        const clipped =
-          text.length > MAX_PAGE_CHARS
-            ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated: ${text.length - MAX_PAGE_CHARS} more characters]`
-            : text;
+        const clipped = truncated(text, MAX_PAGE_CHARS);
         const pageUrl = page?.final_url || url.href;
         const title = page?.title?.trim() || pageUrl;
         return {
@@ -185,7 +183,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           details: { sources: [{ url: pageUrl, title }] },
         };
       } catch (error) {
-        return fail(`Fetch failed: ${error instanceof Error ? error.message : String(error)}`);
+        return fail(`Fetch failed: ${errorText(error)}`);
       }
     },
   });
@@ -311,7 +309,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
             if (error instanceof Error && error.name === "HttpRequestError") {
               return fail(error.message);
             }
-            return fail(args.auth ? safeMessage(error) : `Request failed: ${describeError(error)}`);
+            return fail(args.auth ? safeMessage(error) : `Request failed: ${errorText(error)}`);
           }
         },
       })
@@ -348,10 +346,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
     const url = response.url ? new URL(response.url) : start.url;
     const text = await readCapped(response);
     const type = response.headers.get("content-type") ?? "";
-    const clipped =
-      text.length > MAX_PAGE_CHARS
-        ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated: ${text.length - MAX_PAGE_CHARS} more characters]`
-        : text;
+    const clipped = truncated(text, MAX_PAGE_CHARS);
     return {
       output: [
         {
@@ -382,14 +377,10 @@ function httpError(message: string): Error {
   return error;
 }
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function doneWithStream(what: string, url?: URL) {
   return (error: unknown): void => {
     console.debug(
-      `http_request: releasing the ${what}${url ? ` for ${url.host}` : ""} failed after it was no longer needed: ${describeError(error)}`,
+      `http_request: releasing the ${what}${url ? ` for ${url.host}` : ""} failed after it was no longer needed: ${errorText(error)}`,
     );
   };
 }

@@ -5,6 +5,7 @@ import { defineToolkit, tool } from "../toolkit";
 import { applyEdits } from "./artifacts-edit";
 import { toolIdempotencyKey } from "./tasks";
 import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 export const ARTIFACT_KINDS = ["markdown", "code", "html", "svg", "mermaid"] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
@@ -118,7 +119,7 @@ async function attempt(work: () => Promise<ToolExecutionResult>): Promise<ToolEx
   try {
     return await work();
   } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error));
+    return fail(errorText(error));
   }
 }
 

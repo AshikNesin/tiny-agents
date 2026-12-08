@@ -4,6 +4,7 @@ import {
   type SandboxExecResult,
   type SandboxFile,
 } from "@tiny-agents/sandbox";
+import { truncated } from "../tool-text";
 
 export interface CommandResult {
   output: string;
@@ -11,9 +12,6 @@ export interface CommandResult {
 }
 
 export { fail } from "./result";
-
-export const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 const NO_SANDBOX = "Set up the sandbox in Settings → Features.";
 
@@ -40,7 +38,7 @@ function combined(result: SandboxExecResult): CommandResult {
     result.stdout.toString("utf8") + (result.stderr ? `\n${result.stderr}` : "")
   ).trimEnd();
   return {
-    output: text.length > OUTPUT_CHARS ? text.slice(0, OUTPUT_CHARS) + "\n… (truncated)" : text,
+    output: truncated(text, OUTPUT_CHARS),
     exitCode: result.exitCode,
   };
 }

@@ -3,6 +3,7 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import type { Transcriber } from "./vision-transcribe";
 import { fail, ok } from "./result";
+import { errorText } from "../tool-text";
 
 export interface VisionStore {
   image(
@@ -65,7 +66,7 @@ export function createVisionToolkit(store: VisionStore, transcriber: Transcriber
         return ok(answer || "(the vision model returned an empty description)");
       } catch (error) {
         return fail(
-          `Could not see the image: ${error instanceof Error ? error.message : String(error)}. ` +
+          `Could not see the image: ${errorText(error)}. ` +
             "Tell the owner you cannot see images right now.",
         );
       }

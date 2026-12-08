@@ -11,7 +11,6 @@ import type { Capability, CapabilitySelection, ToolPermission } from "../capabil
 import { defineToolkit, tool } from "../toolkit";
 import { unifiedDiff } from "./coding-diff";
 import {
-  errorText,
   execCapped,
   fail,
   OUTPUT_CHARS,
@@ -19,6 +18,7 @@ import {
   sandboxOrThrow,
   utf8TextOf,
 } from "./sandbox-io";
+import { errorText, truncated } from "../tool-text";
 
 const CODING_TOOLKIT = "coding";
 
@@ -77,8 +77,7 @@ const NO_CWD = "This thread has no working directory.";
 
 const said = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
 
-const clipped = (text: string) =>
-  text.length > OUTPUT_CHARS ? `${text.slice(0, OUTPUT_CHARS)}\n… (truncated)` : text;
+const clipped = (text: string) => truncated(text, OUTPUT_CHARS);
 
 function windowOf(text: string, offset: number, limit: number, cut: boolean): string {
   const lines = text.split("\n");
