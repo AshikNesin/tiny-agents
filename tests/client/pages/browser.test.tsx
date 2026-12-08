@@ -21,30 +21,12 @@ import type {
   PageBrowserList,
   VncTicket,
 } from "../../../apps/web/src/shared/api/live";
-import { createRfb } from "@/lib/novnc";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-
-interface FakeRfb extends EventTarget {
-  viewOnly: boolean;
-}
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as FakeRfb[] }));
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb as unknown as FakeRfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const shared = (b: Partial<PageBrowser> = {}): PageBrowser => ({
   profile: "shared",
@@ -135,7 +117,6 @@ const connected = async () => {
 describe("BrowserPage", () => {
   beforeEach(() => {
     fakes.rfbs.length = 0;
-    vi.mocked(createRfb).mockClear();
     window.localStorage.clear();
   });
   it("opens on the shared browser, view-only, with a tab per browser", async () => {
@@ -146,11 +127,10 @@ describe("BrowserPage", () => {
     expect(screen.getByTestId("browser-tab-shared")).toHaveAttribute("aria-selected", "true");
     await connected();
     expect(api.tickets("shared")).not.toHaveLength(0);
-    expect(createRfb).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
+    expect(fakes.rfbs[0]!.url).toEqual(
       expect.stringMatching(/\/api\/v1\/browser\/shared\/vnc\?ticket=t1$/),
-      2,
     );
+    expect(fakes.rfbs[0]!.resizeSession).toBe(true);
     expect(fakes.rfbs[0]!.viewOnly).toBe(true);
     const viewport = screen.getByTestId("browser-page-viewport");
     expect(
@@ -209,7 +189,7 @@ describe("BrowserPage", () => {
     backend(listOf([shared({ mode: "headless" })]));
     mount();
     expect(await screen.findByText("This browser is headless")).toBeInTheDocument();
-    expect(createRfb).not.toHaveBeenCalled();
+    expect(fakes.rfbs).toHaveLength(0);
   });
 
   it("says why there is no live view without a sandbox VM", async () => {

@@ -23,26 +23,12 @@ import type {
   PageBrowserList,
   VncTicket,
 } from "../../../apps/web/src/shared/api/live";
-import { createRfb } from "@/lib/novnc";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as EventTarget[] }));
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const ALPHA = { id: "b1", name: "Alpha" };
 const BETA = { id: "b2", name: "Beta" };
@@ -188,7 +174,6 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 });
 
 beforeEach(() => {
   fakes.rfbs.length = 0;
-  vi.mocked(createRfb).mockClear();
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.success).mockClear();
   window.localStorage.clear();

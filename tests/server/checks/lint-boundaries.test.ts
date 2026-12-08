@@ -1029,7 +1029,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "tests/client/pages/r21-transport-pass.test.tsx": {
     source:
-      'import { vi } from "vite-plus/test";\nvi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);\nvi.mock("../../../apps/web/src/client/lib/sse");\nvi.mock("@/lib/novnc");\nvi.mock("@/lib/xterm");\nvi.mock("@/lib/terminal-ws");\n',
+      'import { vi } from "vite-plus/test";\nvi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);\nvi.mock("../../../apps/web/src/client/lib/sse");\nvi.mock("@/lib/xterm");\nvi.mock("@/lib/terminal-ws");\n',
     rules: [],
   },
   "tests/client/r21-third-party-pass.test.tsx": {

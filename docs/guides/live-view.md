@@ -28,6 +28,11 @@ import { LiveView } from "@tiny-agents/live-view/react";
 ```
 
 The viewer is noVNC. It reconnects after a drop, backing off up to 30 seconds.
+`url` may also return `{ url, scale }` when each ticket carries the display's
+scale. `remoteResize: true` asks the display to match the viewer's size, and
+`setRemoteResize` (or the `remoteResize` prop) changes that without
+reconnecting. The app's own viewer, `VncView`
+(`apps/web/src/client/components/browser/VncView.tsx`), is built on `<LiveView>`.
 
 ## On the server
 

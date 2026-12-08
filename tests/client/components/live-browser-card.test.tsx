@@ -22,23 +22,10 @@ import { botStream } from "../fakes/sse";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as EventTarget[] }));
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const model = {
   id: "test-model",

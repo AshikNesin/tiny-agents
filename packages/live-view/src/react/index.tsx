@@ -1,9 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import type { KeyStroke } from "../keys";
-import { createLiveView, type LiveView as View, type LiveViewState } from "../view";
+import {
+  createLiveView,
+  type LiveView as View,
+  type LiveViewState,
+  type LiveViewTarget,
+} from "../view";
 
 export interface LiveViewProps {
-  url: string | (() => Promise<string>);
+  url: string | (() => Promise<string | LiveViewTarget>);
   interactive?: boolean;
   scale?: number;
   remoteResize?: boolean;
@@ -19,14 +24,14 @@ export interface LiveViewHandle {
 }
 
 export const LiveView = forwardRef<LiveViewHandle, LiveViewProps>(function LiveView(
-  { url, interactive = false, scale, remoteResize, onState, onClipboard, className },
+  { url, interactive = false, scale, remoteResize = false, onState, onClipboard, className },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<View | null>(null);
-  const latest = useRef({ url, interactive, onState, onClipboard });
+  const latest = useRef({ url, interactive, remoteResize, onState, onClipboard });
   useEffect(() => {
-    latest.current = { url, interactive, onState, onClipboard };
+    latest.current = { url, interactive, remoteResize, onState, onClipboard };
   });
 
   useEffect(() => {
@@ -38,8 +43,8 @@ export const LiveView = forwardRef<LiveViewHandle, LiveViewProps>(function LiveV
         return typeof current === "string" ? Promise.resolve(current) : current();
       },
       interactive: latest.current.interactive,
+      remoteResize: latest.current.remoteResize,
       ...(scale !== undefined ? { scale } : {}),
-      ...(remoteResize !== undefined ? { remoteResize } : {}),
       onState: (state) => latest.current.onState?.(state),
       onClipboard: (text) => latest.current.onClipboard?.(text),
     });
@@ -48,11 +53,15 @@ export const LiveView = forwardRef<LiveViewHandle, LiveViewProps>(function LiveV
       viewRef.current = null;
       view.close();
     };
-  }, [typeof url === "string" ? url : undefined, scale, remoteResize]);
+  }, [typeof url === "string" ? url : undefined, scale]);
 
   useEffect(() => {
     viewRef.current?.setInteractive(interactive);
   }, [interactive]);
+
+  useEffect(() => {
+    viewRef.current?.setRemoteResize(remoteResize);
+  }, [remoteResize]);
 
   useImperativeHandle(
     ref,

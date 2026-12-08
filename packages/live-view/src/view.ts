@@ -4,8 +4,13 @@ import { createRfb, type RfbClient } from "./rfb";
 
 export type LiveViewState = SocketState;
 
+export interface LiveViewTarget {
+  url: string;
+  scale?: number;
+}
+
 export interface LiveViewOptions {
-  url: string | (() => Promise<string>);
+  url: string | (() => Promise<string | LiveViewTarget>);
   interactive?: boolean;
   scale?: number;
   remoteResize?: boolean;
@@ -16,6 +21,7 @@ export interface LiveViewOptions {
 
 export interface LiveView {
   setInteractive(interactive: boolean): void;
+  setRemoteResize(remoteResize: boolean): void;
   sendKeys(strokes: KeyStroke[]): void;
   paste(text: string): void;
   focus(): void;
@@ -24,16 +30,17 @@ export interface LiveView {
 
 export function createLiveView(host: HTMLElement, options: LiveViewOptions): LiveView {
   let interactive = options.interactive ?? false;
+  let remoteResize = options.remoteResize ?? false;
   let rfb: RfbClient | undefined;
-  const resolveUrl =
-    typeof options.url === "string" ? async () => options.url as string : options.url;
-  const socket = reconnectingSocket<string, RfbClient>(
+  const target = async (): Promise<LiveViewTarget> => {
+    const found = typeof options.url === "string" ? options.url : await options.url();
+    return typeof found === "string" ? { url: found } : found;
+  };
+  const socket = reconnectingSocket<LiveViewTarget, RfbClient>(
     {
-      ticket: resolveUrl,
-      open: async (url, events) => {
-        const client = await createRfb(host, url, options.scale ?? 1, {
-          remoteResize: options.remoteResize ?? false,
-        });
+      ticket: target,
+      open: async ({ url, scale }, events) => {
+        const client = await createRfb(host, url, scale ?? options.scale ?? 1, { remoteResize });
         rfb = client;
         client.viewOnly = !interactive;
         client.addEventListener("connect", () => {
@@ -63,6 +70,10 @@ export function createLiveView(host: HTMLElement, options: LiveViewOptions): Liv
       if (!rfb) return;
       rfb.viewOnly = !next;
       if (next) rfb.focus({ preventScroll: true });
+    },
+    setRemoteResize(next) {
+      remoteResize = next;
+      if (rfb && rfb.resizeSession !== next) rfb.resizeSession = next;
     },
     sendKeys(strokes) {
       if (!rfb || !interactive) return;

@@ -21,31 +21,12 @@ import type {
   OpenAppBody,
   VncTicket,
 } from "../../../apps/web/src/shared/api/live";
-import { createRfb } from "@/lib/novnc";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
-
-interface FakeRfb extends EventTarget {
-  viewOnly: boolean;
-  sendKey: ReturnType<typeof vi.fn>;
-}
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as FakeRfb[] }));
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb as unknown as FakeRfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const desktop = (d: Partial<Desktop> = {}): Desktop => ({
   profile: "shared",
@@ -134,7 +115,6 @@ const connected = async () => {
 describe("ComputerPage", () => {
   beforeEach(() => {
     fakes.rfbs.length = 0;
-    vi.mocked(createRfb).mockClear();
     window.localStorage.clear();
   });
   it("shows a tab per desktop and streams the selected one, view-only", async () => {
@@ -155,12 +135,10 @@ describe("ComputerPage", () => {
     expect(screen.getByTestId("computer-tab-bot-b3")).toHaveTextContent("Scoutown desktop");
     await connected();
     expect(api.tickets("shared")).not.toHaveLength(0);
-    expect(createRfb).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
+    expect(fakes.rfbs[0]!.url).toEqual(
       expect.stringMatching(/\/api\/v1\/computer\/shared\/vnc\?ticket=t1$/),
-      1,
-      { remoteResize: false },
     );
+    expect(fakes.rfbs[0]!.resizeSession).toBe(false);
     expect(fakes.rfbs[0]!.viewOnly).toBe(true);
     expect(screen.queryByTestId("computer-apps")).not.toBeInTheDocument();
     expect(screen.queryByTestId("computer-keys")).not.toBeInTheDocument();

@@ -21,26 +21,12 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { ComputerPanel } from "@/components/ComputerPanel";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
-import { createRfb } from "@/lib/novnc";
 import { computerBackend } from "./live-backend";
 import { AppQueryProvider } from "../query-provider";
-
-const fakes = vi.hoisted(() => ({ rfbs: [] as (EventTarget & { viewOnly: boolean })[] }));
+import { novnc as fakes } from "../fakes/novnc";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock("@/lib/novnc", () => ({
-  createRfb: vi.fn(async () => {
-    const rfb = Object.assign(new EventTarget(), {
-      viewOnly: true,
-      focus: vi.fn(),
-      disconnect: vi.fn(),
-      sendKey: vi.fn(),
-      clipboardPasteFrom: vi.fn(),
-    });
-    fakes.rfbs.push(rfb);
-    return rfb;
-  }),
-}));
+vi.mock("@novnc/novnc", async () => (await import("../fakes/novnc")).novncModule);
 
 const bot = { id: "b1", name: "Clicker", conversationId: "1" } as unknown as Bot;
 
@@ -81,7 +67,6 @@ const connected = async () => {
 describe("ComputerPanel", () => {
   beforeEach(() => {
     fakes.rfbs.length = 0;
-    vi.mocked(createRfb).mockClear();
     window.localStorage.clear();
   });
   afterEach(() => {
@@ -92,13 +77,11 @@ describe("ComputerPanel", () => {
     const api = mockApi(liveStatus());
     render(<ComputerPanel bot={bot} onClose={vi.fn()} />);
     await screen.findByTestId("computer-vnc");
-    await waitFor(() => expect(createRfb).toHaveBeenCalledTimes(1));
-    expect(createRfb).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
+    await waitFor(() => expect(fakes.rfbs).toHaveLength(1));
+    expect(fakes.rfbs[0]!.url).toEqual(
       expect.stringMatching(/\/api\/v1\/bots\/b1\/computer\/vnc\?ticket=t1$/),
-      1,
-      { remoteResize: false },
     );
+    expect(fakes.rfbs[0]!.resizeSession).toBe(false);
     await connected();
     expect(screen.getByTestId("computer-driver").textContent).toBe("Clicker is driving");
     expect(screen.queryByText("1280×800")).not.toBeInTheDocument();

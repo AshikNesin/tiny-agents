@@ -61,6 +61,6 @@ export async function createRfb(
   rfb.qualityLevel = 8;
   rfb.compressionLevel = 2;
   rfb.viewOnly = true;
-  if (remoteResize) scaleRemoteResize(rfb, RfbClass, scale);
+  scaleRemoteResize(rfb, RfbClass, scale);
   return rfb;
 }
