@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { parseJson } from "../json";
+import { fetchJson } from "../http-json";
 
 const InstaboxStateSchema = z.enum([
   "creating",
@@ -108,36 +108,25 @@ export function instaboxHttpApi(options: InstaboxHttpOptions): InstaboxApi {
     };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (idempotent) headers["Idempotency-Key"] = randomUUID();
-    let response: Response;
-    let text: string;
-    try {
-      response = await doFetch(baseUrl + path, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(requestTimeoutMs),
-      });
-      text = await response.text();
-    } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
-        throw new Error(
-          `Instabox did not answer ${method} ${path} within ${requestTimeoutMs / 1000} seconds.`,
-          { cause: error },
+    return fetchJson({
+      fetch: doFetch,
+      url: baseUrl + path,
+      init: { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
+      timeoutMs: requestTimeoutMs,
+      service: "Instabox",
+      what: `${method} ${path}`,
+      schema,
+      failure(status, text) {
+        const parsed = errorBody(text);
+        const code = parsed?.error?.code;
+        const detail = parsed?.error?.message ?? text.slice(0, 200);
+        return new InstaboxApiError(
+          status,
+          code,
+          `Instabox ${method} ${path} answered ${status}${code ? ` ${code}` : ""}: ${detail}`,
         );
-      }
-      throw error;
-    }
-    if (!response.ok) {
-      const parsed = errorBody(text);
-      const code = parsed?.error?.code;
-      const detail = parsed?.error?.message ?? text.slice(0, 200);
-      throw new InstaboxApiError(
-        response.status,
-        code,
-        `Instabox ${method} ${path} answered ${response.status}${code ? ` ${code}` : ""}: ${detail}`,
-      );
-    }
-    return parseJson(`Instabox's answer to ${method} ${path}`, text, schema);
+      },
+    });
   };
 
   const settle = async (operation: Operation): Promise<Operation> => {
