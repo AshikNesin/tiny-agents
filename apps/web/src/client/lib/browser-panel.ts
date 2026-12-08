@@ -15,15 +15,25 @@ export function browserInUse(messages: ChatMessage[]): boolean {
   );
 }
 
-export function browserUsedThisTurn(messages: ChatMessage[]): boolean {
+function browsed(message: ChatMessage): boolean {
+  return (
+    message.role === "assistant" &&
+    (message.toolCalls?.some((c) => c.name.startsWith("browser_")) ?? false)
+  );
+}
+
+export function browserUsedThisTurn(messages: ChatMessage[], busy: boolean): boolean {
+  let turnsBack = 0;
+  let replied = false;
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message.role === "user") return false;
-    if (
-      message.role === "assistant" &&
-      message.toolCalls?.some((c) => c.name.startsWith("browser_"))
-    )
-      return true;
+    if (browsed(message)) return true;
+    if (message.role === "assistant") replied = true;
+    if (message.role !== "user") continue;
+    const undecided = turnsBack === 0 && (busy || !replied);
+    if (!undecided) return false;
+    turnsBack = 1;
+    while (i > 0 && messages[i - 1].role === "user") i--;
   }
   return false;
 }

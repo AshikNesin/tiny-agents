@@ -42,10 +42,6 @@ function drawCue({ id, point, idleMs }: { id: string; point: Point | null; idleM
     const root = host.attachShadow({ mode: "open" });
     const glow = document.createElement("div");
     glow.style.cssText = `position:absolute;inset:0;box-shadow:inset 0 0 0 3px rgba(${color},0.95),inset 0 0 36px 8px rgba(${color},0.5)`;
-    glow.animate([{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], {
-      duration: 2_400,
-      iterations: Infinity,
-    });
     const svg = "http://www.w3.org/2000/svg";
     const cursor = document.createElementNS(svg, "svg");
     cursor.setAttribute("viewBox", "0 0 24 24");

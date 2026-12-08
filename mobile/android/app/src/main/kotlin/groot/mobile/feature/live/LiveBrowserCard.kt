@@ -49,11 +49,24 @@ data class LiveBrowserTarget(
 
 val LocalLiveBrowser = compositionLocalOf<LiveBrowserTarget?> { null }
 
-fun liveBrowserCall(messages: List<ChatMessage>): String? {
-    for (message in messages.asReversed()) {
-        if (message.role == MessageRole.User) return null
-        if (message.role != MessageRole.Assistant) continue
-        message.toolCalls.lastOrNull { it.name.startsWith("browser_") }?.let { return it.id }
+private fun browserCall(message: ChatMessage): String? =
+    if (message.role == MessageRole.Assistant) message.toolCalls.lastOrNull { it.name.startsWith("browser_") }?.id else null
+
+fun liveBrowserCall(messages: List<ChatMessage>, busy: Boolean): String? {
+    var turnsBack = 0
+    var replied = false
+    var index = messages.lastIndex
+    while (index >= 0) {
+        val message = messages[index]
+        browserCall(message)?.let { return it }
+        if (message.role == MessageRole.Assistant) replied = true
+        if (message.role == MessageRole.User) {
+            val undecided = turnsBack == 0 && (busy || !replied)
+            if (!undecided) return null
+            turnsBack = 1
+            while (index > 0 && messages[index - 1].role == MessageRole.User) index--
+        }
+        index--
     }
     return null
 }
@@ -76,7 +89,7 @@ private fun LiveBrowserCard(container: AppContainer, botId: String, onOpen: () -
     )
     LifecycleStartEffect(viewModel) {
         viewModel.show()
-        onStopOrDispose { viewModel.hide() }
+        onStopOrDispose { viewModel.hideSoon() }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val status = state.status ?: return

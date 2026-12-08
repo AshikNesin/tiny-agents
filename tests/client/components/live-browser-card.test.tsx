@@ -209,27 +209,59 @@ describe("inline live browser card", () => {
     expect(api.sent("POST", "/bots/host/browser/driver")).toHaveLength(0);
   });
 
-  it("leaves the card out once the owner writes again or the browser closes", async () => {
-    const asked: ChatMessage = {
-      id: "u2",
-      role: "user",
-      text: "next",
+  const asked: ChatMessage = {
+    id: "u2",
+    role: "user",
+    text: "next",
+    status: "done",
+    createdAt: 2,
+  };
+  const snapshot = (messages: ChatMessage[], busy: boolean) =>
+    act(() => {
+      botStream("host").send({ type: "snapshot", state: { messages, busy, queued: [] } });
+    });
+  const disconnects = () =>
+    (fakes.rfbs[0] as unknown as { disconnect: ReturnType<typeof vi.fn> }).disconnect;
+
+  it("keeps the same stream when the owner writes again and the bot browses on", async () => {
+    await renderPane([browsing]);
+    await screen.findByTestId("live-browser-card");
+    await waitFor(() => expect(fakes.rfbs).toHaveLength(1));
+
+    snapshot([browsing, asked], false);
+    await screen.findByText("next");
+    snapshot([browsing, asked, { ...searching, id: "a3" }], true);
+    snapshot(
+      [browsing, asked, { ...searching, id: "a3" }, { ...browsing, id: "a4", text: "Again." }],
+      true,
+    );
+    await screen.findByText("Again.");
+
+    expect(screen.getAllByTestId("live-browser-card")).toHaveLength(1);
+    expect(disconnects()).not.toHaveBeenCalled();
+    expect(fakes.rfbs).toHaveLength(1);
+  });
+
+  it("leaves the card out once a turn ends without browsing, or the browser closes", async () => {
+    const answered: ChatMessage = {
+      id: "a5",
+      role: "assistant",
+      text: "Done.",
       status: "done",
-      createdAt: 2,
+      createdAt: 3,
     };
-    await renderPane([browsing, asked]);
-    await screen.findByRole("textbox");
+    await renderPane([browsing]);
+    await screen.findByTestId("live-browser-card");
+    snapshot([browsing, asked, answered], false);
+    await screen.findByText("Done.");
     expect(screen.queryByTestId("live-browser-card")).toBeNull();
-    expect(api.sent("GET", "/bots/host/browser")).toHaveLength(0);
 
     browser = { ...browser, active: false, mode: null };
-    act(() => {
-      botStream("host").send({
-        type: "snapshot",
-        state: { messages: [browsing], busy: true, queued: [] },
-      });
-    });
-    await waitFor(() => expect(api.sent("GET", "/bots/host/browser").length).toBeGreaterThan(0));
+    const polled = api.sent("GET", "/bots/host/browser").length;
+    snapshot([browsing], true);
+    await waitFor(() =>
+      expect(api.sent("GET", "/bots/host/browser").length).toBeGreaterThan(polled),
+    );
     expect(screen.queryByTestId("live-browser-card")).toBeNull();
   });
 });

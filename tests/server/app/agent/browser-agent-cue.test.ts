@@ -70,6 +70,22 @@ describe.skipIf(!chromiumPath)("agent cue in real Chromium", () => {
     expect((await session.screenshot()).data).toBe(seen.data);
   }, 30_000);
 
+  it("leaves a page it marked at rest, so a live view of it has nothing to stream", async () => {
+    const { page, session } = await open(true);
+    const ref = /button "Buy" \[ref=(e\d+)\]/.exec(await session.snapshot())![1]!;
+
+    await session.click(ref);
+
+    const endless = await page.evaluate(() => {
+      const root = document.getElementById("__tiny_agents_agent_cue")!.shadowRoot!;
+      return root
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity)
+        .length;
+    });
+    expect(endless).toBe(0);
+  }, 30_000);
+
   it("draws nothing on a browser nobody watches", async () => {
     const { page, session } = await open(false);
     const ref = /button "Buy" \[ref=(e\d+)\]/.exec(await session.snapshot())![1]!;
