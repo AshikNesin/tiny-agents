@@ -1,5 +1,0 @@
----
-"tiny-agents": patch
----
-
-`usePullActions` in `apps/web/src/client/lib/code/use-thread-pulls.ts` now offers named verbs (`createPull`, `pushCommits`, `pushBase`, `merge`, `runWorkflow`, `autofix`, `yolo`, `draft`, `link`, `unlink`), each with its own error label, success toast and write of the returned view into the thread's PR cache, instead of a generic `act(label, work)` that every caller filled in. Its busy state is the pending pull request mutation for the thread (`codeKeys.pullActions`), so the Code workspace's keys and the Pull request tab share it: a merge started with M now disables the tab's Merge button until it ends. The workspace and the tab now use the tab's wording, so a failed P in the workspace says "Could not create the PR." or "Could not commit and push.", a failed push of the base branch says "Could not push main.", and a workflow started from the tab toasts "Started. The agent works in this thread." as the workspace's keys did; the tab's publish, push and merge buttons now toast success too.
