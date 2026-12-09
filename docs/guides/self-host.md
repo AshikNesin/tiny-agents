@@ -26,6 +26,23 @@ So:
 - **With Voice input:** 2 GB or more.
 - **A sandbox VM with Computer:** 2 vCPU and 8 GB run two desktops.
 
+### Smaller heap with pointer compression
+
+To use less memory, build the image on
+[Platformatic's Node build](https://blog.platformatic.dev/we-cut-nodejs-memory-in-half)
+with V8 pointer compression:
+
+```bash
+docker build --build-arg NODE_IMAGE=platformatic/node-caged:26-slim -t tiny-agents .
+```
+
+Measured idle in Docker (9 Dec 2026): the V8 heap went from 42 MB to 27 MB,
+process RSS from 131 MB to 124 MB, and container memory from 75 MB to 60 MB.
+The gain grows with the heap, so a busy server saves more.
+
+This is not an official Node build, and it is a newer Node major than the
+`engines` field in `package.json`. Each V8 heap has a 4 GB limit.
+
 ## Docker
 
 1. Copy [`compose.yaml`](../../compose.yaml) to your server.

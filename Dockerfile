@@ -2,7 +2,7 @@
 ARG NODE_IMAGE=node:24-bookworm-slim
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 WORKDIR /app
-RUN corepack enable
+RUN command -v corepack >/dev/null || npm install -g corepack; corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm build \
     && mkdir /out \
@@ -11,11 +11,12 @@ RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm build \
 
 FROM ${NODE_IMAGE}
 ARG CHROMIUM=false
+RUN id node >/dev/null 2>&1 || useradd --create-home node
 RUN if [ "$CHROMIUM" = "true" ]; then \
       apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*; \
     fi
 WORKDIR /app
-RUN corepack enable
+RUN command -v corepack >/dev/null || npm install -g corepack; corepack enable
 COPY --from=build /out /app
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter tiny-agents \
     && pnpm rebuild \
