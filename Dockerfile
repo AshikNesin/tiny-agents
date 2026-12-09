@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=platformatic/node-caged:26-slim
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 WORKDIR /app
 RUN command -v corepack >/dev/null || npm install -g corepack; corepack enable
