@@ -39,9 +39,9 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Searched tools, created bot · 1 failed" [expanded]
-      - button "Searched tools “create_bot” <duration>"
-      - button "Created bot “Built Bot fixed” denied by you <duration>"
+      - button "Used Bot builder (2 actions) · 1 failed" [expanded]
+      - button "Searched tools create_bot <duration>"
+      - button "Created bot Built Bot fixed denied by you <duration>"
       - paragraph: "Echo: The owner denied this create_bot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM

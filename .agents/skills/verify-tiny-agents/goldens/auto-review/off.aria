@@ -37,7 +37,7 @@
       - paragraph: /browse 1 fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, read the page · 1 failed"
+      - button "Used Browser (2 actions) · 1 failed"
       - paragraph: "Echo: The owner denied this browser_snapshot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
@@ -46,7 +46,7 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions · 1 failed"
+      - button "Used Self-improve (2 actions) · 1 failed"
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM

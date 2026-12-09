@@ -14,7 +14,6 @@
       - listitem:
         - link "Verify Bot fixed":
           - /url: /chats/<id1>
-          - text: "Verify Bot fixed Echo: hello fixed now"
         - button "Verify Bot fixed actions"
   - button "Account and navigation": D Demo User
   - link "Terminal":

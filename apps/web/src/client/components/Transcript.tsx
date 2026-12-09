@@ -188,12 +188,7 @@ export function Transcript({
                     messageId={message.id}
                     scrollAnchor={scrollAnchor?.(index) ?? false}
                   >
-                    <ChatMessageView
-                      message={message}
-                      botName={botName}
-                      toolLabels={toolLabels.done}
-                      toolAskLabels={toolLabels.ask}
-                    />
+                    <ChatMessageView message={message} botName={botName} labels={toolLabels} />
                   </MessageScrollerItem>
                 </Fragment>
               );

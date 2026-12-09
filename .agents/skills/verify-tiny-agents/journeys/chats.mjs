@@ -43,11 +43,11 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
   await proof("reply");
   const blur = () => page.evaluate(() => document.activeElement?.blur());
   const transcriptText = () => page.locator("main").innerText();
-  await step("a finished reply's tool calls and reasoning fold into one Worked line", async () => {
+  await step("a finished reply's tool calls and reasoning fold into one quiet line", async () => {
     await composer.fill("/trace");
     await composer.press("Enter");
     const work = page.getByTestId("reply-work").last();
-    await expect(work).toContainText("Worked:", { timeout: 30_000 });
+    await expect(work).toContainText("Thought", { timeout: 30_000 });
     await expect(page.getByText("Let me look at your open tasks first.").first()).toBeVisible();
     await expect(page.getByText("Here is where things stand:").first()).toBeVisible({
       timeout: 30_000,

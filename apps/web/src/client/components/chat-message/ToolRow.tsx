@@ -1,12 +1,11 @@
 import { useRef } from "react";
-import { Ban, Clock, ExternalLink, ListChecks, Sparkles } from "lucide-react";
+import { Ban, Clock, ExternalLink } from "lucide-react";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
 import {
   approvalNote,
   durationText,
-  groupText,
-  stepTitle,
+  stepParts,
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
 import { useOwnerActions } from "../../lib/owner-actions";
@@ -177,20 +176,19 @@ export function ToolRow({
       return <ArtifactCard call={{ ...call, artifact: call.artifact! }} />;
   }
 
-  const title = stepTitle(call, labels);
+  const { label, detail: summary } = stepParts(call, labels);
   const note = approvalNote(view.note, call.approval);
   const duration = durationText(call);
   const line = (
     <TraceLine status={view.trace}>
       {view.icon ? <TraceIcon>{STATUS_ICONS[view.icon]}</TraceIcon> : null}
       <TraceTitle>
-        {call.name === "load_skill" ? (
-          <span className="inline-flex items-center gap-1">
-            <Sparkles className="size-3" />
-            {title}
-          </span>
-        ) : (
-          title
+        {label}
+        {summary && (
+          <>
+            {" "}
+            <span className="text-foreground/80">{summary}</span>
+          </>
         )}
       </TraceTitle>
       {note !== undefined && <TraceDescription>{note}</TraceDescription>}
@@ -217,46 +215,6 @@ export function ToolRow({
       ) : (
         line
       )}
-    </Trace>
-  );
-}
-
-export function ToolGroupRow({
-  calls,
-  labels,
-  botName,
-}: {
-  calls: ChatToolCall[];
-  labels: ToolLabelCatalog;
-  botName: string;
-}) {
-  const text = groupText(calls, labels);
-  return (
-    <Trace data-testid="tool-group">
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine>
-            <TraceIcon>
-              <ListChecks />
-            </TraceIcon>
-            <TraceTitle>{text.title}</TraceTitle>
-            {text.failed !== undefined && (
-              <TraceDescription className="text-destructive">{text.failed}</TraceDescription>
-            )}
-            {text.duration !== undefined && <TraceDescription>{text.duration}</TraceDescription>}
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className="space-y-1">
-          {calls.map((call, i) => (
-            <ToolRow
-              key={`${call.id}-${i}-${call.name}`}
-              call={call}
-              labels={labels}
-              botName={botName}
-            />
-          ))}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
     </Trace>
   );
 }

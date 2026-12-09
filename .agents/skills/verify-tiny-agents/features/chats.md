@@ -9,7 +9,7 @@ A user creates a bot, chats with it and watches the reply stream in. The convers
 - `chats-reload` keeps the transcript after a full reload.
 - `chats-new` clears the transcript with `New chat`.
 - `chats-history` reopens an earlier chat read-only from `Chat history`.
-- `chats-fold` folds a finished reply's tool calls and reasoning into one `Worked: ...` line (`data-testid=reply-work`).
+- `chats-fold` folds a reply's tool calls and reasoning into one quiet line (`data-testid=reply-work`): `Used <toolkits> (N actions)`, one step's title, or `Thought`; live it names the running step and counts up. It opens to a list of steps (`work-steps`).
 - `chats-retry` reruns your last message from before it (`t`, or `Run this again` on the message); the chat as it was becomes a past chat.
 - `chats-edit` puts your last message in the composer (`e`, or `Edit this message`); sending goes back to before it (`data-testid=editing-banner` while editing).
 - `chats-keys` lists the chat's keys on `?` (`data-testid=code-keys`).
@@ -32,7 +32,7 @@ Preconditions:
 - **Reload.** `page.reload()`. The echo is still visible.
 - **New chat.** `Start a new chat`, no dialog. No `Echo: hello <stamp>` text left.
 - **History.** `Past chats` → the first `data-testid=past-chat-item` containing `hello <stamp>` (Run again and Edit also leave past chats). URL contains `/history/`; the echo shows; `data-testid=past-chat-footer` (Continue) replaces the composer.
-- **Fold.** Send `/trace`; `reply-work` contains `Worked:`. Wait for `Here is where things stand:` and the `Run this again` button before pressing keys: Edit and Run again are off while the bot replies.
+- **Fold.** Send `/trace`; the last `reply-work` contains `Thought`. Wait for `Here is where things stand:` and the `Run this again` button before pressing keys: Edit and Run again are off while the bot replies.
 - **Run again.** Blur the composer, press `t`; `GET /api/v1/bots/<id>/chats` lists one past chat and `/trace` shows once.
 - **Edit.** Press `e`; the composer holds `/trace`; fill `edited <stamp>`, Enter; `Echo: edited <stamp>` shows and `/trace` is gone.
 - **Needs you.** Send `/ask <stamp>`; the list `Needs you` has the bot's link; `Dismiss` clears it.

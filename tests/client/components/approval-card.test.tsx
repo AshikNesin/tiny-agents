@@ -65,8 +65,7 @@ function card(
       <ChatMessageView
         message={awaiting(name, args, extra)}
         botName="E2E Test"
-        toolLabels={toolLabels}
-        toolAskLabels={toolAskLabels}
+        labels={{ done: toolLabels, ask: toolAskLabels, toolkit: {} }}
       />
     </OwnerActionsProvider>,
   );
@@ -115,7 +114,11 @@ describe("ApprovalCard read-more (long payloads fold)", () => {
         <ChatMessageView
           message={awaiting("update_instructions", { instructions: longInstructions })}
           botName="E2E Test"
-          toolAskLabels={{ update_instructions: "update own instructions" }}
+          labels={{
+            done: {},
+            ask: { update_instructions: "update own instructions" },
+            toolkit: {},
+          }}
         />
       </OwnerActionsProvider>,
     );

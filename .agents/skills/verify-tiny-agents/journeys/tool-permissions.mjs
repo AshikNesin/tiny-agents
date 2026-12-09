@@ -117,7 +117,9 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await expect(page.getByText(/owner denied this browser_snapshot call/).first()).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("button", { name: /read the page · 1 failed/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Used Browser \(2 actions\) · 1 failed/ }),
+    ).toBeVisible();
     await settled();
     expect(await permission()).toBe("ask");
   });

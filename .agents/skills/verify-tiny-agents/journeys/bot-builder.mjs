@@ -88,7 +88,7 @@ await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) 
     await expect.poll(childOf, { timeout: 15_000 }).toBeTruthy();
     await openToolGroups(page, 2);
     const ran = page
-      .getByRole("button", { name: new RegExp(`^Created bot “${child}”`) })
+      .getByRole("button", { name: new RegExp(`^Created bot ${child}`) })
       .filter({ hasNotText: "denied" });
     await expect(ran).toHaveCount(1, { timeout: 15_000 });
     await ran.click();

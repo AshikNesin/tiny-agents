@@ -1,24 +1,30 @@
 import type { ChatToolCall } from "./chat-types";
 import { formatDuration } from "./format";
-import { viewOf } from "./tool-call-view";
+import { isActive, viewOf } from "./tool-call-view";
 
-export type ToolLabels = Record<string, string>;
+type ToolLabels = Record<string, string>;
 
 export interface ToolLabelCatalog {
   done: ToolLabels;
   ask: ToolLabels;
+  toolkit: ToolLabels;
 }
 
-export const NO_TOOL_LABELS: ToolLabelCatalog = { done: {}, ask: {} };
+export const NO_TOOL_LABELS: ToolLabelCatalog = { done: {}, ask: {}, toolkit: {} };
 
 export function toolLabelCatalog(
-  capabilities: { tools: { name: string; label: string; askLabel?: string }[] }[],
+  capabilities: { name: string; tools: { name: string; label: string; askLabel?: string }[] }[],
 ): ToolLabelCatalog {
   const tools = capabilities.flatMap((capability) => capability.tools);
   return {
     done: Object.fromEntries(tools.map((tool) => [tool.name, tool.label])),
     ask: Object.fromEntries(
       tools.flatMap((tool) => (tool.askLabel ? [[tool.name, tool.askLabel]] : [])),
+    ),
+    toolkit: Object.fromEntries(
+      capabilities.flatMap((capability) =>
+        capability.tools.map((tool) => [tool.name, capability.name]),
+      ),
     ),
   };
 }
@@ -51,10 +57,18 @@ export function argSummary(call: ChatToolCall): string {
   return typeof first === "string" ? first.slice(0, SUMMARY_LENGTH) : "";
 }
 
+export function stepParts(
+  call: ChatToolCall,
+  labels: ToolLabelCatalog,
+): { label: string; detail: string } {
+  const detail = argSummary(call);
+  if (call.name === "load_skill") return { label: "Loaded a skill", detail };
+  return { label: toolLabel(labels, call.name), detail };
+}
+
 export function stepTitle(call: ChatToolCall, labels: ToolLabelCatalog): string {
-  const summary = argSummary(call);
-  if (call.name === "load_skill") return `Using skill ${summary}`;
-  return `${toolLabel(labels, call.name)}${summary ? ` “${summary}”` : ""}`;
+  const { label, detail } = stepParts(call, labels);
+  return `${label}${detail ? ` “${detail}”` : ""}`;
 }
 
 const PAYLOAD_FOLD = 120;
@@ -204,65 +218,73 @@ export function durationText(call: ChatToolCall): string | undefined {
   return `${formatDuration(call.durationMs)}${waited}`;
 }
 
-export type ToolStep =
-  | { kind: "call"; call: ChatToolCall; i: number }
-  | { kind: "group"; calls: ChatToolCall[]; i: number };
+const META_TOOLS = new Set(["tool_search"]);
 
-export function toolSteps(calls: ChatToolCall[]): ToolStep[] {
-  const steps: ToolStep[] = [];
-  let run: ChatToolCall[] = [];
-  let start = 0;
-  const flush = () => {
-    if (run.length >= 2) steps.push({ kind: "group", calls: run, i: start });
-    else run.forEach((call, k) => steps.push({ kind: "call", call, i: start + k }));
-    run = [];
-  };
-  calls.forEach((call, i) => {
-    if (!viewOf(call).foldable) {
-      flush();
-      steps.push({ kind: "call", call, i });
-      return;
-    }
-    if (run.length === 0) start = i;
-    run.push(call);
-  });
-  flush();
-  return steps;
+function toolkitOf(name: string, labels: ToolLabelCatalog): string {
+  if (labels.toolkit[name]) return labels.toolkit[name];
+  const via = name.match(/^mcp__([a-z0-9-]+)__/);
+  return via ? via[1] : toolLabel(labels, name);
 }
 
-export function describeCalls(calls: ChatToolCall[], labels: ToolLabelCatalog): string {
-  const counts = new Map<string, number>();
-  for (const call of calls) {
-    const label = call.name === "load_skill" ? "Used a skill" : toolLabel(labels, call.name);
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  const parts = [...counts].map(([label, n]) => (n > 1 ? `${label} ×${n}` : label));
-  return parts
-    .map((part, i) => (i === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1)))
-    .join(", ");
+export function toolkitNames(calls: ChatToolCall[], labels: ToolLabelCatalog): string {
+  const names = [
+    ...new Set(
+      calls
+        .filter((call) => !META_TOOLS.has(call.name))
+        .map((call) => toolkitOf(call.name, labels)),
+    ),
+  ];
+  if (names.length === 0) return "tools";
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
-export function groupText(
-  calls: ChatToolCall[],
+export interface WorkInput {
+  status: string;
+  toolCalls: ChatToolCall[];
+  reasoning?: string;
+  startedAt: number;
+  createdAt: number;
+}
+
+export interface WorkLine {
+  title: string;
+  live: boolean;
+  failed?: string;
+  duration?: string;
+}
+
+export function workLine(
+  work: WorkInput,
   labels: ToolLabelCatalog,
-): { title: string; failed?: string; duration?: string } {
+  now = Date.now(),
+): WorkLine | null {
+  const calls = work.toolCalls;
+  if (calls.length === 0 && !work.reasoning) return null;
   const failed = calls.filter((call) => viewOf(call).phase === "failed").length;
-  const duration = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+  const failedText = failed > 0 ? { failed: `· ${failed} failed` } : {};
+  if (work.status === "streaming") {
+    const active = calls.findLast(isActive);
+    return {
+      title: active ? stepTitle(active, labels) : "Thinking…",
+      live: true,
+      ...failedText,
+      duration: formatDuration(Math.max(0, now - work.startedAt), { precision: "seconds" }),
+    };
+  }
+  const toolTime = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+  const elapsed = Math.max(toolTime, work.createdAt - work.startedAt);
+  const title =
+    calls.length === 0
+      ? "Thought"
+      : calls.length === 1
+        ? stepTitle(calls[0], labels)
+        : `Used ${toolkitNames(calls, labels)} (${calls.length} actions)`;
   return {
-    title: describeCalls(calls, labels),
-    ...(failed > 0 ? { failed: `· ${failed} failed` } : {}),
-    ...(duration > 0 ? { duration: formatDuration(duration) } : {}),
+    title,
+    live: false,
+    ...failedText,
+    ...(elapsed > 0 ? { duration: formatDuration(elapsed) } : {}),
   };
-}
-
-export function workFold(
-  message: { status: string; toolCalls?: ChatToolCall[]; reasoning?: string },
-  labels: ToolLabelCatalog,
-): { title: string; failed?: string; duration?: string } | null {
-  if (message.status === "streaming") return null;
-  const calls = message.toolCalls ?? [];
-  if (calls.length === 0 || calls.some((call) => !viewOf(call).foldable)) return null;
-  if (toolSteps(calls).length + (message.reasoning ? 1 : 0) < 2) return null;
-  const text = groupText(calls, labels);
-  return { ...text, title: `Worked: ${text.title.charAt(0).toLowerCase()}${text.title.slice(1)}` };
 }

@@ -41,7 +41,7 @@
       - paragraph: /browse 1 deny fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “browser_snapshot” <duration>"
+      - button "Searched tools “browser_snapshot”"
       - text: Perm Bot fixed wants to read the page
       - paragraph: Nothing runs until you answer.
       - button "Deny"

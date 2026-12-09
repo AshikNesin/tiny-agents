@@ -48,7 +48,7 @@
       - button "Copy message"
       - time: 06:30 AM
       - button "Asked you 3 questions dismissed by you"
-      - paragraph: "Echo: The owner dismissed these questions without answering (a message from"
+      - paragraph: "Echo: The owner dismissed these"
       - paragraph: Stopped
       - button "Copy message"
       - time: 06:30 AM

@@ -41,7 +41,7 @@
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “update_instructions” <duration>"
+      - button "Searched tools “update_instructions”"
       - text: "Improve Bot fixed wants to update own instructions: “Self-improvement e2e: append this line.”"
       - paragraph: Nothing runs until you answer.
       - button "Deny"
