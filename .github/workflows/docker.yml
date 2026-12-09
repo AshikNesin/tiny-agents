@@ -29,7 +29,8 @@ jobs:
         id: tags
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-          VERSION=$(node -p "require('./package.json').version")
+          # jq, not node: self-hosted (tiny-ci) runners ship jq but no Node.
+          VERSION=$(jq -r .version package.json)
           {
             echo "list<<EOF"
             echo "$IMAGE:latest"

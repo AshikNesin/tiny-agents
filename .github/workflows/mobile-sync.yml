@@ -24,15 +24,28 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      # The sync PR must trigger mobile.yml, which PRs opened with GITHUB_TOKEN never do.
-      # Configure vars.GROOT_APP_ID + secrets.GROOT_APP_PRIVATE_KEY (a GitHub App installed on this repo).
+      # The upstream (AshikNesin/groot-mobile-app) is private, so the sync's clone needs a
+      # token that can read it, and the sync PR must trigger mobile.yml, which PRs opened
+      # with GITHUB_TOKEN never do. Both need vars.GROOT_APP_ID + secrets.GROOT_APP_PRIVATE_KEY:
+      # a GitHub App installed on this repo and on groot-mobile-app (contents read/write,
+      # pull requests read/write).
+      - name: Require the GitHub App
+        if: ${{ vars.GROOT_APP_ID == '' }}
+        working-directory: .
+        run: |
+          echo "::error title=Groot Mobile Sync not configured::Set vars.GROOT_APP_ID and secrets.GROOT_APP_PRIVATE_KEY (a GitHub App installed on tiny-agents and groot-mobile-app): the upstream is private and cannot be cloned without it."
+          exit 1
+
       - name: App token
         id: app-token
-        if: ${{ vars.GROOT_APP_ID != '' }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.GROOT_APP_ID }}
           private-key: ${{ secrets.GROOT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            ${{ github.event.repository.name }}
+            groot-mobile-app
 
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -51,6 +64,12 @@ jobs:
 
       - name: Check and apply clean changes
         id: sync
+        env:
+          # Lets sync.ts's `git clone https://github.com/AshikNesin/groot-mobile-app`
+          # authenticate, for this step only (nothing is written to git config on disk).
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/AshikNesin/groot-mobile-app.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/AshikNesin/groot-mobile-app
         run: |
           pnpm groot:check
           APPLICABLE=$(jq '((.autoApply // []) | length) + ((.autoMerged // []) | length) + ((.conflicts // []) | length) + ((.deleted // []) | length)' .groot/sync-report.json)
@@ -77,7 +96,7 @@ jobs:
         if: steps.sync.outputs.changes == 'true'
         uses: peter-evans/create-pull-request@98357b18bf14b5342f975ff684046ec3b2a07725 # v8.0.0
         with:
-          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           branch: chore/groot-mobile-sync
           add-paths: mobile
           title: "chore: sync mobile from groot-mobile-app"
