@@ -134,6 +134,15 @@ export {
   type MemoryLine,
   type MemoryStore,
 } from "./toolkits/memory";
+export {
+  createPastChatsToolkit,
+  PAST_CHAT_RESULT_CHAR_CAP,
+  renderPastChatHits,
+  type PastChatHit,
+  type PastChatLine,
+  type PastChatSearch,
+  type PastChatStore,
+} from "./toolkits/past-chats";
 export { createSelfImproveCapability, type InstructionsStore } from "./toolkits/self-improve";
 export {
   createBotBuilderCapability,

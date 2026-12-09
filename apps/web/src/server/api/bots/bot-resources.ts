@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   db,
   artifacts,
+  chatLog,
   botChats,
   botConnections,
   botGuests,
@@ -113,6 +114,7 @@ export const BOT_RESOURCES = {
     botGuests.botId,
     llmCalls.botId,
     artifacts.botId,
+    chatLog.botId,
   ),
   chat: released({
     capture: { shape: z.string(), read: (bot) => bot.conversationId },
