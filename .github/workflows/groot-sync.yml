@@ -26,10 +26,10 @@ jobs:
         # Let pnpm/action-setup read the version from package.json's
         # `packageManager` field (pnpm@10.32.1). Pinning a different version
         # here causes "Multiple versions of pnpm specified".
-        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
 
       - name: Setup Node
-        uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: "24"
           cache: "pnpm"
