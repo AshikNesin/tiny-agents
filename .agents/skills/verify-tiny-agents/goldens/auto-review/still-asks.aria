@@ -41,14 +41,14 @@
       - paragraph: /browse 1 fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, read the page · 1 failed"
+      - button "Used Browser (2 actions) · 1 failed"
       - paragraph: "Echo: The owner denied this browser_snapshot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “update_instructions” <duration>"
+      - button "Searched tools “update_instructions”"
       - text: "Review Bot fixed wants to update own instructions: “Self-improvement e2e: append this line.”"
       - paragraph: Nothing runs until you answer.
       - button "Deny"

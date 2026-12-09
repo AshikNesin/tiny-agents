@@ -41,7 +41,7 @@
       - paragraph: /newbot Built Bot fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “create_bot” <duration>"
+      - button "Searched tools “create_bot”"
       - text: "Builder Bot fixed wants to create a new bot: “Built Bot fixed”"
       - term: Description
       - definition: Made by the bot-builder e2e

@@ -19,7 +19,7 @@ function userMsg(text: string, overrides: Partial<ChatMessage> = {}): ChatMessag
   return { id: "m1", role: "user", text, status: "done", createdAt: 0, ...overrides };
 }
 
-const base = { botName: "Engineer", botId: "b1", toolLabels: {} };
+const base = { botName: "Engineer", botId: "b1" };
 
 describe("relayed reply card (asker's chat)", () => {
   it("renders an attributed card instead of a raw prefixed bubble", () => {

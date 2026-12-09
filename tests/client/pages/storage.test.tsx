@@ -134,12 +134,17 @@ function captureBlobs(): Blob[] {
   const blobs: Blob[] = [];
   Object.defineProperty(URL, "createObjectURL", {
     configurable: true,
+    writable: true,
     value: (blob: Blob) => {
       blobs.push(blob);
       return `blob:http://localhost/${blobs.length}`;
     },
   });
-  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    configurable: true,
+    writable: true,
+    value: () => {},
+  });
   return blobs;
 }
 

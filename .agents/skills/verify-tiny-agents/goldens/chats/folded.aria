@@ -14,7 +14,7 @@
       - listitem:
         - link "Verify Bot fixed":
           - /url: /chats/<id1>
-          - text: "Verify Bot fixed Here is where things stand: - Tasks: No tasks. now"
+          - text: Verify Bot fixed /trace now
         - button "Verify Bot fixed actions"
   - button "Account and navigation": D Demo User
   - link "Terminal":
@@ -45,11 +45,11 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - 'button "Worked: listed tasks"'
+      - button "Listed tasks “todo”"
       - paragraph: Let me look at your open tasks first.
       - button "Copy message"
       - time: 06:30 AM
-      - button "Reasoning"
+      - button "Thought"
       - paragraph: "Here is where things stand:"
       - list:
         - listitem: "Tasks: No tasks."

@@ -54,8 +54,7 @@
       - paragraph: Relay Peer fixed reply relayed into this chat
       - paragraph: "Echo: [From the owner, in Relay Host fixed's chat] what do you think @Relay Peer fixed ping fixed"
       - button "Copy message"
-      - button "Thinking…" [expanded]
-      - paragraph: "Echo: **Reply from Relay Peer fixed:** Echo: [Fr"
+      - button "Thinking… <duration>"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Relay Host fixed": second thought @Relay Peer fixed
   - button "Add files or mention a bot"

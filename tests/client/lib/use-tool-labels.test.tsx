@@ -49,7 +49,7 @@ it("fetches the catalog once and hands it to every later mount at once", async (
   await waitFor(() => expect(api.sent("GET", "/capabilities")).toHaveLength(1));
   failNow();
   await waitFor(() => expect(client.getQueryState(["capabilities"])?.status).toBe("error"));
-  expect(failed.result.current).toEqual({ done: {}, ask: {} });
+  expect(failed.result.current).toEqual({ done: {}, ask: {}, toolkit: {} });
   expect(api.sent("GET", "/capabilities")).toHaveLength(1);
   failed.unmount();
   alongside.unmount();

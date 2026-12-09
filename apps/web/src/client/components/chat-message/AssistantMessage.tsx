@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Markdown } from "../../lib/markdown";
-import type { ChatMessage } from "../../lib/chat-types";
-import { isActive } from "../../lib/tool-call-view";
-import {
-  toolSteps,
-  workFold,
-  type ToolLabelCatalog,
-  type ToolLabels,
-} from "../../lib/tool-call-text";
+import type { TimelineMessage } from "../../lib/chat-timeline";
+import { useOwnerActions } from "../../lib/owner-actions";
+import { isActive, viewOf } from "../../lib/tool-call-view";
+import { workLine, type ToolLabelCatalog } from "../../lib/tool-call-text";
 import {
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -19,20 +15,24 @@ import {
 import { TypingIndicator } from "../ui/transcript-parts";
 import { Message } from "../ui/message";
 import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
-import { ToolGroupRow, ToolRow } from "./ToolRow";
+import { ToolRow } from "./ToolRow";
 
-function Reasoning({ text, running }: { text: string; running: boolean }) {
-  const [open, setOpen] = useState(running);
-  const wasRunning = useRef(running);
+function useNow(ticking: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (wasRunning.current !== running) setOpen(running);
-    wasRunning.current = running;
-  }, [running]);
+    if (!ticking) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), 1000 - (Date.now() % 1000));
+    return () => window.clearTimeout(timer);
+  }, [ticking, now]);
+  return now;
+}
+
+function ThoughtRow({ text, running }: { text: string; running: boolean }) {
   return (
-    <TraceCollapsible open={open} onOpenChange={setOpen} className="mb-2">
+    <TraceCollapsible>
       <TraceCollapsibleTrigger>
         <TraceLine status={running ? "running" : undefined}>
-          <TraceTitle>{running ? "Thinking…" : "Reasoning"}</TraceTitle>
+          <TraceTitle>{running ? "Thinking…" : "Thought"}</TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
@@ -42,64 +42,77 @@ function Reasoning({ text, running }: { text: string; running: boolean }) {
   );
 }
 
-export function assistantView(
-  message: ChatMessage,
-  ctx: {
-    botName: string;
-    toolLabels: ToolLabels;
-    toolAskLabels: ToolLabels;
-  },
-) {
-  const { botName } = ctx;
-  const labels: ToolLabelCatalog = { done: ctx.toolLabels, ask: ctx.toolAskLabels };
+export function AssistantMessage({
+  message,
+  botName,
+  labels,
+}: {
+  message: TimelineMessage;
+  botName: string;
+  labels: ToolLabelCatalog;
+}) {
+  const readOnly = !useOwnerActions();
   const streaming = message.status === "streaming";
+  const calls = message.toolCalls ?? [];
+  const steps = calls.filter((call) => !viewOf(call, { readOnly }).card);
+  const cards = calls.filter((call) => viewOf(call, { readOnly }).card);
+  const now = useNow(streaming && (steps.length > 0 || Boolean(message.reasoning)));
+  const line = workLine(
+    {
+      status: message.status,
+      toolCalls: steps,
+      reasoning: message.reasoning,
+      startedAt: message.startedAt ?? message.createdAt,
+      createdAt: message.createdAt,
+    },
+    labels,
+    now,
+  );
   const hasNotice =
     message.status === "error" || message.status === "stopped" || message.status === "unanswered";
-  const folded = workFold(message, labels);
-  const work = (
-    <>
-      {message.toolCalls && message.toolCalls.length > 0 && (
-        <div className="mb-2 space-y-1">
-          {toolSteps(message.toolCalls).map((step) =>
-            step.kind === "group" ? (
-              <ToolGroupRow
-                key={`group-${step.calls[0].id}-${step.i}`}
-                calls={step.calls}
-                labels={labels}
-                botName={botName}
-              />
-            ) : (
-              <ToolRow
-                key={`${step.call.id}-${step.i}-${step.call.name}`}
-                call={step.call}
-                labels={labels}
-                botName={botName}
-              />
-            ),
-          )}
-        </div>
-      )}
-      {message.reasoning && <Reasoning text={message.reasoning} running={streaming} />}
-    </>
-  );
   return (
     <Message className="group">
       <div className="min-w-0 flex-1">
-        {folded ? (
+        {line && (
           <TraceCollapsible className="mb-2" data-testid="reply-work">
             <TraceCollapsibleTrigger>
-              <TraceLine>
-                <TraceTitle>{folded.title}</TraceTitle>
-                {folded.failed && (
-                  <TraceDescription className="text-destructive">{folded.failed}</TraceDescription>
+              <TraceLine status={line.live ? "running" : undefined}>
+                <TraceTitle>{line.title}</TraceTitle>
+                {line.failed && (
+                  <TraceDescription className="text-destructive">{line.failed}</TraceDescription>
                 )}
-                {folded.duration && <TraceDescription>{folded.duration}</TraceDescription>}
+                {line.duration && <TraceDescription>{line.duration}</TraceDescription>}
               </TraceLine>
             </TraceCollapsibleTrigger>
-            <TraceCollapsibleContent className="space-y-1 pt-1">{work}</TraceCollapsibleContent>
+            <TraceCollapsibleContent className="ml-0 border-l-0 pl-0">
+              <div
+                data-testid="work-steps"
+                className="border-border/60 divide-border/60 divide-y rounded-lg border *:px-3 *:py-1.5"
+              >
+                {message.reasoning && <ThoughtRow text={message.reasoning} running={streaming} />}
+                {steps.map((call, i) => (
+                  <ToolRow
+                    key={`${call.id}-${i}-${call.name}`}
+                    call={call}
+                    labels={labels}
+                    botName={botName}
+                  />
+                ))}
+              </div>
+            </TraceCollapsibleContent>
           </TraceCollapsible>
-        ) : (
-          work
+        )}
+        {cards.length > 0 && (
+          <div className="mb-2 space-y-1">
+            {cards.map((call, i) => (
+              <ToolRow
+                key={`${call.id}-${i}-${call.name}`}
+                call={call}
+                labels={labels}
+                botName={botName}
+              />
+            ))}
+          </div>
         )}
         {(message.text || (hasNotice && !streaming)) && (
           <MessageEnter
@@ -130,9 +143,7 @@ export function assistantView(
             )}
           </MessageEnter>
         )}
-        {streaming && !message.text && !message.reasoning && !message.toolCalls?.some(isActive) && (
-          <TypingIndicator />
-        )}
+        {streaming && !message.text && !line && !cards.some(isActive) && <TypingIndicator />}
       </div>
     </Message>
   );

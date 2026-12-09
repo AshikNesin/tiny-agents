@@ -23,9 +23,8 @@
     - button "New bot"
     - list:
       - listitem:
-        - link "Relay Peer fixed, unread":
+        - link "Relay Peer fixed":
           - /url: /chats/<id2>
-          - text: "Relay Peer fixed Echo: [From the owner, in Relay Host fixed's chat] what do you think @Relay Peer fixed ping fixed now"
         - button "Relay Peer fixed actions"
   - button "Account and navigation": D Demo User
   - link "Terminal":

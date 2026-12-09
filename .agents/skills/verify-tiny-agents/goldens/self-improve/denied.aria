@@ -14,6 +14,7 @@
       - listitem:
         - link "Improve Bot fixed":
           - /url: /chats/<id1>
+          - text: "Improve Bot fixed Echo: The owner denied this update_instructions call. Do not retry it unless asked. now"
         - button "Improve Bot fixed actions"
   - button "Account and navigation": D Demo User
   - link "Terminal":
@@ -38,9 +39,9 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions · 1 failed" [expanded]
-      - button "Searched tools “update_instructions” <duration>"
-      - 'button "Updated own instructions “Self-improvement e2e: append this line.” denied by you <duration>"'
+      - button "Used Self-improve (2 actions) · 1 failed" [expanded]
+      - button "Searched tools update_instructions <duration>"
+      - 'button "Updated own instructions Self-improvement e2e: append this line. denied by you <duration>"'
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM

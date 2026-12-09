@@ -14,7 +14,7 @@
       - listitem:
         - link "Improve Bot fixed, 1 awaiting approval":
           - /url: /chats/<id1>
-          - text: Improve Bot fixed /improve long now 1
+          - text: "Improve Bot fixed Echo: The owner denied this update_instructions call. Do not retry it unless asked. now 1"
         - button "Improve Bot fixed actions"
   - region "Bots":
     - heading "Bots" [level=2]:
@@ -41,35 +41,35 @@
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions · 1 failed"
+      - button "Used Self-improve (2 actions) · 1 failed"
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions"
+      - button "Used Self-improve (2 actions)"
       - paragraph: "Echo: /improve"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions"
+      - button "Used Self-improve (2 actions)"
       - paragraph: "Echo: /improve"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions · 1 failed"
+      - button "Used Self-improve (2 actions) · 1 failed"
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve long
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “update_instructions” <duration>"
+      - button "Searched tools “update_instructions”"
       - text: "Improve Bot fixed wants to update own instructions: “Self-improvement e2e: a deliberately long change so the appr”"
       - button "Read less" [expanded]
       - text: "Self-improvement e2e: a deliberately long change so the approval card folds it behind Read more. The owner must be able to read the whole proposal before approving it — a 60-character slice of a 700-word rewrite is rubber-stamping. This line exists only to push the payload over the fold threshold."

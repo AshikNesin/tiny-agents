@@ -10,7 +10,7 @@
     - tab "Sharing"
   - tabpanel "Tools":
     - searchbox "Search tools": browser snapshot
-    - text: 21 allow · 21 ask
+    - text: 22 allow · 22 ask
     - button "Allow read-only"
     - button "Ask for everything"
     - button "Browser 1 tool · 1 allow" [disabled] [expanded]

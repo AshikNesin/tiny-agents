@@ -41,16 +41,16 @@
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools, updated own instructions" [expanded]
-      - button "Searched tools “update_instructions” <duration>"
-      - 'button "Updated own instructions “Self-improvement e2e: append this line.” auto-approved (YOLO) <duration>"'
+      - button "Used Self-improve (2 actions)" [expanded]
+      - button "Searched tools update_instructions <duration>"
+      - 'button "Updated own instructions Self-improvement e2e: append this line. auto-approved (YOLO) <duration>"'
       - paragraph: "Echo: /improve"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /improve
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “update_instructions” <duration>"
+      - button "Searched tools “update_instructions”"
       - text: "Yolo Bot fixed wants to update own instructions: “Self-improvement e2e: append this line.”"
       - paragraph: Nothing runs until you answer.
       - button "Deny"

@@ -4,7 +4,7 @@
  * `ChatMessageView`: a tool row opens to its highlighted input and output, a failed one opens to a destructive output, and copy puts the message text on the clipboard. Markdown is a stand-in.
  */
 import React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
@@ -63,8 +63,7 @@ function mount(msg: ChatMessage, owner: OwnerActions | null = actions) {
     <ChatMessageView
       message={msg}
       botName="Chief"
-      toolLabels={toolLabels}
-      toolAskLabels={toolAskLabels}
+      labels={{ done: toolLabels, ask: toolAskLabels, toolkit: {} }}
     />
   );
   return render(
@@ -392,6 +391,7 @@ describe("ChatMessageView, pinned", () => {
       CASES.find(([n]) => n === "tool: with output, sources, duration")![1],
     );
     await user.click(screen.getByRole("button", { name: /Searched the web/ }));
+    await user.click(within(screen.getByTestId("work-steps")).getByRole("button"));
     await waitFor(() =>
       expect(container.querySelectorAll("[style*='--shiki-light']").length).toBeGreaterThan(0),
     );
@@ -401,6 +401,7 @@ describe("ChatMessageView, pinned", () => {
     const user = userEvent.setup();
     const { container } = mount(CASES.find(([n]) => n === "tool: error")![1]);
     await user.click(screen.getByRole("button", { name: /Opened a page/ }));
+    await user.click(within(screen.getByTestId("work-steps")).getByRole("button"));
     await waitFor(() =>
       expect(container.querySelectorAll("[style*='--shiki-light']").length).toBeGreaterThan(0),
     );

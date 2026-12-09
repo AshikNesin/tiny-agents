@@ -10,7 +10,7 @@
     - tab "Sharing"
   - tabpanel "Tools":
     - searchbox "Search tools"
-    - text: 20 allow · 22 ask
+    - text: 21 allow · 23 ask
     - button "Allow read-only"
     - button "Ask for everything"
     - paragraph:
@@ -86,6 +86,13 @@
     - radiogroup "Forget a memory permission":
       - radio "Allow"
       - radio "Ask" [checked]
+      - radio "Off"
+    - button "Past chats 1 tool · 1 allow" [expanded]
+    - paragraph: Search past chats
+    - paragraph: Search earlier chats with the owner
+    - radiogroup "Search past chats permission":
+      - radio "Allow" [checked]
+      - radio "Ask"
       - radio "Off"
     - button "Tasks 5 tools · 1 allow · 4 ask" [expanded]
     - text: Mixed
@@ -206,14 +213,14 @@
       - radio "Allow" [checked]
       - radio "Ask"
       - radio "Off"
-    - button "Browser 14 tools · 4 allow · 10 ask"
+    - button "Browser 15 tools · 4 allow · 11 ask"
     - text: Mixed
     - radiogroup "All Browser tools":
       - radio "Allow"
       - radio "Ask"
       - radio "Off"
-    - button "Code Turn on Sandbox in Settings → Features to hand coding work to a coding agent." [disabled]
-    - button "Project Turn on Sandbox in Settings → Features to hand coding work to a coding agent." [disabled]
+    - button "Code Turn on Sandbox in Settings → Features." [disabled]
+    - button "Project Turn on Sandbox in Settings → Features." [disabled]
     - button "Questions 2 tools · 2 allow" [expanded]
     - radiogroup "All Questions tools":
       - radio "Allow" [checked]
