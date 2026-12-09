@@ -114,6 +114,11 @@ beforeAll(() => {
     ["-p", path.join(dir, "tsconfig.json"), "--pretty", "false"],
     { cwd: repoRoot, encoding: "utf8" },
   );
+  if (run.error || run.signal) {
+    throw new Error(
+      `tsc did not finish (${run.error?.message ?? run.signal}), so its errors are unknown. SIGKILL means the machine ran out of memory.\n${run.stderr}`,
+    );
+  }
   errors = new Map();
   let current: string[] | undefined;
   for (const line of run.stdout.split("\n")) {

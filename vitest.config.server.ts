@@ -1,17 +1,14 @@
 import { defineConfig } from "vite-plus";
-import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import { MODULE_MOCK, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
+import { parallelism } from "./scripts/lib/parallelism.mjs";
 
 const rootDir = path.resolve();
 const WORKERS_PER_CORE = 2;
+const WORKER_GIB = 1.5;
 const REPO_TYPECHECK_GIB = 3;
 const REPO_TYPECHECK = process.env.REPO_TYPECHECK === "1";
-const repoTypecheckSlots = Math.max(
-  1,
-  Math.floor((totalmem() * 0.75) / (REPO_TYPECHECK_GIB * 1024 ** 3)),
-);
 const REPO_TYPECHECK_SUITES = [
   "tests/server/checks/kit-exports.test.ts",
   "tests/server/checks/typecheck-coverage.test.ts",
@@ -43,8 +40,8 @@ export default defineConfig({
     sequence: { shuffle: true, sequencer: DurationSequencer },
     environment: "node",
     setupFiles: ["./tests/server/setup.ts"],
-    maxWorkers: REPO_TYPECHECK ? 1 : availableParallelism() * WORKERS_PER_CORE,
-    ...(REPO_TYPECHECK ? { maxConcurrency: repoTypecheckSlots } : {}),
+    maxWorkers: REPO_TYPECHECK ? 1 : parallelism(WORKERS_PER_CORE, WORKER_GIB),
+    ...(REPO_TYPECHECK ? { maxConcurrency: parallelism(1, REPO_TYPECHECK_GIB) } : {}),
     projects: REPO_TYPECHECK
       ? [
           {

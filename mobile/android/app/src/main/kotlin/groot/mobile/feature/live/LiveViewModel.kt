@@ -290,6 +290,7 @@ class LiveViewModel(private val container: AppContainer, val target: LiveTarget)
     }
 
     private companion object {
+        const val HIDE_GRACE_MS = 5_000L
         const val POLL_STARTING_MS = 1_500L
         const val POLL_MS = 3_000L
         const val FIRST_RETRY_MS = 1_000L

@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-export const SETUP_BUDGET = 40;
+export const SETUP_BUDGET = 75;
 
 export const COLD_SETUP_BUDGET = 120;
 
@@ -12,18 +12,18 @@ export const RUN_BUDGETS = {
   typecheck: 10,
   gates: 30,
   migrations: 15,
-  build: 30,
+  build: 40,
   layout: 120,
-  server: 80,
-  client: 60,
+  server: 130,
+  client: 90,
   "repo-typecheck": 90,
   e2e: 180,
 };
 
 export const COLD_RUN_BUDGETS = {
   lint: 20,
-  typecheck: 40,
-  server: 90,
+  typecheck: 70,
+  server: 140,
 };
 
 const SELF_HOSTED_SCALE = 1.5;
