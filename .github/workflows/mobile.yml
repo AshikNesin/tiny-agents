@@ -60,6 +60,8 @@ jobs:
           persist-credentials: false
       - uses: ./mobile/.github/actions/setup-android
       - uses: ./.github/actions/android-sdk
+      # Gradle (-Xmx4g), Kotlin and the test JVMs outgrow a 4 GB runner.
+      - uses: ./.github/actions/swap
       - name: Lint and unit tests (JUnit, Robolectric, Compose UI)
         working-directory: mobile/android
         run: ./gradlew lintDebug testDebugUnitTest --console=plain

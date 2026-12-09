@@ -28,21 +28,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # tiny-ci VMs have 8 GB and no swap, so a memory peak kills tsc or the
-    # runner itself ("lost communication"). 4 GB of swap, where the disk has
-    # room, turns the peak into a slow step. The last line shows what each
-    # job had.
-    - name: Runner resources and swap
-      shell: bash
-      run: |
-        mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
-        free_kb=$(df --output=avail -k / | tail -1)
-        if [ "$mem_kb" -lt 12000000 ] && [ "$free_kb" -gt 8000000 ] && [ -z "$(swapon --noheadings 2>/dev/null)" ]; then
-          sudo -n fallocate -l 4G /swapfile && sudo -n chmod 600 /swapfile &&
-            sudo -n mkswap /swapfile > /dev/null && sudo -n swapon /swapfile ||
-            echo "::warning::Could not add swap on this ${mem_kb} kB runner."
-        fi
-        echo "$(nproc) CPUs; $(free -m | awk '/Mem:/ {m=$2} /Swap:/ {s=$2} END {print m " MB memory, " s " MB swap"}'); $(df -h --output=avail "$GITHUB_WORKSPACE" | tail -1 | tr -d ' ') disk free"
+    - uses: ./.github/actions/swap
 
     - if: inputs.deps != 'none'
       uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
