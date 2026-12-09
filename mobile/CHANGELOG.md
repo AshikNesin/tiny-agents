@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.1
+
+### Patch Changes
+
+- The app builds again: the live view's hide delay constant was missing.
+
 ## 0.24.0
 
 ### Minor Changes
