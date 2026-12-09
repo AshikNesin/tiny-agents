@@ -10,7 +10,7 @@ import type { BotListEntry as BotListEntryData } from "../bot-list";
 import type { BotStreamEvent, EventsFeedEvent, RoutineRunCard } from "../bot-stream";
 import type { Jsonified } from "../json";
 import type { Deleted } from "./common";
-import { endpoint, stream } from "./endpoint";
+import { endpoint, page, stream } from "./endpoint";
 import type { BrowserProfile } from "./live";
 import type { ModelsResponse } from "./models";
 
@@ -159,6 +159,9 @@ export const claudeCodeEndpoints = {
   status: endpoint<ClaudeCodeStatus>()("get", "/claude-code/status"),
   account: endpoint<ClaudeCodeAccount>()("get", "/claude-code/account"),
 };
+
+export const toolImage = page("/bots/:id/tool-images/:callId");
+export const pastChatToolImage = page("/bots/:id/chats/:chatId/tool-images/:callId");
 
 export const botStreams = {
   events: stream<EventsFeedEvent>()("/events"),

@@ -55,6 +55,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./mobile/.github/actions/setup-android
+      - uses: ./.github/actions/android-sdk
 
       - name: Exchange the job's OIDC token for a release hub token
         run: |

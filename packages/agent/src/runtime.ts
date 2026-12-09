@@ -70,7 +70,7 @@ import {
   recordAnswers,
 } from "./toolkits/questions";
 import { finishedReplyOf } from "./replies";
-import { lastMessageOf, pageBefore } from "./transcript";
+import { lastMessageOf, pageBefore, type ToolImage } from "./transcript";
 import type {
   ActivityChange,
   BotAgentConfig,
@@ -563,6 +563,10 @@ export class AgentRuntime {
 
   attachmentIds(ref: ConversationRef): Promise<string[]> {
     return this.#store.attachmentIds(ref);
+  }
+
+  toolImage(ref: ConversationRef, callId: string): Promise<ToolImage | undefined> {
+    return this.#store.toolImage(ref, callId);
   }
 
   async decideApproval(

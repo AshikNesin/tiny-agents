@@ -1,3 +1,5 @@
+import type { AppContext } from "@groot/core/types";
+import type { ToolImage } from "@tiny-agents/agent";
 import { onModelsChanged } from "../models/models.config";
 import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
@@ -15,7 +17,12 @@ import {
   requireAttachable,
   seesConnections,
 } from "../people/access";
-import { botEndpoints as E, botStreams as S } from "../../../shared/api/bots";
+import {
+  botEndpoints as E,
+  botStreams as S,
+  pastChatToolImage,
+  toolImage,
+} from "../../../shared/api/bots";
 import {
   answerQuestionsSchema,
   approvalSchema,
@@ -172,6 +179,29 @@ router.on(E.rewind, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const { at } = await parseBody(c, rewindChatSchema);
   return reply(c, await chatsService.rewindChat(id, at));
+});
+
+function imageReply(c: AppContext, image: ToolImage) {
+  const bytes = Buffer.from(image.data, "base64");
+  return c.body(bytes, 200, {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Type": image.mimeType,
+    "Cache-Control": "private, max-age=31536000, immutable",
+    "Content-Length": String(bytes.byteLength),
+  });
+}
+
+router.on(toolImage, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const callId = parseStringParam(c.req.param("callId"), "callId");
+  return imageReply(c, await chatsService.toolImage(id, callId));
+});
+
+router.on(pastChatToolImage, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const chatId = parseStringParam(c.req.param("chatId"), "chatId");
+  const callId = parseStringParam(c.req.param("callId"), "callId");
+  return imageReply(c, await pastChats.pastChatToolImage(id, chatId, callId, getAgentRuntime()));
 });
 
 router.on(E.pastChats, async (c) => {

@@ -15,7 +15,7 @@ import {
 import { TypingIndicator } from "../ui/transcript-parts";
 import { Message } from "../ui/message";
 import { MessageEnter, MessageMeta, isFresh } from "./message-chrome";
-import { ToolRow } from "./ToolRow";
+import { ToolRow, ToolShot } from "./ToolRow";
 
 function useNow(ticking: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -68,6 +68,7 @@ export function AssistantMessage({
     labels,
     now,
   );
+  const lastShot = steps.findLast((call) => call.image);
   const hasNotice =
     message.status === "error" || message.status === "stopped" || message.status === "unanswered";
   return (
@@ -82,6 +83,7 @@ export function AssistantMessage({
                   <TraceDescription className="text-destructive">{line.failed}</TraceDescription>
                 )}
                 {line.duration && <TraceDescription>{line.duration}</TraceDescription>}
+                {lastShot && <ToolShot callId={lastShot.id} />}
               </TraceLine>
             </TraceCollapsibleTrigger>
             <TraceCollapsibleContent className="ml-0 border-l-0 pl-0">

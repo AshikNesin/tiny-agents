@@ -5,16 +5,15 @@ import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.api.VaultUse
 import groot.mobile.data.chat.ToolCard
 import groot.mobile.data.chat.ToolPhase
-import groot.mobile.data.chat.ToolStep
 import groot.mobile.data.chat.approvalNote
 import groot.mobile.data.chat.approvalText
 import groot.mobile.data.chat.credentialRequestText
-import groot.mobile.data.chat.describeCalls
 import groot.mobile.data.chat.durationText
 import groot.mobile.data.chat.formatWait
 import groot.mobile.data.chat.stepTitle
 import groot.mobile.data.chat.toolLabel
-import groot.mobile.data.chat.toolSteps
+import groot.mobile.data.chat.toolkitNames
+import groot.mobile.data.chat.workLine
 import groot.mobile.data.chat.vaultApprovalText
 import groot.mobile.data.chat.viewOf
 import org.junit.Assert.assertEquals
@@ -28,7 +27,7 @@ class ToolCallTextTest {
         assertEquals("Searched the web", toolLabel(sampleLabels, "web_search"))
         assertEquals("Create Issue via linear", toolLabel(sampleLabels, "mcp__linear__create_issue"))
         assertEquals("save skill", toolLabel(sampleLabels, "save_skill"))
-        assertEquals("Using skill pdf", stepTitle(tool("load_skill", mapOf("name" to "pdf")), sampleLabels))
+        assertEquals("Loaded a skill “pdf”", stepTitle(tool("load_skill", mapOf("name" to "pdf")), sampleLabels))
         assertEquals("Opened a page “https://x.test”", stepTitle(tool("browser_open", mapOf("url" to "https://x.test")), sampleLabels))
     }
 
@@ -71,13 +70,26 @@ class ToolCallTextTest {
     }
 
     @Test
-    fun `runs of finished calls fold, and say what they did`() {
-        val calls = listOf(tool("web_search"), tool("web_fetch", mapOf("url" to "a")), tool("web_fetch", mapOf("url" to "b")), tool("x", status = ToolStatus.AwaitingApproval, taskId = 1), tool("web_search", mapOf("query" to "z")))
-        val steps = toolSteps(calls)
-        assertEquals(3, steps.size)
-        assertEquals(3, (steps[0] as ToolStep.Group).calls.size)
-        assertTrue(steps[2] is ToolStep.Single)
-        assertEquals("Searched the web, read a page ×2", describeCalls(calls.take(3), sampleLabels))
+    fun `finished work reads as one quiet line`() {
+        val calls = listOf(tool("web_search"), tool("web_fetch", mapOf("url" to "a")), tool("browser_open", status = ToolStatus.Error), tool("tool_search"))
+        val line = workLine(calls, reasoning = null, streaming = false, startedAt = FIXED_NOW, createdAt = FIXED_NOW, labels = sampleLabels, now = FIXED_NOW)!!
+        assertEquals("Used Web and Browser (4 actions)", line.title)
+        assertEquals("· 1 failed", line.failed)
+        assertEquals("3.2s", line.duration)
+        assertEquals("Web, Browser and 1 more", toolkitNames(calls + tool("run_command"), sampleLabels))
+        assertEquals("Ran a command “ls”", workLine(listOf(tool("run_command", mapOf("name" to "ls"))), null, false, FIXED_NOW, FIXED_NOW, sampleLabels, FIXED_NOW)!!.title)
+        assertEquals("Thought", workLine(emptyList(), "hmm", false, FIXED_NOW, FIXED_NOW, sampleLabels, FIXED_NOW)!!.title)
+        assertNull(workLine(emptyList(), null, false, FIXED_NOW, FIXED_NOW, sampleLabels, FIXED_NOW))
+    }
+
+    @Test
+    fun `live work shows the running step and the time since the turn began`() {
+        val calls = listOf(tool("web_search"), tool("browser_open", mapOf("url" to "https://x.test"), status = ToolStatus.Running))
+        val line = workLine(calls, null, streaming = true, startedAt = FIXED_NOW - 82_000, createdAt = FIXED_NOW, labels = sampleLabels, now = FIXED_NOW)!!
+        assertEquals("Opened a page “https://x.test”", line.title)
+        assertTrue(line.live)
+        assertEquals("1m 22s", line.duration)
+        assertEquals("Thinking…", workLine(emptyList(), "hmm", true, FIXED_NOW, FIXED_NOW, sampleLabels, FIXED_NOW)!!.title)
     }
 
     @Test

@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { WifiOff } from "lucide-react";
 import type { Bot } from "../../shared/api/bots";
 import type { ChatMode } from "../lib/chat-mode";
 import type { ChatView } from "../lib/chat-session";
 import { useHttpOwnerActions } from "../lib/owner-actions";
 import { useOnline } from "../lib/online";
+import { ToolImageContext, toolImageUrl } from "../lib/tool-images";
 import { BotAvatar } from "./BotAvatar";
 import { LiveBrowserSlot } from "./chat-message/LiveBrowserCard";
 import { Transcript, type TranscriptPages } from "./Transcript";
@@ -52,11 +53,13 @@ function useOpeningAnchors(on: boolean, hasMessages: boolean): boolean {
 
 export interface ChatSessionTranscriptProps {
   bot: Pick<Bot, "id" | "name" | "description">;
+  chatId?: string;
   chat: ChatView & { loadOlder(): Promise<void> };
   mode: ChatMode;
 }
 
-export function ChatSessionTranscript({ bot, chat, mode }: ChatSessionTranscriptProps) {
+export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTranscriptProps) {
+  const imageUrl = useMemo(() => toolImageUrl(bot.id, chatId), [bot.id, chatId]);
   const ownerActions = useHttpOwnerActions(bot.id);
   const { messages } = chat;
   const pages: TranscriptPages = {
@@ -72,67 +75,69 @@ export function ChatSessionTranscript({ bot, chat, mode }: ChatSessionTranscript
   const anchoring = useOpeningAnchors(mode.scrollAnchors, messages.length > 0);
 
   return (
-    <div className="relative min-h-0 flex-1">
-      {mode.streamHealth && (!online || reconnecting) && (
-        <div
-          role="status"
-          className="bg-background/90 text-muted-foreground absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1 text-xs shadow-sm"
-        >
-          {online ? (
-            <>
-              <Spinner className="size-3" aria-hidden />
-              Reconnecting…
-            </>
-          ) : (
-            <>
-              <WifiOff className="size-3" aria-hidden />
-              You're offline. Messages send when you're back.
-            </>
-          )}
-        </div>
-      )}
-      {showLoading && (
-        <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
-          <Spinner className="size-5" />
-        </div>
-      )}
-      <Transcript
-        botName={bot.name}
-        pages={pages}
-        timeline={chat.timeline}
-        actions={mode.ownerActions ? ownerActions : undefined}
-        unreadDividerId={mode.unreadDivider ? chat.unreadDividerId : undefined}
-        scrollAnchor={mode.scrollAnchors ? (i) => anchoring && chat.isRead(i) : undefined}
-        empty={
-          mode.emptyState &&
-          chat.health !== "loading" && (
-            <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 py-16 text-center">
-              <BotAvatar name={bot.name} className="size-20" />
-              <div className="max-w-sm">
-                <p className="text-foreground text-lg font-semibold">{bot.name}</p>
-                {bot.description ? (
-                  <p className="mt-1 text-sm">{bot.description}</p>
-                ) : (
-                  <p className="mt-1 text-sm">Say hi to start the conversation.</p>
-                )}
-              </div>
-            </div>
-          )
-        }
-        tail={
-          <>
-            <LiveBrowserSlot />
-            {mode.typing && chat.typing && (
-              <MessageScrollerItem messageId="typing">
-                <Message>
-                  <TypingIndicator label={`${bot.name} is typing`} />
-                </Message>
-              </MessageScrollerItem>
+    <ToolImageContext.Provider value={imageUrl}>
+      <div className="relative min-h-0 flex-1">
+        {mode.streamHealth && (!online || reconnecting) && (
+          <div
+            role="status"
+            className="bg-background/90 text-muted-foreground absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1 text-xs shadow-sm"
+          >
+            {online ? (
+              <>
+                <Spinner className="size-3" aria-hidden />
+                Reconnecting…
+              </>
+            ) : (
+              <>
+                <WifiOff className="size-3" aria-hidden />
+                You're offline. Messages send when you're back.
+              </>
             )}
-          </>
-        }
-        contentTestId={mode.contentTestId}
-      />
-    </div>
+          </div>
+        )}
+        {showLoading && (
+          <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
+            <Spinner className="size-5" />
+          </div>
+        )}
+        <Transcript
+          botName={bot.name}
+          pages={pages}
+          timeline={chat.timeline}
+          actions={mode.ownerActions ? ownerActions : undefined}
+          unreadDividerId={mode.unreadDivider ? chat.unreadDividerId : undefined}
+          scrollAnchor={mode.scrollAnchors ? (i) => anchoring && chat.isRead(i) : undefined}
+          empty={
+            mode.emptyState &&
+            chat.health !== "loading" && (
+              <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 py-16 text-center">
+                <BotAvatar name={bot.name} className="size-20" />
+                <div className="max-w-sm">
+                  <p className="text-foreground text-lg font-semibold">{bot.name}</p>
+                  {bot.description ? (
+                    <p className="mt-1 text-sm">{bot.description}</p>
+                  ) : (
+                    <p className="mt-1 text-sm">Say hi to start the conversation.</p>
+                  )}
+                </div>
+              </div>
+            )
+          }
+          tail={
+            <>
+              <LiveBrowserSlot />
+              {mode.typing && chat.typing && (
+                <MessageScrollerItem messageId="typing">
+                  <Message>
+                    <TypingIndicator label={`${bot.name} is typing`} />
+                  </Message>
+                </MessageScrollerItem>
+              )}
+            </>
+          }
+          contentTestId={mode.contentTestId}
+        />
+      </div>
+    </ToolImageContext.Provider>
   );
 }
