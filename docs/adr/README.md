@@ -90,6 +90,7 @@ that the code alone cannot show.
 | 0072 | [A provider's machine lives in the sandbox SDK](0072-provider-machines-live-in-the-sandbox-sdk.md)                                     | accepted (amends 0071)                                         |
 | 0073 | [Browser and computer use are SDKs](0073-browser-and-computer-sdks.md)                                                                 | accepted                                                       |
 | 0074 | [Bots search past chats on demand](0074-bots-search-past-chats-on-demand.md)                                                           | accepted                                                       |
+| 0075 | [Docker image runs on a pointer-compression Node build](0075-docker-image-on-pointer-compression-node.md)                              | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 
