@@ -148,7 +148,7 @@ fun ChatPane(
     val pipChosen by container.appPreferences.livePip.collectAsStateWithLifecycle(false)
     val watch: (String) -> Unit = { surface -> if (pipChosen) container.livePip.open(surface, bot.id) else onOpenLive(surface) }
 
-    val actions = remember(bot.name, bots.labels, bots.capabilities) {
+    val actions = remember(bot.id, bot.name, bots.labels, bots.capabilities) {
         ChatActions(
             botName = bot.name,
             labels = bots.labels,
@@ -162,6 +162,7 @@ fun ChatPane(
             onOpenComputer = { onOpenLive("computer") },
             onOpenLink = { openCardLink(container, context, it) },
             onAllowEveryBot = { taskId, tool -> viewModel.decide(taskId, true, tool, everyBot = true) },
+            toolImages = ToolImageSource(bot.id),
         )
     }
 

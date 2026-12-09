@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0
+
+### Minor Changes
+
+- Tool calls and thinking show as one quiet line with a live timer, and steps show small screenshot thumbnails
+
 ## 0.23.6
 
 ### Patch Changes

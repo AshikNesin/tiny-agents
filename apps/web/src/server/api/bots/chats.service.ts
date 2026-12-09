@@ -2,7 +2,12 @@ import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permission
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { authoredText, type OwnerAnswer } from "@tiny-agents/agent";
+import {
+  authoredText,
+  type AgentRuntime,
+  type OwnerAnswer,
+  type ToolImage,
+} from "@tiny-agents/agent";
 import { db, botChats, bots } from "../../db";
 import { getAgentRuntime } from "./bots.runtime";
 import {
@@ -98,6 +103,17 @@ export async function chatHistory(
   rt: BotAgentRuntime = runtime(),
 ) {
   return (await openBotChat(id, rt)).page(query);
+}
+
+export async function toolImage(
+  id: string,
+  callId: string,
+  rt: BotAgentRuntime & Pick<AgentRuntime, "toolImage"> = getAgentRuntime(),
+): Promise<ToolImage> {
+  const { ref } = await openBotChat(id, rt);
+  const image = await rt.toolImage(ref, callId);
+  if (!image) throw Boom.notFound("No image for this tool call");
+  return image;
 }
 
 export async function abortReply(id: string, rt: BotAgentRuntime = runtime()) {

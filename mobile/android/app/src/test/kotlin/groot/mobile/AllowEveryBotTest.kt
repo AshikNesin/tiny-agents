@@ -7,7 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.kit.theme.GrootTheme
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.feature.chat.ChatActions
-import groot.mobile.feature.chat.ToolSteps
+import groot.mobile.feature.chat.WorkSummary
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +36,9 @@ class AllowEveryBotTest {
             onAllowEveryBot = { taskId, name -> allowed = taskId to name },
         )
         compose.setContent {
-            GrootTheme { ToolSteps(listOf(tool("run_command", status = ToolStatus.AwaitingApproval, taskId = 7)), actions) }
+            GrootTheme {
+                WorkSummary(listOf(tool("run_command", status = ToolStatus.AwaitingApproval, taskId = 7)), null, streaming = true, startedAt = FIXED_NOW, createdAt = FIXED_NOW, actions = actions)
+            }
         }
         compose.onNodeWithText("Allow for every bot").performClick()
         assertEquals(7 to "run_command", allowed)

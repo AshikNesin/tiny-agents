@@ -7,21 +7,28 @@ import groot.mobile.data.api.TinyAgentsApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Response
 
 class ImageStore(private val api: TinyAgentsApi) {
     private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
-    fun cached(uploadId: String): Bitmap? = cache.get(uploadId)
+    fun cached(key: String): Bitmap? = cache.get(key)
 
     fun clear() = cache.evictAll()
 
-    suspend fun load(uploadId: String, maxSidePx: Int = MAX_SIDE_PX): Bitmap? {
-        cache.get(uploadId)?.let { return it }
+    suspend fun load(uploadId: String, maxSidePx: Int = MAX_SIDE_PX): Bitmap? =
+        loadFrom(uploadId, maxSidePx) { api.uploadContent(uploadId) }
+
+    suspend fun toolImage(botId: String, callId: String, chatId: String?): Bitmap? =
+        loadFrom(toolImageKey(botId, callId, chatId), THUMB_SIDE_PX) { api.toolImage(botId, callId, chatId) }
+
+    private suspend fun loadFrom(key: String, maxSidePx: Int, fetch: suspend () -> Response): Bitmap? {
+        cache.get(key)?.let { return it }
         return try {
-            val bytes = api.uploadContent(uploadId).use { response -> withContext(Dispatchers.IO) { response.body.bytes() } }
-            withContext(Dispatchers.Default) { decode(bytes, maxSidePx) }?.also { cache.put(uploadId, it) }
+            val bytes = fetch().use { response -> withContext(Dispatchers.IO) { response.body.bytes() } }
+            withContext(Dispatchers.Default) { decode(bytes, maxSidePx) }?.also { cache.put(key, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -37,8 +44,11 @@ class ImageStore(private val api: TinyAgentsApi) {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
-    private companion object {
-        const val CACHE_BYTES = 48 * 1024 * 1024
-        const val MAX_SIDE_PX = 1600
+    companion object {
+        private const val CACHE_BYTES = 48 * 1024 * 1024
+        private const val MAX_SIDE_PX = 1600
+        private const val THUMB_SIDE_PX = 320
+
+        fun toolImageKey(botId: String, callId: String, chatId: String?) = "tool:$botId:${chatId.orEmpty()}:$callId"
     }
 }

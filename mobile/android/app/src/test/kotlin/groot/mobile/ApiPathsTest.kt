@@ -123,6 +123,8 @@ class ApiPathsTest {
         call("deletePastChat") { api.deletePastChat(id, "c1") }
         call("upload") { api.upload("a.txt", "text/plain", 1) { ByteArrayInputStream(byteArrayOf(1)) } }
         call("uploadContent") { api.uploadContent(id).close() }
+        call("toolImage") { api.toolImage(id, "call1", null).close() }
+        call("toolImage") { api.toolImage(id, "call1", "c1").close() }
         call("deleteUpload") { api.deleteUpload(id) }
         call("uploadText") { api.uploadText(id) }
         for (surface in surfaces) {

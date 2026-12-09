@@ -186,6 +186,30 @@ export function queuedOf(
   return out;
 }
 
+export interface ToolImage {
+  data: string;
+  mimeType: string;
+}
+
+function imagesOf(message: ToolResultMessage): ToolImage[] {
+  return message.content.flatMap((block) =>
+    block.type === "image" ? [{ data: block.data, mimeType: block.mimeType }] : [],
+  );
+}
+
+export function toolImageOf(
+  entries: readonly EntryRecord[],
+  callId: string,
+): ToolImage | undefined {
+  for (const entry of entries) {
+    const message = entry.kind === "pi.tool-result" ? entry.model?.[0] : undefined;
+    if (message?.role === "toolResult" && message.toolCallId === callId) {
+      return imagesOf(message)[0];
+    }
+  }
+  return undefined;
+}
+
 function toolCallView(
   call: ToolCall,
   result: ToolResult | undefined,
@@ -202,6 +226,7 @@ function toolCallView(
     const { message, diagnostics } = result;
     return {
       ...base,
+      ...(imagesOf(message).length > 0 ? { image: true as const } : {}),
       ...finishedToolRow({
         output: textOf(message.content),
         details: message.details,

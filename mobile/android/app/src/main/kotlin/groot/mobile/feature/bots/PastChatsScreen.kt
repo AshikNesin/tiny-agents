@@ -28,6 +28,7 @@ import groot.mobile.data.chat.ChatHealth
 import groot.mobile.data.chat.ChatStore
 import groot.mobile.data.chat.chatView
 import groot.mobile.feature.chat.ChatActions
+import groot.mobile.feature.chat.ToolImageSource
 import groot.mobile.feature.chat.Transcript
 import groot.mobile.feature.chat.openCardLink
 import groot.mobile.ui.brand.AppIcons
@@ -101,7 +102,7 @@ fun PastChatRoute(container: AppContainer, botId: String, chatId: String, onCont
     val context = LocalContext.current
     val botName = bots.bot(botId)?.name ?: "The bot"
     var confirmDelete by remember { mutableStateOf(false) }
-    val actions = remember(botName, bots.labels) {
+    val actions = remember(botName, bots.labels, botId, chatId) {
         ChatActions(
             botName = botName,
             labels = bots.labels,
@@ -114,6 +115,7 @@ fun PastChatRoute(container: AppContainer, botId: String, chatId: String, onCont
             onCancelCredentials = {},
             onOpenComputer = {},
             onOpenLink = { openCardLink(container, context, it) },
+            toolImages = ToolImageSource(botId, chatId),
         )
     }
     val resource = rememberResource("past-chat-actions:$key") { }

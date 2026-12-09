@@ -11,6 +11,7 @@ import kotlin.math.roundToLong
 data class ToolLabels(
     val done: Map<String, String> = emptyMap(),
     val ask: Map<String, String> = emptyMap(),
+    val toolkit: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun of(capabilities: List<Capability>): ToolLabels {
@@ -18,6 +19,7 @@ data class ToolLabels(
             return ToolLabels(
                 done = tools.associate { it.name to it.label },
                 ask = tools.mapNotNull { tool -> tool.askLabel?.let { tool.name to it } }.toMap(),
+                toolkit = capabilities.flatMap { cap -> cap.tools.map { it.name to cap.name } }.toMap(),
             )
         }
     }
@@ -49,10 +51,12 @@ fun argSummary(call: ToolCall): String {
     return if (first is String) first.take(SUMMARY_LENGTH) else ""
 }
 
+fun stepLabel(call: ToolCall, labels: ToolLabels): String =
+    if (call.name == "load_skill") "Loaded a skill" else toolLabel(labels, call.name)
+
 fun stepTitle(call: ToolCall, labels: ToolLabels): String {
     val summary = argSummary(call)
-    if (call.name == "load_skill") return "Using skill $summary"
-    return toolLabel(labels, call.name) + if (summary.isNotEmpty()) " “$summary”" else ""
+    return stepLabel(call, labels) + if (summary.isNotEmpty()) " “$summary”" else ""
 }
 
 private const val PAYLOAD_FOLD = 120
@@ -173,56 +177,50 @@ fun durationText(call: ToolCall): String? {
     return formatDuration(duration) + waited
 }
 
-sealed interface ToolStep {
-    data class Single(val call: ToolCall, val index: Int) : ToolStep
-    data class Group(val calls: List<ToolCall>, val index: Int) : ToolStep
+private val META_TOOLS = setOf("tool_search")
+
+private fun toolkitOf(name: String, labels: ToolLabels): String =
+    labels.toolkit[name] ?: MCP_NAME.find(name)?.groupValues?.get(1) ?: toolLabel(labels, name)
+
+fun toolkitNames(calls: List<ToolCall>, labels: ToolLabels): String {
+    val names = calls.filter { it.name !in META_TOOLS }.map { toolkitOf(it.name, labels) }.distinct()
+    return when (names.size) {
+        0 -> "tools"
+        1 -> names[0]
+        2 -> "${names[0]} and ${names[1]}"
+        else -> "${names[0]}, ${names[1]} and ${names.size - 2} more"
+    }
 }
 
-fun toolSteps(calls: List<ToolCall>, readOnly: Boolean = false): List<ToolStep> {
-    val steps = mutableListOf<ToolStep>()
-    var run = mutableListOf<ToolCall>()
-    var start = 0
-    fun flush() {
-        if (run.size >= 2) {
-            steps.add(ToolStep.Group(run, start))
-        } else {
-            run.forEachIndexed { k, call -> steps.add(ToolStep.Single(call, start + k)) }
-        }
-        run = mutableListOf()
-    }
-    calls.forEachIndexed { i, call ->
-        if (!viewOf(call, readOnly).foldable) {
-            flush()
-            steps.add(ToolStep.Single(call, i))
-        } else {
-            if (run.isEmpty()) start = i
-            run.add(call)
-        }
-    }
-    flush()
-    return steps
-}
+data class WorkLine(val title: String, val live: Boolean, val failed: String?, val duration: String?)
 
-fun describeCalls(calls: List<ToolCall>, labels: ToolLabels): String {
-    val counts = LinkedHashMap<String, Int>()
-    for (call in calls) {
-        val label = if (call.name == "load_skill") "Used a skill" else toolLabel(labels, call.name)
-        counts[label] = (counts[label] ?: 0) + 1
+fun workLine(
+    calls: List<ToolCall>,
+    reasoning: String?,
+    streaming: Boolean,
+    startedAt: Long,
+    createdAt: Long,
+    labels: ToolLabels,
+    now: Long,
+): WorkLine? {
+    if (calls.isEmpty() && reasoning.isNullOrBlank()) return null
+    val failedCount = calls.count { viewOf(it).phase == ToolPhase.Failed }
+    val failed = if (failedCount > 0) "· $failedCount failed" else null
+    if (streaming) {
+        val active = calls.lastOrNull { viewOf(it).phase.let { p -> p == ToolPhase.Pending || p == ToolPhase.Running || p == ToolPhase.Waiting } }
+        return WorkLine(
+            title = active?.let { stepTitle(it, labels) } ?: "Thinking…",
+            live = true,
+            failed = failed,
+            duration = formatWait(max(0L, now - startedAt)),
+        )
     }
-    return counts.entries.mapIndexed { i, (label, n) ->
-        val part = if (n > 1) "$label ×$n" else label
-        if (i == 0) part else part.replaceFirstChar { it.lowercase(Locale.ROOT) }
-    }.joinToString(", ")
-}
-
-data class GroupText(val title: String, val failed: String?, val duration: String?)
-
-fun groupText(calls: List<ToolCall>, labels: ToolLabels): GroupText {
-    val failed = calls.count { viewOf(it).phase == ToolPhase.Failed }
-    val duration = calls.sumOf { it.durationMs ?: 0L }
-    return GroupText(
-        title = describeCalls(calls, labels),
-        failed = if (failed > 0) "· $failed failed" else null,
-        duration = if (duration > 0) formatDuration(duration) else null,
-    )
+    val toolTime = calls.sumOf { it.durationMs ?: 0L }
+    val elapsed = max(toolTime, createdAt - startedAt)
+    val title = when (calls.size) {
+        0 -> "Thought"
+        1 -> stepTitle(calls[0], labels)
+        else -> "Used ${toolkitNames(calls, labels)} (${calls.size} actions)"
+    }
+    return WorkLine(title, live = false, failed = failed, duration = if (elapsed > 0) formatDuration(elapsed) else null)
 }

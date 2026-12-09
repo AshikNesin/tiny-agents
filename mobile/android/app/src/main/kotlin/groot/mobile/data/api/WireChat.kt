@@ -124,6 +124,7 @@ data class ToolCall(
     val code: CodeThread? = null,
     val questions: List<OwnerQuestion>? = null,
     val answers: List<OwnerAnswer>? = null,
+    val image: Boolean = false,
 ) {
     companion object {
         fun from(json: JSONObject) = ToolCall(
@@ -134,6 +135,7 @@ data class ToolCall(
             output = json.stringOrNull("output"),
             durationMs = json.longOrNull("durationMs"),
             waitedMs = json.longOrNull("waitedMs"),
+            image = json.bool("image"),
             taskId = json.intOrNull("taskId"),
             approval = json.stringOrNull("approval"),
             expiresAt = json.longOrNull("expiresAt"),
@@ -201,6 +203,7 @@ data class ChatMessage(
     val marker: String? = null,
     val quiet: Boolean = false,
     val sent: List<String> = emptyList(),
+    val startedAt: Long? = null,
 ) {
     companion object {
         fun from(json: JSONObject) = ChatMessage(

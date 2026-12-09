@@ -43,6 +43,7 @@ export interface ChatToolCall {
   credentials?: ChatCredentialRequest;
   takeover?: { status: "pending" | "released" | "expired"; reason: string };
   sources?: { url: string; title: string }[];
+  image?: true;
   code?: {
     threadId: string;
     harness: string;
