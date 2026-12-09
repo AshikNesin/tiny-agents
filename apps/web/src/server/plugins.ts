@@ -27,6 +27,7 @@ import { browserPlugin } from "./api/live/browser.plugin";
 import { claudeCodePlugin } from "./api/claude-code/claude-code.plugin";
 import { computerPlugin } from "./api/live/computer.plugin";
 import { memoryPlugin } from "./api/memories/memories.plugin";
+import { pastChatsPlugin } from "./api/past-chats/past-chats.plugin";
 import { pullsPlugin } from "./api/pulls/pulls.plugin";
 import { reviewsPlugin } from "./api/reviews/reviews.plugin";
 import { routinesPlugin } from "./api/routines/routines.plugin";
@@ -100,6 +101,7 @@ function builtInPlugins(): readonly AppPlugin[] {
   return [
     skillsPlugin,
     memoryPlugin,
+    pastChatsPlugin,
     tasksPlugin,
     routinesPlugin,
     artifactsPlugin,

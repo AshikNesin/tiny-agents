@@ -162,6 +162,11 @@ export async function createScriptedModels(env: AppEnv) {
       const ask = fauxAssistantMessage(fauxToolCall("ask_owner", FAUX_ASK));
       return { ...ask, stopReason: "toolUse" as const };
     }
+    const recall = /^\/recall\s+(.+)/.exec(text);
+    if (recall && toolResults === 0) {
+      const call = fauxAssistantMessage(fauxToolCall("search_past_chats", { query: recall[1]! }));
+      return { ...call, stopReason: "toolUse" as const };
+    }
     const coding = toolResults === 0 ? fauxCodingCall(text) : undefined;
     if (coding) return { ...fauxAssistantMessage(coding), stopReason: "toolUse" as const };
     const code = /^\/code\s+(?:project=(\S+)\s+)?([\s\S]+)/.exec(text);

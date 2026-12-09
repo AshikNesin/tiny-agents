@@ -309,6 +309,13 @@
       "when": 1796734348201,
       "tag": "0043_blushing_mister_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1796789802385,
+      "tag": "0044_chat_log",
+      "breakpoints": true
     }
   ]
 }
