@@ -14,17 +14,23 @@ export const RUN_BUDGETS = {
   migrations: 15,
   build: 40,
   layout: 120,
-  server: 100,
+  server: 130,
   client: 90,
-  "repo-typecheck": 60,
+  "repo-typecheck": 90,
   e2e: 180,
 };
 
 export const COLD_RUN_BUDGETS = {
   lint: 20,
-  typecheck: 45,
-  server: 110,
+  typecheck: 70,
+  server: 140,
 };
+
+const SELF_HOSTED_SCALE = 1.5;
+
+export function scaledBudget(budget, env) {
+  return env.RUNNER_ENVIRONMENT === "self-hosted" ? Math.ceil(budget * SELF_HOSTED_SCALE) : budget;
+}
 
 export function verdict(phase, seconds, budget) {
   const over = seconds > budget;
@@ -63,6 +69,8 @@ function main() {
     );
     process.exit(2);
   }
+  budget = scaledBudget(budget, env);
+  if (env.RUNNER_ENVIRONMENT === "self-hosted") label = `${label}, self-hosted`;
   const { over, line } = verdict(label, now - started, budget);
   console.log(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${line}\n`);

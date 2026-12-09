@@ -12,7 +12,7 @@ Measured on the production build (Linux, one process, SQLite on local disk):
 
 | Setup                                | RAM                                                     | Disk                                  |
 | ------------------------------------ | ------------------------------------------------------- | ------------------------------------- |
-| Basic: chat, bots, routines, tasks   | about 150 MB idle in Docker, about 260 MB under load    | image about 260 MB, data from 1 MB    |
+| Basic: chat, bots, routines, tasks   | about 125 MB idle in Docker, about 260 MB under load    | image about 260 MB, data from 1 MB    |
 | + Browser on this server, no sandbox | Chromium adds about 450 MB for one page, 650 MB for two | about 300 MB more (Chromium)          |
 | + Voice input                        | about 730 MB more while it transcribes (estimate)       | 731 MB model, downloaded on first use |
 | + Sandbox, Computer                  | almost nothing here: they run on a separate VM          | on the VM                             |
@@ -25,6 +25,20 @@ So:
 - **With Browser on the server:** 1.5 to 2 GB.
 - **With Voice input:** 2 GB or more.
 - **A sandbox VM with Computer:** 2 vCPU and 8 GB run two desktops.
+
+### Node build
+
+The Docker image runs on
+[Platformatic's Node build](https://blog.platformatic.dev/we-cut-nodejs-memory-in-half)
+with V8 pointer compression, which roughly halves the V8 heap. It is not an
+official Node release, and each V8 heap has a 4 GB limit. To build on official
+Node instead:
+
+```bash
+docker build --build-arg NODE_IMAGE=node:24-bookworm-slim -t tiny-agents .
+```
+
+See [ADR 0075](../adr/0075-docker-image-on-pointer-compression-node.md).
 
 ## Docker
 
