@@ -80,7 +80,8 @@ runs:
       shell: bash
       env:
         RIPGREP_VERSION: 14.1.1
-        RIPGREP_SHA256: 4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e
+        RIPGREP_SHA256_x64: 4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e
+        RIPGREP_SHA256_arm64: c827481c4ff4ea10c9dc7a4022c8de5db34a5737cb74484d62eb94a95841ab2f
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         set -euo pipefail
@@ -97,14 +98,23 @@ runs:
             "https://github.com/$1/releases/download/$2/$3" ||
             gh release download "$2" -R "$1" -p "$3" -O "$3" --clobber
         }
-        rg_asset="ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+        # Mac mini runners are arm64 Linux VMs. ripgrep ships no musl build
+        # for arm64, so that one is the glibc build.
+        case "$(uname -m)" in
+          x86_64) arch=x64 rg_target=x86_64-unknown-linux-musl ;;
+          aarch64 | arm64) arch=arm64 rg_target=aarch64-unknown-linux-gnu ;;
+          *) echo "::error::No pinned ripgrep or gitleaks for $(uname -m)."; exit 1 ;;
+        esac
+        rg_sha_var="RIPGREP_SHA256_$arch"
+        gl_sha_var="GITLEAKS_SHA256_linux_$arch"
+        rg_asset="ripgrep-${RIPGREP_VERSION}-${rg_target}.tar.gz"
         fetch BurntSushi/ripgrep "$RIPGREP_VERSION" "$rg_asset"
-        echo "${RIPGREP_SHA256}  $rg_asset" | sha256sum -c -
+        echo "${!rg_sha_var}  $rg_asset" | sha256sum -c -
         tar -xzf "$rg_asset" --strip-components=1 -C ~/.ci-tools/bin \
-          "ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl/rg"
-        gl_asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          "ripgrep-${RIPGREP_VERSION}-${rg_target}/rg"
+        gl_asset="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
         fetch gitleaks/gitleaks "v$GITLEAKS_VERSION" "$gl_asset"
-        echo "${GITLEAKS_SHA256_linux_x64}  $gl_asset" | sha256sum -c -
+        echo "${!gl_sha_var}  $gl_asset" | sha256sum -c -
         tar -xzf "$gl_asset" -C ~/.ci-tools/bin gitleaks
 
     # Playwright's pinned Chromium, keyed by the lockfile that pins Playwright.
