@@ -121,6 +121,17 @@ export async function createScriptedModels(env: AppEnv) {
       );
       return { ...call, stopReason: "toolUse" as const };
     }
+    const scriptRun = /^\/run-script\s+([\s\S]+)/.exec(text);
+    if (scriptRun && toolResults === 0) {
+      const call = fauxAssistantMessage(
+        fauxToolCall("tool_search", { query: "browser_run", limit: 1 }),
+      );
+      return { ...call, stopReason: "toolUse" as const };
+    }
+    if (scriptRun && toolResults === 1) {
+      const call = fauxAssistantMessage(fauxToolCall("browser_run", { code: scriptRun[1] }));
+      return { ...call, stopReason: "toolUse" as const };
+    }
     const deferred = (name: string, args: Parameters<typeof fauxToolCall>[1]) => {
       const call =
         toolResults === 0

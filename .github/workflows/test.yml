@@ -119,7 +119,9 @@ jobs:
             pnpm rebuild
             scripts/prune-runtime.sh
           )
-          node scripts/prod-smoke.mjs ../pruned-boot
+          # Exercises browser_run through a real chat turn: the bundle must load
+          # quickjs-wasi's wasm at runtime, like the Docker image does.
+          SMOKE_BROWSER_RUN=1 node scripts/prod-smoke.mjs ../pruned-boot
       - if: matrix.part == 2
         run: node scripts/ci-budget.mjs run build
       # Every page and settings section at 390px over long unbroken names, in
