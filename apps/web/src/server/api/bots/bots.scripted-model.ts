@@ -105,15 +105,20 @@ export async function createScriptedModels(env: AppEnv) {
       text = textOf(message);
       break;
     }
-    const browse = /^\/browse(?:\s+(\d+))?/.exec(text);
+    const browse = /^\/browse(?:\s+(\d+))?(\s+shots)?/.exec(text);
     if (browse && toolResults === 0) {
       const call = fauxAssistantMessage(
-        fauxToolCall("tool_search", { query: "browser_snapshot", limit: 1 }),
+        fauxToolCall("tool_search", {
+          query: browse[2] ? "browser_screenshot" : "browser_snapshot",
+          limit: 1,
+        }),
       );
       return { ...call, stopReason: "toolUse" as const };
     }
     if (browse && toolResults - 1 < Math.min(Number(browse[1] ?? 1), 10)) {
-      const call = fauxAssistantMessage(fauxToolCall("browser_snapshot", {}));
+      const call = fauxAssistantMessage(
+        fauxToolCall(browse[2] ? "browser_screenshot" : "browser_snapshot", {}),
+      );
       return { ...call, stopReason: "toolUse" as const };
     }
     const deferred = (name: string, args: Parameters<typeof fauxToolCall>[1]) => {

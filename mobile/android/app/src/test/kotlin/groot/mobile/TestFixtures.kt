@@ -103,6 +103,7 @@ val sampleBots = listOf(
 val sampleLabels = ToolLabels(
     done = mapOf("web_search" to "Searched the web", "web_fetch" to "Read a page", "browser_open" to "Opened a page", "run_command" to "Ran a command"),
     ask = mapOf("web_search" to "search the web", "browser_open" to "open a page", "run_command" to "run a command"),
+    toolkit = mapOf("web_search" to "Web", "web_fetch" to "Web", "browser_open" to "Browser", "run_command" to "Sandbox"),
 )
 
 val sampleBotsState = BotsState(

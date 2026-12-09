@@ -10,6 +10,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ChatMessageView } from "@/components/ChatMessageView";
 import type { ChatMessage } from "@/lib/chat-types";
+import { ToolImageContext } from "@/lib/tool-images";
 
 vi.mock("streamdown", () => ({
   Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -167,5 +168,32 @@ describe("a reply's work line", () => {
     expect(screen.getByTestId("reply-work")).toHaveTextContent("list tasks “todo”");
     expect(screen.queryByTestId("work-steps")).not.toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "thinking…" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a step's screenshot", () => {
+  it("shows a small thumbnail on the work line and on the step, linked to the full image", () => {
+    render(
+      <ToolImageContext.Provider value={(callId) => `/api/v1/bots/b1/tool-images/${callId}`}>
+        <ChatMessageView
+          message={msg({
+            toolCalls: [
+              { id: "s1", name: "browser_screenshot", args: {}, status: "done", image: true },
+              { id: "s2", name: "browser_snapshot", args: {}, status: "done" },
+            ],
+          })}
+          {...base}
+        />
+      </ToolImageContext.Provider>,
+    );
+    expect(screen.getAllByAltText("Screenshot")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Used / }));
+    const shots = screen.getAllByAltText("Screenshot");
+    expect(shots).toHaveLength(2);
+    expect(shots[1]).toHaveAttribute("src", "/api/v1/bots/b1/tool-images/s1");
+    expect(screen.getByTitle("Open screenshot")).toHaveAttribute(
+      "href",
+      "/api/v1/bots/b1/tool-images/s1",
+    );
   });
 });

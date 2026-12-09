@@ -181,6 +181,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/bots/:id/chats/:chatId/tool-images/:callId"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/bots/:id/computer"
   },
   {
@@ -194,6 +198,10 @@
   {
     "method": "GET",
     "path": "/api/v1/bots/:id/stream"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/tool-images/:callId"
   },
   {
     "method": "GET",

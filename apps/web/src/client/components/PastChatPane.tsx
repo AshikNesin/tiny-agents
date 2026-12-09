@@ -154,7 +154,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
         </div>
       </header>
 
-      <ChatSessionTranscript bot={bot} chat={session} mode={PAST_CHAT} />
+      <ChatSessionTranscript bot={bot} chatId={chatId} chat={session} mode={PAST_CHAT} />
 
       <footer className="mx-auto w-full max-w-3xl shrink-0 px-2.5 pb-4 sm:px-5">
         <div

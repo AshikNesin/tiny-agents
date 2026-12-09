@@ -1,6 +1,5 @@
 package groot.mobile.feature.chat
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -24,9 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -147,8 +143,14 @@ private fun PeerMessage(message: ChatMessage, modifier: Modifier) {
 @Composable
 private fun AssistantMessage(message: ChatMessage, actions: ChatActions, onCopy: (String) -> Unit, modifier: Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-        if (!message.reasoning.isNullOrBlank()) Reasoning(message.reasoning, live = message.status == MessageStatus.Streaming && message.text.isEmpty())
-        if (message.toolCalls.isNotEmpty()) ToolSteps(message.toolCalls, actions)
+        WorkSummary(
+            calls = message.toolCalls,
+            reasoning = message.reasoning,
+            streaming = message.status == MessageStatus.Streaming,
+            startedAt = message.startedAt ?: message.createdAt,
+            createdAt = message.createdAt,
+            actions = actions,
+        )
         LiveBrowserSlot(message)
         if (message.text.isNotBlank()) Markdown(message.text)
         val sources = message.toolCalls.flatMap { it.sources }.distinctBy { it.url }
@@ -191,33 +193,6 @@ private fun AssistantMessage(message: ChatMessage, actions: ChatActions, onCopy:
                 )
             }
             MessageStatus.Streaming -> Unit
-        }
-    }
-}
-
-@Composable
-private fun Reasoning(text: String, live: Boolean) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column {
-        Row(
-            Modifier.clip(RoundedCornerShape(Dims.fieldRadius)).clickable(role = Role.Button) { open = !open }.padding(vertical = S.xs),
-            horizontalArrangement = Arrangement.spacedBy(S.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppIcon(AppIcons.Sparkle, null, tint = muted, size = Dims.iconSmall)
-            Text(if (live) "Thinking" else "Thought", style = MaterialTheme.typography.bodySmall, color = muted)
-            AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
-        }
-        AnimatedVisibility(open || live) {
-            Text(
-                text.trim(),
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                maxLines = if (open) Int.MAX_VALUE else LIVE_REASONING_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = S.xl),
-            )
         }
     }
 }
@@ -282,7 +257,6 @@ fun CountBadge(count: Int, modifier: Modifier = Modifier) {
 
 private const val FADED = 0.6f
 private const val MAX_SOURCES = 8
-private const val LIVE_REASONING_LINES = 3
 private const val DOT_DIM = 0.3f
 private const val DOT_CYCLE_MS = 1200
 private const val DOT_STAGGER_MS = 160

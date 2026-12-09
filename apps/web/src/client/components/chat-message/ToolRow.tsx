@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Ban, Clock, ExternalLink } from "lucide-react";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
@@ -10,6 +10,7 @@ import {
 } from "../../lib/tool-call-text";
 import { useOwnerActions } from "../../lib/owner-actions";
 import { linkTarget } from "../../lib/link-target";
+import { useToolImageUrl } from "../../lib/tool-images";
 import { BotHandoff } from "../BotHandoff";
 import { CodeHandoffCard } from "../CodeHandoffCard";
 import { ArtifactCard } from "../artifacts/ArtifactCard";
@@ -63,6 +64,34 @@ function ToolDetailBlock({
         ))}
       </CodeBlockContent>
     </CodeBlock>
+  );
+}
+
+export function ToolShot({ callId, link = false }: { callId: string; link?: boolean }) {
+  const url = useToolImageUrl();
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return null;
+  const img = (
+    <img
+      src={url(callId)}
+      alt="Screenshot"
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="border-border/60 h-7 w-12 shrink-0 rounded-sm border object-cover object-top"
+    />
+  );
+  return link ? (
+    <a
+      href={url(callId)}
+      target="_blank"
+      rel="noreferrer"
+      className="shrink-0"
+      title="Open screenshot"
+    >
+      {img}
+    </a>
+  ) : (
+    img
   );
 }
 
@@ -196,7 +225,7 @@ export function ToolRow({
     </TraceLine>
   );
 
-  return (
+  const row = (
     <Trace className="gap-1">
       {detail ? (
         <TraceCollapsible
@@ -216,5 +245,13 @@ export function ToolRow({
         line
       )}
     </Trace>
+  );
+  return call.image ? (
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">{row}</div>
+      <ToolShot callId={call.id} link />
+    </div>
+  ) : (
+    row
   );
 }

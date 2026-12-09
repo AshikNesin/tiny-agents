@@ -188,6 +188,14 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun uploadContent(uploadId: String): Response = client.download("/uploads/${enc(uploadId)}/content")
 
+    suspend fun toolImage(botId: String, callId: String, chatId: String?): Response = client.download(
+        if (chatId == null) {
+            "/bots/${enc(botId)}/tool-images/${enc(callId)}"
+        } else {
+            "/bots/${enc(botId)}/chats/${enc(chatId)}/tool-images/${enc(callId)}"
+        },
+    )
+
     suspend fun deleteUpload(uploadId: String) {
         client.delete("/uploads/${enc(uploadId)}")
     }

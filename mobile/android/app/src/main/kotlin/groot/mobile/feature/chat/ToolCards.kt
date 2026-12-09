@@ -1,6 +1,8 @@
 package groot.mobile.feature.chat
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,45 +21,52 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import groot.kit.theme.S
+import groot.mobile.data.ImageStore
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerQuestion
 import groot.mobile.data.api.ToolCall
 import groot.mobile.data.chat.ToolCard
 import groot.mobile.data.chat.ToolLabels
 import groot.mobile.data.chat.ToolPhase
-import groot.mobile.data.chat.ToolStep
+import groot.mobile.data.chat.WorkLine
 import groot.mobile.data.chat.approvalNote
 import groot.mobile.data.chat.approvalText
 import groot.mobile.data.chat.argSummary
 import groot.mobile.data.chat.credentialRequestText
 import groot.mobile.data.chat.durationText
-import groot.mobile.data.chat.groupText
 import groot.mobile.data.chat.stepTitle
-import groot.mobile.data.chat.toolSteps
 import groot.mobile.data.chat.vaultApprovalText
 import groot.mobile.data.chat.viewOf
+import groot.mobile.data.chat.workLine
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.Chip
 import groot.mobile.ui.components.Field
+import groot.mobile.ui.components.LocalContainer
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.SecondaryButton
+import kotlinx.coroutines.delay
 
 class ChatActions(
     val botName: String,
@@ -72,20 +81,126 @@ class ChatActions(
     val onOpenComputer: () -> Unit,
     val onOpenLink: (String) -> Unit,
     val onAllowEveryBot: ((taskId: Int, tool: String) -> Unit)? = null,
+    val toolImages: ToolImageSource? = null,
 )
 
+data class ToolImageSource(val botId: String, val chatId: String? = null)
+
 @Composable
-fun ToolSteps(calls: List<ToolCall>, actions: ChatActions, modifier: Modifier = Modifier) {
-    val steps = remember(calls, actions.readOnly) { toolSteps(calls, actions.readOnly) }
+private fun rememberToolImage(source: ToolImageSource, callId: String): Bitmap? {
+    val images = LocalContainer.current.images
+    val key = ImageStore.toolImageKey(source.botId, callId, source.chatId)
+    val bitmap by produceState(initialValue = images.cached(key), key) {
+        if (value == null) value = images.toolImage(source.botId, callId, source.chatId)
+    }
+    return bitmap
+}
+
+@Composable
+private fun ToolShot(call: ToolCall, actions: ChatActions) {
+    val source = actions.toolImages ?: return
+    if (!call.image) return
+    val bitmap = rememberToolImage(source, call.id) ?: return
+    Image(
+        bitmap = bitmap.asImageBitmap(),
+        contentDescription = "Screenshot",
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.TopCenter,
+        modifier = Modifier
+            .size(width = Dims.tile, height = Dims.avatarSmall)
+            .clip(RoundedCornerShape(Dims.fieldRadius / 2))
+            .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dims.fieldRadius / 2)),
+    )
+}
+
+@Composable
+fun WorkSummary(
+    calls: List<ToolCall>,
+    reasoning: String?,
+    streaming: Boolean,
+    startedAt: Long,
+    createdAt: Long,
+    actions: ChatActions,
+    modifier: Modifier = Modifier,
+) {
+    val steps = calls.filter { viewOf(it, actions.readOnly).card == null }
+    val cards = calls.filter { viewOf(it, actions.readOnly).card != null }
+    val thought = reasoning?.takeIf { it.isNotBlank() }
+    var now by remember { mutableLongStateOf(actions.now()) }
+    LaunchedEffect(streaming) {
+        while (streaming) {
+            now = actions.now()
+            delay(TICK_MS)
+        }
+    }
+    val line = workLine(steps, thought, streaming, startedAt, createdAt, actions.labels, now)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
-        for (step in steps) {
-            when (step) {
-                is ToolStep.Single -> ToolStepRow(step.call, actions)
-                is ToolStep.Group -> ToolGroupRow(step.calls, actions)
+        if (line != null) WorkLineRow(line, steps, thought, streaming, actions)
+        for (call in cards) ToolStepRow(call, actions)
+    }
+}
+
+@Composable
+private fun WorkLineRow(line: WorkLine, steps: List<ToolCall>, thought: String?, streaming: Boolean, actions: ChatActions) {
+    var open by rememberSaveable(steps.firstOrNull()?.id, thought != null) { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val lastShot = steps.lastOrNull { it.image }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(Dims.fieldRadius))
+                .clickable(role = Role.Button, onClickLabel = "Show steps") { open = !open }
+                .padding(vertical = S.xs),
+            horizontalArrangement = Arrangement.spacedBy(S.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (line.live) CircularProgressIndicator(Modifier.size(Dims.iconSmall), color = muted, strokeWidth = Dims.stroke)
+            Text(
+                listOfNotNull(line.title, line.failed, line.duration).joinToString(" "),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
+            if (lastShot != null) ToolShot(lastShot, actions)
+        }
+        AnimatedVisibility(open) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dims.fieldRadius))
+                    .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dims.fieldRadius))
+                    .padding(horizontal = S.md, vertical = S.xs),
+            ) {
+                if (thought != null) ThoughtRow(thought, streaming)
+                for (call in steps) TraceLine(call, stepTitle(call, actions.labels), actions)
             }
         }
     }
 }
+
+@Composable
+private fun ThoughtRow(text: String, live: Boolean) {
+    var open by rememberSaveable(text.length > 0) { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.clip(RoundedCornerShape(Dims.fieldRadius)).clickable(role = Role.Button) { open = !open }.padding(vertical = S.xs),
+            horizontalArrangement = Arrangement.spacedBy(S.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (live) "Thinking…" else "Thought", style = MaterialTheme.typography.bodySmall, color = muted)
+            AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
+        }
+        AnimatedVisibility(open) {
+            Text(text.trim(), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(bottom = S.xs))
+        }
+    }
+}
+
+private const val TICK_MS = 1000L
 
 @Composable
 private fun ToolStepRow(call: ToolCall, actions: ChatActions) {
@@ -145,6 +260,7 @@ private fun TraceLine(call: ToolCall, title: String, actions: ChatActions) {
             if (call.output != null) {
                 AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
             }
+            ToolShot(call, actions)
         }
         AnimatedVisibility(open && call.output != null) {
             Text(
@@ -157,39 +273,6 @@ private fun TraceLine(call: ToolCall, title: String, actions: ChatActions) {
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(S.md),
             )
-        }
-    }
-}
-
-@Composable
-private fun ToolGroupRow(calls: List<ToolCall>, actions: ChatActions) {
-    var open by rememberSaveable(calls.size, calls.firstOrNull()?.id) { mutableStateOf(false) }
-    val text = groupText(calls, actions.labels)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(Dims.fieldRadius))
-                .clickable(role = Role.Button, onClickLabel = "Show steps") { open = !open }
-                .padding(vertical = S.xs),
-            horizontalArrangement = Arrangement.spacedBy(S.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppIcon(AppIcons.Check, null, tint = muted, size = Dims.iconSmall)
-            Text(
-                listOfNotNull(listOfNotNull(text.title, text.failed).joinToString(" "), text.duration).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            AppIcon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = muted, size = Dims.iconSmall)
-        }
-        AnimatedVisibility(open) {
-            Column(Modifier.padding(start = S.lg)) {
-                for (call in calls) TraceLine(call, stepTitle(call, actions.labels), actions)
-            }
         }
     }
 }

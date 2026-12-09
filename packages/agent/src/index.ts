@@ -208,6 +208,7 @@ export {
   authoredText,
   gateUserMessages,
   NO_REPLY,
+  type ToolImage,
 } from "./transcript";
 export { isSkipReply, SKIP_REPLY, MAX_ANSWER_TEXT } from "./wire";
 export type * from "./types";

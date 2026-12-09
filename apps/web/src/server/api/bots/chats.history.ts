@@ -1,7 +1,13 @@
 import { and, desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { CHAT_WINDOW, pageBefore, windowChat, type AgentRuntime } from "@tiny-agents/agent";
+import {
+  CHAT_WINDOW,
+  pageBefore,
+  windowChat,
+  type AgentRuntime,
+  type ToolImage,
+} from "@tiny-agents/agent";
 import { db, botChats } from "../../db";
 import { chatCards } from "../routines/routines.cards";
 import { firstMessageTitle, titlePastChat } from "./chats.title";
@@ -178,4 +184,16 @@ export async function deletePastChat(botId: string, chatId: string): Promise<Del
   const chat = await findPastChat(botId, chatId);
   await db.delete(botChats).where(eq(botChats.id, chat.id));
   return { deleted: true };
+}
+
+export async function pastChatToolImage(
+  botId: string,
+  chatId: string,
+  callId: string,
+  rt: Pick<AgentRuntime, "toolImage">,
+): Promise<ToolImage> {
+  const chat = await findPastChat(botId, chatId);
+  const image = await rt.toolImage(conversationRef(chat.conversationId), callId);
+  if (!image) throw Boom.notFound("No image for this tool call");
+  return image;
 }

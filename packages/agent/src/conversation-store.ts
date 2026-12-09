@@ -20,7 +20,7 @@ import {
   type ConversationUsage,
   type TraceReader,
 } from "./trace";
-import { attachmentsOf } from "./transcript";
+import { attachmentsOf, toolImageOf, type ToolImage } from "./transcript";
 import type { ConversationRef } from "./types";
 
 const ctx: Context = BACKGROUND_CONTEXT;
@@ -172,6 +172,10 @@ export class ConversationStore {
       }
     }
     return ids;
+  }
+
+  async toolImage(ref: ConversationRef, callId: string): Promise<ToolImage | undefined> {
+    return toolImageOf(await loadHistory(await this.conversation(ref)), callId);
   }
 
   async conversation(ref: ConversationRef): Promise<Conversation> {
