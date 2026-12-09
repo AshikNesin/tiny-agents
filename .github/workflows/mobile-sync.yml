@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: tiny-ci
     timeout-minutes: 10
     permissions:
       contents: write

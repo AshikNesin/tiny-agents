@@ -14,7 +14,7 @@ permissions:
 jobs:
   image:
     name: Build and push
-    runs-on: ubuntu-latest
+    runs-on: tiny-ci
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -29,7 +29,7 @@ jobs:
         id: tags
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-          # jq, not node: the job sets up no Node.
+          # jq, not node: self-hosted (tiny-ci) runners ship jq but no Node.
           VERSION=$(jq -r .version package.json)
           {
             echo "list<<EOF"

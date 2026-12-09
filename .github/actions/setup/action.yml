@@ -28,6 +28,20 @@ inputs:
 runs:
   using: composite
   steps:
+    # tiny-ci VMs have 8 GB and no swap, so a memory peak kills tsc or the
+    # runner itself ("lost communication"). Swap turns the peak into a slow
+    # step. The resource line shows what each job had.
+    - name: Runner resources and swap
+      shell: bash
+      run: |
+        mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+        if [ "$mem_kb" -lt 12000000 ] && [ -z "$(swapon --noheadings 2>/dev/null)" ]; then
+          sudo -n fallocate -l 8G /swapfile && sudo -n chmod 600 /swapfile &&
+            sudo -n mkswap /swapfile > /dev/null && sudo -n swapon /swapfile ||
+            echo "::warning::Could not add swap on this ${mem_kb} kB runner."
+        fi
+        echo "$(nproc) CPUs; $(free -m | awk '/Mem:/ {m=$2} /Swap:/ {s=$2} END {print m " MB memory, " s " MB swap"}'); $(df -h --output=avail "$GITHUB_WORKSPACE" | tail -1 | tr -d ' ') disk free"
+
     - if: inputs.deps != 'none'
       uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
 

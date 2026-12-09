@@ -32,7 +32,7 @@ jobs:
   ci:
     name: CI (${{ matrix.part }}/2)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: tiny-ci
     strategy:
       fail-fast: false
       matrix:
@@ -73,8 +73,12 @@ jobs:
         run: pnpm verify:static --job lint
       - if: matrix.part == 1
         run: node scripts/ci-budget.mjs run lint
+      # Node sizes its heap from the machine's memory (about 2 GB on 8 GB),
+      # and the server project alone takes about 2 GB.
       - if: matrix.part == 1
         run: pnpm verify:static --job typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       - if: matrix.part == 1
         run: node scripts/ci-budget.mjs run typecheck
       - if: matrix.part == 1

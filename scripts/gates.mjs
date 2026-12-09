@@ -1,9 +1,11 @@
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { parallelism } from "./lib/parallelism.mjs";
+
+const GATE_GIB = 3;
 
 const MIGRATIONS_DIR = "apps/web/drizzle";
 
@@ -188,7 +190,7 @@ async function runGates() {
   };
   const together = selected.gates.filter((gate) => !gate.exclusive);
   const alone = selected.gates.filter((gate) => gate.exclusive);
-  const results = await pool(together, availableParallelism(), async (gate) => {
+  const results = await pool(together, parallelism(1, GATE_GIB), async (gate) => {
     const result = await runGate(gate);
     report(gate, result);
     return result;

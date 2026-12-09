@@ -1,5 +1,5 @@
 name: Android SDK
-description: Installs the Android SDK on a runner that has none and sets ANDROID_HOME. Kept in $HOME, so later runs reuse it.
+description: Installs the Android SDK on a runner that has none (tiny-ci) and sets ANDROID_HOME. Kept in $HOME, so later runs reuse it.
 runs:
   using: composite
   steps:
