@@ -1,11 +1,17 @@
 import { defineConfig } from "vite-plus";
-import { availableParallelism } from "node:os";
+import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import { MODULE_MOCK, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
 
 const rootDir = path.resolve();
 const WORKERS_PER_CORE = 2;
+const REPO_TYPECHECK_GIB = 3;
+const REPO_TYPECHECK = process.env.REPO_TYPECHECK === "1";
+const repoTypecheckSlots = Math.max(
+  1,
+  Math.floor((totalmem() * 0.75) / (REPO_TYPECHECK_GIB * 1024 ** 3)),
+);
 const REPO_TYPECHECK_SUITES = [
   "tests/server/checks/kit-exports.test.ts",
   "tests/server/checks/typecheck-coverage.test.ts",
@@ -37,42 +43,42 @@ export default defineConfig({
     sequence: { shuffle: true, sequencer: DurationSequencer },
     environment: "node",
     setupFiles: ["./tests/server/setup.ts"],
-    maxWorkers: availableParallelism() * WORKERS_PER_CORE,
-    projects:
-      process.env.REPO_TYPECHECK === "1"
-        ? [
-            {
-              extends: true,
-              test: { name: "server:repo-typecheck", include: REPO_TYPECHECK_SUITES },
+    maxWorkers: REPO_TYPECHECK ? 1 : availableParallelism() * WORKERS_PER_CORE,
+    ...(REPO_TYPECHECK ? { maxConcurrency: repoTypecheckSlots } : {}),
+    projects: REPO_TYPECHECK
+      ? [
+          {
+            extends: true,
+            test: { name: "server:repo-typecheck", include: REPO_TYPECHECK_SUITES },
+          },
+        ]
+      : [
+          {
+            extends: true,
+            test: {
+              name: "server",
+              include: ["tests/server/**/*.test.ts"],
+              exclude: [...REPO_TYPECHECK_SUITES, ...MODULE_MOCK_SUITES],
+              isolate: false,
             },
-          ]
-        : [
-            {
-              extends: true,
-              test: {
-                name: "server",
-                include: ["tests/server/**/*.test.ts"],
-                exclude: [...REPO_TYPECHECK_SUITES, ...MODULE_MOCK_SUITES],
-                isolate: false,
-              },
-            },
-            {
-              extends: true,
-              test: { name: "server:isolated", include: MODULE_MOCK_SUITES },
-            },
-            ...(process.env.ISOLATION_PROBES === "1"
-              ? [
-                  {
-                    extends: true,
-                    test: {
-                      name: "server:isolation-probes",
-                      include: ["tests/server/checks/isolation-probes/*.probe.ts"],
-                      isolate: false,
-                    },
+          },
+          {
+            extends: true,
+            test: { name: "server:isolated", include: MODULE_MOCK_SUITES },
+          },
+          ...(process.env.ISOLATION_PROBES === "1"
+            ? [
+                {
+                  extends: true,
+                  test: {
+                    name: "server:isolation-probes",
+                    include: ["tests/server/checks/isolation-probes/*.probe.ts"],
+                    isolate: false,
                   },
-                ]
-              : []),
-          ],
+                },
+              ]
+            : []),
+        ],
   },
   resolve: {
     alias: {

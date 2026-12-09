@@ -23,6 +23,10 @@ takes about 28s cold and 6s warm on 4 threads.
   pool starts a gate only while the running gates' total fits in 75% of the
   machine's memory; one gate always runs. A large runner still runs every
   typecheck at once.
+- **The repo-typecheck tests run only as many at once as fit** in 75% of
+  memory, at 3 GB each (`vitest.config.server.ts`). One run of
+  `check-typecheck-coverage.ts` peaked at 2.5 GB, and three at once were killed
+  on tiny-ci. Their budget is 90s, since on tiny-ci they now run in turn.
 - **Budgets scale by 1.5 on self-hosted runners** (`RUNNER_ENVIRONMENT`), and
   the verdict line names the scaled budget.
 - **The typecheck budget is 10s warm and 40s cold**, from the timings above.
