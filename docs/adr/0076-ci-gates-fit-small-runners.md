@@ -1,0 +1,35 @@
+# ADR 0076: CI gates fit the small tiny-ci runners
+
+- Status: **accepted**
+- Date: 2026-12-09
+
+## Context
+
+The Tests workflow runs on `tiny-ci`: small self-hosted exe.dev VMs with 2
+threads. `scripts/gates.mjs` ran the typecheck gates as many at a time as there
+are threads, so tsc for the server and the client ran together. Measured cold
+on 9 Dec 2026, their heaps were 2.0 GB and 1.6 GB (e2e 0.95 GB, kit 0.57 GB).
+On the runner the kernel killed both (exit 137) and the typecheck job failed
+without reporting a type error.
+
+The budgets in `scripts/ci-budget.mjs` were set on GitHub's 4-thread runners.
+On tiny-ci, warm setup took 55s of 40s and the client tests 69 to 73s of 60s.
+Cold typecheck took 25s of 20s even on a GitHub runner, and run one at a time it
+takes about 28s cold and 6s warm on 4 threads.
+
+## Decision
+
+- **Each gate declares the memory it needs** (`gib`, default 0.25). The gate
+  pool starts a gate only while the running gates' total fits in 75% of the
+  machine's memory; one gate always runs. A large runner still runs every
+  typecheck at once.
+- **Budgets scale by 1.5 on self-hosted runners** (`RUNNER_ENVIRONMENT`), and
+  the verdict line names the scaled budget.
+- **The typecheck budget is 10s warm and 40s cold**, from the timings above.
+
+## Consequences
+
+- A new heavy gate needs a `gib` estimate, or it is weighed as a light one.
+- On tiny-ci, typecheck takes longer: its gates run in turn rather than in
+  parallel.
+- A slowdown of up to half its budget goes unflagged on self-hosted runners.
