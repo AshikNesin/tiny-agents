@@ -200,6 +200,10 @@ describe("ComputerPage", () => {
     backend(listOf([desktop({ active: false, driver: null })], false));
     mount();
     expect(await screen.findByTestId("computer-page-setup")).toHaveTextContent("SANDBOX_HOST");
+    expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
+      "href",
+      "/settings/features",
+    );
     expect(screen.queryByTestId("computer-region")).not.toBeInTheDocument();
   });
 });

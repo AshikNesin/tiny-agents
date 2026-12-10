@@ -65,13 +65,21 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
       await expect
         .poll(async () => (await api.get(`/bots/${botId}/chats`)).chats.length, { timeout: 20_000 })
         .toBe(1);
+      // The rerun streams for seconds: wait for it to start and finish, or the next
+      // step's e edits the old turn and its send rewinds to a turn that is gone.
+      const replying = async () =>
+        (await api.get("/bots")).find((b) => b.id === botId)?.replying ?? false;
+      await expect.poll(replying, { timeout: 10_000, intervals: [100] }).toBe(true);
+      await expect.poll(replying, { timeout: 30_000 }).toBe(false);
       await expect(page.getByText("Here is where things stand:").first()).toBeVisible({
         timeout: 30_000,
       });
       await expect(page.getByRole("button", { name: "Run this again" })).toHaveCount(1, {
         timeout: 20_000,
       });
-      expect((await transcriptText()).match(/\/trace/g)?.length ?? 0).toBe(1);
+      await expect
+        .poll(async () => (await transcriptText()).match(/\/trace/g)?.length ?? 0)
+        .toBe(1);
     },
   );
   await step(

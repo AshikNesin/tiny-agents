@@ -1,5 +1,6 @@
 {
   "path": "src/a.ts",
   "oldContent": "export const a = 1;\n",
-  "newContent": "export const a = 2;\n"
+  "newContent": "export const a = 2;\n",
+  "hash": "<sha>"
 }

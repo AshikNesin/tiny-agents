@@ -100,7 +100,7 @@ Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from 
 4. One run for the journeys that need env values (Cloudflare keys, a speech recording); each reports UNREACHABLE without them.
 5. One `up --empty` run for setup.
 
-Every journey is expected to pass; a failure is a regression or a new bug.
+Every journey is expected to pass; a failure is a regression or a new bug. The script exits non-zero when any boot, doctor or journey fails. On a laptop, add `--serial`: it runs one group at a time, because the parallel pass holds every group's server, Chromium and the prod build in memory at once.
 
 ## Regression checks for fixed bugs
 

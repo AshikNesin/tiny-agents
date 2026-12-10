@@ -8,6 +8,12 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   const guestEmail = `guest-${stamp}@example.com`;
   const sidebar = page.getByRole("complementary", { name: "Sidebar" });
   const account = page.getByRole("button", { name: "Account and navigation" });
+  // Wait out a closing menu first: a click while it animates out is lost.
+  const openAccount = async () => {
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await account.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+  };
   const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
   const storedTheme = () => page.evaluate(() => localStorage.getItem("groot.theme"));
   const sections = page.getByRole("navigation", { name: "Settings sections" });
@@ -29,7 +35,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(account).toContainText("D");
   });
   await step("account menu lists the set-up pages, Settings, feedback and Log out", async () => {
-    await account.click();
+    await openAccount();
     const menu = page.getByRole("menu");
     for (const name of ["Routines", "Skills", "Memory", "Connections", "Vault", "Settings"]) {
       await expect(menu.getByRole("menuitem", { name })).toBeVisible();
@@ -42,7 +48,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await page.getByRole("menuitem", { name: "Memory" }).click();
     await expect(page).toHaveURL(/\/memory$/);
     await expect(page).toHaveTitle("Memory · tiny-agents");
-    await account.click();
+    await openAccount();
     await expect(page.getByRole("menuitem", { name: "Memory" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -50,7 +56,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await page.keyboard.press("Escape");
   });
   await step("Send feedback opens the FeedbackBee panel (closed without sending)", async () => {
-    await account.click();
+    await openAccount();
     await page.getByRole("menuitem", { name: "Send feedback" }).click();
     // Third-party embed loaded from feedbackbee.nesin.io; without it the app toasts.
     const panel = page.getByRole("dialog", { name: "Tell us more" });
@@ -129,6 +135,9 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     ).toBeHidden();
     await expect(sidebar.getByRole("link", { name: "Tasks" })).toHaveAttribute("title", "Tasks");
     await page.reload();
+    // The rail must have rendered: toBeHidden alone passes before the app mounts,
+    // and then Ctrl+B lands before its hotkey is bound.
+    await expect(sidebar.getByRole("link", { name: "Tasks" })).toHaveAttribute("title", "Tasks");
     await expect(
       sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
     ).toBeHidden();
@@ -209,7 +218,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   });
   await step("phone: the drawer's account menu opens the secondary pages", async () => {
     await page.getByRole("button", { name: "Open menu" }).click();
-    await account.click();
+    await openAccount();
     await page.getByRole("menuitem", { name: "Routines" }).click();
     await expect(page).toHaveURL(/\/routines$/);
     await expect(sidebar).not.toBeInViewport();

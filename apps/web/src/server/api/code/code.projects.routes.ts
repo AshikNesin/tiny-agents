@@ -206,13 +206,20 @@ router.on(P.reviewFiles, async (c) => {
   );
 });
 
+function blobHash(content: string): string {
+  const bytes = Buffer.from(content, "utf8");
+  return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+}
+
 router.on(P.reviewFile, async (c) => {
   const id = threadParam(c.req.param("id"));
   const path = safePath(c.req.query("path"));
   const { ws, worktree, from, to } = await worktreeOf(id).range(c.req.query("scope"));
+  const sides = await ws.file(worktree, path, from, to).catch(saying);
   return reply(c, {
     path,
-    ...(await ws.file(worktree, path, from, to).catch(saying)),
+    ...sides,
+    ...(sides.unshowable ? {} : { hash: blobHash(sides.newContent) }),
   });
 });
 

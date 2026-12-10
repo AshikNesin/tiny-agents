@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import {
   authedGitCommand,
   createWorkspace,
@@ -185,13 +186,18 @@ describe("diffs against the base branch", () => {
     const a = join(local.home, "a");
     await ws.addWorktree(checkout, a, "ta/a-1", "main");
     await sh(local, `cd ${a} && sleep 1 && touch README.md src/a.ts`);
-    const index = await sh(local, `git -C ${a} rev-parse --git-path index`);
-    const before = await sh(local, `cd ${a} && stat -c %Y.%Z ${index} && sha1sum ${index}`);
+    const gitPath = (await sh(local, `git -C ${a} rev-parse --git-path index`)).trim();
+    const index = isAbsolute(gitPath) ? gitPath : join(a, gitPath);
+    const portableIndexFingerprint = () => {
+      const { mtimeMs, ctimeMs } = statSync(index);
+      return `${mtimeMs}.${ctimeMs} ${createHash("sha1").update(readFileSync(index)).digest("hex")}`;
+    };
+    const before = portableIndexFingerprint();
 
     await ws.files(a, "merge-base:main");
     await ws.uncommitted(a);
 
-    expect(await sh(local, `cd ${a} && stat -c %Y.%Z ${index} && sha1sum ${index}`)).toBe(before);
+    expect(portableIndexFingerprint()).toBe(before);
   });
 });
 
