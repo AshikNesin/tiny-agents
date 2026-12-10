@@ -62,7 +62,7 @@ and "last used … by …".
 | `browser_enter_code`  | `browser` | ask     | 2FA: with a handle whose item has a TOTP seed, the server computes the code (RFC 6238) and fills it; otherwise it opens a credential request for one code.                                                                                                                                          |
 | `request_credentials` | `browser` | allow   | Opens a credential request sheet (below). The owner's submit is the consent.                                                                                                                                                                                                                        |
 | `http_request`        | `web`     | ask     | A request the server makes itself (never through TinyFish), with `auth: <handle>` added as a header only for the item's allowed hosts. Private addresses (also after DNS) are refused, and the request connects only to the addresses checked; the header is dropped on a redirect to another host. |
-| `run_command`         | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                  |
+| `exec`                | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                  |
 
 A chat's YOLO mode never covers a vault use: a call that
 carries a vault item always shows its card, and the broker still requires the
@@ -124,11 +124,11 @@ Every item has an audience (ADR 0015):
 
 ## Sandbox commands and the egress allowlist
 
-`run_command` can hand a command vault values as env vars:
+`exec` can hand a command vault values as env vars:
 `secrets: [{handle: "github", env: "GITHUB_TOKEN"}]` (up to 4). This is the
 one sink where model-written code holds the secret, so it is the strictest:
 
-- The item must list `run_command` in its tools (no kind has it by default)
+- The item must list `exec` in its tools (no kind has it by default)
   and name the hosts the key may reach (**Sent only to**).
 - **Every call asks**, whatever the item's approval setting, and the card
   shows the full command, the env vars and the hosts it may reach. Grants
@@ -148,7 +148,7 @@ one sink where model-written code holds the secret, so it is the strictest:
 
 **Egress allowlist.** The sandbox outbound allowlist in **Settings → Tools**
 (hostnames, IPs or CIDRs, comma-separated; env `SANDBOX_EGRESS_ALLOWLIST`
-still wins) confines **every** `run_command` the same way; commands with
+still wins) confines **every** `exec` the same way; commands with
 secrets may reach their items' hosts plus this list. Unset, only commands with
 secrets are confined. The browser and the terminal are not affected.
 
