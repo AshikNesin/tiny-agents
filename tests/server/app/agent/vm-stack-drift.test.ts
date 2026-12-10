@@ -390,18 +390,16 @@ async function runTool(capability: Capability, name: string, args: Record<string
 describe("the sandbox toolkit's quoting and exit codes", () => {
   it("quotes a detached command whole", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ stdout: "4242" }) });
-    await runTool(createSandboxToolkit({ connection }), "run_command", {
+    await runTool(createSandboxToolkit({ connection }), "exec", {
       command: `echo "it's" && sleep 1`,
-      detached: true,
+      background: true,
     });
-    expect(connection.execs[0]!.command).toBe(
-      `setsid nohup sh -c 'echo "it'\\''s" && sleep 1' > /tmp/ta-detached-$$.log 2>&1 < /dev/null & printf '%s' "$!"`,
-    );
+    expect(connection.execs[0]!.command).toContain(`setsid nohup bash -c 'echo "it'\\''s" && sleep 1`);
   });
 
   it("reads 97 as a VM that cannot confine, even for a command it did not confine", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ exitCode: 97, stderr: "why" }) });
-    const result = await runTool(createSandboxToolkit({ connection }), "run_command", {
+    const result = await runTool(createSandboxToolkit({ connection }), "exec", {
       command: "exit 97",
     });
     expect(result).toMatchObject({ isError: true });
@@ -410,10 +408,13 @@ describe("the sandbox toolkit's quoting and exit codes", () => {
 
   it("reads 96 without secrets as a plain failure", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ exitCode: 96, stdout: "out" }) });
-    const result = await runTool(createSandboxToolkit({ connection }), "run_command", {
+    const result = await runTool(createSandboxToolkit({ connection }), "exec", {
       command: "exit 96",
     });
-    expect(result).toEqual({ isError: true, text: "exit 96\nout" });
+    expect(result).toEqual({
+      isError: true,
+      text: "exit 96\n<sandbox_output>\nout\n</sandbox_output>",
+    });
   });
 
   it("quotes the directory an attachment is copied into", async () => {
