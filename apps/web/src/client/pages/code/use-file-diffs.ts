@@ -55,12 +55,15 @@ export function useFileDiffs<F extends WorkspaceFile>(
       asked.current.add(key);
       try {
         const d = await reader.current(f.path);
+        const stale = d.hash !== undefined && f.hash !== "deleted" && d.hash !== f.hash;
+        if (stale) asked.current.delete(key);
+        const filed = stale ? keyOf({ ...f, hash: d.hash! }) : key;
         setState((s) =>
           s.scope !== at || scope.current !== at
             ? s
             : {
                 scope: s.scope,
-                byKey: new Map(s.byKey).set(key, d),
+                byKey: new Map(s.byKey).set(filed, d),
                 latest: new Map(s.latest).set(f.path, d),
               },
         );

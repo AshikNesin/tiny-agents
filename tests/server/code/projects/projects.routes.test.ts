@@ -319,6 +319,31 @@ describe("the light editor", () => {
       .data!;
     expect(files.map((f) => f.path)).toEqual(["README.md"]);
   });
+
+  it("sends each changed file with the same content hash its row in the list has", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    const key = encodeURIComponent(thread.id);
+    await sh(local, `cd ${thread.worktree} && printf 'one\\ntwo\\n' > notes.txt`);
+
+    const files = (
+      await call<Array<{ path: string; hash: string }>>("GET", `/threads/${key}/review/files`)
+    ).body.data!;
+    const file = (
+      await call<{ newContent: string; hash: string }>(
+        "GET",
+        `/threads/${key}/review/file?path=notes.txt`,
+      )
+    ).body.data!;
+
+    expect(files.find((f) => f.path === "notes.txt")?.hash).toBe(
+      "814f4a422927b82f5f8a43f8fab6d3839e3983f2",
+    );
+    expect(file).toMatchObject({
+      newContent: "one\ntwo\n",
+      hash: "814f4a422927b82f5f8a43f8fab6d3839e3983f2",
+    });
+  });
 });
 
 describe("branch names", () => {

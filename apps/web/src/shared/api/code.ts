@@ -117,6 +117,7 @@ export interface ReviewFileDiff {
   oldContent: string;
   newContent: string;
   unshowable?: "binary" | "tooLarge";
+  hash?: string;
 }
 
 export interface ReviewDraft {

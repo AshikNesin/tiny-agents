@@ -50,7 +50,12 @@ await journey(
       const bot = await api.post("/bots", { name: long(100), modelId: models.defaultModelId });
       filled["/chats/:botId"] = `/chats/${bot.id}`;
       await api.post(`/bots/${bot.id}/messages`, { requestId: randomUUID(), text: long(300) });
-      await api.post(`/bots/${bot.id}/memories`, { text: long(300), category: "fact" });
+      await api.put("/memory/pages", {
+        scope: "bot",
+        botId: bot.id,
+        path: "MEMORY.md",
+        content: `- ${long(300)}`,
+      });
       await api.post("/tasks", {
         title: long(300),
         description: long(300),
