@@ -109,7 +109,7 @@ export async function createScriptedModels(env: AppEnv) {
     if (browse && toolResults === 0) {
       const call = fauxAssistantMessage(
         fauxToolCall("tool_search", {
-          query: browse[2] ? "browser_screenshot" : "browser_snapshot",
+          query: "browser_run",
           limit: 1,
         }),
       );
@@ -117,7 +117,9 @@ export async function createScriptedModels(env: AppEnv) {
     }
     if (browse && toolResults - 1 < Math.min(Number(browse[1] ?? 1), 10)) {
       const call = fauxAssistantMessage(
-        fauxToolCall(browse[2] ? "browser_screenshot" : "browser_snapshot", {}),
+        fauxToolCall("browser_run", {
+          code: browse[2] ? "await page.screenshot();" : "return await page.snapshot();",
+        }),
       );
       return { ...call, stopReason: "toolUse" as const };
     }

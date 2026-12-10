@@ -262,10 +262,10 @@ export function settle<I extends LiveItem>(kind: LiveViewKind, item: I, change: 
   if (change === "started") return { ...item, starting: true, error: null };
   if (change === "reset") {
     return kind === "browser"
-      ? { ...item, active: false, driver: null, mode: null }
+      ? { ...item, active: false, driver: null, mode: null, takeover: null }
       : { ...item, active: false, driver: null, takeover: null };
   }
-  const answered = kind === "computer" && change.driver === "agent" ? { takeover: null } : {};
+  const answered = change.driver === "agent" ? { takeover: null } : {};
   return { ...item, driver: change.driver, ...answered };
 }
 

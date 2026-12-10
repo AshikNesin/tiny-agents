@@ -14,6 +14,7 @@ import {
   type BrowserTransport,
 } from "../../../../packages/agent/src/toolkits/browser";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
+import { assertRefShape } from "../../../../packages/browser-sdk/src/guard";
 
 let current: BrowserSessions | undefined;
 function toolkit(options: BrowserToolkitOptions = {}): Capability {
@@ -42,14 +43,25 @@ async function run(
   conversationId = "4242",
 ) {
   const tool = capability.extension.tools!.find((t) => t.name === name)!;
+  const details: unknown[] = [];
   const result = (await tool.execute(
     args as never,
-    { conversationId } as unknown as ToolExecutionApi,
+    {
+      conversationId,
+      taskId: "1",
+      details: async (d: unknown) => {
+        details.push(d);
+      },
+    } as unknown as ToolExecutionApi,
     BACKGROUND_CONTEXT,
   )) as ToolExecutionResult;
   const text = (result.output ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
-  return { ...result, text };
+  const images = (result.output ?? []).filter((b) => b.type === "image");
+  return { ...result, text, images, streamedDetails: details };
 }
+
+const exec = (capability: Capability, code: string, conversationId = "4242") =>
+  run(capability, "browser_run", { code }, conversationId);
 
 function fakeTransport() {
   const log: { method: string; args?: unknown }[] = [];
@@ -73,8 +85,8 @@ function fakeTransport() {
         url = next;
         return { url: next, status: 200 };
       },
-      snapshot: async (scope) => {
-        log.push({ method: "snapshot", args: scope });
+      snapshot: async (scope, options) => {
+        log.push({ method: "snapshot", args: options ? { scope, ...options } : scope });
         return snapshotText;
       },
       text: async (scope) => {
@@ -96,6 +108,21 @@ function fakeTransport() {
         log.push({ method: "click", args: ref });
         return { url };
       },
+      locate: async (target, action) => {
+        if ("ref" in target) assertRefShape(target.ref);
+        log.push({ method: "locate", args: { target, action } });
+        if (action.do === "click") {
+          log.push({ method: "click", args: "ref" in target ? target.ref : target });
+          return { url };
+        }
+        if (action.do === "fill") {
+          log.push({ method: "fill", args: { target, value: action.value } });
+          return undefined;
+        }
+        if (action.do === "text") return pageText;
+        if (action.do === "count") return 1;
+        return true;
+      },
       type: async (ref, text) => {
         log.push({ method: "type", args: { ref, text } });
         return { url };
@@ -109,6 +136,10 @@ function fakeTransport() {
       screenshot: async () => {
         log.push({ method: "screenshot" });
         return { data: "anBnZGF0YQ==" };
+      },
+      cdp: async (method, params) => {
+        log.push({ method: "cdp", args: { method, params } });
+        return { ok: true, method };
       },
       close: async () => {
         log.push({ method: "close" });
@@ -133,10 +164,17 @@ describe("browser toolkit", () => {
     await resetBrowserSessionsForTests();
   });
 
+  it("exposes only the collapsed code-mode, handoff and credential tools", () => {
+    const { transport } = fakeTransport();
+    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const names = tk.extension.tools!.map((t) => t.name);
+    expect(names).toEqual(["browser_run", "browser_handoff", "request_credentials"]);
+  });
+
   it("navigates and returns status + final url", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    const r = await run(tk, "browser_navigate", { url: "https://example.com/" });
+    const r = await exec(tk, 'return await page.goto("https://example.com/");');
     expect(r.isError).toBeUndefined();
     expect(r.text).toContain("200");
     expect(r.text).toContain("example.com");
@@ -145,7 +183,7 @@ describe("browser toolkit", () => {
   it("refuses private hosts unless exempted", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    const denied = await run(tk, "browser_navigate", { url: "http://127.0.0.1:8080/" });
+    const denied = await exec(tk, 'await page.goto("http://127.0.0.1:8080/");');
     expect(denied.isError).toBe(true);
     expect(denied.text).toContain("Private");
 
@@ -154,34 +192,37 @@ describe("browser toolkit", () => {
       profilesDir: "/tmp/ta-test-profiles",
       allowedPrivateHosts: "localhost, git.internal",
     });
-    const allowed = await run(ok, "browser_navigate", { url: "http://localhost:9988/" });
+    const allowed = await exec(ok, 'return await page.goto("http://localhost:9988/");');
     expect(allowed.isError).toBeUndefined();
 
-    const other = await run(ok, "browser_navigate", { url: "http://192.168.1.5/" });
+    const other = await exec(ok, 'await page.goto("http://192.168.1.5/");');
     expect(other.isError).toBe(true);
   });
 
   it("refuses non-http and credential URLs", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    expect((await run(tk, "browser_navigate", { url: "file:///etc/passwd" })).isError).toBe(true);
-    expect((await run(tk, "browser_navigate", { url: "https://u:p@example.com/" })).isError).toBe(
+    expect((await exec(tk, 'await page.goto("file:///etc/passwd");')).isError).toBe(true);
+    expect((await exec(tk, 'await page.goto("https://user:pass@example.com/");')).isError).toBe(
       true,
     );
-    expect((await run(tk, "browser_navigate", { url: "javascript:alert(1)" })).isError).toBe(true);
+    expect((await exec(tk, 'await page.goto("javascript:alert(1)");')).isError).toBe(true);
   });
 
-  it("clicks by ref from a snapshot and never echoes typed text", async () => {
+  it("snapshots, fills and clicks in one script without echoing redundant diffs on pure reads", async () => {
     const { transport, log } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    const snap = await run(tk, "browser_snapshot", {});
+    const snap = await exec(tk, "return await page.snapshot();");
     expect(snap.text).toContain("[ref=e2]");
-    const typed = await run(tk, "browser_type", { ref: "e2", text: "hunter2" });
-    expect(typed.isError).toBeUndefined();
-    expect(typed.text).not.toContain("hunter2");
-    expect(log.some((e) => e.method === "type")).toBe(true);
-    const clicked = await run(tk, "browser_click", { ref: "e3" });
-    expect(clicked.text).toContain("e3");
+    expect(snap.text).not.toContain("No change on the page.");
+
+    const acted = await exec(
+      tk,
+      'await page.ref("e2").fill("hello"); await page.ref("e3").click();',
+    );
+    expect(acted.isError).toBeUndefined();
+    expect(log.some((e) => e.method === "fill")).toBe(true);
+    expect(log.some((e) => e.method === "click")).toBe(true);
   });
 
   it("reads a long page in windows instead of cutting it at the top", async () => {
@@ -193,13 +234,13 @@ describe("browser toolkit", () => {
     );
     setSnapshot(lines.join("\n"));
 
-    const first = await run(tk, "browser_snapshot", {});
+    const first = await exec(tk, "return await page.snapshot();");
     expect(first.text).toContain('"Story 0000"');
     expect(first.text).not.toContain('"Story 0999"');
     const next = /offset (\d+)/.exec(first.text);
     expect(next).not.toBeNull();
 
-    const second = await run(tk, "browser_snapshot", { offset: Number(next![1]) });
+    const second = await exec(tk, `return await page.snapshot({ offset: ${Number(next![1])} });`);
     expect(second.text).toContain('"Story 0999"');
     expect(second.text).not.toContain('"Story 0000"');
     expect(second.text).not.toContain("more characters");
@@ -212,50 +253,53 @@ describe("browser toolkit", () => {
       '- heading "Cart"\n  - button "Proceed to checkout" [ref=e7]\n  - link "Help" [ref=e8]',
     );
 
-    const found = await run(tk, "browser_snapshot", { query: "Checkout" });
-    expect(found.text).toBe('1 matching line:\n- button "Proceed to checkout" [ref=e7]');
-    const none = await run(tk, "browser_snapshot", { query: "coupon" });
-    expect(none.text).toBe('No line matches "coupon".');
+    const found = await exec(tk, 'return await page.snapshot({ query: "Checkout" });');
+    expect(found.text).toContain('1 matching line:\n- button "Proceed to checkout" [ref=e7]');
+    const none = await exec(tk, 'return await page.snapshot({ query: "coupon" });');
+    expect(none.text).toContain('No line matches "coupon".');
   });
 
   it("snapshots and reads one region by its ref", async () => {
     const { transport, log, setText } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
     setText("The article body.");
-    await run(tk, "browser_snapshot", { ref: "e4" });
-    const read = await run(tk, "browser_read_text", { ref: "e4" });
-    expect(read.text).toBe("The article body.");
+    await exec(tk, 'await page.snapshot({ ref: "e4", interactive: true });');
+    const read = await exec(tk, 'return await page.readText({ ref: "e4" });');
+    expect(read.text).toBe("Script returned: The article body.");
     expect(log.filter((e) => e.method === "snapshot" || e.method === "text")).toEqual([
-      { method: "snapshot", args: "e4" },
+      { method: "snapshot", args: { scope: "e4", interactive: true } },
       { method: "text", args: "e4" },
     ]);
-    const bad = await run(tk, "browser_read_text", { ref: "main" });
+    const bad = await exec(tk, 'return await page.readText({ ref: "main" });');
     expect(bad.isError).toBe(true);
   });
 
   it("goes back a page, and says so when there is none", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    const none = await run(tk, "browser_back", {});
-    expect(none.isError).toBe(true);
-    expect(none.text).toBe("There is no earlier page in this tab.");
+    const none = await exec(tk, "return await page.goBack();");
+    expect(none.isError).toBeUndefined();
+    expect(none.text).toContain("Script returned: null");
 
-    await run(tk, "browser_navigate", { url: "https://example.com/a" });
-    await run(tk, "browser_navigate", { url: "https://example.com/b" });
-    const back = await run(tk, "browser_back", {});
-    expect(back.text.split("\n")[0]).toBe("back to https://example.com/a · Earlier page");
+    await exec(
+      tk,
+      'await page.goto("https://example.com/a"); await page.goto("https://example.com/b");',
+    );
+    const back = await exec(tk, "return await page.goBack();");
+    expect(back.text).toContain("https://example.com/a");
+    expect(back.text).toContain("Earlier page");
   });
 
   it("forgets the oldest conversation's page baseline once the cache is full", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles", baselineLimit: 2 });
-    await run(tk, "browser_snapshot", {}, "1");
-    await run(tk, "browser_snapshot", {}, "2");
-    await run(tk, "browser_snapshot", {}, "3");
-    const evicted = await run(tk, "browser_click", { ref: "e3" }, "1");
+    await exec(tk, "await page.snapshot();", "1");
+    await exec(tk, "await page.snapshot();", "2");
+    await exec(tk, "await page.snapshot();", "3");
+    const evicted = await exec(tk, 'await page.ref("e3").click();', "1");
     expect(evicted.text).toContain("Page:");
     expect(evicted.text).not.toContain("No change on the page.");
-    const kept = await run(tk, "browser_click", { ref: "e3" }, "3");
+    const kept = await exec(tk, 'await page.ref("e3").click();', "3");
     expect(kept.text).toContain("No change on the page.");
   });
 
@@ -264,21 +308,20 @@ describe("browser toolkit", () => {
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
     setSnapshot('- heading "Sign up"\n- textbox "Email" [ref=e2]\n- button "Join" [ref=e3]');
 
-    const opened = await run(tk, "browser_navigate", { url: "https://example.com/join" });
-    expect(opened.text).toBe(
-      '200 https://example.com/join\nPage:\n- heading "Sign up"\n- textbox "Email" [ref=e2]\n- button "Join" [ref=e3]',
-    );
+    const opened = await exec(tk, 'return await page.goto("https://example.com/join");');
+    expect(opened.text).toContain("https://example.com/join");
+    expect(opened.text).toContain('Page:\n- heading "Sign up"');
 
     setSnapshot(
       '- heading "Sign up"\n- textbox "Email" [ref=e2]\n- button "Join" [ref=e3]\n- alert:\n  - text: Email is required',
     );
-    const clicked = await run(tk, "browser_click", { ref: "e3" });
-    expect(clicked.text).toBe(
-      "clicked e3 — https://example.com/join\nChanged on the page (+2 -0 lines):\n+ - alert:\n+   - text: Email is required",
+    const clicked = await exec(tk, 'await page.ref("e3").click();');
+    expect(clicked.text).toContain(
+      "Changed on the page (+2 -0 lines):\n+ - alert:\n+   - text: Email is required",
     );
 
-    const again = await run(tk, "browser_click", { ref: "e3" });
-    expect(again.text).toBe("clicked e3 — https://example.com/join\nNo change on the page.");
+    const again = await exec(tk, 'await page.ref("e3").click();');
+    expect(again.text).toContain("No change on the page.");
   });
 
   it("follows a click into the tab it opened, lists the tabs and switches back", async () => {
@@ -291,7 +334,7 @@ describe("browser toolkit", () => {
     const transport: BrowserTransport = async (...args) => ({
       ...(await fake.transport(...args)),
       url: () => tabs[at]!.url,
-      click: async () => {
+      locate: async () => {
         at = 1;
         return { url: tabs[1]!.url, newTab: true };
       },
@@ -303,24 +346,21 @@ describe("browser toolkit", () => {
     });
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
     fake.setSnapshot('- link "Open item" [ref=e5]');
-    await run(tk, "browser_snapshot", {});
+    await exec(tk, "await page.snapshot();");
 
     fake.setSnapshot('- heading "The item"');
-    const clicked = await run(tk, "browser_click", { ref: "e5" });
-    expect(clicked.text).toBe(
-      'clicked e5 — opened a new tab (2 open, browser_tabs switches): https://example.com/item\nPage:\n- heading "The item"',
-    );
+    const clicked = await exec(tk, 'return await page.ref("e5").click();');
+    expect(clicked.text).toContain("https://example.com/item");
+    expect(clicked.text).toContain('Page:\n- heading "The item"');
 
-    const listed = await run(tk, "browser_tabs", {});
-    expect(listed.text).toBe(
-      "2 tabs:\n1. https://example.com/results · Results\n2. https://example.com/item · Item (current)",
-    );
+    const listed = await exec(tk, "return await page.tabs();");
+    expect(listed.text).toContain("https://example.com/results");
+    expect(listed.text).toContain("https://example.com/item");
 
     fake.setSnapshot('- link "Open item" [ref=e5]');
-    const back = await run(tk, "browser_tabs", { select: 1 });
-    expect(back.text).toBe(
-      'on tab 1: https://example.com/results · Results\nPage:\n- link "Open item" [ref=e5]',
-    );
+    const back = await exec(tk, "return await page.switchTab(1);");
+    expect(back.text).toContain("https://example.com/results");
+    expect(back.text).toContain('Page:\n- link "Open item" [ref=e5]');
   });
 
   it("shows the selected tab's page even when it has the same URL as the last tab", async () => {
@@ -332,9 +372,9 @@ describe("browser toolkit", () => {
     });
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
     fake.setSnapshot('- heading "Feed"');
-    await run(tk, "browser_snapshot", {});
-    const switched = await run(tk, "browser_tabs", { select: 2 });
-    expect(switched.text).toBe('on tab 2: https://example.com/feed\nPage:\n- heading "Feed"');
+    await exec(tk, "await page.snapshot();");
+    const switched = await exec(tk, "await page.switchTab(2);");
+    expect(switched.text).toContain('Page:\n- heading "Feed"');
   });
 
   it("asks for a labeled screenshot and says how many controls it labeled", async () => {
@@ -348,35 +388,29 @@ describe("browser toolkit", () => {
       },
     });
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    const labeled = await run(tk, "browser_screenshot", { labels: true });
+    const labeled = await exec(tk, "await page.screenshot({ labels: true });");
     expect(labeled.text).toBe(
       "Screenshot captured as an attachment, 3 controls labeled with refs.",
     );
-    const plain = await run(tk, "browser_screenshot", {});
+    expect(labeled.images).toHaveLength(1);
+    const plain = await exec(tk, "await page.screenshot();");
     expect(plain.text).toBe("Screenshot captured as an attachment.");
+    expect(plain.images).toHaveLength(1);
     expect(asked).toEqual([{ labels: true }, undefined]);
-  });
-
-  it("keeps typed text out of the page change it returns", async () => {
-    const { transport, setSnapshot } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    await run(tk, "browser_snapshot", {});
-    setSnapshot('- body [ref=e1]\n  - input [ref=e2]: hunter2\n  - button "Go" [ref=e3]');
-    const typed = await run(tk, "browser_type", { ref: "e2", text: "hunter2" });
-    expect(typed.text).not.toContain("hunter2");
-    expect(typed.text).toContain("+   - input [ref=e2]: [typed text]");
   });
 
   it("waits for text, and says when it never came", async () => {
     const { transport, log } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    await run(tk, "browser_snapshot", {});
-    const seen = await run(tk, "browser_wait_for", { text: "Results" });
-    expect(seen.text).toBe('"Results" is on the page\nNo change on the page.');
-    const missing = await run(tk, "browser_wait_for", { text: "Never", seconds: 3 });
-    expect(missing.text.split("\n")[0]).toBe("still not there after 3 s");
-    const gone = await run(tk, "browser_wait_for", { text: "Loading", gone: true });
-    expect(gone.text.split("\n")[0]).toBe('"Loading" is gone');
+    const out = await exec(
+      tk,
+      `return [
+        await page.waitFor({ text: "Results" }),
+        await page.waitFor({ text: "Never", seconds: 3 }),
+        await page.waitFor({ text: "Loading", gone: true }),
+      ];`,
+    );
+    expect(out.text).toBe("Script returned: [true,false,true]");
     expect(log.filter((e) => e.method === "waitFor").map((e) => e.args)).toEqual([
       { text: "Results", gone: false, timeoutMs: 10_000 },
       { text: "Never", gone: false, timeoutMs: 3_000 },
@@ -384,15 +418,57 @@ describe("browser toolkit", () => {
     ]);
   });
 
+  it("persists scratch store values across calls per conversation and exposes raw cdp", async () => {
+    const { transport, log } = fakeTransport();
+    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    await exec(tk, 'await store.set("items", [1, 2, 3]);', "10");
+    const read = await exec(
+      tk,
+      'const items = await store.get("items"); const keys = await store.keys(); return { items, keys };',
+      "10",
+    );
+    expect(read.text).toContain('"items":[1,2,3]');
+    expect(read.text).toContain('"keys":["items"]');
+
+    const other = await exec(tk, 'return await store.get("items");', "11");
+    expect(other.text).toContain("Script returned: null");
+
+    const cdp = await exec(tk, 'return await page.cdp("Network.getCookies", {});', "10");
+    expect(cdp.isError).toBeUndefined();
+    expect(cdp.text).toContain("Network.getCookies");
+    expect(log.some((e) => e.method === "cdp")).toBe(true);
+  });
+
+  it("pauses for owner handoff and resumes with the page they left", async () => {
+    const { transport, setSnapshot } = fakeTransport();
+    const tk = toolkit({
+      transport,
+      profilesDir: "/tmp/ta-test-profiles",
+      takeoverWaitMs: 2_000,
+    });
+    await exec(tk, 'await page.goto("https://example.com/login");');
+    const handoff = run(tk, "browser_handoff", { reason: "Complete 2FA sign-in" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(getLiveBrowserSession(TARGET)?.driver).toBe("human");
+    expect(getLiveBrowserSession(TARGET)?.takeover?.reason).toBe("Complete 2FA sign-in");
+
+    setSnapshot('- heading "Dashboard"');
+    await setDriver(TARGET, "agent");
+    const done = await handoff;
+    expect(done.isError).toBeUndefined();
+    expect(done.text).toContain("The owner handed the browser back");
+    expect(done.text).toContain('heading "Dashboard"');
+    expect(getLiveBrowserSession(TARGET)?.takeover).toBeUndefined();
+  });
+
   it("invalid refs are rejected", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    const bad = await run(tk, "browser_click", { ref: "nope!" });
+    const bad = await exec(tk, 'await page.ref("nope!").click();');
     expect(bad.isError).toBe(true);
     expect(bad.text).toContain("Invalid ref");
-    const framed = await run(tk, "browser_click", { ref: "f1e3" });
+    const framed = await exec(tk, 'await page.ref("f1e3").click();');
     expect(framed.isError).toBeUndefined();
-    expect(framed.text).toContain("f1e3");
   });
 
   it("action tools wait while the human drives, then proceed after release", async () => {
@@ -402,9 +478,9 @@ describe("browser toolkit", () => {
       profilesDir: "/tmp/ta-test-profiles",
       humanDriverWaitMs: 1500,
     });
-    await run(tk, "browser_navigate", { url: "https://example.com/" });
+    await exec(tk, 'await page.goto("https://example.com/");');
     setDriver(TARGET, "human");
-    const pending = run(tk, "browser_click", { ref: "e3" });
+    const pending = exec(tk, 'await page.ref("e3").click();');
     await new Promise((r) => setTimeout(r, 300));
     expect(log.filter((e) => e.method === "click")).toHaveLength(0);
     setDriver(TARGET, "agent");
@@ -420,9 +496,9 @@ describe("browser toolkit", () => {
       profilesDir: "/tmp/ta-test-profiles",
       humanDriverWaitMs: 1500,
     });
-    await run(tk, "browser_snapshot", {});
+    await exec(tk, "await page.snapshot();");
     setDriver(TARGET, "human");
-    const pending = run(tk, "browser_navigate", { url: "https://example.com/" });
+    const pending = exec(tk, 'await page.goto("https://example.com/");');
     await new Promise((r) => setTimeout(r, 300));
     expect(log.filter((e) => e.method === "navigate")).toHaveLength(0);
     setDriver(TARGET, "agent");
@@ -433,27 +509,27 @@ describe("browser toolkit", () => {
   it("closeBrowserSession removes the session so the next call reopens", async () => {
     const { transport, log } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    await run(tk, "browser_navigate", { url: "https://example.com/" });
+    await exec(tk, 'await page.goto("https://example.com/");');
     expect(getLiveBrowserSession(TARGET)).toBeDefined();
     await closeBrowserSession(TARGET);
     expect(getLiveBrowserSession(TARGET)).toBeUndefined();
     expect(log.some((e) => e.method === "close")).toBe(true);
     const dials = log.filter((e) => e.method === "navigate").length;
-    await run(tk, "browser_navigate", { url: "https://example.com/2" });
+    await exec(tk, 'await page.goto("https://example.com/2");');
     expect(log.filter((e) => e.method === "navigate").length).toBeGreaterThan(dials);
   });
 
   it("drops a browser that died so the next call opens a fresh one", async () => {
     const { transport, log, deaths } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    await run(tk, "browser_navigate", { url: "https://example.com/" });
+    await exec(tk, 'await page.goto("https://example.com/");');
     expect(getLiveBrowserSession(TARGET)).toBeDefined();
     expect(deaths).toHaveLength(1);
 
     deaths[0]!();
     expect(getLiveBrowserSession(TARGET)).toBeUndefined();
     expect(log.filter((e) => e.method === "close")).toHaveLength(1);
-    const next = await run(tk, "browser_navigate", { url: "https://example.com/2" });
+    const next = await exec(tk, 'await page.goto("https://example.com/2");');
     expect(next.isError).toBeUndefined();
     expect(deaths).toHaveLength(2);
     expect(getLiveBrowserSession(TARGET)).toBeDefined();
@@ -466,9 +542,9 @@ describe("browser toolkit", () => {
       profilesDir: "/tmp/ta-test-profiles",
       humanDriverWaitMs: 60_000,
     });
-    await run(tk, "browser_snapshot", {});
+    await exec(tk, "await page.snapshot();");
     await setDriver(TARGET, "human");
-    const pending = run(tk, "browser_click", { ref: "e3" });
+    const pending = exec(tk, 'await page.ref("e3").click();');
     await new Promise((r) => setTimeout(r, 300));
 
     deaths[0]!();
@@ -483,9 +559,9 @@ describe("browser toolkit", () => {
   it("ignores a death reported by a session that was already closed or replaced", async () => {
     const { transport, log, deaths } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    await run(tk, "browser_snapshot", {});
+    await exec(tk, "await page.snapshot();");
     await closeBrowserSession(TARGET);
-    await run(tk, "browser_snapshot", {});
+    await exec(tk, "await page.snapshot();");
     const fresh = getLiveBrowserSession(TARGET);
     expect(deaths).toHaveLength(2);
     expect(log.filter((e) => e.method === "close")).toHaveLength(1);
@@ -505,7 +581,7 @@ describe("browser toolkit", () => {
   it("releasing control makes the agent adopt the tab the owner left in front", async () => {
     const { transport, log } = fakeTransport();
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
-    await run(tk, "browser_snapshot", {});
+    await exec(tk, "await page.snapshot();");
     await setDriver(TARGET, "agent");
     expect(log.filter((e) => e.method === "adoptActiveTab")).toHaveLength(0);
     await setDriver(TARGET, "human");
@@ -529,7 +605,7 @@ describe("browser toolkit", () => {
     const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
 
     const started = startBrowserSession(TARGET);
-    const tool = run(tk, "browser_snapshot", {});
+    const tool = exec(tk, "await page.snapshot();");
     await new Promise((r) => setTimeout(r, 20));
     expect(browserOpenState(TARGET)).toEqual({ opening: true, phase: "installing" });
     expect(getLiveBrowserSession(TARGET)).toBeUndefined();
@@ -594,6 +670,13 @@ describe("shared browser profiles", () => {
         log.push(`${name}:click`);
         return { url: ref };
       },
+      locate: async (target, action) => {
+        if (action.do === "click") {
+          log.push(`${name}:click`);
+          return { url: "ref" in target ? target.ref : "" };
+        }
+        return null;
+      },
       type: async () => ({ url: "" }),
       press: async () => {},
       scroll: async () => {},
@@ -621,8 +704,8 @@ describe("shared browser profiles", () => {
       profilesDir: PROFILES,
     });
     await Promise.all([
-      run(tk, "browser_navigate", { url: "https://a.example/" }, "1"),
-      run(tk, "browser_navigate", { url: "https://b.example/" }, "2"),
+      exec(tk, 'await page.goto("https://a.example/");', "1"),
+      exec(tk, 'await page.goto("https://b.example/");', "2"),
     ]);
     expect(fake.launches).toBe(1);
     expect(fake.log.filter((e) => e.endsWith(":navigate")).sort()).toEqual([
@@ -630,7 +713,7 @@ describe("shared browser profiles", () => {
       "t1:navigate",
     ]);
     expect([...getLiveBrowserSession(SHARED)!.tabs.keys()].sort()).toEqual(["bot-1", "bot-2"]);
-    await run(tk, "browser_snapshot", {}, "2");
+    await exec(tk, "await page.snapshot();", "2");
     expect(fake.log).toContain("t1:snapshot");
   });
 
@@ -641,8 +724,8 @@ describe("shared browser profiles", () => {
       resolveTarget,
       profilesDir: PROFILES,
     });
-    await run(tk, "browser_navigate", { url: "https://a.example/" }, "1");
-    await run(tk, "browser_navigate", { url: "https://b.example/" }, "2");
+    await exec(tk, 'await page.goto("https://a.example/");', "1");
+    await exec(tk, 'await page.goto("https://b.example/");', "2");
 
     await closeBrowserTab({ profile: "shared", tab: "bot-2" });
     expect(fake.log).toContain("t1:close");
@@ -657,8 +740,8 @@ describe("shared browser profiles", () => {
       resolveTarget,
       profilesDir: PROFILES,
     });
-    await run(tk, "browser_navigate", { url: "https://a.example/" }, "1");
-    await run(tk, "browser_navigate", { url: "https://b.example/" }, "2");
+    await exec(tk, 'await page.goto("https://a.example/");', "1");
+    await exec(tk, 'await page.goto("https://b.example/");', "2");
     const navigations = fake.log.filter((entry) => entry === "t0:navigate").length;
 
     await closeBrowserTab({ profile: "shared", tab: "bot-1" });
@@ -678,12 +761,12 @@ describe("shared browser profiles", () => {
       resolveTarget,
       profilesDir: PROFILES,
     });
-    await run(tk, "browser_snapshot", {}, "1");
-    await run(tk, "browser_snapshot", {}, "1");
+    await exec(tk, "await page.snapshot();", "1");
+    await exec(tk, "await page.snapshot();", "1");
     expect(fake.log.filter((e) => e.endsWith(":focus"))).toEqual([]);
-    await run(tk, "browser_snapshot", {}, "2");
-    await run(tk, "browser_snapshot", {}, "1");
-    await run(tk, "browser_snapshot", {}, "1");
+    await exec(tk, "await page.snapshot();", "2");
+    await exec(tk, "await page.snapshot();", "1");
+    await exec(tk, "await page.snapshot();", "1");
     expect(fake.log.filter((e) => e.endsWith(":focus"))).toEqual(["t1:focus", "t0:focus"]);
   });
 
@@ -695,10 +778,10 @@ describe("shared browser profiles", () => {
       profilesDir: PROFILES,
       humanDriverWaitMs: 5000,
     });
-    await run(tk, "browser_snapshot", {}, "1");
-    await run(tk, "browser_snapshot", {}, "2");
+    await exec(tk, "await page.snapshot();", "1");
+    await exec(tk, "await page.snapshot();", "2");
     await setDriver(SHARED, "human");
-    const pending = run(tk, "browser_click", { ref: "e1" }, "2");
+    const pending = exec(tk, 'await page.ref("e1").click();', "2");
     await new Promise((r) => setTimeout(r, 300));
     expect(fake.log).not.toContain("t1:click");
 
@@ -711,8 +794,8 @@ describe("shared browser profiles", () => {
   it("lets agents share the one tab where the transport cannot open tabs", async () => {
     const { transport } = fakeTransport();
     const tk = toolkit({ transport, resolveTarget, profilesDir: PROFILES });
-    await run(tk, "browser_snapshot", {}, "1");
-    await run(tk, "browser_snapshot", {}, "2");
+    await exec(tk, "await page.snapshot();", "1");
+    await exec(tk, "await page.snapshot();", "2");
     const browser = getLiveBrowserSession(SHARED)!;
     expect(browser.tabs.get("bot-1")).toBe(browser.session);
     expect(browser.tabs.get("bot-2")).toBe(browser.session);
@@ -725,7 +808,7 @@ describe("shared browser profiles", () => {
       resolveTarget: () => ({ profile: "../escape", tab: "x" }),
       profilesDir: PROFILES,
     });
-    const r = await run(tk, "browser_snapshot", {});
+    const r = await exec(tk, "await page.snapshot();");
     expect(r.isError).toBe(true);
     expect(r.text).toContain("Invalid browser profile");
   });

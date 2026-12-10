@@ -31,6 +31,7 @@ const browser = (s: Partial<BrowserStatus> = {}): BrowserStatus => ({
   driver: "agent",
   mode: "vnc",
   scale: 2,
+  takeover: null,
   starting: false,
   phase: null,
   error: null,
