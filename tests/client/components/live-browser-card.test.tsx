@@ -101,6 +101,7 @@ beforeEach(() => {
     driver: "agent",
     mode: "vnc",
     scale: 1,
+    takeover: null,
     starting: false,
     phase: null,
     error: null,

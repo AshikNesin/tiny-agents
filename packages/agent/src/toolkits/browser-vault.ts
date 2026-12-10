@@ -380,7 +380,7 @@ export function createBrowserVaultTools(options: BrowserVaultOptions, page: Brow
         "(or username), or a card's number, expiry, security code and name. Find the handle with " +
         "vault_list. Only fills on the item's exact origins. Pass `ref` from the last snapshot " +
         "for a single field; otherwise the fields are found by their form markup. Type the " +
-        "username yourself with browser_type if you prefer. " +
+        "username yourself with browser_run if you prefer. " +
         VAULT_RULE,
       parameters: Type.Object({
         handle: Type.String({ minLength: 1, maxLength: 64 }),
