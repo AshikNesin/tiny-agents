@@ -218,7 +218,7 @@ describe("Memory pages API routes", () => {
     });
     expect(listed.body.data?.botPages[botId]?.[0]?.content).toBe("- Uses Vite+");
 
-    await db.insert(guests).values({ userId: GUEST_ID, invitedBy: OWNER_ID });
+    await db.insert(guests).values({ userId: GUEST_ID });
     const guestList = await api(app, "/api/v1/memory/pages", { token: guestToken });
     expect(guestList.status).toBe(403);
     const guestSave = await api(app, "/api/v1/memory/pages", {
