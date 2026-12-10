@@ -78,6 +78,19 @@ describe("compact snapshot", () => {
     const out = compactSnapshot(`- link "Ad" [ref=e5]:\n  - /url: ${long}`);
     expect(out).toBe(`- link "Ad" [ref=e5] [url=${long.slice(0, 200)}…]`);
   });
+
+  it("keeps only interactive controls and their structural ancestors when interactive is true", () => {
+    const out = compactSnapshot(HACKER_NEWS, { interactive: true });
+    expect(out).toBe(
+      [
+        "- table [ref=e30]:",
+        '    - link "upvote" [ref=e36] [url=vote?id=50535230&how=up&goto=news]',
+        '    - link "GPT-6.2 Astra and Sol" [ref=e40] [url=https://openai.com/index/introducing-gpt-6-2-astra-sol/]',
+        '    - link "openai.com" [ref=e42] [url=from?site=openai.com]',
+        "    - generic [ref=e48]: jasondavies",
+      ].join("\n"),
+    );
+  });
 });
 
 describe("snapshot query", () => {

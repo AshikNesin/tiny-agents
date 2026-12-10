@@ -6,19 +6,9 @@ const DROP_STEP = 10;
 
 const KEEP_PAGE_READS = 2;
 const PAGE_READ_STEP = 5;
-const PAGE_READ_TOOLS = new Set([
-  "browser_snapshot",
-  "browser_read_text",
-  "browser_navigate",
-  "browser_back",
-  "browser_click",
-  "browser_type",
-  "browser_press_key",
-  "browser_wait_for",
-  "browser_tabs",
-]);
-const SNAPSHOT_TOOLS = new Set(["browser_snapshot", "browser_read_text"]);
+const PAGE_READ_TOOLS = new Set(["browser_run", "browser_handoff"]);
 const LONG_READ_CHARS = 2_000;
+const FIRST_LINE_LIMIT = 300;
 
 export const CONTEXT_TRIM = "context-trim";
 
@@ -80,7 +70,7 @@ function trimOldPageReads(
     const text = message.content.find((block): block is TextContent => block.type === "text");
     const first = text?.text.split("\n")[0];
     const kept: TextContent[] =
-      first && !SNAPSHOT_TOOLS.has(message.toolName) ? [{ type: "text", text: first }] : [];
+      first && first.length <= FIRST_LINE_LIMIT ? [{ type: "text", text: first }] : [];
     return { ...message, content: [...kept, READ_DROPPED_NOTE] };
   });
 }

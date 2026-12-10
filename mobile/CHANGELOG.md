@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.2
+
+### Patch Changes
+
+- Include takeover reason on browser live status
+
 ## 0.25.1
 
 ### Patch Changes
