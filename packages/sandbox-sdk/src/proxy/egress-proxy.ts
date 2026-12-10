@@ -4,6 +4,10 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import net from "node:net";
 import { isIP } from "node:net";
 
+export const PROXY_PLACEHOLDER_PREFIX = "ta_ph_";
+
+const PLACEHOLDER_PATTERN = /ta_ph_[0-9a-f]{12,}/g;
+
 export interface ProxySecretBinding {
   id?: string;
   placeholder?: string;
@@ -120,17 +124,42 @@ async function resolveSafeAddress(host: string, allowLoopback: boolean): Promise
   return records[0]!.address;
 }
 
+function secretForms(secret: string): string[] {
+  if (secret.length < 4) return [];
+  const utf8 = Buffer.from(secret, "utf8");
+  const forms = new Set<string>([
+    secret,
+    utf8.toString("base64"),
+    utf8.toString("base64").replace(/=+$/, ""),
+    utf8.toString("base64url"),
+    utf8.toString("hex"),
+    encodeURIComponent(secret),
+    JSON.stringify(secret).slice(1, -1),
+  ]);
+  return [...forms].filter((form) => form.length >= 4).sort((a, b) => b.length - a.length);
+}
+
 function redactSecrets(buffer: Buffer, secrets: readonly string[]): Buffer {
   if (secrets.length === 0) return buffer;
   let text = buffer.toString("utf8");
   let changed = false;
   for (const secret of secrets) {
-    if (secret && text.includes(secret)) {
-      text = text.split(secret).join("[REDACTED]");
-      changed = true;
+    for (const form of secretForms(secret)) {
+      if (text.includes(form)) {
+        text = text.split(form).join("[REDACTED]");
+        changed = true;
+      }
     }
   }
   return changed ? Buffer.from(text, "utf8") : buffer;
+}
+
+function collectPlaceholderTokens(texts: readonly string[]): Set<string> {
+  const found = new Set<string>();
+  for (const text of texts) {
+    for (const match of text.matchAll(PLACEHOLDER_PATTERN)) found.add(match[0]);
+  }
+  return found;
 }
 
 export async function startEgressProxy(options: EgressProxyOptions = {}): Promise<EgressProxy> {
@@ -200,6 +229,20 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
       const bodyText = body.toString("utf8");
       const requestPath = `${target.pathname}${target.search}`;
       const activeSecrets: string[] = [];
+
+      const headerValues = Object.values(headers).flatMap((v) => (Array.isArray(v) ? v : [v]));
+      const seenPlaceholders = collectPlaceholderTokens([requestPath, bodyText, ...headerValues]);
+      const knownPlaceholders = new Set([...bindings.values()].map((b) => b.placeholder));
+      for (const token of seenPlaceholders) {
+        if (!knownPlaceholders.has(token)) {
+          sendDenied(
+            res,
+            403,
+            "Unrecognized or revoked secret placeholder cannot be forwarded upstream.",
+          );
+          return;
+        }
+      }
 
       for (const binding of bindings.values()) {
         let sawPlaceholder =
@@ -333,7 +376,8 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
     port,
     bindSecret(binding) {
       const id = binding.id ?? `sec_${randomBytes(6).toString("hex")}`;
-      const placeholder = binding.placeholder ?? `ta_ph_${randomBytes(12).toString("hex")}`;
+      const placeholder =
+        binding.placeholder ?? `${PROXY_PLACEHOLDER_PREFIX}${randomBytes(12).toString("hex")}`;
       const stored: StoredBinding = {
         id,
         placeholder,

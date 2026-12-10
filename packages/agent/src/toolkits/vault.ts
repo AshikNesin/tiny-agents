@@ -1,6 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import { Type } from "typebox";
-import type { JsonObject, ToolExecutionApi } from "@earendil-works/pi-durable";
+import { section, type JsonObject, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { z } from "zod";
 import { gateApproved, type GateHooks, type GatePlan } from "../approvals";
 import type { Capability } from "../capabilities";
@@ -25,8 +25,53 @@ import { fail } from "./result";
 
 const VAULT_APPROVAL_TTL_MS = 10 * 60_000;
 
+export const VAULT_SECTION_KEY = "vault_manifest";
+
+const MAX_MANIFEST_ITEMS = 25;
+
 export interface VaultToolkitOptions {
   broker?: VaultBroker;
+}
+
+function compactItemLine(item: VaultItemMeta): string {
+  const details: string[] = [item.kind];
+  if (item.origins.length > 0) details.push(`→ ${item.origins.join(", ")}`);
+  if (item.allowedHosts.length > 0) details.push(`→ ${item.allowedHosts.join(", ")}`);
+  if (item.username) details.push(`user:${item.username}`);
+  if (item.card) details.push(`${item.card.brand} ••${item.card.last4}`);
+  if (item.hasTotp) details.push("totp");
+  if (item.kind === "api_key" && item.approval !== "every_use") details.push("ro-auto");
+  else if (item.approval === "every_use") details.push("ask");
+  const hint = item.whenToUse ? ` — ${item.whenToUse}` : "";
+  return `- ${item.handle} (${details.join("; ")}): ${item.label}${hint}`;
+}
+
+export function renderVaultManifest(items: readonly VaultItemMeta[]): string | undefined {
+  if (items.length === 0) return undefined;
+  const shown = items.slice(0, MAX_MANIFEST_ITEMS).map(compactItemLine);
+  const remaining = items.length - shown.length;
+  if (remaining > 0) {
+    shown.push(`(+${remaining} more; call vault_list with query, tool or origin to search)`);
+  }
+  return [
+    "Vault handles available to you (opaque handles only; never ask for or repeat raw secrets):",
+    ...shown,
+  ].join("\n");
+}
+
+function matchesQuery(item: VaultItemMeta, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return [
+    item.handle,
+    item.label,
+    item.kind,
+    item.username ?? "",
+    item.whenToUse ?? "",
+    ...item.origins,
+    ...item.allowedHosts,
+    ...item.tools,
+  ].some((field) => field.toLowerCase().includes(needle));
 }
 
 function describeItem(item: VaultItemMeta): string {
@@ -236,11 +281,15 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
     summary: "List the vault items the bot may use (handles only)",
     policy: { readOnly: true },
     description:
-      "List the owner's vault items you may use: logins, cards and API keys, by handle. " +
+      "List or search the owner's vault items you may use: logins, cards and API keys, by handle. " +
+      "Check the ambient vault manifest in your context first; call this to filter or search large vaults. " +
       "Pass a handle to browser_fill_secret, browser_enter_code or http_request (auth) to use one; " +
       "the value goes straight into the page or request and you never see it. " +
       VAULT_RULE,
     parameters: Type.Object({
+      query: Type.Optional(
+        Type.String({ maxLength: 100, description: "Search handles, labels, hosts or origins" }),
+      ),
       tool: Type.Optional(
         Type.String({ maxLength: 64, description: "Only items this tool may use" }),
       ),
@@ -255,11 +304,14 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
     execute: async (args, api) => {
       if (!broker) return fail("The vault is not configured.");
       try {
-        const items = await broker.list({
+        const listed = await broker.list({
           conversation: Number(api.conversationId),
           ...(args.tool ? { tool: args.tool } : {}),
           ...(args.origin ? { origin: args.origin } : {}),
         });
+        const items = args.query
+          ? listed.filter((item) => matchesQuery(item, args.query!))
+          : listed;
         if (items.length === 0) {
           return {
             output: [
@@ -280,12 +332,24 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
     },
   });
 
+  const manifest = broker
+    ? section(VAULT_SECTION_KEY, async (input) => {
+        try {
+          const items = await broker.list({ conversation: Number(input.conversationId) });
+          return renderVaultManifest(items);
+        } catch {
+          return undefined;
+        }
+      })
+    : undefined;
+
   return defineToolkit({
     id: "vault",
     deferred: true,
     name: "Vault",
     description: "Uses your saved logins, cards and API keys without seeing them",
     tools: [vaultList],
+    ...(manifest ? { sections: [manifest] } : {}),
     offered: () => Boolean(broker),
     ...(broker ? {} : { setupHint: "Configure the vault (see docs/features/vault.md)." }),
   });

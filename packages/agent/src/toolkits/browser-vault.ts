@@ -45,7 +45,7 @@ async function currentOrigin(session: BrowserSession): Promise<string> {
   return session.origin();
 }
 
-type FillableField = "password" | "username" | "card";
+type FillableField = "login" | "password" | "username" | "card";
 
 function expiryParts(value: SecretValue, wrap: (v: string) => SecretValue) {
   const [month = "", year = ""] = value.reveal().split("/");
@@ -378,17 +378,29 @@ export function createBrowserVaultTools(options: BrowserVaultOptions, page: Brow
       vault: true,
       description:
         "Fill a vault item into the current page without seeing its value: a login's password " +
-        "(or username), or a card's number, expiry, security code and name. Find the handle with " +
-        "vault_list. Only fills on the item's exact origins. Pass `ref` from the last snapshot " +
-        "for a single field; otherwise the fields are found by their form markup. Type the " +
-        "username yourself with browser_run if you prefer. " +
+        "(or username, or `login` for username + password together), or a card's number, expiry, " +
+        'security code and name. Pass `include_totp: true` with `field: "login"` when a 2FA code ' +
+        "box is on the same form. Only fills on the item's exact origins. Pass `ref` from the last " +
+        "snapshot for a single field; otherwise the fields are found by their form markup. " +
         VAULT_RULE,
       parameters: Type.Object({
         handle: Type.String({ minLength: 1, maxLength: 64 }),
         field: Type.Optional(
-          Type.Union([Type.Literal("password"), Type.Literal("username"), Type.Literal("card")], {
-            description: "Default: password for logins, card for cards",
-          }),
+          Type.Union(
+            [
+              Type.Literal("login"),
+              Type.Literal("password"),
+              Type.Literal("username"),
+              Type.Literal("card"),
+            ],
+            {
+              description:
+                "Default: password for logins, card for cards; use login for username+password atomically",
+            },
+          ),
+        ),
+        include_totp: Type.Optional(
+          Type.Boolean({ description: "With field: 'login', also fill a TOTP code if present" }),
         ),
         ref: Type.Optional(Type.String({ minLength: 2, maxLength: 32 })),
       }),
@@ -414,6 +426,12 @@ export function createBrowserVaultTools(options: BrowserVaultOptions, page: Brow
               if (chosen === "card") {
                 if (item.kind !== "card") return [];
                 return ["card_number", "card_expiry", "card_cvc", "card_holder"];
+              }
+              if (chosen === "login") {
+                if (item.kind !== "login") return [];
+                return args.include_totp && item.hasTotp
+                  ? ["username", "password", "totp"]
+                  : ["username", "password"];
               }
               return item.kind === "login" ? [chosen] : [];
             },
@@ -452,6 +470,28 @@ export function createBrowserVaultTools(options: BrowserVaultOptions, page: Brow
                     key: "card_holder",
                     autocomplete: "cc-name",
                     value: values.card_holder,
+                  });
+                }
+              } else if (chosen === "login") {
+                if (values.username) {
+                  fields.push({
+                    key: "username",
+                    autocomplete: "username",
+                    value: values.username,
+                  });
+                }
+                if (values.password) {
+                  fields.push({
+                    key: "password",
+                    autocomplete: "current-password",
+                    value: values.password,
+                  });
+                }
+                if (values.totp) {
+                  fields.push({
+                    key: "code",
+                    autocomplete: "one-time-code",
+                    value: values.totp,
                   });
                 }
               } else {

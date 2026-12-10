@@ -23,6 +23,7 @@ export {
   type SshEndpoint,
 } from "./subpaths/ssh";
 export {
+  PROXY_PLACEHOLDER_PREFIX,
   startEgressProxy,
   type BoundSecret,
   type EgressProxy,

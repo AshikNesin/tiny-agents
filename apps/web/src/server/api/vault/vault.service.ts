@@ -319,15 +319,20 @@ export async function planUse(use: VaultUse, who: UseContext): Promise<VaultPlan
 
 function approvalOf(
   item: VaultItemRow,
-  use: Pick<VaultUse, "targetKind"> & { granted?: boolean },
+  use: Pick<VaultUse, "targetKind" | "readOnly"> & { granted?: boolean },
   who: UseContext,
 ): { approve: boolean; grantable: boolean } {
+  const isReadOnlyHostApi =
+    item.kind === "api_key" && use.targetKind === "host" && use.readOnly === true;
   const approval = effectiveApproval(item);
   const everyUse =
     approval === "every_use" ||
     use.targetKind === "command" ||
     use.targetKind === "window" ||
     who.shared === true;
+  if (!everyUse && isReadOnlyHostApi) {
+    return { approve: false, grantable: false };
+  }
   return {
     approve: everyUse || (approval === "per_conversation" && !use.granted),
     grantable: !everyUse,
