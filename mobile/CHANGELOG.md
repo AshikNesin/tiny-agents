@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+
+### Minor Changes
+
+- Support Markdown memory pages with shared USER.md and per-bot topics
+
 ## 0.24.2
 
 ### Patch Changes

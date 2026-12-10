@@ -25,7 +25,7 @@ import groot.mobile.data.api.JsonReadListener
 import groot.mobile.data.api.JsonReads
 import groot.mobile.data.api.LiveProfileList
 import groot.mobile.data.api.LiveStatus
-import groot.mobile.data.api.Memory
+import groot.mobile.data.api.MemoryPages
 import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.NotificationSettingsView
@@ -186,11 +186,13 @@ class WireFixturesTest {
     }
 
     @Test
-    fun `memories parse`() {
-        val memories = parsed<List<Memory>>("get-bots-id-memories")
-        assertEquals(listOf("Prefers window seats"), memories.map { it.text })
-        assertEquals("preference", memories[0].category)
-        assertEquals(now, memories[0].createdAt)
+    fun `memory pages parse`() {
+        val pages = parsed<MemoryPages>("get-memory-pages")
+        assertEquals(listOf("USER.md"), pages.ownerPages.map { it.path })
+        assertEquals("- Prefers window seats", pages.ownerPages[0].content)
+        assertEquals("owner", pages.ownerPages[0].scope)
+        assertEquals(1800, pages.limits.userMd)
+        assertEquals(now, pages.ownerPages[0].createdAt)
     }
 
     @Test
@@ -441,7 +443,7 @@ class WireFixturesTest {
             "get-bots-id" to obj(Bot::from),
             "get-bots-id-chats" to obj { it.arr("chats").mapObjects(PastChat::from) },
             "get-bots-id-chats-chatid" to obj(PastChatView::from),
-            "get-bots-id-memories" to obj { it.arr("memories").mapObjects(Memory::from) },
+            "get-memory-pages" to obj(MemoryPages::from),
             "get-bots-id-messages" to obj(ChatPage::from),
             "get-bots-id-stream" to obj(BotStreamEvent::from),
             "get-capabilities" to obj { it.arr("capabilities").mapObjects(Capability::from) },
@@ -501,9 +503,6 @@ class WireFixturesTest {
             "get-bots-id-browser" to setOf("$.profile"),
             "get-bots-id-chats-chatid" to setOf("$.state.cursor"),
             "get-bots-id-computer" to setOf("$.profile"),
-            "get-bots-id-memories" to setOf(
-                "$.memories[].supersededAt", "$.memories[].supersededById", "$.memories[].until", "$.memories[].updatedAt",
-            ),
             "get-bots-id-stream" to setOf("$.state.cursor"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
             "get-capabilities" to setOf("$.capabilities[].tools[].chatOnly"),

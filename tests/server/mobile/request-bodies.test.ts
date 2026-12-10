@@ -23,8 +23,6 @@ const SAMPLES = path.join(
 const UNREACHED: Record<string, string> = {
   "code.addGithubDraft":
     "A GitHub draft needs an open PR review. The route parses the same draftSchema for code.addReviewDraft, which reaches it.",
-  createMemory: "Retired in favor of PUT /memory/pages; pending Android client migration.",
-  updateMemory: "Retired in favor of PUT /memory/pages; pending Android client migration.",
 };
 
 interface Sample {

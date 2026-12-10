@@ -494,24 +494,131 @@ data class Skill(
     }
 }
 
-data class Memory(
+data class MemoryPage(
     val id: String,
-    val botId: String,
-    val text: String,
-    val category: String,
-    val status: String,
+    val scope: String,
+    val botId: String?,
+    val path: String,
+    val summary: String,
+    val content: String,
+    val revision: Int,
+    val lastSource: String,
+    val charCount: Int,
+    val charLimit: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryPage(
+            id = json.string("id"),
+            scope = json.string("scope", "bot"),
+            botId = json.stringOrNull("botId"),
+            path = json.string("path"),
+            summary = json.string("summary"),
+            content = json.string("content"),
+            revision = json.int("revision", 1),
+            lastSource = json.string("lastSource", "user"),
+            charCount = json.int("charCount"),
+            charLimit = json.int("charLimit", 3200),
+            createdAt = json.instant("createdAt"),
+            updatedAt = json.instant("updatedAt"),
+        )
+    }
+}
+
+data class MemoryPageLimits(
+    val userMd: Int,
+    val memoryMd: Int,
+    val topicMd: Int,
+    val topicIndex: Int,
+    val summaryMax: Int,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryPageLimits(
+            userMd = json.int("userMd", 1800),
+            memoryMd = json.int("memoryMd", 3200),
+            topicMd = json.int("topicMd", 12000),
+            topicIndex = json.int("topicIndex", 1200),
+            summaryMax = json.int("summaryMax", 140),
+        )
+    }
+}
+
+data class MemoryPages(
+    val ownerPages: List<MemoryPage>,
+    val botPages: Map<String, List<MemoryPage>>,
+    val limits: MemoryPageLimits,
+) {
+    companion object {
+        fun from(json: JSONObject): MemoryPages {
+            val botMap = LinkedHashMap<String, List<MemoryPage>>()
+            val rawBotPages = json.objOrNull("botPages")
+            if (rawBotPages != null) {
+                val keys = rawBotPages.keys()
+                while (keys.hasNext()) {
+                    val botId = keys.next()
+                    botMap[botId] = rawBotPages.arr(botId).mapObjects(MemoryPage::from)
+                }
+            }
+            return MemoryPages(
+                ownerPages = json.arr("ownerPages").mapObjects(MemoryPage::from),
+                botPages = botMap,
+                limits = MemoryPageLimits.from(json.objOrNull("limits") ?: JSONObject()),
+            )
+        }
+    }
+}
+
+data class MemoryPageSaveResult(
+    val page: MemoryPage,
+    val redacted: Boolean,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryPageSaveResult(
+            page = MemoryPage.from(json.objOrNull("page") ?: JSONObject()),
+            redacted = json.bool("redacted"),
+        )
+    }
+}
+
+data class MemoryRevision(
+    val id: String,
+    val pageId: String,
+    val revision: Int,
     val source: String,
+    val reason: String,
+    val previousContent: String,
+    val content: String,
+    val previousSummary: String,
+    val summary: String,
     val createdAt: Long,
 ) {
     companion object {
-        fun from(json: JSONObject) = Memory(
+        fun from(json: JSONObject) = MemoryRevision(
             id = json.string("id"),
-            botId = json.string("botId"),
-            text = json.string("text"),
-            category = json.string("category", "fact"),
-            status = json.string("status", "active"),
-            source = json.string("source", "manual"),
+            pageId = json.string("pageId"),
+            revision = json.int("revision", 1),
+            source = json.string("source", "user"),
+            reason = json.string("reason"),
+            previousContent = json.string("previousContent"),
+            content = json.string("content"),
+            previousSummary = json.string("previousSummary"),
+            summary = json.string("summary"),
             createdAt = json.instant("createdAt"),
+        )
+    }
+}
+
+data class MemoryDreamResult(
+    val changed: Int,
+    val paths: List<String>,
+    val skippedReason: String?,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryDreamResult(
+            changed = json.int("changed"),
+            paths = json.arr("paths").strings(),
+            skippedReason = json.stringOrNull("skippedReason"),
         )
     }
 }

@@ -92,7 +92,7 @@ paths are under `/api/v1`. `{surface}` is `browser` or `computer`.
 | Tasks | `tasks` | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id` |
 | Routines | `routines` | `GET /routines`, `POST /routines`, `PATCH /routines/:id`, `DELETE /routines/:id`, `POST /routines/:id/run`, `POST /routines/:id/pause`, `POST /routines/:id/resume`, `GET /routines/:id/runs` |
 | Skills | `skills` | `GET /skills`, `POST /skills`, `PATCH /skills/:id`, `DELETE /skills/:id` |
-| Memory | `memory?botId={botId}` | `GET /bots/:id/memories`, `POST /bots/:id/memories`, `PATCH /memories/:id`, `DELETE /memories/:id` |
+| Memory | `memory?botId={botId}` | `GET /memory/pages`, `PUT /memory/pages`, `DELETE /memory/pages/:id`, `GET /memory/pages/:id/revisions`, `POST /memory/pages/:id/undo`, `POST /memory/bots/:id/dream` |
 | Connections | `connections` | `GET /connections`, `POST /connections` (step-up), `PATCH /connections/:id`, `DELETE /connections/:id` (step-up), `POST /connections/:id/reconnect`, `POST /connections/:id/authorize`, `PATCH /connections/:id/tools/:server` |
 | Vault | `vault` | `GET /vault`, `GET /vault/items/:handle`, `POST /vault/step-up`, `POST /vault/items/:handle/reveal`, `PUT /vault/items/:handle`, `DELETE /vault/items/:handle` (the last three with step-up) |
 | Code | `code` | `GET /code/status`, `GET /code/events`, `GET /code/threads?view=archived` |
