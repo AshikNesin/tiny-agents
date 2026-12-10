@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "917008a9-720f-4754-ad1d-55626c9b5c77",
+  "id": "6b5bb808-18e8-42a9-9c52-fdc14c5d3c2c",
   "prevId": "e07c56cd-9754-4516-bd8a-b46c8757a28c",
   "tables": {
     "bot_chats": {
@@ -2341,15 +2341,6 @@
           "columnsFrom": ["skill_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "skill_revisions_bot_id_bots_id_fk": {
-          "name": "skill_revisions_bot_id_bots_id_fk",
-          "tableFrom": "skill_revisions",
-          "tableTo": "bots",
-          "columnsFrom": ["bot_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

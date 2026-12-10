@@ -22,6 +22,7 @@ import {
   notificationLog,
   promptRevisions,
   routines,
+  skillRevisions,
   uploads,
   vaultAuditEvents,
   vaultItems,
@@ -174,6 +175,10 @@ export const BOT_RESOURCES = {
   notificationLog: retained("the record of notifications sent outlives the bot they were about", [
     notificationLog.botId,
   ]),
+  skillHistory: retained(
+    "a skill's revision history keeps naming the bot that wrote each revision after the bot is gone",
+    [skillRevisions.botId],
+  ),
   history: retained(
     "PRD §5.1: conversation history (the current chat, past chats, routines) and the uploads its messages attach stay in agent.db; Phase 2 adds cleanup",
     [uploads.botId],

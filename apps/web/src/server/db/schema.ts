@@ -122,7 +122,7 @@ export const skillRevisions = sqliteTable(
       .references(() => skills.id, { onDelete: "cascade" }),
     revision: integer("revision").notNull(),
     source: text("source").notNull(),
-    botId: text("bot_id").references(() => bots.id, { onDelete: "set null" }),
+    botId: text("bot_id"),
     reason: text("reason").notNull().default(""),
     description: text("description").notNull(),
     body: text("body").notNull(),

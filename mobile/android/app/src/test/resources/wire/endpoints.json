@@ -509,6 +509,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/skills/:id/revisions"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/storage/files"
   },
   {
@@ -1094,6 +1098,10 @@
   {
     "method": "POST",
     "path": "/api/v1/skills"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/skills/:id/revisions/:revision/restore"
   },
   {
     "method": "POST",
