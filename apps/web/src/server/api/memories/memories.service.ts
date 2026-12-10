@@ -1,63 +1,86 @@
-import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import { db, memories } from "../../db";
+import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
+import { app } from "../../app-root";
 import { requireBot } from "../bots/bots.identity";
-import { type MemoryCategory, type MemoryRecord } from "./memories.domain";
-import type { MemoryStatus } from "../../../shared/machines/memory";
-import { memoryLedger, type MemoryRow } from "./memories.ledger";
-import type { CreateMemoryDTO, UpdateMemoryDTO } from "./memories.schema";
+import type { SaveMemoryPageDTO } from "./memories.schema";
+import type {
+  MemoryDreamResult,
+  MemoryExportResponse,
+  MemoryPageRevisionsResponse,
+  MemoryPageSaveResult,
+  MemoryPagesResponse,
+} from "../../../shared/api/memories";
+import {
+  exportAllMemoryMarkdown,
+  listAllMemoryPages,
+  listPageRevisions,
+  softDeleteMemoryPage,
+  toPageRecord,
+  toRevisionRecord,
+  undoMemoryPage,
+  upsertMemoryPage,
+} from "./memories.pages";
+import { dreamBotMemories } from "./memories.tidy";
 
-function toRecord(row: MemoryRow): MemoryRecord {
-  return {
-    id: row.id,
-    botId: row.botId,
-    text: row.text,
-    category: row.category as MemoryCategory,
-    status: row.status,
-    source: row.source === "manual" ? "manual" : "capture",
-    until: row.until?.toISOString() ?? null,
-    supersededById: row.supersededById,
-    supersededAt: row.supersededAt?.toISOString() ?? null,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
+export async function listPages(): Promise<MemoryPagesResponse> {
+  const { ownerPages, botPages } = listAllMemoryPages();
+  return { ownerPages, botPages, limits: MEMORY_PAGE_LIMITS };
 }
 
-async function findMemory(id: string): Promise<MemoryRow> {
-  const row = await db.query.memories.findFirst({ where: eq(memories.id, id) });
-  if (!row) throw Boom.notFound("Memory not found");
-  return row;
+export async function savePage(data: SaveMemoryPageDTO): Promise<MemoryPageSaveResult> {
+  let botId: string | null = null;
+  if (data.scope === "bot") {
+    if (!data.botId) throw Boom.badRequest("botId is required for bot memory pages");
+    botId = await requireBot(data.botId);
+  }
+  const result = upsertMemoryPage({
+    botId,
+    path: data.path,
+    content: data.content,
+    summary: data.summary,
+    source: "user",
+    reason: data.reason ?? "Edited in Memory",
+    expectedRevision: data.expectedRevision,
+  });
+  if (result.status === "invalid_path") throw Boom.badRequest(result.message);
+  if (result.status === "over_budget") {
+    throw Boom.badRequest(
+      `${result.path} exceeds its ${result.charLimit}-character limit (${result.charCount} chars).`,
+    );
+  }
+  if (result.status === "conflict") {
+    throw Boom.conflict(
+      `This page was updated to revision ${result.currentRevision} while you were editing. Reload to see the latest version.`,
+    );
+  }
+  return { page: toPageRecord(result.page), redacted: result.redacted };
 }
 
-export async function list(id: string, includeArchived = false): Promise<MemoryRecord[]> {
-  const botId = await requireBot(id);
-  const statuses: MemoryStatus[] = includeArchived
-    ? ["active", "superseded", "archived", "expired"]
-    : ["active", "superseded"];
-  return (await memoryLedger(botId).history(statuses)).map(toRecord);
-}
-
-export async function create(id: string, data: CreateMemoryDTO): Promise<MemoryRecord> {
-  const botId = await requireBot(id);
-  const { rows } = await memoryLedger(botId).add(
-    [{ text: data.text, category: data.category, until: data.until ?? null }],
-    { source: "manual" },
-  );
-  return toRecord(rows[0]!);
-}
-
-export async function update(id: string, data: UpdateMemoryDTO): Promise<MemoryRecord> {
-  const row = await findMemory(id);
-  const ledger = memoryLedger(row.botId);
-  const { restore, ...change } = data;
-  let updated = await ledger.edit(id, change);
-  if (!updated) throw Boom.notFound("Memory not found");
-  if (restore) updated = (await ledger.restore(updated.id)) ?? updated;
-  return toRecord(updated);
-}
-
-export async function remove(id: string): Promise<{ deleted: true }> {
-  const row = await findMemory(id);
-  await memoryLedger(row.botId).tombstone([id]);
+export async function deletePage(id: string): Promise<{ deleted: true }> {
+  const removed = softDeleteMemoryPage({ id, source: "user", reason: "Deleted in Memory" });
+  if (!removed) throw Boom.notFound("Memory page not found");
   return { deleted: true };
+}
+
+export async function pageRevisions(id: string): Promise<MemoryPageRevisionsResponse> {
+  return { revisions: listPageRevisions(id).map(toRevisionRecord) };
+}
+
+export async function undoPage(id: string): Promise<MemoryPageSaveResult> {
+  const page = undoMemoryPage(id);
+  return { page: toPageRecord(page), redacted: false };
+}
+
+export async function dreamBot(id: string): Promise<MemoryDreamResult> {
+  const botId = await requireBot(id);
+  const sideCaller = app().sideCaller;
+  if (!sideCaller) {
+    return { changed: 0, paths: [], skippedReason: "No model configured for memory consolidation" };
+  }
+  return dreamBotMemories(botId, sideCaller, { force: true });
+}
+
+export async function exportAll(): Promise<MemoryExportResponse> {
+  const { markdown, pageCount } = exportAllMemoryMarkdown();
+  return { markdown, pageCount, exportedAt: new Date().toISOString() };
 }

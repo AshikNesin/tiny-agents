@@ -150,9 +150,10 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
   await chat(bot.id, "wire-turn-0001", "first");
   await send(`/bots/${bot.id}/reset`, "POST");
   await chat(bot.id, "wire-turn-0002", "hello");
-  await send(`/bots/${bot.id}/memories`, "POST", {
-    text: "Prefers window seats",
-    category: "preference",
+  await send("/memory/pages", "PUT", {
+    scope: "owner",
+    path: "USER.md",
+    content: "- Prefers window seats",
   });
   const routine = await send<{ id: string }>("/routines", "POST", {
     botId: bot.id,
@@ -199,7 +200,7 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
   const past = await r.http("get-bots-id-chats", `${base}/chats`);
   const chatId = (past as { chats: Array<{ id: string }> }).chats[0]!.id;
   await r.http("get-bots-id-chats-chatid", `${base}/chats/${chatId}`);
-  await r.http("get-bots-id-memories", `${base}/memories?includeArchived=true`);
+  await r.http("get-memory-pages", "/api/v1/memory/pages");
   await r.http("get-models", "/api/v1/models");
   await r.http("get-capabilities", "/api/v1/capabilities");
   await r.http("get-routines", "/api/v1/routines");

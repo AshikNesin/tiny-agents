@@ -1,246 +1,197 @@
-import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { and, eq, like } from "drizzle-orm";
-import { createMemoryStore } from "../../../../apps/web/src/server/api/memories/memories.store";
-import { bots, db, memories, routines } from "../../../../apps/web/src/server/db";
-import { resetAppTables, seedBot as seedBotRow, whileTableIsMissing } from "../../fixtures";
+import { MEMORY_PAGE_LIMITS } from "../../../../packages/agent/src/index";
+import { memoryStore } from "../../../../apps/web/src/server/api/memories/memories.store";
+import {
+  exportAllMemoryMarkdown,
+  listPageRevisions,
+  undoMemoryPage,
+  upsertMemoryPage,
+} from "../../../../apps/web/src/server/api/memories/memories.pages";
+import { redactMemorySecrets } from "../../../../apps/web/src/server/api/memories/memories.redact";
+import { bots, db } from "../../../../apps/web/src/server/db";
+import { resetAppTables, seedBot as insertBot, whileTableIsMissing } from "../../fixtures";
 
-const memoryStore = createMemoryStore();
+afterEach(async () => {
+  await resetAppTables();
+});
 
-afterEach(resetAppTables);
-
-async function seedBot() {
-  const bot = await seedBotRow({ name: randomUUID(), modelId: "m" });
+async function seedBot(name = "Test") {
+  const bot = await insertBot({ name, modelId: "m" });
   return { botId: bot.id, conversationId: Number(bot.conversationId) };
 }
 
-const remember = memoryStore.remember!;
-const input = {
-  text: "The owner prefers TypeScript.",
-  category: "preference" as const,
-};
+describe("memoryStore (virtual Markdown pages)", () => {
+  it("writes and reads USER.md shared across all bots and MEMORY.md per bot", async () => {
+    const a = await seedBot("Alpha");
+    const b = await seedBot("Beta");
 
-describe("memoryStore.remember", () => {
-  it("saves a chat memory without advancing the capture watermark", async () => {
-    const { botId, conversationId } = await seedBot();
-    expect(await remember(conversationId, input)).toEqual({ status: "saved" });
-    expect(await db.query.memories.findFirst({ where: eq(memories.botId, botId) })).toMatchObject({
-      ...input,
-      source: "capture",
-      status: "active",
+    const wroteUser = await memoryStore.writePage!(a.conversationId, {
+      path: "USER.md",
+      content: "- Prefers TypeScript\n- Lives in Chennai",
+      reason: "User stated preferences",
     });
-    expect(await memoryStore.list(conversationId)).toEqual([
-      {
-        ...input,
-        until: null,
-        createdAt: expect.any(String),
-        learnedHere: true,
-      },
-    ]);
-    expect(
-      (await db.query.bots.findFirst({ where: eq(bots.id, botId) }))?.memoryCapturedThrough,
-    ).toBeNull();
-  });
-
-  it("saves a memory again after it expired", async () => {
-    const { botId, conversationId } = await seedBot();
-    await db.insert(memories).values({
-      botId,
-      ...input,
-      until: new Date("2020-01-01T00:00:00.000Z"),
-    });
-
-    expect(await remember(conversationId, input)).toEqual({ status: "saved" });
-    expect((await memoryStore.list(conversationId)).map((m) => m.text)).toEqual([input.text]);
-  });
-
-  it("marks a memory as learned only in the conversation that saved it", async () => {
-    const { botId, conversationId } = await seedBot();
-    await remember(conversationId, input);
-    await db.insert(memories).values({ botId, text: "The owner likes tea.", category: "fact" });
-    const routineConversation = conversationId + 1;
-    await db.insert(routines).values({
-      botId,
-      name: "Morning brief",
-      prompt: "News",
-      schedule: { kind: "interval", minutes: 60 },
-      conversationId: String(routineConversation),
-    });
-    const learned = async (id: number) =>
-      Object.fromEntries((await memoryStore.list(id)).map((m) => [m.text, m.learnedHere]));
-    expect(await learned(conversationId)).toEqual({
-      "The owner prefers TypeScript.": true,
-      "The owner likes tea.": false,
-    });
-    expect(await learned(routineConversation)).toEqual({
-      "The owner prefers TypeScript.": false,
-      "The owner likes tea.": false,
-    });
-  });
-
-  it("dedupes case-insensitively, including tombstones, without leaking across bots", async () => {
-    const { botId, conversationId } = await seedBot();
-    await remember(conversationId, input);
-    expect(
-      await remember(conversationId, {
-        ...input,
-        text: `  ${input.text.toUpperCase()}  `,
-      }),
-    ).toEqual({ status: "duplicate" });
-    await db.update(memories).set({ status: "deleted" }).where(eq(memories.botId, botId));
-    expect(await remember(conversationId, input)).toEqual({
-      status: "duplicate",
-    });
-    expect(await memoryStore.list(conversationId)).toEqual([]);
-    expect(await db.$count(memories, eq(memories.botId, botId))).toBe(1);
-
-    const other = await seedBot();
-    expect(await remember(other.conversationId, input)).toEqual({
+    expect(wroteUser).toMatchObject({
       status: "saved",
+      redacted: false,
+      page: { path: "USER.md", scope: "owner" },
     });
-  });
 
-  it("refuses writes when memory is disabled or the bot is missing", async () => {
-    const { botId, conversationId } = await seedBot();
-    await db.update(bots).set({ memoryEnabled: false }).where(eq(bots.id, botId));
-    expect(await remember(conversationId, input)).toEqual({
-      status: "disabled",
+    const wroteBot = await memoryStore.writePage!(a.conversationId, {
+      path: "MEMORY.md",
+      content: "- Alpha manages deployments",
     });
-    expect(await db.$count(memories, eq(memories.botId, botId))).toBe(0);
-    await db.delete(bots).where(eq(bots.id, botId));
-    expect(await remember(conversationId, input)).toEqual({
-      status: "disabled",
+    expect(wroteBot).toMatchObject({
+      status: "saved",
+      page: { path: "MEMORY.md", scope: "bot" },
     });
+
+    const snapA = await memoryStore.snapshot!(a.conversationId);
+    const snapB = await memoryStore.snapshot!(b.conversationId);
+    expect(snapA?.ownerCore?.content).toContain("Prefers TypeScript");
+    expect(snapA?.botCore?.content).toContain("Alpha manages deployments");
+    expect(snapB?.ownerCore?.content).toContain("Prefers TypeScript");
+    expect(snapB?.botCore).toBeNull();
+    expect(snapA?.ownerCore?.learnedHere).toBe(true);
+    expect(snapB?.ownerCore?.learnedHere).toBe(false);
   });
 
-  it("treats a conversation whose owner can't be looked up as disabled", async () => {
-    await expect(
-      whileTableIsMissing("routine_runs", () => remember(424_242, input)),
-    ).resolves.toEqual({ status: "disabled" });
-    await expect(
-      whileTableIsMissing("routine_runs", () => memoryStore.forget!(424_242, { text: "Pune" })),
-    ).resolves.toEqual({ status: "disabled", removed: [] });
+  it("supports shared/<slug>.md across bots and topics/<slug>.md per bot with FTS5 search", async () => {
+    const a = await seedBot("Alpha");
+    const b = await seedBot("Beta");
+
+    await memoryStore.writePage!(a.conversationId, {
+      path: "shared/projects.md",
+      content: "# Projects\n- tiny-agents runs on Fly and Coolify",
+    });
+    await memoryStore.writePage!(a.conversationId, {
+      path: "topics/deploy.md",
+      content: "- Staging port is 4100\n- Use pnpm build before release",
+    });
+
+    const searchA = await memoryStore.searchPages!(a.conversationId, { query: "staging port" });
+    expect(searchA.status).toBe("found");
+    if (searchA.status === "found") {
+      expect(searchA.hits.map((h) => h.path)).toContain("topics/deploy.md");
+    }
+
+    const searchBShared = await memoryStore.searchPages!(b.conversationId, { query: "Coolify" });
+    expect(searchBShared.status).toBe("found");
+    if (searchBShared.status === "found") {
+      expect(searchBShared.hits.map((h) => h.path)).toContain("shared/projects.md");
+    }
+
+    const searchBPrivate = await memoryStore.searchPages!(b.conversationId, {
+      query: "staging port",
+    });
+    expect(searchBPrivate).toEqual({ status: "found", hits: [] });
   });
 
-  it("enforces the active budget and validates memory inputs", async () => {
-    const { botId, conversationId } = await seedBot();
-    await db.insert(memories).values(
-      Array.from({ length: 60 }, (_, i) => ({
-        botId,
-        text: `Old fact ${i}`,
-        category: "fact",
-        createdAt: new Date(1_000 + i),
-      })),
-    );
-    expect(await remember(conversationId, input)).toEqual({ status: "saved" });
-    expect(
-      await db.$count(memories, and(eq(memories.botId, botId), eq(memories.status, "active"))),
-    ).toBe(60);
-    expect(
-      await db.query.memories.findFirst({
-        where: and(eq(memories.botId, botId), eq(memories.status, "archived")),
-      }),
-    ).toMatchObject({ text: "Old fact 0" });
-    await expect(remember(conversationId, { ...input, text: " " })).rejects.toThrow();
-    await expect(remember(conversationId, { ...input, until: "not a date" })).rejects.toThrow();
-  });
-
-  it("keeps temporary memories out of the prompt after expiry", async () => {
+  it("enforces hard budgets and returns exact char counts when over budget", async () => {
     const { conversationId } = await seedBot();
-    expect(await remember(conversationId, { ...input, until: "2020-01-01" })).toEqual({
-      status: "saved",
+    const oversized = "a".repeat(MEMORY_PAGE_LIMITS.userMd + 10);
+    const res = await memoryStore.writePage!(conversationId, {
+      path: "USER.md",
+      content: oversized,
     });
-    expect(await memoryStore.list(conversationId)).toEqual([]);
+    expect(res).toEqual({
+      status: "over_budget",
+      path: "USER.md",
+      charCount: MEMORY_PAGE_LIMITS.userMd + 10,
+      charLimit: MEMORY_PAGE_LIMITS.userMd,
+    });
   });
-});
 
-describe("memoryStore.forget", () => {
-  const forget = memoryStore.forget!;
+  it("redacts secrets deterministically before persisting", async () => {
+    const { conversationId } = await seedBot();
+    const res = await memoryStore.writePage!(conversationId, {
+      path: "MEMORY.md",
+      content: "- OpenAI key is sk-proj-abcdefghijklmnopqrstuvwxyz123456\n- Prefers pnpm",
+    });
+    expect(res.status).toBe("saved");
+    if (res.status === "saved") {
+      expect(res.redacted).toBe(true);
+      expect(res.page.content).not.toContain("sk-proj-");
+      expect(res.page.content).toContain("Prefers pnpm");
+    }
+    expect(
+      redactMemorySecrets("Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9").redacted,
+    ).toBe(true);
+  });
 
-  async function seedMemories() {
-    const seeded = await seedBot();
-    await db.insert(memories).values([
-      {
-        botId: seeded.botId,
-        text: "The owner is moving to Pune in March.",
-        category: "fact",
-      },
-      {
-        botId: seeded.botId,
-        text: "The owner's sister lives in Pune.",
-        category: "fact",
-      },
-      {
-        botId: seeded.botId,
-        text: "The owner prefers TypeScript.",
-        category: "preference",
-      },
-      {
-        botId: seeded.botId,
-        text: "The owner is moving to Berlin.",
-        category: "fact",
-        status: "superseded",
-      },
+  it("records revisions, detects optimistic concurrency conflicts, and supports 1-click undo", async () => {
+    const { botId } = await seedBot();
+    const first = upsertMemoryPage({
+      botId,
+      path: "MEMORY.md",
+      content: "- Likes tea",
+      source: "user",
+      reason: "Initial",
+    });
+    expect(first.status).toBe("saved");
+    if (first.status !== "saved") return;
+
+    const second = upsertMemoryPage({
+      botId,
+      path: "MEMORY.md",
+      content: "- Likes coffee",
+      source: "capture",
+      reason: "Auto-learned",
+      expectedRevision: 1,
+    });
+    expect(second.status).toBe("saved");
+
+    const conflict = upsertMemoryPage({
+      botId,
+      path: "MEMORY.md",
+      content: "- Stale edit",
+      source: "user",
+      expectedRevision: 1,
+    });
+    expect(conflict).toEqual({ status: "conflict", currentRevision: 2 });
+
+    const revisions = listPageRevisions(first.page.id);
+    expect(revisions.map((r) => [r.revision, r.source])).toEqual([
+      [2, "capture"],
+      [1, "user"],
     ]);
-    return seeded;
-  }
 
-  it("tombstones every active memory with all the words, as whole words", async () => {
-    const { botId, conversationId } = await seedMemories();
-    expect(await forget(conversationId, { text: "Moving to PUNE" })).toEqual({
-      status: "forgotten",
-      removed: ["The owner is moving to Pune in March."],
-    });
-    expect((await memoryStore.list(conversationId)).map((m) => m.text).sort()).toEqual([
-      "The owner prefers TypeScript.",
-      "The owner's sister lives in Pune.",
-    ]);
-    expect(
-      await db.query.memories.findFirst({
-        where: and(eq(memories.botId, botId), like(memories.text, "%moving to Pune%")),
-      }),
-    ).toMatchObject({ status: "deleted" });
-    expect(
-      await db.query.memories.findFirst({
-        where: and(eq(memories.botId, botId), like(memories.text, "%Berlin%")),
-      }),
-    ).toMatchObject({ status: "superseded" });
-
-    expect(
-      await remember(conversationId, {
-        text: "The owner is moving to Pune in March.",
-        category: "fact",
-      }),
-    ).toEqual({ status: "duplicate" });
+    const undone = undoMemoryPage(first.page.id);
+    expect(undone.content).toBe("- Likes tea");
+    expect(undone.lastSource).toBe("undo");
+    expect(undone.revision).toBe(3);
   });
 
-  it("matches whole words only, and says when nothing matched", async () => {
-    const { conversationId } = await seedMemories();
-    expect(await forget(conversationId, { text: "Type" })).toEqual({
-      status: "none",
-      removed: [],
-    });
-    expect(await forget(conversationId, { text: "Pune" })).toEqual({
-      status: "forgotten",
-      removed: ["The owner is moving to Pune in March.", "The owner's sister lives in Pune."],
-    });
+  it("exports all non-empty pages as portable Markdown", async () => {
+    const { botId } = await seedBot("Writer");
+    upsertMemoryPage({ path: "USER.md", content: "- Ashik", source: "user" });
+    upsertMemoryPage({ botId, path: "MEMORY.md", content: "- Crisp tone", source: "user" });
+    const exported = exportAllMemoryMarkdown();
+    expect(exported.pageCount).toBe(2);
+    expect(exported.markdown).toContain("# USER.md");
+    expect(exported.markdown).toContain("# Bot: Writer");
+    expect(exported.markdown).toContain("## MEMORY.md");
   });
 
-  it("refuses words that would match memories in general", async () => {
-    const { conversationId } = await seedMemories();
-    expect(await forget(conversationId, { text: "the owner" })).toEqual({
-      status: "vague",
-      removed: [],
-    });
-    expect((await memoryStore.list(conversationId)).length).toBe(3);
-  });
-
-  it("refuses when memory is disabled", async () => {
-    const { botId, conversationId } = await seedMemories();
+  it("refuses operations when memory is disabled or owner lookup fails", async () => {
+    const { botId, conversationId } = await seedBot();
     await db.update(bots).set({ memoryEnabled: false }).where(eq(bots.id, botId));
-    expect(await forget(conversationId, { text: "Pune" })).toEqual({
+    expect(
+      await memoryStore.writePage!(conversationId, { path: "MEMORY.md", content: "- Hi" }),
+    ).toEqual({
       status: "disabled",
-      removed: [],
     });
+    expect(await memoryStore.readPage!(conversationId)).toEqual({ status: "disabled" });
+    expect(await memoryStore.searchPages!(conversationId, { query: "hi" })).toEqual({
+      status: "disabled",
+    });
+    expect(await memoryStore.deletePage!(conversationId, { path: "MEMORY.md" })).toEqual({
+      status: "disabled",
+    });
+    await expect(
+      whileTableIsMissing("routine_runs", () =>
+        memoryStore.writePage!(424_242, { path: "MEMORY.md", content: "- Hi" }),
+      ),
+    ).resolves.toEqual({ status: "disabled" });
   });
 });

@@ -36,170 +36,216 @@
     }
   },
   {
-    "http": "add",
-    "method": "POST",
-    "path": "/api/v1/bots/<id1>/memories",
-    "status": 201,
-    "body": {
-      "success": true,
-      "data": {
-        "memory": {
-          "id": "<id2>",
-          "botId": "<id1>",
-          "text": "Prefers window seats",
-          "category": "preference",
-          "status": "active",
-          "source": "manual",
-          "until": null,
-          "supersededById": null,
-          "supersededAt": null,
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
-      }
-    }
-  },
-  {
-    "http": "add the same text",
-    "method": "POST",
-    "path": "/api/v1/bots/<id1>/memories",
-    "status": 201,
-    "body": {
-      "success": true,
-      "data": {
-        "memory": {
-          "id": "<id2>",
-          "botId": "<id1>",
-          "text": "Prefers window seats",
-          "category": "preference",
-          "status": "active",
-          "source": "manual",
-          "until": null,
-          "supersededById": null,
-          "supersededAt": null,
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
-      }
-    }
-  },
-  {
-    "http": "add expiring",
-    "method": "POST",
-    "path": "/api/v1/bots/<id1>/memories",
-    "status": 201,
-    "body": {
-      "success": true,
-      "data": {
-        "memory": {
-          "id": "<id3>",
-          "botId": "<id1>",
-          "text": "In Tokyo this week",
-          "category": "fact",
-          "status": "active",
-          "source": "manual",
-          "until": "2026-11-01T00:00:00.000Z",
-          "supersededById": null,
-          "supersededAt": null,
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
-      }
-    }
-  },
-  {
-    "http": "list",
-    "method": "GET",
-    "path": "/api/v1/bots/<id1>/memories",
+    "http": "save shared USER.md",
+    "method": "PUT",
+    "path": "/api/v1/memory/pages",
     "status": 200,
     "body": {
       "success": true,
       "data": {
-        "memories": [
+        "page": {
+          "id": "<id2>",
+          "scope": "owner",
+          "botId": null,
+          "path": "USER.md",
+          "summary": "",
+          "content": "- Prefers window seats",
+          "revision": 1,
+          "lastSource": "user",
+          "charCount": 22,
+          "charLimit": 1800,
+          "createdAt": "2026-11-06T06:30:00.000Z",
+          "updatedAt": "2026-11-06T06:30:00.000Z"
+        },
+        "redacted": false
+      }
+    }
+  },
+  {
+    "http": "save bot topic",
+    "method": "PUT",
+    "path": "/api/v1/memory/pages",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "page": {
+          "id": "<id3>",
+          "scope": "bot",
+          "botId": "<id1>",
+          "path": "topics/travel.md",
+          "summary": "In Tokyo",
+          "content": "- In Tokyo",
+          "revision": 1,
+          "lastSource": "user",
+          "charCount": 10,
+          "charLimit": 12000,
+          "createdAt": "2026-11-06T06:30:00.000Z",
+          "updatedAt": "2026-11-06T06:30:00.000Z"
+        },
+        "redacted": false
+      }
+    }
+  },
+  {
+    "http": "update bot topic",
+    "method": "PUT",
+    "path": "/api/v1/memory/pages",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "page": {
+          "id": "<id3>",
+          "scope": "bot",
+          "botId": "<id1>",
+          "path": "topics/travel.md",
+          "summary": "In Kyoto",
+          "content": "- In Kyoto",
+          "revision": 2,
+          "lastSource": "user",
+          "charCount": 10,
+          "charLimit": 12000,
+          "createdAt": "2026-11-06T06:30:00.000Z",
+          "updatedAt": "2026-11-06T06:30:00.000Z"
+        },
+        "redacted": false
+      }
+    }
+  },
+  {
+    "http": "list pages",
+    "method": "GET",
+    "path": "/api/v1/memory/pages",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "ownerPages": [
           {
             "id": "<id2>",
-            "botId": "<id1>",
-            "text": "Prefers window seats",
-            "category": "preference",
-            "status": "active",
-            "source": "manual",
-            "until": null,
-            "supersededById": null,
-            "supersededAt": null,
+            "scope": "owner",
+            "botId": null,
+            "path": "USER.md",
+            "summary": "",
+            "content": "- Prefers window seats",
+            "revision": 1,
+            "lastSource": "user",
+            "charCount": 22,
+            "charLimit": 1800,
             "createdAt": "2026-11-06T06:30:00.000Z",
             "updatedAt": "2026-11-06T06:30:00.000Z"
           }
-        ]
+        ],
+        "botPages": {
+          "<id1>": [
+            {
+              "id": "<id3>",
+              "scope": "bot",
+              "botId": "<id1>",
+              "path": "topics/travel.md",
+              "summary": "In Kyoto",
+              "content": "- In Kyoto",
+              "revision": 2,
+              "lastSource": "user",
+              "charCount": 10,
+              "charLimit": 12000,
+              "createdAt": "2026-11-06T06:30:00.000Z",
+              "updatedAt": "2026-11-06T06:30:00.000Z"
+            }
+          ]
+        },
+        "limits": {
+          "userMd": 1800,
+          "memoryMd": 3200,
+          "topicMd": 12000,
+          "topicIndex": 1200,
+          "summaryMax": 140
+        }
       }
     }
   },
   {
-    "http": "list with archived",
+    "http": "list revisions",
     "method": "GET",
-    "path": "/api/v1/bots/<id1>/memories?includeArchived=true",
+    "path": "/api/v1/memory/pages/<id3>/revisions",
     "status": 200,
     "body": {
       "success": true,
       "data": {
-        "memories": [
+        "revisions": [
           {
-            "id": "<id2>",
-            "botId": "<id1>",
-            "text": "Prefers window seats",
-            "category": "preference",
-            "status": "active",
-            "source": "manual",
-            "until": null,
-            "supersededById": null,
-            "supersededAt": null,
-            "createdAt": "2026-11-06T06:30:00.000Z",
-            "updatedAt": "2026-11-06T06:30:00.000Z"
+            "id": "<id4>",
+            "pageId": "<id3>",
+            "revision": 2,
+            "source": "user",
+            "reason": "Edited in Memory",
+            "previousContent": "- In Tokyo",
+            "content": "- In Kyoto",
+            "previousSummary": "In Tokyo",
+            "summary": "In Kyoto",
+            "createdAt": "2026-11-06T06:30:00.000Z"
           },
           {
-            "id": "<id3>",
-            "botId": "<id1>",
-            "text": "In Tokyo this week",
-            "category": "fact",
-            "status": "expired",
-            "source": "manual",
-            "until": "2026-11-01T00:00:00.000Z",
-            "supersededById": null,
-            "supersededAt": null,
-            "createdAt": "2026-11-06T06:30:00.000Z",
-            "updatedAt": "2026-11-06T06:30:00.000Z"
+            "id": "<id5>",
+            "pageId": "<id3>",
+            "revision": 1,
+            "source": "user",
+            "reason": "Edited in Memory",
+            "previousContent": "",
+            "content": "- In Tokyo",
+            "previousSummary": "",
+            "summary": "In Tokyo",
+            "createdAt": "2026-11-06T06:30:00.000Z"
           }
         ]
       }
     }
   },
   {
-    "http": "edit",
-    "method": "PATCH",
-    "path": "/api/v1/memories/<id2>",
+    "http": "undo topic",
+    "method": "POST",
+    "path": "/api/v1/memory/pages/<id3>/undo",
     "status": 200,
     "body": {
       "success": true,
       "data": {
-        "memory": {
-          "id": "<id2>",
+        "page": {
+          "id": "<id3>",
+          "scope": "bot",
           "botId": "<id1>",
-          "text": "Prefers aisle seats",
-          "category": "preference",
-          "status": "active",
-          "source": "manual",
-          "until": null,
-          "supersededById": null,
-          "supersededAt": null,
+          "path": "topics/travel.md",
+          "summary": "In Tokyo",
+          "content": "- In Tokyo",
+          "revision": 3,
+          "lastSource": "undo",
+          "charCount": 10,
+          "charLimit": 12000,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
+        },
+        "redacted": false
       }
     }
   },
   {
-    "http": "delete",
+    "http": "export markdown",
+    "method": "GET",
+    "path": "/api/v1/memory/export",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "markdown": "# USER.md\n\n- Prefers window seats\n\n---\n\n# Bot: Rememberer\n\n## topics/travel.md\n\n- In Tokyo",
+        "pageCount": 2,
+        "exportedAt": "2026-11-06T06:30:00.000Z"
+      }
+    }
+  },
+  {
+    "http": "delete topic",
     "method": "DELETE",
-    "path": "/api/v1/memories/<id2>",
+    "path": "/api/v1/memory/pages/<id3>",
     "status": 200,
     "body": {
       "success": true,
@@ -209,86 +255,105 @@
     }
   },
   {
-    "http": "restore a deleted one",
-    "method": "PATCH",
-    "path": "/api/v1/memories/<id2>",
-    "status": 200,
-    "body": {
-      "success": true,
-      "data": {
-        "memory": {
-          "id": "<id2>",
-          "botId": "<id1>",
-          "text": "Prefers aisle seats",
-          "category": "preference",
-          "status": "deleted",
-          "source": "manual",
-          "until": null,
-          "supersededById": null,
-          "supersededAt": null,
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
-      }
-    }
-  },
-  {
-    "http": "list after",
-    "method": "GET",
-    "path": "/api/v1/bots/<id1>/memories?includeArchived=true",
-    "status": 200,
-    "body": {
-      "success": true,
-      "data": {
-        "memories": [
-          {
-            "id": "<id3>",
-            "botId": "<id1>",
-            "text": "In Tokyo this week",
-            "category": "fact",
-            "status": "expired",
-            "source": "manual",
-            "until": "2026-11-01T00:00:00.000Z",
-            "supersededById": null,
-            "supersededAt": null,
-            "createdAt": "2026-11-06T06:30:00.000Z",
-            "updatedAt": "2026-11-06T06:30:00.000Z"
-          }
-        ]
-      }
-    }
-  },
-  {
-    "db": "memories",
+    "db": "memory pages",
     "tables": {
-      "memories": [
+      "memory_pages": [
         {
           "id": "<id2>",
-          "botId": "<id1>",
-          "text": "Prefers aisle seats",
-          "category": "preference",
-          "status": "deleted",
-          "source": "manual",
-          "until": null,
-          "conversationId": null,
-          "supersededById": null,
-          "supersededAt": null,
+          "scope": "owner",
+          "scopeKey": "owner",
+          "botId": null,
+          "path": "USER.md",
+          "summary": "",
+          "content": "- Prefers window seats",
+          "revision": 1,
+          "lastSource": "user",
+          "lastConversationId": null,
+          "deletedAt": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         },
         {
           "id": "<id3>",
+          "scope": "bot",
+          "scopeKey": "<id1>",
           "botId": "<id1>",
-          "text": "In Tokyo this week",
-          "category": "fact",
-          "status": "expired",
-          "source": "manual",
-          "until": "2026-11-01T00:00:00.000Z",
-          "conversationId": null,
-          "supersededById": null,
-          "supersededAt": null,
+          "path": "topics/travel.md",
+          "summary": "",
+          "content": "",
+          "revision": 4,
+          "lastSource": "user",
+          "lastConversationId": null,
+          "deletedAt": "2026-11-06T06:30:00.000Z",
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
+        }
+      ],
+      "memory_revisions": [
+        {
+          "id": "<id6>",
+          "pageId": "<id2>",
+          "revision": 1,
+          "source": "user",
+          "reason": "Edited in Memory",
+          "previousContent": "",
+          "content": "- Prefers window seats",
+          "previousSummary": "",
+          "summary": "",
+          "conversationId": null,
+          "createdAt": "2026-11-06T06:30:00.000Z"
+        },
+        {
+          "id": "<id5>",
+          "pageId": "<id3>",
+          "revision": 1,
+          "source": "user",
+          "reason": "Edited in Memory",
+          "previousContent": "",
+          "content": "- In Tokyo",
+          "previousSummary": "",
+          "summary": "In Tokyo",
+          "conversationId": null,
+          "createdAt": "2026-11-06T06:30:00.000Z"
+        },
+        {
+          "id": "<id4>",
+          "pageId": "<id3>",
+          "revision": 2,
+          "source": "user",
+          "reason": "Edited in Memory",
+          "previousContent": "- In Tokyo",
+          "content": "- In Kyoto",
+          "previousSummary": "In Tokyo",
+          "summary": "In Kyoto",
+          "conversationId": null,
+          "createdAt": "2026-11-06T06:30:00.000Z"
+        },
+        {
+          "id": "<id7>",
+          "pageId": "<id3>",
+          "revision": 3,
+          "source": "undo",
+          "reason": "Reverted revision 2",
+          "previousContent": "- In Kyoto",
+          "content": "- In Tokyo",
+          "previousSummary": "In Kyoto",
+          "summary": "In Tokyo",
+          "conversationId": null,
+          "createdAt": "2026-11-06T06:30:00.000Z"
+        },
+        {
+          "id": "<id8>",
+          "pageId": "<id3>",
+          "revision": 4,
+          "source": "user",
+          "reason": "Deleted in Memory",
+          "previousContent": "- In Tokyo",
+          "content": "",
+          "previousSummary": "In Tokyo",
+          "summary": "",
+          "conversationId": null,
+          "createdAt": "2026-11-06T06:30:00.000Z"
         }
       ]
     }

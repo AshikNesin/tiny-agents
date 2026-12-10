@@ -1,0 +1,29 @@
+{
+  "ownerPages": [
+    {
+      "id": "<id5>",
+      "scope": "owner",
+      "botId": null,
+      "path": "USER.md",
+      "summary": "",
+      "content": "- Prefers window seats",
+      "revision": 1,
+      "lastSource": "user",
+      "charCount": 22,
+      "charLimit": 1800,
+      "createdAt": "2026-11-06T06:30:00.000Z",
+      "updatedAt": "2026-11-06T06:30:00.000Z"
+    }
+  ],
+  "botPages": {
+    "<id1>": [],
+    "<id2>": []
+  },
+  "limits": {
+    "userMd": 1800,
+    "memoryMd": 3200,
+    "topicMd": 12000,
+    "topicIndex": 1200,
+    "summaryMax": 140
+  }
+}

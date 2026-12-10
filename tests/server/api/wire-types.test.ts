@@ -36,11 +36,8 @@ describe("shared/api request bodies", () => {
     expectTypeOf<Bots.PinBody>().toExtend<In<typeof botsSchema.pinBotSchema>>();
     expectTypeOf<Bots.YoloBody>().toExtend<In<typeof botsSchema.yoloSchema>>();
 
-    expectTypeOf<Memories.MemoryCreateBody>().toExtend<
-      In<typeof memoriesSchema.createMemorySchema>
-    >();
-    expectTypeOf<Memories.MemoryUpdateBody>().toExtend<
-      In<typeof memoriesSchema.updateMemorySchema>
+    expectTypeOf<Memories.MemoryPageSaveBody>().toExtend<
+      In<typeof memoriesSchema.saveMemoryPageSchema>
     >();
 
     expectTypeOf<Connections.ConnectionCreateBody>().toExtend<

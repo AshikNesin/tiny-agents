@@ -368,6 +368,50 @@ export const memories = sqliteTable(
   (t) => [index("memories_bot_id_status_category_idx").on(t.botId, t.status, t.category)],
 );
 
+export const memoryPages = sqliteTable(
+  "memory_pages",
+  {
+    id: id(),
+    scope: text("scope").notNull(),
+    scopeKey: text("scope_key").notNull(),
+    botId: text("bot_id").references(() => bots.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    summary: text("summary").notNull().default(""),
+    content: text("content").notNull().default(""),
+    revision: integer("revision").notNull().default(1),
+    lastSource: text("last_source").notNull().default("user"),
+    lastConversationId: text("last_conversation_id"),
+    deletedAt: ms("deleted_at"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("memory_pages_scope_key_path_unique").on(t.scopeKey, t.path),
+    index("memory_pages_bot_id_deleted_idx").on(t.botId, t.deletedAt),
+  ],
+);
+
+export const memoryRevisions = sqliteTable(
+  "memory_revisions",
+  {
+    id: id(),
+    pageId: text("page_id")
+      .notNull()
+      .references(() => memoryPages.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    source: text("source").notNull(),
+    reason: text("reason").notNull().default(""),
+    previousContent: text("previous_content").notNull().default(""),
+    content: text("content").notNull().default(""),
+    previousSummary: text("previous_summary").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    conversationId: text("conversation_id"),
+    createdAt: ms("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index("memory_revisions_page_id_revision_idx").on(t.pageId, t.revision)],
+);
+
 export const promptRevisions = sqliteTable(
   "prompt_revisions",
   {
@@ -592,6 +636,15 @@ export const memoriesRelations = relations(memories, ({ one, many }) => ({
   superseding: many(memories, { relationName: "supersession" }),
 }));
 
+export const memoryPagesRelations = relations(memoryPages, ({ one, many }) => ({
+  bot: one(bots, { fields: [memoryPages.botId], references: [bots.id] }),
+  revisions: many(memoryRevisions),
+}));
+
+export const memoryRevisionsRelations = relations(memoryRevisions, ({ one }) => ({
+  page: one(memoryPages, { fields: [memoryRevisions.pageId], references: [memoryPages.id] }),
+}));
+
 export type Task = typeof tasks.$inferSelect;
 export type Bot = typeof bots.$inferSelect;
 export type BotChat = typeof botChats.$inferSelect;
@@ -606,6 +659,8 @@ export type VaultValue = typeof vaultValues.$inferSelect;
 export type Upload = typeof uploads.$inferSelect;
 export type Routine = typeof routines.$inferSelect;
 export type Memory = typeof memories.$inferSelect;
+export type MemoryPageRow = typeof memoryPages.$inferSelect;
+export type MemoryRevisionRow = typeof memoryRevisions.$inferSelect;
 export type RoutineRun = typeof routineRuns.$inferSelect;
 export type LlmCall = typeof llmCalls.$inferSelect;
 export type BotGuest = typeof botGuests.$inferSelect;

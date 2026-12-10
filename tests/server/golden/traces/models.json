@@ -376,20 +376,34 @@
             "id": "memory",
             "kind": "toolkit",
             "name": "Memory",
-            "description": "Long-term memories this bot keeps about the owner",
+            "description": "Markdown memory pages shared across bots (USER.md, shared/) and per bot (MEMORY.md, topics/)",
             "tools": [
               {
-                "name": "remember",
-                "label": "Saved memory",
-                "askLabel": "save a memory",
-                "description": "Remember a fact about the owner",
+                "name": "memory_read",
+                "label": "Read memory",
+                "askLabel": "read memory",
+                "description": "Read a memory page or list all pages",
+                "readOnly": true
+              },
+              {
+                "name": "memory_write",
+                "label": "Updated memory",
+                "askLabel": "update memory",
+                "description": "Write or update a Markdown memory page",
                 "allowByDefault": true
               },
               {
-                "name": "forget",
-                "label": "Forgot memory",
-                "askLabel": "forget a memory",
-                "description": "Forget a fact about the owner"
+                "name": "memory_search",
+                "label": "Searched memory",
+                "askLabel": "search memory",
+                "description": "Search memory pages by keyword",
+                "readOnly": true
+              },
+              {
+                "name": "memory_delete",
+                "label": "Deleted memory",
+                "askLabel": "delete a memory page",
+                "description": "Delete a memory page"
               }
             ]
           },

@@ -16,7 +16,7 @@ import type {
   PullReviewView,
   ReviewInboxSettings,
 } from "../../../apps/web/src/shared/api/reviews";
-import type { MemoryList } from "../../../apps/web/src/shared/api/memories";
+import type { MemoryPagesResponse } from "../../../apps/web/src/shared/api/memories";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { streamAt } from "../fakes/sse";
@@ -221,7 +221,11 @@ beforeEach(() => {
   api = fakeApi();
   api.get("/code/projects", () => [project]);
   api.get("/bots", (): BotListEntry[] => []);
-  api.get("/bots/:id/memories", (): MemoryList => ({ memories: [] }));
+  api.get("/memory/pages", (): MemoryPagesResponse => ({
+    ownerPages: [],
+    botPages: {},
+    limits: { userMd: 1800, memoryMd: 3200, topicMd: 12000, topicIndex: 1200, summaryMax: 140 },
+  }));
   api.get("/bots/:id/computer", () => computer);
   api.get("/capabilities", (): CapabilityList => ({ capabilities: [] }));
   api.get("/code/harnesses/:instanceId/models", (): ModelOption[] => []);

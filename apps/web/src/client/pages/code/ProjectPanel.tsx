@@ -404,21 +404,28 @@ function ContextBlock({
 function Memories({ botId }: { botId: string }) {
   const saved = useResource(
     ["bots", botId, "memories", "active"],
-    () => memoriesApi.list({ params: { id: botId }, query: { includeArchived: false } }),
+    () => memoriesApi.listPages(),
     "Could not load the project's memory.",
   );
-  const memories = saved.latest?.memories ?? null;
+  const pages = saved.latest
+    ? [...saved.latest.ownerPages, ...(saved.latest.botPages[botId] ?? [])].filter(
+        (page) => page.content.trim().length > 0,
+      )
+    : null;
   return (
     <ContextBlock title="Memory">
-      {memories === null ? (
+      {pages === null ? (
         <Spinner className="size-3.5" />
-      ) : memories.length === 0 ? (
+      ) : pages.length === 0 ? (
         <p className="text-muted-foreground">Nothing saved yet.</p>
       ) : (
         <ul className="space-y-1.5">
-          {memories.map((memory) => (
-            <li key={memory.id} className="border-border border-l-2 pl-2.5">
-              {memory.text}
+          {pages.map((page) => (
+            <li key={page.id} className="border-border border-l-2 pl-2.5">
+              <p className="font-mono text-xs font-medium">{page.path}</p>
+              <p className="text-muted-foreground line-clamp-3 whitespace-pre-wrap text-xs">
+                {page.summary || page.content}
+              </p>
             </li>
           ))}
         </ul>

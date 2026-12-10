@@ -73,7 +73,7 @@
   },
   {
     "method": "DELETE",
-    "path": "/api/v1/memories/:id"
+    "path": "/api/v1/memory/pages/:id"
   },
   {
     "method": "DELETE",
@@ -186,10 +186,6 @@
   {
     "method": "GET",
     "path": "/api/v1/bots/:id/computer"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/bots/:id/memories"
   },
   {
     "method": "GET",
@@ -417,6 +413,18 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/memory/export"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/memory/pages"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/memory/pages/:id/revisions"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/models"
   },
   {
@@ -593,10 +601,6 @@
   },
   {
     "method": "PATCH",
-    "path": "/api/v1/memories/:id"
-  },
-  {
-    "method": "PATCH",
     "path": "/api/v1/models/:id"
   },
   {
@@ -690,10 +694,6 @@
   {
     "method": "POST",
     "path": "/api/v1/bots/:id/computer/vnc-ticket"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/bots/:id/memories"
   },
   {
     "method": "POST",
@@ -1001,6 +1001,14 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/memory/bots/:id/dream"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/memory/pages/:id/undo"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/models/discover"
   },
   {
@@ -1174,6 +1182,10 @@
   {
     "method": "PUT",
     "path": "/api/v1/features/:name"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/memory/pages"
   },
   {
     "method": "PUT",

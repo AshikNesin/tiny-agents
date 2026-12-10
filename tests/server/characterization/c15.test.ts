@@ -202,33 +202,35 @@ describe("C15: interrupted tool calls on resume", () => {
   );
 
   it(
-    "does not re-run forget: no replay mode, the gate reports it interrupted",
+    "does not re-run memory_delete: no replay mode, the gate reports it interrupted",
     { timeout: 30_000 },
     async () => {
       const death = dieOnce();
-      const forgotten: string[] = [];
+      const deleted: string[] = [];
       const store: MemoryStore = {
-        list: async () => [],
-        forget: async (_id, input) => {
-          forgotten.push(input.text);
+        snapshot: async () => null,
+        deletePage: async (_id, input) => {
+          deleted.push(input.path);
           await death.after();
-          return { status: "forgotten", removed: ["The owner lives in Pune."] };
+          return { status: "deleted", path: input.path };
         },
       };
       const capability = () => createMemoryCapability(store);
-      const forget = capability().extension.tools?.find((tool) => tool.name === "forget");
-      expect(forget).toBeDefined();
-      expect(forget!.replay).toBeUndefined();
+      const del = capability().extension.tools?.find((tool) => tool.name === "memory_delete");
+      expect(del).toBeDefined();
+      expect(del!.replay).toBeUndefined();
 
       const result = await interruptAndResume({
         capability,
-        tool: "forget",
-        args: { text: "Pune" },
+        tool: "memory_delete",
+        args: { path: "topics/pune.md" },
         death,
       });
 
-      expect(forgotten).toEqual(["Pune"]);
-      expect(result).toBe("Tool forget was interrupted by a restart and may have partially run.");
+      expect(deleted).toEqual(["topics/pune.md"]);
+      expect(result).toBe(
+        "Tool memory_delete was interrupted by a restart and may have partially run.",
+      );
     },
   );
 });
