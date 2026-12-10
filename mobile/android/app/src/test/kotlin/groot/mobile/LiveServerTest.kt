@@ -256,11 +256,15 @@ class LiveServerTest {
         assertTrue(api.bot(botId).skillIds.contains(skill.id))
         api.deleteSkill(skill.id)
 
-        val memory = api.createMemory(botId, "Prefers window seats $stamp", "preference")
-        assertEquals("active", memory.status)
-        assertEquals("goal", api.updateMemory(memory.id, category = "goal").category)
-        api.deleteMemory(memory.id)
-        assertFalse(api.memories(botId, includeArchived = false).any { it.id == memory.id })
+        val saved = api.saveMemoryPage("bot", "topics/android-$stamp.md", "- Prefers window seats $stamp", botId = botId)
+        assertEquals(1, saved.page.revision)
+        val updated = api.saveMemoryPage("bot", saved.page.path, "- Prefers aisle seats $stamp", botId = botId, expectedRevision = 1)
+        assertEquals(2, updated.page.revision)
+        assertTrue(api.memoryPageRevisions(saved.page.id).size >= 2)
+        val undone = api.undoMemoryPage(saved.page.id)
+        assertEquals("- Prefers window seats $stamp", undone.page.content)
+        api.deleteMemoryPage(saved.page.id)
+        assertFalse(api.memoryPages().botPages[botId].orEmpty().any { it.id == saved.page.id })
     }
 
     @Test

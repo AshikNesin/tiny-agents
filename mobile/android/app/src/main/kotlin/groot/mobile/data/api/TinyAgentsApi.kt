@@ -331,22 +331,46 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.delete("/skills/${enc(id)}")
     }
 
-    suspend fun memories(botId: String, includeArchived: Boolean = true): List<Memory> =
-        client.getObject("/bots/${enc(botId)}/memories", mapOf("includeArchived" to includeArchived.toString()))
-            .arr("memories").mapObjects(Memory::from)
+    suspend fun memoryPages(): MemoryPages =
+        MemoryPages.from(client.getObject("/memory/pages"))
 
-    suspend fun createMemory(botId: String, text: String, category: String): Memory =
-        Memory.from(client.postObject("/bots/${enc(botId)}/memories", jsonOf("text" to text, "category" to category)).objOrNull("memory") ?: JSONObject())
-
-    suspend fun updateMemory(id: String, text: String? = null, category: String? = null, restore: Boolean? = null): Memory =
-        Memory.from(
-            (client.patch("/memories/${enc(id)}", jsonOfNotNull("text" to text, "category" to category, "restore" to restore)) as? JSONObject)
-                ?.objOrNull("memory") ?: JSONObject(),
+    suspend fun saveMemoryPage(
+        scope: String,
+        path: String,
+        content: String,
+        botId: String? = null,
+        summary: String? = null,
+        expectedRevision: Int? = null,
+        reason: String? = null,
+    ): MemoryPageSaveResult =
+        MemoryPageSaveResult.from(
+            (client.put(
+                "/memory/pages",
+                jsonOfNotNull(
+                    "scope" to scope,
+                    "botId" to botId,
+                    "path" to path,
+                    "content" to content,
+                    "summary" to summary,
+                    "expectedRevision" to expectedRevision,
+                    "reason" to reason,
+                ),
+            ) as? JSONObject) ?: JSONObject(),
         )
 
-    suspend fun deleteMemory(id: String) {
-        client.delete("/memories/${enc(id)}")
+    suspend fun deleteMemoryPage(id: String) {
+        client.delete("/memory/pages/${enc(id)}")
     }
+
+    suspend fun memoryPageRevisions(id: String): List<MemoryRevision> =
+        client.getObject("/memory/pages/${enc(id)}/revisions")
+            .arr("revisions").mapObjects(MemoryRevision::from)
+
+    suspend fun undoMemoryPage(id: String): MemoryPageSaveResult =
+        MemoryPageSaveResult.from(client.postObject("/memory/pages/${enc(id)}/undo"))
+
+    suspend fun dreamBotMemory(botId: String): MemoryDreamResult =
+        MemoryDreamResult.from(client.postObject("/memory/bots/${enc(botId)}/dream"))
 
     suspend fun connections(): List<Connection> = list(client.get("/connections")).mapObjects(Connection::from)
 

@@ -167,10 +167,12 @@ class ApiPathsTest {
         call("createSkill") { api.createSkill("s", "d", "b") }
         call("updateSkill") { api.updateSkill(id, "s", "d", "b", listOf("b1"), false) }
         call("deleteSkill") { api.deleteSkill(id) }
-        call("memories") { api.memories(id) }
-        call("createMemory") { api.createMemory(id, "m", "preference") }
-        call("updateMemory") { api.updateMemory(id, "m", "preference", true) }
-        call("deleteMemory") { api.deleteMemory(id) }
+        call("memoryPages") { api.memoryPages() }
+        call("saveMemoryPage") { api.saveMemoryPage("bot", "MEMORY.md", "- Prefers concise replies", botId = id) }
+        call("deleteMemoryPage") { api.deleteMemoryPage(id) }
+        call("memoryPageRevisions") { api.memoryPageRevisions(id) }
+        call("undoMemoryPage") { api.undoMemoryPage(id) }
+        call("dreamBotMemory") { api.dreamBotMemory(id) }
         call("connections") { api.connections() }
         call("connection") { api.connection(id) }
         call("createConnection") { api.createConnection("c", "https://mcp.test", null, null, "step") }

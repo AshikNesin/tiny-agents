@@ -536,24 +536,29 @@
   },
   {
     "body": {
-      "category": "preference",
-      "text": "m"
+      "botId": "id1",
+      "content": "- Prefers concise replies",
+      "path": "MEMORY.md",
+      "scope": "bot"
     },
-    "call": "createMemory",
-    "method": "POST",
-    "path": "/api/v1/bots/id1/memories",
-    "route": "/api/v1/bots/:id/memories"
+    "call": "saveMemoryPage",
+    "method": "PUT",
+    "path": "/api/v1/memory/pages",
+    "route": "/api/v1/memory/pages"
   },
   {
-    "body": {
-      "category": "preference",
-      "restore": true,
-      "text": "m"
-    },
-    "call": "updateMemory",
-    "method": "PATCH",
-    "path": "/api/v1/memories/id1",
-    "route": "/api/v1/memories/:id"
+    "body": {},
+    "call": "undoMemoryPage",
+    "method": "POST",
+    "path": "/api/v1/memory/pages/id1/undo",
+    "route": "/api/v1/memory/pages/:id/undo"
+  },
+  {
+    "body": {},
+    "call": "dreamBotMemory",
+    "method": "POST",
+    "path": "/api/v1/memory/bots/id1/dream",
+    "route": "/api/v1/memory/bots/:id/dream"
   },
   {
     "body": {
