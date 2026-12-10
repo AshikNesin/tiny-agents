@@ -32,6 +32,7 @@ import { pullsPlugin } from "./api/pulls/pulls.plugin";
 import { reviewsPlugin } from "./api/reviews/reviews.plugin";
 import { routinesPlugin } from "./api/routines/routines.plugin";
 import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
+import { localSandboxPlugin } from "./api/local-sandbox/local-sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
 import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
@@ -107,6 +108,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     artifactsPlugin,
     webPlugin,
     sandboxPlugin,
+    localSandboxPlugin,
     vmSandboxPlugin,
     microvmSandboxPlugin,
     instaboxSandboxPlugin,
