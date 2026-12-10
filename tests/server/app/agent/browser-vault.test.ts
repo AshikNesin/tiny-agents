@@ -18,13 +18,18 @@ import {
   createBrowserToolkit,
   type BrowserSession,
 } from "../../../../packages/agent/src/toolkits/browser";
-import { OriginMismatchError, type SecretFill } from "../../../../packages/browser-sdk/src/fill";
+import {
+  OriginMismatchError,
+  type SecretCapture,
+  type SecretFill,
+} from "../../../../packages/browser-sdk/src/fill";
 import type { ChatEvent, ChatState, ChatToolCall } from "../../../../packages/agent/src/types";
 import {
   SecretValue,
   VaultError,
   type VaultBroker,
   type VaultItemMeta,
+  type VaultSaveInput,
   type VaultUse,
 } from "../../../../packages/agent/src/vault";
 import { WaitTracker } from "../../../../packages/agent/src/waiting";
@@ -37,6 +42,9 @@ function fakePage(start: string) {
     movesTo: undefined as string | undefined,
     framed: {} as Record<string, string>,
     fills: [] as { origin: string; values: Record<string, string> }[],
+    captured: [] as SecretCapture[],
+    capturedSecret: "sk-live-secret-canary-9876543210",
+    revealed: false,
   };
   const session: BrowserSession = {
     url: () => `${state.origin}/`,
@@ -51,9 +59,20 @@ function fakePage(start: string) {
       });
       return { filled: fill.fields.map((f) => f.key) };
     },
+    captureSecret: async (capture: SecretCapture) => {
+      state.captured.push(capture);
+      if (state.movesTo) state.origin = state.movesTo;
+      if (capture.origin !== state.origin) throw new OriginMismatchError(state.origin);
+      state.revealed = true;
+      return { value: new SecretValue(state.capturedSecret), origin: state.origin };
+    },
     navigate: async (url) => ({ url, status: 200 }),
-    snapshot: async () => `textbox "Password": ${state.fills.at(-1)?.values.password ?? ""}`,
+    snapshot: async () =>
+      state.revealed
+        ? `code: ${state.capturedSecret}`
+        : `textbox "Password": ${state.fills.at(-1)?.values.password ?? ""}`,
     click: async () => ({ url: state.origin }),
+    locate: async () => ({ url: state.origin }),
     type: async () => ({ url: state.origin }),
     press: async () => {},
     scroll: async () => {},
@@ -63,7 +82,17 @@ function fakePage(start: string) {
   return { session, state };
 }
 
-function loginBroker(options: { totp?: boolean } = {}): VaultBroker & { uses: VaultUse[] } {
+function loginBroker(options: { totp?: boolean } = {}): VaultBroker & {
+  uses: VaultUse[];
+  saved: {
+    handle: string;
+    label: string;
+    kind: string;
+    origin: string;
+    value: string;
+    allowedHosts: string[];
+  }[];
+} {
   const item: VaultItemMeta = {
     handle: "github",
     kind: "login",
@@ -76,6 +105,14 @@ function loginBroker(options: { totp?: boolean } = {}): VaultBroker & { uses: Va
     tools: ["browser_fill_secret", "browser_enter_code"],
   };
   const uses: VaultUse[] = [];
+  const saved: {
+    handle: string;
+    label: string;
+    kind: string;
+    origin: string;
+    value: string;
+    allowedHosts: string[];
+  }[] = [];
   const plan = async (use: VaultUse) =>
     item.origins.includes(use.target)
       ? {
@@ -96,6 +133,7 @@ function loginBroker(options: { totp?: boolean } = {}): VaultBroker & { uses: Va
         };
   return {
     uses,
+    saved,
     list: async () => [item],
     plan,
     async use(use, fields, sink) {
@@ -109,6 +147,24 @@ function loginBroker(options: { totp?: boolean } = {}): VaultBroker & { uses: Va
     },
     record: async () => {},
     requested: async () => ({ savedHandle: "github" }),
+    save: async (input: VaultSaveInput) => {
+      const allowedHosts = input.allowedHosts ?? [];
+      saved.push({
+        handle: input.handle,
+        label: input.label,
+        kind: input.kind,
+        origin: input.origin,
+        value: input.value.reveal(),
+        allowedHosts,
+      });
+      return {
+        handle: input.handle,
+        label: input.label,
+        kind: input.kind,
+        origin: input.origin,
+        allowedHosts,
+      };
+    },
   };
 }
 
@@ -203,10 +259,14 @@ async function open(
 describe("browser_fill_secret", () => {
   it("fills on the item's origin and keeps the value out of every result", async () => {
     const page = fakePage("https://github.com");
-    const { runtime, ref, events, broker } = await open(page, [
-      ["browser_fill_secret", { handle: "github" }],
-      ["browser_snapshot", {}],
-    ]);
+    const { runtime, ref, events, broker } = await open(
+      page,
+      [
+        ["browser_fill_secret", { handle: "github" }],
+        ["browser_run", { code: "return await page.snapshot();" }],
+      ],
+      { allow: ["browser_run"] },
+    );
     await runtime.submit(ref, { requestId: "r1", text: "sign in" });
     const text = await until(() => result(events), "result");
     expect(page.state.fills).toEqual([
@@ -226,15 +286,15 @@ describe("browser_fill_secret", () => {
     const { runtime, ref, events } = await open(
       page,
       [
-        ["browser_snapshot", {}],
+        ["browser_run", { code: "return await page.snapshot();" }],
         ["browser_fill_secret", { handle: "github" }],
-        ["browser_click", { ref: "e1" }],
+        ["browser_run", { code: 'await page.ref("e1").click();' }],
       ],
-      { allow: ["browser_click"] },
+      { allow: ["browser_run"] },
     );
     await runtime.submit(ref, { requestId: "r1", text: "sign in" });
     const text = await until(() => result(events), "result");
-    expect(text.split(" | ")[2]).toBe("clicked e1 — https://github.com\nNo change on the page.");
+    expect(text.split(" | ")[2]).toBe("Script returned: done\nNo change on the page.");
   }, 20_000);
 
   it("fills nothing when the page moves as the fill starts, and says where it went", async () => {
@@ -469,5 +529,121 @@ describe("request_credentials", () => {
       "only be requested for an https page",
     );
     expect(runtime.pendingApprovals(ref)).toBe(0);
+  }, 20_000);
+});
+
+describe("browser_save_secret", () => {
+  it("asks for approval, saves the captured key to the vault, and keeps it out of every result and later snapshot", async () => {
+    const page = fakePage("https://dashboard.stripe.com");
+    const { runtime, ref, events, broker } = await open(
+      page,
+      [
+        [
+          "browser_save_secret",
+          {
+            handle: "stripe-api",
+            label: "Stripe API key",
+            triggerRef: "e1",
+            selector: "code.api-key",
+            allowedHosts: ["api.stripe.com"],
+          },
+        ],
+        ["browser_run", { code: "return await page.snapshot();" }],
+      ],
+      { allow: ["browser_run"] },
+    );
+    await runtime.submit(ref, { requestId: "r1", text: "create and save key" });
+    const waiting = await until(
+      () =>
+        lastCall(events, "browser_save_secret")?.status === "awaiting_approval"
+          ? lastCall(events, "browser_save_secret")
+          : undefined,
+      "save approval card",
+    );
+    expect(waiting.vault).toMatchObject({
+      handle: "stripe-api",
+      label: "Stripe API key",
+      kind: "api_key",
+      tool: "browser_save_secret",
+      target: "https://dashboard.stripe.com",
+      hosts: ["api.stripe.com"],
+      grantable: false,
+    });
+    await runtime.decideApproval(ref, waiting.taskId!, "approved");
+    const text = await until(() => result(events), "result");
+
+    expect(broker.saved).toEqual([
+      {
+        handle: "stripe-api",
+        label: "Stripe API key",
+        kind: "api_key",
+        origin: "https://dashboard.stripe.com",
+        value: page.state.capturedSecret,
+        allowedHosts: ["api.stripe.com"],
+      },
+    ]);
+    expect(page.state.captured).toEqual([
+      {
+        origin: "https://dashboard.stripe.com",
+        triggerRef: "e1",
+        selector: "code.api-key",
+      },
+    ]);
+    expect(text).toContain('"saved":true');
+    expect(text).toContain('"handle":"stripe-api"');
+    expect(text).toContain("sk-••••3210");
+    expect(text).toContain("[vault]");
+    expect(JSON.stringify(reduce(events))).not.toContain(page.state.capturedSecret);
+  }, 20_000);
+
+  it("refuses to overwrite an existing handle", async () => {
+    const page = fakePage("https://github.com");
+    const { runtime, ref, events, broker } = await open(page, [
+      ["browser_save_secret", { handle: "github", label: "GitHub", ref: "e2" }],
+    ]);
+    await runtime.submit(ref, { requestId: "r1", text: "save" });
+    expect(await until(() => result(events), "result")).toContain('Handle "github" already exists');
+    expect(broker.saved).toEqual([]);
+    expect(runtime.pendingApprovals(ref)).toBe(0);
+  }, 20_000);
+
+  it("refuses when the page moves to another origin before capture", async () => {
+    const page = fakePage("https://dashboard.stripe.com");
+    const { runtime, ref, events, broker } = await open(page, [
+      ["browser_save_secret", { handle: "stripe-key", label: "Stripe", ref: "e2" }],
+    ]);
+    await runtime.submit(ref, { requestId: "r1", text: "save" });
+    const waiting = await until(
+      () =>
+        lastCall(events, "browser_save_secret")?.status === "awaiting_approval"
+          ? lastCall(events, "browser_save_secret")
+          : undefined,
+      "save approval",
+    );
+    page.state.origin = "https://evil.example";
+    await runtime.decideApproval(ref, waiting.taskId!, "approved");
+    const text = await until(() => result(events), "result");
+    expect(text).toContain("https://evil.example");
+    expect(broker.saved).toEqual([]);
+  }, 20_000);
+
+  it("refuses in unattended conversations and on non-https pages", async () => {
+    const httpsPage = fakePage("https://dashboard.stripe.com");
+    const u = await open(
+      httpsPage,
+      [["browser_save_secret", { handle: "stripe-key", label: "Stripe", ref: "e2" }]],
+      { unattended: true },
+    );
+    await u.runtime.submit(u.ref, { requestId: "r1", text: "save" });
+    expect(await until(() => result(u.events), "result")).toContain("scheduled routine run");
+
+    const httpPage = fakePage("http://example.com");
+    const h = await open(httpPage, [
+      ["browser_save_secret", { handle: "plain-key", label: "Plain", ref: "e2" }],
+    ]);
+    await h.runtime.submit(h.ref, { requestId: "r1", text: "save" });
+    expect(await until(() => result(h.events), "result")).toContain(
+      "only be saved from an https page",
+    );
   }, 20_000);
 });

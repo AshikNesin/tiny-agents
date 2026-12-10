@@ -120,6 +120,14 @@ fun vaultApprovalText(call: ToolCall, botName: String, now: Long): VaultApproval
                 "$botName never sees the value, but the command can use it: check what it does.$expiry",
         )
     }
+    if (vault.tool == "browser_save_secret") {
+        val hosts = if (vault.hosts.isNotEmpty()) " (allowed hosts: ${vault.hosts.joinToString(", ")})" else ""
+        return VaultApprovalText(
+            title = "$botName wants to save $what from ${vault.target} to the vault",
+            description = "The value is read straight from the page and saved under ${vault.handle}$hosts; " +
+                "$botName never sees it.$expiry",
+        )
+    }
     val verb = when (vault.tool) {
         "browser_fill_secret" -> "fill"
         "browser_enter_code" -> "enter a code from"

@@ -71,6 +71,8 @@ export {
   type VaultOutcome,
   type VaultTargetKind,
   type VaultPlan,
+  type VaultSaveInput,
+  type VaultSaveResult,
   type VaultUse,
 } from "./vault";
 export { secretRedactor } from "./redact";

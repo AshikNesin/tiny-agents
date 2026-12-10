@@ -19,6 +19,7 @@ export type {
 export {
   FrameOriginError,
   OriginMismatchError,
+  type SecretCapture,
   type SecretFill,
   type SecretFillField,
 } from "./fill";

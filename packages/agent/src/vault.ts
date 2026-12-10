@@ -92,6 +92,26 @@ export type VaultOutcome =
   | "backend_error"
   | "sink_error";
 
+export interface VaultSaveInput {
+  handle: string;
+  label: string;
+  kind: "api_key" | "login";
+  origin: string;
+  allowedHosts?: string[];
+  username?: string;
+  inject?: { as: "header"; name: string; format: string };
+  value: SecretValue;
+  conversation: number;
+}
+
+export interface VaultSaveResult {
+  handle: string;
+  label: string;
+  kind: "api_key" | "login";
+  origin: string;
+  allowedHosts: string[];
+}
+
 export interface VaultBroker {
   list(scope: { conversation: number; tool?: string; origin?: string }): Promise<VaultItemMeta[]>;
   plan(use: VaultUse): Promise<VaultPlan>;
@@ -107,6 +127,7 @@ export interface VaultBroker {
     origin: string;
     title: string;
   }): Promise<{ savedHandle?: string }>;
+  save?(input: VaultSaveInput): Promise<VaultSaveResult>;
 }
 
 export type SecretValues = Partial<Record<SecretField, SecretValue>>;

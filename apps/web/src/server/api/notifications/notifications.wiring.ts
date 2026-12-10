@@ -66,7 +66,8 @@ export function startNotifications(
       event.kind === "approval" &&
       event.tool !== undefined &&
       event.tool !== "request_credentials" &&
-      event.tool !== "computer_request_takeover";
+      event.tool !== "computer_request_takeover" &&
+      event.tool !== "browser_handoff";
     const actions = plainApproval
       ? approvalActions(bot, event.task, event.tool!, event.vault)
       : undefined;
@@ -75,7 +76,7 @@ export function startNotifications(
         ? questionAsked(bot, event.task, event.preview)
         : event.tool === "request_credentials"
           ? credentialRequested(bot, event.task, event.subject, event.expiresAt)
-          : event.tool === "computer_request_takeover"
+          : event.tool === "computer_request_takeover" || event.tool === "browser_handoff"
             ? takeoverRequested(bot, event.task, event.preview)
             : approvalRequested(bot, event.task, event.tool ?? "a tool", { ...event, actions }),
     );
