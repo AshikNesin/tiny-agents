@@ -112,7 +112,7 @@ export function sandboxConnection(
   if (!target) return undefined;
   let connection = connections.get(target.key);
   if (!connection) {
-    connection = createSandboxConnection(target.machine);
+    connection = target.connection ? target.connection() : createSandboxConnection(target.machine);
     connections.set(target.key, connection);
   }
   return connection;
