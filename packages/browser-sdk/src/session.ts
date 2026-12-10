@@ -28,7 +28,7 @@ export interface BrowserSession {
   url(): string;
   navigate(url: string): Promise<{ url: string; status: number | null; title?: string }>;
   back?(): Promise<{ url: string; title?: string } | null>;
-  snapshot(scope?: string): Promise<string>;
+  snapshot(scope?: string, options?: { interactive?: boolean }): Promise<string>;
   text?(scope?: string): Promise<string>;
   waitFor?(wait: { text?: string; gone?: boolean; timeoutMs: number }): Promise<boolean>;
   origin?(): Promise<string>;
@@ -44,6 +44,7 @@ export interface BrowserSession {
   scroll(direction: "up" | "down", amount: number): Promise<void>;
   hideCue?(): Promise<void>;
   screenshot(options?: { labels?: boolean }): Promise<{ data: string; labeled?: number }>;
+  cdp?(method: string, params?: Record<string, unknown>): Promise<unknown>;
   close(): Promise<void>;
 }
 

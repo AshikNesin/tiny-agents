@@ -78,6 +78,7 @@ const browser: LiveSurface<LiveBrowser> = {
             active: Boolean(live),
             driver: live?.driver ?? null,
             mode: browserMode(live),
+            takeover: live?.takeover?.reason ?? null,
             ...openFields(live, sessions.openState(target)),
           };
         }),
@@ -100,6 +101,7 @@ const browser: LiveSurface<LiveBrowser> = {
         driver: live?.driver ?? null,
         mode: browserMode(live),
         scale: live?.session.vnc?.scale ?? null,
+        takeover: live?.takeover?.reason ?? null,
         ...openFields(live, opening),
       };
     },
