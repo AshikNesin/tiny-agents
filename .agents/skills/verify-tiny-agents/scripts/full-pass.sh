@@ -4,17 +4,21 @@
 # Groups run in parallel to save time (`up` lifts the auth rate limit with
 # AUTH_RATE_LIMIT_MAX, so any group could share an instance); the sandbox
 # group needs `pnpm sandbox:up`. Logs: data/verify-evidence/full-pass-<time>/<run>.log
-#   .agents/skills/verify-tiny-agents/scripts/full-pass.sh [--no-infra] [--aria save|check]
+#   .agents/skills/verify-tiny-agents/scripts/full-pass.sh [--no-infra] [--serial] [--aria save|check]
+# --serial runs one group at a time: slower, but a laptop survives it (the
+# parallel pass holds ~9 servers, their Chromiums and a prod build at once).
 # --no-infra runs only the groups that need no sandbox or Cloudflare keys.
 # --aria save|check runs those on frozen-clock instances (`up --fixed-clock`),
 # without the three journeys that wait for a scheduled fire or a retry, then saves or
 # checks every journey's ARIA snapshots against goldens/ (aria-goldens.mjs).
 set -u
 NO_INFRA=0
+SERIAL=0
 ARIA=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-infra) NO_INFRA=1 ;;
+    --serial) SERIAL=1 ;;
     --aria) ARIA="$2"; NO_INFRA=1; shift ;;
   esac
   shift
@@ -28,7 +32,7 @@ TAG=$(date -u +%Y%m%d-%H%M%S)
 OUT=data/verify-evidence/full-pass-$TAG
 
 GROUP_A="auth account-shell app-phone command-palette settings notifications passkeys tasks claude-plugin-off"
-GROUP_B="chats past-chats chat-attachments artifacts traces message-steering questions bot-settings memory message-paging"
+GROUP_B="chats past-chats chat-search chat-attachments artifacts traces message-steering questions bot-settings memory message-paging"
 GROUP_C="tool-permissions yolo self-improve bot-builder auto-review bot-to-bot shared-bots routines layout"
 GROUP_D="skills connections vault models storage jobs jobs-admin"
 # The two scheduled-routine journeys each wait ~2 min for a fire: their own group.
@@ -56,6 +60,9 @@ fi
 
 mkdir -p "$OUT"
 
+# Each group in the background, or one after another with --serial.
+run_pass() { if [ "$SERIAL" = 1 ]; then pass "$@"; else pass "$@" & fi; }
+
 pass() { # run-id port up-flags journeys...
   local id=$1 port=$2 flags=$3; shift 3
   local files=(); for j in "$@"; do files+=("$J/$j.mjs"); done
@@ -68,34 +75,36 @@ pass() { # run-id port up-flags journeys...
   } > "$OUT/$id.log" 2>&1
 }
 
-pass "$TAG-a" 3300 "$FIXED" $GROUP_A &
-pass "$TAG-b" 3310 "$FIXED" $GROUP_B &
-pass "$TAG-c" 3320 "$FIXED" $GROUP_C &
+run_pass "$TAG-a" 3300 "$FIXED" $GROUP_A
+run_pass "$TAG-b" 3310 "$FIXED" $GROUP_B
+run_pass "$TAG-c" 3320 "$FIXED" $GROUP_C
 # jobs-admin waits for a retried job to come due again: real time too.
 GROUP_D_RUN=$GROUP_D
 [ -n "$ARIA" ] && GROUP_D_RUN=${GROUP_D/ jobs-admin/}
 # models adds a Claude plan account through the UI: it needs the claude-code plugin.
-pass "$TAG-d" 3330 "$FIXED --plugins claude-code" $GROUP_D_RUN &
+run_pass "$TAG-d" 3330 "$FIXED --plugins claude-code" $GROUP_D_RUN
 # A frozen clock never reaches a scheduled slot: those two need real time.
-if [ -n "$ARIA" ]; then pass "$TAG-e" 3370 "$FIXED" vault-passkey &
-else pass "$TAG-e" 3370 "" $GROUP_E &
+if [ -n "$ARIA" ]; then run_pass "$TAG-e" 3370 "$FIXED" vault-passkey
+else run_pass "$TAG-e" 3370 "" $GROUP_E
 fi
 if [ "$NO_INFRA" = 0 ]; then
-  pass "$TAG-sbx" 3280 "--sandbox --plugins claude-code" $GROUP_SBX &
-  pass "$TAG-keys" 3380 "" $GROUP_KEYS &
+  run_pass "$TAG-sbx" 3280 "--sandbox --plugins claude-code" $GROUP_SBX
+  run_pass "$TAG-keys" 3380 "" $GROUP_KEYS
 fi
 # The demo agent's turns run on real time: no frozen-clock goldens for these.
-[ -z "$ARIA" ] && pass "$TAG-code" 3390 "--demo-agent --fake-github --local-sandbox" $GROUP_CODE &
-pass "$TAG-empty" 3340 "--empty $FIXED" $GROUP_EMPTY &
-[ -z "$ARIA" ] && pass "$TAG-prod" 3360 "--prod" $PROD_SMOKE &
+[ -z "$ARIA" ] && run_pass "$TAG-code" 3390 "--demo-agent --fake-github --local-sandbox" $GROUP_CODE
+run_pass "$TAG-empty" 3340 "--empty $FIXED" $GROUP_EMPTY
+[ -z "$ARIA" ] && run_pass "$TAG-prod" 3360 "--prod" $PROD_SMOKE
 wait
 
 for log in "$OUT"/*.log; do echo "=== $(basename "$log" .log)"; cat "$log"; done
 echo "Every journey should pass: a failure is a regression or a new bug (features/README.md)."
+# A failed boot, doctor or journey fails the pass, so a caller or CI sees it.
+status=0
+grep -qE "FAIL|doctor FAILED" "$OUT"/*.log && status=1
 if [ -n "$ARIA" ]; then
-  status=0
   for dir in data/verify-evidence/"$TAG"-*; do
     $S/scripts/aria-goldens.mjs "$ARIA" "$dir" || status=1
   done
-  exit $status
 fi
+exit $status

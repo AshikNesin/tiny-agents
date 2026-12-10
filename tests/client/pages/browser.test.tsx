@@ -196,6 +196,10 @@ describe("BrowserPage", () => {
     backend(listOf([shared({ active: false, driver: null, mode: null })], false));
     mount();
     expect(await screen.findByTestId("browser-page-setup")).toHaveTextContent("SANDBOX_HOST");
+    expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
+      "href",
+      "/settings/features",
+    );
     expect(screen.queryByTestId("browser-region")).not.toBeInTheDocument();
   });
 });

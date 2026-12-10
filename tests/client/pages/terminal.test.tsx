@@ -133,6 +133,10 @@ describe("Terminal page", () => {
     mount();
     expect(await screen.findByText("Sandbox not configured")).toBeTruthy();
     expect(screen.getByText(/Settings → Features/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
+      "href",
+      "/settings/features",
+    );
     expect(screen.queryByTestId("terminal-create")).toBeNull();
   });
 

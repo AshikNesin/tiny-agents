@@ -233,6 +233,12 @@ export async function journey(
   context.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text().slice(0, 500));
   });
+  // The console's "Failed to load resource" names no URL: record which ones failed.
+  const failedRequests = [];
+  context.on("response", (response) => {
+    if (response.status() >= 400)
+      failedRequests.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+  });
 
   const proof = async (label) => {
     await page.screenshot({ path: path.join(dir, `${label}.png`), fullPage: false });
@@ -283,7 +289,16 @@ export async function journey(
     writeFileSync(
       path.join(dir, "result.json"),
       JSON.stringify(
-        { feature, ok, base: BASE, at: new Date().toISOString(), steps, pageErrors, consoleErrors },
+        {
+          feature,
+          ok,
+          base: BASE,
+          at: new Date().toISOString(),
+          steps,
+          pageErrors,
+          consoleErrors,
+          failedRequests,
+        },
         null,
         2,
       ),

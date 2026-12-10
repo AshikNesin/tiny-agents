@@ -231,7 +231,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     return {
       git: (args) => run(`${git(root)} ${args.map(q).join(" ")}`),
       async fileSize(rel) {
-        const result = await run(`test -f ${at(rel)} && stat -c %s -- ${at(rel)}`, 30_000);
+        const result = await run(
+          `test -f ${at(rel)} && { stat -c %s -- ${at(rel)} 2>/dev/null || stat -f %z -- ${at(rel)}; }`,
+          30_000,
+        );
         return result.exitCode === 0 ? Number(result.stdout.trim()) : null;
       },
       async readFile(rel) {
@@ -240,7 +243,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       },
       async stats(rels) {
         const result = await exec(
-          `cd ${q(root)} && while IFS= read -r -d '' f; do stat -c '%s %y' -- "$f" 2>/dev/null || echo -; done`,
+          `cd ${q(root)} && while IFS= read -r -d '' f; do stat -c '%s %y' -- "$f" 2>/dev/null || stat -f '%z %Fm' -- "$f" 2>/dev/null || echo -; done`,
           { stdin: `${rels.join("\0")}\0`, timeoutMs: 30_000 },
         );
         return result.stdout;
@@ -517,7 +520,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       const script = [
         `cd ${q(path)}`,
         `root=$(pwd -P)`,
-        `real=$(realpath -e -- ${q(file)}) || exit 3`,
+        `real=$(realpath -- ${q(file)}) || exit 3`,
         `case "$real" in "$root"/.git|"$root"/.git/*) exit 3;; "$root"/*) ;; *) exit 3;; esac`,
         `[ -f "$real" ] || exit 3`,
         `[ "$(sha256sum < "$real" | cut -d' ' -f1)" = ${q(expected)} ] || exit 4`,
@@ -541,10 +544,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       const script = [
         `cd ${q(path)}`,
         `root=$(pwd -P)`,
-        `real=$(realpath -e -- ${q(file)}) || exit 3`,
+        `real=$(realpath -- ${q(file)}) || exit 3`,
         `case "$real" in "$root"/.git|"$root"/.git/*) exit 3;; "$root"/*) ;; *) exit 3;; esac`,
         `[ -f "$real" ] || exit 3`,
-        `[ "$(stat -c %s -- "$real")" -le ${MAX_TEXT_BYTES} ] || exit 5`,
+        `[ "$(wc -c < "$real")" -le ${MAX_TEXT_BYTES} ] || exit 5`,
         `if [ -s "$real" ] && ! grep -Iq . "$real"; then exit 5; fi`,
         `cat -- "$real"`,
       ].join(" && ");

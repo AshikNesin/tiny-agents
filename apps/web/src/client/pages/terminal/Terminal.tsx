@@ -26,6 +26,7 @@ import type { TerminalConnectionState } from "../../lib/terminal-ws";
 import { TerminalView, type TerminalControls } from "./TerminalView";
 import { TerminalKeysPanel } from "./TerminalKeysPanel";
 import { errorMessage } from "../../lib/errors";
+import { FeaturesSettingsLink } from "../../components/FeaturesSettingsLink";
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../lib/xterm";
 import { isMac } from "../../lib/platform";
 import { useFullScreen } from "../../lib/live-view";
@@ -194,6 +195,7 @@ export function TerminalPage() {
               The terminal runs on the sandbox. Set up the sandbox in Settings → Features.
             </span>
           }
+          action={<FeaturesSettingsLink />}
         />
       );
     }
