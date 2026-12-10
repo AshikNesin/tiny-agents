@@ -28,7 +28,7 @@ EVAL_PASSWORD='your password' pnpm memory:eval --base https://your.instance --em
 - `--model <id>` picks the bot's model. The default is the instance's default
   model.
 - `--settle <seconds>` is how long to wait for fact capture. The default covers
-  `MEMORY_QUIET_MS` in `apps/web/src/server/api/memories/memories.domain.ts`.
+  `MEMORY_QUIET_MS` in `apps/web/src/server/api/memories/memories.capture.ts`.
 - `--keep` leaves the bot in place so you can read its chats.
 
 Every chat and question is a real model call on that instance, so a run costs a

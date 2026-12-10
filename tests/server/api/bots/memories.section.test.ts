@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, expect, it } from "vite-plus/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,143 +18,15 @@ import {
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import type { ChatMessage } from "../../../../packages/agent/src/types";
 import { bots, db, memories } from "../../../../apps/web/src/server/db";
-import { until } from "../../fixtures";
+import { resetAppTables, until } from "../../fixtures";
 
 let agentDir: string | null = null;
+afterEach(async () => {
+  await resetAppTables();
+});
 afterAll(async () => {
   if (agentDir) await rm(agentDir, { recursive: true, force: true });
 });
-
-it(
-  "remember saves without asking, injects the fact into a fresh chat, and forget removes it",
-  { timeout: 20_000 },
-  async () => {
-    const text = "The owner prefers TypeScript, never JavaScript.";
-    let rt: AgentRuntime | undefined;
-    const store = createMemoryStore();
-    const capability = createMemoryCapability(store);
-    expect(capability.tools).toContainEqual({
-      name: "remember",
-      label: "Saved memory",
-      askLabel: "save a memory",
-      description: "Remember a fact about the owner",
-      allowByDefault: true,
-    });
-    rt = await openTestRuntime({
-      storePath: ":memory:",
-      capabilities: [capability],
-      respondWith: (context) => {
-        const last = context.messages.at(-1);
-        if (last?.role === "toolResult") return fauxAssistantMessage([fauxText("Stored.")]);
-        if (JSON.stringify(last).includes("Remember my preference")) {
-          return {
-            ...fauxAssistantMessage([fauxToolCall("remember", { text, category: "preference" })]),
-            stopReason: "toolUse",
-          };
-        }
-        if (JSON.stringify(last).includes("Forget my TypeScript")) {
-          return {
-            ...fauxAssistantMessage([fauxToolCall("forget", { text: "TypeScript" })]),
-            stopReason: "toolUse",
-          };
-        }
-        return fauxAssistantMessage([fauxText(systemSections(context).memory ?? "No memories.")]);
-      },
-    });
-    let botId: string | undefined;
-    try {
-      const config = {
-        modelId: "test-model",
-        systemPrompt: "",
-        capabilities: { enabled: ["memory"], permissions: {} },
-      };
-      const conv = await rt.createConversation(config);
-      const [bot] = await db
-        .insert(bots)
-        .values({ name: "Memory writer", modelId: "test-model", conversationId: String(conv) })
-        .returning();
-      botId = bot!.id;
-      const messages = new Map<string, ChatMessage>();
-      const watch = async (id: number) => {
-        messages.clear();
-        return rt.watchChat(id, (events) => {
-          for (const event of events) {
-            if (event.type === "snapshot") {
-              messages.clear();
-              for (const message of event.state.messages) messages.set(message.id, message);
-            } else if (event.type === "upsert") {
-              messages.set(event.message.id, event.message);
-            }
-          }
-        });
-      };
-      const first = await watch(conv);
-      await rt.submit(conv, {
-        requestId: "remember",
-        text: "Remember my preference for TypeScript.",
-      });
-      await until(
-        () =>
-          [...messages.values()].find(
-            (m) => m.role === "assistant" && m.text.length > 0 && m.status === "done",
-          ),
-        "the reply after remembering",
-      );
-      expect(await memoryStore.list(conv)).toMatchObject([{ text }]);
-      await first.stop();
-
-      const fresh = await rt.createConversation(config);
-      await db
-        .update(bots)
-        .set({ conversationId: String(fresh) })
-        .where(eq(bots.id, botId));
-      const next = await watch(fresh);
-      await rt.submit(fresh, { requestId: "recall", text: "What do you know about me?" });
-      const reply = await until(
-        () => [...messages.values()].find((m) => m.role === "assistant" && m.status === "done"),
-        "the recall reply",
-      );
-      expect(reply.text).toContain(text);
-
-      await rt.submit(fresh, { requestId: "forget", text: "Forget my TypeScript preference." });
-      const forgetCall = await until(
-        () =>
-          [...messages.values()]
-            .flatMap((m) => m.toolCalls ?? [])
-            .find((tool) => tool.name === "forget" && tool.status === "awaiting_approval"),
-        "the forget approval card",
-      );
-      await rt.decideApproval(fresh, forgetCall.taskId!, "approved");
-      const done = await until(
-        () =>
-          [...messages.values()]
-            .flatMap((m) => m.toolCalls ?? [])
-            .find((tool) => tool.name === "forget" && tool.status === "done"),
-        "the forget call to finish",
-      );
-      expect(done.output).toContain(text);
-      expect(await db.query.memories.findFirst({ where: eq(memories.botId, botId) })).toMatchObject(
-        {
-          status: "deleted",
-        },
-      );
-      const before = messages.size;
-      await rt.submit(fresh, { requestId: "recall-2", text: "And now?" });
-      const after = await until(
-        () =>
-          [...messages.values()]
-            .slice(before)
-            .find((m) => m.role === "assistant" && m.status === "done"),
-        "the reply after forgetting",
-      );
-      expect(after.text).toBe("No memories.");
-      await next.stop();
-    } finally {
-      await rt.close();
-      if (botId) await db.delete(bots).where(eq(bots.id, botId));
-    }
-  },
-);
 
 function systemSections(context: Context): Record<string, string> {
   const effective: Record<string, string> = {};
@@ -169,73 +41,196 @@ function systemSections(context: Context): Record<string, string> {
   return effective;
 }
 
-it("memory section injects active memories and the gates hold", { timeout: 15_000 }, async () => {
-  let captured: Record<string, string> | undefined;
-  agentDir = await mkdtemp(join(tmpdir(), "memory-verify-"));
-  const rt = await openTestRuntime({
-    storePath: join(agentDir, "agent.db"),
-    respondWith: (context) => {
-      captured ??= systemSections(context);
-      return { content: [{ type: "text", text: "ok" }] } as never;
-    },
-    capabilities: [createMemoryCapability(memoryStore as MemoryStore)],
-  });
-  const conv = await rt.createConversation({
-    modelId: "test-model",
-    systemPrompt: "You are Verify.",
-  });
-  const conversationId = String(conv);
-  await db.delete(bots).where(eq(bots.conversationId, conversationId));
+it(
+  "memory_write saves without asking, injects USER.md into a fresh chat, and memory_delete removes it",
+  { timeout: 20_000 },
+  async () => {
+    const content = "- Prefers TypeScript, never JavaScript.";
+    let rt: AgentRuntime | undefined;
+    const store = createMemoryStore();
+    const capability = createMemoryCapability(store);
+    expect(capability.tools.map((t) => t.name)).toEqual([
+      "memory_read",
+      "memory_write",
+      "memory_search",
+      "memory_delete",
+    ]);
+    rt = await openTestRuntime({
+      storePath: ":memory:",
+      capabilities: [capability],
+      respondWith: (context) => {
+        const last = context.messages.at(-1);
+        if (last?.role === "toolResult") return fauxAssistantMessage([fauxText("Done.")]);
+        if (JSON.stringify(last).includes("Save my preference")) {
+          return {
+            ...fauxAssistantMessage([fauxToolCall("memory_write", { path: "USER.md", content })]),
+            stopReason: "toolUse",
+          };
+        }
+        if (JSON.stringify(last).includes("Clear my profile")) {
+          return {
+            ...fauxAssistantMessage([fauxToolCall("memory_delete", { path: "USER.md" })]),
+            stopReason: "toolUse",
+          };
+        }
+        return fauxAssistantMessage([fauxText(systemSections(context).memory ?? "No memories.")]);
+      },
+    });
+    try {
+      const config = {
+        modelId: "test-model",
+        systemPrompt: "",
+        capabilities: { enabled: ["memory"], permissions: {} },
+      };
+      const conv = await rt.createConversation(config);
+      const [bot] = await db
+        .insert(bots)
+        .values({ name: "Memo", modelId: "test-model", conversationId: String(conv) })
+        .returning();
 
-  const [bot] = await db
-    .insert(bots)
-    .values({ name: "Verify", modelId: "m", conversationId })
-    .returning();
-  await db.insert(memories).values({
-    botId: bot!.id,
-    text: "Prefers pnpm over npm",
-    category: "preference",
-    status: "active",
-    source: "manual",
-  });
-  await db.insert(memories).values({
-    botId: bot!.id,
-    text: "Deleted fact",
-    category: "fact",
-    status: "deleted",
-    source: "manual",
-  });
-  await db.insert(memories).values({
-    botId: bot!.id,
-    text: "Expired fact",
-    category: "fact",
-    status: "active",
-    source: "manual",
-    until: new Date("2020-01-01"),
-  });
+      const messages = new Map<string, ChatMessage>();
+      const watch = async (id: number) => {
+        messages.clear();
+        return rt!.watchChat(id, (events) => {
+          for (const event of events) {
+            if (event.type === "snapshot") {
+              messages.clear();
+              for (const message of event.state.messages) messages.set(message.id, message);
+            } else if (event.type === "upsert") {
+              messages.set(event.message.id, event.message);
+            }
+          }
+        });
+      };
 
-  await rt.configure(conv, {
-    modelId: "test-model",
-    systemPrompt: "You are Verify.",
-    capabilities: { enabled: ["memory"], permissions: {} },
-  });
-  await rt.submit(conv, { requestId: `v${Date.now()}`, text: "What do you remember about me?" });
-  // oxlint-disable-next-line no-unmodified-loop-condition
-  for (let i = 0; i < 50 && !captured; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  const memorySection = captured?.memory;
-  expect(memorySection).toContain("Prefers pnpm over npm");
-  expect(memorySection).not.toContain("Deleted fact");
-  expect(memorySection).not.toContain("Expired fact");
+      const first = await watch(conv);
+      await rt.submit(conv, { requestId: "save", text: "Save my preference" });
+      await until(
+        () =>
+          [...messages.values()].find(
+            (m) => m.role === "assistant" && m.text.length > 0 && m.status === "done",
+          ),
+        "memory_write turn settled",
+      );
+      await first.stop();
 
-  const beforeToggle = await memoryStore.list(Number(conversationId));
-  expect(beforeToggle.map((l) => l.text)).toEqual(["Prefers pnpm over npm"]);
-  await db.update(bots).set({ memoryEnabled: false }).where(eq(bots.id, bot!.id));
-  const afterToggle = await memoryStore.list(Number(conversationId));
-  expect(afterToggle).toEqual([]);
+      const fresh = await rt.createConversation(config);
+      await db
+        .update(bots)
+        .set({ conversationId: String(fresh) })
+        .where(eq(bots.id, bot!.id));
+      const next = await watch(fresh);
+      await rt.submit(fresh, { requestId: "recall", text: "What do you know?" });
+      const recall = await until(
+        () => [...messages.values()].find((m) => m.role === "assistant" && m.status === "done"),
+        "fresh chat received USER.md",
+      );
+      expect(recall.text).toContain("USER.md");
+      expect(recall.text).toContain(content);
 
-  await rt.close();
-  await db.delete(bots).where(eq(bots.id, bot!.id));
-  await expect(db.$count(memories, eq(memories.botId, bot!.id))).resolves.toBe(0);
-});
+      await rt.submit(fresh, { requestId: "del", text: "Clear my profile" });
+      const delCall = await until(
+        () =>
+          [...messages.values()]
+            .flatMap((m) => m.toolCalls ?? [])
+            .find((tool) => tool.name === "memory_delete" && tool.status === "awaiting_approval"),
+        "memory_delete asked for approval",
+      );
+      await rt.decideApproval(fresh, delCall.taskId!, "approved");
+      await until(
+        () =>
+          [...messages.values()]
+            .flatMap((m) => m.toolCalls ?? [])
+            .find((tool) => tool.name === "memory_delete" && tool.status === "done"),
+        "memory_delete settled",
+      );
+      await next.stop();
+
+      const after = await rt.createConversation(config);
+      await db
+        .update(bots)
+        .set({ conversationId: String(after) })
+        .where(eq(bots.id, bot!.id));
+      const lastWatch = await watch(after);
+      await rt.submit(after, { requestId: "check", text: "Anything left?" });
+      const post = await until(
+        () => [...messages.values()].find((m) => m.role === "assistant" && m.status === "done"),
+        "post-delete chat settled",
+      );
+      expect(post.text).toBe("No memories.");
+      await lastWatch.stop();
+    } finally {
+      await rt.close();
+    }
+  },
+);
+
+it(
+  "memory section migrates active legacy rows, skips expired/deleted, and respects memoryEnabled",
+  { timeout: 15_000 },
+  async () => {
+    agentDir = await mkdtemp(join(tmpdir(), "ta-mem-section-"));
+    let seenMemory: string | undefined;
+    const rt = await openTestRuntime({
+      storePath: join(agentDir, "agent.db"),
+      capabilities: [createMemoryCapability(memoryStore as MemoryStore)],
+      respondWith: (context) => {
+        seenMemory = systemSections(context).memory;
+        return fauxAssistantMessage([fauxText("ok")]);
+      },
+    });
+    try {
+      const config = {
+        modelId: "test-model",
+        systemPrompt: "",
+        capabilities: { enabled: ["memory"], permissions: {} },
+      };
+      const conversationId = await rt.createConversation(config);
+      const [bot] = await db
+        .insert(bots)
+        .values({ name: "Legacy", modelId: "test-model", conversationId: String(conversationId) })
+        .returning();
+      await db.insert(memories).values([
+        { botId: bot!.id, text: "Prefers pnpm over npm", category: "preference", status: "active" },
+        { botId: bot!.id, text: "Deleted fact", category: "fact", status: "deleted" },
+        {
+          botId: bot!.id,
+          text: "Expired fact",
+          category: "fact",
+          status: "active",
+          until: new Date("2020-01-01T00:00:00.000Z"),
+        },
+      ]);
+
+      await rt.submit(conversationId, { requestId: "r1", text: "hi" });
+      await until(
+        async () =>
+          (await rt.readChat(conversationId)).messages.some(
+            (m) => m.role === "assistant" && m.status === "done",
+          ),
+        "turn done",
+      );
+      expect(seenMemory).toContain("Prefers pnpm over npm");
+      expect(seenMemory).not.toContain("Deleted fact");
+      expect(seenMemory).not.toContain("Expired fact");
+
+      await db.update(bots).set({ memoryEnabled: false }).where(eq(bots.id, bot!.id));
+      const chatOff = await rt.createConversation(config);
+      await db
+        .update(bots)
+        .set({ conversationId: String(chatOff) })
+        .where(eq(bots.id, bot!.id));
+      await rt.submit(chatOff, { requestId: "r2", text: "hi again" });
+      await until(
+        async () =>
+          (await rt.readChat(chatOff)).messages.some(
+            (m) => m.role === "assistant" && m.status === "done",
+          ),
+        "off turn done",
+      );
+      expect(seenMemory).toBeUndefined();
+    } finally {
+      await rt.close();
+    }
+  },
+);

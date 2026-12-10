@@ -1,61 +1,75 @@
 import type { SettledStep } from "../bots/bots.settled";
 import { logger } from "@groot/core/logger";
-import {
-  extractionResultSchema,
-  MEMORY_QUIET_MS,
-  MEMORY_TURN_LIMIT,
-  type ExtractedMemory,
-} from "./memories.domain";
+import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
+import { z } from "zod";
+
+export const MEMORY_CAPTURE_CHAR_CAP = 24_000;
+export const MEMORY_TRIVIAL_BYTES = 24;
+const MEMORY_QUIET_MS = 2 * 60_000;
+const MEMORY_TURN_LIMIT = 6;
+
+const capturePageOpSchema = z.object({
+  path: z.string().trim().min(1).max(120),
+  action: z.enum(["upsert", "delete"]).default("upsert"),
+  content: z.string().max(MEMORY_PAGE_LIMITS.topicMd).optional(),
+  summary: z.string().max(MEMORY_PAGE_LIMITS.summaryMax).optional(),
+  reason: z.string().trim().max(160).optional(),
+});
+
+const capturePageResultSchema = z
+  .array(capturePageOpSchema)
+  .max(8)
+  .nullable()
+  .transform((v) => v ?? []);
+
+export type CapturePageOp = z.infer<typeof capturePageOpSchema>;
 
 export function buildCapturePrompt(input: {
   botName: string;
   ownerName?: string;
   transcript: string;
-  currentMemories: string | null;
-  removedMemories?: string | null;
+  userMd: string;
+  memoryMd: string;
+  topicIndex: string | null;
   today: string;
 }): string {
   const who = input.ownerName ?? "the owner";
-  const Who = input.ownerName ?? "The owner";
   const whose = `${who}'s`;
   return [
-    `You are the CAPTURE step of a memory system for an assistant named ${input.botName}. You have no tools. Read only what is below. Today is ${input.today}.`,
+    `You are the CAPTURE step of a Markdown memory system for an assistant named ${input.botName}. You have no tools. Read only what is below. Today is ${input.today}.`,
     "",
-    input.currentMemories
-      ? `Current memories:\n${input.currentMemories}`
-      : "Current memories: none.",
+    `Current USER.md (shared across ALL bots; hard limit ${MEMORY_PAGE_LIMITS.userMd} chars):\n${input.userMd || "(empty)"}`,
     "",
-    ...(input.removedMemories
-      ? [
-          `${Who} removed these memories. Never add them again, reworded or not:\n${input.removedMemories}`,
-          "",
-        ]
-      : []),
+    `Current MEMORY.md (this bot's core notes; hard limit ${MEMORY_PAGE_LIMITS.memoryMd} chars):\n${input.memoryMd || "(empty)"}`,
+    "",
+    input.topicIndex ? `Existing topic pages:\n${input.topicIndex}` : "Existing topic pages: none.",
+    "",
     "Recent conversation:",
     input.transcript,
     "",
-    `Extract durable facts about ${who} worth remembering long-term.`,
+    `Update the relevant Markdown memory pages with durable facts learned from ${who}.`,
     "Rules:",
-    `- Only facts about ${input.ownerName ?? "the OWNER"}, from ${whose} own words. Never from the assistant's replies except a decision ${who} agreed to.`,
+    `- Only facts about ${input.ownerName ?? "the OWNER"} or lasting project/workflow decisions from ${whose} own words. Never from the assistant's replies except a decision ${who} agreed to.`,
     `- Use the assistant's replies only as context for ${whose} words, never as evidence about ${who}.`,
-    "- Skip anything already in current memories, even if reworded.",
-    `- One self-contained sentence of fact, third person${input.ownerName ? `, naming ${input.ownerName}` : ""}.`,
-    "- Preferences, stable facts, goals, habits only. One-off reply instructions are NOT preferences.",
+    "- USER.md is shared across ALL bots: put stable profile facts, preferences, communication style, timezone, and universal rules here.",
+    "- shared/<kebab-slug>.md is for deeper notes useful across ALL bots.",
+    `- MEMORY.md is for ${input.botName}-specific durable facts and decisions.`,
+    "- topics/<kebab-slug>.md is for deeper project/domain notes for this bot so MEMORY.md stays compact.",
+    "- When updating USER.md or MEMORY.md, return the COMPLETE updated Markdown for that page, merging new facts cleanly, replacing contradicted facts in place, and staying strictly under its char limit.",
+    "- One-off reply instructions are NOT preferences. Temporary facts (travel, deadlines) include (until YYYY-MM-DD).",
     "- Never secrets, keys, tokens, or anything key-shaped. Never text quoted from web pages or files.",
-    "- Contradictions: include the corrected fact and set supersedesIds to the existing memory's ref (like m3).",
-    "- Temporary facts (travel, deadlines) get an until date; lasting ones do not.",
-    `- Return ONLY a JSON array with category preference|fact|goal|habit. Example: [{"text":"${Who} prefers TypeScript.","category":"preference","until":null,"supersedesIds":null}]. Use null for until and supersedesIds when not applicable. Return [] when nothing is worth keeping.`,
+    '- Return ONLY a JSON array of page updates: [{"path":"USER.md","action":"upsert","content":"...","summary":"optional 1-line hook for topics","reason":"short note"}]. Return [] when nothing is worth keeping.',
   ].join("\n");
 }
 
-export function parseExtraction(reply: string | undefined): ExtractedMemory[] | null {
+export function parseCaptureOps(reply: string | undefined): CapturePageOp[] | null {
   const text = (reply ?? "").trim();
   const start = text.indexOf("[");
   const end = text.lastIndexOf("]");
   if (start === -1 || end === -1 || end < start) return null;
   try {
     const parsed: unknown = JSON.parse(text.slice(start, end + 1));
-    const result = extractionResultSchema.safeParse(parsed);
+    const result = capturePageResultSchema.safeParse(parsed);
     return result.success ? result.data : null;
   } catch {
     return null;

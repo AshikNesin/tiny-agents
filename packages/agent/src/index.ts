@@ -127,11 +127,12 @@ export { sanitizePeerText } from "./toolkits/peer-text";
 export { createSkillsCapability, SKILL_NAME, type SkillStore } from "./skills";
 export {
   createMemoryCapability,
-  MEMORY_CATEGORY_ORDER,
-  MEMORY_HEADING,
-  MEMORY_RENDER_CHAR_CAP,
-  renderMemoryBlock,
-  type MemoryLine,
+  MEMORY_PAGE_LIMITS,
+  MEMORY_SNAPSHOT_HEADING,
+  renderMemorySnapshot,
+  type MemoryPageEntry,
+  type MemorySearchHit,
+  type MemorySnapshot,
   type MemoryStore,
 } from "./toolkits/memory";
 export {

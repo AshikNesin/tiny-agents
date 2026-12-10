@@ -1,197 +1,184 @@
-import { and, eq, inArray, max } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
+import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
 import { app } from "../../app-root";
-import { bots, db, memories } from "../../db";
-import { memoryCategorySchema, memoryTextSchema } from "./memories.domain";
-import { memoryLedger, type MemoryRow } from "./memories.ledger";
+import { bots, db, type MemoryPageRow } from "../../db";
 import type { SideCaller } from "../bots/side-call";
 import { ownerDisplayName } from "../people/people.service";
+import {
+  latestBotPageUpdate,
+  listVisibleBotPages,
+  MEMORY_MD_PATH,
+  softDeleteMemoryPage,
+  upsertMemoryPage,
+  USER_MD_PATH,
+} from "./memories.pages";
+import type { MemoryDreamResult } from "../../../shared/api/memories";
 
 const MEMORY_TIDY_JOB = "memory-tidy";
-const MEMORY_TIDY_CRON = "30 3 * * 0";
-const TIDY_MIN_ACTIVE = 10;
+const MEMORY_TIDY_CRON = "30 3 * * *";
 const TIDY_TIMEOUT_MS = 60_000;
 
-const tidySchema = z.object({
-  merge: z
+const dreamPlanSchema = z.object({
+  updates: z
     .array(
       z.object({
-        refs: z.array(z.string()).min(2),
-        text: memoryTextSchema,
-        category: memoryCategorySchema,
+        path: z.string().trim().min(1).max(120),
+        action: z.enum(["upsert", "delete"]).default("upsert"),
+        content: z.string().max(MEMORY_PAGE_LIMITS.topicMd).optional(),
+        summary: z.string().max(MEMORY_PAGE_LIMITS.summaryMax).optional(),
+        reason: z.string().trim().max(160).optional(),
       }),
     )
+    .max(12)
     .default([]),
-  stale: z.array(z.string()).default([]),
 });
 
-type TidyPlan = z.infer<typeof tidySchema>;
+type DreamPlan = z.infer<typeof dreamPlanSchema>;
 
-function buildTidyPrompt(
+function buildDreamPrompt(
   botName: string,
   ownerName: string | undefined,
-  rows: readonly MemoryRow[],
+  pages: readonly MemoryPageRow[],
   today: string,
 ): string {
-  const lines = rows.map(
-    (row, i) =>
-      `- m${i + 1} [${row.category}] ${row.text}${row.until ? ` (until ${row.until.toISOString().slice(0, 10)})` : ""}`,
+  const rendered = pages.map(
+    (p) => `### ${p.path} (${p.content.length} chars)\n${p.content || "(empty)"}`,
   );
   return [
-    `You tidy the long-term memory of an assistant named ${botName}. You have no tools. Today is ${today}.`,
+    `You are the Dream consolidation pass for an assistant named ${botName}${ownerName ? ` (owner: ${ownerName})` : ""}. You have no tools. Today is ${today}.`,
     "",
-    "Memories, oldest first:",
-    ...lines,
+    "Current Markdown memory pages:",
+    ...rendered,
     "",
-    "Find only clear problems:",
-    `- merge: two or more memories that say the same thing, or where one refines another. Give their refs and one third-person sentence that ${ownerName ? `names ${ownerName} and ` : ""}keeps every detail.`,
-    "- stale: a memory a newer one contradicts (the older is stale), or a time-bound fact whose time has clearly passed.",
-    "Leave everything else alone. When unsure, leave it. Never invent facts.",
-    'Return ONLY JSON: {"merge":[{"refs":["m1","m4"],"text":"...","category":"preference|fact|goal|habit"}],"stale":["m7"]}. Return {"merge":[],"stale":[]} when nothing needs tidying.',
+    "Consolidate only clear improvements:",
+    `- Keep USER.md under ${MEMORY_PAGE_LIMITS.userMd} chars (shared across all bots) and MEMORY.md under ${MEMORY_PAGE_LIMITS.memoryMd} chars (this bot).`,
+    "- Merge duplicate bullets, resolve contradictions in place (keep the newer fact), and remove expired (until YYYY-MM-DD) items whose date has passed.",
+    "- If MEMORY.md or USER.md is getting crowded, move detailed project/domain notes into topics/<kebab-slug>.md or shared/<kebab-slug>.md.",
+    "- Leave pages alone when they are already clean. Never invent facts. Never delete more than half of a page unless items are clearly expired or duplicated.",
+    'Return ONLY JSON: {"updates":[{"path":"MEMORY.md","action":"upsert","content":"...","summary":"optional","reason":"Merged duplicate notes"}]}. Return {"updates":[]} when nothing needs consolidation.',
   ].join("\n");
 }
 
-function parseTidy(reply: string): TidyPlan | null {
+function parseDreamPlan(reply: string): DreamPlan | null {
   const start = reply.indexOf("{");
   const end = reply.lastIndexOf("}");
   if (start === -1 || end < start) return null;
   try {
-    const result = tidySchema.safeParse(JSON.parse(reply.slice(start, end + 1)));
+    const result = dreamPlanSchema.safeParse(JSON.parse(reply.slice(start, end + 1)));
     return result.success ? result.data : null;
   } catch (error) {
-    logger.warn({ error }, "Memory tidy reply is not JSON");
+    logger.warn({ error }, "Memory dream reply is not JSON");
     return null;
   }
-}
-
-async function changedSinceTidy(botId: string, tidiedAt: Date | null): Promise<boolean> {
-  if (!tidiedAt) return true;
-  const [row] = await db
-    .select({ latest: max(memories.updatedAt) })
-    .from(memories)
-    .where(eq(memories.botId, botId));
-  const latest = row?.latest;
-  return latest !== null && latest !== undefined && new Date(latest) > tidiedAt;
 }
 
 async function markTidied(botId: string, at: Date): Promise<void> {
   await db.update(bots).set({ memoryTidiedAt: at }).where(eq(bots.id, botId));
 }
 
-async function changedDuringCall(
-  botId: string,
-  planned: readonly string[],
-  revisions: ReadonlyMap<string, number>,
-): Promise<boolean> {
-  const rows = await db
-    .select({ id: memories.id, updatedAt: memories.updatedAt })
-    .from(memories)
-    .where(eq(memories.botId, botId));
-  return rows.some(
-    (row) => planned.includes(row.id) && row.updatedAt.getTime() !== revisions.get(row.id),
-  );
-}
-
-export async function tidyBotMemories(
+export async function dreamBotMemories(
   botId: string,
   sideCaller: SideCaller,
-  now: Date = new Date(),
-): Promise<{ merged: number; staled: number } | undefined> {
+  options: { force?: boolean; now?: Date } = {},
+): Promise<MemoryDreamResult> {
+  const now = options.now ?? new Date();
   const bot = await db.query.bots.findFirst({
     where: eq(bots.id, botId),
     columns: { id: true, name: true, modelId: true, memoryEnabled: true, memoryTidiedAt: true },
   });
-  if (!bot?.memoryEnabled) return undefined;
-  if (!(await changedSinceTidy(bot.id, bot.memoryTidiedAt))) return undefined;
-  const ledger = memoryLedger(bot.id);
-  const rows = await ledger.active(now);
-  if (rows.length < TIDY_MIN_ACTIVE) {
-    await markTidied(bot.id, now);
-    return undefined;
+  if (!bot?.memoryEnabled) return { changed: 0, paths: [], skippedReason: "Memory is disabled" };
+
+  if (!options.force && bot.memoryTidiedAt) {
+    const latest = latestBotPageUpdate(bot.id);
+    if (!latest || latest <= bot.memoryTidiedAt) {
+      return { changed: 0, paths: [], skippedReason: "No changes since last dream" };
+    }
   }
+
+  const pages = listVisibleBotPages(bot.id).filter((p) => p.content.trim().length > 0);
+  if (pages.length === 0) {
+    await markTidied(bot.id, now);
+    return { changed: 0, paths: [], skippedReason: "No memory pages to consolidate" };
+  }
+
+  const revisionsBefore = new Map(pages.map((p) => [p.path, p.revision]));
+  const lengthsBefore = new Map(pages.map((p) => [p.path, p.content.length]));
+
   const reply = await sideCaller.complete({
     role: "memory_capture",
     ...(bot.modelId ? { botModelId: bot.modelId } : {}),
-    system: buildTidyPrompt(
+    system: buildDreamPrompt(
       bot.name,
       await ownerDisplayName(),
-      rows,
+      pages,
       now.toISOString().slice(0, 10),
     ),
-    user: "Tidy now.",
+    user: "Consolidate now.",
     timeoutMs: TIDY_TIMEOUT_MS,
-    label: "Memory tidy",
+    label: "Memory dream",
     botId: bot.id,
   });
-  if (reply === undefined) return undefined;
-  const plan = parseTidy(reply);
+  if (reply === undefined) return { changed: 0, paths: [], skippedReason: "No model response" };
+
+  const plan = parseDreamPlan(reply);
   if (!plan) {
-    logger.warn({ botId: bot.id }, "Memory tidy output unparseable; next week retries");
-    return undefined;
+    logger.warn({ botId: bot.id }, "Memory dream output unparseable");
+    return { changed: 0, paths: [], skippedReason: "Unparseable plan" };
   }
-  const idOf = new Map(rows.map((row, i) => [`m${i + 1}`, row.id]));
-  const resolve = (refs: readonly string[]) => [
-    ...new Set(refs.flatMap((ref) => (idOf.has(ref) ? [idOf.get(ref)!] : []))),
-  ];
-  const merges = plan.merge
-    .map((merge) => ({ ...merge, ids: resolve(merge.refs) }))
-    .filter((merge) => merge.ids.length >= 2);
-  const merged = new Set(merges.flatMap((merge) => merge.ids));
-  const stale = resolve(plan.stale).filter((id) => !merged.has(id));
-  const touched = merged.size + stale.length;
-  if (touched > rows.length / 2) {
-    logger.warn(
-      { botId: bot.id, touched, active: rows.length },
-      "Memory tidy wanted to change over half the memories; skipped",
-    );
-    await markTidied(bot.id, new Date());
-    return undefined;
+
+  const changedPaths: string[] = [];
+  for (const update of plan.updates) {
+    if (update.action === "delete") {
+      if (update.path === USER_MD_PATH || update.path === MEMORY_MD_PATH) continue;
+      const removed = softDeleteMemoryPage({
+        botId: bot.id,
+        path: update.path,
+        source: "dream",
+        reason: update.reason ?? "Dream consolidation removed stale topic",
+      });
+      if (removed) changedPaths.push(removed.path);
+      continue;
+    }
+    const nextContent = update.content?.trim() ?? "";
+    if (!nextContent) continue;
+    const prevLen = lengthsBefore.get(update.path) ?? 0;
+    if (prevLen >= 200 && nextContent.length < prevLen * 0.4) {
+      logger.warn(
+        { botId: bot.id, path: update.path },
+        "Dream wanted to drop >60% of a page; skipped",
+      );
+      continue;
+    }
+    const res = upsertMemoryPage({
+      botId: bot.id,
+      path: update.path,
+      content: nextContent,
+      summary: update.summary,
+      source: "dream",
+      reason: update.reason ?? "Dream consolidation",
+      expectedRevision: revisionsBefore.get(update.path),
+    });
+    if (res.status === "saved") changedPaths.push(res.page.path);
   }
-  const planned = [...merged, ...stale];
-  if (
-    planned.length > 0 &&
-    (await changedDuringCall(
-      bot.id,
-      planned,
-      new Map(rows.map((row) => [row.id, row.updatedAt.getTime()])),
-    ))
-  ) {
-    logger.warn(
-      { botId: bot.id },
-      "Memory tidy skipped its plan; a memory changed during the model call",
-    );
-    return undefined;
-  }
-  const result = await ledger.consolidate(
-    merges.map(({ ids, text, category }) => ({ ids, text, category })),
-    stale,
-    now,
-  );
+
   await markTidied(bot.id, new Date());
-  logger.info({ botId: bot.id, ...result }, "Memory tidy complete");
-  return result;
+  logger.info({ botId: bot.id, changed: changedPaths.length }, "Memory dream complete");
+  return { changed: changedPaths.length, paths: changedPaths };
 }
 
 export async function tidyAllMemories(now: Date = new Date()): Promise<void> {
   const sideCaller = app().sideCaller;
   if (!sideCaller) return;
-  const enabled = await db
-    .select({ id: bots.id })
-    .from(bots)
-    .where(
-      and(
-        eq(bots.memoryEnabled, true),
-        inArray(bots.id, db.select({ id: memories.botId }).from(memories)),
-      ),
-    );
+  const enabled = await db.select({ id: bots.id }).from(bots).where(eq(bots.memoryEnabled, true));
   for (const bot of enabled) {
     try {
-      await tidyBotMemories(bot.id, sideCaller, now);
+      await dreamBotMemories(bot.id, sideCaller, { now });
     } catch (error) {
-      logger.warn({ error, botId: bot.id }, "Memory tidy failed for a bot");
+      logger.warn({ error, botId: bot.id }, "Memory dream failed for a bot");
     }
   }
 }

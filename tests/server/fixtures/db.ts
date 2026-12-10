@@ -12,6 +12,8 @@ import {
   jobs,
   llmCalls,
   memories,
+  memoryPages,
+  memoryRevisions,
   routineRuns,
   routines,
   codeHandoffFinishes,
@@ -84,6 +86,8 @@ export async function resetAppTables(): Promise<void> {
   await db.delete(botSkills);
   await db.delete(botConnections);
   await db.delete(memories);
+  await db.delete(memoryRevisions);
+  await db.delete(memoryPages);
   await db.delete(llmCalls);
   await db.delete(uploads);
   await db.delete(jobs);

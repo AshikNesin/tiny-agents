@@ -1,6 +1,6 @@
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BotListEntry } from "../../shared/api/bots";
-import type { MemoryCreateBody, MemoryRecord, MemoryUpdateBody } from "../../shared/api/memories";
+import type { MemoryPageSaveBody, MemoryPagesResponse } from "../../shared/api/memories";
 import { botsApi } from "../lib/bots-api";
 import { memoriesApi } from "../lib/memories-api";
 import { useBotsStore } from "../store/bots";
@@ -8,23 +8,27 @@ import { RESOURCE_MUTATION, RESOURCE_QUERY, useResource } from "./resource";
 
 const memoryEnabledKey = (botId: string) => ["memory", "enabled", botId] as const;
 
-export const useMemories = () =>
+export const useMemoryPages = () =>
   useResource(
-    ["memory", "list"],
-    async (): Promise<{ bots: BotListEntry[]; memories: Record<string, MemoryRecord[]> }> => {
-      const bots = await useBotsStore.getState().loadBots();
-      const lists = await Promise.all(
-        bots.map((bot) =>
-          memoriesApi.list({ params: { id: bot.id }, query: { includeArchived: true } }),
-        ),
-      );
-      return {
-        bots,
-        memories: Object.fromEntries(bots.map((bot, i) => [bot.id, lists[i].memories])),
-      };
+    ["memory", "pages"],
+    async (): Promise<{ bots: BotListEntry[]; pages: MemoryPagesResponse }> => {
+      const [bots, pages] = await Promise.all([
+        useBotsStore.getState().loadBots(),
+        memoriesApi.listPages(),
+      ]);
+      return { bots, pages };
     },
     "Failed to load memories",
   );
+
+export function useMemoryPageRevisions(pageId: string | null) {
+  return useQuery({
+    queryKey: ["memory", "revisions", pageId],
+    queryFn: () => memoriesApi.listRevisions({ params: { id: pageId! } }),
+    enabled: pageId !== null,
+    ...RESOURCE_QUERY,
+  });
+}
 
 export function useMemoryEnabled(bots: BotListEntry[]): Record<string, boolean | undefined> {
   return useQueries({
@@ -47,19 +51,21 @@ export function useSetMemoryEnabled() {
   return (botId: string, on: boolean) => client.setQueryData(memoryEnabledKey(botId), on);
 }
 
-export function useMemoryMutations() {
-  const create = useMutation({
-    mutationFn: ({ botId, input }: { botId: string; input: MemoryCreateBody }) =>
-      memoriesApi.create({ params: { id: botId }, body: input }),
+export function useMemoryPageMutations() {
+  const savePage = useMutation({
+    mutationFn: (body: MemoryPageSaveBody) => memoriesApi.savePage({ body }),
     ...RESOURCE_MUTATION,
   });
-  const update = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: MemoryUpdateBody }) =>
-      memoriesApi.update({ params: { id }, body: input }),
+  const deletePage = useMutation({
+    mutationFn: (id: string) => memoriesApi.deletePage({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
-  const remove = useMutation({
-    mutationFn: (id: string) => memoriesApi.remove({ params: { id } }),
+  const undoPage = useMutation({
+    mutationFn: (id: string) => memoriesApi.undoPage({ params: { id } }),
+    ...RESOURCE_MUTATION,
+  });
+  const dreamBot = useMutation({
+    mutationFn: (botId: string) => memoriesApi.dreamBot({ params: { id: botId } }),
     ...RESOURCE_MUTATION,
   });
   const setEnabled = useMutation({
@@ -67,5 +73,5 @@ export function useMemoryMutations() {
       botsApi.update({ params: { id: botId }, body: { memoryEnabled: on } }),
     ...RESOURCE_MUTATION,
   });
-  return { create, update, remove, setEnabled };
+  return { savePage, deletePage, undoPage, dreamBot, setEnabled };
 }

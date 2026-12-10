@@ -2,15 +2,23 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createMemoryCapability,
-  type MemoryLine,
+  type MemoryPageEntry,
+  type MemorySnapshot,
   type MemoryStore,
 } from "../../../../packages/agent/src/index";
 
-const line = (text: string, extra: Partial<MemoryLine> = {}): MemoryLine => ({
-  text,
-  category: "fact",
-  until: null,
-  createdAt: `2026-11-0${text.length % 9}T00:00:00.000Z`,
+const page = (
+  path: string,
+  content: string,
+  extra: Partial<MemoryPageEntry> = {},
+): MemoryPageEntry => ({
+  path,
+  scope: path === "USER.md" || path.startsWith("shared/") ? "owner" : "bot",
+  summary: "",
+  content,
+  revision: 1,
+  charLimit: path === "USER.md" ? 1_800 : path === "MEMORY.md" ? 3_200 : 12_000,
+  updatedAt: "2026-11-01T00:00:00.000Z",
   ...extra,
 });
 
@@ -27,25 +35,31 @@ function sectionOver(store: MemoryStore) {
 }
 
 describe("memory section", () => {
-  it("keeps the shown block for this chat's own new memories, and refreshes for anything else", async () => {
-    let lines = [
-      line("The owner lives in Chennai."),
-      line("The owner likes tea.", { learnedHere: true }),
-    ];
-    const render = sectionOver({ list: async () => lines });
+  it("keeps the shown block for this chat's own updates, and refreshes for external edits", async () => {
+    let snap: MemorySnapshot = {
+      ownerCore: page("USER.md", "- Lives in Chennai."),
+      botCore: null,
+      topics: [],
+    };
+    const render = sectionOver({ snapshot: async () => snap });
     const first = await render();
-    expect(first).toContain("- The owner lives in Chennai.");
-    expect(first).toContain("- The owner likes tea.");
+    expect(first).toContain("- Lives in Chennai.");
 
-    lines = [...lines, line("The owner prefers TypeScript.", { learnedHere: true })];
+    snap = {
+      ...snap,
+      botCore: page("MEMORY.md", "- Prefers TypeScript.", { learnedHere: true }),
+    };
     expect(await render()).toBe(first);
 
-    lines = [...lines, line("The owner has a dog named Bruno.")];
+    snap = {
+      ...snap,
+      ownerCore: page("USER.md", "- Lives in Chennai.\n- Has a dog named Bruno."),
+    };
     const second = await render();
-    expect(second).toContain("- The owner has a dog named Bruno.");
-    expect(second).toContain("- The owner prefers TypeScript.");
+    expect(second).toContain("- Has a dog named Bruno.");
+    expect(second).toContain("- Prefers TypeScript.");
 
-    lines = lines.filter((m) => !m.text.includes("tea"));
-    expect(await render()).not.toContain("tea");
+    snap = { ownerCore: null, botCore: null, topics: [] };
+    expect(await render()).toBeUndefined();
   });
 });

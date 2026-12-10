@@ -1,22 +1,14 @@
-import { CATEGORY_ORDER, extractedMemorySchema, type MemoryCategory } from "./memories.domain";
-import { memoryLedger } from "./memories.ledger";
 import { conversationOwner, ownerOrNone } from "../bots/bots.owner";
 import type { MemoryStore } from "@tiny-agents/agent";
-
-function order(category: string): number {
-  const index = CATEGORY_ORDER.indexOf(category as MemoryCategory);
-  return index === -1 ? CATEGORY_ORDER.length : index;
-}
-
-const GENERIC_WORDS: ReadonlySet<string> = new Set(
-  "a an and are as at about be for i in is it me my of on or owner owner's owners that the this to was with".split(
-    " ",
-  ),
-);
-
-function wordsOf(text: string): string[] {
-  return text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
-}
+import {
+  charLimitForPath,
+  getBotMemorySnapshot,
+  listVisibleBotPages,
+  readBotMemoryPage,
+  searchBotMemoryPages,
+  softDeleteMemoryPage,
+  upsertMemoryPage,
+} from "./memories.pages";
 
 export function createMemoryStore(): MemoryStore {
   const writable = async (conversationId: number) => {
@@ -25,44 +17,91 @@ export function createMemoryStore(): MemoryStore {
   };
 
   return {
-    async remember(conversationId, input) {
+    async snapshot(conversationId: number) {
+      const owner = await conversationOwner(conversationId);
+      if (!owner?.bot.memoryEnabled) return null;
+      return getBotMemorySnapshot(owner.bot.id, String(conversationId));
+    },
+
+    async readPage(conversationId, path) {
+      const bot = await writable(conversationId);
+      if (typeof bot === "string") return { status: "disabled" };
+      if (!path) {
+        const rows = listVisibleBotPages(bot.id).filter((r) => r.content.trim().length > 0);
+        return {
+          status: "list",
+          pages: rows.map((row) => ({
+            path: row.path,
+            scope: row.scope === "owner" ? "owner" : "bot",
+            summary: row.summary,
+            content: row.content,
+            revision: row.revision,
+            charLimit: charLimitForPath(row.path),
+            updatedAt: row.updatedAt.toISOString(),
+          })),
+        };
+      }
+      const page = readBotMemoryPage(bot.id, path);
+      return page ? { status: "page", page } : { status: "not_found", path };
+    },
+
+    async writePage(conversationId, input) {
       const bot = await writable(conversationId);
       if (typeof bot === "string") return { status: bot };
-      const item = extractedMemorySchema.parse(input);
-      const result = await memoryLedger(bot.id).add([item], {
-        source: "capture",
+      const result = upsertMemoryPage({
+        botId: bot.id,
+        path: input.path,
+        content: input.content,
+        summary: input.summary,
+        reason: input.reason,
+        source: "tool",
         conversationId: String(conversationId),
       });
-      return { status: result.created + result.revived > 0 ? "saved" : "duplicate" };
+      if (result.status === "invalid_path") return result;
+      if (result.status === "over_budget") return result;
+      if (result.status === "conflict") {
+        return {
+          status: "invalid_path",
+          message: "Page changed concurrently; retry after reading.",
+        };
+      }
+      const row = result.page;
+      return {
+        status: "saved",
+        redacted: result.redacted,
+        page: {
+          path: row.path,
+          scope: row.scope === "owner" ? "owner" : "bot",
+          summary: row.summary,
+          content: row.content,
+          revision: row.revision,
+          charLimit: charLimitForPath(row.path),
+          updatedAt: row.updatedAt.toISOString(),
+          learnedHere: true,
+        },
+      };
     },
 
-    async forget(conversationId, input) {
+    async deletePage(conversationId, input) {
       const bot = await writable(conversationId);
-      if (typeof bot === "string") return { status: bot, removed: [] };
-      const wanted = [...new Set(wordsOf(input.text))].filter((w) => !GENERIC_WORDS.has(w));
-      if (wanted.length === 0) return { status: "vague", removed: [] };
-      const ledger = memoryLedger(bot.id);
-      const matches = (await ledger.active()).filter((m) => {
-        const own = new Set(wordsOf(m.text));
-        return wanted.every((w) => own.has(w));
+      if (typeof bot === "string") return { status: "disabled" };
+      const removed = softDeleteMemoryPage({
+        botId: bot.id,
+        path: input.path,
+        source: "tool",
+        reason: input.reason,
+        conversationId: String(conversationId),
       });
-      if (matches.length === 0) return { status: "none", removed: [] };
-      await ledger.tombstone(matches.map((m) => m.id));
-      return { status: "forgotten", removed: matches.map((m) => m.text) };
+      return removed
+        ? { status: "deleted", path: removed.path }
+        : { status: "not_found", path: input.path };
     },
 
-    async list(conversationId: number) {
-      const owner = await conversationOwner(conversationId);
-      if (!owner?.bot.memoryEnabled) return [];
-      return (await memoryLedger(owner.bot.id).active())
-        .map((m) => ({
-          text: m.text,
-          category: m.category,
-          until: m.until?.toISOString() ?? null,
-          createdAt: m.createdAt.toISOString(),
-          learnedHere: m.conversationId === String(conversationId),
-        }))
-        .sort((a, b) => order(a.category) - order(b.category));
+    async searchPages(conversationId, input) {
+      const bot = await writable(conversationId);
+      if (typeof bot === "string") return { status: "disabled" };
+      const hits = searchBotMemoryPages(bot.id, input.query);
+      return hits === null ? { status: "vague" } : { status: "found", hits };
     },
   };
 }

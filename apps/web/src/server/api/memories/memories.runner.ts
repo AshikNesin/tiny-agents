@@ -4,11 +4,18 @@ import { stripAttachmentNotes } from "@tiny-agents/agent";
 import {
   buildCapturePrompt,
   createMemoryCapture,
-  parseExtraction,
+  MEMORY_CAPTURE_CHAR_CAP,
+  MEMORY_TRIVIAL_BYTES,
+  parseCaptureOps,
   type MemoryCapture,
 } from "./memories.capture";
-import { MEMORY_CAPTURE_CHAR_CAP, MEMORY_TRIVIAL_BYTES } from "./memories.domain";
-import { memoryLedger } from "./memories.ledger";
+import {
+  listVisibleBotPages,
+  MEMORY_MD_PATH,
+  softDeleteMemoryPage,
+  upsertMemoryPage,
+  USER_MD_PATH,
+} from "./memories.pages";
 import { bots, db } from "../../db";
 import { chatOwner } from "../bots/bots.owner";
 import { ownerDisplayName } from "../people/people.service";
@@ -107,19 +114,27 @@ export async function captureConversation(
       },
     });
     if (!bot) return;
-    const ledger = memoryLedger(bot.id);
 
     const messages = await deps.readTranscript(conversationId);
     const ownerName = await ownerDisplayName();
-    if (ownerName) await ledger.nameOwner(ownerName);
     const window = captureWindow(messages, bot.memoryCapturedThrough, bot.name, ownerName);
     if (!window.through) return;
     if (window.ownerBytes < MEMORY_TRIVIAL_BYTES) {
-      await ledger.advanceWatermark(window.through);
+      await db
+        .update(bots)
+        .set({ memoryCapturedThrough: window.through })
+        .where(eq(bots.id, bot.id));
       return;
     }
 
-    const context = await ledger.promptContext();
+    const visiblePages = listVisibleBotPages(bot.id);
+    const revisionsBefore = new Map(visiblePages.map((p) => [p.path, p.revision]));
+    const userMd = visiblePages.find((p) => p.path === USER_MD_PATH)?.content ?? "";
+    const memoryMd = visiblePages.find((p) => p.path === MEMORY_MD_PATH)?.content ?? "";
+    const topicLines = visiblePages
+      .filter((p) => p.path !== USER_MD_PATH && p.path !== MEMORY_MD_PATH && p.content.trim())
+      .map((p) => `- ${p.path}${p.summary ? ` — ${p.summary}` : ""}`);
+
     const reply = await deps.sideCaller.complete({
       role: "memory_capture",
       ...(bot.modelId ? { botModelId: bot.modelId } : {}),
@@ -127,8 +142,9 @@ export async function captureConversation(
         botName: bot.name,
         ownerName,
         transcript: window.lines.join("\n"),
-        currentMemories: context.current,
-        removedMemories: context.removed,
+        userMd,
+        memoryMd,
+        topicIndex: topicLines.length > 0 ? topicLines.join("\n") : null,
         today: new Date().toISOString().slice(0, 10),
       }),
       user: "Extract now.",
@@ -138,26 +154,54 @@ export async function captureConversation(
       context: { conversationId },
     });
     if (reply === undefined) return;
-    const extraction = parseExtraction(reply);
-    if (extraction === null) {
+    const ops = parseCaptureOps(reply);
+    if (ops === null) {
       logger.warn({ conversationId }, "Memory capture output unparseable; window will retry");
       return;
     }
-    const items = extraction.map((item) => ({
-      ...item,
-      supersedesIds:
-        item.supersedesIds?.flatMap((ref) => (context.refs[ref] ? [context.refs[ref]] : [])) ??
-        null,
-    }));
-    const { created, revived, superseded, skipped } = await ledger.add(items, {
-      source: "capture",
-      watermark: window.through,
-      conversationId: String(conversationId),
-    });
-    logger.info(
-      { conversationId, created, revived, superseded, skipped },
-      "Memory capture complete",
-    );
+    let saved = 0;
+    let skipped = 0;
+    let conflicted = false;
+    for (const op of ops) {
+      if (op.action === "delete") {
+        const removed = softDeleteMemoryPage({
+          botId: bot.id,
+          path: op.path,
+          source: "capture",
+          reason: op.reason ?? "Auto-capture removal",
+          conversationId: String(conversationId),
+        });
+        if (removed) saved += 1;
+        else skipped += 1;
+        continue;
+      }
+      if (!op.content?.trim()) {
+        skipped += 1;
+        continue;
+      }
+      const expectedRevision = revisionsBefore.get(op.path);
+      const res = upsertMemoryPage({
+        botId: bot.id,
+        path: op.path,
+        content: op.content,
+        summary: op.summary,
+        source: "capture",
+        reason: op.reason ?? "Auto-learned from chat",
+        expectedRevision,
+        conversationId: String(conversationId),
+      });
+      if (res.status === "saved") saved += 1;
+      else {
+        if (res.status === "conflict") conflicted = true;
+        skipped += 1;
+      }
+    }
+    if (conflicted && saved === 0) {
+      logger.info({ conversationId, skipped }, "Memory capture hit revision conflict; will retry");
+      return;
+    }
+    await db.update(bots).set({ memoryCapturedThrough: window.through }).where(eq(bots.id, bot.id));
+    logger.info({ conversationId, saved, skipped }, "Memory capture complete");
   } catch (error) {
     logger.warn({ error, conversationId }, "Memory capture skipped after error");
   }

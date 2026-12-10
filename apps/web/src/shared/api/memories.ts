@@ -1,53 +1,89 @@
-import type { MemoryStatus } from "../machines/memory";
 import type { Deleted } from "./common";
 import { endpoint } from "./endpoint";
 
-export type MemoryCategory = "preference" | "fact" | "goal" | "habit";
+export type MemoryPageScope = "owner" | "bot";
 
-export type MemorySource = "capture" | "manual";
+export type MemoryRevisionSource = "user" | "tool" | "capture" | "dream" | "undo" | "migration";
 
-export interface MemoryRecord {
+export interface MemoryPageRecord {
   id: string;
-  botId: string;
-  text: string;
-  category: MemoryCategory;
-  status: MemoryStatus;
-  source: MemorySource;
-  until: string | null;
-  supersededById: string | null;
-  supersededAt: string | null;
+  scope: MemoryPageScope;
+  botId: string | null;
+  path: string;
+  summary: string;
+  content: string;
+  revision: number;
+  lastSource: MemoryRevisionSource;
+  charCount: number;
+  charLimit: number;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface MemoryList {
-  memories: MemoryRecord[];
+export interface MemoryRevisionRecord {
+  id: string;
+  pageId: string;
+  revision: number;
+  source: MemoryRevisionSource;
+  reason: string;
+  previousContent: string;
+  content: string;
+  previousSummary: string;
+  summary: string;
+  createdAt: string;
 }
 
-export interface MemoryResult {
-  memory: MemoryRecord;
+interface MemoryPageLimits {
+  userMd: number;
+  memoryMd: number;
+  topicMd: number;
+  topicIndex: number;
+  summaryMax: number;
 }
 
-export interface MemoryCreateBody {
-  text: string;
-  category: MemoryCategory;
-  until?: string | null;
+export interface MemoryPagesResponse {
+  ownerPages: MemoryPageRecord[];
+  botPages: Record<string, MemoryPageRecord[]>;
+  limits: MemoryPageLimits;
 }
 
-export interface MemoryUpdateBody {
-  text?: string;
-  category?: MemoryCategory;
-  until?: string | null;
-  restore?: boolean;
+export interface MemoryPageSaveBody {
+  scope: MemoryPageScope;
+  botId?: string | null;
+  path: string;
+  content: string;
+  summary?: string;
+  expectedRevision?: number;
+  reason?: string;
 }
 
-export interface MemoryListQuery {
-  includeArchived?: boolean;
+export interface MemoryPageSaveResult {
+  page: MemoryPageRecord;
+  redacted: boolean;
+}
+
+export interface MemoryPageRevisionsResponse {
+  revisions: MemoryRevisionRecord[];
+}
+
+export interface MemoryDreamResult {
+  changed: number;
+  paths: string[];
+  skippedReason?: string;
+}
+
+export interface MemoryExportResponse {
+  markdown: string;
+  pageCount: number;
+  exportedAt: string;
 }
 
 export const memoryEndpoints = {
-  list: endpoint<MemoryList, undefined, MemoryListQuery>()("get", "/bots/:id/memories"),
-  create: endpoint<MemoryResult, MemoryCreateBody>()("post", "/bots/:id/memories"),
-  update: endpoint<MemoryResult, MemoryUpdateBody>()("patch", "/memories/:id"),
-  remove: endpoint<Deleted>()("delete", "/memories/:id"),
+  listPages: endpoint<MemoryPagesResponse>()("get", "/memory/pages"),
+  savePage: endpoint<MemoryPageSaveResult, MemoryPageSaveBody>()("put", "/memory/pages"),
+  deletePage: endpoint<Deleted>()("delete", "/memory/pages/:id"),
+  listRevisions: endpoint<MemoryPageRevisionsResponse>()("get", "/memory/pages/:id/revisions"),
+  undoPage: endpoint<MemoryPageSaveResult>()("post", "/memory/pages/:id/undo"),
+  dreamBot: endpoint<MemoryDreamResult>()("post", "/memory/bots/:id/dream"),
+  exportAll: endpoint<MemoryExportResponse>()("get", "/memory/export"),
 };

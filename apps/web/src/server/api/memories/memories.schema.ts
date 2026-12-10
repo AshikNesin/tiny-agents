@@ -1,24 +1,14 @@
 import { z } from "zod";
-import { memoryCategorySchema, memoryTextSchema } from "./memories.domain";
+import { MEMORY_PAGE_LIMITS } from "@tiny-agents/agent";
 
-export const listMemoriesSchema = z.object({
-  includeArchived: z.stringbool().optional().default(false),
+export const saveMemoryPageSchema = z.object({
+  scope: z.enum(["owner", "bot"]),
+  botId: z.string().min(1).nullable().optional(),
+  path: z.string().trim().min(1).max(120),
+  content: z.string().max(MEMORY_PAGE_LIMITS.topicMd),
+  summary: z.string().max(MEMORY_PAGE_LIMITS.summaryMax).optional(),
+  expectedRevision: z.number().int().positive().optional(),
+  reason: z.string().trim().max(160).optional(),
 });
 
-export const createMemorySchema = z.object({
-  text: memoryTextSchema,
-  category: memoryCategorySchema,
-  until: z.string().datetime().nullable().optional(),
-});
-
-export const updateMemorySchema = z
-  .object({
-    text: memoryTextSchema.optional(),
-    category: memoryCategorySchema.optional(),
-    until: z.string().datetime().nullable().optional(),
-    restore: z.boolean().optional(),
-  })
-  .refine((value) => Object.keys(value).length > 0, { message: "No fields to update" });
-
-export type CreateMemoryDTO = z.infer<typeof createMemorySchema>;
-export type UpdateMemoryDTO = z.infer<typeof updateMemorySchema>;
+export type SaveMemoryPageDTO = z.infer<typeof saveMemoryPageSchema>;

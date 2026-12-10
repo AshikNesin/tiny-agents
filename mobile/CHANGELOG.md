@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.2
+
+### Patch Changes
+
+- Update memory wire fixtures for Markdown memory pages
+
 ## 0.24.1
 
 ### Patch Changes
