@@ -239,7 +239,7 @@ const SCENES = [
   {
     match: /run the tests/i,
     steps: [
-      () => toolUse(msg(call("run_command", { command: "cd ~/acme-shop && npm test" }))),
+      () => toolUse(msg(call("exec", { command: "cd ~/acme-shop && npm test" }))),
       () =>
         msg(
           text(

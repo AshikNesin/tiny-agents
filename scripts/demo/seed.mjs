@@ -88,7 +88,7 @@ await api("PATCH", `/bots/${bots.research.id}`, {
     browser_snapshot: "allow",
   },
 });
-await api("PATCH", `/bots/${bots.code.id}`, { toolPermissions: { run_command: "allow" } });
+await api("PATCH", `/bots/${bots.code.id}`, { toolPermissions: { exec: "allow" } });
 await api("POST", `/bots/${bots.research.id}/pin`, { pinned: true });
 
 await api("POST", `/bots/${bots.fitness.id}/messages`, {

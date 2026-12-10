@@ -92,6 +92,7 @@ that the code alone cannot show.
 | 0074 | [Bots search past chats on demand](0074-bots-search-past-chats-on-demand.md)                                                           | accepted                                                       |
 | 0075 | [Docker image runs on a pointer-compression Node build](0075-docker-image-on-pointer-compression-node.md)                              | accepted                                                       |
 | 0076 | [CI gates fit the small tiny-ci runners](0076-ci-gates-fit-small-runners.md)                                                           | accepted                                                       |
+| 0078 | [Tiered sandbox execution, proxy-custody secrets, and event-driven tools](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md) | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

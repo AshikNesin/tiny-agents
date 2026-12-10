@@ -16,7 +16,7 @@ App (pnpm dev, on this machine)
   │  SSH, ed25519 key, 127.0.0.1:2222
   ▼
 tiny-agents-sandbox container (Debian 13, user exedev, passwordless sudo)
-  ├─ run_command / read_file / write_file (exec + SFTP)
+  ├─ exec / process / read_file / edit_file / write_file / codemode
   ├─ Terminal tabs: tmux 3.5
   ├─ Browser: Google Chrome (Chromium on arm64) on an Xtigervnc display (CDP + VNC via SSH tunnels)
   ├─ Computer: an XFCE desktop per profile (xdotool, scrot, VNC)
@@ -181,7 +181,7 @@ Docker reads the mounts when it creates the container, so run
 
 ## Differences from the VM
 
-- **Confined commands need systemd.** `run_command` with vault `secrets`, and
+- **Confined commands need systemd.** `exec` with vault `secrets`, and
   every command when the sandbox outbound allowlist (Settings → Features) is set,
   runs in a transient systemd unit (`sandbox-egress.ts`). The container has no
   systemd, so those fail. Leave the allowlist empty with the local sandbox, and use
