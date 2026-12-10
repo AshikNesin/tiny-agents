@@ -1,6 +1,5 @@
 import type { Frame, Page } from "playwright-core";
-import type { SecretValue } from "./secret";
-import { VaultTargetMovedError } from "./secret";
+import { SecretValue, VaultTargetMovedError } from "./secret";
 import { assertRefShape } from "./guard";
 import { survived, waitTimedOut } from "./failures";
 
@@ -16,6 +15,14 @@ export interface SecretFill {
   frameOrigins?: string[];
   fields: SecretFillField[];
   steps?: boolean;
+}
+
+export interface SecretCapture {
+  origin: string;
+  triggerRef?: string;
+  ref?: string;
+  selector?: string;
+  clipboard?: boolean;
 }
 
 export class OriginMismatchError extends VaultTargetMovedError {
@@ -274,4 +281,73 @@ async function fillPass(
     if (result === "filled") filled.push(field.key);
   }
   return filled;
+}
+
+const CAPTURE_WAIT_MS = 5_000;
+const CLIPBOARD_POLL_MS = 150;
+
+async function readLocatorSecret(locator: ReturnType<Page["locator"]>): Promise<string> {
+  await locator.waitFor({ state: "visible", timeout: CAPTURE_WAIT_MS });
+  return locator.evaluate((el) => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value.trim();
+    return (el.textContent ?? "").trim();
+  });
+}
+
+async function readClipboardSecret(page: Page, origin: string): Promise<string> {
+  await page
+    .context()
+    .grantPermissions(["clipboard-read"], { origin })
+    .catch(survived("granting clipboard-read permission for secret capture"));
+  const deadline = Date.now() + CAPTURE_WAIT_MS;
+  while (true) {
+    const text = await page
+      .evaluate(() => navigator.clipboard.readText())
+      .catch(waitTimedOut);
+    if (typeof text === "string" && text.trim().length > 0) return text.trim();
+    if (Date.now() >= deadline) return "";
+    await new Promise((resolve) => setTimeout(resolve, CLIPBOARD_POLL_MS));
+  }
+}
+
+export async function captureSecretValue(
+  page: Page,
+  capture: SecretCapture,
+): Promise<{ value: SecretValue; origin: string }> {
+  if (!capture.ref && !capture.selector && !capture.clipboard) {
+    throw new Error("Specify ref, selector, or clipboard: true to capture a secret.");
+  }
+  const current = await pageOrigin(page);
+  if (current !== capture.origin) throw new OriginMismatchError(current);
+
+  if (capture.triggerRef) {
+    const triggerSite = await refOrigin(page, capture.triggerRef);
+    if (triggerSite !== capture.origin) throw new FrameOriginError(triggerSite);
+    if (capture.clipboard) {
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"], { origin: capture.origin })
+        .catch(survived("granting clipboard permissions before trigger click"));
+    }
+    await page.getByRef(capture.triggerRef).click({ timeout: ACTION_TIMEOUT_MS });
+  }
+
+  const afterTrigger = await pageOrigin(page);
+  if (afterTrigger !== capture.origin) throw new OriginMismatchError(afterTrigger);
+
+  let raw = "";
+  if (capture.ref) {
+    const fieldSite = await refOrigin(page, capture.ref);
+    if (fieldSite !== capture.origin) throw new FrameOriginError(fieldSite);
+    raw = await readLocatorSecret(page.getByRef(capture.ref));
+  } else if (capture.selector) {
+    raw = await readLocatorSecret(page.locator(capture.selector).first());
+  } else if (capture.clipboard) {
+    raw = await readClipboardSecret(page, capture.origin);
+  }
+
+  const finalOrigin = await pageOrigin(page);
+  if (finalOrigin !== capture.origin) throw new OriginMismatchError(finalOrigin);
+  if (!raw) throw new Error("No secret value was found to capture on the page.");
+  return { value: new SecretValue(raw), origin: finalOrigin };
 }

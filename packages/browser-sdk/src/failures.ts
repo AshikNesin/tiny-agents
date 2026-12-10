@@ -65,8 +65,8 @@ function plainLog(error: unknown): string {
 
 export function notOnPage(label: string, isRef: boolean): Error {
   const hint = isRef
-    ? "Refs change when the page changes: take browser_snapshot for new refs."
-    : "Check the role and name in browser_snapshot.";
+    ? "Refs change when the page changes: call page.snapshot() for new refs."
+    : "Check the role and name in page.snapshot().";
   return new Error(`${label} is not on the page now. ${hint} Nothing was done.`);
 }
 
@@ -76,7 +76,7 @@ export function describeActionFailure(ref: string, error: unknown): Error {
   if (covered) {
     const cover = covered.length > SNIPPET_LIMIT ? `${covered.slice(0, SNIPPET_LIMIT)}…` : covered;
     return new Error(
-      `${ref} is covered by ${cover}. Close or accept that first (find it with browser_snapshot), then try again. Nothing was done.`,
+      `${ref} is covered by ${cover}. Close or accept that first (find it with page.snapshot()), then try again. Nothing was done.`,
     );
   }
   if (/element is not enabled/.test(log)) return new Error(`${ref} is disabled. Nothing was done.`);
@@ -91,7 +91,7 @@ export function describeActionFailure(ref: string, error: unknown): Error {
   const many = /strict mode violation: .*? resolved to (\d+) elements/.exec(log)?.[1];
   if (many) {
     return new Error(
-      `${ref} matches ${many} elements. Add a name, exact: true or .nth(i), or use a ref from browser_snapshot. Nothing was done.`,
+      `${ref} matches ${many} elements. Add a name, exact: true or .nth(i), or use a ref from page.snapshot(). Nothing was done.`,
     );
   }
   if (isTimeout(error) && !/locator resolved to/.test(log))

@@ -1,5 +1,6 @@
 import type { Duplex } from "node:stream";
-import type { SecretFill } from "./fill";
+import type { SecretCapture, SecretFill } from "./fill";
+import type { SecretValue } from "./secret";
 import type { LocatorAction, LocatorTarget } from "./locate";
 
 export type BrowserPhase = "installing" | "starting";
@@ -28,12 +29,13 @@ export interface BrowserSession {
   url(): string;
   navigate(url: string): Promise<{ url: string; status: number | null; title?: string }>;
   back?(): Promise<{ url: string; title?: string } | null>;
-  snapshot(scope?: string): Promise<string>;
+  snapshot(scope?: string, options?: { interactive?: boolean }): Promise<string>;
   text?(scope?: string): Promise<string>;
   waitFor?(wait: { text?: string; gone?: boolean; timeoutMs: number }): Promise<boolean>;
   origin?(): Promise<string>;
   refOrigin?(ref: string): Promise<string>;
   fillSecret?(fill: SecretFill): Promise<{ filled: string[] }>;
+  captureSecret?(capture: SecretCapture): Promise<{ value: SecretValue; origin: string }>;
   click(ref: string): Promise<{ url: string; newTab?: boolean }>;
   locate?(target: LocatorTarget, action: LocatorAction | { do: "click" }): Promise<unknown>;
   tabs?(): Promise<{ url: string; title?: string; current: boolean }[]>;
@@ -44,6 +46,7 @@ export interface BrowserSession {
   scroll(direction: "up" | "down", amount: number): Promise<void>;
   hideCue?(): Promise<void>;
   screenshot(options?: { labels?: boolean }): Promise<{ data: string; labeled?: number }>;
+  cdp?(method: string, params?: Record<string, unknown>): Promise<unknown>;
   close(): Promise<void>;
 }
 
