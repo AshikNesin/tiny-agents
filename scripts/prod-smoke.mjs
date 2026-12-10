@@ -21,6 +21,7 @@ const BOOT_TIMEOUT_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const SHUTDOWN_TIMEOUT_MS = 15_000;
 const OWNER = { email: "smoke@example.com", password: randomUUID(), name: "Smoke" };
+const RUN_TIMEOUT_MS = 120_000;
 
 export function sweepPaths(routes) {
   const paths = routes
@@ -98,7 +99,7 @@ function listRoutes(file) {
   });
 }
 
-export function bootEnv({ work, data, base, port }) {
+export function bootEnv({ work, data, base, port, browserExecutable = undefined }) {
   const quoted = (value) => `"${value}"`;
   return {
     PATH: process.env.PATH,
@@ -112,6 +113,11 @@ export function bootEnv({ work, data, base, port }) {
     AGENT_DB_PATH: quoted(path.join(data, "agent.db")),
     TZ: quoted("UTC"),
     BROWSER_LOCALE: quoted("en-IN"),
+    TINY_AGENTS_FAUX: browserExecutable ? quoted("1") : undefined,
+    BROWSER_EXECUTABLE_PATH: browserExecutable ? quoted(browserExecutable) : undefined,
+    BROWSER_PROFILES_DIR: browserExecutable
+      ? quoted(path.join(data, "browser-profiles"))
+      : undefined,
     SANDBOX_HOST: quoted("127.0.0.1"),
     SANDBOX_USER: quoted("smoke"),
   };
@@ -166,10 +172,12 @@ async function smoke({ dir, routesFile }) {
     (error) => ({ routes: [], error: String(error) }),
   );
   const before = new Set(readdirSync(dir));
+  const browserExecutable =
+    process.env.SMOKE_BROWSER_RUN === "1" ? await chromiumExecutable() : undefined;
 
   const server = spawn(process.execPath, [path.join("dist", "server", "bundle.js")], {
     cwd: dir,
-    env: bootEnv({ work, data, base, port }),
+    env: bootEnv({ work, data, base, port, browserExecutable }),
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";
@@ -213,6 +221,8 @@ async function smoke({ dir, routesFile }) {
   const deleted = await request(base, "DELETE", `/api/v1/skills/${id}`, { cookie });
   check(deleted.status === 200, `DELETE /api/v1/skills/:id ${deleted.status} ${deleted.text}`);
 
+  if (process.env.SMOKE_BROWSER_RUN === "1") await browserRun(base, cookie, check);
+
   server.kill("SIGTERM");
   const exit = await waitForExit(exited);
   if (!exit) server.kill("SIGKILL");
@@ -237,6 +247,89 @@ async function smoke({ dir, routesFile }) {
 }
 
 const SKILL = { name: "smoke-skill", description: "Production smoke", body: "Say hi." };
+
+async function chromiumExecutable() {
+  const { chromium } = await import("playwright-core");
+  for (const candidate of [
+    chromium.executablePath(),
+    "/usr/bin/chromium",
+    "/usr/bin/google-chrome",
+  ]) {
+    if (candidate && existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+async function browserRun(base, cookie, check) {
+  const executable = await chromiumExecutable();
+  if (!check(Boolean(executable), "browser_run: a Chromium executable for the local browser"))
+    return;
+
+  const feature = await request(base, "PUT", "/api/v1/features/browser", {
+    cookie,
+    body: { on: true },
+  });
+  check(feature.status === 200, `PUT /api/v1/features/browser ${feature.status}`);
+
+  const bot = await request(base, "POST", "/api/v1/bots", {
+    cookie,
+    body: { name: "Smoke Browser", modelId: "test-model" },
+  });
+  const botId = /"id":"([^"]+)"/.exec(bot.text)?.[1];
+  if (!check(Boolean(botId), `POST /api/v1/bots ${bot.status} ${bot.text.slice(0, 120)}`)) return;
+  const yolo = await request(base, "PUT", `/api/v1/bots/${botId}/yolo`, {
+    cookie,
+    body: { on: true },
+  });
+  check(yolo.status === 200, `PUT /api/v1/bots/:id/yolo ${yolo.status}`);
+
+  const stream = await fetch(`${base}/api/v1/bots/${botId}/stream`, {
+    headers: { cookie, accept: "text/event-stream" },
+    signal: AbortSignal.timeout(RUN_TIMEOUT_MS * 2),
+  });
+  let transcript = "";
+  const reader = stream.body.getReader();
+  const decoder = new TextDecoder();
+  const readEnded = (error) => ({ done: true, error });
+  const followStream = async () => {
+    for (;;) {
+      const { value, done } = await reader.read().catch(readEnded);
+      if (done) return;
+      transcript += decoder.decode(value, { stream: true });
+    }
+  };
+  void followStream();
+
+  let read = 0;
+
+  const turn = async (code, expectLine) => {
+    const sent = await request(base, "POST", `/api/v1/bots/${botId}/messages`, {
+      cookie,
+      body: { requestId: randomUUID(), text: `/run-script ${code}` },
+    });
+    check(sent.status === 200, `POST /api/v1/bots/:id/messages ${sent.status}`);
+    const from = read;
+    const deadline = Date.now() + RUN_TIMEOUT_MS;
+    while (Date.now() < deadline && !/Script (returned|failed)/.test(transcript.slice(from))) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    read = transcript.length;
+    const seen = transcript.slice(from);
+    const ok = seen.includes(expectLine) && !seen.includes("Failed to load QuickJS");
+    check(ok, `browser_run "${code}": ${ok ? expectLine : seen.slice(-400)}`);
+  };
+
+  try {
+    await turn("return 1", "Script returned: 1");
+    await turn("const u = await page.url(); return typeof u;", 'Script returned: \\"string\\"');
+  } finally {
+    const live = await request(base, "GET", "/api/v1/browser", { cookie });
+    for (const profile of [...live.text.matchAll(/"profile":"([^"]+)"/g)].map((m) => m[1])) {
+      await request(base, "DELETE", `/api/v1/browser/${profile}`, { cookie });
+    }
+    stream.body?.cancel().catch(readEnded);
+  }
+}
 
 async function main() {
   const args = process.argv.slice(2);
