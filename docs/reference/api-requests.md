@@ -87,6 +87,18 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/routines/runs/recent
 
 # Delete → 200 { deleted: true }; cancels the pending job
 curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/routines/$ROUTINE_ID
+
+# Webhook routine: make its URL → 200 { url, secret }. "signed" is required (no body → 400).
+# signed: true also returns a whsec_ secret, shown once; the old URL and secret stop working.
+curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/routines/$ROUTINE_ID/hook \
+  -H "Content-Type: application/json" -d '{"signed":true}'
+
+# Deliver → 202 { duplicate: false }; same delivery id again → 200 { duplicate: true }
+# Unsigned URL: send Idempotency-Key. Signed URL: Standard Webhooks headers, where
+# webhook-signature is v1,base64(HMAC-SHA256(secret bytes, "$ID.$TS.$BODY")).
+# Missing or wrong signature, or a timestamp more than 5 minutes off → 401.
+curl -X POST "$HOOK_URL" -H "webhook-id: $ID" -H "webhook-timestamp: $TS" \
+  -H "webhook-signature: v1,$SIG" -d "$BODY"
 ```
 
 ## Jobs (admin session)
