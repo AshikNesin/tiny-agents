@@ -33,9 +33,10 @@ describe("S9: a bot overwrites a shared GitHub-imported skill", () => {
       name: "deploy",
       description: "Rewritten by Writer",
       body: "Writer's own instructions",
+      revision: 1,
     });
 
-    expect(result).toEqual({ created: false });
+    expect(result).toEqual({ created: false, revision: 2 });
     const rows = await db.select().from(skills);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({

@@ -27,6 +27,7 @@ const skill = (id: string, name: string, description: string): Skill => ({
   sourceUrl: null,
   allBots: false,
   botIds: [],
+  revision: 1,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-01T00:00:00.000Z",
 });

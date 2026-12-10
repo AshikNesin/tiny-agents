@@ -199,7 +199,7 @@ describe("Skills API", () => {
     const id = created.body.data!.id;
     const patched = await api(app, `/api/v1/skills/${id}`, {
       method: "PATCH",
-      json: { body: "2", botIds: [bot.id] },
+      json: { body: "2", revision: 1, botIds: [bot.id] },
       token,
     });
     expect(patched.status).toBe(200);
@@ -209,6 +209,7 @@ describe("Skills API", () => {
       await skillStore.save(901, { name: "inbox-zero", description: "Inbox", body: "x" }),
     ).toEqual({
       created: true,
+      revision: 1,
     });
     const list = await api<SkillBody[]>(app, "/api/v1/skills", { token });
     expect(list.status).toBe(200);
@@ -298,8 +299,13 @@ describe("Skills API", () => {
     expect((await skillStore.get(910, "deploy"))?.body).toBe("careful");
 
     expect(
-      await skillStore.save(910, { name: "deploy", description: "Deploy", body: "v2" }),
-    ).toEqual({ created: false });
+      await skillStore.save(910, {
+        name: "deploy",
+        description: "Deploy",
+        body: "v2",
+        revision: 1,
+      }),
+    ).toEqual({ created: false, revision: 2 });
     expect((await skillStore.get(910, "deploy"))?.body).toBe("v2");
   });
 
