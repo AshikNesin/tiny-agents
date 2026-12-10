@@ -164,6 +164,23 @@ describe("approval cards", () => {
     });
   });
 
+  it("describes saving a secret from the browser to the vault", () => {
+    const vault = {
+      handle: "stripe-api",
+      label: "Stripe API key",
+      kind: "api_key" as const,
+      tool: "browser_save_secret",
+      target: "https://dashboard.stripe.com",
+      hosts: ["api.stripe.com"],
+      grantable: false,
+    };
+    expect(vaultApprovalText(call("browser_save_secret", { vault }), "Bot")).toMatchObject({
+      title: "Bot wants to save Stripe API key from https://dashboard.stripe.com to the vault",
+      description:
+        "The value is read straight from the page and saved under stripe-api (allowed hosts: api.stripe.com); Bot never sees it.",
+    });
+  });
+
   it("shows a command as long as run_command accepts, without clipping it", () => {
     const long = "printf x; ".repeat(2_000);
     expect(long).toHaveLength(20_000);

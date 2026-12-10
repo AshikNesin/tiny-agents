@@ -36,6 +36,7 @@ const browserClosed: BrowserStatus = {
   driver: null,
   mode: null,
   scale: null,
+  takeover: null,
   starting: false,
   phase: null,
   error: null,

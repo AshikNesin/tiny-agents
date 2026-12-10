@@ -11,7 +11,11 @@ export function browserInUse(messages: ChatMessage[]): boolean {
   return messages.some(
     (m) =>
       m.role === "assistant" &&
-      m.toolCalls?.some((c) => c.name.startsWith("browser_") && viewOf(c).phase === "running"),
+      m.toolCalls?.some((c) => {
+        if (!c.name.startsWith("browser_")) return false;
+        const view = viewOf(c);
+        return view.phase === "running" || view.waitingOn === "takeover";
+      }),
   );
 }
 
