@@ -156,7 +156,7 @@ export function vaultApprovalText(
   const what = vault.card ? `${vault.card.brand} ••${vault.card.last4}` : vault.label;
   const expiry = expiryText(call.expiresAt, now);
   const grantHint = `Approve and stop asking about ${vault.handle} in this chat`;
-  if (vault.tool === "run_command") {
+  if (vault.tool === "exec" || vault.tool === "run_command") {
     const env = vault.env ?? [];
     return {
       title: `${botName} wants to run a command with ${what}`,
