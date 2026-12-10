@@ -1,7 +1,13 @@
-import type { VaultBroker, VaultUse } from "@tiny-agents/agent";
+import {
+  secretRedactor,
+  type VaultBroker,
+  type VaultSaveInput,
+  type VaultUse,
+} from "@tiny-agents/agent";
 import { getAgentRuntime } from "../bots/bots.runtime";
 import { ownerTurnOf, type ChatReader } from "../bots/bots.owner";
 import { vaultAlert } from "./vault.alerts";
+import { createItem } from "./vault.admin.service";
 import {
   audit,
   findItem,
@@ -82,6 +88,54 @@ export function createVaultBroker(runtime: () => ChatReader = getAgentRuntime): 
           )
         : undefined;
       return saved ? { savedHandle: saved.handle } : {};
+    },
+    async save(input: VaultSaveInput) {
+      secretRedactor.register(input.value);
+      const origin = normalizeOrigin(input.origin);
+      if (!origin) throw new Error(`Invalid origin "${input.origin}".`);
+      const allowedHosts =
+        input.kind === "api_key"
+          ? [
+              ...new Set(
+                (input.allowedHosts ?? [new URL(origin).hostname]).map((h) => h.toLowerCase()),
+              ),
+            ]
+          : [];
+      const values =
+        input.kind === "login"
+          ? {
+              ...(input.username ? { username: input.username } : {}),
+              password: input.value.reveal(),
+            }
+          : { value: input.value.reveal() };
+      const created = await createItem(
+        {
+          kind: input.kind,
+          title: input.label,
+          urls: [origin],
+          values,
+          policy: {
+            handle: input.handle,
+            label: input.label,
+            origins: [origin],
+            hosts: allowedHosts,
+            ...(input.inject ? { inject: input.inject } : {}),
+            tools: [],
+            bots: null,
+            approval: "per_conversation",
+            allowUnattended: false,
+            disabled: false,
+          },
+        },
+        { via: "browser_save_secret" },
+      );
+      return {
+        handle: created.handle,
+        label: created.label,
+        kind: input.kind,
+        origin,
+        allowedHosts,
+      };
     },
   };
 }

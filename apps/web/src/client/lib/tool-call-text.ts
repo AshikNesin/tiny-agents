@@ -165,6 +165,14 @@ export function vaultApprovalText(
       grantHint,
     };
   }
+  if (vault.tool === "browser_save_secret") {
+    const hosts = vault.hosts?.length ? ` (allowed hosts: ${vault.hosts.join(", ")})` : "";
+    return {
+      title: `${botName} wants to save ${what} from ${vault.target} to the vault`,
+      description: `The value is read straight from the page and saved under ${vault.handle}${hosts}; ${botName} never sees it.${expiry}`,
+      grantHint,
+    };
+  }
   const verb = VAULT_VERB[vault.tool] ?? "use";
   const where = vault.tool === "http_request" ? `to ${vault.target}` : `on ${vault.target}`;
   const into =
