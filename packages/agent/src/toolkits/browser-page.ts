@@ -67,13 +67,7 @@ export function createBrowserPage(options: BrowserPageOptions) {
     remember(key, { url, tree });
     const say = (text: string) => (hide ? text.replaceAll(hide, "[typed text]") : text);
     if (!before || before.url !== url) {
-      const head = pageWindow(
-        tree,
-        0,
-        NEW_PAGE_LIMIT,
-        ", or pass it query or a region's ref",
-        "browser_snapshot",
-      );
+      const head = pageWindow(tree, 0, NEW_PAGE_LIMIT, ", or pass query or ref", "page.snapshot()");
       return say(`\nPage:\n${head.text}`);
     }
     const change = snapshotDiff(before.tree, tree);
@@ -83,7 +77,7 @@ export function createBrowserPage(options: BrowserPageOptions) {
       return `\nOn the page: ${change.removed} lines went, nothing new (${counts}).`;
     }
     if (change.text.length > CHANGE_LIMIT) {
-      return `\nThe page changed a lot (${counts}); take browser_snapshot to read it.`;
+      return `\nThe page changed a lot (${counts}); call page.snapshot() to read it.`;
     }
     return say(`\nChanged on the page (${counts}):\n${change.text}`);
   };
@@ -132,6 +126,8 @@ export function createBrowserPage(options: BrowserPageOptions) {
 
   return {
     exemptHosts: sessions.exemptHosts,
+    sessions,
+    targetOf,
     actionTurn: (api: Conversation) => turn(api, "action"),
     read: (
       api: Conversation,

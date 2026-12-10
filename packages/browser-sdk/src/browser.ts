@@ -1,4 +1,5 @@
-import type { SecretFill } from "./fill";
+import type { SecretCapture, SecretFill } from "./fill";
+import type { SecretValue } from "./secret";
 import type { LocatorAction, LocatorTarget } from "./locate";
 import type { BrowserSession, BrowserVnc } from "./session";
 
@@ -17,7 +18,7 @@ export interface Browser {
   url(): string;
   goto(url: string): Promise<{ url: string; status: number | null; title?: string }>;
   back(): Promise<{ url: string; title?: string } | null>;
-  snapshot(scope?: string): Promise<string>;
+  snapshot(scope?: string, options?: { interactive?: boolean }): Promise<string>;
   text(scope?: string): Promise<string>;
   waitFor(wait: { text?: string; gone?: boolean; timeoutMs?: number }): Promise<boolean>;
   click(ref: string): Promise<{ url: string; newTab?: boolean }>;
@@ -26,8 +27,10 @@ export interface Browser {
   press(key: string): Promise<void>;
   scroll(direction: "up" | "down", amount?: number): Promise<void>;
   screenshot(options?: { labels?: boolean }): Promise<{ data: string; labeled?: number }>;
+  cdp(method: string, params?: Record<string, unknown>): Promise<unknown>;
   origin(): Promise<string>;
   fillSecret(fill: SecretFill): Promise<{ filled: string[] }>;
+  captureSecret(capture: SecretCapture): Promise<{ value: SecretValue; origin: string }>;
   tabs: {
     list(): Promise<BrowserTab[]>;
     switch(index: number): Promise<{ url: string; title?: string }>;
@@ -55,7 +58,7 @@ export function browserOf(
     url: () => session.url(),
     goto: (url) => session.navigate(url),
     back: () => needs(session.back, "go back").call(session),
-    snapshot: (scope) => session.snapshot(scope),
+    snapshot: (scope, options) => session.snapshot(scope, options),
     text: (scope) => needs(session.text, "read text").call(session, scope),
     waitFor: (wait) =>
       needs(session.waitFor, "wait").call(session, {
@@ -69,8 +72,11 @@ export function browserOf(
     press: (key) => session.press(key),
     scroll: (direction, amount = 3) => session.scroll(direction, amount),
     screenshot: (options) => session.screenshot(options),
+    cdp: (method, params) => needs(session.cdp, "send CDP commands").call(session, method, params),
     origin: () => needs(session.origin, "read its origin").call(session),
     fillSecret: (fill) => needs(session.fillSecret, "fill secrets").call(session, fill),
+    captureSecret: (capture) =>
+      needs(session.captureSecret, "capture secrets").call(session, capture),
     tabs: {
       list: () => needs(session.tabs, "list tabs").call(session),
       switch: (index) => needs(session.switchTab, "switch tabs").call(session, index),

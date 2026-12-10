@@ -207,7 +207,7 @@ async function assertHandleFree(handle: string, except?: string): Promise<void> 
 
 export async function createItem(
   input: CreateItemDTO,
-  actor: { via: "vault_ui" | "credential_request" } = { via: "vault_ui" },
+  actor: { via: "vault_ui" | "credential_request" | "browser_save_secret" } = { via: "vault_ui" },
 ): Promise<VaultItemData> {
   await assertHandleFree(input.policy.handle);
   const name = primaryBackend();

@@ -124,6 +124,7 @@ describe("settle", () => {
       active: false,
       driver: null,
       mode: null,
+      takeover: null,
     });
     expect(settle("computer", desktop, "reset")).toEqual({
       active: false,

@@ -31,6 +31,7 @@ interface LiveBrowserSession extends LiveEntry {
   tabs: Map<string, BrowserSession>;
   driver: BrowserDriver;
   front?: string;
+  takeover?: { reason: string; since: number };
 }
 
 export interface LiveBrowserTab {
@@ -68,6 +69,11 @@ export interface BrowserSessions {
   setDriver(target: BrowserTarget, driver: BrowserDriver): Promise<void>;
   ownerInput(profile: string): void;
   ownerTouch(profile: string): void;
+  requestTakeover(
+    target: BrowserTarget,
+    reason: string,
+    ms: number,
+  ): Promise<"released" | "timeout">;
   close(target: BrowserTarget, options?: { wipeProfile?: boolean }): Promise<void>;
   closeTab(target: BrowserTarget): Promise<void>;
   closeAll(): Promise<void>;
@@ -147,6 +153,9 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
     closedWhileOpening: "The browser was closed while it was opening.",
     describeOpenError: describeBrowserError,
     ownerDriving: () => new Error(OWNER_DRIVING),
+    onRelease: (entry) => {
+      entry.takeover = undefined;
+    },
     handBackIdle(profile) {
       const entry = live.handBack(profile, false);
       if (!entry) return;
@@ -251,6 +260,15 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
     },
     ownerInput: (profile) => live.ownerInput(profile),
     ownerTouch: (profile) => live.ownerTouch(profile),
+    async requestTakeover(target, reason, ms) {
+      const { browser: entry } = await acquire(target);
+      if (live.peek(target.profile) !== entry) return "released";
+      live.takeOver(target.profile);
+      entry.takeover = { reason, since: clock.now() };
+      const tabs = [...entry.tabs.values()];
+      await Promise.all(tabs.map((tab) => tab.hideCue?.()));
+      return (await live.waitForHandBack(entry, ms)) ? "released" : "timeout";
+    },
     close: (target, { wipeProfile = false } = {}) =>
       live.close(target.profile, { wipe: wipeProfile }),
     async closeTab(target) {

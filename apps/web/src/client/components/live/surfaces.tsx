@@ -73,6 +73,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     headlessDetail: (status) => (status.url ? { text: status.url, testId: "browser-url" } : null),
     takeTitle: (bot) => `Click and type in the browser yourself. ${bot} waits.`,
     releaseTitle: (bot) => `Hand the browser back to ${bot}`,
+    takeover: { done: "I'm done", note: "It waits until you press I'm done." },
     openPage: {
       to: (status, bot) =>
         `/browser?profile=${encodeURIComponent(status?.profile !== "own" ? "shared" : `bot-${bot.id}`)}`,
@@ -152,6 +153,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     },
     tabs: { label: "Browsers", own: "own browser", errorDot: true },
     takeTitle: "Click and type in this browser yourself. Bots on it wait.",
+    takeover: { asked: "A bot asked you:", note: "It waits until you hand it back." },
     connecting: "Connecting to the browser…",
     headless: {
       title: "This browser is headless",
