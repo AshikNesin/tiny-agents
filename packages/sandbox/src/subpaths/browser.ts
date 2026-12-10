@@ -27,6 +27,7 @@ export {
   type LocatorTarget,
   type BrowserVnc,
   type ChromiumTransportOptions,
+  type SecretCapture,
   type SecretFill,
   type SecretFillField,
 } from "@tiny-agents/browser-sdk";

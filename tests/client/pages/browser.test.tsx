@@ -38,6 +38,7 @@ const shared = (b: Partial<PageBrowser> = {}): PageBrowser => ({
   active: true,
   driver: "agent",
   mode: "vnc",
+  takeover: null,
   starting: false,
   phase: null,
   error: null,
