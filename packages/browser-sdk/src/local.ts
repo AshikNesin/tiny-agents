@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
-import type { BrowserContext, Locator, Page, Response } from "playwright-core";
+import type { BrowserContext, CDPSession, Locator, Page, Response } from "playwright-core";
 import { centerOf, hideAgentCue, showAgentCue, withAgentCueHidden } from "./agent-cue";
 import { fillSecretFields, pageOrigin, refOrigin } from "./fill";
-import { assertRefShape, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
+import { assertRefShape, checkNavigableUrl, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
 import { compactSnapshot, tidyText } from "./snapshot";
 import { metInTime, survived, waitTimedOut } from "./failures";
 import { actOn, describeTarget, explained, locatorOf, present, type LocatorTarget } from "./locate";
@@ -23,6 +24,33 @@ export interface ChromiumTransportOptions {
 
 const VM_HEADLESS_SHELL = "/headless-shell/headless-shell";
 const DEBIAN_CHROMIUM = "/usr/bin/chromium";
+const SYSTEM_BROWSERS: Partial<Record<NodeJS.Platform, readonly string[]>> = {
+  linux: [
+    VM_HEADLESS_SHELL,
+    DEBIAN_CHROMIUM,
+    "/usr/bin/chromium-browser",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/brave-browser",
+    "/usr/bin/microsoft-edge",
+  ],
+  darwin: [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  ],
+  win32: [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+  ],
+};
+const PROFILE_LOCKS = ["SingletonLock", "SingletonSocket", "SingletonCookie"] as const;
+const CDP_NAV_METHODS = new Set(["Page.navigate", "Target.createTarget"]);
+const CDP_BLOCKED_METHODS = new Set(["Browser.close", "Browser.crash", "Browser.crashGpuProcess"]);
 
 const ACTION_TIMEOUT_MS = 15_000;
 
@@ -103,10 +131,39 @@ async function readUserAgent(executable: string): Promise<string> {
 
 function resolveExecutable(explicit?: string): string | undefined {
   if (explicit) return explicit;
-  for (const candidate of [VM_HEADLESS_SHELL, DEBIAN_CHROMIUM]) {
+  for (const candidate of SYSTEM_BROWSERS[process.platform] ?? [
+    VM_HEADLESS_SHELL,
+    DEBIAN_CHROMIUM,
+  ]) {
     if (existsSync(candidate)) return candidate;
   }
   return undefined;
+}
+
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function clearStaleProfileLocks(profileDir: string): void {
+  const lockPath = join(profileDir, "SingletonLock");
+  try {
+    const stat = lstatSync(lockPath);
+    if (stat.isSymbolicLink()) {
+      const target = readlinkSync(lockPath);
+      const pid = Number(/-(\d+)$/.exec(target)?.[1]);
+      if (Number.isInteger(pid) && pid > 0 && isPidAlive(pid)) return;
+    }
+  } catch {
+    return;
+  }
+  for (const name of PROFILE_LOCKS) {
+    rmSync(join(profileDir, name), { force: true });
+  }
 }
 
 export async function loadChromium() {
@@ -118,6 +175,7 @@ export function createChromiumTransport(options: ChromiumTransportOptions = {}) 
     const executablePath = resolveExecutable(options.executablePath);
     const chromium = await loadChromium();
     const userAgent = await personUserAgent(executablePath ?? chromium.executablePath());
+    clearStaleProfileLocks(profileDir);
     const resolveHost = options.resolveHost ? { resolveHost: options.resolveHost } : {};
     const proxy = await startEgressProxy({
       exempt: parseExemptHosts(open.allowedPrivateHosts),
@@ -177,6 +235,7 @@ export function pageSession(
   let page = initialPage;
   let closing = false;
   const mine: Page[] = [];
+  const cdpSessions = new WeakMap<Page, Promise<CDPSession>>();
   const watch = (target: Page) => guard?.watch(target, exempt);
   const hold = (target: Page) => {
     if (mine.includes(target)) return;
@@ -190,6 +249,13 @@ export function pageSession(
     if (at >= 0) mine.splice(at, 1);
     claimed.delete(target);
     guard?.unwatch(target);
+    const existing = cdpSessions.get(target);
+    if (existing) {
+      cdpSessions.delete(target);
+      void existing
+        .then((cdp) => cdp.detach().catch(alreadyClosed("detaching a CDP session")))
+        .catch(alreadyClosed("opening a CDP session"));
+    }
   };
 
   const switchTo = async (next: Page) => {
@@ -348,7 +414,7 @@ export function pageSession(
         await settle(current);
         return { url: current.url(), title: await titleOf(current) };
       }),
-    snapshot: (scope) => snapshotOf(page, scope),
+    snapshot: (scope, options) => snapshotOf(page, scope, options),
     text: (scope) => textOf(page, scope),
     waitFor: (wait) => waitForText(page, wait),
     origin: () => pageOrigin(page),
@@ -416,6 +482,22 @@ export function pageSession(
           .catch(survived("removing the ref labels from the page"));
       }
     },
+    cdp: (method, params) =>
+      guarded(async (current) => {
+        if (CDP_BLOCKED_METHODS.has(method)) {
+          throw new Error(`CDP method "${method}" is not allowed.`);
+        }
+        if (CDP_NAV_METHODS.has(method) && typeof params?.url === "string") {
+          checkNavigableUrl(params.url, exempt);
+        }
+        let pending = cdpSessions.get(current);
+        if (!pending) {
+          pending = current.context().newCDPSession(current);
+          cdpSessions.set(current, pending);
+        }
+        const cdp = await pending;
+        return cdp.send(method as Parameters<CDPSession["send"]>[0], params as never);
+      }),
     release: () => {
       for (const tab of mine.filter((t) => t !== page)) {
         letGo(tab);
@@ -566,9 +648,51 @@ function viewportJpeg(page: Page): Promise<Buffer> {
   });
 }
 
-async function snapshotOf(page: Page, scope?: string): Promise<string> {
-  const root = scope ? (assertRefShape(scope), page.getByRef(scope)) : page.locator("body");
-  return compactSnapshot(await root.ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS }));
+async function topmostModal(page: Page): Promise<Locator | undefined> {
+  const modals = page.locator('[aria-modal="true"], dialog[open]');
+  if (typeof modals?.count !== "function") return undefined;
+  const count = (await modals.count().catch(survived("counting modal dialogs"))) ?? 0;
+  if (count === 0) return undefined;
+  for (let i = count - 1; i >= 0; i--) {
+    const candidate = modals.nth(i);
+    const visible =
+      (await candidate
+        .evaluate((el) => {
+          const style = getComputedStyle(el);
+          if (
+            style.display === "none" ||
+            style.visibility === "hidden" ||
+            Number(style.opacity) === 0
+          )
+            return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        })
+        .catch(survived("checking modal dialog visibility"))) ?? false;
+    if (visible) return candidate;
+  }
+  return undefined;
+}
+
+async function snapshotOf(
+  page: Page,
+  scope?: string,
+  options?: { interactive?: boolean },
+): Promise<string> {
+  if (scope) {
+    assertRefShape(scope);
+    return compactSnapshot(
+      await page.getByRef(scope).ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS }),
+      options,
+    );
+  }
+  const modal = await topmostModal(page);
+  const root = modal ?? page.locator("body");
+  const tree = compactSnapshot(
+    await root.ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS }),
+    options,
+  );
+  return modal ? `[Modal dialog open — showing dialog only]\n${tree}` : tree;
 }
 
 async function textOf(page: Page, scope?: string): Promise<string> {
