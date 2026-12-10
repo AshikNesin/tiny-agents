@@ -1,3 +1,4 @@
+import { escapeRegExp } from "@tiny-agents/std";
 import type { SecretValue } from "./vault";
 
 const REDACTED = "[vault]";
@@ -8,7 +9,7 @@ const MIN_LENGTH = 4;
 
 interface Entry {
   forms: string[];
-  digits?: RegExp;
+  digits?: string;
   expiresAt: number;
 }
 
@@ -19,18 +20,23 @@ function formsOf(value: string): string[] {
   forms.add(utf8.toString("base64").replace(/=+$/, ""));
   forms.add(utf8.toString("base64url"));
   forms.add(encodeURIComponent(value));
-  forms.add(JSON.stringify(value).slice(1, -1));
-  return [...forms].filter((form) => form.length >= MIN_LENGTH).sort((a, b) => b.length - a.length);
+  forms.add(encodeURI(value));
+  forms.add(new URLSearchParams({ v: value }).toString().slice(2));
+  const json = JSON.stringify(value).slice(1, -1);
+  forms.add(json);
+  forms.add(JSON.stringify(json).slice(1, -1));
+  return [...forms].filter((form) => form.length >= MIN_LENGTH);
 }
 
-function digitPattern(value: string): RegExp | undefined {
+function digitPattern(value: string): string | undefined {
   const digits = value.replace(/[\s-]/g, "");
   if (!/^\d{12,19}$/.test(digits)) return undefined;
-  return new RegExp(digits.split("").join("[\\s-]?"), "g");
+  return digits.split("").join("[\\s-]?");
 }
 
 export class SecretRedactor {
   readonly #entries = new Map<string, Entry>();
+  #pattern: RegExp | undefined;
 
   register(value: string | SecretValue): void {
     const raw = typeof value === "string" ? value : value.reveal();
@@ -42,6 +48,7 @@ export class SecretRedactor {
       return;
     }
     this.#entries.set(raw, { forms: formsOf(raw), digits: digitPattern(raw), expiresAt });
+    this.#pattern = undefined;
   }
 
   get size(): number {
@@ -52,14 +59,8 @@ export class SecretRedactor {
   scrub(text: string): string {
     if (this.#entries.size === 0 || !text) return text;
     this.#prune();
-    let out = text;
-    for (const entry of this.#entries.values()) {
-      for (const form of entry.forms) {
-        if (out.includes(form)) out = out.split(form).join(REDACTED);
-      }
-      if (entry.digits) out = out.replace(entry.digits, REDACTED);
-    }
-    return out;
+    this.#pattern ??= this.#longestFirstPattern();
+    return this.#pattern ? text.replace(this.#pattern, REDACTED) : text;
   }
 
   scrubJson<T>(value: T): T {
@@ -77,12 +78,28 @@ export class SecretRedactor {
 
   clear(): void {
     this.#entries.clear();
+    this.#pattern = undefined;
+  }
+
+  #longestFirstPattern(): RegExp | undefined {
+    const alternatives: { source: string; length: number }[] = [];
+    for (const [raw, entry] of this.#entries) {
+      for (const form of entry.forms) {
+        alternatives.push({ source: escapeRegExp(form), length: form.length });
+      }
+      if (entry.digits) alternatives.push({ source: entry.digits, length: raw.length });
+    }
+    if (alternatives.length === 0) return undefined;
+    alternatives.sort((a, b) => b.length - a.length);
+    return new RegExp(alternatives.map((a) => a.source).join("|"), "g");
   }
 
   #prune(): void {
     const now = Date.now();
     for (const [key, entry] of this.#entries) {
-      if (entry.expiresAt < now) this.#entries.delete(key);
+      if (entry.expiresAt >= now) continue;
+      this.#entries.delete(key);
+      this.#pattern = undefined;
     }
   }
 }
