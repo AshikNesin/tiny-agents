@@ -22,6 +22,7 @@ export interface PageBrowser extends ProfileFields, OpenFields {
   active: boolean;
   driver: Driver | null;
   mode: "vnc" | "headless" | null;
+  takeover: string | null;
 }
 
 export interface PageBrowserList {
@@ -60,6 +61,7 @@ export interface BrowserStatus extends OpenFields {
   driver: Driver | null;
   mode: "vnc" | "headless" | null;
   scale: number | null;
+  takeover: string | null;
 }
 
 export interface ComputerStatus extends OpenFields {

@@ -82,12 +82,14 @@ describe("U11: screenshots while the owner drives", () => {
       profilesDir: "/tmp/ta-characterization-u11",
       sessions: browsers,
     });
-    await run(browserTools, "browser_snapshot");
+    await run(browserTools, "browser_run", { code: "return await page.snapshot();" });
     const target = conversationBrowserTarget(Number(CONVERSATION));
     await browsers.setDriver(target, "human");
     expect(browsers.get(target)?.driver).toBe("human");
 
-    const browserShot = await run(browserTools, "browser_screenshot");
+    const browserShot = await run(browserTools, "browser_run", {
+      code: "await page.screenshot();",
+    });
     expect(browserShot.isError).toBeUndefined();
     expect(browserShot.text).toBe("Screenshot captured as an attachment.");
     expect(browserShot.images).toHaveLength(1);

@@ -36,7 +36,7 @@ const pageReads = defineExtension({
   name: "pages",
   tools: [
     defineTool({
-      name: "browser_snapshot",
+      name: "browser_run",
       description: "Read the page",
       parameters: Type.Object({}),
       replay: "safe",
@@ -49,7 +49,7 @@ const clicks = defineExtension({
   name: "clicks",
   tools: [
     defineTool({
-      name: "browser_click",
+      name: "browser_run",
       description: "Click",
       parameters: Type.Object({}),
       replay: "safe",
@@ -126,7 +126,7 @@ describe("context trim", () => {
         seen.push(full);
         if (results.length < 9) {
           return {
-            ...fauxAssistantMessage(fauxToolCall("browser_snapshot", {})),
+            ...fauxAssistantMessage(fauxToolCall("browser_run", {})),
             stopReason: "toolUse" as const,
           };
         }
@@ -153,7 +153,7 @@ describe("context trim", () => {
         last = context;
         if (context.messages.filter((m) => m.role === "toolResult").length < 7) {
           return {
-            ...fauxAssistantMessage(fauxToolCall("browser_click", {})),
+            ...fauxAssistantMessage(fauxToolCall("browser_run", {})),
             stopReason: "toolUse" as const,
           };
         }

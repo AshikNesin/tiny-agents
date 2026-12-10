@@ -39,13 +39,48 @@ const REF_ROLES = new Set([
   "grid",
   "tablist",
 ]);
+const INTERACTIVE_ROLES = new Set([
+  "button",
+  "link",
+  "textbox",
+  "searchbox",
+  "combobox",
+  "listbox",
+  "option",
+  "checkbox",
+  "radio",
+  "switch",
+  "slider",
+  "spinbutton",
+  "tab",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "treeitem",
+  "iframe",
+]);
+const INTERACTIVE_ANCESTORS = new Set([
+  "heading",
+  "dialog",
+  "alertdialog",
+  "form",
+  "navigation",
+  "main",
+  "region",
+  "table",
+  "list",
+  "menu",
+  "tablist",
+  "tree",
+  "grid",
+]);
 const EMPTY_WHEN_BARE = new Set([...WRAPPERS, "row", "cell", "listitem", "paragraph"]);
 const MAX_URL_CHARS = 200;
 
 const NODE = /^(\s*)- ([a-z]+)(.*)$/;
 const UNNAMED_REST = /^((?: \[[^\]]*\])*)(:.*)?$/;
 
-export function compactSnapshot(snapshot: string): string {
+export function compactSnapshot(snapshot: string, options?: { interactive?: boolean }): string {
   const out: string[] = [];
   const unwrapped: number[] = [];
   for (const raw of snapshot.split("\n")) {
@@ -82,13 +117,41 @@ export function compactSnapshot(snapshot: string): string {
     }
     out.push(kept);
   }
-  return out
-    .map((line, i) =>
-      line.endsWith("]:") && !(indentOf(out[i + 1] ?? "") > indentOf(line))
+  const compacted = out.map((line, i) =>
+    line.endsWith("]:") && !(indentOf(out[i + 1] ?? "") > indentOf(line))
+      ? line.slice(0, -1)
+      : line,
+  );
+  if (!options?.interactive) return compacted.join("\n");
+  return keepInteractiveLines(compacted).join("\n");
+}
+
+function keepInteractiveLines(lines: string[]): string[] {
+  const keep = new Array<boolean>(lines.length).fill(false);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const node = NODE.exec(line);
+    if (!node) continue;
+    const role = node[2]!;
+    const hasRef = /\[ref=[^\]]+\]/.test(line);
+    if (!INTERACTIVE_ROLES.has(role) && !(role === "generic" && hasRef)) continue;
+    keep[i] = true;
+    let targetIndent = indentOf(line);
+    for (let j = i - 1; j >= 0 && targetIndent > 0; j--) {
+      const ancestorIndent = indentOf(lines[j]!);
+      if (ancestorIndent >= targetIndent) continue;
+      targetIndent = ancestorIndent;
+      const ancestorRole = NODE.exec(lines[j]!)?.[2];
+      if (ancestorRole && INTERACTIVE_ANCESTORS.has(ancestorRole)) keep[j] = true;
+    }
+  }
+  return lines
+    .filter((_, i) => keep[i])
+    .map((line, i, kept) =>
+      line.endsWith(":") && !(indentOf(kept[i + 1] ?? "") > indentOf(line))
         ? line.slice(0, -1)
         : line,
-    )
-    .join("\n");
+    );
 }
 
 const indentOf = (line: string): number => line.length - line.trimStart().length;
