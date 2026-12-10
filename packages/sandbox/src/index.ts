@@ -42,3 +42,21 @@ export {
   type SandboxTarget,
   type SettingsPlace,
 } from "./place";
+export {
+  createLocalSandboxConnection,
+  localRuntime,
+  sshRuntime,
+  startEgressProxy,
+  type BoundSecret,
+  type EgressProxy,
+  type EgressProxyExplanation,
+  type EgressProxyOptions,
+  type LocalIsolationKind,
+  type LocalSandboxConnection,
+  type LocalSandboxExplanation,
+  type LocalSandboxOptions,
+  type ProxySecretBinding,
+  type SandboxRuntime,
+  type SandboxRuntimeExplanation,
+  type WorkspaceAccess,
+} from "@tiny-agents/sandbox-sdk";

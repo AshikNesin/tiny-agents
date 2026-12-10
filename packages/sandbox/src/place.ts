@@ -1,5 +1,5 @@
 import type { HostKeyStore } from "@tiny-agents/sandbox-sdk/ssh";
-import type { SandboxMachine } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxConnection, SandboxMachine } from "@tiny-agents/sandbox-sdk/ssh";
 
 export interface PlaceField {
   secret?: true;
@@ -20,10 +20,9 @@ export interface PlaceInput<Key extends string, Env> extends PlaceSettings<Key, 
   hostKeys: HostKeyStore;
 }
 
-export interface SandboxTarget {
-  key: string;
-  machine: SandboxMachine;
-}
+export type SandboxTarget =
+  | { key: string; machine: SandboxMachine; connection?: undefined }
+  | { key: string; connection: () => SandboxConnection; machine?: undefined };
 
 export interface PlaceEditorTarget {
   host: string | null;
