@@ -34,15 +34,18 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     const sandbox = createSandboxToolkit({ connection: fakeSandboxConnection() });
     const byName = Object.fromEntries(sandbox.tools.map((t) => [t.name, t]));
     expect(byName.read_file.readOnly).toBe(true);
-    expect(byName.run_command.readOnly).toBeUndefined();
+    expect(byName.exec.readOnly).toBeUndefined();
+    expect(byName.process.readOnly).toBeUndefined();
+    expect(byName.edit_file.readOnly).toBeUndefined();
     expect(byName.write_file.readOnly).toBeUndefined();
+    expect(byName.codemode.readOnly).toBeUndefined();
   });
 
   it("returns output and exit code for a successful command", async () => {
     const connection = fakeSandboxConnection({ exec: (c) => ({ stdout: `ran: ${c}` }) });
     const sandbox = createSandboxToolkit({ connection });
-    const result = await run(sandbox, "run_command", { command: "ls" });
-    expect(result.text).toBe("ran: ls");
+    const result = await run(sandbox, "exec", { command: "ls" });
+    expect(result.text).toBe("<sandbox_output>\nran: ls\n</sandbox_output>");
     expect(result.isError).toBeUndefined();
     expect(result.details).toEqual({ exitCode: 0 });
     expect(connection.execs[0]!.options).toEqual({ timeoutMs: 120_000, maxBytes: 60_000 });
@@ -54,18 +57,34 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
         c === "noisy" ? { stdout: "out\n", stderr: "warn\n" } : { stdout: "y".repeat(40_000) },
     });
     const sandbox = createSandboxToolkit({ connection });
-    expect((await run(sandbox, "run_command", { command: "noisy" })).text).toBe("out\n\nwarn");
-    const big = await run(sandbox, "run_command", { command: "big" });
-    expect(big.text).toBe(`${"y".repeat(30_000)}\n… (10000 more characters)`);
+    expect((await run(sandbox, "exec", { command: "noisy" })).text).toBe(
+      "<sandbox_output>\nout\n\nwarn\n</sandbox_output>",
+    );
+    const big = await run(sandbox, "exec", { command: "big" });
+    expect(big.text).toContain("10000 chars");
+    expect(big.text).toContain("omitted");
   });
 
   it("wraps nonzero exit codes as tool errors with the code and output", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ stdout: "boom", exitCode: 127 }) });
     const sandbox = createSandboxToolkit({ connection });
-    const result = await run(sandbox, "run_command", { command: "nope" });
+    const result = await run(sandbox, "exec", { command: "nope" });
     expect(result.isError).toBe(true);
     expect(result.text).toContain("exit 127");
     expect(result.text).toContain("boom");
+  });
+
+  it("annotates benign exits (grep exit 1) and signal exits (137 SIGKILL)", async () => {
+    const connection = fakeSandboxConnection({
+      exec: (c) => (c.startsWith("grep") ? { stdout: "", exitCode: 1 } : { stdout: "", exitCode: 137 }),
+    });
+    const sandbox = createSandboxToolkit({ connection });
+    const grep = await run(sandbox, "exec", { command: "grep needle /tmp/f" });
+    expect(grep.isError).toBeUndefined();
+    expect(grep.text).toContain("no matches");
+    const killed = await run(sandbox, "exec", { command: "oom" });
+    expect(killed.isError).toBe(true);
+    expect(killed.text).toContain("SIGKILL");
   });
 
   it("reports a connection failure as the connection words it", async () => {
@@ -76,7 +95,7 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
         );
       },
     });
-    const result = await run(createSandboxToolkit({ connection }), "run_command", {
+    const result = await run(createSandboxToolkit({ connection }), "exec", {
       command: "ls",
     });
     expect(result).toMatchObject({
@@ -92,10 +111,10 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
       },
     });
     const sandbox = createSandboxToolkit({ connection });
-    const result = await run(sandbox, "run_command", { command: "cargo build", timeout_secs: 5 });
+    const result = await run(sandbox, "exec", { command: "cargo build", timeout_secs: 5 });
     expect(result.isError).toBe(true);
     expect(result.text).toBe(
-      "Command timed out after 5s. Rerun with detached:true if it must keep running.",
+      "Command timed out after 5s. Rerun with background:true or use process to monitor long commands.",
     );
     expect(connection.execs).toHaveLength(1);
   });
@@ -103,28 +122,37 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
   it("marks replay policy: read_file safe, side effects unsafe", () => {
     const sandbox = createSandboxToolkit({});
     const policy = Object.fromEntries(sandbox.extension.tools!.map((t) => [t.name, t.replay]));
-    expect(policy).toEqual({ run_command: "unsafe", read_file: "safe", write_file: "unsafe" });
+    expect(policy).toEqual({
+      exec: "unsafe",
+      process: "unsafe",
+      read_file: "safe",
+      edit_file: "unsafe",
+      write_file: "unsafe",
+      codemode: "unsafe",
+    });
   });
 
   it("refuses to run without a connection, even if the capability is enabled", async () => {
     const sandbox = createSandboxToolkit({});
-    const result = await run(sandbox, "run_command", { command: "ls" });
+    const result = await run(sandbox, "exec", { command: "ls" });
     expect(result.isError).toBe(true);
     expect(result.text).toContain("Settings → Features");
   });
 
-  it("wraps detached commands in setsid/nohup and returns the pid line", async () => {
+  it("wraps background commands in setsid/nohup and returns a tracked task id and log path", async () => {
     const connection = fakeSandboxConnection({
       exec: (c) => ({ stdout: c.includes("setsid") ? "4242" : "no" }),
     });
     const sandbox = createSandboxToolkit({ connection });
-    const result = await run(sandbox, "run_command", { command: "npm run build", detached: true });
+    const result = await run(sandbox, "exec", { command: "npm run build", background: true });
     expect(result.isError).toBeUndefined();
-    expect(connection.execs[0]!.command).toMatch(/^setsid nohup sh -c 'npm run build' >/);
+    expect(connection.execs[0]!.command).toMatch(/^setsid nohup bash -c /);
     expect(result.text).toContain("4242");
+    expect(result.text).toContain("task_");
+    expect(result.text).toContain("/tmp/ta-task_");
   });
 
-  it("keeps a confined detached command running as its own unit past the call", async () => {
+  it("keeps a confined background command running as its own unit past the call", async () => {
     const connection = fakeSandboxConnection({
       exec: (c) => ({
         stdout: c.includes("ta-detach-")
@@ -133,7 +161,7 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
       }),
     });
     const sandbox = createSandboxToolkit({ connection, egressAllowlist: "registry.npmjs.org" });
-    const result = await run(sandbox, "run_command", { command: "npm run build", detached: true });
+    const result = await run(sandbox, "exec", { command: "npm run build", background: true });
     expect(result.isError).toBeUndefined();
     const sent = connection.execs[0]!.command;
     expect(sent).toContain("--unit=ta-detach-");
@@ -156,6 +184,40 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     const cut = await run(sandbox, "read_file", { path: "/cut.txt", max_bytes: 2 });
     expect(cut.text).toBe("a�");
     expect(cut.details).toEqual({ truncated: true });
+  });
+
+  it("supports line-ranged read_file and surgical edit_file with unified diff", async () => {
+    const files = new Map([["/app.txt", Buffer.from("one\ntwo\nthree\nfour\n")]]);
+    const sandbox = createSandboxToolkit({ connection: fakeSandboxConnection({ files }) });
+    const slice = await run(sandbox, "read_file", { path: "/app.txt", offset: 2, limit: 2 });
+    expect(slice.text).toContain("two\nthree");
+    expect(slice.text).toContain("Lines 2-3 of 4");
+
+    const edited = await run(sandbox, "edit_file", {
+      path: "/app.txt",
+      old_text: "two",
+      new_text: "TWO",
+    });
+    expect(edited.isError).toBeUndefined();
+    expect(edited.text).toContain("-two");
+    expect(edited.text).toContain("+TWO");
+    expect(files.get("/app.txt")?.toString("utf8")).toBe("one\nTWO\nthree\nfour\n");
+  });
+
+  it("runs multi-step scripts in QuickJS codemode and returns only the distilled result", async () => {
+    const files = new Map([["/nums.json", Buffer.from("[1,2,3,4]")]]);
+    const sandbox = createSandboxToolkit({ connection: fakeSandboxConnection({ files }) });
+    const res = await run(sandbox, "codemode", {
+      code: `
+        const raw = await sandbox.read("/nums.json");
+        const sum = JSON.parse(raw).reduce((a, b) => a + b, 0);
+        await sandbox.write("/sum.txt", String(sum));
+        return { sum };
+      `,
+    });
+    expect(res.isError).toBeUndefined();
+    expect(res.text).toBe('{"sum":10}');
+    expect(files.get("/sum.txt")?.toString("utf8")).toBe("10");
   });
 });
 
@@ -180,7 +242,7 @@ describe("sandbox toolkit (integration, in-process SSH server)", () => {
   const toolkit = () => createSandboxToolkit({ connection });
 
   it("runs commands over the real ssh2 client with none-auth", async () => {
-    const result = await run(toolkit(), "run_command", { command: "echo hello from the wire" });
+    const result = await run(toolkit(), "exec", { command: "echo hello from the wire" });
     expect(result.text).toContain("hello from the wire");
     expect(server.execCalls).toContain("echo hello from the wire");
   });
@@ -209,7 +271,7 @@ describe("sandbox toolkit (integration, in-process SSH server)", () => {
   });
 
   it("reports nonzero exits from the real server", async () => {
-    const result = await run(toolkit(), "run_command", { command: "false" });
+    const result = await run(toolkit(), "exec", { command: "false" });
     expect(result.isError).toBe(true);
     expect(result.text).toContain("exit 1");
   });

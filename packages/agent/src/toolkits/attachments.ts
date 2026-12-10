@@ -402,7 +402,7 @@ export function createAttachmentsToolkit(
       summary: "Copy an attached file to the sandbox VM",
       policy: { readOnly: false },
       description:
-        "Copy an attached file's original bytes to the sandbox VM so you can work on it with real tools (pandas, unzip, pdftotext, ffprobe, …) via run_command. " +
+        "Copy an attached file's original bytes to the sandbox so you can work on it with real tools (pandas, unzip, pdftotext, ffprobe, …) via exec. " +
         "Default destination: attachments/<id>/<name> under the sandbox user's home. Returns the path and SHA-256.",
       parameters: Type.Object({
         uploadId: Type.String({ minLength: 1, maxLength: 64 }),
