@@ -18,6 +18,7 @@ function formsOf(value: string): string[] {
   forms.add(utf8.toString("base64"));
   forms.add(utf8.toString("base64").replace(/=+$/, ""));
   forms.add(utf8.toString("base64url"));
+  forms.add(utf8.toString("hex"));
   forms.add(encodeURIComponent(value));
   forms.add(JSON.stringify(value).slice(1, -1));
   return [...forms].filter((form) => form.length >= MIN_LENGTH).sort((a, b) => b.length - a.length);

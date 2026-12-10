@@ -242,16 +242,28 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           ),
         }),
         replay: "unsafe",
-        gate: vaultGatePlan(broker, true, async (args: { url: string; auth?: string }) => {
-          if (!args.auth) return undefined;
-          let host: string;
-          try {
-            host = new URL(args.url).host;
-          } catch {
-            return { refuse: `Not a valid URL: ${args.url}` };
-          }
-          return { handle: args.auth, tool: "http_request", targetKind: "host", target: host };
-        }),
+        gate: vaultGatePlan(
+          broker,
+          true,
+          async (args: { url: string; method?: string; auth?: string }) => {
+            if (!args.auth) return undefined;
+            let host: string;
+            try {
+              host = new URL(args.url).host;
+            } catch {
+              return { refuse: `Not a valid URL: ${args.url}` };
+            }
+            const method = (args.method ?? "GET").toUpperCase();
+            const readOnly = method === "GET" || method === "HEAD";
+            return {
+              handle: args.auth,
+              tool: "http_request",
+              targetKind: "host",
+              target: host,
+              readOnly,
+            };
+          },
+        ),
         execute: async (args, api, context) => {
           let target: CheckedTarget;
           try {
@@ -276,6 +288,8 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           const send = (auth?: { name: string; value: string }) =>
             requestFollowingRedirects(target, args.method ?? "GET", headers, args.body, auth);
           try {
+            const method = (args.method ?? "GET").toUpperCase();
+            const readOnly = method === "GET" || method === "HEAD";
             const response = args.auth
               ? await vaultUseFromSink(
                   broker,
@@ -286,6 +300,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
                     tool: "http_request",
                     targetKind: "host",
                     target: url.host,
+                    readOnly,
                   },
                   ["value"],
                   async (values, item) => {
