@@ -54,6 +54,7 @@ function fakePage(start: string) {
     navigate: async (url) => ({ url, status: 200 }),
     snapshot: async () => `textbox "Password": ${state.fills.at(-1)?.values.password ?? ""}`,
     click: async () => ({ url: state.origin }),
+    locate: async () => ({ url: state.origin }),
     type: async () => ({ url: state.origin }),
     press: async () => {},
     scroll: async () => {},
@@ -203,10 +204,14 @@ async function open(
 describe("browser_fill_secret", () => {
   it("fills on the item's origin and keeps the value out of every result", async () => {
     const page = fakePage("https://github.com");
-    const { runtime, ref, events, broker } = await open(page, [
-      ["browser_fill_secret", { handle: "github" }],
-      ["browser_snapshot", {}],
-    ]);
+    const { runtime, ref, events, broker } = await open(
+      page,
+      [
+        ["browser_fill_secret", { handle: "github" }],
+        ["browser_run", { code: "return await page.snapshot();" }],
+      ],
+      { allow: ["browser_run"] },
+    );
     await runtime.submit(ref, { requestId: "r1", text: "sign in" });
     const text = await until(() => result(events), "result");
     expect(page.state.fills).toEqual([
@@ -226,15 +231,15 @@ describe("browser_fill_secret", () => {
     const { runtime, ref, events } = await open(
       page,
       [
-        ["browser_snapshot", {}],
+        ["browser_run", { code: "return await page.snapshot();" }],
         ["browser_fill_secret", { handle: "github" }],
-        ["browser_click", { ref: "e1" }],
+        ["browser_run", { code: 'await page.ref("e1").click();' }],
       ],
-      { allow: ["browser_click"] },
+      { allow: ["browser_run"] },
     );
     await runtime.submit(ref, { requestId: "r1", text: "sign in" });
     const text = await until(() => result(events), "result");
-    expect(text.split(" | ")[2]).toBe("clicked e1 — https://github.com\nNo change on the page.");
+    expect(text.split(" | ")[2]).toBe("Script returned: done\nNo change on the page.");
   }, 20_000);
 
   it("fills nothing when the page moves as the fill starts, and says where it went", async () => {
