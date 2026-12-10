@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.1
+
+### Patch Changes
+
+- Wire fixture for a code review file includes its content hash
+
 ## 0.25.0
 
 ### Minor Changes
