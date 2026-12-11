@@ -527,7 +527,8 @@
         "b1"
       ],
       "description": "d",
-      "name": "s"
+      "name": "s",
+      "revision": 1
     },
     "call": "updateSkill",
     "method": "PATCH",

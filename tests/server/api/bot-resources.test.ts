@@ -19,6 +19,8 @@ import {
   botReleases,
   jobs,
   notificationLog,
+  skillRevisions,
+  skills,
   uploads,
   vaultAuditEvents,
   vaultItems,
@@ -309,6 +311,24 @@ const seeds: Record<SeededKind, (world: World) => Promise<Check>> = {
     return async () => {
       const kept = await db.select().from(notificationLog).where(eq(notificationLog.botId, bot.id));
       expect(kept).toHaveLength(1);
+    };
+  },
+  async skillHistory({ bot }) {
+    const [skill] = await db
+      .insert(skills)
+      .values({ name: "bot-written", description: "d", body: "b" })
+      .returning();
+    await db.insert(skillRevisions).values({
+      skillId: skill!.id,
+      revision: 1,
+      source: "tool",
+      botId: bot.id,
+      description: "d",
+      body: "b",
+    });
+    return async () => {
+      const kept = await db.select().from(skillRevisions).where(eq(skillRevisions.botId, bot.id));
+      expect(kept.map((row) => [row.skillId, row.revision])).toEqual([[skill!.id, 1]]);
     };
   },
   async history({ bot, rt }) {

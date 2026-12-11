@@ -90,7 +90,7 @@ fun SkillsRoute(container: AppContainer, onBack: () -> Unit) {
                 editing = null
                 resource.act("Could not save the skill.") {
                     val saved = skill ?: container.api.createSkill(name, description, body)
-                    container.api.updateSkill(saved.id, name, description, body, botIds, allBots)
+                    container.api.updateSkill(saved.id, name, description, body, botIds, allBots, saved.revision)
                 }
             },
             onDelete = {

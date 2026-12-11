@@ -321,9 +321,9 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun createSkill(name: String, description: String, body: String): Skill =
         Skill.from(client.postObject("/skills", jsonOf("name" to name, "description" to description, "body" to body)))
 
-    suspend fun updateSkill(id: String, name: String? = null, description: String? = null, body: String? = null, botIds: List<String>? = null, allBots: Boolean? = null): Skill =
+    suspend fun updateSkill(id: String, name: String? = null, description: String? = null, body: String? = null, botIds: List<String>? = null, allBots: Boolean? = null, revision: Int? = null): Skill =
         Skill.from(
-            client.patch("/skills/${enc(id)}", jsonOfNotNull("name" to name, "description" to description, "body" to body, "botIds" to botIds, "allBots" to allBots))
+            client.patch("/skills/${enc(id)}", jsonOfNotNull("name" to name, "description" to description, "body" to body, "botIds" to botIds, "allBots" to allBots, "revision" to revision))
                 as? JSONObject ?: JSONObject(),
         )
 

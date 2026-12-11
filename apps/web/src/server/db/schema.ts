@@ -109,8 +109,29 @@ export const skills = sqliteTable("skills", {
   source: text("source").notNull().default("manual"),
   sourceUrl: text("source_url"),
   allBots: bool("all_bots").notNull().default(true),
+  revision: integer("revision").notNull().default(1),
   ...timestamps,
 });
+
+export const skillRevisions = sqliteTable(
+  "skill_revisions",
+  {
+    id: id(),
+    skillId: text("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    source: text("source").notNull(),
+    botId: text("bot_id"),
+    reason: text("reason").notNull().default(""),
+    description: text("description").notNull(),
+    body: text("body").notNull(),
+    createdAt: ms("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [uniqueIndex("skill_revisions_skill_id_revision_idx").on(t.skillId, t.revision)],
+);
 
 export const botMessages = sqliteTable(
   "bot_messages",
@@ -662,6 +683,7 @@ export type Routine = typeof routines.$inferSelect;
 export type Memory = typeof memories.$inferSelect;
 export type MemoryPageRow = typeof memoryPages.$inferSelect;
 export type MemoryRevisionRow = typeof memoryRevisions.$inferSelect;
+export type SkillRevisionRow = typeof skillRevisions.$inferSelect;
 export type RoutineRun = typeof routineRuns.$inferSelect;
 export type LlmCall = typeof llmCalls.$inferSelect;
 export type BotGuest = typeof botGuests.$inferSelect;

@@ -12,6 +12,7 @@ interface SkillSummary {
 interface SkillContent extends SkillSummary {
   body: string;
   files: string[];
+  revision: number;
 }
 
 export interface SkillStore {
@@ -20,8 +21,8 @@ export interface SkillStore {
   readFile(conversationId: number, name: string, path: string): Promise<string | undefined>;
   save(
     conversationId: number,
-    skill: { name: string; description: string; body: string },
-  ): Promise<{ created: boolean }>;
+    skill: { name: string; description: string; body: string; revision?: number },
+  ): Promise<{ created: boolean; revision: number }>;
 }
 
 export const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -44,7 +45,9 @@ export function createSkillsCapability(store: SkillStore): Capability {
         skill.files.length > 0
           ? `\n\nBundled files (read with read_skill_file): ${skill.files.join(", ")}`
           : "";
-      return ok(`# ${skill.name}\n${skill.description}\n\n${skill.body}${files}`);
+      return ok(
+        `# ${skill.name} (revision ${skill.revision})\n${skill.description}\n\n${skill.body}${files}`,
+      );
     },
   });
 
@@ -72,7 +75,7 @@ export function createSkillsCapability(store: SkillStore): Capability {
     summary: "Save a workflow as a skill",
     policy: { askOnly: true },
     description:
-      "Save a reusable workflow as a skill (create, or update one you saved before). Use when the owner shows you how they like a task done. The owner approves every save.",
+      "Save a reusable workflow as a skill (create, or update one you saved before). Use when the owner shows you how they like a task done. The owner approves every save. To update a skill, load_skill it first and pass the revision it shows.",
     parameters: Type.Object({
       name: Type.String({
         pattern: SKILL_NAME.source,
@@ -85,11 +88,19 @@ export function createSkillsCapability(store: SkillStore): Capability {
         description: "What the skill does and when to use it",
       }),
       body: Type.String({ minLength: 1, maxLength: 50_000, description: "Markdown instructions" }),
+      revision: Type.Optional(
+        Type.Integer({
+          minimum: 1,
+          description: "Updating a skill: the revision load_skill showed. Omit to create.",
+        }),
+      ),
     }),
     replay: "safe",
     execute: async (args, api) => {
-      const { created } = await store.save(Number(api.conversationId), args);
-      return ok(`${created ? "Saved new" : "Updated"} skill "${args.name}".`);
+      const { created, revision } = await store.save(Number(api.conversationId), args);
+      return ok(
+        `${created ? "Saved new" : "Updated"} skill "${args.name}" (revision ${revision}).`,
+      );
     },
   });
 
