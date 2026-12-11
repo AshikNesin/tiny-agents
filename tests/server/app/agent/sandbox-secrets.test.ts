@@ -455,8 +455,9 @@ describe("exec with vault secrets", () => {
     );
     await runtime.decideApproval(ref, waiting.taskId!, "approved");
     expect(await until(() => result(events), "result")).toBe(
-      "POST grant_type=client_credentials&client_secret=[vault]\n" +
-        String.raw`body "{\"k\":\"[vault]\"}"`,
+      "<sandbox_output>\nPOST grant_type=client_credentials&client_secret=[vault]\n" +
+        String.raw`body "{\"k\":\"[vault]\"}"` +
+        "\n</sandbox_output>",
     );
     expect(JSON.stringify(reduce(events))).not.toContain("fake");
   }, 20_000);
