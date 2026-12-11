@@ -473,39 +473,58 @@ describe("browser toolkit", () => {
     expect(framed.isError).toBeUndefined();
   });
 
-  it("action tools wait while the human drives, then proceed after release", async () => {
+  it("refuses a script's actions at once while the owner holds the browser, and never runs them later", async () => {
     const { transport, log } = fakeTransport();
     const tk = toolkit({
       transport,
       profilesDir: "/tmp/ta-test-profiles",
-      humanDriverWaitMs: 1500,
+      humanDriverWaitMs: 60_000,
     });
     await exec(tk, 'await page.goto("https://example.com/");');
-    setDriver(TARGET, "human");
-    const pending = exec(tk, 'await page.ref("e3").click();');
-    await new Promise((r) => setTimeout(r, 300));
+    await setDriver(TARGET, "human");
+
+    const refused = await exec(
+      tk,
+      'await page.ref("e3").click(); await page.goto("https://example.com/2"); await page.closeTab(1);',
+    );
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("the owner has taken over this browser in the live view");
+    expect(refused.text).toContain("failed click");
+
+    await setDriver(TARGET, "agent");
+    await new Promise((r) => setTimeout(r, 50));
     expect(log.filter((e) => e.method === "click")).toHaveLength(0);
-    setDriver(TARGET, "agent");
-    const done = await pending;
-    expect(done.isError).toBeUndefined();
-    expect(log.filter((e) => e.method === "click")).toHaveLength(1);
+    expect(log.filter((e) => e.method === "navigate")).toHaveLength(1);
   });
 
-  it("navigate waits while the human drives (takeover covers navigation)", async () => {
-    const { transport, log } = fakeTransport();
-    const tk = toolkit({
-      transport,
-      profilesDir: "/tmp/ta-test-profiles",
-      humanDriverWaitMs: 1500,
-    });
-    await exec(tk, "await page.snapshot();");
-    setDriver(TARGET, "human");
-    const pending = exec(tk, 'await page.goto("https://example.com/");');
-    await new Promise((r) => setTimeout(r, 300));
-    expect(log.filter((e) => e.method === "navigate")).toHaveLength(0);
-    setDriver(TARGET, "agent");
-    const done = await pending;
-    expect(done.isError).toBeUndefined();
+  it("still reads the page while the owner holds the browser", async () => {
+    const { transport } = fakeTransport();
+    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    await exec(tk, 'await page.goto("https://example.com/");');
+    await setDriver(TARGET, "human");
+    const read = await exec(tk, "return await page.readText();");
+    expect(read.isError).toBeUndefined();
+    expect(read.text).toContain("Script returned: Hello");
+  });
+
+  it("refuses the rest of a script once the owner takes over in the middle of it", async () => {
+    const fake = fakeTransport();
+    const transport: BrowserTransport = async (dir, open) => {
+      const session = await fake.transport(dir, open);
+      return {
+        ...session,
+        press: async () => {
+          await setDriver(TARGET, "human");
+        },
+      };
+    };
+    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    await exec(tk, 'await page.goto("https://example.com/");');
+    const done = await exec(tk, 'await page.keyboard.press("Tab"); await page.ref("e3").click();');
+    expect(done.isError).toBe(true);
+    expect(done.text).toContain("ok press Tab");
+    expect(done.text).toContain("failed click");
+    expect(fake.log.filter((e) => e.method === "click")).toHaveLength(0);
   });
 
   it("closeBrowserSession removes the session so the next call reopens", async () => {
@@ -546,7 +565,7 @@ describe("browser toolkit", () => {
     });
     await exec(tk, "await page.snapshot();");
     await setDriver(TARGET, "human");
-    const pending = exec(tk, 'await page.ref("e3").click();');
+    const pending = current!.actionTurn(TARGET).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 300));
 
     deaths[0]!();
@@ -772,7 +791,7 @@ describe("shared browser profiles", () => {
     expect(fake.log.filter((e) => e.endsWith(":focus"))).toEqual(["t1:focus", "t0:focus"]);
   });
 
-  it("pauses every agent in the browser while the owner drives, and hands back one tab", async () => {
+  it("refuses every agent in the browser while the owner drives, and hands back one tab", async () => {
     const fake = tabbedTransport();
     const tk = toolkit({
       transport: fake.transport,
@@ -783,12 +802,14 @@ describe("shared browser profiles", () => {
     await exec(tk, "await page.snapshot();", "1");
     await exec(tk, "await page.snapshot();", "2");
     await setDriver(SHARED, "human");
-    const pending = exec(tk, 'await page.ref("e1").click();', "2");
-    await new Promise((r) => setTimeout(r, 300));
-    expect(fake.log).not.toContain("t1:click");
+    for (const chat of ["1", "2"]) {
+      const refused = await exec(tk, 'await page.ref("e1").click();', chat);
+      expect(refused.text).toContain("the owner has taken over this browser");
+    }
+    expect(fake.log.filter((e) => e.endsWith(":click"))).toEqual([]);
 
     await setDriver({ profile: "shared", tab: "bot-2" }, "agent");
-    expect((await pending).isError).toBeUndefined();
+    expect((await exec(tk, 'await page.ref("e1").click();', "2")).isError).toBeUndefined();
     expect(fake.log).toContain("t1:click");
     expect(fake.log.filter((e) => e.endsWith(":adopt"))).toEqual(["t1:adopt"]);
   });
@@ -813,5 +834,34 @@ describe("shared browser profiles", () => {
     const r = await exec(tk, "await page.snapshot();");
     expect(r.isError).toBe(true);
     expect(r.text).toContain("Invalid browser profile");
+  });
+  it("tells a chat when another chat drove the same tab moments ago", async () => {
+    const { transport } = fakeTransport();
+    const sameTab = () => ({ profile: "shared", tab: "bot-7" });
+    const tk = toolkit({ transport, resolveTarget: sameTab, profilesDir: PROFILES });
+    const first = await exec(tk, 'await page.goto("https://example.com/");', "1");
+    expect(first.text).not.toContain("another chat");
+    const other = await exec(tk, "return await page.url();", "2");
+    expect(other.text).toContain("Note: another chat is using this browser tab too");
+    const again = await exec(tk, "return await page.url();", "2");
+    expect(again.text).not.toContain("another chat");
+  });
+
+  it("does not warn about a chat that last used the tab long ago", async () => {
+    const { transport } = fakeTransport();
+    let now = 1_000_000;
+    const clock = {
+      now: () => now,
+      setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+      clearTimeout: (h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      setInterval: () => 0,
+      clearInterval: () => undefined,
+    };
+    const sameTab = () => ({ profile: "shared", tab: "bot-7" });
+    const tk = toolkit({ transport, resolveTarget: sameTab, profilesDir: PROFILES, clock });
+    await exec(tk, 'await page.goto("https://example.com/");', "1");
+    now += 6 * 60_000;
+    const later = await exec(tk, "return await page.url();", "2");
+    expect(later.text).not.toContain("another chat");
   });
 });
