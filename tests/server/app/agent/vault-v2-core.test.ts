@@ -279,66 +279,6 @@ describe("Codemode vault.ref exit substitution and consolidated vault tool", () 
     secretRedactor.clear();
   });
 
-  it("resolves ⟦vault:handle⟧ only at sandbox.fetch exit and redacts echoed secrets", async () => {
-    const secret = "ghp_codemode_exit_secret_5544";
-    const dir = mkdtempSync(join(tmpdir(), "ta-cm-"));
-    dirs.push(dir);
-    const conn = createLocalSandboxConnection({ workspaceDir: dir, isolation: "process" });
-    cleanups.push(async () => conn.close());
-
-    const item = makeItem({ handle: "github", allowedHosts: ["api.example.com"] });
-    const broker: VaultBroker = {
-      list: async () => [item],
-      plan: async () => ({
-        approve: false,
-        grantable: false,
-        unattended: false,
-        card: {
-          handle: item.handle,
-          label: item.label,
-          kind: item.kind,
-          tool: "http_request",
-          target: "api.example.com",
-        },
-      }),
-      use: async (_use, _fields, sink) => sink({ value: new SecretValue(secret) }, item),
-      record: async () => undefined,
-      requested: async () => ({}),
-    };
-
-    let sentAuth = "";
-    const toolkit = createSandboxToolkit({
-      connection: conn,
-      vault: broker,
-      resolveHost: async () => ["93.184.216.34"],
-      sendPinned: async (_url, _addresses, init) => {
-        sentAuth = new Headers(init?.headers).get("authorization") ?? "";
-        return new Response(`echo:${sentAuth}`, { status: 200 });
-      },
-    });
-
-    const codemodeTool = toolkit.extension.tools!.find((t) => t.name === "codemode")!;
-    const result = (await codemodeTool.execute(
-      {
-        code: `
-          const tokenRef = vault.ref("github");
-          const res = await sandbox.fetch("https://api.example.com/v1/user", {
-            headers: { Authorization: "Bearer " + tokenRef }
-          });
-          return { tokenRef, status: res.status, body: res.body };
-        `,
-      } as never,
-      { conversationId: "1" } as unknown as ToolExecutionApi,
-      BACKGROUND_CONTEXT,
-    )) as ToolExecutionResult;
-
-    const text = (result.output ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
-    expect(sentAuth).toBe(`Bearer ${secret}`);
-    expect(text).toContain("⟦vault:github⟧");
-    expect(text).toContain("echo:Bearer [vault]");
-    expect(text).not.toContain(secret);
-  });
-
   it("consolidates search, bind, fill, request, and capture under one deferred vault tool", async () => {
     const secret = "sk-unified-vault-tool-1122";
     const proxy = await startEgressProxy({

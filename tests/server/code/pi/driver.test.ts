@@ -778,8 +778,10 @@ describe("Native harness", () => {
       await setOwnerToolPermissions({});
     });
     const plan = [
-      fauxToolCall("tool_search", { query: "mcp:linear", limit: 2 }),
-      fauxToolCall("mcp__linear__search_issues", { query: "sse" }),
+      fauxToolCall("call_tool", {
+        name: "mcp__linear__search_issues",
+        arguments: { query: "sse" },
+      }),
     ];
     const prompts: string[] = [];
     const { harness, events } = await setup(
@@ -800,7 +802,7 @@ describe("Native harness", () => {
     });
     const [ended] = await waitTurnEnds(events, 1);
 
-    expect(prompts[0]).toContain("- mcp:linear (1 tool): Linear, a connection.");
+    expect(prompts[0]).toContain("mcp__linear__search_issues");
     expect(prompts[0]).not.toContain("delete_issue");
     expect(prompts[0]).not.toContain("diary");
     expect(searched).toEqual(["search_issues"]);

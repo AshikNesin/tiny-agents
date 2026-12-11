@@ -103,6 +103,7 @@ export function createSkillsCapability(store: SkillStore): Capability {
   return defineToolkit({
     id: "skills",
     kind: "skills",
+    cataloged: true,
     name: "Skills",
     description: "Reusable instructions from your skill library",
     tools: [loadSkill, readSkillFile, saveSkill],

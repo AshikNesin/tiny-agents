@@ -890,15 +890,15 @@ describe("MCP connection lifecycle (the manager owns it)", () => {
     expect(configured.filter((c) => c === 960)).toHaveLength(1);
   }, 30_000);
 
-  it("leaves tool_search to the runtime, however large its connections are", async () => {
+  it("leaves tools capability to the runtime, however large its connections are", async () => {
     await new Promise<void>((resolve) => mcpServer.server.close(() => resolve()));
     await manager.close();
     await startManager(await startMcpServer(300));
     const app = buildApp();
     const big = await createDemo(app, { name: "Big one" });
     await call(app, `/api/v1/connections/${big.data.id}`, 200, { method: "DELETE" });
-    expect(runtimeCalls.install).not.toContain("tool-search");
-    expect(runtimeCalls.uninstall).not.toContain("tool-search");
+    expect(runtimeCalls.install).not.toContain("tools");
+    expect(runtimeCalls.uninstall).not.toContain("tools");
   }, 30_000);
 });
 
