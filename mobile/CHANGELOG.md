@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.4
+
+### Patch Changes
+
+- Update Android wire fixtures for frozen tools capability (ADR 0080)
+
 ## 0.25.3
 
 ### Patch Changes

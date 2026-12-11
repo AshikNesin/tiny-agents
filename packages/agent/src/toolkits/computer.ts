@@ -71,7 +71,7 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
     id: "computer",
     name: "Computer",
     description: "A desktop on the sandbox VM the bot sees and drives: click, type, open apps.",
-    deferred: true,
+    cataloged: true,
     tools: [
       tool({
         name: "computer_screenshot",

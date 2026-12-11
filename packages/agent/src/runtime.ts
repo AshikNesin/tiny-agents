@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels, type MutableModels } from "@earendil-works/pi-ai/models";
+import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
   createRegistry,
   Harness,
@@ -31,12 +32,8 @@ import {
   type CredentialRequest,
   type CredentialRequestOutcome,
 } from "./credentials";
-import {
-  capabilityInfo,
-  createToolSearchCapability,
-  type Capability,
-  type CapabilityInfo,
-} from "./capabilities";
+import { capabilityInfo, type Capability, type CapabilityInfo } from "./capabilities";
+import { createToolsCapability } from "./tools-primitive";
 import { withContextCeiling } from "./context-ceiling";
 import { createContextTrimExtension } from "./context-trim";
 import { createCompactionGuardExtension } from "./compaction-guard";
@@ -162,6 +159,7 @@ export class AgentRuntime {
   readonly #engines: readonly AgentEngine[];
   readonly #gate: ToolGate;
   readonly #images: ImageProcessor;
+  readonly #codemodeSandbox: CodemodeSandbox;
   readonly #models: MutableModels;
   #catalog: ModelCatalog;
   #credentials: CredentialResolver;
@@ -217,6 +215,7 @@ export class AgentRuntime {
     questions: WaitTracker,
     capabilities: readonly Capability[],
     images: ImageProcessor,
+    codemodeSandbox: CodemodeSandbox,
     storePath: string | undefined,
     harnesses: readonly HarnessPlugin[],
     onReport?: (error: unknown) => void,
@@ -228,6 +227,7 @@ export class AgentRuntime {
     this.#report = onReport ?? warnRuntimeFailure;
     this.#pi = new PiEngine(this.#store);
     this.#images = images;
+    this.#codemodeSandbox = codemodeSandbox;
     const host: EngineHost = {
       store: harnessStore(harness),
       tools: harnessTools({
@@ -292,10 +292,14 @@ export class AgentRuntime {
       const registry = createRegistry();
       const approvals = options.approvalTracker ?? new WaitTracker();
       const questions = new WaitTracker("question");
+      const codemodeSandbox = new CodemodeSandbox();
       const capabilities = [
         ...(options.capabilities ?? []),
         createQuestionsCapability(questions),
-        createToolSearchCapability((id) => runtime?.capabilityInfo(id)),
+        createToolsCapability({
+          sandbox: codemodeSandbox,
+          describe: (id) => runtime?.capabilityInfo(id),
+        }),
       ];
       const images = options.images ?? (await createNodePhotonImages());
       registry.install(createFitImagesExtension(images));
@@ -367,6 +371,7 @@ export class AgentRuntime {
         questions,
         capabilities,
         images,
+        codemodeSandbox,
         inMemory ? undefined : options.storePath,
         options.harnesses ?? [],
         options.onReport,
@@ -511,7 +516,14 @@ export class AgentRuntime {
         this.#registry.snapshot(),
       );
       return {
-        change: { ...change, extensions: policy.extensions, tools: { remove: policy.remove } },
+        change: {
+          ...change,
+          extensions: policy.extensions,
+          tools: { remove: policy.remove },
+          ...(policy.hideFromModel.length > 0
+            ? { modelTools: { remove: policy.hideFromModel } }
+            : {}),
+        },
         permissions: policy.permissions,
         engine,
       };
@@ -532,6 +544,9 @@ export class AgentRuntime {
         ...change,
         extensions: policy.extensions,
         tools: { remove: policy.remove },
+        ...(policy.hideFromModel.length > 0
+          ? { modelTools: { remove: policy.hideFromModel } }
+          : {}),
       },
       permissions: policy.permissions,
     };
@@ -724,6 +739,7 @@ export class AgentRuntime {
     this.#closed = true;
     this.#cancelStops();
     await Promise.allSettled(this.#engines.map((engine) => engine.close()));
+    await this.#codemodeSandbox.close().catch(this.#report);
     try {
       await this.#store.close();
     } finally {

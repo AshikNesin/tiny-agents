@@ -2,14 +2,19 @@ import type { Extension, Registry, ToolRegistration } from "@earendil-works/pi-d
 import { defineDoc, UsageDoc, type UsageState } from "@earendil-works/pi-durable";
 import type { Context } from "@earendil-works/chord/context";
 import type { ToolExecutionApi } from "@earendil-works/pi-durable";
-import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
 import {
   effectivePermission,
   hiddenWhere,
-  TOOL_SEARCH_CAPABILITY,
   type Capability,
   type CapabilitySelection,
 } from "./capabilities";
+import {
+  CALL_TOOL_NAME,
+  CODEMODE_NAME,
+  FIND_TOOLS_NAME,
+  PI_ONLY_TOOL_NAMES,
+  TOOLS_CAPABILITY,
+} from "./tools-primitive";
 import { CONTEXT_TRIM } from "./context-trim";
 import { COMPACTION_GUARD } from "./compaction-guard";
 import { PLUGIN_HOOKS } from "./agent-hooks";
@@ -51,6 +56,7 @@ export interface Permissions {
 export interface CompiledPolicy {
   extensions: Extension[];
   remove: ToolRegistration[];
+  hideFromModel: ToolRegistration[];
   permissions: Permissions;
 }
 
@@ -66,8 +72,10 @@ export function compilePolicy(
     .filter((capability): capability is Capability => capability !== undefined);
   const extensions: Extension[] = [];
   const remove: ToolRegistration[] = [];
+  const hideFromModel: ToolRegistration[] = [];
   const allow: string[] = [];
   const review: string[] = [];
+  const toolsEnabled = selected.some((capability) => capability.id === TOOLS_CAPABILITY);
   const fit = installed.extension(FIT_IMAGES);
   if (fit) extensions.push(fit);
   const trim = installed.extension(CONTEXT_TRIM);
@@ -82,10 +90,13 @@ export function compilePolicy(
     for (const tool of capability.tools) {
       const permission = effectivePermission(tool, selection.permissions);
       const hiddenHere = hiddenWhere(tool, selection);
+      const registration = extension?.tools?.find((candidate) => candidate.name === tool.name);
       if (hiddenHere || permission === "off") {
-        const registration = extension?.tools?.find((candidate) => candidate.name === tool.name);
         if (registration) remove.push(registration);
         continue;
+      }
+      if (toolsEnabled && capability.cataloged && registration) {
+        hideFromModel.push(registration);
       }
       if (permission === "allow") allow.push(tool.name);
       else if (selection.autoReview && !selection.unattended && !tool.askOnly) {
@@ -93,21 +104,30 @@ export function compilePolicy(
       }
     }
   }
-  const searchable = extensions.some((extension) =>
-    extension.tools?.some(
-      (tool) => tool.deferred === true && !remove.some((gone) => gone.name === tool.name),
-    ),
-  );
-  if (!searchable) {
-    const search = installed
-      .extension(TOOL_SEARCH_CAPABILITY)
-      ?.tools?.find((tool) => tool.name === TOOL_SEARCH_TOOL_NAME);
-    if (search && extensions.some((extension) => extension.name === TOOL_SEARCH_CAPABILITY))
-      remove.push(search);
+  const toolsExt = extensions.find((extension) => extension.name === TOOLS_CAPABILITY);
+  if (toolsExt) {
+    const removedNames = new Set(remove.map((gone) => gone.name));
+    let hasCallable = false;
+    const hasCataloged = hideFromModel.length > 0;
+    for (const extension of extensions) {
+      for (const tool of extension.tools ?? []) {
+        if (removedNames.has(tool.name) || PI_ONLY_TOOL_NAMES.has(tool.name)) continue;
+        if (tool.callers === undefined || tool.callers.includes("tools")) hasCallable = true;
+      }
+    }
+    for (const tool of toolsExt.tools ?? []) {
+      if (!hasCataloged && (tool.name === FIND_TOOLS_NAME || tool.name === CALL_TOOL_NAME)) {
+        remove.push(tool);
+      }
+      if (!hasCallable && tool.name === CODEMODE_NAME) {
+        remove.push(tool);
+      }
+    }
   }
   return {
     extensions,
     remove,
+    hideFromModel,
     permissions: {
       allow,
       ...(review.length > 0 ? { review } : {}),

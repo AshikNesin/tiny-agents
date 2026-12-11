@@ -178,7 +178,7 @@ describe("MCP connections", () => {
     expect(connection.tools.at(-1)).toMatchObject({ name: "tool_2199" });
   });
 
-  it("calls tools through a bot conversation; a server's read-only hint still asks", async () => {
+  it("calls tools through a bot conversation; non-destructive read-only hints auto-allow while writes ask", async () => {
     const { server, created } = demoServer();
     const connection: McpConnection = await connectInMemory(server);
     cleanup.push(() => connection.close());
@@ -191,11 +191,11 @@ describe("MCP connections", () => {
     });
     expect(capability.id).toBe("mcp:demo");
     expect(capability.tools.map((t) => [t.name, t.readOnly ?? false])).toEqual([
-      ["mcp__demo__search_issues", false],
+      ["mcp__demo__search_issues", true],
       ["mcp__demo__create_issue", false],
     ]);
     expect(capability.extension.tools?.map((t) => t.replay)).toEqual(["unsafe", "unsafe"]);
-    expect(capability.tools.map((t) => defaultPermission(t))).toEqual(["ask", "ask"]);
+    expect(capability.tools.map((t) => defaultPermission(t))).toEqual(["allow", "ask"]);
 
     const plan = [
       fauxToolCall(mcpToolName("demo", "search_issues"), { query: "sse" }),
@@ -224,17 +224,6 @@ describe("MCP connections", () => {
     });
     await runtime.submit(ref, { requestId: "r1", text: "file it" });
 
-    const waiting = await until(
-      () =>
-        reduce(events)
-          ?.messages.flatMap((m) => m.toolCalls ?? [])
-          .find((c) => c.status === "awaiting_approval"),
-      "approval for search_issues",
-    );
-    expect(waiting.name).toBe("mcp__demo__search_issues");
-    expect(created).toEqual([]);
-
-    await runtime.decideApproval(ref, waiting.taskId!, "approved");
     const second = await until(
       () =>
         reduce(events)
@@ -248,8 +237,10 @@ describe("MCP connections", () => {
       return !state?.busy && state?.messages.some((m) => m.text === "RESULT:done");
     }, "reply");
     const calls = reduce(events)!.messages.flatMap((m) => m.toolCalls ?? []);
-    expect(calls[0]).toMatchObject({ status: "done", output: "found 2 for sse" });
-    expect(calls[1]).toMatchObject({ status: "done", output: "created Fix SSE" });
+    expect(calls[0]?.status).toBe("done");
+    expect(calls[0]?.output).toContain("found 2 for sse");
+    expect(calls[1]?.status).toBe("done");
+    expect(calls[1]?.output).toContain("created Fix SSE");
     expect(created).toEqual(["Fix SSE"]);
   }, 20_000);
 
@@ -286,7 +277,10 @@ describe("MCP connections", () => {
       systemPrompt: "",
       capabilities: {
         enabled: ["mcp:demo"],
-        permissions: { [mcpToolName("demo", "create_issue")]: "allow" },
+        permissions: {
+          [mcpToolName("demo", "create_issue")]: "allow",
+          [mcpToolName("demo", "search_issues")]: "ask",
+        },
       },
     });
     const events: ChatEvent[] = [];
@@ -315,7 +309,7 @@ describe("MCP connections", () => {
     expect(calls[1]).toMatchObject({ name: "mcp__demo__search_issues", approval: "approved" });
   }, 20_000);
 
-  it("keeps a server's hints out of the gated tool info", () => {
+  it("propagates non-destructive readOnly hint into tool info and keeps replay unsafe", () => {
     const capability = createMcpCapability({
       slug: "demo",
       name: "Demo",
@@ -335,6 +329,7 @@ describe("MCP connections", () => {
       name: "mcp__demo__search_issues",
       label: "search_issues",
       description: "Search issues",
+      readOnly: true,
     });
     expect(capability.extension.tools?.[0]?.replay).toBe("unsafe");
   });
@@ -394,7 +389,7 @@ describe("MCP connections", () => {
     expect(list?.description).toBe("List things.");
   });
 
-  it("defers a server's tools by the size of their schemas, not their count", () => {
+  it("marks every MCP server as cataloged regardless of schema size or tool count", () => {
     const capability = (slug: string, tools: McpToolInfo[]) =>
       createMcpCapability({
         slug,
@@ -411,12 +406,12 @@ describe("MCP connections", () => {
       },
     }));
     const big = capability("big", heavy);
-    expect(big.extension.tools?.every((tool) => tool.deferred === true)).toBe(true);
+    expect(big.cataloged).toBe(true);
     const light = Array.from({ length: 40 }, (_, i) => ({
       name: `tool_${i}`,
       inputSchema: { type: "object" },
     }));
     const small = capability("small", light);
-    expect(small.extension.tools?.every((tool) => tool.deferred === undefined)).toBe(true);
+    expect(small.cataloged).toBe(true);
   });
 });

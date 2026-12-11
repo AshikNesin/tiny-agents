@@ -81,6 +81,7 @@ export function createBotsToolkit(store: BotMessagingStore): Capability {
 
   return defineToolkit({
     id: "bots",
+    cataloged: true,
     name: "Bots",
     description: "Message other bots",
     tools: [messageBot],
