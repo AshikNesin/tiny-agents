@@ -26,6 +26,7 @@ import {
   uploads,
   vaultAuditEvents,
   vaultItems,
+  assistants,
 } from "../../db";
 import { revokeLiveAccess } from "../people/live-access";
 import { cancelFireJob } from "../routines/routines.arming";
@@ -172,6 +173,10 @@ export const BOT_RESOURCES = {
     release: (botId) => forgetBotInVault(botId),
   }),
   vaultAudit: retained("the audit log outlives what it audits", [vaultAuditEvents.botId]),
+  assistants: retained(
+    "an outside assistant's connection outlives its bot: the foreign key clears the bot, and the connection goes back to whoami alone until the owner picks another",
+    [assistants.botId],
+  ),
   notificationLog: retained("the record of notifications sent outlives the bot they were about", [
     notificationLog.botId,
   ]),
