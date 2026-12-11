@@ -14,6 +14,7 @@ import {
   secretKeyProblem,
   type SecretBinding,
 } from "../../../crypto/secret-box";
+import { masterKeyCustody } from "../../../crypto/master-key-store";
 import { parseTotp, totpCode } from "../vault.totp";
 import { vaultPolicyDigest, type PolicyColumns } from "../vault.policy";
 import {
@@ -252,9 +253,16 @@ export function createLocalBackend(): VaultBackend {
     name: "local",
     capabilities: { create: true, update: true, delete: true, reveal: true },
     async status() {
-      return hasSecretsKey()
-        ? { state: "ready", detail: "Encrypted with SECRETS_KEY" }
-        : { state: "unconfigured", detail: "Set SECRETS_KEY to use the local vault." };
+      if (!hasSecretsKey()) {
+        return { state: "unconfigured", detail: "Set SECRETS_KEY to use the local vault." };
+      }
+      return {
+        state: "ready",
+        detail:
+          masterKeyCustody() === "keychain"
+            ? "Encrypted with SECRETS_KEY (OS keychain)"
+            : "Encrypted with SECRETS_KEY",
+      };
     },
     async listCandidates() {
       if (!hasSecretsKey()) return { items: [], unreadable: [] };

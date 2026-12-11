@@ -5,6 +5,11 @@ import { z } from "zod";
 import { parseJson } from "@tiny-agents/std";
 import { config } from "@groot/core/config";
 import { env, envSchema } from "@groot/core/env";
+import {
+  platformKeychainDriver,
+  resolveMasterKeyCascade,
+  setMasterKeyCustody,
+} from "./crypto/master-key-store";
 
 const appEnvSchema = z.object({
   NODE_ENV: envSchema.shape.NODE_ENV,
@@ -15,6 +20,7 @@ const appEnvSchema = z.object({
   ADMIN_AUTH_KEY: z.string().optional(),
   SECRETS_KEY: z.string().optional(),
   SECRETS_KEY_PREVIOUS: z.string().optional(),
+  SECRETS_DISABLE_OS_KEYCHAIN: z.string().optional(),
   SANDBOX_HOST: z.string().optional(),
   SANDBOX_PORT: z.string().optional(),
   SANDBOX_USER: z.string().optional(),
@@ -133,15 +139,40 @@ export function secretsFile(env: NodeJS.ProcessEnv = process.env): string {
 
 export function applyGeneratedSecrets(env: NodeJS.ProcessEnv = process.env): void {
   const read = appEnv(env);
+  if (read.SECRETS_KEY) setMasterKeyCustody("env");
   const missing = GENERATED_SECRETS[read.NODE_ENV].filter((name) => !read[name]);
   if (missing.length === 0) return;
   const file = savedFile(read, env);
   const saved = readSaved(file);
-  const made = missing.filter((name) => !saved[name]);
-  for (const name of made) saved[name] = randomBytes(32).toString("base64");
-  if (made.length > 0) writeSaved(file, saved);
-  chmodSync(file, 0o600);
-  for (const name of missing) env[name] = saved[name];
+  let dirty = false;
+  const disableKeychain = read.NODE_ENV === "test" || read.SECRETS_DISABLE_OS_KEYCHAIN === "1";
+  const driver = disableKeychain ? undefined : platformKeychainDriver(path.dirname(file));
+
+  for (const name of missing) {
+    if (name === "SECRETS_KEY") {
+      const resolved = resolveMasterKeyCascade({
+        envKey: read.SECRETS_KEY,
+        disableKeychain,
+        driver,
+        readFileKey: () => saved.SECRETS_KEY,
+        writeFileKey: (key) => {
+          saved.SECRETS_KEY = key;
+          dirty = true;
+        },
+        generateKey: () => randomBytes(32).toString("base64"),
+      });
+      env.SECRETS_KEY = resolved.key;
+      continue;
+    }
+    if (!saved[name]) {
+      saved[name] = randomBytes(32).toString("base64");
+      dirty = true;
+    }
+    env[name] = saved[name];
+  }
+
+  if (dirty) writeSaved(file, saved);
+  if (existsSync(file)) chmodSync(file, 0o600);
 }
 
 export function applySavedOrigin(env: NodeJS.ProcessEnv = process.env): void {

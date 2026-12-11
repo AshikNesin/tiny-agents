@@ -26,6 +26,7 @@ import type { SupervisorChannel } from "./api/system/updates.service";
 import type { VapidKeys } from "@groot/core/notification/webpush.crypto";
 import type { BackendItemSummary, BackendName, VaultBackend } from "./api/vault/backends/types";
 import type { OnePasswordConnector } from "./api/vault/backends/onepassword";
+import type { MasterKeyCustody } from "./crypto/master-key-store";
 import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
@@ -76,6 +77,7 @@ export interface App {
     appValues: Map<string, { at: number; value: string }>;
     candidates?: { at: number; items: (BackendItemSummary & { backend: BackendName })[] };
     onePasswordConnector?: OnePasswordConnector;
+    masterKeyCustody?: MasterKeyCustody;
     backends?: {
       read: Map<BackendName, VaultBackend>;
       write: Map<BackendName, VaultBackend>;

@@ -19,7 +19,10 @@ import {
   shQuote,
   type EgressProxy,
   type SandboxConnection,
+  type SshAgentProxy,
 } from "@tiny-agents/sandbox";
+import type { HostResolver, PinnedFetch } from "../node/outbound";
+import { executeCodemodeFetch } from "./sandbox-codemode";
 import { errorText as message } from "../tool-text";
 import {
   annotateExit,
@@ -51,6 +54,9 @@ export interface SandboxToolkitOptions {
   vault?: VaultBroker;
   egressAllowlist?: string;
   egressProxy?: EgressProxy;
+  sshAgentProxy?: SshAgentProxy;
+  resolveHost?: HostResolver;
+  sendPinned?: PinnedFetch;
   maxOutputChars?: number;
 }
 
@@ -63,6 +69,10 @@ const sandbox = {
   read: (path, opts = {}) => __sandbox({ op: "read", path: String(path), offset: opts.offset ?? 1, limit: opts.limit ?? 2000 }),
   write: (path, content) => __sandbox({ op: "write", path: String(path), content: String(content) }),
   edit: (path, old_text, new_text, replace_all = false) => __sandbox({ op: "edit", path: String(path), old_text: String(old_text), new_text: String(new_text), replace_all: Boolean(replace_all) }),
+  fetch: (url, opts = {}) => __sandbox({ op: "fetch", url: String(url), method: opts.method ? String(opts.method) : "GET", headers: opts.headers && typeof opts.headers === "object" ? opts.headers : {}, body: opts.body !== undefined ? String(opts.body) : null }),
+};
+const vault = {
+  ref: (handle) => "⟦vault:" + String(handle).trim().toLowerCase() + "⟧",
 };
 `;
 
@@ -71,6 +81,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
   const processes = new SandboxProcessRegistry();
   const maxOutputChars = options.maxOutputChars ?? OUTPUT_CHARS;
   const proxy = options.egressProxy;
+  const sshAgent = options.sshAgentProxy;
 
   const sandbox = () => sandboxOrThrow(connection, options.setupHint);
 
@@ -332,6 +343,19 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
                   `export http_proxy=${shQuote(proxy.url)}`,
                   `export https_proxy=${shQuote(proxy.url)}`,
                 ];
+                if (proxy.caCertPem) {
+                  const caPath = "/tmp/ta-proxy-ca.pem";
+                  await sandbox().writeFile(caPath, proxy.caCertPem);
+                  envExports.push(
+                    `export NODE_EXTRA_CA_CERTS=${shQuote(caPath)}`,
+                    `export SSL_CERT_FILE=${shQuote(caPath)}`,
+                    `export CURL_CA_BUNDLE=${shQuote(caPath)}`,
+                    `export REQUESTS_CA_BUNDLE=${shQuote(caPath)}`,
+                  );
+                }
+                if (sshAgent) {
+                  envExports.push(`export SSH_AUTH_SOCK=${shQuote(sshAgent.socketPath)}`);
+                }
                 try {
                   for (let i = 0; i < env.length; i++) {
                     const item = items[i];
@@ -581,7 +605,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
       code: Type.String(),
     }),
     replay: "unsafe",
-    execute: async (args) => {
+    execute: async (args, api) => {
       try {
         const conn = sandbox();
         const { CodemodeSandbox } = await import("@earendil-works/pi-codemode");
@@ -601,12 +625,29 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
                   | { op: "read"; path: string; offset: number; limit: number }
                   | { op: "write"; path: string; content: string }
                   | {
+                      op: "fetch";
+                      url: string;
+                      method: string;
+                      headers: Record<string, string>;
+                      body: string | null;
+                    }
+                  | {
                       op: "edit";
                       path: string;
                       old_text: string;
                       new_text: string;
                       replace_all: boolean;
                     };
+                if (call.op === "fetch") {
+                  return executeCodemodeFetch(call, {
+                    broker,
+                    conversation: Number(api.conversationId),
+                    timeoutMs: CODEMODE_TIMEOUT_MS,
+                    maxOutputChars,
+                    resolveHost: options.resolveHost,
+                    sendPinned: options.sendPinned,
+                  });
+                }
                 if (call.op === "exec") {
                   const cmd = call.cwd
                     ? `cd -- ${shQuote(call.cwd)} && ${call.command}`

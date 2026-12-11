@@ -1,6 +1,11 @@
 import type { Context } from "@earendil-works/chord/context";
 import { Type } from "typebox";
-import { section, type JsonObject, type ToolExecutionApi } from "@earendil-works/pi-durable";
+import {
+  section,
+  type JsonObject,
+  type ToolExecutionApi,
+  type ToolExecutionResult,
+} from "@earendil-works/pi-durable";
 import { z } from "zod";
 import { gateApproved, type GateHooks, type GatePlan } from "../approvals";
 import type { Capability } from "../capabilities";
@@ -22,6 +27,12 @@ import {
   type VaultUse,
 } from "../vault";
 import { fail } from "./result";
+import {
+  bindVaultSecretsToProxy,
+  type BoundVaultProxySession,
+  type ProxyVaultBindingSpec,
+  type VaultEgressProxy,
+} from "./vault-proxy";
 
 const VAULT_APPROVAL_TTL_MS = 10 * 60_000;
 
@@ -29,8 +40,50 @@ export const VAULT_SECTION_KEY = "vault_manifest";
 
 const MAX_MANIFEST_ITEMS = 25;
 
+export interface VaultToolSinks {
+  fillSecret?: (
+    args: {
+      handle: string;
+      field?: "login" | "password" | "username" | "card" | "code";
+      include_totp?: boolean;
+      ref?: string;
+      window_class?: string;
+      window_title?: string;
+    },
+    api: ToolExecutionApi,
+    context: Context,
+  ) => Promise<{ text: string; details?: JsonObject; isError?: boolean }>;
+  request?: (
+    args: {
+      origin?: string;
+      title: string;
+      purpose: string;
+      fields: readonly Record<string, unknown>[];
+    },
+    api: ToolExecutionApi,
+    context: Context,
+  ) => Promise<{ text: string; details?: JsonObject; isError?: boolean }>;
+  capture?: (
+    args: {
+      handle: string;
+      label: string;
+      kind?: "api_key" | "login";
+      triggerRef?: string;
+      ref?: string;
+      selector?: string;
+      clipboard?: boolean;
+      username?: string;
+      allowedHosts?: string[];
+    },
+    api: ToolExecutionApi,
+    context: Context,
+  ) => Promise<{ text: string; details?: JsonObject; isError?: boolean }>;
+}
+
 export interface VaultToolkitOptions {
   broker?: VaultBroker;
+  proxy?: VaultEgressProxy;
+  sinks?: VaultToolSinks;
 }
 
 function compactItemLine(item: VaultItemMeta): string {
@@ -274,6 +327,226 @@ export function safeMessage(error: unknown): string {
 
 export function createVaultToolkit(options: VaultToolkitOptions = {}): Capability {
   const broker = options.broker;
+  const proxy = options.proxy;
+  const sinks = options.sinks;
+  const proxySessions = new Map<number, BoundVaultProxySession>();
+
+  const vaultTool = tool({
+    name: "vault",
+    label: "Used the vault",
+    askLabel: "use the vault",
+    summary:
+      "Search handles, fill credentials, request/capture secrets, or bind API keys to the proxy",
+    vault: true,
+    description:
+      "Unified vault tool. Actions: `search` (filter handles by query/tool/origin), " +
+      "`bind` (bind permitted API key handles as proxy placeholders for the sandbox), " +
+      "`fill` (fill a login, card, or 2FA code into the current browser/desktop target), " +
+      "`request` (open a secure owner credential sheet), `capture` (capture a newly generated secret). " +
+      VAULT_RULE,
+    parameters: Type.Object({
+      action: Type.Union([
+        Type.Literal("search"),
+        Type.Literal("bind"),
+        Type.Literal("fill"),
+        Type.Literal("request"),
+        Type.Literal("capture"),
+      ]),
+      query: Type.Optional(Type.String({ maxLength: 100 })),
+      tool: Type.Optional(Type.String({ maxLength: 64 })),
+      origin: Type.Optional(Type.String({ maxLength: 300 })),
+      handle: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+      field: Type.Optional(
+        Type.Union([
+          Type.Literal("login"),
+          Type.Literal("password"),
+          Type.Literal("username"),
+          Type.Literal("card"),
+          Type.Literal("code"),
+        ]),
+      ),
+      include_totp: Type.Optional(Type.Boolean()),
+      ref: Type.Optional(Type.String({ minLength: 2, maxLength: 32 })),
+      window_class: Type.Optional(Type.String({ maxLength: 120 })),
+      window_title: Type.Optional(Type.String({ maxLength: 200 })),
+      bindings: Type.Optional(
+        Type.Array(
+          Type.Object({
+            handle: Type.String({ minLength: 1, maxLength: 64 }),
+            env: Type.String({ minLength: 1, maxLength: 64 }),
+            methods: Type.Optional(Type.Array(Type.String({ maxLength: 16 }))),
+            pathPrefixes: Type.Optional(Type.Array(Type.String({ maxLength: 200 }))),
+          }),
+          { minItems: 1, maxLength: 8 },
+        ),
+      ),
+      title: Type.Optional(Type.String({ maxLength: 80 })),
+      purpose: Type.Optional(Type.String({ maxLength: 200 })),
+      fields: Type.Optional(
+        Type.Array(Type.Record(Type.String(), Type.Unknown()), { maxLength: 8 }),
+      ),
+      label: Type.Optional(Type.String({ maxLength: 120 })),
+      kind: Type.Optional(Type.Union([Type.Literal("api_key"), Type.Literal("login")])),
+      triggerRef: Type.Optional(Type.String({ minLength: 2, maxLength: 32 })),
+      selector: Type.Optional(Type.String({ maxLength: 300 })),
+      clipboard: Type.Optional(Type.Boolean()),
+      username: Type.Optional(Type.String({ maxLength: 200 })),
+      allowedHosts: Type.Optional(Type.Array(Type.String({ maxLength: 253 }), { maxLength: 20 })),
+    }),
+    replay: "unsafe",
+    execute: async (args, api, context): Promise<ToolExecutionResult> => {
+      if (!broker) return fail("The vault is not configured.");
+      const conversation = Number(api.conversationId);
+      try {
+        if (args.action === "search") {
+          const listed = await broker.list({
+            conversation,
+            ...(args.tool ? { tool: args.tool } : {}),
+            ...(args.origin ? { origin: args.origin } : {}),
+          });
+          const items = args.query
+            ? listed.filter((item) => matchesQuery(item, args.query!))
+            : listed;
+          if (items.length === 0) {
+            return {
+              output: [
+                {
+                  type: "text",
+                  text: "No matching vault items. Ask the owner to add one on the Vault page, or use vault(action: 'request') on a sign-in page.",
+                },
+              ],
+            };
+          }
+          return {
+            output: [{ type: "text", text: items.map(describeItem).join("\n") }],
+            details: { handles: items.map((item) => item.handle) },
+          };
+        }
+
+        if (args.action === "bind") {
+          if (!proxy) return fail("Proxy-custody binding is not configured for this sandbox.");
+          if (!args.bindings?.length) return fail("Provide at least one { handle, env } binding.");
+          const previous = proxySessions.get(conversation);
+          previous?.revokeAll();
+          const specs: ProxyVaultBindingSpec[] = args.bindings.map((b) => ({
+            handle: b.handle,
+            env: b.env,
+            ...(b.methods ? { methods: b.methods } : {}),
+            ...(b.pathPrefixes ? { pathPrefixes: b.pathPrefixes } : {}),
+          }));
+          const session = await bindVaultSecretsToProxy({
+            broker,
+            proxy,
+            conversation,
+            bindings: specs,
+            readOnly: specs.every((s) =>
+              (s.methods ?? ["GET"]).every(
+                (m) => m.toUpperCase() === "GET" || m.toUpperCase() === "HEAD",
+              ),
+            ),
+          });
+          proxySessions.set(conversation, session);
+          return {
+            output: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  bound: session.boundHandles,
+                  env_vars: specs.map((s) => s.env),
+                  proxy_url: proxy.url,
+                }),
+              },
+            ],
+            details: { bound: session.boundHandles, envVars: specs.map((s) => s.env) },
+          };
+        }
+
+        if (args.action === "fill") {
+          if (!sinks?.fillSecret) {
+            return fail(
+              "No fill sink is attached; use browser_fill_secret or computer_fill_secret.",
+            );
+          }
+          if (!args.handle) return fail("handle is required for vault(action: 'fill').");
+          const res = await sinks.fillSecret(
+            {
+              handle: args.handle,
+              ...(args.field ? { field: args.field } : {}),
+              ...(args.include_totp !== undefined ? { include_totp: args.include_totp } : {}),
+              ...(args.ref ? { ref: args.ref } : {}),
+              ...(args.window_class ? { window_class: args.window_class } : {}),
+              ...(args.window_title ? { window_title: args.window_title } : {}),
+            },
+            api,
+            context,
+          );
+          return {
+            output: [{ type: "text", text: res.text }],
+            ...(res.isError ? { isError: true } : {}),
+            ...(res.details ? { details: res.details } : {}),
+          };
+        }
+
+        if (args.action === "request") {
+          if (!sinks?.request) {
+            return fail("No credential request sink is attached; use request_credentials.");
+          }
+          if (!args.title || !args.purpose || !args.fields?.length) {
+            return fail("title, purpose, and fields are required for vault(action: 'request').");
+          }
+          const res = await sinks.request(
+            {
+              ...(args.origin ? { origin: args.origin } : {}),
+              title: args.title,
+              purpose: args.purpose,
+              fields: args.fields,
+            },
+            api,
+            context,
+          );
+          return {
+            output: [{ type: "text", text: res.text }],
+            ...(res.isError ? { isError: true } : {}),
+            ...(res.details ? { details: res.details } : {}),
+          };
+        }
+
+        if (args.action === "capture") {
+          if (!sinks?.capture) {
+            return fail("No secret capture sink is attached; use browser_save_secret.");
+          }
+          if (!args.handle || !args.label) {
+            return fail("handle and label are required for vault(action: 'capture').");
+          }
+          const res = await sinks.capture(
+            {
+              handle: args.handle,
+              label: args.label,
+              ...(args.kind ? { kind: args.kind } : {}),
+              ...(args.triggerRef ? { triggerRef: args.triggerRef } : {}),
+              ...(args.ref ? { ref: args.ref } : {}),
+              ...(args.selector ? { selector: args.selector } : {}),
+              ...(args.clipboard !== undefined ? { clipboard: args.clipboard } : {}),
+              ...(args.username ? { username: args.username } : {}),
+              ...(args.allowedHosts ? { allowedHosts: args.allowedHosts } : {}),
+            },
+            api,
+            context,
+          );
+          return {
+            output: [{ type: "text", text: res.text }],
+            ...(res.isError ? { isError: true } : {}),
+            ...(res.details ? { details: res.details } : {}),
+          };
+        }
+
+        return fail(`Unknown vault action "${String(args.action)}".`);
+      } catch (error) {
+        return fail(safeMessage(error));
+      }
+    },
+  });
+
   const vaultList = tool({
     name: "vault_list",
     label: "Listed vault items",
@@ -348,7 +621,7 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
     deferred: true,
     name: "Vault",
     description: "Uses your saved logins, cards and API keys without seeing them",
-    tools: [vaultList],
+    tools: [vaultTool, vaultList],
     ...(manifest ? { sections: [manifest] } : {}),
     offered: () => Boolean(broker),
     ...(broker ? {} : { setupHint: "Configure the vault (see docs/features/vault.md)." }),

@@ -77,7 +77,13 @@ export {
 } from "./vault";
 export { secretRedactor } from "./redact";
 export { type CredentialField, type CredentialRequest } from "./credentials";
-export { createVaultToolkit, renderVaultManifest, VAULT_SECTION_KEY } from "./toolkits/vault";
+export {
+  createVaultToolkit,
+  renderVaultManifest,
+  VAULT_SECTION_KEY,
+  type VaultToolkitOptions,
+  type VaultToolSinks,
+} from "./toolkits/vault";
 export {
   bindVaultSecretsToProxy,
   type BindVaultSecretsOptions,
