@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { configureLogger, getLoggerSettings, type LogRecord } from "@groot/core/logger";
@@ -16,6 +17,8 @@ import {
   type RoutineFirePayload,
 } from "../../../../apps/web/src/server/api/routines/routines.arming";
 import { createRoutineRunResolver } from "../../../../apps/web/src/server/api/routines/routines.runs";
+import { resealHookSecrets } from "../../../../apps/web/src/server/api/routines/routines.hooks";
+import { seal } from "../../../../apps/web/src/server/crypto/secret-box";
 import { createTestApp, type TestApp } from "../../helpers";
 import {
   createFakeRuntime,
@@ -29,7 +32,15 @@ const token = await authToken("routine-hooks@example.com");
 
 const ROUTINE_CONVERSATION = 42;
 
-async function seedWebhookRoutine(app: TestApp) {
+function rotate(app: TestApp, routineId: string, body: unknown) {
+  return app.request(`/api/v1/routines/${routineId}/hook`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function seedWebhookRoutine(app: TestApp, signed = false) {
   const [bot] = await db
     .insert(bots)
     .values({ name: "Bot", modelId: "m1", conversationId: "7", chatStartedAt: new Date() })
@@ -46,13 +57,25 @@ async function seedWebhookRoutine(app: TestApp) {
   });
   expect(created.status).toBe(201);
   const routine = ((await created.json()) as { data: { id: string } }).data;
-  const hook = await app.request(`/api/v1/routines/${routine.id}/hook`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}` },
-  });
+  const hook = await rotate(app, routine.id, { signed });
   expect(hook.status).toBe(200);
-  const { url } = ((await hook.json()) as { data: { url: string } }).data;
-  return { routineId: routine.id, path: new URL(url).pathname };
+  const { url, secret } = ((await hook.json()) as { data: { url: string; secret: string | null } })
+    .data;
+  return { routineId: routine.id, path: new URL(url).pathname, secret };
+}
+
+function signedHeaders(secret: string, id: string, body: string | Buffer, sentAt = new Date()) {
+  const timestamp = String(Math.floor(sentAt.getTime() / 1000));
+  const key = Buffer.from(secret.slice("whsec_".length), "base64");
+  const signature = createHmac("sha256", key)
+    .update(`${id}.${timestamp}.`)
+    .update(body)
+    .digest("base64");
+  return {
+    "webhook-id": id,
+    "webhook-timestamp": timestamp,
+    "webhook-signature": `v1,${signature}`,
+  };
 }
 
 function deliver(app: TestApp, path: string, body: string, headers: Record<string, string> = {}) {
@@ -180,10 +203,7 @@ describe("webhook routines", () => {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
     });
-    await app.request(`/api/v1/routines/${routineId}/hook`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-    });
+    await rotate(app, routineId, { signed: false });
     expect((await deliver(app, path, "{}")).status).toBe(404);
     expect(await db.$count(routineEvents)).toBe(0);
   });
@@ -237,11 +257,11 @@ describe("webhook routines", () => {
         schedule: { kind: "cron", expr: "0 9 * * *" },
       })
       .returning();
-    const response = await app.request(`/api/v1/routines/${routine!.id}/hook`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-    });
+    const response = await rotate(app, routine!.id, { signed: false });
     expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { message: "Only a routine that runs on its webhook has a webhook URL" },
+    });
   });
 
   it("past 20 webhook runs in an hour, deliveries wait for the window instead of running", async () => {
@@ -270,5 +290,174 @@ describe("webhook routines", () => {
         and(eq(routineEvents.routineId, routineId), eq(routineEvents.payload, "over the cap")),
       ),
     ).toBe(1);
+  });
+
+  describe("signed deliveries (Standard Webhooks)", () => {
+    it("making a URL requires an explicit signed choice", async () => {
+      const { routineId } = await seedWebhookRoutine(app);
+      expect((await rotate(app, routineId, {})).status).toBe(400);
+      const signed = await rotate(app, routineId, { signed: true });
+      expect(signed.status).toBe(200);
+      const { secret } = ((await signed.json()) as { data: { secret: string } }).data;
+      expect(secret).toMatch(/^whsec_[A-Za-z0-9+/]{43}=$/);
+      expect(Buffer.from(secret.slice(6), "base64")).toHaveLength(32);
+      const row = await db.query.routines.findFirst({ where: eq(routines.id, routineId) });
+      expect(row!.hookSecretEnc).toMatch(/^v2:/);
+      expect(row!.hookSecretEnc).not.toContain(secret.slice(6));
+    });
+
+    it("a valid signature is accepted with 202 and runs once with the body as data", async () => {
+      const { routineId, path, secret } = await seedWebhookRoutine(app, true);
+      const body = '{"subject":"Invoice overdue"}';
+      const response = await deliver(app, path, body, signedHeaders(secret!, "msg_1", body));
+      expect(response.status).toBe(202);
+      expect(await response.json()).toMatchObject({ data: { duplicate: false } });
+      await dispatchQueued();
+      expect(runtime.submit).toHaveBeenCalledTimes(1);
+      expect(runtime.submit.mock.calls[0]![1].text).toContain(body);
+      const event = await db.query.routineEvents.findFirst({
+        where: eq(routineEvents.routineId, routineId),
+      });
+      expect(event!.deliveryId).toBe("msg_1");
+    });
+
+    it("a bad signature is refused with 401 and saves nothing", async () => {
+      const { path, secret } = await seedWebhookRoutine(app, true);
+      const headers = signedHeaders(secret!, "msg_1", '{"amount":1}');
+      const response = await deliver(app, path, '{"amount":1000}', headers);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        error: { message: "webhook-signature does not match this routine's signing secret" },
+      });
+      const wrongKey = `whsec_${Buffer.alloc(32, 7).toString("base64")}`;
+      expect((await deliver(app, path, "{}", signedHeaders(wrongKey, "msg_2", "{}"))).status).toBe(
+        401,
+      );
+      expect(await db.$count(routineEvents)).toBe(0);
+      expect(await fireJobs()).toHaveLength(0);
+    });
+
+    it("a timestamp more than 5 minutes off is refused with 401", async () => {
+      const { path, secret } = await seedWebhookRoutine(app, true);
+      const stale = new Date(Date.now() - 6 * 60_000);
+      const response = await deliver(app, path, "{}", signedHeaders(secret!, "msg_1", "{}", stale));
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        error: { message: "webhook-timestamp is more than 5 minutes from the server's clock" },
+      });
+      const ahead = new Date(Date.now() + 6 * 60_000);
+      const early = await deliver(app, path, "{}", signedHeaders(secret!, "msg_2", "{}", ahead));
+      expect(early.status).toBe(401);
+      const recent = new Date(Date.now() - 4 * 60_000);
+      const late = await deliver(app, path, "{}", signedHeaders(secret!, "msg_3", "{}", recent));
+      expect(late.status).toBe(202);
+      expect(await db.$count(routineEvents)).toBe(1);
+    });
+
+    it("a replayed webhook-id returns 200 and starts no second run", async () => {
+      const { routineId, path, secret } = await seedWebhookRoutine(app, true);
+      const headers = signedHeaders(secret!, "msg_1", "{}");
+      expect((await deliver(app, path, "{}", headers)).status).toBe(202);
+      const again = await deliver(app, path, "{}", headers);
+      expect(again.status).toBe(200);
+      expect(await again.json()).toMatchObject({ data: { duplicate: true } });
+      await dispatchQueued();
+      expect(await db.$count(routineEvents, eq(routineEvents.routineId, routineId))).toBe(1);
+      expect(await db.$count(routineRuns, eq(routineRuns.routineId, routineId))).toBe(1);
+      expect(runtime.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it("a signed routine refuses a delivery without signature headers", async () => {
+      const { path } = await seedWebhookRoutine(app, true);
+      const response = await deliver(app, path, "{}", { "idempotency-key": "evt-1" });
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        error: {
+          message:
+            "This webhook needs webhook-id, webhook-timestamp and webhook-signature headers (Standard Webhooks)",
+        },
+      });
+      expect(await db.$count(routineEvents)).toBe(0);
+    });
+
+    it("refuses a webhook-id with a dot, and checks the raw body bytes", async () => {
+      const { path, secret } = await seedWebhookRoutine(app, true);
+      expect((await deliver(app, path, "{}", signedHeaders(secret!, "a.b", "{}"))).status).toBe(
+        401,
+      );
+      const raw = Buffer.from([0x7b, 0xff, 0x7d]);
+      const response = await app.request(path, {
+        method: "POST",
+        headers: signedHeaders(secret!, "msg_raw", raw),
+        body: raw,
+      });
+      expect(response.status).toBe(202);
+    });
+
+    it("accepts a matching signature anywhere in a space-separated list", async () => {
+      const { path, secret } = await seedWebhookRoutine(app, true);
+      const headers = signedHeaders(secret!, "msg_1", "{}");
+      headers["webhook-signature"] = `v1,AAAA v2a,BBBB ${headers["webhook-signature"]}`;
+      expect((await deliver(app, path, "{}", headers)).status).toBe(202);
+    });
+
+    it("turning signing off needs a new URL: the old signed URL stops working", async () => {
+      const { routineId, path: signedPath, secret } = await seedWebhookRoutine(app, true);
+      const unsigned = await rotate(app, routineId, { signed: false });
+      const data = ((await unsigned.json()) as { data: { url: string; secret: null } }).data;
+      expect(data.secret).toBeNull();
+      const old = await deliver(app, signedPath, "{}", signedHeaders(secret!, "m", "{}"));
+      expect(old.status).toBe(404);
+      expect((await deliver(app, new URL(data.url).pathname, "{}")).status).toBe(202);
+    });
+
+    it("without SECRETS_KEY a signed URL is refused with 400 and the old URL keeps working", async () => {
+      const { routineId, path } = await seedWebhookRoutine(app);
+      const key = process.env.SECRETS_KEY;
+      delete process.env.SECRETS_KEY;
+      try {
+        const response = await rotate(app, routineId, { signed: true });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: {
+            message:
+              "SECRETS_KEY is not set: stored secrets can't be read. Set SECRETS_KEY to sign webhooks.",
+          },
+        });
+      } finally {
+        process.env.SECRETS_KEY = key;
+      }
+      expect((await deliver(app, path, "{}")).status).toBe(202);
+    });
+
+    it("secrets:rotate re-seals signing secrets under the new key", async () => {
+      const { path, secret } = await seedWebhookRoutine(app, true);
+      const key = process.env.SECRETS_KEY!;
+      process.env.SECRETS_KEY = "Xfrp6IDmk82w_uq-1-nk63YauElKDQ8D3G8h6lzhTZw-";
+      process.env.SECRETS_KEY_PREVIOUS = key;
+      try {
+        expect(await resealHookSecrets()).toBe(1);
+        expect(await resealHookSecrets()).toBe(0);
+        delete process.env.SECRETS_KEY_PREVIOUS;
+        const response = await deliver(app, path, "{}", signedHeaders(secret!, "msg_1", "{}"));
+        expect(response.status).toBe(202);
+      } finally {
+        process.env.SECRETS_KEY = key;
+        delete process.env.SECRETS_KEY_PREVIOUS;
+      }
+    });
+
+    it("a secret sealed for another routine does not open: 503, nothing saved", async () => {
+      const { routineId, path, secret } = await seedWebhookRoutine(app, true);
+      const elsewhere = seal(secret!, {
+        purpose: "routine-hook",
+        record: "another-routine",
+        field: "hook_secret_enc",
+      });
+      await db.update(routines).set({ hookSecretEnc: elsewhere }).where(eq(routines.id, routineId));
+      const response = await deliver(app, path, "{}", signedHeaders(secret!, "msg_1", "{}"));
+      expect(response.status).toBe(503);
+      expect(await db.$count(routineEvents)).toBe(0);
+    });
   });
 });

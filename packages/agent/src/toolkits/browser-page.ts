@@ -25,6 +25,8 @@ export interface PageTurn {
   changes(how?: { otherTab?: boolean; hide?: string }): Promise<string>;
   remember(tree: string): void;
   settle(): Promise<void>;
+  ownerHolds(): boolean;
+  sharedNote: string;
 }
 
 export interface PageRun {
@@ -37,6 +39,7 @@ type Baseline = { url: string; tree: string };
 const BASELINE_LIMIT = 512;
 const NEW_PAGE_LIMIT = 6_000;
 const CHANGE_LIMIT = 4_000;
+const SHARED_TAB_MS = 5 * 60_000;
 
 export function createBrowserPage(options: BrowserPageOptions) {
   const sessions = options.sessions ?? createBrowserSessions(options);
@@ -53,6 +56,27 @@ export function createBrowserPage(options: BrowserPageOptions) {
       if (oldest === undefined) break;
       baselines.delete(oldest);
     }
+  };
+
+  const lastChat = new Map<string, { conversation: string; at: number }>();
+  const now = () => options.clock?.now() ?? Date.now();
+  const noteChat = (key: string, conversation: string): string => {
+    const at = now();
+    const last = lastChat.get(key);
+    lastChat.delete(key);
+    lastChat.set(key, { conversation, at });
+    while (lastChat.size > baselineLimit) {
+      const oldest = lastChat.keys().next().value;
+      if (oldest === undefined) break;
+      lastChat.delete(oldest);
+    }
+    if (!last || last.conversation === conversation || at - last.at > SHARED_TAB_MS) return "";
+    const seconds = Math.max(1, Math.round((at - last.at) / 1000));
+    return (
+      `\nNote: another chat is using this browser tab too (it acted ${seconds}s ago). ` +
+      "The page may change between your calls, and what you do here changes its page; " +
+      "don't undo its work, and ask the owner if you both need the tab."
+    );
   };
 
   const changes = async (key: string, session: BrowserSession, hide?: string) => {
@@ -82,11 +106,15 @@ export function createBrowserPage(options: BrowserPageOptions) {
     return say(`\nChanged on the page (${counts}):\n${change.text}`);
   };
 
-  const turnOf = (target: BrowserTarget, tab: LiveBrowserTab): PageTurn => {
-    const key = `${target.profile}\u0000${target.tab}`;
+  const keyOf = (target: BrowserTarget) => `${target.profile}\u0000${target.tab}`;
+
+  const turnOf = (target: BrowserTarget, tab: LiveBrowserTab, sharedNote: string): PageTurn => {
+    const key = keyOf(target);
     const session = tab.session;
     return {
       session,
+      sharedNote,
+      ownerHolds: () => tab.browser.driver === "human",
       changes: async ({ otherTab = false, hide } = {}) => {
         if (otherTab) baselines.delete(key);
         return changes(key, session, hide);
@@ -107,7 +135,7 @@ export function createBrowserPage(options: BrowserPageOptions) {
     const target = await targetOf(api);
     const tab =
       kind === "read" ? await sessions.readTurn(target) : await sessions.actionTurn(target);
-    return turnOf(target, tab);
+    return turnOf(target, tab, noteChat(keyOf(target), String(api.conversationId)));
   };
 
   const run = async (

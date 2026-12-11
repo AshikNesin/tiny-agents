@@ -8,8 +8,16 @@ import { addJob } from "@groot/jobs/server/queue";
 import { db, routineEvents, routineRuns, routines } from "../../db";
 import { fillPath } from "../../../shared/api/endpoint";
 import { routineHook, type RoutineHook } from "../../../shared/api/routines";
+import {
+  needsReseal,
+  open,
+  seal,
+  SecretLockedError,
+  type SecretBinding,
+} from "../../crypto/secret-box";
 import { ROUTINE_FIRE_JOB, type RoutineFirePayload } from "./routines.arming";
 import { formatIst, safeParseSchedule } from "./routines.schedule";
+import { newSigningSecret, signatureProblem } from "./routines.signature";
 
 const HOOK_BODY_LIMIT_BYTES = 256 * 1024;
 const HOOK_PAYLOAD_CHARS = 8_000;
@@ -26,7 +34,37 @@ function hookUrl(token: string): string {
   return `${env.ORIGIN.replace(/\/+$/, "")}/api/v1${fillPath(routineHook.path, { token })}`;
 }
 
-export async function rotateHook(id: string): Promise<RoutineHook> {
+const secretBinding = (routineId: string): SecretBinding => ({
+  purpose: "routine-hook",
+  record: routineId,
+  field: "hook_secret_enc",
+});
+
+function sealSecret(routineId: string, secret: string): string {
+  try {
+    return seal(secret, secretBinding(routineId));
+  } catch (error) {
+    if (error instanceof SecretLockedError) {
+      throw Boom.badRequest(`${error.message} Set SECRETS_KEY to sign webhooks.`);
+    }
+    throw error;
+  }
+}
+
+function openSecret(routineId: string, stored: string): string {
+  try {
+    return open(stored, secretBinding(routineId));
+  } catch (error) {
+    if (error instanceof SecretLockedError) {
+      throw Boom.unavailable(
+        `This routine's signing secret can't be read (${error.message}) Make a new webhook URL.`,
+      );
+    }
+    throw error;
+  }
+}
+
+export async function rotateHook(id: string, signed: boolean): Promise<RoutineHook> {
   const row = await db.query.routines.findFirst({
     where: eq(routines.id, id),
     columns: { schedule: true },
@@ -36,11 +74,30 @@ export async function rotateHook(id: string): Promise<RoutineHook> {
     throw Boom.badRequest("Only a routine that runs on its webhook has a webhook URL");
   }
   const token = randomBytes(24).toString("base64url");
+  const secret = signed ? newSigningSecret() : null;
   await db
     .update(routines)
-    .set({ hookTokenHash: sha256(token) })
+    .set({ hookTokenHash: sha256(token), hookSecretEnc: secret && sealSecret(id, secret) })
     .where(eq(routines.id, id));
-  return { url: hookUrl(token) };
+  return { url: hookUrl(token), secret };
+}
+
+export async function resealHookSecrets(): Promise<number> {
+  const rows = await db
+    .select({ id: routines.id, hookSecretEnc: routines.hookSecretEnc })
+    .from(routines);
+  let resealed = 0;
+  for (const row of rows) {
+    if (!row.hookSecretEnc || !needsReseal(row.hookSecretEnc, "routine-hook")) continue;
+    const secret = open(row.hookSecretEnc, secretBinding(row.id));
+    const done = await db
+      .update(routines)
+      .set({ hookSecretEnc: seal(secret, secretBinding(row.id)) })
+      .where(and(eq(routines.id, row.id), eq(routines.hookSecretEnc, row.hookSecretEnc)))
+      .returning({ id: routines.id });
+    resealed += done.length;
+  }
+  return resealed;
 }
 
 function deliveryIdOf(headers: (name: string) => string | undefined, body: string): string {
@@ -142,6 +199,17 @@ export function composeEventsSection(
   );
 }
 
+function checkSignature(
+  routineId: string,
+  sealed: string | null,
+  delivery: Omit<Parameters<typeof signatureProblem>[0], "secret">,
+): string | undefined {
+  if (sealed === null) return undefined;
+  const problem = signatureProblem({ ...delivery, secret: openSecret(routineId, sealed) });
+  if (problem) throw Boom.unauthorized(problem);
+  return delivery.id;
+}
+
 export const hookRouter = routes();
 
 hookRouter.on(
@@ -158,19 +226,27 @@ hookRouter.on(
     const token = c.req.param("token");
     const routine = await db.query.routines.findFirst({
       where: eq(routines.hookTokenHash, sha256(token)),
-      columns: { id: true, enabled: true, schedule: true },
+      columns: { id: true, enabled: true, schedule: true, hookSecretEnc: true },
     });
     if (!routine || safeParseSchedule(routine.schedule)?.kind !== "webhook") {
       throw Boom.notFound("No routine has this webhook URL");
     }
-    if (!routine.enabled) throw Boom.conflict("This routine is paused");
-    const body = await c.req.text();
+    const raw = new Uint8Array(await c.req.arrayBuffer());
+    const body = new TextDecoder().decode(raw);
     const now = new Date();
+    const signedId = checkSignature(routine.id, routine.hookSecretEnc, {
+      id: c.req.header("webhook-id"),
+      timestamp: c.req.header("webhook-timestamp"),
+      signature: c.req.header("webhook-signature"),
+      body: raw,
+      now,
+    });
+    if (!routine.enabled) throw Boom.conflict("This routine is paused");
     const fresh = await db
       .insert(routineEvents)
       .values({
         routineId: routine.id,
-        deliveryId: deliveryIdOf((name) => c.req.header(name), body),
+        deliveryId: signedId ?? deliveryIdOf((name) => c.req.header(name), body),
         payload: clip(body, HOOK_PAYLOAD_CHARS),
         receivedAt: now,
       })

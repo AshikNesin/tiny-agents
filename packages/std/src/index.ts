@@ -6,6 +6,10 @@ export function record(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
 }

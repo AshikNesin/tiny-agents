@@ -70,6 +70,11 @@ export interface RoutineRuns {
 
 export interface RoutineHook {
   url: string;
+  secret: string | null;
+}
+
+export interface RoutineHookBody {
+  signed: boolean;
 }
 
 export interface RoutineHookAccepted {
@@ -110,7 +115,7 @@ export const routineEndpoints = {
   pause: endpoint<Routine>()("post", "/routines/:id/pause"),
   resume: endpoint<Routine>()("post", "/routines/:id/resume"),
   runNow: endpoint<RoutineRunStarted>()("post", "/routines/:id/run"),
-  rotateHook: endpoint<RoutineHook>()("post", "/routines/:id/hook"),
+  rotateHook: endpoint<RoutineHook, RoutineHookBody>()("post", "/routines/:id/hook"),
   listRuns: endpoint<RoutineRuns, undefined, RoutineRunsQuery>()("get", "/routines/:id/runs"),
 };
 

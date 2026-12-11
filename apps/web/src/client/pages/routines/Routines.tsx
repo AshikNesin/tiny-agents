@@ -9,7 +9,7 @@ import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { useConfirm } from "@groot/ui/primitives";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
-import type { Routine } from "../../../shared/api/routines";
+import type { Routine, RoutineHook } from "../../../shared/api/routines";
 import { useRoutineMutations, useRoutines } from "../../queries/routines";
 import { errorMessage } from "../../lib/errors";
 import { RoutineCard } from "./RoutineCard";
@@ -27,7 +27,7 @@ export function Routines() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Routine | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [hook, setHook] = useState<{ name: string; url: string } | null>(null);
+  const [hookFor, setHookFor] = useState<Routine | null>(null);
   const confirm = useConfirm();
   const navigate = useNavigate();
 
@@ -67,24 +67,16 @@ export function Routines() {
     }
   };
 
-  const showHook = async (routine: Routine) => {
-    if (routine.hasHook) {
-      const confirmed = await confirm({
-        title: "Make a new webhook URL?",
-        description: "The URL is shown only once. A new one stops the old one from working.",
-        confirmLabel: "Make new URL",
-      });
-      if (!confirmed) return;
-    }
-    let url: string | undefined;
-    const done = await act(
+  const makeHook = async (routine: Routine, signed: boolean) => {
+    let hook: RoutineHook | undefined;
+    await act(
       routine.id,
       async () => {
-        url = (await mutations.rotateHook.mutateAsync(routine.id)).url;
+        hook = await mutations.rotateHook.mutateAsync({ id: routine.id, signed });
       },
       "hook",
     );
-    if (done && url) setHook({ name: routine.name, url });
+    return hook;
   };
 
   const runNow = (routine: Routine) =>
@@ -157,7 +149,7 @@ export function Routines() {
                     setEditorOpen(true);
                   }}
                   onDelete={() => void remove(routine)}
-                  onHook={() => void showHook(routine)}
+                  onHook={() => setHookFor(routine)}
                   onRunNow={() => void runNow(routine)}
                   onResume={() =>
                     void act(routine.id, () => mutations.resume.mutateAsync(routine.id), "resume")
@@ -181,10 +173,12 @@ export function Routines() {
       )}
 
       <HookUrlDialog
-        url={hook?.url ?? null}
-        routineName={hook?.name ?? ""}
+        key={hookFor?.id ?? "none"}
+        routine={hookFor}
+        busy={hookFor !== null && busyId === hookFor.id + "hook"}
+        onMake={(signed) => makeHook(hookFor!, signed)}
         onOpenChange={(open) => {
-          if (!open) setHook(null);
+          if (!open) setHookFor(null);
         }}
       />
 

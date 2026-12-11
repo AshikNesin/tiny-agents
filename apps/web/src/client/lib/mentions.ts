@@ -1,3 +1,5 @@
+import { escapeRegExp } from "@tiny-agents/std";
+
 export interface MentionToken {
   start: number;
   query: string;
@@ -23,10 +25,6 @@ export function mentionableBots<T extends { id: string }>(bots: T[], hostId: str
 interface MentionCandidate {
   id: string;
   name: string;
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function mentionRanges(text: string, name: string): Array<{ start: number; length: number }> {

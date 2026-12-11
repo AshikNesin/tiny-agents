@@ -1,10 +1,21 @@
 import { asc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { fetchSkillFromGitHub, parseSkillMarkdown, skillFiles } from "./skills.parse";
-import type { SkillData, SkillPreview } from "../../../shared/api/skills";
+import type {
+  SkillData,
+  SkillPreview,
+  SkillRevisionData,
+  SkillRevisionSource,
+} from "../../../shared/api/skills";
 import type { CreateSkillDTO, PreviewSkillDTO, UpdateSkillDTO } from "./skills.schema";
-import { db, skills, type Skill } from "../../db";
+import { db, skills, type Skill, type SkillRevisionRow } from "../../db";
 import { itemBotIds, setItemReach } from "../bots/bot-reach";
+import {
+  listSkillRevisions,
+  recordFirstRevision,
+  restoreSkillRevision,
+  reviseSkill,
+} from "./skills.revisions";
 
 type SkillRow = Skill & { botIds: string[] };
 
@@ -19,6 +30,7 @@ function toDTO(row: SkillRow): SkillData {
     sourceUrl: row.sourceUrl,
     allBots: row.allBots,
     botIds: row.botIds,
+    revision: row.revision,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -57,19 +69,24 @@ export async function get(id: string): Promise<SkillData> {
 
 export async function create(data: CreateSkillDTO): Promise<SkillData> {
   await nameTaken(data.name);
-  const [row] = await db
-    .insert(skills)
-    .values({
-      name: data.name,
-      description: data.description,
-      body: data.body,
-      files: JSON.stringify(data.files),
-      source: data.source,
-      sourceUrl: data.sourceUrl ?? null,
-      allBots: data.allBots ?? data.botIds === undefined,
-    })
-    .onConflictDoNothing({ target: skills.name })
-    .returning({ id: skills.id });
+  const text = { description: data.description, body: data.body };
+  const row = db.transaction((tx) => {
+    const inserted = tx
+      .insert(skills)
+      .values({
+        name: data.name,
+        ...text,
+        files: JSON.stringify(data.files),
+        source: data.source,
+        sourceUrl: data.sourceUrl ?? null,
+        allBots: data.allBots ?? data.botIds === undefined,
+      })
+      .onConflictDoNothing({ target: skills.name })
+      .returning({ id: skills.id })
+      .get();
+    if (inserted) recordFirstRevision(tx, inserted.id, text, { source: "user" });
+    return inserted;
+  });
   if (!row) throw Boom.conflict(`A skill named "${data.name}" exists`);
   if (data.botIds) {
     const created = await findSkill(row.id);
@@ -81,18 +98,47 @@ export async function create(data: CreateSkillDTO): Promise<SkillData> {
 export async function update(id: string, data: UpdateSkillDTO): Promise<SkillData> {
   const current = await findSkill(id);
   if (data.name) await nameTaken(data.name, id);
-  const changes = {
-    ...(data.name !== undefined ? { name: data.name } : {}),
-    ...(data.description !== undefined ? { description: data.description } : {}),
-    ...(data.body !== undefined ? { body: data.body } : {}),
-  };
-  if (Object.keys(changes).length > 0) {
-    await db.update(skills).set(changes).where(eq(skills.id, id));
+  if (data.revision !== undefined && (data.description !== undefined || data.body !== undefined)) {
+    const text = {
+      description: data.description ?? current.description,
+      body: data.body ?? current.body,
+    };
+    const result = reviseSkill(id, data.revision, text, { source: "user" });
+    if (result.status === "conflict") {
+      throw Boom.conflict("This skill changed since you opened it. Reload to see the new version.");
+    }
+  }
+  if (data.name !== undefined) {
+    await db.update(skills).set({ name: data.name }).where(eq(skills.id, id));
   }
   if (data.botIds !== undefined || data.allBots !== undefined) {
     const botIds = data.botIds ?? (await get(id)).botIds;
     await setBots(current, data.allBots ?? current.allBots, botIds);
   }
+  return get(id);
+}
+
+function toRevisionDTO(row: SkillRevisionRow): SkillRevisionData {
+  return {
+    id: row.id,
+    revision: row.revision,
+    source: row.source as SkillRevisionSource,
+    botId: row.botId,
+    reason: row.reason,
+    description: row.description,
+    body: row.body,
+    createdAt: row.createdAt,
+  };
+}
+
+export async function revisions(id: string): Promise<SkillRevisionData[]> {
+  await findSkill(id);
+  return listSkillRevisions(id).map(toRevisionDTO);
+}
+
+export async function restore(id: string, revision: number): Promise<SkillData> {
+  await findSkill(id);
+  restoreSkillRevision(id, revision);
   return get(id);
 }
 

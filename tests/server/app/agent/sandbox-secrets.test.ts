@@ -240,7 +240,7 @@ describe("the confinement script", () => {
   });
 });
 
-function fakeBroker() {
+function fakeBroker(secret = CANARY) {
   const recorded: { use: VaultUse; outcome: VaultOutcome }[] = [];
   const item: VaultItemMeta = {
     handle: "github",
@@ -277,7 +277,7 @@ function fakeBroker() {
       const decided = await plan(use);
       if (decided.refused) throw new VaultError(decided.refused, decided.message);
       if (!use.approved) throw new VaultError("refused_policy", "Needs approval.");
-      const value = new SecretValue(CANARY);
+      const value = new SecretValue(secret);
       secretRedactor.register(value);
       recorded.push({ use, outcome: "approved_used" });
       const wanted = typeof fields === "function" ? fields(item) : fields;
@@ -433,6 +433,33 @@ describe("exec with vault secrets", () => {
     expect(text).toBe("<sandbox_output>\ntoken=[vault]\n</sandbox_output>");
     expect(JSON.stringify(reduce(events))).not.toContain(CANARY);
     expect(recorded.map((r) => r.outcome)).toEqual(["approved_used"]);
+  }, 20_000);
+
+  it("masks a secret the command prints form-encoded or JSON-escaped twice", async () => {
+    const secret = 'fake pass/w+"q\\x!(';
+    const { broker } = fakeBroker(secret);
+    const vm = fakeVm(() => ({
+      output:
+        "POST grant_type=client_credentials&client_secret=fake+pass%2Fw%2B%22q%5Cx%21%28\n" +
+        String.raw`body "{\"k\":\"fake pass/w+\\\"q\\\\x!(\"}"`,
+      exitCode: 0,
+    }));
+    const { runtime, ref, events } = await open(
+      { command: "python3 token.py", secrets: [{ handle: "github", env: "GITHUB_TOKEN" }] },
+      vm,
+      { broker },
+    );
+    const waiting = await until(
+      () => (lastCall(events)?.status === "awaiting_approval" ? lastCall(events) : undefined),
+      "approval",
+    );
+    await runtime.decideApproval(ref, waiting.taskId!, "approved");
+    expect(await until(() => result(events), "result")).toBe(
+      "<sandbox_output>\nPOST grant_type=client_credentials&client_secret=[vault]\n" +
+        String.raw`body "{\"k\":\"[vault]\"}"` +
+        "\n</sandbox_output>",
+    );
+    expect(JSON.stringify(reduce(events))).not.toContain("fake");
   }, 20_000);
 
   it("runs nothing when the owner denies, and audits the denial against the secret", async () => {

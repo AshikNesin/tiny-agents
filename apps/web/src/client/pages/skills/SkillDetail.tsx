@@ -13,9 +13,11 @@ import { SkillFileList } from "../../components/skills/SkillFileList";
 import { DeleteSkillDialog } from "./detail/DeleteSkillDialog";
 import { SkillBotsSection } from "./detail/SkillBotsSection";
 import { SkillDetailsCard } from "./detail/SkillDetailsCard";
+import { SkillHistory } from "./detail/SkillHistory";
 import { SkillInstructions } from "./detail/SkillInstructions";
 import { LeaveGuard } from "../../components/LeaveGuard";
 import { errorMessage } from "../../lib/errors";
+import type { Skill } from "../../../shared/api/skills";
 
 export function SkillDetail({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -68,7 +70,7 @@ export function SkillDetail({ id }: { id: string }) {
     try {
       const updated = await mutations.update.mutateAsync({
         id,
-        input: { description: form.description.trim(), body: form.body },
+        input: { description: form.description.trim(), body: form.body, revision: skill.revision },
       });
       setSkill(updated);
       setForm({ description: updated.description, body: updated.body });
@@ -78,6 +80,11 @@ export function SkillDetail({ id }: { id: string }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const restored = (updated: Skill) => {
+    setSkill(updated);
+    setForm({ description: updated.description, body: updated.body });
   };
 
   const toggleBot = async (botId: string) => {
@@ -163,6 +170,8 @@ export function SkillDetail({ id }: { id: string }) {
       <Section title="Files" meta={`${skill.files.length} bundled`}>
         <SkillFileList files={skill.files} />
       </Section>
+
+      <SkillHistory skill={skill} onRestored={restored} />
 
       <DeleteSkillDialog
         skill={skill}

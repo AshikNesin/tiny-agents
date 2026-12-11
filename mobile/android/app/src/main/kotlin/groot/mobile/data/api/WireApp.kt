@@ -478,6 +478,7 @@ data class Skill(
     val sourceUrl: String?,
     val botIds: List<String>,
     val allBots: Boolean = false,
+    val revision: Int = 1,
 ) {
     companion object {
         fun from(json: JSONObject) = Skill(
@@ -490,6 +491,7 @@ data class Skill(
             sourceUrl = json.stringOrNull("sourceUrl"),
             botIds = json.arr("botIds").strings(),
             allBots = json.bool("allBots"),
+            revision = json.int("revision", 1),
         )
     }
 }

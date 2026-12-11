@@ -39,6 +39,7 @@ import {
 } from "./capabilities";
 import { withContextCeiling } from "./context-ceiling";
 import { createContextTrimExtension } from "./context-trim";
+import { createCompactionGuardExtension } from "./compaction-guard";
 import { acquireStoreLock, type StoreLock } from "./lock";
 import {
   buildProviders,
@@ -299,6 +300,7 @@ export class AgentRuntime {
       const images = options.images ?? (await createNodePhotonImages());
       registry.install(createFitImagesExtension(images));
       registry.install(createContextTrimExtension());
+      registry.install(createCompactionGuardExtension(report));
       registry.install(createPluginHooksExtension(options.hooks ?? (() => []), report));
       for (const extension of options.extensions ?? []) registry.install(extension);
       const stops = new Map<number, ReturnType<typeof setTimeout>>();

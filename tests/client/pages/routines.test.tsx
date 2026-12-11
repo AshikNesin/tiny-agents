@@ -133,19 +133,21 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(screen.getByText("manual")).toBeTruthy();
   });
 
-  it("a webhook routine shows its new URL once, after confirming a replacement", async () => {
-    const webhook: Routine = {
-      ...routine,
-      id: "r9",
-      name: "inbox",
-      schedule: { kind: "webhook" },
-      scheduleDescription: "When its webhook URL is called",
-      nextRunAt: null,
-      hasHook: true,
-    };
+  const webhook: Routine = {
+    ...routine,
+    id: "r9",
+    name: "inbox",
+    schedule: { kind: "webhook" },
+    scheduleDescription: "When its webhook URL is called",
+    nextRunAt: null,
+    hasHook: true,
+  };
+
+  it("a webhook routine makes a signed URL by default and shows URL and secret once", async () => {
     loadPage([webhook], []);
     api.post("/routines/:id/hook", (): RoutineHook => ({
       url: "https://app.test/api/v1/routines/hooks/tok123",
+      secret: "whsec_c2VjcmV0",
     }));
     const user = userEvent.setup();
     mount();
@@ -153,11 +155,39 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(await screen.findByText("Runs when its webhook URL is called")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Webhook URL" }));
     expect(api.sent("POST", "/routines/r9/hook")).toEqual([]);
-    await user.click(await screen.findByRole("button", { name: "Make new URL" }));
+    expect(screen.getByText("A new URL stops the old one from working.")).toBeTruthy();
+    expect(
+      screen.getByRole("switch", { name: "Sign deliveries" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Make new URL" }));
 
     const field = await screen.findByLabelText("Webhook URL");
     expect((field as HTMLInputElement).value).toBe("https://app.test/api/v1/routines/hooks/tok123");
-    expect(api.sent("POST", "/routines/r9/hook")).toHaveLength(1);
+    const secret = screen.getByLabelText("Signing secret");
+    expect((secret as HTMLInputElement).value).toBe("whsec_c2VjcmV0");
+    expect(api.sent("POST", "/routines/r9/hook").map((call) => call.body)).toEqual([
+      { signed: true },
+    ]);
+  });
+
+  it("turning signing off makes an unsigned URL with no secret", async () => {
+    loadPage([webhook], []);
+    api.post("/routines/:id/hook", (): RoutineHook => ({
+      url: "https://app.test/api/v1/routines/hooks/tok456",
+      secret: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Webhook URL" }));
+    await user.click(screen.getByRole("switch", { name: "Sign deliveries" }));
+    await user.click(screen.getByRole("button", { name: "Make new URL" }));
+
+    expect(await screen.findByLabelText("Webhook URL")).toBeTruthy();
+    expect(screen.queryByLabelText("Signing secret")).toBeNull();
+    expect(api.sent("POST", "/routines/r9/hook").map((call) => call.body)).toEqual([
+      { signed: false },
+    ]);
   });
 
   it("creates a webhook routine from the Webhook schedule tab", async () => {

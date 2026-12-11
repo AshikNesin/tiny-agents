@@ -17,11 +17,27 @@ export interface SkillData {
   sourceUrl: string | null;
   allBots: boolean;
   botIds: string[];
+  revision: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type Skill = Jsonified<SkillData>;
+
+export type SkillRevisionSource = "user" | "tool" | "restore" | "migration";
+
+export interface SkillRevisionData {
+  id: string;
+  revision: number;
+  source: SkillRevisionSource;
+  botId: string | null;
+  reason: string;
+  description: string;
+  body: string;
+  createdAt: Date;
+}
+
+export type SkillRevision = Jsonified<SkillRevisionData>;
 
 export type SkillSummary = Pick<Skill, "id" | "name" | "description">;
 
@@ -55,6 +71,7 @@ export interface SkillUpdateBody {
   name?: string;
   description?: string;
   body?: string;
+  revision?: number;
   allBots?: boolean;
   botIds?: string[];
 }
@@ -66,4 +83,6 @@ export const skillEndpoints = {
   get: endpoint<Skill>()("get", "/skills/:id"),
   update: endpoint<Skill, SkillUpdateBody>()("patch", "/skills/:id"),
   remove: endpoint<Deleted>()("delete", "/skills/:id"),
+  revisions: endpoint<SkillRevision[]>()("get", "/skills/:id/revisions"),
+  restore: endpoint<Skill>()("post", "/skills/:id/revisions/:revision/restore"),
 };

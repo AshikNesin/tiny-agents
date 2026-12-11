@@ -21,6 +21,7 @@ afterEach(async () => {
 
 const PAGES: Record<string, string> = {
   "/": `<title>Start</title><button onclick="document.body.innerHTML='<p>Clicked</p>'">Go</button>`,
+  "/login": `<title>Login</title><label>User <input value="ada"></label><label>Pw <input type="password" value="hunter2secret"></label><iframe srcdoc='<label>Code <input type="password" value="frame-pass-77"></label>'></iframe><label>Q <input type="password" value='a&quot;b: c'></label>`,
 };
 
 async function serve(): Promise<number> {
@@ -95,6 +96,24 @@ describe.skipIf(!chromiumPath)("connectBrowser against a real CDP endpoint", () 
     await browser.close();
     await browser.close();
     expect(releases).toBe(1);
+  });
+
+  it("hides typed passwords from the snapshot, in the page and in frames", async () => {
+    const port = await serve();
+    const cdpUrl = await chromeWithDebugPort();
+    const browser = await connectBrowser({
+      cdpUrl: async () => cdpUrl,
+      allowedPrivateHosts: "localhost",
+    });
+    cleanups.push(() => browser.close());
+
+    await browser.goto(`http://localhost:${port}/login`);
+    const tree = await browser.snapshot();
+    expect(tree).toContain(": ada");
+    expect(tree).not.toContain("hunter2secret");
+    expect(tree).not.toContain("frame-pass-77");
+    expect(tree).not.toContain("b: c");
+    expect(tree).toMatch(/textbox "Pw" \[ref=\w+\]: \[hidden password\]/);
   });
 
   it("returns a 404 as a result", async () => {

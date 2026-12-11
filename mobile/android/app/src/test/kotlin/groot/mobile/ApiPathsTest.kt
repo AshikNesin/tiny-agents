@@ -165,7 +165,7 @@ class ApiPathsTest {
         call("deleteTask") { api.deleteTask(id) }
         call("skills") { api.skills() }
         call("createSkill") { api.createSkill("s", "d", "b") }
-        call("updateSkill") { api.updateSkill(id, "s", "d", "b", listOf("b1"), false) }
+        call("updateSkill") { api.updateSkill(id, "s", "d", "b", listOf("b1"), false, 1) }
         call("deleteSkill") { api.deleteSkill(id) }
         call("memoryPages") { api.memoryPages() }
         call("saveMemoryPage") { api.saveMemoryPage("bot", "MEMORY.md", "- Prefers concise replies", botId = id) }
