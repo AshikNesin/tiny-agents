@@ -778,8 +778,10 @@ describe("Native harness", () => {
       await setOwnerToolPermissions({});
     });
     const plan = [
-      fauxToolCall("tool_search", { query: "mcp:linear", limit: 2 }),
-      fauxToolCall("mcp__linear__search_issues", { query: "sse" }),
+      fauxToolCall("call_tool", {
+        name: "mcp__linear__search_issues",
+        arguments: { query: "sse" },
+      }),
     ];
     const prompts: string[] = [];
     const { harness, events } = await setup(
@@ -800,7 +802,7 @@ describe("Native harness", () => {
     });
     const [ended] = await waitTurnEnds(events, 1);
 
-    expect(prompts[0]).toContain("- mcp:linear (1 tool): Linear, a connection.");
+    expect(prompts[0]).toContain("mcp__linear__search_issues");
     expect(prompts[0]).not.toContain("delete_issue");
     expect(prompts[0]).not.toContain("diary");
     expect(searched).toEqual(["search_issues"]);
@@ -808,9 +810,7 @@ describe("Native harness", () => {
       failed: false,
       text: "Found LIN-7",
     });
-    expect(kinds((await harness.getThread(nativeId)).items)).toContain(
-      "tool:mcp__linear__search_issues:done",
-    );
+    expect(kinds((await harness.getThread(nativeId)).items)).toContain("tool:call_tool:done");
   });
 
   it("lists the owner's shared skills and loads one on demand", async () => {
@@ -831,7 +831,9 @@ describe("Native harness", () => {
     cleanups.push(async () => {
       await db.delete(skills);
     });
-    const plan = [fauxToolCall("load_skill", { name: "release-notes" })];
+    const plan = [
+      fauxToolCall("call_tool", { name: "load_skill", arguments: { name: "release-notes" } }),
+    ];
     const prompts: string[] = [];
     const offered: string[][] = [];
     const { harness, events } = await setup(
@@ -856,7 +858,7 @@ describe("Native harness", () => {
 
     expect(prompts[0]).toContain("- release-notes: Write release notes");
     expect(prompts[0]).not.toContain("diary");
-    expect(offered[0]).toEqual(expect.arrayContaining(["load_skill", "read_skill_file"]));
+    expect(offered[0]).toEqual(expect.arrayContaining(["call_tool", "codemode", "find_tools"]));
     expect(offered[0]).not.toContain("save_skill");
     expect(ended!.outcome.text).toContain("Group changes by area.");
   });
