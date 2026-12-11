@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import { logger } from "@groot/core/logger";
+import type { McpCaller } from "@groot/core/mcp/mcp.routes";
 import type { AgentHooks, AgentRuntime, Capability, HarnessPlugin } from "@tiny-agents/agent";
 import type { ModelConfig, ModelProvider, ProviderKindRules } from "@tiny-agents/models";
 import type { HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
@@ -55,6 +56,17 @@ export interface CodeHarnessInput {
   host: HarnessHost;
 }
 
+export interface McpToolOffer {
+  name: string;
+  description: string;
+  inputSchema: { type: "object"; [key: string]: unknown };
+  readOnly: boolean;
+  call(
+    args: Record<string, unknown>,
+    options: { signal: AbortSignal },
+  ): Promise<{ text: string; isError?: boolean }>;
+}
+
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
   codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined;
@@ -64,6 +76,7 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
   sandboxPlace?: AppSandboxPlace;
   browserPlace?: AppBrowserPlace;
+  mcpTools?: (caller: McpCaller) => Promise<readonly McpToolOffer[]>;
 };
 
 export interface ToolsetInput {
@@ -192,6 +205,30 @@ export async function pluginConversationOwner(
     if (owner) return owner;
   }
   return undefined;
+}
+
+export async function pluginMcpTools(
+  caller: McpCaller,
+  reserved: ReadonlySet<string>,
+  list: readonly AppPlugin[] = plugins(),
+): Promise<McpToolOffer[]> {
+  const offered: McpToolOffer[] = [];
+  const taken = new Set(reserved);
+  for (const plugin of list) {
+    if (!pluginOn(plugin) || !plugin.surface?.mcpTools) continue;
+    for (const tool of await plugin.surface.mcpTools(caller)) {
+      if (taken.has(tool.name)) {
+        logger.warn(
+          { plugin: plugin.id, tool: tool.name },
+          "A plugin offered an MCP tool whose name is already taken; leaving it out",
+        );
+        continue;
+      }
+      taken.add(tool.name);
+      offered.push(tool);
+    }
+  }
+  return offered;
 }
 
 export function pluginHarnesses(

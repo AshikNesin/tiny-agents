@@ -65,7 +65,33 @@ export function registerPostTools(server: McpServer, caller: McpCaller): void {
   [SDK server guide](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools).
 
 tiny-agents' server has `whoami`, which reports the account and how it signed
-in. Add a feature's tools in `apps/web/src/server/mcp/server.ts`.
+in.
+
+### Tools from a plugin
+
+A plugin adds tools without editing `server.ts`. It sets `mcpTools` on its
+surface (`PluginSurface` in `apps/web/src/server/plugins.ts`), a function from
+the caller to a list of `McpToolOffer`:
+
+```ts
+surface: {
+  mcpTools: async (caller) => [
+    {
+      name: "desk_read",
+      description: "Read what is on the desk.",
+      inputSchema: { type: "object", properties: { shelf: { type: "string" } } },
+      readOnly: true,
+      call: async (args, { signal }) => ({ text: `Shelf ${String(args.shelf)} is empty.` }),
+    },
+  ],
+},
+```
+
+`createMcpServer` asks every running plugin on each request, so a plugin can
+offer different tools to different callers. The schema is JSON Schema, because
+that is what a bot's tools already carry. `readOnly` becomes the tool's
+`readOnlyHint`. When two tools share a name the first one wins, the other is
+left out with a warning in the log, and no plugin can replace `whoami`.
 
 ## Connecting a client
 
@@ -196,3 +222,4 @@ through dynamic registration and through a metadata document (the document
 fetch is stubbed). It also covers PKCE, single-use codes, refresh rotation,
 redirect-URI and resource checks, revocation and the `Origin` check.
 `tests/client/pages/consent.test.tsx` covers the consent page.
+`tests/server/app/plugin/mcp-tools.test.ts` covers tools a plugin adds.
