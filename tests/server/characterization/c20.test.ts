@@ -39,7 +39,7 @@ function toolsOffered(context: PiContext): string[] {
 }
 
 describe("C20: the sandbox toolkit with no sandbox", () => {
-  it("offers run_command, read_file and write_file to the model, which then fail", async () => {
+  it("offers exec, process, read_file, edit_file, write_file and codemode to the model, which then fail", async () => {
     const env = appEnv({});
     const connection = sandboxConnection(env);
     expect(connection).toBeUndefined();
@@ -73,7 +73,16 @@ describe("C20: the sandbox toolkit with no sandbox", () => {
       return !state.busy && last?.text.startsWith("RESULT:") ? last.text : undefined;
     }, "the reply after read_file");
 
-    expect(offered[0]).toEqual(expect.arrayContaining(["read_file", "run_command", "write_file"]));
+    expect(offered[0]).toEqual(
+      expect.arrayContaining([
+        "codemode",
+        "edit_file",
+        "exec",
+        "process",
+        "read_file",
+        "write_file",
+      ]),
+    );
     expect(offered[0]).not.toContain("web_search");
     expect(offered[0]).not.toContain("web_fetch");
     expect(reply).toBe(

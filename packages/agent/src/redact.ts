@@ -19,6 +19,7 @@ function formsOf(value: string): string[] {
   forms.add(utf8.toString("base64"));
   forms.add(utf8.toString("base64").replace(/=+$/, ""));
   forms.add(utf8.toString("base64url"));
+  forms.add(utf8.toString("hex"));
   forms.add(encodeURIComponent(value));
   forms.add(encodeURI(value));
   forms.add(new URLSearchParams({ v: value }).toString().slice(2));

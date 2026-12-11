@@ -22,3 +22,27 @@ export {
   type SandboxMachine,
   type SshEndpoint,
 } from "./subpaths/ssh";
+export {
+  PROXY_PLACEHOLDER_PREFIX,
+  startEgressProxy,
+  type BoundSecret,
+  type EgressProxy,
+  type EgressProxyExplanation,
+  type EgressProxyOptions,
+  type ProxySecretBinding,
+} from "./proxy/egress-proxy";
+export {
+  createLocalSandboxConnection,
+  detectLocalIsolation,
+  type LocalIsolationKind,
+  type LocalSandboxConnection,
+  type LocalSandboxExplanation,
+  type LocalSandboxOptions,
+  type WorkspaceAccess,
+} from "./local/local-runtime";
+export {
+  localRuntime,
+  sshRuntime,
+  type SandboxRuntime,
+  type SandboxRuntimeExplanation,
+} from "./runtime";

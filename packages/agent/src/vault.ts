@@ -52,6 +52,7 @@ export interface VaultUse {
   target: string;
   conversation: number;
   granted: boolean;
+  readOnly?: boolean;
 }
 
 export interface VaultCard {

@@ -102,7 +102,7 @@ export function PolicyForm({
         </Field>
       )}
 
-      {(kind === "api_key" || value.tools.includes("run_command")) && (
+      {(kind === "api_key" || value.tools.includes("exec")) && (
         <>
           <Field
             label="Sent only to"
@@ -227,7 +227,7 @@ export function PolicyForm({
       <Field
         label="Tools"
         htmlFor={id("tools")}
-        hint={`Empty: ${defaultTools.join(", ") || "none"}. Add run_command to pass it to sandbox commands as an env var (every use asks; the command can reach only the hosts above).`}
+        hint={`Empty: ${defaultTools.join(", ") || "none"}. Add exec to pass it to sandbox commands (every use asks; the command can reach only the hosts above).`}
       >
         <Input
           id={id("tools")}

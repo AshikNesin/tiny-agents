@@ -77,7 +77,14 @@ export {
 } from "./vault";
 export { secretRedactor } from "./redact";
 export { type CredentialField, type CredentialRequest } from "./credentials";
-export { createVaultToolkit } from "./toolkits/vault";
+export { createVaultToolkit, renderVaultManifest, VAULT_SECTION_KEY } from "./toolkits/vault";
+export {
+  bindVaultSecretsToProxy,
+  type BindVaultSecretsOptions,
+  type BoundVaultProxySession,
+  type ProxyVaultBindingSpec,
+  type VaultEgressProxy,
+} from "./toolkits/vault-proxy";
 export type { SecretFillField } from "@tiny-agents/sandbox/browser";
 export { InvalidAnswersError } from "./toolkits/questions";
 export { createTasksToolkit, type TaskRecord, type TaskStore } from "./toolkits/tasks";

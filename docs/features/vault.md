@@ -30,8 +30,10 @@ model ── handle ──▶ sink tool ── gate (tool permission + item poli
                        redactor ◀── value ── backend (1Password | local) ──▶ sink (page / header)
 ```
 
-1. **Discover.** `vault_list` returns handles and metadata (label, kind,
-   username, origins/hosts, card brand and last 4, "when to use"). Never a
+1. **Discover.** The `vault` toolkit injects a compact ambient manifest
+   (`vault_manifest`, up to 25 items) straight into the bot's context so common
+   handles require zero discovery tool calls. `vault_list` (with `query`, `tool`,
+   and `origin` filters) remains available to search larger vaults. Never a
    value, a backend id or a token.
 2. **Plan.** Before anything runs, the gate asks the broker for the item's
    policy decision: unknown handle, disabled, wrong tool, wrong origin or
@@ -55,14 +57,14 @@ and "last used … by …".
 
 ## Tools
 
-| Tool                  | Toolkit   | Default | What it does                                                                                                                                                                                                                                                                                        |
-| --------------------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vault_list`          | `vault`   | allow   | Handles + metadata the bot may use, optionally by tool or origin.                                                                                                                                                                                                                                   |
-| `browser_fill_secret` | `browser` | ask     | `{handle, field?, ref?}`: a login's password (or username) or a card's number, expiry, security code and name, on the item's exact origin. The origin is checked when planning, again before resolving, and once more inside the page before the write.                                             |
-| `browser_enter_code`  | `browser` | ask     | 2FA: with a handle whose item has a TOTP seed, the server computes the code (RFC 6238) and fills it; otherwise it opens a credential request for one code.                                                                                                                                          |
-| `request_credentials` | `browser` | allow   | Opens a credential request sheet (below). The owner's submit is the consent.                                                                                                                                                                                                                        |
-| `http_request`        | `web`     | ask     | A request the server makes itself (never through TinyFish), with `auth: <handle>` added as a header only for the item's allowed hosts. Private addresses (also after DNS) are refused, and the request connects only to the addresses checked; the header is dropped on a redirect to another host. |
-| `run_command`         | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                  |
+| Tool                  | Toolkit   | Default | What it does                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vault_list`          | `vault`   | allow   | Handles + metadata the bot may use, optionally filtered by `query`, `tool` or `origin`.                                                                                                                                                                                                                                      |
+| `browser_fill_secret` | `browser` | ask     | `{handle, field?, include_totp?, ref?}`: a login's password, username, atomic `login` (username + password, optionally + TOTP), or a card's number, expiry, security code and name, on the item's exact origin. The origin is checked when planning, again before resolving, and once more inside the page before the write. |
+| `browser_enter_code`  | `browser` | ask     | 2FA: with a handle whose item has a TOTP seed, the server computes the code (RFC 6238) and fills it; otherwise it opens a credential request for one code.                                                                                                                                                                   |
+| `request_credentials` | `browser` | allow   | Opens a credential request sheet (below). The owner's submit is the consent.                                                                                                                                                                                                                                                 |
+| `http_request`        | `web`     | ask     | A request the server makes itself (never through TinyFish), with `auth: <handle>` added as a header only for the item's allowed hosts. Private addresses (also after DNS) are refused, and the request connects only to the addresses checked; the header is dropped on a redirect to another host.                          |
+| `exec`                | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                                           |
 
 A chat's YOLO mode never covers a vault use: a call that
 carries a vault item always shows its card, and the broker still requires the
@@ -82,17 +84,17 @@ number, security code or one-time code yourself."_ `browser_type` points to
 
 Per item, set in the Vault UI:
 
-| Setting         | Meaning                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| Handle          | The only name bots see; lowercase slug.                                                   |
-| Fills only on   | Exact `scheme://host[:port]` origins (logins, cards). Subdomains never match implicitly.  |
-| Sent only to    | Exact hostnames (API keys), plus the header name and format (`Bearer {value}`).           |
-| Approval        | `every_use`, `per_conversation` (default) or `allowed`. **Cards are always `every_use`.** |
-| Use in routines | Off by default: routine runs and messages from other bots are refused. **Cards: never.**  |
-| Bots            | Every bot, or a list.                                                                     |
-| Tools           | Empty means the kind's default (below).                                                   |
-| When to use     | A hint shown to the bot.                                                                  |
-| On / off        | A kill switch per item.                                                                   |
+| Setting         | Meaning                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handle          | The only name bots see; lowercase slug.                                                                                                                                                                       |
+| Fills only on   | Exact `scheme://host[:port]` origins (logins, cards). Subdomains never match implicitly.                                                                                                                      |
+| Sent only to    | Exact hostnames (API keys), plus the header name and format (`Bearer {value}`).                                                                                                                               |
+| Approval        | `every_use`, `per_conversation` (default) or `allowed`. **Cards are always `every_use`.** Host-bound, read-only (`GET`/`HEAD`) `api_key` calls auto-allow on non-shared turns unless the item is `every_use`. |
+| Use in routines | Off by default: routine runs and messages from other bots are refused. **Cards: never.**                                                                                                                      |
+| Bots            | Every bot, or a list.                                                                                                                                                                                         |
+| Tools           | Empty means the kind's default (below).                                                                                                                                                                       |
+| When to use     | A hint shown to the bot.                                                                                                                                                                                      |
+| On / off        | A kill switch per item.                                                                                                                                                                                       |
 
 | Kind     | Default tools                               |
 | -------- | ------------------------------------------- |
@@ -124,11 +126,11 @@ Every item has an audience (ADR 0015):
 
 ## Sandbox commands and the egress allowlist
 
-`run_command` can hand a command vault values as env vars:
+`exec` can hand a command vault values as env vars:
 `secrets: [{handle: "github", env: "GITHUB_TOKEN"}]` (up to 4). This is the
 one sink where model-written code holds the secret, so it is the strictest:
 
-- The item must list `run_command` in its tools (no kind has it by default)
+- The item must list `exec` in its tools (no kind has it by default)
   and name the hosts the key may reach (**Sent only to**).
 - **Every call asks**, whatever the item's approval setting, and the card
   shows the full command, the env vars and the hosts it may reach. Grants
@@ -148,7 +150,7 @@ one sink where model-written code holds the secret, so it is the strictest:
 
 **Egress allowlist.** The sandbox outbound allowlist in **Settings → Tools**
 (hostnames, IPs or CIDRs, comma-separated; env `SANDBOX_EGRESS_ALLOWLIST`
-still wins) confines **every** `run_command` the same way; commands with
+still wins) confines **every** `exec` the same way; commands with
 secrets may reach their items' hosts plus this list. Unset, only commands with
 secrets are confined. The browser and the terminal are not affected.
 
@@ -222,7 +224,7 @@ are never logged, and Sentry drops the bodies of vault requests.
 
 `secretRedactor` (in `@tiny-agents/agent`) keeps every value resolved in the
 process for 24 hours after its last use, with its base64, base64url,
-URL-encoded and JSON-escaped forms, and card numbers with or without
+hex, URL-encoded and JSON-escaped forms, and card numbers with or without
 separators (values shorter than 4 characters are not scrubbed). The approval
 gate scrubs every tool result (snapshots, API responses, MCP results), the
 transcript view scrubs again, and the app registers the redactor as the

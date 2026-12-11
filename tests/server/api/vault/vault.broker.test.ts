@@ -61,4 +61,61 @@ describe("vault broker: who is asking", () => {
   it("refuses an item kept from unattended use in a conversation no bot owns", async () => {
     expect(await broker.plan(useIn(987_654))).toMatchObject({ refused: "refused_unattended" });
   });
+
+  it("auto-allows Tier-1 read-only host API calls on per_conversation items while asking on writes and every_use", async () => {
+    const bot = await seedBot();
+    const conv = Number(bot.conversationId);
+    await createItem(
+      createItemSchema.parse({
+        kind: "api_key",
+        title: "GitHub",
+        values: { value: "ghp_secret_123" },
+        policy: { handle: "github", hosts: ["api.github.com"], approval: "per_conversation" },
+      }),
+    );
+    await createItem(
+      createItemSchema.parse({
+        kind: "api_key",
+        title: "Strict Key",
+        values: { value: "sk_strict_123" },
+        policy: { handle: "strict", hosts: ["api.strict.com"], approval: "every_use" },
+      }),
+    );
+
+    expect(
+      await broker.plan({
+        handle: "github",
+        tool: "http_request",
+        targetKind: "host",
+        target: "api.github.com",
+        conversation: conv,
+        granted: false,
+        readOnly: true,
+      }),
+    ).toMatchObject({ approve: false, grantable: false });
+
+    expect(
+      await broker.plan({
+        handle: "github",
+        tool: "http_request",
+        targetKind: "host",
+        target: "api.github.com",
+        conversation: conv,
+        granted: false,
+        readOnly: false,
+      }),
+    ).toMatchObject({ approve: true, grantable: true });
+
+    expect(
+      await broker.plan({
+        handle: "strict",
+        tool: "http_request",
+        targetKind: "host",
+        target: "api.strict.com",
+        conversation: conv,
+        granted: false,
+        readOnly: true,
+      }),
+    ).toMatchObject({ approve: true, grantable: false });
+  });
 });
