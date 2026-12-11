@@ -32,7 +32,12 @@ import {
   type CredentialRequest,
   type CredentialRequestOutcome,
 } from "./credentials";
-import { capabilityInfo, type Capability, type CapabilityInfo } from "./capabilities";
+import {
+  capabilityInfo,
+  type Capability,
+  type CapabilityInfo,
+  type CapabilitySelection,
+} from "./capabilities";
 import { createToolsCapability } from "./tools-primitive";
 import { withContextCeiling } from "./context-ceiling";
 import { createContextTrimExtension } from "./context-trim";
@@ -59,7 +64,7 @@ import type {
   HarnessPlugin,
 } from "./engine";
 import { ToolGate } from "./gate";
-import { harnessStore, harnessTools } from "./harness-host";
+import { harnessStore, harnessTools, type HarnessToolSurface } from "./harness-host";
 import { createPluginHooksExtension, receiveMessage, type AgentHooks } from "./agent-hooks";
 import { compilePolicy } from "./policy";
 import {
@@ -158,6 +163,7 @@ export class AgentRuntime {
   readonly #harnesses: ReadonlyMap<string, HarnessEngine>;
   readonly #engines: readonly AgentEngine[];
   readonly #gate: ToolGate;
+  readonly #tools: (selection: CapabilitySelection | undefined) => HarnessToolSurface;
   readonly #images: ImageProcessor;
   readonly #codemodeSandbox: CodemodeSandbox;
   readonly #models: MutableModels;
@@ -228,14 +234,15 @@ export class AgentRuntime {
     this.#pi = new PiEngine(this.#store);
     this.#images = images;
     this.#codemodeSandbox = codemodeSandbox;
+    this.#tools = harnessTools({
+      gate,
+      capabilities: () => this.#capabilities,
+      userMessages: (ref) => this.#engineFor(ref).userMessages(ref),
+      docs: harness,
+    });
     const host: EngineHost = {
       store: harnessStore(harness),
-      tools: harnessTools({
-        gate,
-        capabilities: () => this.#capabilities,
-        userMessages: (ref) => this.#engineFor(ref).userMessages(ref),
-        docs: harness,
-      }),
+      tools: this.#tools,
       turnEnded: (ref) => gate.abandon(ref),
       storePath,
       catalog: () => this.#catalog,
@@ -550,6 +557,10 @@ export class AgentRuntime {
       },
       permissions: policy.permissions,
     };
+  }
+
+  toolSurface(selection: CapabilitySelection | undefined): HarnessToolSurface {
+    return this.#tools(selection);
   }
 
   listCapabilities(): CapabilityInfo[] {

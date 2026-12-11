@@ -120,6 +120,8 @@ export interface BotDraft {
   yoloByDefault?: boolean;
 }
 
+const OWNER_CHAT_TOOLKIT = "questions";
+
 export const ROUTINE_RUN_TOKEN_BUDGET = 500_000;
 
 const ROUTINE_RUN_GUIDANCE =
@@ -203,6 +205,27 @@ async function rowConfig(
     unattended,
     participants,
   );
+}
+
+export async function outsideCallerConfig(
+  id: string,
+  rt: Pick<AgentRuntime, "catalog">,
+): Promise<BotAgentConfig> {
+  const row = await findBotRow(id);
+  const bot = toBot(row);
+  const toolPermissions = botPermissions(await ownerToolPermissions(), bot.toolPermissions);
+  const config = agentConfig(
+    { ...bot, toolPermissions, autoReview: false, systemPrompt: "", connections: row.connections },
+    rt,
+  );
+  const capabilities = config.capabilities!;
+  return {
+    ...config,
+    capabilities: {
+      ...capabilities,
+      enabled: capabilities.enabled.filter((id) => id !== OWNER_CHAT_TOOLKIT),
+    },
+  };
 }
 
 export async function startBotConversation(

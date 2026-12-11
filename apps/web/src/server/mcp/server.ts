@@ -1,12 +1,18 @@
 import { z } from "zod";
-import { McpServer } from "@modelcontextprotocol/server";
+import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
+import { pluginMcpTools, plugins, type AppPlugin } from "../plugins";
 
-export function createMcpServer(caller: McpCaller): McpServer {
+const WHOAMI = "whoami";
+
+export async function createMcpServer(
+  caller: McpCaller,
+  list: readonly AppPlugin[] = plugins(),
+): Promise<McpServer> {
   const server = new McpServer({ name: "tiny-agents", version: "1.0.0" });
 
   server.registerTool(
-    "whoami",
+    WHOAMI,
     {
       title: "Who am I",
       description: "The account this MCP connection acts as, and how it signed in.",
@@ -22,6 +28,24 @@ export function createMcpServer(caller: McpCaller): McpServer {
       };
     },
   );
+
+  for (const tool of await pluginMcpTools(caller, new Set([WHOAMI]), list)) {
+    server.registerTool(
+      tool.name,
+      {
+        description: tool.description,
+        inputSchema: fromJsonSchema<Record<string, unknown>>(tool.inputSchema),
+        annotations: { readOnlyHint: tool.readOnly },
+      },
+      async (args, ctx) => {
+        const result = await tool.call(args, { signal: ctx.mcpReq.signal });
+        return {
+          content: [{ type: "text", text: result.text }],
+          ...(result.isError ? { isError: true } : {}),
+        };
+      },
+    );
+  }
 
   return server;
 }

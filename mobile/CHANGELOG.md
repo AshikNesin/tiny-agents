@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.5
+
+### Patch Changes
+
+- Read the wire fixtures of the tools toolkit and the review file hash
+
 ## 0.25.4
 
 ### Patch Changes

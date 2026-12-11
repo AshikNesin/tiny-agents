@@ -101,7 +101,7 @@ describe.skipIf(!chromiumPath)("browser_run drives a real page with one script",
       return await page.locator("main").innerText();
     `);
     expect(isError).toBe(false);
-    expect(text).toContain('Script returned: "Thanks, a@b.com (pro, true)"');
+    expect(text).toContain("Script returned: Thanks, a@b.com (pro, true)");
   }, 60_000);
 
   it("on failure, says why and lists the page calls made so far", async () => {

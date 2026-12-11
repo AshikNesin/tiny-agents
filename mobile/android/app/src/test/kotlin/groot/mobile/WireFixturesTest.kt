@@ -208,7 +208,7 @@ class WireFixturesTest {
         val questions = capabilities.first { it.id == "questions" }
         assertEquals("toolkit", questions.kind)
         assertTrue(questions.tools.first { it.name == "ask_owner" }.readOnly)
-        assertTrue(capabilities.first { it.id == "tool-search" }.auto)
+        assertTrue(capabilities.first { it.id == "tools" }.auto)
     }
 
     @Test
@@ -505,7 +505,7 @@ class WireFixturesTest {
             "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-stream" to setOf("$.state.cursor"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
-            "get-capabilities" to setOf("$.capabilities[].tools[].chatOnly"),
+            "get-capabilities" to setOf("$.capabilities[].cataloged", "$.capabilities[].tools[].chatOnly"),
             "get-code-events" to setOf("$[].threads[].followed", "$[].threads[].nativeId", "$[].threads[].offline", "$[].threads[].role"),
             "get-code-projects" to setOf(
                 "$[].chatBotId", "$[].checkoutPath", "$[].createdAt", "$[].defaultModel", "$[].settings", "$[].transport",
@@ -544,6 +544,7 @@ class WireFixturesTest {
                 "$.project.defaultModel", "$.project.settings", "$.project.transport", "$.uncommitted",
             ),
             "get-code-threads-id-review-drafts-github" to setOf("$[].createdAt", "$[].quote", "$[].side"),
+            "get-code-threads-id-review-file" to setOf("$.hash"),
             "get-computer" to setOf("$.desktops[].bots[].id"),
             "get-connections" to setOf("$[].createdAt", "$[].hasSecret", "$[].headerName", "$[].secretRef", "$[].slug", "$[].transport"),
             "get-connections-id" to setOf("$.createdAt", "$.hasSecret", "$.headerName", "$.secretRef", "$.slug", "$.transport"),

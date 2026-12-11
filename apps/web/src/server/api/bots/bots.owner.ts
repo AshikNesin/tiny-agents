@@ -17,7 +17,8 @@ export interface ConversationBot {
 export type ConversationOwner =
   | { kind: "chat"; bot: ConversationBot }
   | { kind: "routine"; bot: ConversationBot; routineId: string }
-  | { kind: "delivery"; bot: ConversationBot; deliveryId: string };
+  | { kind: "delivery"; bot: ConversationBot; deliveryId: string }
+  | { kind: "outside"; bot: ConversationBot; caller: string };
 
 const botColumns = {
   id: true,
@@ -102,6 +103,7 @@ export async function isUnattended(
   try {
     const resolved = owner === undefined ? await conversationOwner(conversation) : owner;
     if (resolved?.kind === "routine" || resolved?.kind === "delivery") return true;
+    if (resolved?.kind === "outside") return false;
     const state = await runtime.readChat(conversation);
     const last = state.messages.findLast((message) => message.role === "user");
     if (!last) return true;
@@ -113,7 +115,7 @@ export async function isUnattended(
 
 export type OwnerTurn =
   | { status: "disabled" }
-  | { status: "unattended" | "shared" | "owner"; owner: ConversationOwner };
+  | { status: "unattended" | "shared" | "outside" | "owner"; owner: ConversationOwner };
 
 export async function ownerTurnOf(
   conversation: number,
@@ -121,6 +123,7 @@ export async function ownerTurnOf(
 ): Promise<OwnerTurn> {
   const owner = await ownerOrNone(conversation);
   if (!owner) return { status: "disabled" };
+  if (owner.kind === "outside") return { status: "outside", owner };
   const reader: ChatReader = { readChat: (ref) => runtime().readChat(ref) };
   if (await isUnattended(conversation, reader, owner)) return { status: "unattended", owner };
   if (owner.bot.shared) return { status: "shared", owner };

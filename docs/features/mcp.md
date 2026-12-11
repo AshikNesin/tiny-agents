@@ -65,7 +65,70 @@ export function registerPostTools(server: McpServer, caller: McpCaller): void {
   [SDK server guide](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools).
 
 tiny-agents' server has `whoami`, which reports the account and how it signed
-in. Add a feature's tools in `apps/web/src/server/mcp/server.ts`.
+in.
+
+### Tools from a plugin
+
+A plugin adds tools without editing `server.ts`. It sets `mcpTools` on its
+surface (`PluginSurface` in `apps/web/src/server/plugins.ts`), a function from
+the caller to a list of `McpToolOffer`:
+
+```ts
+surface: {
+  mcpTools: async (caller) => [
+    {
+      name: "desk_read",
+      description: "Read what is on the desk.",
+      inputSchema: { type: "object", properties: { shelf: { type: "string" } } },
+      readOnly: true,
+      call: async (args, { signal }) => ({ text: `Shelf ${String(args.shelf)} is empty.` }),
+    },
+  ],
+},
+```
+
+`createMcpServer` asks every running plugin on each request, so a plugin can
+offer different tools to different callers. The schema is JSON Schema, because
+that is what a bot's tools already carry. `readOnly` becomes the tool's
+`readOnlyHint`. When two tools share a name the first one wins, the other is
+left out with a warning in the log, and no plugin can replace `whoami`.
+
+## Lending a bot's tools to an outside assistant
+
+The `assistants` plugin (`apps/web/src/server/api/assistants/`) lets an
+assistant that runs elsewhere use one bot's tools. ADR 0081 records why it is
+shaped this way.
+
+1. The assistant connects to `/mcp` with OAuth or an API key. Its first
+   request creates a row in `assistants` for that user and client. With no bot
+   it sees `whoami` only.
+2. The owner picks its bot: `PUT /api/v1/assistants/:id/bot` with
+   `{ "botId": "..." }`, or `null` to take the bot away.
+3. From then on `tools/list` returns that bot's tools: the ones its tool
+   permissions allow or ask for, without owner-only tools and without the
+   tools that talk to the owner in a chat.
+4. A tool set to **ask** waits. `GET /api/v1/assistants` shows it under
+   `approvals`, and `POST /api/v1/assistants/:id/approvals/:taskId` with
+   `{ "decision": "approved" }` or `"denied"` answers it.
+5. If the owner takes longer than `CALL_WAIT_MS`
+   (`apps/web/src/server/api/assistants/assistants.service.ts`), the assistant
+   is told to ask the owner and call again with the same
+   arguments. The repeat call returns the first call's result.
+
+The owner does steps 2 and 4 in **Settings → MCP → Assistants**
+(`apps/web/src/client/components/AssistantsSettings.tsx`), which also shows
+each connection's last call. The card refreshes every few seconds, so a waiting
+approval appears without a reload.
+
+Give each assistant a bot of its own and turn off the tools it should not
+have. The bot's browser profile setting decides whether the assistant sees the
+owner's logins (shared) or starts signed out (own). Secret values never reach
+the assistant: it gets vault handles, and every vault use asks the owner.
+
+`GET /api/v1/assistants` also lists each connection's recent calls (tool,
+whether it failed, how long it took). Arguments and results are not stored.
+`tests/server/api/assistants.test.ts` drives all of this over HTTP with the
+SDK's client.
 
 ## Connecting a client
 
@@ -196,3 +259,4 @@ through dynamic registration and through a metadata document (the document
 fetch is stubbed). It also covers PKCE, single-use codes, refresh rotation,
 redirect-URI and resource checks, revocation and the `Origin` check.
 `tests/client/pages/consent.test.tsx` covers the consent page.
+`tests/server/app/plugin/mcp-tools.test.ts` covers tools a plugin adds.

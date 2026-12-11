@@ -26,6 +26,7 @@ import {
   uploads,
   vaultAuditEvents,
   vaultItems,
+  assistants,
 } from "../../db";
 import { revokeLiveAccess } from "../people/live-access";
 import { cancelFireJob } from "../routines/routines.arming";
@@ -118,6 +119,7 @@ export const BOT_RESOURCES = {
     llmCalls.botId,
     artifacts.botId,
     chatLog.botId,
+    assistants.botId,
   ),
   chat: released({
     capture: { shape: z.string(), read: (bot) => bot.conversationId },

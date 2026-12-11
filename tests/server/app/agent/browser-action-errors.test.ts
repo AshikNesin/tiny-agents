@@ -39,7 +39,7 @@ describe.skipIf(!chromiumPath)("a failed click or type tells the agent why, in o
   it("names the overlay that covers the target", async () => {
     const { session, refOf } = await sessionOn(PAGE);
     await expect(session.click(refOf('button "Buy"'))).rejects.toThrow(
-      `${refOf('button "Buy"')} is covered by <div class="cookie-wall">Accept cookies</div>. Close or accept that first (find it with browser_snapshot), then try again. Nothing was done.`,
+      `${refOf('button "Buy"')} is covered by <div class="cookie-wall">Accept cookies</div>. Close or accept that first (find it with page.snapshot()), then try again. Nothing was done.`,
     );
   }, 30_000);
 
@@ -55,7 +55,7 @@ describe.skipIf(!chromiumPath)("a failed click or type tells the agent why, in o
     const failure = await session.type("e99", "hello").catch((error: Error) => error);
     expect(Date.now() - started).toBeLessThan(2_000);
     expect((failure as Error).message).toBe(
-      "e99 is not on the page now. Refs change when the page changes: take browser_snapshot for new refs. Nothing was done.",
+      "e99 is not on the page now. Refs change when the page changes: call page.snapshot() for new refs. Nothing was done.",
     );
   }, 30_000);
 });

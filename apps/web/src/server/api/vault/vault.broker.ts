@@ -25,7 +25,7 @@ async function who(conversation: number, runtime: () => ChatReader): Promise<Use
   return {
     botId: bot.id,
     botName: bot.name,
-    ...(bot.shared ? { shared: true } : {}),
+    ...(bot.shared || turn.status === "outside" ? { shared: true } : {}),
     unattended: turn.status === "unattended",
   };
 }

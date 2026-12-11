@@ -7,6 +7,8 @@ import type { ChatReader } from "../../../../apps/web/src/server/api/bots/bots.o
 import { createVaultBroker } from "../../../../apps/web/src/server/api/vault/vault.broker";
 import { createItemSchema } from "../../../../apps/web/src/server/api/vault/vault.schema";
 import { clearStatusCache } from "../../../../apps/web/src/server/api/vault/vault.service";
+import { assistants, db } from "../../../../apps/web/src/server/db";
+import { createTestApp, signIn } from "../../helpers";
 import { resetAppTables, seedBot, whileTableIsMissing } from "../../fixtures";
 
 const local = createLocalBackend();
@@ -42,6 +44,23 @@ const useIn = (conversation: number): VaultUse => ({
 });
 
 describe("vault broker: who is asking", () => {
+  it("asks on every use, with no standing grant, when an outside assistant drives the bot", async () => {
+    const bot = await seedBot();
+    const { user } = await signIn(createTestApp());
+    await db
+      .insert(assistants)
+      .values({ userId: user.id, clientId: "api_key:1", botId: bot.id, conversationId: "424242" });
+
+    expect(await broker.plan({ ...useIn(424_242), readOnly: true })).toMatchObject({
+      approve: true,
+      grantable: false,
+      unattended: false,
+    });
+    expect(
+      await broker.plan({ ...useIn(Number(bot.conversationId)), readOnly: true }),
+    ).toMatchObject({ approve: false });
+  });
+
   it("lets the owner's own chat use an allowed item without asking", async () => {
     const bot = await seedBot();
     expect(await broker.plan(useIn(Number(bot.conversationId)))).toMatchObject({

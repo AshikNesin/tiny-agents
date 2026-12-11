@@ -84,6 +84,18 @@ describe("isUnattended", () => {
   });
 });
 
+describe("a conversation driven by an outside caller", () => {
+  it("is attended, though nobody has written a message in it", async () => {
+    const { chat } = await seed();
+    const bot = (await conversationOwner(chat))!.bot;
+    const nobodyWrote = { readChat: vi.fn(async () => ({ messages: [] }) as never) };
+    expect(await isUnattended(chat + 2, nobodyWrote, { kind: "chat", bot })).toBe(true);
+    expect(
+      await isUnattended(chat + 2, nobodyWrote, { kind: "outside", bot, caller: "api_key:1" }),
+    ).toBe(false);
+  });
+});
+
 describe("tool-side lookups from a routine run", () => {
   it("get the bot's browser and skills", async () => {
     const { bot, routineConversation } = await seed();

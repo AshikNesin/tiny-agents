@@ -508,6 +508,7 @@ describe("page snapshot", () => {
     });
     const page = {
       once: () => undefined,
+      frames: () => [],
       locator: (selector: string) => root(selector),
       getByRef: (ref: string) => root(`ref:${ref}`),
     } as unknown as Page;

@@ -3,6 +3,7 @@ import {
   db,
   botChats,
   botConnections,
+  assistants,
   botGuests,
   guests,
   botMessages,
@@ -99,6 +100,7 @@ export async function resetAppTables(): Promise<void> {
   await db.delete(tasks);
   await db.delete(botGuests);
   await db.delete(guests);
+  await db.delete(assistants);
   await db.delete(bots);
   await db.delete(botReleases);
 }
