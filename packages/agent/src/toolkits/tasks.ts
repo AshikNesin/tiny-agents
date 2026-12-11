@@ -196,6 +196,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
 
   return defineToolkit({
     id: "tasks",
+    cataloged: true,
     name: "Tasks",
     description: "Create and manage your tasks",
     tools: [createTask, listTasks, updateTask, completeTask, deleteTask],

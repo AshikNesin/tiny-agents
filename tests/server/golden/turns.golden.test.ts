@@ -23,6 +23,21 @@ const textOf = (message: PiContext["messages"][number]): string =>
         .map((b) => (b as { text: string }).text)
         .join("");
 
+function hasDirectTool(context: PiContext, name: string): boolean {
+  if ((context.tools ?? []).some((t) => t.name === name)) return true;
+  const names = new Set<string>();
+  for (const message of context.messages as {
+    role: string;
+    toolsAdded?: { name: string }[];
+    toolsRemoved?: { name: string }[];
+  }[]) {
+    if (message.role !== "system") continue;
+    for (const t of message.toolsRemoved ?? []) names.delete(t.name);
+    for (const t of message.toolsAdded ?? []) names.add(t.name);
+  }
+  return names.has(name);
+}
+
 function script(context: PiContext) {
   const messages = context.messages;
   let userAt = -1;
@@ -37,8 +52,13 @@ function script(context: PiContext) {
   if (result) return fauxAssistantMessage(fauxText(`Tool said: ${textOf(result)}`));
   const tool = /\/tool (\S+) (\{.*\})\s*$/s.exec(text);
   if (tool) {
+    const name = tool[1]!;
+    const args = JSON.parse(tool[2]!);
+    const call = hasDirectTool(context, name)
+      ? fauxToolCall(name, args)
+      : fauxToolCall("call_tool", { name, arguments: args });
     return {
-      ...fauxAssistantMessage(fauxToolCall(tool[1]!, JSON.parse(tool[2]!))),
+      ...fauxAssistantMessage(call),
       stopReason: "toolUse" as const,
     };
   }

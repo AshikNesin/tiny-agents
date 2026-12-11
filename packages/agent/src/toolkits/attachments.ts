@@ -440,7 +440,7 @@ export function createAttachmentsToolkit(
 
   return defineToolkit({
     id: "attachments",
-    deferred: true,
+    cataloged: true,
     name: "Attachments",
     description: "Read, search and copy the files you attach",
     tools: [listAttachments, readAttachment, searchAttachment, copy],
