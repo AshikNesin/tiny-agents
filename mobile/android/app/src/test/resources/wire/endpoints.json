@@ -137,6 +137,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/assistants"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/auth/me"
   },
   {
@@ -630,6 +634,10 @@
   {
     "method": "PATCH",
     "path": "/api/v1/vault/items/:handle"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/assistants/:id/approvals/:taskId"
   },
   {
     "method": "POST",
@@ -1170,6 +1178,10 @@
   {
     "method": "POST",
     "path": "/api/v1/vault/step-up/options"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/assistants/:id/bot"
   },
   {
     "method": "PUT",
