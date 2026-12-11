@@ -76,6 +76,12 @@ export interface AxOutcome {
   changes: number;
   active: string;
   focus: string;
+  recipe?: string;
+  recipeGap?: string;
+}
+
+export interface ActOptions {
+  recipe?: boolean;
 }
 
 export interface Frame {
@@ -159,7 +165,7 @@ export interface ComputerDesktop {
   typeSecret(text: string, binding: WindowBinding): Promise<void>;
   actions(list: readonly ComputerAction[]): Promise<{ applied: number }>;
   observe(options?: ObserveOptions): Promise<AxObservation>;
-  act(actions: readonly AxAction[]): Promise<AxOutcome>;
+  act(actions: readonly AxAction[], options?: ActOptions): Promise<AxOutcome>;
   capture(): Promise<Frame>;
   gui(frame: string, actions: readonly GuiAction[]): Promise<GuiOutcome>;
   interrupt(): Promise<void>;

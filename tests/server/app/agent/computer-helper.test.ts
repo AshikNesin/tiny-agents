@@ -25,7 +25,7 @@ describe("the desktop helper over the sandbox connection", () => {
         if (!command.includes("The desktop is not running")) {
           return { stdout: "ok display=91 vnc=40123\n" };
         }
-        if (!command.includes('"$PROFILE"')) return {};
+        if (!command.includes('.desktop-helper.py" "$PROFILE"')) return {};
         const request = JSON.parse(String(options.stdin)) as Record<string, unknown>;
         requests.push(request);
         return helper(request);
@@ -122,12 +122,28 @@ function realDesktopPython(): string | undefined {
       existsSync(python) &&
       spawnSync(python, [
         "-c",
-        "import gi; gi.require_version('Atspi', '2.0'); from gi.repository import Atspi",
+        "import gi; gi.require_version('Atspi', '2.0'); gi.require_version('Gtk', '3.0'); from gi.repository import Atspi, Gtk",
       ]).status === 0,
   );
 }
 
 const python = realDesktopPython();
+
+const UNREADABLE_APP = `
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+canvas = Gtk.Window(title="Canvas")
+area = Gtk.DrawingArea()
+area.set_size_request(300, 200)
+area.set_can_focus(True)
+canvas.add(area)
+canvas.show_all()
+blank = Gtk.Window(title="Blank")
+blank.set_default_size(200, 120)
+blank.show_all()
+Gtk.main()
+`;
 
 function stopQuietly(child: ChildProcess): void {
   try {
@@ -235,6 +251,26 @@ describe.skipIf(!python)("the desktop helper on a real X desktop", () => {
     expect(closed.diff).toMatch(/text "" = ".*hello from the test/);
   }, 30_000);
 
+  it("gives a confirmed batch back aimed by name, or says why it cannot", async () => {
+    const seen = await helper.observe();
+    const opened = await helper.act([{ do: "click", ref: refOf(seen.text, /menu "File"/) }], {
+      recipe: true,
+    });
+    expect(opened.effect).toBe("confirmed");
+    expect(opened.recipe).toBe('[{"do":"click","name":"File","role":"menu"}]');
+    await helper.act([{ do: "key", keys: ["Escape"] }]);
+
+    const typed = await helper.act([{ do: "type", ref: refOf(seen.text, /text ""/), text: "x" }], {
+      recipe: true,
+    });
+    expect(typed.recipe).toBeUndefined();
+    expect(typed.recipeGap).toBe(
+      "Action 1 aims at an element with no name, so a later run cannot find it.",
+    );
+    expect((await helper.act([{ do: "click", name: "Edit" }])).recipe).toBeUndefined();
+    await helper.act([{ do: "key", keys: ["Escape"] }]);
+  }, 30_000);
+
   it("refuses a ref that is not on screen, and a name that fits nothing, without clicking", async () => {
     const pointer = x("getmouselocation");
     const stale = await helper.act([{ do: "click", ref: "w99:r1" }]);
@@ -276,6 +312,28 @@ describe.skipIf(!python)("the desktop helper on a real X desktop", () => {
     await expect(helper.gui("f0", [{ do: "move", x: 1, y: 1 }])).rejects.toBeInstanceOf(
       DesktopRefusedError,
     );
+  }, 30_000);
+
+  it("says which parts of the screen have nothing to read, and where to look instead", async () => {
+    const app = spawn(python!, ["-c", UNREADABLE_APP], { env, stdio: "ignore", detached: true });
+    try {
+      const seen = await until(async () => {
+        const now = (await helper.observe()).text;
+        return now.includes('"Canvas"') && now.includes('"Blank"') ? now : undefined;
+      }, "the two windows to open");
+      expect(seen).toMatch(
+        /\n w\d+:r\d+ drawing area "" \[pixels only: computer_gui zoom x=\d+ y=\d+ width=300 height=200\]/,
+      );
+      expect(seen).toMatch(
+        /\nw\d+ frame "Blank" \(-c\)[^\n]* \(nothing readable here: use computer_gui\)/,
+      );
+    } finally {
+      stopQuietly(app);
+      await until(
+        async () => !(await helper.observe()).text.includes('"Canvas"'),
+        "the two windows to close",
+      );
+    }
   }, 30_000);
 
   it("stops answering a caller whose epoch the owner's takeover has passed", async () => {

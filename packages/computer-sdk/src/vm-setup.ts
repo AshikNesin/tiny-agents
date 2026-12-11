@@ -250,7 +250,7 @@ if [ -s "$B/${BROWSER_PID_FILE}" ]; then
   done
 fi
 for C in /usr/bin/google-chrome-stable /usr/bin/google-chrome /usr/bin/chromium; do
-  [ -x "$C" ] && exec "$C" --user-data-dir="$B" --no-first-run --no-default-browser-check --password-store=basic "$@"
+  [ -x "$C" ] && exec "$C" --user-data-dir="$B" --no-first-run --no-default-browser-check --password-store=basic --force-renderer-accessibility "$@"
 done
 echo "Chrome is not installed on the VM" >&2
 exit 1`;

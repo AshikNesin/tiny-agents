@@ -61,6 +61,7 @@ export function desktopCommand(profileDir: string, body: string, display: number
     `DISPLAY=${shQuote(`:${display}`)}`,
     `[ -f "$PROFILE/${DESKTOP_ENV_FILE}" ] || ${exitWith(DESKTOP_GONE_EXIT, "The desktop is not running")}`,
     `[ -S "/tmp/.X11-unix/X\${DISPLAY#:}" ] || ${exitWith(DESKTOP_GONE_EXIT, "The desktop is not running")}`,
+    'PROFILE="$(cd "$PROFILE" && pwd)"',
     `export PATH=${shQuote(DESKTOP_TOOL_PATH)}`,
     'export XDG_CONFIG_HOME="$PROFILE/config"',
     'export XDG_CACHE_HOME="$PROFILE/cache"',
@@ -480,7 +481,7 @@ export function createX11ComputerTransport(
 
       const desktop: ComputerDesktop = {
         observe: (options) => helper.observe(options),
-        act: (list) => helper.act(list),
+        act: (list, options) => helper.act(list, options),
         capture: () => helper.capture(),
         gui: (frame, list) => helper.gui(frame, list),
         async interrupt() {

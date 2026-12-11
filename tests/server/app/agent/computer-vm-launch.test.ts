@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { until } from "../../fixtures/until";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { LAUNCH_LOCK_FILE } from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
@@ -305,7 +305,7 @@ runIfPython("desktop launch script", () => {
       expect(alive(browserChrome.pid!)).toBe(false);
       expect(existsSync(join(browserProfile, ".stack-pids"))).toBe(false);
       expect(readFileSync(join(root, "chrome-args"), "utf8").trim()).toBe(
-        `--user-data-dir=${browserProfile} --no-first-run --no-default-browser-check --password-store=basic https://example.com`,
+        `--user-data-dir=${browserProfile} --no-first-run --no-default-browser-check --password-store=basic --force-renderer-accessibility https://example.com`,
       );
     } finally {
       browserChrome.kill("SIGKILL");
@@ -499,6 +499,24 @@ echo "0x00003039  0 evolution.Evolution  vm Sign in - Mail"
       expect(existsSync(join(root, "env-stolen"))).toBe(false);
       expect(typed.code).toBe(0);
       expect(readFileSync(join(root, "typed"), "utf8")).toBe(secret);
+    }, 60_000);
+
+    it("hands the apps absolute folders when the profile is named from the folder it runs in", async () => {
+      const a = await launch("a");
+      const named = relative(process.cwd(), a.profile);
+      expect(isAbsolute(named)).toBe(false);
+      const seen = await run(
+        aimAtFakeX(
+          desktopCommand(
+            named,
+            'echo "$XDG_CONFIG_HOME|$XDG_CACHE_HOME|$XDG_DATA_HOME"',
+            parseDesktopLaunch(a.stdout).display,
+          ),
+        ),
+        env,
+        10_000,
+      );
+      expect(seen.stdout.trim()).toBe(`${a.profile}/config|${a.profile}/cache|${a.profile}/data`);
     }, 60_000);
 
     it("reports a desktop that is not running", async () => {

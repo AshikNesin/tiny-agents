@@ -63,6 +63,9 @@ const AxParameters = Type.Object({
   ),
   max: Type.Optional(Type.Integer({ minimum: 10, maximum: 1000 })),
   actions: Type.Optional(Type.Array(AxStep, { minItems: 1, maxItems: 20 })),
+  recipe: Type.Optional(
+    Type.Boolean({ description: "act: also return the batch aimed by name, to save as a skill" }),
+  ),
   text: Type.Optional(
     Type.String({ maxLength: 50_000, description: "clipboard: text to put there" }),
   ),
@@ -298,6 +301,13 @@ function describeOutcome(outcome: AxOutcome, total: number): string {
   if (outcome.diff) lines.push("Changes (+ new, - gone, ~ changed):", outcome.diff);
   if (outcome.active) lines.push(`Active: ${outcome.active}`);
   if (outcome.focus) lines.push(`Focus: ${outcome.focus}`);
+  if (outcome.recipe) {
+    lines.push(
+      "Recipe (the same actions aimed by name; pass them as actions to repeat this, or keep them in a skill with save_skill):",
+      outcome.recipe,
+    );
+  }
+  if (outcome.recipeGap) lines.push(`No recipe: ${outcome.recipeGap}`);
   return lines.join("\n");
 }
 
@@ -339,7 +349,8 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
       "A name is the element's text on screen, so a menu path needs no observe in between: click File, then click Save As. " +
       "An action whose element moved, vanished or is covered is refused and nothing is clicked. " +
       "Each result says confirmed, unverifiable or suspected_noop: only then look with computer_gui. " +
-      "A window marked 'no accessibility tree' (terminals, games, canvases) needs computer_gui. " +
+      "A window or area marked 'no accessibility tree', 'nothing readable' or 'pixels only' (games, canvases, icon grids) needs computer_gui. " +
+      "For a task you will repeat, add recipe: true to a batch that works: a confirmed result then carries the batch aimed by name, ready to run again or to save with save_skill. " +
       "op windows lists windows only; op apps lists what open_app can start; op clipboard reads the clipboard, or sets it when text is given. " +
       screenRule,
     parameters: AxParameters,
@@ -389,7 +400,7 @@ export function createComputerToolkit(options: ComputerToolkitOptions = {}): Cap
             return fail((error as Error).message);
           }
           return act(conversation, async (live) => {
-            const outcome = await live.desktop.act(checked.steps);
+            const outcome = await live.desktop.act(checked.steps, { recipe: args.recipe === true });
             return {
               output: [{ type: "text", text: describeOutcome(outcome, checked.steps.length) }],
               ...(outcome.effect === "refused" ? { isError: true } : {}),

@@ -3,6 +3,7 @@ import type { Sandbox } from "@tiny-agents/sandbox-sdk";
 import type {
   AxAction,
   AxObservation,
+  ActOptions,
   AxOutcome,
   Frame,
   GuiAction,
@@ -59,7 +60,7 @@ export interface Computer {
   actions(list: readonly ComputerAction[]): Promise<{ applied: number }>;
   readonly ax: {
     observe(options?: ObserveOptions): Promise<AxObservation>;
-    act(actions: readonly AxAction[]): Promise<AxOutcome>;
+    act(actions: readonly AxAction[], options?: ActOptions): Promise<AxOutcome>;
   };
   capture(): Promise<Frame>;
   gui(frame: string, actions: readonly GuiAction[]): Promise<GuiOutcome>;
@@ -105,7 +106,7 @@ function computerOf(desktop: ComputerDesktop, wipe: () => Promise<void>): Comput
     actions: (list) => desktop.actions(list),
     ax: {
       observe: (options) => desktop.observe(options),
-      act: (list) => desktop.act(list),
+      act: (list, options) => desktop.act(list, options),
     },
     capture: () => desktop.capture(),
     gui: (frame, list) => desktop.gui(frame, list),

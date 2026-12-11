@@ -189,6 +189,23 @@ describe("computer toolkit", () => {
     expect(refused.text).toContain("focus_window");
   });
 
+  it("gives a batch back aimed by name only when asked, with why when it cannot", async () => {
+    const { fake, toolkit } = setup();
+    const actions = [{ do: "click", ref: "w1:r1" }];
+    const plain = await ax(toolkit, { op: "act", actions });
+    expect(fake.actOptions).toEqual({ recipe: false });
+    expect(plain.text).not.toContain("Recipe");
+
+    fake.nextOutcome = { recipe: '[{"do":"click","name":"File","role":"menu"}]' };
+    const kept = await ax(toolkit, { op: "act", actions, recipe: true });
+    expect(fake.actOptions).toEqual({ recipe: true });
+    expect(kept.text).toContain('save_skill):\n[{"do":"click","name":"File","role":"menu"}]');
+
+    fake.nextOutcome = { recipeGap: "Action 1 aims at an element with no name." };
+    const gap = await ax(toolkit, { op: "act", actions, recipe: true });
+    expect(gap.text).toContain("No recipe: Action 1 aims at an element with no name.");
+  });
+
   it("refuses a malformed action before touching the desktop", async () => {
     const { fake, toolkit } = setup();
     for (const [actions, message] of [

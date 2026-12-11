@@ -1,4 +1,5 @@
 import type {
+  ActOptions,
   AxAction,
   AxObservation,
   AxOutcome,
@@ -13,7 +14,7 @@ export type HelperSend = (requestLine: string) => Promise<string>;
 
 export interface DesktopHelper {
   observe(options?: ObserveOptions): Promise<AxObservation>;
-  act(actions: readonly AxAction[]): Promise<AxOutcome>;
+  act(actions: readonly AxAction[], options?: ActOptions): Promise<AxOutcome>;
   capture(): Promise<Frame>;
   gui(frame: string, actions: readonly GuiAction[]): Promise<GuiOutcome>;
 }
@@ -24,15 +25,16 @@ interface Reply {
   error?: { code?: string; message?: string; hint?: string | null };
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+function objectOf(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
+}
 
 function parseReply(output: string, id: number): Record<string, unknown> {
   const line = output.split("\n").find((candidate) => candidate.trim().startsWith("{"));
   let reply: Reply | undefined;
   try {
-    const parsed: unknown = line ? JSON.parse(line) : undefined;
-    if (isRecord(parsed)) reply = parsed;
+    reply = objectOf(line ? JSON.parse(line) : undefined);
   } catch {
     reply = undefined;
   }
@@ -50,8 +52,9 @@ function parseReply(output: string, id: number): Record<string, unknown> {
     }
     throw new Error(message);
   }
-  if (!isRecord(reply.result)) throw new Error("The desktop helper sent no result.");
-  return reply.result;
+  const result = objectOf(reply.result);
+  if (!result) throw new Error("The desktop helper sent no result.");
+  return result;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -88,8 +91,8 @@ export function createDesktopHelper(send: HelperSend, epoch: () => number): Desk
         truncated: result.truncated === true,
       };
     },
-    async act(actions) {
-      const result = await call("act", { actions });
+    async act(actions, options = {}) {
+      const result = await call("act", { actions, ...(options.recipe ? { recipe: true } : {}) });
       const effect = EFFECTS.find((known) => known === result.effect) ?? "unverifiable";
       const hint = result.hint === "px" || result.hint === "foreground" ? result.hint : undefined;
       return {
@@ -101,6 +104,8 @@ export function createDesktopHelper(send: HelperSend, epoch: () => number): Desk
         changes: count(result.changes),
         active: text(result.active),
         focus: text(result.focus),
+        ...(Array.isArray(result.recipe) ? { recipe: JSON.stringify(result.recipe) } : {}),
+        ...(typeof result.recipe_gap === "string" ? { recipeGap: result.recipe_gap } : {}),
       };
     },
     async capture() {

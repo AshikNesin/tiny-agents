@@ -27,6 +27,7 @@ SETTLE_POLL = 0.12
 SETTLE_SECONDS = 2.0
 FOCUS_SECONDS = 0.25   # a click moves keyboard focus a moment later; keys sent sooner are lost
 OPEN_SECONDS = 6.0
+HIDDEN_WINDOWS = 20
 
 BUTTONS = {"left": 1, "middle": 2, "right": 3}
 SCROLL = {"up": 4, "down": 5, "left": 6, "right": 7}
@@ -47,6 +48,8 @@ SECRET_ROLES = {"password text"}
 TEXT_ROLES = {"text", "entry", "terminal", "document text", "document web", "paragraph", "editbar"}
 # Roles worth showing even with no name: the model can still fill or toggle them.
 NAMELESS_OK = TEXT_ROLES | SECRET_ROLES | {"combo box", "spin button", "slider", "check box", "radio button"}
+OPAQUE_ROLES = {"panel", "drawing area", "canvas", "layered pane", "animation", "image"}
+OPAQUE_SIDE = 48
 
 
 class Refused(Exception):
@@ -315,6 +318,8 @@ def take_snapshot(state, only_window=None, limit=MAX_NODES, shallow=False):
                 node.value = text_of(child, A, role)
                 if role in SECRET_ROLES:
                     node.value = None
+                elif node.value is not None:
+                    node.value = node.value.replace("\ufffc", "")
             else:
                 try:
                     value = child.get_value_iface()
@@ -324,6 +329,17 @@ def take_snapshot(state, only_window=None, limit=MAX_NODES, shallow=False):
                     pass
             shown = on_screen and role not in HOISTED and (
                 (name and name != named_above) or node.value or (node.interactive and role in NAMELESS_OK))
+            opaque = not shown and on_screen and role in OPAQUE_ROLES and st.contains(S.FOCUSABLE) \
+                and box[2] >= OPAQUE_SIDE and box[3] >= OPAQUE_SIDE and child.get_child_count() == 0
+            if opaque:
+                node.line = "%s \"\" [pixels only: computer_gui zoom x=%d y=%d width=%d height=%d]" % (
+                    role, max(box[0], 0), max(box[1], 0), min(box[2], width - max(box[0], 0)),
+                    min(box[3], height - max(box[1], 0)))
+                node.ref = ref_for(state, window, key)
+                node.line = node.ref + " " + node.line
+                if not emit(node):
+                    return
+                continue
             if shown:
                 node.ref = ref_for(state, window, key)
                 flags = describe(node, A, st)
@@ -339,7 +355,8 @@ def take_snapshot(state, only_window=None, limit=MAX_NODES, shallow=False):
                 node.line = line
                 if not emit(node):
                     return
-            walk(child, key, depth + 1 if shown else depth, window, name if shown and name else named_above)
+            said = (name or clean(node.value, NAME_LIMIT)) if shown else ""
+            walk(child, key, depth + 1 if shown else depth, window, said or named_above)
 
     tops = []
     for app_index in range(desktop.get_child_count()):
@@ -387,6 +404,7 @@ def take_snapshot(state, only_window=None, limit=MAX_NODES, shallow=False):
         if top[8]:
             top[5] = "%d/x%x" % (top[1], top[8])
     modal_pids = {t[1] for t in tops if t[6].contains(S.MODAL)}
+    x_titles = {xw["id"]: xw["title"] for xw in xwins}
     for app_name, pid, top, role, title, key, st, box, xid in tops:
         wref = window_ref(state, key)
         if only_window and wref != only_window:
@@ -409,6 +427,13 @@ def take_snapshot(state, only_window=None, limit=MAX_NODES, shallow=False):
             break
         if not blocked and not shallow:
             walk(top, key, 1, head, title)
+            if snap.nodes[-1] is head and not snap.truncated:
+                if title or x_titles.get(xid):
+                    head.line += " (nothing readable here: use computer_gui)"
+                else:
+                    snap.nodes.pop()
+                    snap.windows.pop()
+                    del snap.by_ref[wref]
         if snap.truncated:
             break
     known = {t[8] for t in tops}
@@ -494,8 +519,10 @@ def remember(state, snap, partial):
                 lines.setdefault(ref, line)
     state["lines"] = lines
     if not partial:
-        state["refs"] = {k: v for k, v in state["refs"].items() if v.split(":")[0] in lines}
-        state["windows"] = {k: v for k, v in state["windows"].items() if v in lines}
+        hidden = [v for v in state["windows"].values() if v not in lines][-HIDDEN_WINDOWS:]
+        keep = set(lines).union(hidden)
+        state["refs"] = {k: v for k, v in state["refs"].items() if v.split(":")[0] in keep}
+        state["windows"] = {k: v for k, v in state["windows"].items() if v in keep}
 
 
 def diff(before, snap):
@@ -674,6 +701,21 @@ def open_app(app):
                      stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+def portable(step, node, recipe, number):
+    """Add the step to the recipe aimed by name, since refs differ on a later run. Returns why it cannot be."""
+    if "window" in step:
+        return "Action %d names a window by ref, which a later run will not have." % number
+    if "ref" not in step:
+        recipe.append(dict(step))
+        return None
+    if node is None or not node.name:
+        return "Action %d aims at an element with no name, so a later run cannot find it." % number
+    again = {k: v for k, v in step.items() if k != "ref"}
+    again["name"], again["role"] = node.name, node.role
+    recipe.append(again)
+    return None
+
+
 def do_act(params, epoch):
     actions = params.get("actions")
     if not isinstance(actions, list) or not 1 <= len(actions) <= 20:
@@ -689,6 +731,7 @@ def do_act(params, epoch):
     before = dict(state["lines"]) if state["lines"] else (shown_lines(snap) if snap else {})
     start_sig = snap.signature() if snap else None
     filled = None
+    recipe, gap = [], None
     try:
         for index, step in enumerate(actions):
             check_epoch(epoch)
@@ -699,13 +742,17 @@ def do_act(params, epoch):
             if needs_tree and not ax:
                 atspi()
             wait_for_change = None
+            node = None
             if do == "click":
-                click_node(find_target(state, snap, step), step)
+                node = find_target(state, snap, step)
+                click_node(node, step)
             elif do == "fill":
-                filled = fill_node(find_target(state, snap, step), step.get("text"))
+                node = find_target(state, snap, step)
+                filled = fill_node(node, step.get("text"))
             elif do == "type":
                 if step.get("ref") or step.get("name"):
-                    click_node(find_target(state, snap, step), {})
+                    node = find_target(state, snap, step)
+                    click_node(node, {})
                 type_text(step.get("text"))
             elif do == "key":
                 press(step.get("keys"), step.get("repeat", 1))
@@ -721,6 +768,7 @@ def do_act(params, epoch):
             else:
                 raise BadRequest("Not an action: %s" % do)
             result["applied"] = index + 1
+            gap = gap or portable(step, node, recipe, index + 1)
             if ax:
                 snap = settle(state, OPEN_SECONDS if wait_for_change else SETTLE_SECONDS, wait_for_change)
             elif not ax:
@@ -759,6 +807,11 @@ def do_act(params, epoch):
         else:
             result["effect"] = "suspected_noop"
             result["hint"] = "px"
+    if params.get("recipe") is True and result["effect"] == "confirmed":
+        if gap:
+            result["recipe_gap"] = gap
+        else:
+            result["recipe"] = recipe
     return result
 
 

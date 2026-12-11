@@ -13,6 +13,7 @@ export {
   type AxAction,
   type AxEffect,
   type AxObservation,
+  type ActOptions,
   type AxOutcome,
   type AxTarget,
   type EscalationHint,

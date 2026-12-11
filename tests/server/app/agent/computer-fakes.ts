@@ -27,6 +27,7 @@ export interface FakeComputer {
   typedSecrets: { value: string; binding: WindowBinding }[];
   interrupts: string[];
   nextOutcome: Partial<AxOutcome> | undefined;
+  actOptions: { recipe?: boolean } | undefined;
   guiChangesScreen: boolean;
   killNext(profile: string): void;
   failNextOpen(message: string): void;
@@ -109,8 +110,9 @@ export function fakeComputer(): FakeComputer {
           await call("observe", observeOptions);
           return { text: FAKE_TREE, windows: 1, nodes: 3, truncated: false };
         },
-        async act(list) {
+        async act(list, actOptions) {
           await call("act", list);
+          fake.actOptions = actOptions;
           const outcome = fake.nextOutcome;
           fake.nextOutcome = undefined;
           screen++;
@@ -174,6 +176,7 @@ export function fakeComputer(): FakeComputer {
     typedSecrets,
     interrupts,
     nextOutcome: undefined,
+    actOptions: undefined,
     guiChangesScreen: true,
     killNext: (profile) => void dying.add(profile),
     failNextOpen: (message) => void (openFailure = message),

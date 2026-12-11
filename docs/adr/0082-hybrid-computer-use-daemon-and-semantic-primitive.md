@@ -328,11 +328,41 @@ plan above, this section is the record.
   carries more of them in every request; cached input is billed at a fraction
   of fresh input, so this costs less than a rewrite only when rewrites were
   missing the cache. This was not measured against a provider.
-- **Not built:** Chrome on the desktop's display and recorded `computer_ax`
-  skills (both optional in phase 3), a Wayland backend, and phase 4.
+- **What cannot be read says so.** Icon grids (the settings manager, the file
+  manager's icon view, the desktop itself) publish an element with nothing
+  inside it. Such an area is listed as `pixels only` with the region to pass
+  to `computer_gui zoom`, and a window with no elements as `nothing readable
+  here`, so the model does not take an empty list for an empty window.
+- **Chrome on the desktop reads as text.** The desktop already opens the
+  bot's browser profile in its own Chrome (`DESKTOP_CHROME` in
+  `packages/computer-sdk/src/vm-setup.ts`). That launcher now passes
+  `--force-renderer-accessibility`, without which Chromium publishes only an
+  empty frame. With it the toolbar and the page's text are elements like any
+  other. The browser toolkit's Chrome still runs on its own display.
+- **A batch can come back aimed by name.** `computer_ax act` with
+  `recipe: true` returns, for a confirmed batch, the same actions with every
+  ref replaced by the element's name and role. Refs differ from one desktop
+  to the next and names do not, so this is what can be run again or kept
+  with `save_skill`. A step aimed at a nameless element or at a window ref
+  has no such form, and the result says which step. Nothing is recorded
+  unless asked.
+- **Not built:** a helper that stays open on one stream, the browser
+  toolkit's Chrome on the desktop's display, a Wayland backend, and phase 4.
+  Phase 4 needs macOS and Windows machines to build and test on.
+- **Run on a real VM.** On an Instabox VM (Debian 13, the full Xfce session)
+  through `createX11ComputerTransport`: Mousepad (type, File, Save As, fill
+  the name, Escape), Thunar, the settings manager, the terminal (a command's
+  output read as text), Chromium (open, go to a page by filling the address
+  bar, read the page), a screenshot and a click and typing at its
+  coordinates, a refused stale frame, a takeover, and a recipe run again. The
+  requests went through Instabox's HTTP exec, not SSH, because the machine
+  the check ran from has no SSH route: each call took 0.9 to 2.5 s there,
+  about 0.8 s of it the HTTP round trip. That run found two faults, both
+  fixed: desktop commands gave apps a relative `XDG_CONFIG_HOME`, with which
+  Chromium does not start (`desktopCommand` now makes the profile path
+  absolute), and a panel that hides behind a dialog came back under a new
+  ref (refs of the last `HIDDEN_WINDOWS` hidden windows are now kept).
 - **Not verified:** the success and cost figures quoted in Context come from
-  the research that produced this ADR and were not reproduced. What was
-  measured: Mousepad's window reads as 9 lines of text, against one 1280x800
-  JPEG per look before. The helper was run against Xvfb, xfwm4 and GTK 3 in a
-  container (`tests/server/app/agent/computer-helper.test.ts`), not yet on a
-  sandbox VM with the full Xfce session.
+  the research that produced this ADR and were not reproduced, and the image
+  ceiling was not measured against a provider. What was measured: Mousepad's
+  window reads as 9 lines of text, against one 1280x800 JPEG per look before.
