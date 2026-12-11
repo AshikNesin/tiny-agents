@@ -233,7 +233,7 @@ export function snapshotDiff(
   return { added: isNew.filter(Boolean).length, removed, text: out.join("\n") };
 }
 
-export const HIDDEN_PASSWORD = "[hidden password]";
+const HIDDEN_PASSWORD = "[hidden password]";
 
 export function hidePasswords(tree: string, passwords: ReadonlySet<string>): string {
   if (passwords.size === 0) return tree;
