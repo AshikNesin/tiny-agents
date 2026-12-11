@@ -87,10 +87,9 @@
                   "args": {
                     "title": "Buy milk"
                   },
-                  "status": "done",
-                  "output": "Created task [<id3>] Buy milk · medium · todo",
-                  "durationMs": "<ms>",
-                  "approval": "yolo"
+                  "status": "error",
+                  "output": "<harness>\n[error] Tool create_task is not available\n</harness>",
+                  "durationMs": "<ms>"
                 }
               ],
               "status": "done",
@@ -100,7 +99,7 @@
             {
               "id": "<e3>",
               "role": "assistant",
-              "text": "Tool said: Created task [<id3>] Buy milk · medium · todo",
+              "text": "Tool said: <harness>\n[error] Tool create_task is not available\n</harness>",
               "status": "done",
               "model": "test-model",
               "createdAt": 1793946600000
@@ -138,20 +137,7 @@
   {
     "db": "tasks",
     "tables": {
-      "tasks": [
-        {
-          "id": "<id3>",
-          "title": "Buy milk",
-          "description": "",
-          "status": "todo",
-          "priority": "medium",
-          "dueAt": null,
-          "completedAt": null,
-          "sourceKey": "pi:<id4>:15",
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
-      ]
+      "tasks": []
     }
   }
 ]

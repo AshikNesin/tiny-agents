@@ -627,9 +627,9 @@ describe("MCP connections (header auth, streamable http)", () => {
     expect([...created.data.botIds].sort()).toEqual([ops!.id, shared!.id].sort());
     await until(() => configured.includes(952) && configured.includes(953), "bots reconfigured");
     const capability = installed.get("mcp:demo") as unknown as {
-      extension: { tools: { deferred?: boolean }[] };
+      cataloged?: boolean;
     };
-    expect(capability.extension.tools.every((tool) => tool.deferred === true)).toBe(true);
+    expect(capability.cataloged).toBe(true);
     const opsBot = await call(app, `/api/v1/bots/${ops!.id}`, 200);
     expect(opsBot.data.connectionIds).toEqual([created.data.id]);
     const sharedBot = await call(app, `/api/v1/bots/${shared!.id}`, 200);
@@ -890,15 +890,15 @@ describe("MCP connection lifecycle (the manager owns it)", () => {
     expect(configured.filter((c) => c === 960)).toHaveLength(1);
   }, 30_000);
 
-  it("leaves tool_search to the runtime, however large its connections are", async () => {
+  it("leaves tools capability to the runtime, however large its connections are", async () => {
     await new Promise<void>((resolve) => mcpServer.server.close(() => resolve()));
     await manager.close();
     await startManager(await startMcpServer(300));
     const app = buildApp();
     const big = await createDemo(app, { name: "Big one" });
     await call(app, `/api/v1/connections/${big.data.id}`, 200, { method: "DELETE" });
-    expect(runtimeCalls.install).not.toContain("tool-search");
-    expect(runtimeCalls.uninstall).not.toContain("tool-search");
+    expect(runtimeCalls.install).not.toContain("tools");
+    expect(runtimeCalls.uninstall).not.toContain("tools");
   }, 30_000);
 });
 

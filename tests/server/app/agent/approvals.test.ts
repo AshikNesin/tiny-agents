@@ -128,7 +128,7 @@ describe("capabilities and approvals", () => {
     expect(runtime.listCapabilities()).toEqual([
       expect.objectContaining({ id: "mail", kind: "toolkit", name: "Mail" }),
       expect.objectContaining({ id: "questions", kind: "toolkit" }),
-      expect.objectContaining({ id: "tool-search", kind: "toolkit", auto: true }),
+      expect.objectContaining({ id: "tools", kind: "toolkit", auto: true }),
     ]);
     expect(runtime.listCapabilities()[0]).not.toHaveProperty("extension");
   });

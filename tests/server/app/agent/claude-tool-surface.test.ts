@@ -2,10 +2,10 @@ import { Type } from "typebox";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import {
-  createToolSearchCapability,
   type Capability,
   type CapabilitySelection,
 } from "../../../../packages/agent/src/capabilities";
+import { createToolsCapability } from "../../../../packages/agent/src/tools-primitive";
 import { ToolGate } from "../../../../packages/agent/src/gate";
 import { harnessTools } from "../../../../packages/agent/src/harness-host";
 import { defineToolkit, tool } from "../../../../packages/agent/src/toolkit";
@@ -94,15 +94,15 @@ describe("the harness tool surface", () => {
     expect(surface.tools.map((t) => t.name)).toEqual(["desk_read"]);
   });
 
-  it("offers deferred tools directly and leaves out tool_search, which needs the pi runtime", () => {
+  it("offers cataloged tools directly and leaves out pi-only tools capability", () => {
     const desk = deskToolkit(true);
-    const search = createToolSearchCapability();
+    const tools = createToolsCapability();
     const surface = claudeToolSurface(
       new Map([
         [desk.id, desk],
-        [search.id, search],
+        [tools.id, tools],
       ]),
-      { enabled: ["desk", "tool-search"], permissions: {} },
+      { enabled: ["desk", "tools"], permissions: {} },
     );
     expect(surface.tools.map((t) => t.name)).toEqual(["desk_read", "desk_tidy"]);
   });

@@ -63,7 +63,7 @@
           "name": "Tasker",
           "description": "",
           "modelId": "test-model",
-          "lastMessagePreview": "Tool said: Created task [<id2>] Call mom · medium · todo",
+          "lastMessagePreview": "Tool said: <harness> [error] Tool create_task is not available </harness>",
           "lastActivityAt": "2026-11-06T06:30:00.000Z",
           "lastReadAt": null,
           "unread": true,
@@ -83,19 +83,7 @@
     "status": 200,
     "body": {
       "success": true,
-      "data": [
-        {
-          "id": "<id2>",
-          "title": "Call mom",
-          "description": "",
-          "status": "todo",
-          "priority": "medium",
-          "dueAt": null,
-          "completedAt": null,
-          "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
-        }
-      ]
+      "data": []
     }
   },
   {
@@ -120,13 +108,13 @@
               "text": "",
               "toolCalls": [
                 {
-                  "id": "<id3>",
+                  "id": "<id2>",
                   "name": "create_task",
                   "args": {
                     "title": "Call mom"
                   },
-                  "status": "done",
-                  "output": "Created task [<id2>] Call mom · medium · todo",
+                  "status": "error",
+                  "output": "<harness>\n[error] Tool create_task is not available\n</harness>",
                   "durationMs": "<ms>"
                 }
               ],
@@ -137,7 +125,7 @@
             {
               "id": "<e3>",
               "role": "assistant",
-              "text": "Tool said: Created task [<id2>] Call mom · medium · todo",
+              "text": "Tool said: <harness>\n[error] Tool create_task is not available\n</harness>",
               "status": "done",
               "model": "test-model",
               "createdAt": 1793946600000

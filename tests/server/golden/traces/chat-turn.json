@@ -85,7 +85,9 @@
         "code": "VALIDATION_ERROR",
         "message": "Validation failed",
         "details": {
-          "before": ["Invalid input: expected string, received undefined"]
+          "before": [
+            "Invalid input: expected string, received undefined"
+          ]
         }
       }
     }
@@ -277,7 +279,9 @@
         "code": "VALIDATION_ERROR",
         "message": "Validation failed",
         "details": {
-          "requestId": ["requestId is required"]
+          "requestId": [
+            "requestId is required"
+          ]
         }
       }
     }
