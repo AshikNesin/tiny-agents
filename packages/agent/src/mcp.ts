@@ -161,9 +161,8 @@ export function isUnauthorized(error: unknown): boolean {
   );
 }
 
-export const MCP_DEFER_CHARS = 8_000;
-
 const MCP_DESCRIPTION_MAX = 2_048;
+const MCP_OUTPUT_MAX_CHARS = 30_000;
 
 function clipDescription(text: string): string {
   return text.length <= MCP_DESCRIPTION_MAX ? text : `${text.slice(0, MCP_DESCRIPTION_MAX - 1)}…`;
@@ -203,14 +202,27 @@ export interface McpCapabilityOptions {
   shared?: boolean;
 }
 
-function resultOf(result: McpCallResult): ToolExecutionResult {
+function truncateMiddle(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  const omitted = text.length - maxChars;
+  const head = Math.floor(maxChars * 0.6);
+  const tail = maxChars - head;
+  return `${text.slice(0, head)}\n[… ${omitted} chars omitted …]\n${text.slice(-tail)}`;
+}
+
+function fenceMcpText(toolName: string, text: string): string {
+  const safe = truncateMiddle(text, MCP_OUTPUT_MAX_CHARS);
+  return `<untrusted_tool_output tool="${toolName}">\n${safe}\n</untrusted_tool_output>`;
+}
+
+function resultOf(toolName: string, result: McpCallResult): ToolExecutionResult {
   const output: NonNullable<ToolExecutionResult["output"]> = [];
   for (const block of result.content ?? []) {
     if (block.type === "text" && block.text !== undefined)
-      output.push({ type: "text", text: block.text });
+      output.push({ type: "text", text: fenceMcpText(toolName, block.text) });
     else if (block.type === "image" && block.data && block.mimeType) {
       output.push({ type: "image", data: block.data, mimeType: block.mimeType });
-    } else output.push({ type: "text", text: JSON.stringify(block) });
+    } else output.push({ type: "text", text: fenceMcpText(toolName, JSON.stringify(block)) });
   }
   return { output, ...(result.isError ? { isError: true } : {}) };
 }
@@ -226,22 +238,16 @@ export function createMcpCapability(options: McpCapabilityOptions): Capability {
         ? tool.inputSchema
         : { type: "object" },
   }));
-  const size = sent.reduce(
-    (sum, { name, description, schema }) =>
-      sum + name.length + description.length + JSON.stringify(schema).length,
-    0,
-  );
-  const defer = options.shared === true || size > MCP_DEFER_CHARS;
   const tools = sent.map(({ tool, name, description, schema }) =>
     defineTool({
       name,
       description,
       parameters: Type.Unsafe<Record<string, unknown>>(schema),
-      ...(defer ? { deferred: true } : {}),
+      callers: ["tools"] as const,
       replay: "unsafe",
       execute: async (args, _api, context) => {
         try {
-          return resultOf(await options.call(tool.name, args, context.abortSignal));
+          return resultOf(name, await options.call(tool.name, args, context.abortSignal));
         } catch (error) {
           if (context.abortSignal?.aborted) throw error;
           return {
@@ -262,11 +268,16 @@ export function createMcpCapability(options: McpCapabilityOptions): Capability {
     kind: "connection",
     name: options.name,
     description: options.url,
-    extension: defineExtension({ name: id, tools }),
+    extension: defineExtension({
+      name: id,
+      namespace: { name: options.slug, description: `${options.name} (${options.url})` },
+      tools,
+    }),
     tools: options.tools.map((tool) => ({
       name: mcpToolName(options.slug, tool.name),
       label: tool.title ?? tool.name,
       description: tool.description ?? "",
+      ...(tool.readOnly && !tool.destructive ? { readOnly: true } : {}),
     })),
     ...(options.setupHint ? { setupHint: options.setupHint } : {}),
     ...(options.shared ? { shared: true } : {}),

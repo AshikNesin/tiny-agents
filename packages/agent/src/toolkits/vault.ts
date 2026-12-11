@@ -618,7 +618,7 @@ export function createVaultToolkit(options: VaultToolkitOptions = {}): Capabilit
 
   return defineToolkit({
     id: "vault",
-    deferred: true,
+    cataloged: true,
     name: "Vault",
     description: "Uses your saved logins, cards and API keys without seeing them",
     tools: [vaultTool, vaultList],
