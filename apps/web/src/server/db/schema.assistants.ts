@@ -12,7 +12,7 @@ export const assistants = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     clientId: text("client_id").notNull(),
-    botId: text("bot_id").references(() => bots.id, { onDelete: "set null" }),
+    botId: text("bot_id").references(() => bots.id, { onDelete: "cascade" }),
     conversationId: text("conversation_id"),
     lastCallAt: ms("last_call_at"),
     createdAt: createdAt(),

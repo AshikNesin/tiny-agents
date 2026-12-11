@@ -119,6 +119,7 @@ export const BOT_RESOURCES = {
     llmCalls.botId,
     artifacts.botId,
     chatLog.botId,
+    assistants.botId,
   ),
   chat: released({
     capture: { shape: z.string(), read: (bot) => bot.conversationId },
@@ -173,10 +174,6 @@ export const BOT_RESOURCES = {
     release: (botId) => forgetBotInVault(botId),
   }),
   vaultAudit: retained("the audit log outlives what it audits", [vaultAuditEvents.botId]),
-  assistants: retained(
-    "an outside assistant's connection outlives its bot: the foreign key clears the bot, and the connection goes back to whoami alone until the owner picks another",
-    [assistants.botId],
-  ),
   notificationLog: retained("the record of notifications sent outlives the bot they were about", [
     notificationLog.botId,
   ]),

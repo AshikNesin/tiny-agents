@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "10ae677f-2ef8-4e01-bddd-9e7da1a8a184",
+  "id": "f1a008ca-8790-4740-abec-452f620188fa",
   "prevId": "47873a65-03ce-426d-a693-788c11149584",
   "tables": {
     "bot_chats": {
@@ -4994,7 +4994,7 @@
           "tableTo": "bots",
           "columnsFrom": ["bot_id"],
           "columnsTo": ["id"],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
