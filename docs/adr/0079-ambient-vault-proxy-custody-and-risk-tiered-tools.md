@@ -40,6 +40,19 @@ handles, but using the vault still imposes avoidable token and interaction costs
    base64url, hex, URL-encoded, and JSON-escaped secret forms from upstream
    responses and headers, and pairs with `bindVaultSecretsToProxy` in
    `@tiny-agents/agent` (alongside hex scrubbing in `secretRedactor`).
+5. **End-to-end HTTPS & SSH proxy custody:** `startEgressProxy` supports
+   `tlsIntercept: true` with an in-process pure-Node X.509 v3 CA (`generateLocalCa`)
+   for HTTPS `CONNECT` placeholder substitution, `startSshAgentProxy` provides a
+   host-mediated read-only SSH signing socket (`SSH_AUTH_SOCK`) so private keys
+   never enter the sandbox, and `codemode` supports `vault.ref(handle)`
+   (`⟦vault:handle⟧`) exit substitution in `sandbox.fetch`.
+6. **Consolidated `vault` tool:** `createVaultToolkit` exposes a single deferred
+   `vault` tool (`search`, `bind`, `fill`, `request`, `capture`) alongside
+   `vault_list` for backward compatibility.
+7. **OS Keychain / Secret Service / DPAPI master-key cascade:** `applyGeneratedSecrets`
+   resolves and persists `SECRETS_KEY` through `env → OS keychain (macOS Keychain,
+   Linux Secret Service, Windows DPAPI) → 0600 secrets.json`, configurable via
+   `SECRETS_DISABLE_OS_KEYCHAIN=1`.
 
 ## Consequences
 

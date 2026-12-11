@@ -334,7 +334,10 @@ UI.
   re-seal with its row write), so concurrent writes never lose one another,
   and there is no index to keep (C11).
 - **Keys.** Each purpose (`vault-local`, `connection`) gets its own AES-256-GCM
-  key, derived from `SECRETS_KEY` with HKDF-SHA256. Every write uses a fresh
+  key, derived from `SECRETS_KEY` with HKDF-SHA256. When `SECRETS_KEY` is not
+  set in the environment, startup resolves or stores it through the OS keyring
+  cascade (macOS Keychain, Linux Secret Service, Windows DPAPI; disable with
+  `SECRETS_DISABLE_OS_KEYCHAIN=1`), falling back to `0600` `secrets.json`. Every write uses a fresh
   IV. Values are stored as `v2:<kid>:<iv>:<tag>:<ciphertext>`, where `kid`
   fingerprints the key. `SECRETS_KEY` must hold at least 32 bytes of key
   material (counted after base64 or hex decoding) to seal; a shorter one keeps

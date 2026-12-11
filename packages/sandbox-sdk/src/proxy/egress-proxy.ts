@@ -1,8 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import https from "node:https";
 import net from "node:net";
 import { isIP } from "node:net";
+import tls from "node:tls";
+import { generateLocalCa, type LocalCa } from "./tls-ca";
 
 export const PROXY_PLACEHOLDER_PREFIX = "ta_ph_";
 
@@ -33,11 +36,15 @@ export interface EgressProxyOptions {
   allowLoopback?: boolean;
   listenHost?: string;
   listenPort?: number;
+  tlsIntercept?: boolean;
+  ca?: LocalCa;
+  upstreamCaPem?: string;
 }
 
 export interface EgressProxyExplanation {
   url: string;
   defaultAction: "allow" | "deny";
+  tlsIntercept: boolean;
   allowedHosts: readonly string[];
   secretBindings: readonly {
     id: string;
@@ -50,6 +57,7 @@ export interface EgressProxyExplanation {
 export interface EgressProxy {
   readonly url: string;
   readonly port: number;
+  readonly caCertPem?: string;
   bindSecret(binding: ProxySecretBinding): BoundSecret;
   revoke(id: string): void;
   explain(): EgressProxyExplanation;
@@ -166,6 +174,8 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
   const defaultAction = options.defaultAction ?? "deny";
   const baseAllowedHosts = (options.allowedHosts ?? []).map((h) => h.toLowerCase());
   const allowLoopback = options.allowLoopback ?? false;
+  const tlsIntercept = options.tlsIntercept ?? false;
+  const localCa = tlsIntercept ? (options.ca ?? generateLocalCa()) : undefined;
   const bindings = new Map<string, StoredBinding>();
 
   const allAllowedHosts = (): string[] => {
@@ -187,19 +197,12 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
     res.end(reason);
   };
 
-  const server = http.createServer(async (req: IncomingMessage, res: ServerResponse) => {
-    const rawUrl = req.url ?? "";
-    let target: URL;
-    try {
-      target = new URL(rawUrl);
-    } catch {
-      sendDenied(res, 400, "Proxy requires an absolute URL.");
-      return;
-    }
-    if (target.protocol !== "http:") {
-      sendDenied(res, 400, `Unsupported proxy protocol: ${target.protocol}`);
-      return;
-    }
+  const forwardRequest = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    target: URL,
+    preResolvedAddress?: string,
+  ) => {
     const host = target.hostname.toLowerCase();
     const method = (req.method ?? "GET").toUpperCase();
     if (!hostPermitted(host)) {
@@ -208,7 +211,7 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
     }
     let address: string;
     try {
-      address = await resolveSafeAddress(host, allowLoopback);
+      address = preResolvedAddress ?? (await resolveSafeAddress(host, allowLoopback));
     } catch (error) {
       sendDenied(res, 403, error instanceof Error ? error.message : String(error));
       return;
@@ -286,42 +289,74 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
         }
       }
 
-      const upstream = http.request(
-        {
-          host: address,
-          port: target.port ? Number(target.port) : 80,
-          method,
-          path: requestPath,
-          headers: { ...headers, host: target.host },
-        },
-        (upRes) => {
-          const resChunks: Buffer[] = [];
-          upRes.on("data", (chunk: Buffer) => resChunks.push(chunk));
-          upRes.on("end", () => {
-            const raw = Buffer.concat(resChunks);
-            const safe = redactSecrets(raw, activeSecrets);
-            const outHeaders: Record<string, string | string[] | undefined> = {};
-            for (const [k, v] of Object.entries(upRes.headers)) {
-              if (v === undefined) continue;
-              outHeaders[k] = Array.isArray(v)
-                ? v.map((item) =>
-                    redactSecrets(Buffer.from(item, "utf8"), activeSecrets).toString("utf8"),
-                  )
-                : redactSecrets(Buffer.from(v, "utf8"), activeSecrets).toString("utf8");
-            }
-            delete outHeaders["transfer-encoding"];
-            outHeaders["content-length"] = String(safe.length);
-            res.writeHead(upRes.statusCode ?? 502, outHeaders);
-            res.end(safe);
-          });
-        },
-      );
+      const onResponse = (upRes: IncomingMessage) => {
+        const resChunks: Buffer[] = [];
+        upRes.on("data", (chunk: Buffer) => resChunks.push(chunk));
+        upRes.on("end", () => {
+          const raw = Buffer.concat(resChunks);
+          const safe = redactSecrets(raw, activeSecrets);
+          const outHeaders: Record<string, string | string[] | undefined> = {};
+          for (const [k, v] of Object.entries(upRes.headers)) {
+            if (v === undefined) continue;
+            outHeaders[k] = Array.isArray(v)
+              ? v.map((item) =>
+                  redactSecrets(Buffer.from(item, "utf8"), activeSecrets).toString("utf8"),
+                )
+              : redactSecrets(Buffer.from(v, "utf8"), activeSecrets).toString("utf8");
+          }
+          delete outHeaders["transfer-encoding"];
+          outHeaders["content-length"] = String(safe.length);
+          res.writeHead(upRes.statusCode ?? 502, outHeaders);
+          res.end(safe);
+        });
+      };
+
+      const upstream =
+        target.protocol === "https:"
+          ? https.request(
+              {
+                host: address,
+                port: target.port ? Number(target.port) : 443,
+                method,
+                path: requestPath,
+                headers: { ...headers, host: target.host },
+                servername: isIP(host) === 0 ? host : undefined,
+                ...(options.upstreamCaPem ? { ca: options.upstreamCaPem } : {}),
+              },
+              onResponse,
+            )
+          : http.request(
+              {
+                host: address,
+                port: target.port ? Number(target.port) : 80,
+                method,
+                path: requestPath,
+                headers: { ...headers, host: target.host },
+              },
+              onResponse,
+            );
       upstream.on("error", (error) => {
         sendDenied(res, 502, `Upstream error: ${error.message}`);
       });
       if (body.length > 0) upstream.write(body);
       upstream.end();
     });
+  };
+
+  const server = http.createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    const rawUrl = req.url ?? "";
+    let target: URL;
+    try {
+      target = new URL(rawUrl);
+    } catch {
+      sendDenied(res, 400, "Proxy requires an absolute URL.");
+      return;
+    }
+    if (target.protocol !== "http:") {
+      sendDenied(res, 400, `Unsupported proxy protocol: ${target.protocol}`);
+      return;
+    }
+    await forwardRequest(req, res, target);
   });
 
   server.on("connect", async (req, clientSocket, head) => {
@@ -344,6 +379,30 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
       const msg = error instanceof Error ? error.message : String(error);
       clientSocket.write(`HTTP/1.1 403 Forbidden\r\n\r\n${msg}\n`);
       clientSocket.destroy();
+      return;
+    }
+    if (localCa) {
+      clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      const leaf = localCa.certForHost(host);
+      const tlsSocket = new tls.TLSSocket(clientSocket, {
+        isServer: true,
+        key: leaf.keyPem,
+        cert: leaf.certPem,
+      });
+      const innerServer = http.createServer(async (innerReq, innerRes) => {
+        const authority = port === 443 ? host : `${host}:${port}`;
+        let target: URL;
+        try {
+          target = new URL(innerReq.url ?? "/", `https://${authority}`);
+        } catch {
+          sendDenied(innerRes, 400, "Invalid HTTPS request path.");
+          return;
+        }
+        await forwardRequest(innerReq, innerRes, target, address);
+      });
+      tlsSocket.on("error", () => clientSocket.destroy());
+      innerServer.emit("connection", tlsSocket);
+      if (head.length > 0) tlsSocket.unshift(head);
       return;
     }
     const upstream = net.connect(port, address, () => {
@@ -374,6 +433,7 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
   return {
     url,
     port,
+    ...(localCa ? { caCertPem: localCa.caCertPem } : {}),
     bindSecret(binding) {
       const id = binding.id ?? `sec_${randomBytes(6).toString("hex")}`;
       const placeholder =
@@ -404,6 +464,7 @@ export async function startEgressProxy(options: EgressProxyOptions = {}): Promis
       return {
         url,
         defaultAction,
+        tlsIntercept,
         allowedHosts: allAllowedHosts(),
         secretBindings: [...bindings.values()].map((b) => ({
           id: b.id,
