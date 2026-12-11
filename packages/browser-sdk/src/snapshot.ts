@@ -232,3 +232,23 @@ export function snapshotDiff(
   });
   return { added: isNew.filter(Boolean).length, removed, text: out.join("\n") };
 }
+
+export const HIDDEN_PASSWORD = "[hidden password]";
+
+export function hidePasswords(tree: string, passwords: ReadonlySet<string>): string {
+  if (passwords.size === 0) return tree;
+  return tree.replace(/^(\s*- textbox\b.*?\]): (.+)$/gm, (line, head: string, value: string) =>
+    passwords.has(value) || passwords.has(unquotedSnapshotValue(value))
+      ? `${head}: ${HIDDEN_PASSWORD}`
+      : line,
+  );
+}
+
+function unquotedSnapshotValue(value: string): string {
+  if (!value.startsWith('"')) return value;
+  try {
+    return String(JSON.parse(value));
+  } catch {
+    return value;
+  }
+}
