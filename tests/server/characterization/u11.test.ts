@@ -97,16 +97,16 @@ describe("U11: screenshots while the owner drives", () => {
 
     const fake = fakeComputer();
     computers = createComputerSessions({ transport: fake.transport });
-    const computerTools = createComputerToolkit({ sessions: computers, settleMs: 0 });
+    const computerTools = createComputerToolkit({ sessions: computers });
     await computers.acquire("shared");
     await computers.setDriver("shared", "human");
 
-    const computerShot = await run(computerTools, "computer_screenshot");
+    const computerShot = await run(computerTools, "computer_gui", { op: "capture" });
     expect(computerShot.isError).toBe(true);
     expect(computerShot.text).toBe(
       "The owner is driving the computer, so screenshots are paused. Wait for them to hand it back, or continue without the computer.",
     );
     expect(computerShot.images).toEqual([]);
-    expect(fake.log.filter((entry) => entry.method === "screenshot")).toEqual([]);
+    expect(fake.log.filter((entry) => entry.method === "capture")).toEqual([]);
   });
 });

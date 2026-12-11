@@ -16,7 +16,7 @@ import {
   X_WAIT_SECONDS,
 } from "@tiny-agents/sandbox-sdk/stack";
 
-export const COMPUTER_STACK_VERSION = "v1";
+export const COMPUTER_STACK_VERSION = "v2";
 
 export const COMPUTER_PROFILES_DIR = ".tiny-agents/computer-profiles";
 
@@ -41,6 +41,9 @@ export const COMPUTER_PACKAGES = [
   "xdg-utils",
   "libgtk-3-bin",
   "python3",
+  "python3-gi",
+  "gir1.2-atspi-2.0",
+  "at-spi2-core",
   "fonts-dejavu-core",
   "fonts-liberation",
   "fonts-noto-color-emoji",
@@ -121,6 +124,13 @@ export const DESKTOP_ENV_FILE = ".desktop-env";
 
 const WM_WAIT_SECONDS = 30;
 
+const ACCESSIBILITY_ENV = [
+  "GTK_MODULES=gail:atk-bridge",
+  "QT_ACCESSIBILITY=1",
+  "QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1",
+  "ACCESSIBILITY_ENABLED=1",
+];
+
 const XFCE_SEED: Record<string, string> = {
   "xfce4-panel.xml": `<?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-panel" version="1.0">
@@ -157,6 +167,13 @@ const XFCE_SEED: Record<string, string> = {
   <property name="general" type="empty">
     <property name="use_compositing" type="bool" value="false"/>
     <property name="workspace_count" type="int" value="1"/>
+  </property>
+</channel>
+`,
+  "xsettings.xml": `<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="CursorBlink" type="bool" value="false"/>
   </property>
 </channel>
 `,
@@ -356,6 +373,7 @@ s.close()')"`,
         'export XDG_DATA_HOME="$PROFILE/data"',
         'export PATH="$PROFILE/bin:\\$PATH"',
         "export DBUS_SESSION_BUS_ADDRESS='${DBUS_SESSION_BUS_ADDRESS:-}'",
+        ...ACCESSIBILITY_ENV.map((pair) => `export ${pair}`),
         "TA_ENV_EOF",
         `( . "$PROFILE/${DESKTOP_ENV_FILE}" && exec setsid nohup xfce4-session </dev/null >"$SLOG" 2>&1 ${RELEASE_LOCK} ) &`,
         `echo "$!" >> "$PROFILE/${DESKTOP_PID_FILE}"`,

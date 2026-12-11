@@ -1,4 +1,5 @@
 import type { ComputerDesktop, ComputerTransport } from "@tiny-agents/computer-sdk";
+import { survived } from "@tiny-agents/sandbox-sdk/ssh";
 import type { BrowserClock } from "./browser-sessions";
 import {
   createLiveSessions,
@@ -107,6 +108,11 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
     handBackIdle: (profile) => void live.handBack(profile),
   });
 
+  const ownerTakes = (profile: string) => {
+    const entry = live.takeOver(profile);
+    void entry?.desktop.interrupt().catch(survived("stopping the bot's input for the owner"));
+  };
+
   const manager: ComputerSessions = {
     width,
     height,
@@ -125,7 +131,7 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
       }),
     async setDriver(profile, driver) {
       if (driver === "human") {
-        live.takeOver(profile);
+        ownerTakes(profile);
         live.ownerInput(profile);
       } else live.handBack(profile);
     },
@@ -134,7 +140,7 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
     async requestTakeover(profile, reason, ms) {
       const entry = await live.open(profile);
       if (live.peek(profile) !== entry) return "released";
-      live.takeOver(profile);
+      ownerTakes(profile);
       entry.takeover = { reason, since: clock.now() };
       return (await live.waitForHandBack(entry, ms)) ? "released" : "timeout";
     },

@@ -1,4 +1,5 @@
 import type {
+  AxOutcome,
   ComputerDesktop,
   ComputerTransport,
   ComputerWindow,
@@ -11,6 +12,12 @@ import {
 
 export const FAKE_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
+export const FAKE_TREE = [
+  'w1 frame "Untitled 1 - Mousepad" (mousepad) [active]',
+  ' w1:r1 menu "File"',
+  ' w1:r2 text "" [focused]',
+].join("\n");
+
 export interface FakeComputer {
   transport: ComputerTransport;
   log: { method: string; args?: unknown; profile: string }[];
@@ -18,6 +25,9 @@ export interface FakeComputer {
   wiped: string[];
   windows: ComputerWindow[];
   typedSecrets: { value: string; binding: WindowBinding }[];
+  interrupts: string[];
+  nextOutcome: Partial<AxOutcome> | undefined;
+  guiChangesScreen: boolean;
   killNext(profile: string): void;
   failNextOpen(message: string): void;
   holdOpens(): () => void;
@@ -30,6 +40,8 @@ export function fakeComputer(): FakeComputer {
   const wiped: string[] = [];
   const typedSecrets: FakeComputer["typedSecrets"] = [];
   const dying = new Set<string>();
+  const interrupts: string[] = [];
+  let screen = 1;
   const desktops = new Map<string, ComputerDesktop>();
   let openFailure: string | undefined;
   let hold: Promise<void> | undefined;
@@ -93,6 +105,40 @@ export function fakeComputer(): FakeComputer {
           await call("actions", list);
           return { applied: list.length };
         },
+        async observe(observeOptions) {
+          await call("observe", observeOptions);
+          return { text: FAKE_TREE, windows: 1, nodes: 3, truncated: false };
+        },
+        async act(list) {
+          await call("act", list);
+          const outcome = fake.nextOutcome;
+          fake.nextOutcome = undefined;
+          screen++;
+          return {
+            applied: list.length,
+            effect: "confirmed",
+            diff: '+ w1:r9 menu item "Save As..."',
+            changes: 1,
+            active: 'w1 frame "Untitled 1 - Mousepad" (mousepad) [active]',
+            focus: 'w1:r1 menu "File" [focused]',
+            ...outcome,
+          };
+        },
+        async capture() {
+          await call("capture");
+          return { frame: `f${screen}`, image: FAKE_JPEG, unchanged: false };
+        },
+        async gui(frame, list) {
+          await call("gui", { frame, actions: list });
+          if (frame !== `f${screen}`) {
+            return { applied: 0, refused: `Action 1: the windows moved since frame ${frame}.` };
+          }
+          if (fake.guiChangesScreen) screen++;
+          return { applied: list.length };
+        },
+        async interrupt() {
+          interrupts.push(profile);
+        },
         async typeSecret(value, binding) {
           await call("typeSecret", { binding });
           const active = windows.find((w) => w.active);
@@ -119,13 +165,16 @@ export function fakeComputer(): FakeComputer {
     },
   };
 
-  return {
+  const fake: FakeComputer = {
     transport,
     log,
     opened,
     wiped,
     windows,
     typedSecrets,
+    interrupts,
+    nextOutcome: undefined,
+    guiChangesScreen: true,
     killNext: (profile) => void dying.add(profile),
     failNextOpen: (message) => void (openFailure = message),
     holdOpens() {
@@ -138,4 +187,5 @@ export function fakeComputer(): FakeComputer {
     },
     desktop: (profile) => desktops.get(profile),
   };
+  return fake;
 }

@@ -324,7 +324,7 @@ describe("the desktop stack's setup sequence", () => {
     }
     reply = { exitCode: 95 };
     await expect(desktop.openApp("org.gnome.Calc")).rejects.toThrow(
-      new Error('No application "org.gnome.Calc". Use computer_list_apps for the ids.'),
+      new Error('No application "org.gnome.Calc". List the ids with computer_ax apps.'),
     );
     reply = { exitCode: 96 };
     await expect(desktop.openApp("org.gnome.Calc")).resolves.toBeUndefined();

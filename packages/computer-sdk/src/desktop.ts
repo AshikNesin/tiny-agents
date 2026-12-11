@@ -39,6 +39,82 @@ export type ComputerAction =
   | { action: "key"; keys: string | string[]; repeat?: number }
   | { action: "wait"; ms: number };
 
+export type AxTarget = { ref: string } | { name: string; role?: string };
+
+export type AxAction =
+  | ({ do: "click"; button?: MouseButton; count?: number } & AxTarget)
+  | ({ do: "fill"; text: string } & AxTarget)
+  | { do: "type"; text: string; ref?: string; name?: string; role?: string }
+  | { do: "key"; keys: string | string[]; repeat?: number }
+  | { do: "wait"; ms: number }
+  | { do: "open_app"; app: string }
+  | { do: "focus_window"; window: string }
+  | { do: "close_window"; window: string };
+
+export interface ObserveOptions {
+  window?: string;
+  max?: number;
+  windowsOnly?: boolean;
+}
+
+export interface AxObservation {
+  text: string;
+  windows: number;
+  nodes: number;
+  truncated: boolean;
+}
+
+export type AxEffect = "confirmed" | "unverifiable" | "suspected_noop" | "refused";
+export type EscalationHint = "px" | "foreground";
+
+export interface AxOutcome {
+  applied: number;
+  effect: AxEffect;
+  hint?: EscalationHint;
+  error?: string;
+  diff: string;
+  changes: number;
+  active: string;
+  focus: string;
+}
+
+export interface Frame {
+  frame: string;
+  image: Buffer;
+  unchanged: boolean;
+}
+
+export type GuiAction =
+  | {
+      do: "click";
+      x: number;
+      y: number;
+      button?: MouseButton;
+      count?: number;
+      modifiers?: KeyModifier[];
+    }
+  | { do: "move"; x: number; y: number }
+  | { do: "drag"; from_x: number; from_y: number; to_x: number; to_y: number }
+  | { do: "scroll"; x: number; y: number; direction: ScrollDirection; amount?: number }
+  | { do: "type"; text: string }
+  | { do: "key"; keys: string | string[]; repeat?: number }
+  | { do: "wait"; ms: number };
+
+export interface GuiOutcome {
+  applied: number;
+  refused?: string;
+}
+
+export class DesktopRefusedError extends Error {
+  constructor(
+    message: string,
+    readonly hint?: EscalationHint,
+  ) {
+    super(message);
+    this.name = "DesktopRefusedError";
+  }
+}
+
 const TARGET_MOVED = Symbol.for("@tiny-agents/target-moved");
 
 export class WindowMismatchError extends Error {
@@ -82,6 +158,11 @@ export interface ComputerDesktop {
   clipboardSet(text: string): Promise<void>;
   typeSecret(text: string, binding: WindowBinding): Promise<void>;
   actions(list: readonly ComputerAction[]): Promise<{ applied: number }>;
+  observe(options?: ObserveOptions): Promise<AxObservation>;
+  act(actions: readonly AxAction[]): Promise<AxOutcome>;
+  capture(): Promise<Frame>;
+  gui(frame: string, actions: readonly GuiAction[]): Promise<GuiOutcome>;
+  interrupt(): Promise<void>;
   onDisconnect?(listener: () => void): void;
   close(): Promise<void>;
 }

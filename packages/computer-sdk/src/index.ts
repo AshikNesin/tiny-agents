@@ -8,7 +8,18 @@ export {
 } from "./computer";
 export {
   DesktopGoneError,
+  DesktopRefusedError,
   WindowMismatchError,
+  type AxAction,
+  type AxEffect,
+  type AxObservation,
+  type AxOutcome,
+  type AxTarget,
+  type EscalationHint,
+  type Frame,
+  type GuiAction,
+  type GuiOutcome,
+  type ObserveOptions,
   type ComputerAction,
   type ComputerApp,
   type ComputerDesktop,

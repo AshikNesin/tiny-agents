@@ -1,6 +1,6 @@
 # ADR 0082: Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision
 
-- Status: **proposed** (amends [0006](0006-computer-is-a-desktop-on-the-sandbox-vm.md), [0073](0073-browser-and-computer-sdks.md); builds on [0058](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md), [0080](0080-frozen-tool-surface-and-universal-codemode.md))
+- Status: **accepted**; phases 0 to 3 built as recorded under [As built](#as-built), phase 4 not started (amends [0006](0006-computer-is-a-desktop-on-the-sandbox-vm.md), [0073](0073-browser-and-computer-sdks.md); builds on [0058](0058-secrets-reach-the-sandbox-through-trusted-paths-only.md), [0080](0080-frozen-tool-surface-and-universal-codemode.md))
 - Date: 2026-12-11
 
 ## Context
@@ -271,3 +271,68 @@ phase independently shippable and testable.
   [ADR 0080](0080-frozen-tool-surface-and-universal-codemode.md); platform
   capabilities are negotiated by the daemon and reported in observation
   metadata and structured refusals.
+
+## As built
+
+Phases 0 to 3 shipped together on 2026-12-11. Where the code differs from the
+plan above, this section is the record.
+
+- **A helper per call, not a daemon on a stream.** `SandboxConnection` has
+  `exec`, `pty` and `forward`, and no exec that stays open; its SSH
+  connection is pooled, so one `exec` costs one channel, not a new login. The
+  thing a long-lived process was needed for is remembering which ref means
+  which element between `observe` and `act`. A file in the profile directory
+  does that. So the VM runs a Python script
+  (`packages/computer-sdk/src/helper-script.ts`) once per call: it reads one
+  JSON request per line on stdin and writes one JSON reply per line, which is
+  the protocol decision 2 describes. Keeping the script open on a stream later
+  changes the transport and nothing else. Measured on a real Xfce window
+  manager and Mousepad, `observe` took 0.12 s and a three-action batch with
+  its settle waits 1.9 s. The price is a Python start per call and settling by
+  polling the tree instead of listening for its events.
+- **The input lock and the lease epoch are two files.** The helper holds
+  `flock` on a lock file for the length of a request. When the owner takes
+  over, `ComputerDesktop.interrupt` writes a higher number to the epoch file;
+  the helper compares each request's epoch with the file before every action
+  of a batch and stops when it is behind.
+- **A semantic click is a real pointer click.** The helper moves the pointer
+  to the element's centre, raises its window if another is in front, checks
+  that the window under the pointer belongs to the element's process, then
+  clicks. AT-SPI's own `doAction` was not used: it can block the caller while
+  the dialog it opened is on screen.
+- **Actions can name their target.** Hidden menu items are left out of the
+  tree, so a ref for "Save As" does not exist until the File menu is open. An
+  action may give a name instead of a ref and is resolved when it runs, so a
+  menu path is one call. A name that fits several elements is refused with
+  the candidates listed.
+- **A frame binds the whole window layout.** A coordinate action is refused
+  when any managed window's position or size, or the active window, differs
+  from the frame's. The per-point z-order check in decision 2 needs the
+  stacking list, which xfwm4 did not publish in testing.
+- **No second resizer.** The desktop defaults to 1280x800 and may be at most
+  1920x1200 (`parseDesktopSize`), and pi-durable's `fit-images` extension
+  already resizes any tool image over the model's limit and tells the model
+  the scale. The 1456 px cap is therefore met by the default and not enforced
+  by new code.
+- **Unchanged frames are skipped only after `act`.** An explicit `capture`
+  always returns the picture, because a compaction may have removed the one
+  the model saw.
+- **Reads never ask.** A tool has one permission, and `computer_ax` mixes
+  reading with acting. Its gate plans per call (`gate.plan` in
+  `packages/agent/src/toolkits/computer.ts`): observing never asks, acting
+  follows the owner's setting, and closing a window, a closing shortcut and
+  reading the clipboard always ask, as their own tools did.
+- **The image ceiling trades tokens for cache hits.** The numbers are
+  `ROOMY_KEEP_IMAGES` and `ROOMY_DROP_STEP` in
+  `packages/agent/src/context-trim.ts`. A run that takes many screenshots now
+  carries more of them in every request; cached input is billed at a fraction
+  of fresh input, so this costs less than a rewrite only when rewrites were
+  missing the cache. This was not measured against a provider.
+- **Not built:** Chrome on the desktop's display and recorded `computer_ax`
+  skills (both optional in phase 3), a Wayland backend, and phase 4.
+- **Not verified:** the success and cost figures quoted in Context come from
+  the research that produced this ADR and were not reproduced. What was
+  measured: Mousepad's window reads as 9 lines of text, against one 1280x800
+  JPEG per look before. The helper was run against Xvfb, xfwm4 and GTK 3 in a
+  container (`tests/server/app/agent/computer-helper.test.ts`), not yet on a
+  sandbox VM with the full Xfce session.

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Context as PiContext } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
+import type { ImageContent, Message } from "@earendil-works/pi-ai";
 import { until } from "../../fixtures/until";
+import { imageSize, trimOldImages } from "../../../../packages/agent/src/context-trim";
 import {
   fauxAssistantMessage,
   fauxText,
@@ -79,7 +81,7 @@ function counts(context: PiContext) {
 }
 
 describe("context trim", () => {
-  it("sends only the newest screenshots, dropping old ones ten at a time, and keeps the owner's images", async () => {
+  it("keeps every small screenshot, so a desktop run never rewrites what the provider cached", async () => {
     const seen: { toolResults: number; images: number; userImages: number }[] = [];
     const runtime = await openTestRuntime({
       storePath: ":memory:",
@@ -105,8 +107,7 @@ describe("context trim", () => {
       });
       await until(() => seen.length === 15 && !runtime.isBusy(ref), "the run to finish");
 
-      expect(seen.map((s) => s.images)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 3, 4]);
-      expect(seen[14].toolResults).toBe(14);
+      expect(seen.map((s) => s.images)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
       expect(seen.every((s) => s.userImages === 1)).toBe(true);
     } finally {
       await runtime.close();
@@ -177,5 +178,100 @@ describe("context trim", () => {
     } finally {
       await runtime.close();
     }
+  });
+});
+
+function png(width: number, height: number, padding = 0): ImageContent {
+  const bytes = Buffer.alloc(24 + padding);
+  bytes.writeUInt32BE(0x89504e47, 0);
+  bytes.writeUInt32BE(0x0d0a1a0a, 4);
+  bytes.writeUInt32BE(13, 8);
+  bytes.write("IHDR", 12, "latin1");
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return { type: "image", data: bytes.toString("base64"), mimeType: "image/png" };
+}
+
+function jpeg(width: number, height: number, before = 0): ImageContent {
+  const comment = Buffer.alloc(4 + before);
+  comment.writeUInt16BE(0xfffe, 0);
+  comment.writeUInt16BE(2 + before, 2);
+  const frame = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0, 0, 0, 0, 0x03, 1, 0x22, 0]);
+  frame.writeUInt16BE(height, 5);
+  frame.writeUInt16BE(width, 7);
+  return {
+    type: "image",
+    data: Buffer.concat([Buffer.from([0xff, 0xd8]), comment, frame]).toString("base64"),
+    mimeType: "image/jpeg",
+  };
+}
+
+const shot = (image: ImageContent, id: number): Message => ({
+  role: "toolResult",
+  toolCallId: `call-${id}`,
+  toolName: "computer_gui",
+  content: [{ type: "text", text: `shot ${id}` }, image],
+  isError: false,
+  timestamp: id,
+});
+
+const shownImages = (messages: readonly Message[]): number[] =>
+  messages.flatMap((message, index) =>
+    message.role === "toolResult" && message.content.some((block) => block.type === "image")
+      ? [index]
+      : [],
+  );
+
+describe("which screenshots a request keeps", () => {
+  it("reads an image's size from its header alone", () => {
+    expect(imageSize(png(1280, 800))).toEqual({ width: 1280, height: 800 });
+    expect(imageSize(jpeg(1456, 910))).toEqual({ width: 1456, height: 910 });
+    expect(imageSize(jpeg(640, 480, 20_000))).toEqual({ width: 640, height: 480 });
+    expect(imageSize({ type: "image", data: "R0lGODlhAQABAAAAACw=", mimeType: "image/gif" })).toBe(
+      undefined,
+    );
+  });
+
+  it("keeps 79 small screenshots whole and retires the oldest 40 in one go at the 80th", () => {
+    const run = (count: number) =>
+      Array.from({ length: count }, (_, id) => shot(jpeg(1280, 800), id));
+    const before = run(79);
+    expect(trimOldImages(before)).toBe(before);
+    expect(shownImages(trimOldImages(run(80)))).toEqual(
+      Array.from({ length: 40 }, (_, index) => index + 40),
+    );
+    expect(shownImages(trimOldImages(run(119)))[0]).toBe(40);
+    expect(shownImages(trimOldImages(run(120)))[0]).toBe(80);
+  });
+
+  it("counts the owner's images toward the ceiling and never drops them", () => {
+    const owner: Message = {
+      role: "user",
+      content: [{ type: "text", text: "see these" }, png(800, 600), png(800, 600)],
+      timestamp: 0,
+    };
+    const run = [owner, ...Array.from({ length: 78 }, (_, id) => shot(png(1280, 800), id + 1))];
+    const trimmed = trimOldImages(run);
+    expect(trimmed[0]).toBe(owner);
+    expect(shownImages(trimmed)).toEqual(Array.from({ length: 38 }, (_, index) => index + 41));
+  });
+
+  it("falls back to the newest few once any image is too large for a many-image request", () => {
+    const run = [
+      shot(png(2400, 1200), 0),
+      ...Array.from({ length: 12 }, (_, id) => shot(png(1280, 800), id + 1)),
+    ];
+    expect(shownImages(trimOldImages(run))).toEqual([10, 11, 12]);
+    const unreadable: ImageContent = { type: "image", data: "AAAA", mimeType: "image/webp" };
+    const odd = [shot(unreadable, 0), ...run.slice(1)];
+    expect(shownImages(trimOldImages(odd))).toEqual([10, 11, 12]);
+  });
+
+  it("retires a batch early when the images together pass 20 MB", () => {
+    const megabyte = 1024 * 1024;
+    const run = Array.from({ length: 45 }, (_, id) => shot(png(1280, 800, megabyte / 2), id));
+    expect(shownImages(trimOldImages(run))).toEqual([40, 41, 42, 43, 44]);
+    const light = Array.from({ length: 39 }, (_, id) => shot(png(1280, 800, megabyte / 2), id));
+    expect(trimOldImages(light)).toBe(light);
   });
 });

@@ -2,11 +2,12 @@ import { Type } from "typebox";
 import type { JsonObject } from "@earendil-works/pi-durable";
 import { tool } from "../toolkit";
 import { refuseUnattended, unattendedOnce } from "../waiting";
+import type { Frame } from "@tiny-agents/sandbox/computer";
 import type { ComputerDesktop, ComputerToolkitOptions } from "./computer-desktop";
 import { fail } from "./result";
 
 export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitOptions) {
-  const { sessions, profileOf, unavailable, describe, image } = desktop;
+  const { sessions, profileOf, unavailable, describe, frameBlocks } = desktop;
   const takeoverWaitMs = options.takeoverWaitMs ?? 15 * 60_000;
   const tracker = options.ownerWaits;
   return tool({
@@ -64,10 +65,10 @@ export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitO
         };
       }
       const live = sessions.get(profile);
-      let shot: Buffer | undefined;
+      let shot: Frame | undefined;
       let shotProblem: string | undefined;
       try {
-        shot = await live?.desktop.screenshot();
+        shot = await live?.desktop.capture();
       } catch (error) {
         shotProblem = describe(error);
       }
@@ -79,7 +80,7 @@ export function takeoverTool(desktop: ComputerDesktop, options: ComputerToolkitO
               ? "The owner handed the computer back. This is what they left:"
               : `The owner handed the computer back. ${shotProblem ? `The screenshot of what they left failed: ${shotProblem}` : "The desktop is not running, so there is no screenshot of what they left."}`,
           },
-          ...(shot ? [image(shot)] : []),
+          ...(shot ? frameBlocks(conversation, shot, "send") : []),
         ],
         details: {
           takeover: { status: "released", reason },

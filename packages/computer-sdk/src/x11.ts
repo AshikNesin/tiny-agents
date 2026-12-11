@@ -21,6 +21,8 @@ import {
   type ScrollDirection,
   type WindowBinding,
 } from "./desktop";
+import { createDesktopHelper } from "./helper";
+import { DESKTOP_HELPER_FILE, DESKTOP_HELPER_SOURCE } from "./helper-script";
 import {
   COMPUTER_PROFILES_DIR,
   computerVmStack,
@@ -200,6 +202,22 @@ function actionsBody(list: readonly ComputerAction[]): string {
     .join("\n");
 }
 
+const HELPER_PYTHON = "/usr/bin/python3";
+const EPOCH_FILE = ".desktop-epoch";
+const HELPER_TIMEOUT_MS = 90_000;
+
+function installHelperBody(): string {
+  return `cat > "$PROFILE/${DESKTOP_HELPER_FILE}"`;
+}
+
+function helperBody(): string {
+  return `export DISPLAY\nexec ${HELPER_PYTHON} "$PROFILE/${DESKTOP_HELPER_FILE}" "$PROFILE"`;
+}
+
+function epochBody(epoch: number): string {
+  return `printf '%s' ${int(epoch, "epoch")} > "$PROFILE/${EPOCH_FILE}.tmp" && mv "$PROFILE/${EPOCH_FILE}.tmp" "$PROFILE/${EPOCH_FILE}"`;
+}
+
 function listWindowsBody(): string {
   return [
     `${TOOLS.wmctrl} -l -x`,
@@ -211,7 +229,8 @@ function listWindowsBody(): string {
 const WINDOW_ID = /^0x[0-9a-f]{1,8}$/i;
 
 export function checkWindowId(id: string): string {
-  if (!WINDOW_ID.test(id)) throw new Error(`Not a window id: ${id}. Use computer_list_windows.`);
+  if (!WINDOW_ID.test(id))
+    throw new Error(`Not a window id: ${id}. Observe with computer_ax for the windows.`);
   return id.toLowerCase();
 }
 
@@ -245,7 +264,8 @@ function listAppsBody(): string {
 const APP_ID = /^[\w.+-]{1,128}$/;
 
 export function openAppBody(id: string): string {
-  if (!APP_ID.test(id)) throw new Error(`Not an application id: ${id}. Use computer_list_apps.`);
+  if (!APP_ID.test(id))
+    throw new Error(`Not an application id: ${id}. List the ids with computer_ax apps.`);
   return [
     `ID=${shQuote(id)}`,
     'F=""',
@@ -409,9 +429,13 @@ export function createX11ComputerTransport(
         body: string,
         what: string,
         stdin?: string,
+        timeoutMs?: number,
       ): Promise<ExecResult & { exit: "ok" | "windowMismatch" | "noSuchApp" }> => {
         if (closed) throw new DesktopGoneError();
-        const result = await run(desktopCommand(dir, body, launched.display), { stdin });
+        const result = await run(desktopCommand(dir, body, launched.display), {
+          stdin,
+          ...(timeoutMs ? { timeoutMs } : {}),
+        });
         const exit = exitSentinel(result.code, DESKTOP_EXITS);
         if (exit === "desktopGone") {
           gone();
@@ -426,7 +450,43 @@ export function createX11ComputerTransport(
       const text = async (body: string, what: string) =>
         (await tool(body, what)).stdout.toString("utf8");
 
+      let installed: Promise<void> | undefined;
+      const helperInstalled = () =>
+        (installed ??= tool(
+          installHelperBody(),
+          "install the desktop helper",
+          DESKTOP_HELPER_SOURCE,
+        ).then(
+          () => undefined,
+          (error: unknown) => {
+            installed = undefined;
+            throw error;
+          },
+        ));
+      let epoch = Date.now();
+      const helper = createDesktopHelper(
+        async (request) => {
+          await helperInstalled();
+          const reply = await tool(
+            helperBody(),
+            "reach the desktop helper",
+            request,
+            HELPER_TIMEOUT_MS,
+          );
+          return reply.stdout.toString("utf8");
+        },
+        () => epoch,
+      );
+
       const desktop: ComputerDesktop = {
+        observe: (options) => helper.observe(options),
+        act: (list) => helper.act(list),
+        capture: () => helper.capture(),
+        gui: (frame, list) => helper.gui(frame, list),
+        async interrupt() {
+          epoch = Math.max(epoch + 1, Date.now());
+          await tool(epochBody(epoch), "stop the bot's input");
+        },
         width: open.width,
         height: open.height,
         vnc: { openStream: () => connection.forward(launched.vncPort) },
@@ -473,7 +533,7 @@ export function createX11ComputerTransport(
         async openApp(id) {
           const result = await tool(openAppBody(id), "open the application");
           if (result.exit === "noSuchApp") {
-            throw new Error(`No application "${id}". Use computer_list_apps for the ids.`);
+            throw new Error(`No application "${id}". List the ids with computer_ax apps.`);
           }
         },
         async clipboardGet() {
