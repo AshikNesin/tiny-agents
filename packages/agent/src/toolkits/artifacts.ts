@@ -285,6 +285,7 @@ export function createArtifactsToolkit(store: ArtifactStore): Capability {
 
   return defineToolkit({
     id: "artifacts",
+    cataloged: true,
     name: "Artifacts",
     description: "Create and revise documents, diagrams and pages in a side panel",
     tools: [createArtifact, editArtifact, rewriteArtifact, readArtifact, listArtifacts],

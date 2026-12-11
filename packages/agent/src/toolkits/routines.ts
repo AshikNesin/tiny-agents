@@ -290,6 +290,7 @@ export function createRoutinesToolkit(
 
   return defineToolkit({
     id: "routines",
+    cataloged: true,
     name: "Routines",
     description: "Schedule recurring or one-time routines for the owner",
     tools: [

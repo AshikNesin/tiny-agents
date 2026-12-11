@@ -94,6 +94,7 @@ export function createPastChatsToolkit(store: PastChatStore): Capability {
 
   return defineToolkit({
     id: "past-chats",
+    cataloged: true,
     name: "Past chats",
     description: "Search this bot's earlier chats with the owner",
     tools: [search],

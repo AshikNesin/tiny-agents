@@ -39,7 +39,7 @@ function toolsOffered(context: PiContext): string[] {
 }
 
 describe("C20: the sandbox toolkit with no sandbox", () => {
-  it("offers exec, process, read_file, edit_file, write_file and codemode to the model, which then fail", async () => {
+  it("offers exec, process, read_file, edit_file and write_file to the model, which then fail", async () => {
     const env = appEnv({});
     const connection = sandboxConnection(env);
     expect(connection).toBeUndefined();
@@ -75,7 +75,6 @@ describe("C20: the sandbox toolkit with no sandbox", () => {
 
     expect(offered[0]).toEqual(
       expect.arrayContaining([
-        "codemode",
         "edit_file",
         "exec",
         "process",

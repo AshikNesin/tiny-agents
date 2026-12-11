@@ -226,7 +226,7 @@ export function durationText(call: ChatToolCall): string | undefined {
   return `${formatDuration(call.durationMs)}${waited}`;
 }
 
-const META_TOOLS = new Set(["tool_search"]);
+const META_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
 
 function toolkitOf(name: string, labels: ToolLabelCatalog): string {
   if (labels.toolkit[name]) return labels.toolkit[name];

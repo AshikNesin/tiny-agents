@@ -35,7 +35,7 @@ export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capab
     name: "Browser",
     description:
       "A real browser the bot drives with Playwright-style scripts, plus human handoff and vault fills.",
-    deferred: true,
+    cataloged: true,
     tools: [
       createBrowserRunTool(page),
       createBrowserHandoffTool(page, options),

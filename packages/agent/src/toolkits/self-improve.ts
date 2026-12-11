@@ -76,7 +76,7 @@ export function createSelfImproveCapability(store: InstructionsStore): Capabilit
 
   return defineToolkit({
     id: "self-improve",
-    deferred: true,
+    cataloged: true,
     name: "Self-improve",
     description: "Update this bot's own instructions, with owner approval",
     tools: [update],

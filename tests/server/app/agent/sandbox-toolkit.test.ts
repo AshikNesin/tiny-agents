@@ -38,7 +38,6 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     expect(byName.process.readOnly).toBeUndefined();
     expect(byName.edit_file.readOnly).toBeUndefined();
     expect(byName.write_file.readOnly).toBeUndefined();
-    expect(byName.codemode.readOnly).toBeUndefined();
   });
 
   it("returns output and exit code for a successful command", async () => {
@@ -129,7 +128,6 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
       read_file: "safe",
       edit_file: "unsafe",
       write_file: "unsafe",
-      codemode: "unsafe",
     });
   });
 
@@ -203,22 +201,6 @@ describe("sandbox toolkit (unit, in-memory connection)", () => {
     expect(edited.text).toContain("-two");
     expect(edited.text).toContain("+TWO");
     expect(files.get("/app.txt")?.toString("utf8")).toBe("one\nTWO\nthree\nfour\n");
-  });
-
-  it("runs multi-step scripts in QuickJS codemode and returns only the distilled result", async () => {
-    const files = new Map([["/nums.json", Buffer.from("[1,2,3,4]")]]);
-    const sandbox = createSandboxToolkit({ connection: fakeSandboxConnection({ files }) });
-    const res = await run(sandbox, "codemode", {
-      code: `
-        const raw = await sandbox.read("/nums.json");
-        const sum = JSON.parse(raw).reduce((a, b) => a + b, 0);
-        await sandbox.write("/sum.txt", String(sum));
-        return { sum };
-      `,
-    });
-    expect(res.isError).toBeUndefined();
-    expect(res.text).toBe('{"sum":10}');
-    expect(files.get("/sum.txt")?.toString("utf8")).toBe("10");
   });
 });
 

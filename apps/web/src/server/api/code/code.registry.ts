@@ -19,7 +19,7 @@ import {
 } from "@tiny-agents/code/server";
 import type { ModelOption } from "@tiny-agents/code/contracts";
 import { appEnv, type AppEnv } from "../../env";
-import { TOOL_SEARCH_TOOLKIT } from "../bots/bot-toolkits";
+import { TOOLS_TOOLKIT } from "../bots/bot-toolkits";
 import { ownerToolPermissions } from "../bots/tool-permissions";
 import { agentRuntimeReady, getAgentRuntime } from "../bots/bots.runtime";
 import { sandboxConnection } from "../sandbox/sandbox-host";
@@ -82,7 +82,7 @@ async function nativeConfig(config: PiThreadConfig): Promise<BotAgentConfig> {
         ...coding.enabled,
         ...(skills.length > 0 ? [SKILLS_TOOLKIT] : []),
         ...shared,
-        ...(shared.length > 0 ? [TOOL_SEARCH_TOOLKIT] : []),
+        ...(shared.length > 0 || skills.length > 0 ? [TOOLS_TOOLKIT] : []),
       ],
       permissions: { ...owner, ...coding.permissions, save_skill: "off" },
     },

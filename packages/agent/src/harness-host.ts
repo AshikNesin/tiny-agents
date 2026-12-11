@@ -14,7 +14,6 @@ import {
   type ToolExecutionResult,
   type ToolRegistration,
 } from "@earendil-works/pi-durable";
-import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
 import { gateHooksOf } from "./approvals";
 import {
   effectivePermission,
@@ -26,6 +25,7 @@ import {
 import { loadHistory } from "./conversation-store";
 import { toJson } from "./durable-json";
 import { ownerOnlyOf, ranToResult, type ToolGate } from "./gate";
+import { PI_ONLY_TOOL_NAMES } from "./tools-primitive";
 import type { GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
 import { finishedToolRow, liveToolRow, type ToolCallRow } from "./tool-call-row";
@@ -190,7 +190,7 @@ function toolSurface(
       if (hiddenWhere(info, selection)) continue;
       const registration = declared.find((tool) => tool.name === info.name);
       if (!registration) continue;
-      if (registration.name === TOOL_SEARCH_TOOL_NAME) continue;
+      if (PI_ONLY_TOOL_NAMES.has(registration.name)) continue;
       const parameters = registration.parameters as
         | { type?: string; properties?: Record<string, unknown>; required?: string[] }
         | undefined;

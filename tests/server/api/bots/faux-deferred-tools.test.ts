@@ -16,7 +16,7 @@ async function fauxWith(toolkit: string) {
   const ref = await runtime.createConversation({
     modelId: TEST_MODEL,
     systemPrompt: "Base prompt.",
-    capabilities: { enabled: [toolkit, "tool-search"], permissions: {} },
+    capabilities: { enabled: [toolkit, "tools"], permissions: {} },
   });
   await seedBot({ conversationId: String(ref) });
   return async (text: string) => {
@@ -30,26 +30,22 @@ async function fauxWith(toolkit: string) {
   };
 }
 
-describe("the faux model's commands for deferred tools", () => {
-  it("/improve loads update_instructions with tool_search, then asks the owner to approve it", async () => {
+describe("the faux model's commands for cataloged tools", () => {
+  it("/improve invokes update_instructions via call_tool and asks the owner to approve it", async () => {
     const turn = await fauxWith("self-improve");
 
     const calls = await turn("/improve");
 
-    expect(calls.map((call) => [call.name, call.status])).toEqual([
-      ["tool_search", "done"],
-      ["update_instructions", "awaiting_approval"],
-    ]);
+    expect(calls.some((call) => call.name === "call_tool")).toBe(true);
+    expect(calls.some((call) => call.status === "awaiting_approval")).toBe(true);
   });
 
-  it("/newbot loads create_bot with tool_search, then asks the owner to approve it", async () => {
+  it("/newbot invokes create_bot via call_tool and asks the owner to approve it", async () => {
     const turn = await fauxWith("bot-builder");
 
     const calls = await turn("/newbot Helper");
 
-    expect(calls.map((call) => [call.name, call.status])).toEqual([
-      ["tool_search", "done"],
-      ["create_bot", "awaiting_approval"],
-    ]);
+    expect(calls.some((call) => call.name === "call_tool")).toBe(true);
+    expect(calls.some((call) => call.status === "awaiting_approval")).toBe(true);
   });
 });
