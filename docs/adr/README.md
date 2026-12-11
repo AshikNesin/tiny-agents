@@ -95,6 +95,7 @@ that the code alone cannot show.
 | 0078 | [Tiered sandbox execution, proxy-custody secrets, and event-driven tools](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md) | accepted                                                       |
 | 0079 | [Ambient vault manifest, hardened proxy custody, and risk-tiered approvals](0079-ambient-vault-proxy-custody-and-risk-tiered-tools.md) | accepted                                                       |
 | 0080 | [Frozen tool surface, durable universal codemode, and cache-safe discovery](0080-frozen-tool-surface-and-universal-codemode.md)        | accepted (amends 0004, 0078)                                   |
+| 0081 | [An outside assistant borrows a bot's tools over MCP](0081-an-outside-assistant-borrows-a-bots-tools-over-mcp.md)                      | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

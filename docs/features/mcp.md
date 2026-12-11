@@ -93,6 +93,38 @@ that is what a bot's tools already carry. `readOnly` becomes the tool's
 `readOnlyHint`. When two tools share a name the first one wins, the other is
 left out with a warning in the log, and no plugin can replace `whoami`.
 
+## Lending a bot's tools to an outside assistant
+
+The `assistants` plugin (`apps/web/src/server/api/assistants/`) lets an
+assistant that runs elsewhere use one bot's tools. ADR 0081 records why it is
+shaped this way.
+
+1. The assistant connects to `/mcp` with OAuth or an API key. Its first
+   request creates a row in `assistants` for that user and client. With no bot
+   it sees `whoami` only.
+2. The owner picks its bot: `PUT /api/v1/assistants/:id/bot` with
+   `{ "botId": "..." }`, or `null` to take the bot away.
+3. From then on `tools/list` returns that bot's tools: the ones its tool
+   permissions allow or ask for, without owner-only tools and without the
+   tools that talk to the owner in a chat.
+4. A tool set to **ask** waits. `GET /api/v1/assistants` shows it under
+   `approvals`, and `POST /api/v1/assistants/:id/approvals/:taskId` with
+   `{ "decision": "approved" }` or `"denied"` answers it.
+5. If the owner takes longer than `CALL_WAIT_MS`
+   (`apps/web/src/server/api/assistants/assistants.service.ts`), the assistant
+   is told to ask the owner and call again with the same
+   arguments. The repeat call returns the first call's result.
+
+Give each assistant a bot of its own and turn off the tools it should not
+have. The bot's browser profile setting decides whether the assistant sees the
+owner's logins (shared) or starts signed out (own). Secret values never reach
+the assistant: it gets vault handles, and every vault use asks the owner.
+
+`GET /api/v1/assistants` also lists each connection's recent calls (tool,
+whether it failed, how long it took). Arguments and results are not stored.
+`tests/server/api/assistants.test.ts` drives all of this over HTTP with the
+SDK's client.
+
 ## Connecting a client
 
 Copy the URL from **Settings → MCP** (`https://app.example.com/mcp`).

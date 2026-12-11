@@ -21,6 +21,7 @@ import type { ConversationOwner } from "./api/bots/bots.owner";
 import type { AppSandboxPlace } from "./api/sandbox/sandbox-place";
 import type { AppBrowserPlace } from "./api/bots/browser-place";
 import { botChannel } from "./api/bots/bots.channel";
+import { assistantsPlugin } from "./api/assistants/assistants.plugin";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
 import { connectionsPlugin } from "./api/connections/connections.plugin";
@@ -135,6 +136,7 @@ function builtInPlugins(): readonly AppPlugin[] {
     pullsPlugin,
     reviewsPlugin,
     connectionsPlugin,
+    assistantsPlugin,
   ];
 }
 

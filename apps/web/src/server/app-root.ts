@@ -1,6 +1,7 @@
 import type { JWK } from "jose";
 import { env } from "@groot/core/env";
 import { WaitTracker, type AgentRuntime, type BotMessagingStore } from "@tiny-agents/agent";
+import type { AssistantsState } from "./api/assistants/assistants.service";
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { HostKeyStore, SandboxConnection } from "@tiny-agents/sandbox";
 import type { TerminalService } from "@tiny-agents/sandbox/terminal";
@@ -64,6 +65,7 @@ export interface App {
   dictationModel?: DictationModelLoad;
   ownerWaits: WaitTracker;
   botMessagingStores: WeakMap<AgentRuntime, BotMessagingStore>;
+  assistants: AssistantsState;
   turnBudgets: WeakMap<object, TurnBudget>;
   botViewers: Map<string, number>;
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
@@ -115,6 +117,7 @@ function emptyApp(): App {
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),
+    assistants: { running: new Map(), configured: new Map(), waiting: new Map() },
     turnBudgets: new WeakMap(),
     botViewers: new Map(),
     botChatListeners: new Map(),

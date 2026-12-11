@@ -24,6 +24,7 @@ import { codeProjects } from "./schema.code";
 export * from "./schema.code";
 export * from "./schema.artifacts";
 export * from "./schema.past-chats";
+export * from "./schema.assistants";
 
 export const tasks = sqliteTable(
   "tasks",
