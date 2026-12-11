@@ -83,14 +83,16 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Buy milk"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Buy milk"
+                    }
                   },
                   "status": "done",
                   "output": "Created task [<id3>] Buy milk · medium · todo",
-                  "durationMs": "<ms>",
-                  "approval": "yolo"
+                  "durationMs": "<ms>"
                 }
               ],
               "status": "done",
@@ -147,7 +149,7 @@
           "priority": "medium",
           "dueAt": null,
           "completedAt": null,
-          "sourceKey": "pi:<id4>:15",
+          "sourceKey": "pi:<id4>:17",
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

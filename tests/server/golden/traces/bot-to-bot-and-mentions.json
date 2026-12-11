@@ -108,10 +108,13 @@
               "toolCalls": [
                 {
                   "id": "<id3>",
-                  "name": "message_bot",
+                  "name": "call_tool",
                   "args": {
-                    "to": "Helper",
-                    "text": "what is 2+2?"
+                    "name": "message_bot",
+                    "arguments": {
+                      "to": "Helper",
+                      "text": "what is 2+2?"
+                    }
                   },
                   "status": "done",
                   "output": "Message delivered for Helper. The reply arrives here as \"Reply from Helper\" - do not message them back just to acknowledge it.",
@@ -226,10 +229,13 @@
               "toolCalls": [
                 {
                   "id": "<id3>",
-                  "name": "message_bot",
+                  "name": "call_tool",
                   "args": {
-                    "to": "Helper",
-                    "text": "what is 2+2?"
+                    "name": "message_bot",
+                    "arguments": {
+                      "to": "Helper",
+                      "text": "what is 2+2?"
+                    }
                   },
                   "status": "done",
                   "output": "Message delivered for Helper. The reply arrives here as \"Reply from Helper\" - do not message them back just to acknowledge it.",
@@ -374,12 +380,12 @@
           "id": "<id4>",
           "fromBotId": "<id1>",
           "toBotId": "<id2>",
-          "conversationId": "22",
+          "conversationId": "24",
           "ownConversation": true,
           "replyToBotId": "<id1>",
           "kind": "relay",
-          "requestId": "botmsg-pi:<id6>:21",
-          "sourceKey": "pi:<id6>:21",
+          "requestId": "botmsg-pi:<id6>:23",
+          "sourceKey": "pi:<id6>:23",
           "text": "what is 2+2?",
           "deliveredAt": "2026-11-06T06:30:00.000Z",
           "answeredAt": "2026-11-06T06:30:00.000Z",

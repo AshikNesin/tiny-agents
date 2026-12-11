@@ -106,12 +106,15 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Water plants"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Water plants"
+                    }
                   },
                   "status": "awaiting_approval",
-                  "taskId": 14
+                  "taskId": 16
                 }
               ],
               "status": "done",
@@ -169,7 +172,7 @@
   {
     "http": "approve",
     "method": "POST",
-    "path": "/api/v1/bots/<id1>/approvals/14",
+    "path": "/api/v1/bots/<id1>/approvals/16",
     "status": 200,
     "body": {
       "success": true,
@@ -201,14 +204,16 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Water plants"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Water plants"
+                    }
                   },
                   "status": "done",
                   "output": "Created task [<id3>] Water plants · medium · todo",
-                  "durationMs": "<ms>",
-                  "approval": "approved"
+                  "durationMs": "<ms>"
                 }
               ],
               "status": "done",

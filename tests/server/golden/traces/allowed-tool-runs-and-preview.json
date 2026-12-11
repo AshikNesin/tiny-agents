@@ -121,9 +121,12 @@
               "toolCalls": [
                 {
                   "id": "<id3>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Call mom"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Call mom"
+                    }
                   },
                   "status": "done",
                   "output": "Created task [<id2>] Call mom · medium · todo",
