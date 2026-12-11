@@ -128,7 +128,9 @@
         "skillIds": [],
         "connectionIds": [],
         "connectionCapabilities": [],
-        "guestIds": [2]
+        "guestIds": [
+          2
+        ]
       }
     }
   },
@@ -203,7 +205,9 @@
         "skillIds": [],
         "connectionIds": [],
         "connectionCapabilities": [],
-        "guestIds": [2]
+        "guestIds": [
+          2
+        ]
       }
     }
   },

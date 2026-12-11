@@ -307,6 +307,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
 
   return defineToolkit({
     id: "memory",
+    cataloged: true,
     name: "Memory",
     description:
       "Markdown memory pages shared across bots (USER.md, shared/) and per bot (MEMORY.md, topics/)",

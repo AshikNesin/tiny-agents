@@ -10,7 +10,9 @@
         "code": "VALIDATION_ERROR",
         "message": "Validation failed",
         "details": {
-          "name": ["Name is required"]
+          "name": [
+            "Name is required"
+          ]
         }
       }
     }

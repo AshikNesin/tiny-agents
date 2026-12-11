@@ -94,6 +94,7 @@ that the code alone cannot show.
 | 0076 | [CI gates fit the small tiny-ci runners](0076-ci-gates-fit-small-runners.md)                                                           | accepted                                                       |
 | 0078 | [Tiered sandbox execution, proxy-custody secrets, and event-driven tools](0078-tiered-sandbox-proxy-secrets-and-event-driven-tools.md) | accepted                                                       |
 | 0079 | [Ambient vault manifest, hardened proxy custody, and risk-tiered approvals](0079-ambient-vault-proxy-custody-and-risk-tiered-tools.md) | accepted                                                       |
+| 0080 | [Frozen tool surface, durable universal codemode, and cache-safe discovery](0080-frozen-tool-surface-and-universal-codemode.md)        | accepted (amends 0004, 0078)                                   |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                       | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                    | accepted (groot; the same decision as 0044)                    |
 

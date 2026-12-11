@@ -3,13 +3,18 @@
     "note": "import",
     "value": {
       "values": {
-        "moved": ["<id1>", "<id2>"],
+        "moved": [
+          "<id1>",
+          "<id2>"
+        ],
         "alreadyMoved": [],
         "unreadable": [],
         "failed": []
       },
       "connections": {
-        "moved": ["golden-conn"],
+        "moved": [
+          "golden-conn"
+        ],
         "failed": []
       }
     }
@@ -172,10 +177,16 @@
             "label": "MCP connection: Alpha",
             "username": null,
             "origins": [],
-            "hosts": ["alpha.example.com"],
+            "hosts": [
+              "alpha.example.com"
+            ],
             "inject": null,
-            "tools": ["mcp"],
-            "effectiveTools": ["mcp"],
+            "tools": [
+              "mcp"
+            ],
+            "effectiveTools": [
+              "mcp"
+            ],
             "bots": [],
             "approval": "per_conversation",
             "effectiveApproval": "per_conversation",
@@ -198,11 +209,17 @@
             "audience": "bots",
             "label": "Shop",
             "username": null,
-            "origins": ["https://shop.example.com"],
+            "origins": [
+              "https://shop.example.com"
+            ],
             "hosts": [],
             "inject": null,
             "tools": [],
-            "effectiveTools": ["browser_fill_secret", "browser_enter_code", "computer_fill_secret"],
+            "effectiveTools": [
+              "browser_fill_secret",
+              "browser_enter_code",
+              "computer_fill_secret"
+            ],
             "bots": null,
             "approval": "per_conversation",
             "effectiveApproval": "per_conversation",
@@ -224,16 +241,27 @@
             "externalId": "<id2>",
             "title": "Old",
             "kind": "login",
-            "urls": ["https://shop.example.com"],
+            "urls": [
+              "https://shop.example.com"
+            ],
             "username": null,
             "card": null
           }
         ],
         "kindDefaults": {
-          "login": ["browser_fill_secret", "browser_enter_code", "computer_fill_secret"],
-          "card": ["browser_fill_secret"],
+          "login": [
+            "browser_fill_secret",
+            "browser_enter_code",
+            "computer_fill_secret"
+          ],
+          "card": [
+            "browser_fill_secret"
+          ],
           "identity": [],
-          "api_key": ["http_request", "mcp"]
+          "api_key": [
+            "http_request",
+            "mcp"
+          ]
         },
         "movableToOnePassword": 0
       }
@@ -256,10 +284,16 @@
           "label": "MCP connection: Alpha",
           "username": null,
           "origins": [],
-          "hosts": ["alpha.example.com"],
+          "hosts": [
+            "alpha.example.com"
+          ],
           "inject": null,
-          "tools": ["mcp"],
-          "effectiveTools": ["mcp"],
+          "tools": [
+            "mcp"
+          ],
+          "effectiveTools": [
+            "mcp"
+          ],
           "bots": [],
           "approval": "per_conversation",
           "effectiveApproval": "per_conversation",
@@ -276,7 +310,9 @@
         },
         "title": "MCP connection: Alpha",
         "urls": [],
-        "fields": ["value"],
+        "fields": [
+          "value"
+        ],
         "stale": false,
         "capabilities": {
           "create": true,

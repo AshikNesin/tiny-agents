@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   createMcpCapability,
-  createToolSearchCapability,
+  createToolsCapability,
 } from "../../../../packages/agent/src/index";
 import { definePlugin } from "../../../../packages/plugin/src/index";
 import { EMPTY_MODEL_CONFIG } from "../../../../packages/models/src/index";
@@ -24,7 +24,7 @@ import {
   missingToolkits,
   parseDisabledTools,
   parseTools,
-  TOOL_SEARCH_TOOLKIT,
+  TOOLS_TOOLKIT,
   VISION_TOOLKIT,
 } from "../../../../apps/web/src/server/api/bots/bot-toolkits";
 import {
@@ -59,14 +59,14 @@ describe("botToolkits", () => {
       ...CORE_BOT,
       "attachments",
       VISION_TOOLKIT,
-      TOOL_SEARCH_TOOLKIT,
+      TOOLS_TOOLKIT,
     ]);
     expect(botToolkits({ modelId: "vision-model" }, catalog, [notesPlugin])).toEqual([
       "notes",
       "notes-admin",
       ...CORE_BOT,
       "attachments",
-      TOOL_SEARCH_TOOLKIT,
+      TOOLS_TOOLKIT,
     ]);
     expect(botToolkits({ modelId: "gone-model" }, catalog, [])).toContain(VISION_TOOLKIT);
   });
@@ -74,7 +74,7 @@ describe("botToolkits", () => {
   it("gives a project chat only what plugins name for project bots, and no vault or bot builder", () => {
     expect(
       botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog, [notesPlugin]),
-    ).toEqual(["notes", "today", "questions", "attachments", TOOL_SEARCH_TOOLKIT]);
+    ).toEqual(["notes", "today", "questions", "attachments", TOOLS_TOOLKIT]);
   });
 
   it("gives a project chat its project's threads, but no shell, browser or vault, from the shipped plugins", () => {
@@ -90,7 +90,7 @@ describe("botToolkits", () => {
     const large = connection("large", 40);
     expect(
       botToolkits({ modelId: "vision-model", connections: [small, large] }, catalog, []),
-    ).toEqual([...CORE_BOT, "attachments", "mcp:small", "mcp:large", TOOL_SEARCH_TOOLKIT]);
+    ).toEqual([...CORE_BOT, "attachments", "mcp:small", "mcp:large", TOOLS_TOOLKIT]);
   });
 });
 
@@ -176,7 +176,7 @@ describe("selected ids match installed ones", () => {
   it("reports an id the runtime lacks", () => {
     expect(
       missingToolkits([...CORE_BOT, "attachments", "notes", VISION_TOOLKIT], [notesPlugin]),
-    ).toEqual(["notes-admin", TOOL_SEARCH_TOOLKIT]);
+    ).toEqual(["notes-admin", TOOLS_TOOLKIT]);
   });
 
   it("every built-in a bot selects is installed by the server's runtime", async () => {
@@ -194,7 +194,7 @@ describe("selected ids match installed ones", () => {
   }, 20_000);
 
   it("names connections as the ConnectionManager installs them, and tool search as the runtime does", () => {
-    expect(createToolSearchCapability().id).toBe(TOOL_SEARCH_TOOLKIT);
+    expect(createToolsCapability().id).toBe(TOOLS_TOOLKIT);
     const mcp = createMcpCapability({
       slug: "demo",
       name: "Demo",

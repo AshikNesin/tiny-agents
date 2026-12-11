@@ -314,18 +314,32 @@
             ]
           },
           {
-            "id": "tool-search",
+            "id": "tools",
             "kind": "toolkit",
-            "name": "Tool search",
-            "description": "Loads deferred tools on demand",
+            "name": "Tools",
+            "description": "Run multi-step QuickJS codemode scripts and discover or invoke cataloged tools",
             "auto": true,
             "tools": [
               {
-                "name": "tool_search",
+                "name": "codemode",
+                "label": "Ran script",
+                "askLabel": "run a script",
+                "description": "Run a durable QuickJS script that orchestrates tools",
+                "allowByDefault": true
+              },
+              {
+                "name": "find_tools",
                 "label": "Searched tools",
                 "askLabel": "search tools",
-                "description": "Load deferred tools",
+                "description": "Search available cataloged tools",
                 "readOnly": true
+              },
+              {
+                "name": "call_tool",
+                "label": "Called tool",
+                "askLabel": "call a tool",
+                "description": "Invoke a cataloged tool by name",
+                "allowByDefault": true
               }
             ]
           },
@@ -334,6 +348,7 @@
             "kind": "toolkit",
             "name": "Bots",
             "description": "Message other bots",
+            "cataloged": true,
             "tools": [
               {
                 "name": "message_bot",
@@ -348,6 +363,7 @@
             "kind": "skills",
             "name": "Skills",
             "description": "Reusable instructions from your skill library",
+            "cataloged": true,
             "tools": [
               {
                 "name": "load_skill",
@@ -377,6 +393,7 @@
             "kind": "toolkit",
             "name": "Memory",
             "description": "Markdown memory pages shared across bots (USER.md, shared/) and per bot (MEMORY.md, topics/)",
+            "cataloged": true,
             "tools": [
               {
                 "name": "memory_read",
@@ -412,6 +429,7 @@
             "kind": "toolkit",
             "name": "Tasks",
             "description": "Create and manage your tasks",
+            "cataloged": true,
             "tools": [
               {
                 "name": "create_task",
@@ -451,6 +469,7 @@
             "kind": "toolkit",
             "name": "Routines",
             "description": "Schedule recurring or one-time routines for the owner",
+            "cataloged": true,
             "tools": [
               {
                 "name": "create_routine",
@@ -506,6 +525,7 @@
             "kind": "toolkit",
             "name": "Artifacts",
             "description": "Create and revise documents, diagrams and pages in a side panel",
+            "cataloged": true,
             "tools": [
               {
                 "name": "create_artifact",
