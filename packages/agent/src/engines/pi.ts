@@ -162,6 +162,7 @@ export class PiEngine implements AgentEngine {
         generation: first?.generation,
         run: first?.run,
         tools: first?.tools ?? [],
+        nestedTools: first?.nestedTools ?? [],
       }),
       options,
     );
@@ -217,6 +218,7 @@ export class PiEngine implements AgentEngine {
       run?: unknown;
       busy?: boolean;
       tools: ProjectionSnapshot["tools"];
+      nestedTools?: ProjectionSnapshot["nestedTools"];
     },
   ): Promise<ProjectionSnapshot> {
     const entries = new Map<number, EntryRecord>();
@@ -233,6 +235,7 @@ export class PiEngine implements AgentEngine {
       live: live.generation?.message,
       busy: live.busy ?? live.run !== undefined,
       tools: live.tools,
+      ...(live.nestedTools ? { nestedTools: live.nestedTools } : {}),
       queued:
         items.length === 0
           ? []

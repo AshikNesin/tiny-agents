@@ -265,10 +265,10 @@ describe("the one work line above a reply", () => {
     ...extra,
   });
 
-  it("names the toolkits once, skips tool search, and counts every action", () => {
+  it("names the toolkits once, skips meta tools, and counts every action", () => {
     expect(
       toolkitNames(
-        [call("tool_search"), call("browser_navigate"), call("browser_navigate")],
+        [call("find_tools"), call("browser_navigate"), call("browser_navigate")],
         labels,
       ),
     ).toBe("Browser");
@@ -290,7 +290,7 @@ describe("the one work line above a reply", () => {
 
   it("sums a finished turn: what it used, how many actions, what failed, how long it took", () => {
     const calls = [
-      call("tool_search", { durationMs: 100 }),
+      call("find_tools", { durationMs: 100 }),
       call("browser_navigate", { durationMs: 1200 }),
       call("browser_navigate", { id: "b2", status: "error", durationMs: 300 }),
     ];

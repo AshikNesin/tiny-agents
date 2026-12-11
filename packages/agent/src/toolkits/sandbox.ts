@@ -21,8 +21,6 @@ import {
   type SandboxConnection,
   type SshAgentProxy,
 } from "@tiny-agents/sandbox";
-import type { HostResolver, PinnedFetch } from "../node/outbound";
-import { executeCodemodeFetch } from "./sandbox-codemode";
 import { errorText as message } from "../tool-text";
 import {
   annotateExit,
@@ -55,26 +53,8 @@ export interface SandboxToolkitOptions {
   egressAllowlist?: string;
   egressProxy?: EgressProxy;
   sshAgentProxy?: SshAgentProxy;
-  resolveHost?: HostResolver;
-  sendPinned?: PinnedFetch;
   maxOutputChars?: number;
 }
-
-const CODEMODE_TIMEOUT_MS = 30_000;
-const CODEMODE_MAX_CALLS = 30;
-
-const CODEMODE_PRELUDE = `
-const sandbox = {
-  exec: (command, opts = {}) => __sandbox({ op: "exec", command: String(command), cwd: opts.cwd ?? null }),
-  read: (path, opts = {}) => __sandbox({ op: "read", path: String(path), offset: opts.offset ?? 1, limit: opts.limit ?? 2000 }),
-  write: (path, content) => __sandbox({ op: "write", path: String(path), content: String(content) }),
-  edit: (path, old_text, new_text, replace_all = false) => __sandbox({ op: "edit", path: String(path), old_text: String(old_text), new_text: String(new_text), replace_all: Boolean(replace_all) }),
-  fetch: (url, opts = {}) => __sandbox({ op: "fetch", url: String(url), method: opts.method ? String(opts.method) : "GET", headers: opts.headers && typeof opts.headers === "object" ? opts.headers : {}, body: opts.body !== undefined ? String(opts.body) : null }),
-};
-const vault = {
-  ref: (handle) => "⟦vault:" + String(handle).trim().toLowerCase() + "⟧",
-};
-`;
 
 export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capability {
   const connection = options.connection;
@@ -595,118 +575,11 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
     },
   });
 
-  const codemode = tool({
-    name: "codemode",
-    label: "Ran a script",
-    askLabel: "run a script",
-    summary: "Run a QuickJS orchestration script with sandbox helpers",
-    description: "Run async JS in QuickJS with sandbox.exec/read/write/edit.",
-    parameters: Type.Object({
-      code: Type.String(),
-    }),
-    replay: "unsafe",
-    execute: async (args, api) => {
-      try {
-        const conn = sandbox();
-        const { CodemodeSandbox } = await import("@earendil-works/pi-codemode");
-        let calls = 0;
-        const vm = new CodemodeSandbox({
-          timeoutMs: CODEMODE_TIMEOUT_MS,
-          memoryLimitBytes: 64 * 1024 * 1024,
-          globals: [
-            {
-              name: "__sandbox",
-              execute: async (rawCall) => {
-                if (++calls > CODEMODE_MAX_CALLS) {
-                  throw new Error(`Script exceeded ${CODEMODE_MAX_CALLS} sandbox calls.`);
-                }
-                const call = rawCall as
-                  | { op: "exec"; command: string; cwd: string | null }
-                  | { op: "read"; path: string; offset: number; limit: number }
-                  | { op: "write"; path: string; content: string }
-                  | {
-                      op: "fetch";
-                      url: string;
-                      method: string;
-                      headers: Record<string, string>;
-                      body: string | null;
-                    }
-                  | {
-                      op: "edit";
-                      path: string;
-                      old_text: string;
-                      new_text: string;
-                      replace_all: boolean;
-                    };
-                if (call.op === "fetch") {
-                  return executeCodemodeFetch(call, {
-                    broker,
-                    conversation: Number(api.conversationId),
-                    timeoutMs: CODEMODE_TIMEOUT_MS,
-                    maxOutputChars,
-                    resolveHost: options.resolveHost,
-                    sendPinned: options.sendPinned,
-                  });
-                }
-                if (call.op === "exec") {
-                  const cmd = call.cwd
-                    ? `cd -- ${shQuote(call.cwd)} && ${call.command}`
-                    : call.command;
-                  const res = await runRaw(cmd, { timeoutMs: CODEMODE_TIMEOUT_MS });
-                  return { exitCode: res.exitCode, output: res.output };
-                }
-                if (call.op === "read") {
-                  const file = await conn.readFile(call.path, { maxBytes: 200_000 });
-                  const text = utf8TextOf(file);
-                  if (text === undefined) return `[binary file, ${file.size} bytes]`;
-                  return windowOf(text, call.offset, call.limit, file.truncated, maxOutputChars);
-                }
-                if (call.op === "write") {
-                  await conn.writeFile(call.path, call.content);
-                  return `Wrote ${call.path}`;
-                }
-                const res = await applyTextEdit(conn, call.path, call.path, call);
-                if (res.isError) {
-                  throw new Error(
-                    (res.output ?? []).map((b) => (b.type === "text" ? b.text : "")).join(""),
-                  );
-                }
-                return (res.output ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
-              },
-            },
-          ],
-        });
-        let result;
-        try {
-          result = await vm.execute(`${CODEMODE_PRELUDE}\n${args.code}`);
-        } finally {
-          await vm.close();
-        }
-        const printed = result.output
-          .flatMap((item) => (item.type === "text" ? [item.text] : []))
-          .join("\n");
-        if (!result.ok) {
-          return fail(`Script failed (${result.error.kind}): ${result.error.message}`);
-        }
-        const parts: string[] = [];
-        if (result.value !== undefined) {
-          parts.push(
-            typeof result.value === "string" ? result.value : JSON.stringify(result.value),
-          );
-        }
-        if (printed) parts.push(printed);
-        return { output: [{ type: "text", text: parts.join("\n") || "done" }] };
-      } catch (error) {
-        return fail(message(error));
-      }
-    },
-  });
-
   return defineToolkit({
     id: "sandbox",
     name: "Sandbox",
-    description: "Shell, background processes, files, and QuickJS scripting in the sandbox",
-    tools: [execTool, processTool, readFile, editFile, writeFile, codemode],
+    description: "Shell, background processes, and files in the sandbox",
+    tools: [execTool, processTool, readFile, editFile, writeFile],
     setupHint:
       egress.invalid.length > 0
         ? `The sandbox outbound allowlist has entries that aren't hosts, IPs or CIDRs: ${egress.invalid.join(", ")}. Change it in Settings → Features (or SANDBOX_EGRESS_ALLOWLIST).`

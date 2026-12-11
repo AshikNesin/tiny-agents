@@ -97,12 +97,15 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Book flights"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Book flights"
+                    }
                   },
                   "status": "awaiting_approval",
-                  "taskId": 14
+                  "taskId": 16
                 }
               ],
               "status": "done",
@@ -129,7 +132,7 @@
   {
     "http": "approve",
     "method": "POST",
-    "path": "/api/v1/bots/<id1>/approvals/14",
+    "path": "/api/v1/bots/<id1>/approvals/16",
     "status": 200,
     "body": {
       "success": true,
@@ -141,13 +144,13 @@
   {
     "http": "approve again",
     "method": "POST",
-    "path": "/api/v1/bots/<id1>/approvals/14",
+    "path": "/api/v1/bots/<id1>/approvals/16",
     "status": 409,
     "body": {
       "success": false,
       "error": {
         "code": "CONFLICT",
-        "message": "Tool call 14 is not waiting for approval"
+        "message": "Tool call 16 is not waiting for approval"
       }
     }
   },
@@ -174,14 +177,16 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Book flights"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Book flights"
+                    }
                   },
                   "status": "done",
                   "output": "Created task [<id3>] Book flights · medium · todo",
-                  "durationMs": "<ms>",
-                  "approval": "approved"
+                  "durationMs": "<ms>"
                 }
               ],
               "status": "done",
@@ -225,7 +230,7 @@
           "priority": "medium",
           "dueAt": null,
           "completedAt": null,
-          "sourceKey": "pi:<id4>:14",
+          "sourceKey": "pi:<id4>:16",
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }
