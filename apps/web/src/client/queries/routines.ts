@@ -51,7 +51,8 @@ export function useRoutineMutations() {
     ...RESOURCE_MUTATION,
   });
   const rotateHook = useMutation({
-    mutationFn: (id: string) => routinesApi.rotateHook({ params: { id } }),
+    mutationFn: ({ id, signed }: { id: string; signed: boolean }) =>
+      routinesApi.rotateHook({ params: { id }, body: { signed } }),
     ...RESOURCE_MUTATION,
   });
   return { create, update, remove, resume, runNow, rotateHook };

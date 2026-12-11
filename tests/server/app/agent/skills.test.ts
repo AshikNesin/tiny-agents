@@ -24,7 +24,7 @@ function memorySkills() {
     },
     async get(conversation, name) {
       const skill = byConversation.get(conversation)?.get(name);
-      return skill ? { name, ...skill, files: ["reference.md"] } : undefined;
+      return skill ? { name, ...skill, files: ["reference.md"], revision: 3 } : undefined;
     },
     async readFile(conversation, name, path) {
       return byConversation.get(conversation)?.has(name) && path === "reference.md"
@@ -37,7 +37,7 @@ function memorySkills() {
       const created = !skills.has(skill.name);
       skills.set(skill.name, { description: skill.description, body: skill.body });
       byConversation.set(conversation, skills);
-      return { created };
+      return { created, revision: 1 };
     },
   };
   return { store, byConversation, saved };
@@ -104,6 +104,7 @@ describe("skills capability", () => {
     }, "reply");
     expect(prompts[0]).toContain("- weekly-report: Write the weekly report");
     expect(prompts[0]).toContain("starts with /<skill-name>");
+    expect(reply).toContain("# weekly-report (revision 3)");
     expect(reply).toContain("STEP 1");
     expect(reply).toContain("reference.md");
     expect(reduce(events)?.messages.flatMap((m) => m.toolCalls ?? [])[0]).toMatchObject({

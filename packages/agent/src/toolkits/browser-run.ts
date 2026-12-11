@@ -23,6 +23,10 @@ const LOG_LIMIT = 20;
 const STORE_LIMIT = 128;
 const STORE_BYTES = 64 * 1024;
 const MAX_SCREENSHOTS = 4;
+const OWNER_HOLDS =
+  "Refused: the owner has taken over this browser in the live view, so this step did not run. " +
+  "Until they hand it back, nothing may be clicked, typed, navigated or closed; reading the " +
+  "page still works. Wait for them (or ask them in chat), then run the remaining steps again.";
 
 const PRELUDE = `
 const __find = (t) => ({
@@ -237,6 +241,7 @@ export function createBrowserRunTool(page: BrowserPage) {
       if (call.op === "storeKeys") return stores.keys(conversationKey);
 
       if (isMutatingCall(call)) {
+        if (turn.ownerHolds()) throw new Error(OWNER_HOLDS);
         if (!actionReady) {
           await page.actionTurn(api);
           actionReady = true;
@@ -414,7 +419,7 @@ export function createBrowserRunTool(page: BrowserPage) {
         );
       }
       const diff = mutated || !result.ok ? await turn.changes({ otherTab }) : "";
-      const text = parts.join("\n") + diff;
+      const text = parts.join("\n") + diff + turn.sharedNote;
       const images = shots.map((shot) => ({
         type: "image" as const,
         data: shot.data,

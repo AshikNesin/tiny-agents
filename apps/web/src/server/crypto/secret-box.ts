@@ -11,7 +11,7 @@ import {
 import { appEnv } from "../env";
 import { app } from "../app-root";
 
-export type SecretPurpose = "vault-local" | "connection" | "push" | "option";
+export type SecretPurpose = "vault-local" | "connection" | "push" | "option" | "routine-hook";
 
 export interface SecretBinding {
   purpose: SecretPurpose;

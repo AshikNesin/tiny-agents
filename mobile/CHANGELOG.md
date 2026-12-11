@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.3
+
+### Patch Changes
+
+- Saving a skill sends the revision it was opened at, so a newer edit is never overwritten.
+
 ## 0.25.2
 
 ### Patch Changes

@@ -16,6 +16,7 @@ import {
   TOOLS_CAPABILITY,
 } from "./tools-primitive";
 import { CONTEXT_TRIM } from "./context-trim";
+import { COMPACTION_GUARD } from "./compaction-guard";
 import { PLUGIN_HOOKS } from "./agent-hooks";
 
 const FIT_IMAGES = "fit-images";
@@ -79,6 +80,8 @@ export function compilePolicy(
   if (fit) extensions.push(fit);
   const trim = installed.extension(CONTEXT_TRIM);
   if (trim) extensions.push(trim);
+  const guard = installed.extension(COMPACTION_GUARD);
+  if (guard) extensions.push(guard);
   const plugins = installed.extension(PLUGIN_HOOKS);
   if (plugins) extensions.push(plugins);
   for (const capability of selected) {

@@ -124,6 +124,7 @@ fun vaultApprovalText(call: ToolCall, botName: String, now: Long): VaultApproval
         val hosts = if (vault.hosts.isNotEmpty()) " (allowed hosts: ${vault.hosts.joinToString(", ")})" else ""
         return VaultApprovalText(
             title = "$botName wants to save $what from ${vault.target} to the vault",
+            command = null,
             description = "The value is read straight from the page and saved under ${vault.handle}$hosts; " +
                 "$botName never sees it.$expiry",
         )

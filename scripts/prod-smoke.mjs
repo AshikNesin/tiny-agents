@@ -321,7 +321,7 @@ async function browserRun(base, cookie, check) {
 
   try {
     await turn("return 1", "Script returned: 1");
-    await turn("const u = await page.url(); return typeof u;", 'Script returned: \\"string\\"');
+    await turn("const u = await page.url(); return typeof u;", "Script returned: string");
   } finally {
     const live = await request(base, "GET", "/api/v1/browser", { cookie });
     for (const profile of [...live.text.matchAll(/"profile":"([^"]+)"/g)].map((m) => m[1])) {

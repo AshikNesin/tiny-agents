@@ -145,7 +145,7 @@ describe("golden: tasks, memory, skills, people, routines", () => {
     await r.http("get", `/api/v1/skills/${skill.id}`);
     await r.http("edit", `/api/v1/skills/${skill.id}`, {
       method: "PATCH",
-      json: { description: "Haiku, always", botIds: [] },
+      json: { description: "Haiku, always", revision: 1, botIds: [] },
     });
     await r.http("bot after unassign", `/api/v1/bots/${bot.id}`);
     await r.db("skills", [skills, botSkills]);

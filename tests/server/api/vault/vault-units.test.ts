@@ -85,6 +85,26 @@ describe("SecretRedactor", () => {
     expect(redactor.scrubJson({ a: [`x${secret}`], b: 1 })).toEqual({ a: ["x[vault]"], b: 1 });
   });
 
+  it("masks every URL and JSON encoding of a secret with spaces, slashes and quotes", () => {
+    const redactor = new SecretRedactor();
+    redactor.register('fake pass/w+"q\\x!(');
+    const encodings = [
+      "fake+pass%2Fw%2B%22q%5Cx%21%28",
+      "fake%20pass/w+%22q%5Cx!(",
+      String.raw`fake pass/w+\\\"q\\\\x!(`,
+    ];
+    for (const form of encodings) {
+      expect(redactor.scrub(`before ${form} after`)).toBe("before [vault] after");
+    }
+  });
+
+  it("masks a longer secret whole when a shorter one inside it was registered first", () => {
+    const redactor = new SecretRedactor();
+    redactor.register("fake-abcd");
+    redactor.register("fake-abcd-longer-1234");
+    expect(redactor.scrub("x fake-abcd-longer-1234 y fake-abcd z")).toBe("x [vault] y [vault] z");
+  });
+
   it("scrubs card numbers with or without separators", () => {
     const redactor = new SecretRedactor();
     redactor.register("4242424242424242");

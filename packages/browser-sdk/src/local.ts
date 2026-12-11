@@ -6,7 +6,7 @@ import type { BrowserContext, CDPSession, Locator, Page, Response } from "playwr
 import { centerOf, hideAgentCue, showAgentCue, withAgentCueHidden } from "./agent-cue";
 import { captureSecretValue, fillSecretFields, pageOrigin, refOrigin } from "./fill";
 import { assertRefShape, checkNavigableUrl, isBlockedPrivateUrl, parseExemptHosts } from "./guard";
-import { compactSnapshot, tidyText } from "./snapshot";
+import { compactSnapshot, hidePasswords, tidyText } from "./snapshot";
 import { metInTime, survived, waitTimedOut } from "./failures";
 import { actOn, describeTarget, explained, locatorOf, present, type LocatorTarget } from "./locate";
 import { alreadyClosed } from "./failures";
@@ -682,18 +682,30 @@ async function snapshotOf(
 ): Promise<string> {
   if (scope) {
     assertRefShape(scope);
-    return compactSnapshot(
-      await page.getByRef(scope).ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS }),
-      options,
-    );
+    const raw = await page.getByRef(scope).ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS });
+    return compactSnapshot(hidePasswords(raw, await typedPasswordsInEveryFrame(page)), options);
   }
   const modal = await topmostModal(page);
   const root = modal ?? page.locator("body");
-  const tree = compactSnapshot(
-    await root.ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS }),
-    options,
-  );
+  const raw = await root.ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS });
+  const tree = compactSnapshot(hidePasswords(raw, await typedPasswordsInEveryFrame(page)), options);
   return modal ? `[Modal dialog open — showing dialog only]\n${tree}` : tree;
+}
+
+async function typedPasswordsInEveryFrame(page: Page): Promise<Set<string>> {
+  const values = new Set<string>();
+  for (const frame of page.frames()) {
+    const typed = await frame
+      .evaluate(() =>
+        Array.from(
+          document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
+          (input) => input.value,
+        ),
+      )
+      .catch(survived("reading password fields for the snapshot"));
+    for (const value of typed ?? []) if (value) values.add(value);
+  }
+  return values;
 }
 
 async function textOf(page: Page, scope?: string): Promise<string> {

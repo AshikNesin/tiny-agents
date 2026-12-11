@@ -51,6 +51,7 @@ const skill: Skill = {
   sourceUrl: null,
   allBots: false,
   botIds: ["b1"],
+  revision: 1,
   createdAt: "2026-10-01T00:00:00.000Z",
   updatedAt: "2026-10-01T00:00:00.000Z",
 };
