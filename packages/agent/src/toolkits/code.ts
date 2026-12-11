@@ -381,7 +381,7 @@ export function createCodeToolkit(options: CodeToolkitOptions): Capability {
 
   return defineToolkit({
     id: "code",
-    deferred: true,
+    cataloged: true,
     name: "Code",
     description: "Hand coding work to the owner's coding agents (Native, Claude Code)",
     tools: [tools.start, tools.send, tools.status, tools.list, tools.models],
@@ -420,6 +420,7 @@ export function createProjectToolkit(options: CodeToolkitOptions): Capability {
 
   return defineToolkit({
     id: "project",
+    cataloged: true,
     name: "Project",
     description: "Coordinate one Code project: start, steer and resolve its threads",
     tools: [tools.start, tools.send, tools.status, tools.threads, tools.models, tools.resolve],

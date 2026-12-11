@@ -19,7 +19,7 @@ const CORE_PROJECT_BOT_TOOLKITS = ["today", "questions", "attachments"] as const
 
 export const VISION_TOOLKIT = "vision";
 
-export const TOOL_SEARCH_TOOLKIT = "tool-search";
+export const TOOLS_TOOLKIT = "tools";
 
 export function connectionCapabilityId(slug: string): string {
   return `mcp:${slug}`;
@@ -119,7 +119,7 @@ export function botToolkits(
       : [...pluginDefaultToolsets("bots", list), ...CORE_BOT_TOOLKITS]),
     ...(modelSeesImages(catalog, bot.modelId) ? [] : [VISION_TOOLKIT]),
     ...connections.map((connection) => connectionCapabilityId(connection.slug)),
-    TOOL_SEARCH_TOOLKIT,
+    TOOLS_TOOLKIT,
   ];
 }
 
@@ -134,7 +134,7 @@ export function missingToolkits(
     ...CORE_BOT_TOOLKITS,
     ...CORE_PROJECT_BOT_TOOLKITS,
     VISION_TOOLKIT,
-    TOOL_SEARCH_TOOLKIT,
+    TOOLS_TOOLKIT,
   ]);
   return [...selected].filter((id) => !have.has(id));
 }

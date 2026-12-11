@@ -40,11 +40,17 @@ export type {
   TraceUsage,
 } from "./trace";
 export {
-  createToolSearchCapability,
   type Capability,
   type CapabilitySelection,
   type ToolPermission,
 } from "./capabilities";
+export {
+  CALL_TOOL_NAME,
+  CODEMODE_NAME,
+  createToolsCapability,
+  FIND_TOOLS_NAME,
+  TOOLS_CAPABILITY,
+} from "./tools-primitive";
 export { WaitTracker } from "./waiting";
 export type { ToolBeforeAnswer, ToolCallView, ToolHooks, ToolResultView } from "./tool-hooks";
 export {
@@ -171,7 +177,6 @@ export { checkPublicUrl, isPrivateAddress } from "@tiny-agents/sandbox";
 export {
   connectMcp,
   createMcpCapability,
-  MCP_DEFER_CHARS,
   isUnauthorized,
   mcpAuth,
   mcpToolName,

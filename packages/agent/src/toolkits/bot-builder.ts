@@ -117,7 +117,7 @@ export function createBotBuilderCapability(store: BotCreationStore): Capability 
 
   return defineToolkit({
     id: "bot-builder",
-    deferred: true,
+    cataloged: true,
     name: "Bot builder",
     description: "Create new bots, with owner approval",
     tools: [createBot],

@@ -2,14 +2,19 @@ import type { Extension, Registry, ToolRegistration } from "@earendil-works/pi-d
 import { defineDoc, UsageDoc, type UsageState } from "@earendil-works/pi-durable";
 import type { Context } from "@earendil-works/chord/context";
 import type { ToolExecutionApi } from "@earendil-works/pi-durable";
-import { TOOL_SEARCH_TOOL_NAME } from "@earendil-works/pi-durable/tool-search";
 import {
   effectivePermission,
   hiddenWhere,
-  TOOL_SEARCH_CAPABILITY,
   type Capability,
   type CapabilitySelection,
 } from "./capabilities";
+import {
+  CALL_TOOL_NAME,
+  CODEMODE_NAME,
+  FIND_TOOLS_NAME,
+  PI_ONLY_TOOL_NAMES,
+  TOOLS_CAPABILITY,
+} from "./tools-primitive";
 import { CONTEXT_TRIM } from "./context-trim";
 import { PLUGIN_HOOKS } from "./agent-hooks";
 
@@ -90,17 +95,26 @@ export function compilePolicy(
       }
     }
   }
-  const searchable = extensions.some((extension) =>
-    extension.tools?.some(
-      (tool) => tool.deferred === true && !remove.some((gone) => gone.name === tool.name),
-    ),
-  );
-  if (!searchable) {
-    const search = installed
-      .extension(TOOL_SEARCH_CAPABILITY)
-      ?.tools?.find((tool) => tool.name === TOOL_SEARCH_TOOL_NAME);
-    if (search && extensions.some((extension) => extension.name === TOOL_SEARCH_CAPABILITY))
-      remove.push(search);
+  const toolsExt = extensions.find((extension) => extension.name === TOOLS_CAPABILITY);
+  if (toolsExt) {
+    const removedNames = new Set(remove.map((gone) => gone.name));
+    let hasCallable = false;
+    let hasCataloged = false;
+    for (const extension of extensions) {
+      for (const tool of extension.tools ?? []) {
+        if (removedNames.has(tool.name) || PI_ONLY_TOOL_NAMES.has(tool.name)) continue;
+        if (tool.callers === undefined || tool.callers.includes("tools")) hasCallable = true;
+        if (tool.callers !== undefined && !tool.callers.includes("model")) hasCataloged = true;
+      }
+    }
+    for (const tool of toolsExt.tools ?? []) {
+      if (!hasCataloged && (tool.name === FIND_TOOLS_NAME || tool.name === CALL_TOOL_NAME)) {
+        remove.push(tool);
+      }
+      if (!hasCallable && tool.name === CODEMODE_NAME) {
+        remove.push(tool);
+      }
+    }
   }
   return {
     extensions,

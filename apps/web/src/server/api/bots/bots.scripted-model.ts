@@ -106,19 +106,13 @@ export async function createScriptedModels(env: AppEnv) {
       break;
     }
     const browse = /^\/browse(?:\s+(\d+))?(\s+shots)?/.exec(text);
-    if (browse && toolResults === 0) {
+    if (browse && toolResults < Math.min(Number(browse[1] ?? 1), 10)) {
       const call = fauxAssistantMessage(
-        fauxToolCall("tool_search", {
-          query: "browser_run",
-          limit: 1,
-        }),
-      );
-      return { ...call, stopReason: "toolUse" as const };
-    }
-    if (browse && toolResults - 1 < Math.min(Number(browse[1] ?? 1), 10)) {
-      const call = fauxAssistantMessage(
-        fauxToolCall("browser_run", {
-          code: browse[2] ? "await page.screenshot();" : "return await page.snapshot();",
+        fauxToolCall("call_tool", {
+          name: "browser_run",
+          arguments: {
+            code: browse[2] ? "await page.screenshot();" : "return await page.snapshot();",
+          },
         }),
       );
       return { ...call, stopReason: "toolUse" as const };
@@ -126,23 +120,19 @@ export async function createScriptedModels(env: AppEnv) {
     const scriptRun = /^\/run-script\s+([\s\S]+)/.exec(text);
     if (scriptRun && toolResults === 0) {
       const call = fauxAssistantMessage(
-        fauxToolCall("tool_search", { query: "browser_run", limit: 1 }),
+        fauxToolCall("call_tool", {
+          name: "browser_run",
+          arguments: { code: scriptRun[1] },
+        }),
       );
       return { ...call, stopReason: "toolUse" as const };
     }
-    if (scriptRun && toolResults === 1) {
-      const call = fauxAssistantMessage(fauxToolCall("browser_run", { code: scriptRun[1] }));
-      return { ...call, stopReason: "toolUse" as const };
-    }
-    const deferred = (name: string, args: Parameters<typeof fauxToolCall>[1]) => {
-      const call =
-        toolResults === 0
-          ? fauxToolCall("tool_search", { query: name, limit: 1 })
-          : fauxToolCall(name, args);
-      return { ...fauxAssistantMessage(call), stopReason: "toolUse" as const };
-    };
+    const cataloged = (name: string, args: Record<string, unknown>) => ({
+      ...fauxAssistantMessage(fauxToolCall("call_tool", { name, arguments: args })),
+      stopReason: "toolUse" as const,
+    });
     const improve = /^\/improve(?:\s+(long))?/.exec(text);
-    if (improve && toolResults < 2) {
+    if (improve && toolResults === 0) {
       const append = improve[1]
         ? "Self-improvement e2e: a deliberately long change so the approval " +
           "card folds it behind Read more.\n" +
@@ -151,11 +141,11 @@ export async function createScriptedModels(env: AppEnv) {
           "rubber-stamping.\n" +
           "This line exists only to push the payload over the fold threshold."
         : "Self-improvement e2e: append this line.";
-      return deferred("update_instructions", { append });
+      return cataloged("update_instructions", { append });
     }
     const newBot = /^\/newbot\s+(.+)/.exec(text);
-    if (newBot && toolResults < 2) {
-      return deferred("create_bot", {
+    if (newBot && toolResults === 0) {
+      return cataloged("create_bot", {
         name: newBot[1],
         description: "Made by the bot-builder e2e",
         instructions: "You help the owner with the bot-builder e2e.",
@@ -166,7 +156,7 @@ export async function createScriptedModels(env: AppEnv) {
         const call = fauxAssistantMessage([
           fauxThinking("The owner wants a status check. Their open tasks are the place to start."),
           fauxText("Let me look at your open tasks first."),
-          fauxToolCall("list_tasks", { status: "todo" }),
+          fauxToolCall("call_tool", { name: "list_tasks", arguments: { status: "todo" } }),
         ]);
         return { ...call, stopReason: "toolUse" as const };
       }
