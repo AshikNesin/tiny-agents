@@ -25,6 +25,8 @@ export const updateRoutineSchema = z
   })
   .refine((value) => Object.keys(value).length > 0, { message: "No fields to update" });
 
+export const rotateHookSchema = z.strictObject({ signed: z.boolean() });
+
 export const listRunsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });

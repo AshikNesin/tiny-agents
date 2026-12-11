@@ -2,7 +2,12 @@ import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as routinesService from "./routines.service";
 import { rotateHook } from "./routines.hooks";
-import { createRoutineSchema, listRunsSchema, updateRoutineSchema } from "./routines.schema";
+import {
+  createRoutineSchema,
+  listRunsSchema,
+  rotateHookSchema,
+  updateRoutineSchema,
+} from "./routines.schema";
 import { formatIst, safeParseSchedule } from "./routines.schedule";
 import { routineEndpoints as E } from "../../../shared/api/routines";
 
@@ -52,9 +57,11 @@ router.on(E.runNow, "signedIn", async (c) =>
   reply(c, await routinesService.runNow(parseStringParam(c.req.param("id"), "id"))),
 );
 
-router.on(E.rotateHook, "signedIn", async (c) =>
-  reply(c, await rotateHook(parseStringParam(c.req.param("id"), "id"))),
-);
+router.on(E.rotateHook, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const { signed } = await parseBody(c, rotateHookSchema);
+  return reply(c, await rotateHook(id, signed));
+});
 
 router.on(E.listRuns, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");

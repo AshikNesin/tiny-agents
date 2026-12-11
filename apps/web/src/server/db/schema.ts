@@ -342,6 +342,7 @@ export const routines = sqliteTable(
     blockedStreak: integer("blocked_streak").notNull().default(0),
     pausedReason: text("paused_reason"),
     hookTokenHash: text("hook_token_hash").unique(),
+    hookSecretEnc: text("hook_secret_enc"),
     progress: text("progress"),
     ...timestamps,
   },

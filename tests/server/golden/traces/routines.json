@@ -502,6 +502,7 @@
           "blockedStreak": 0,
           "pausedReason": null,
           "hookTokenHash": null,
+          "hookSecretEnc": null,
           "progress": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
@@ -523,6 +524,7 @@
           "blockedStreak": 0,
           "pausedReason": null,
           "hookTokenHash": null,
+          "hookSecretEnc": null,
           "progress": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:32:00.000Z"
