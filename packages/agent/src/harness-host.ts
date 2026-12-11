@@ -119,6 +119,8 @@ export interface HarnessToolSpec {
   name: string;
   description: string;
   inputSchema: { type: "object"; [key: string]: unknown };
+  readOnly: boolean;
+  ownerOnly: boolean;
 }
 
 export interface HarnessToolCall {
@@ -205,6 +207,8 @@ function toolSurface(
                 ...(parameters.required ? { required: parameters.required } : {}),
               }
             : { type: "object", additionalProperties: true },
+        readOnly: info.readOnly === true,
+        ownerOnly: ownerOnlyOf(registration),
       });
       runners.set(info.name, registration);
     }
