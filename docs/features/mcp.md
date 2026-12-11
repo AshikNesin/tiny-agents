@@ -115,6 +115,11 @@ shaped this way.
    is told to ask the owner and call again with the same
    arguments. The repeat call returns the first call's result.
 
+The owner does steps 2 and 4 in **Settings → MCP → Assistants**
+(`apps/web/src/client/components/AssistantsSettings.tsx`), which also shows
+each connection's last call. The card refreshes every few seconds, so a waiting
+approval appears without a reload.
+
 Give each assistant a bot of its own and turn off the tools it should not
 have. The bot's browser profile setting decides whether the assistant sees the
 owner's logins (shared) or starts signed out (own). Secret values never reach

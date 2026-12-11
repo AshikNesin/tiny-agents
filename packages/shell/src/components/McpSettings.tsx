@@ -144,12 +144,7 @@ function ApiKeysCard() {
           </CardTitle>
           <CardDescription>
             For clients without OAuth: send the key as{" "}
-            <code>
-              Authorization: Bearer For clients without OAuth: send the key as{" "}
-              <code>Authorization: Bearer …</code>. A keylt;keyFor clients without OAuth: send the
-              key as <code>Authorization: Bearer …</code>. A keygt;
-            </code>
-            . A key acts as you.
+            <code>Authorization: Bearer &lt;key&gt;</code>. A key acts as you.
           </CardDescription>
         </div>
         <Button size="sm" onClick={() => setCreating(true)}>

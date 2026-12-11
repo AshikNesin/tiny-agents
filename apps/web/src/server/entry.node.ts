@@ -337,6 +337,8 @@ async function createDevServer(): Promise<http.Server> {
     if (
       url.startsWith("/api/") ||
       url.startsWith("/.well-known/") ||
+      url.startsWith("/oauth/") ||
+      url.split("?")[0] === config.mcp.path ||
       url === "/health" ||
       url === "/ready"
     ) {

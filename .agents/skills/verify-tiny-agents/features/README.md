@@ -53,6 +53,7 @@ Chats
 - [Chat attachments](./chat-attachments.md): images and text files, image-only sends, refused uploads.
 - [Message steering](./message-steering.md): steer, queue, withdraw and stop while a reply streams.
 - [Questions for the owner](./questions.md): `/ask` cards, answers, skip, dismiss.
+- [Assistants](./assistants.md): an outside MCP client borrows a bot's tools; pick its bot and approve in Settings → MCP.
 - [Bot settings](./bot-settings.md): edit dialog, unique names, pin, delete.
 - [Tool permissions](./tool-permissions.md): Allow/Ask/Off, approval cards, always allow.
 - [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on New chat.
