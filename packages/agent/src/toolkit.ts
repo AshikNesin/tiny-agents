@@ -79,13 +79,13 @@ interface ToolkitDeclaration {
   tools?: readonly (DeclaredTool | false | undefined)[];
   offered?: (name: string) => boolean;
   sections?: readonly PromptSection[];
-  deferred?: boolean;
+  cataloged?: boolean;
   setupHint?: string;
 }
 
 export function defineToolkit(declaration: ToolkitDeclaration): Capability {
   const { id, kind = "toolkit", name, description, auto, offered = () => true } = declaration;
-  const { sections, setupHint, deferred } = declaration;
+  const { sections, setupHint, cataloged } = declaration;
   const tools = (declaration.tools ?? []).filter((declared): declared is DeclaredTool =>
     Boolean(declared),
   );
@@ -99,9 +99,12 @@ export function defineToolkit(declaration: ToolkitDeclaration): Capability {
       name: id,
       ...(declaration.tools
         ? {
+            namespace: { name: id, description },
             tools: tools
               .filter((t) => offered(t.info.name))
-              .map((t) => (deferred ? { ...t.registration, deferred: true } : t.registration)),
+              .map((t) =>
+                cataloged ? { ...t.registration, callers: ["tools"] as const } : t.registration,
+              ),
           }
         : {}),
       ...(sections ? { sections } : {}),

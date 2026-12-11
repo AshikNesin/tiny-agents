@@ -2,9 +2,13 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type {
   EntryRecord,
   LiveState,
+  NestedToolSlot,
   SubmissionRecord,
   ToolSlot,
 } from "@earendil-works/pi-durable";
+import { approvalOf } from "./approvals";
+import { credentialsOf } from "./credentials";
+import { questionsOf } from "./toolkits/questions";
 import type { LiveTool } from "./tool-call-row";
 import { chatState, diffChat, windowChat, type RawChat } from "./transcript";
 import type { ChatEvent, ChatState, QueuedMessage } from "./types";
@@ -14,6 +18,7 @@ export interface ProjectionSnapshot {
   live?: AssistantMessage;
   busy: boolean;
   tools: readonly ToolSlot[];
+  nestedTools?: readonly NestedToolSlot[];
   queued?: readonly QueuedMessage[];
   unanswered?: ReadonlyMap<number, string>;
 }
@@ -28,14 +33,34 @@ export function unansweredOf(records: Iterable<SubmissionRecord>): Map<number, s
   return out;
 }
 
-function liveTools(slots: readonly ToolSlot[]): Map<string, LiveTool> {
+function isWaitingNested(slot: NestedToolSlot): boolean {
+  if (slot.status === "done" || slot.status === "pending" || slot.details === undefined)
+    return false;
+  if (approvalOf(slot.details)?.state === "waiting") return true;
+  if (questionsOf(slot.details).questions !== undefined) return true;
+  if (credentialsOf(slot.details)?.state === "waiting") return true;
+  return false;
+}
+
+function liveTools(
+  slots: readonly ToolSlot[],
+  nestedSlots: readonly NestedToolSlot[] = [],
+): Map<string, LiveTool> {
   const tools = new Map<string, LiveTool>();
   for (const slot of slots) {
+    const waitingNested =
+      slot.taskId !== undefined
+        ? nestedSlots.find(
+            (nested) => nested.parentTaskId === slot.taskId && isWaitingNested(nested),
+          )
+        : undefined;
+    const taskId = waitingNested?.taskId ?? slot.taskId;
+    const details = waitingNested ? waitingNested.details : slot.details;
     tools.set(slot.callId, {
       status: slot.status === "pending" || slot.status === "done" ? slot.status : "running",
-      ...(slot.taskId !== undefined ? { taskId: Number(slot.taskId) } : {}),
+      ...(taskId !== undefined ? { taskId: Number(taskId) } : {}),
       ...(slot.output ? { output: slot.output } : {}),
-      ...(slot.details !== undefined ? { details: slot.details } : {}),
+      ...(details !== undefined ? { details } : {}),
     });
   }
   return tools;
@@ -75,7 +100,7 @@ export class ChatProjection {
     const message = live?.generation?.message as AssistantMessage | undefined;
     this.#live = message ? structuredClone(message) : undefined;
     this.#busy = live?.run !== undefined;
-    this.#tools = liveTools(live?.tools ?? []);
+    this.#tools = liveTools(live?.tools ?? [], live?.nestedTools ?? []);
   }
 
   markUnanswered(unanswered: ReadonlyMap<number, string>): void {
@@ -96,7 +121,7 @@ export class ChatProjection {
     for (const entry of snapshot.entries) this.#entries.set(Number(entry.id), entry);
     this.#live = snapshot.live ? structuredClone(snapshot.live) : undefined;
     this.#busy = snapshot.busy;
-    this.#tools = liveTools(snapshot.tools);
+    this.#tools = liveTools(snapshot.tools, snapshot.nestedTools);
     if (snapshot.queued) this.#queued = snapshot.queued;
     for (const [entry, reason] of snapshot.unanswered ?? []) this.#unanswered.set(entry, reason);
   }
