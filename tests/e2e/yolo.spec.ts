@@ -15,9 +15,13 @@ async function createBot(page: Page, name: string) {
 }
 
 async function openToolGroups(page: Page, count: number) {
-  const lines = page.getByTestId("reply-work").getByRole("button", { name: /^Used / });
-  await expect(lines).toHaveCount(count, { timeout: 30_000 });
-  for (const line of await lines.all()) {
+  const works = page.getByTestId("reply-work");
+  await expect(works).toHaveCount(count, { timeout: 30_000 });
+  for (const work of await works.all()) {
+    await expect(work.locator('[data-slot="trace-line"][data-status="running"]')).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    const line = work.getByRole("button").first();
     if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
   }
 }

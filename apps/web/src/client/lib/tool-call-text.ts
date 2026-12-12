@@ -1,3 +1,4 @@
+import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "./chat-types";
 import { formatDuration } from "./format";
 import { isActive, viewOf } from "./tool-call-view";
@@ -115,6 +116,7 @@ export function approvalText(
   botName: string,
   labels: ToolLabelCatalog,
 ): ApprovalText {
+  call = { ...call, ...gatedCall(call) };
   const ask = toolAskLabel(labels, call.name);
   const summary = argSummary(call);
   const payload = approvalPayload(call);

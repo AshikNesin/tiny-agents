@@ -1,5 +1,6 @@
 import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
 import { eq } from "drizzle-orm";
+import { gatedCall } from "@tiny-agents/agent/wire";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import {
@@ -238,7 +239,9 @@ export async function decideApproval(
       .flatMap((message) => message.toolCalls ?? [])
       .find((toolCall) => toolCall.taskId === input.taskId);
   await requireApprovalAnswer(viewer, input, waitingCall);
-  const call = input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
+  const waiting =
+    input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
+  const call = waiting && { ...waiting, name: gatedCall(waiting).name };
   if (call && call.name !== input.alwaysAllow) {
     throw Boom.badRequest(
       `"Always allow" must name the tool being approved (${call.name})`,
