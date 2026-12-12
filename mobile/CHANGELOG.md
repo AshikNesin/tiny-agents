@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.2
+
+### Patch Changes
+
+- Routine runs show the new statuses: sent you a message, nothing new, needs you, skipped
+
 ## 0.26.1
 
 ### Patch Changes
