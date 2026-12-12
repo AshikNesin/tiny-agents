@@ -175,7 +175,19 @@ export interface HarnessInfo {
   capabilities: Capabilities;
   commands: SlashCommand[];
   ssh: EditorSshTarget;
-  binding?: { label: string; hint: string; placeholder: string | null };
+  binding?: {
+    label: string;
+    hint: string;
+    placeholder: string | null;
+    settings: string[];
+    suggests: boolean;
+  };
+}
+
+export interface BindingChoiceView {
+  value: string;
+  label: string;
+  matchesRepo: boolean;
 }
 
 export interface ThreadCreateBody {
@@ -220,6 +232,7 @@ export interface ThreadSettingsBody {
 
 export const codeEndpoints = {
   status: endpoint<{ harnesses: HarnessInfo[] }>()("get", "/code/status"),
+  checkWorker: endpoint<{ status: InstanceStatus }>()("post", "/code/workers/:worker/check"),
   list: endpoint<ThreadSummary[], undefined, { view?: "active" | "archived" }>()(
     "get",
     "/code/threads",
@@ -324,6 +337,10 @@ export interface CommentTargetQuery {
 
 export const projectEndpoints = {
   list: endpoint<ProjectView[]>()("get", "/code/projects"),
+  workerChoices: endpoint<BindingChoiceView[]>()(
+    "get",
+    "/code/projects/:project/workers/:worker/choices",
+  ),
   create: endpoint<ProjectView, ProjectCreateBody>()("post", "/code/projects"),
   update: endpoint<ProjectView, ProjectUpdateBody>()("patch", "/code/projects/:project"),
   openChat: endpoint<Bot>()("post", "/code/projects/:project/chat"),

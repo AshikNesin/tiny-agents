@@ -125,7 +125,7 @@ export function settingDef(key: string): SettingDef | undefined {
   const place = placeSettingDefs().get(key);
   if (place) return { def: place.def, restarts: SOCKETS[place.socket].restarts };
   const worker = workerOptionDef(key);
-  return worker && { def: worker, restarts: [] };
+  return worker && { def: worker, restarts: ["codeWorkers", "capabilities"] };
 }
 
 export function resealSettings(): ReturnType<typeof resealOptions> {

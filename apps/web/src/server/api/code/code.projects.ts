@@ -492,6 +492,33 @@ async function freeRemoteBranch(
   return branchName(prefix, `${slug}-${randomBytes(2).toString("hex")}`);
 }
 
+async function adoptBinding(
+  project: CodeProjectRow,
+  workerId: string,
+  remote: NonNullable<HarnessInstance["remote"]>,
+): Promise<string> {
+  const { label } = remote.binding;
+  const slug = repoSlug(repoOf(project));
+  const unset = `${project.name} has no ${label} yet. Set it in the project's settings, then start again.`;
+  if (!remote.binding.suggest) throw Boom.badRequest(unset);
+  const choices = await remote.binding.suggest(slug).catch((error: unknown) => {
+    throw Boom.badRequest(
+      `${unset} Looking one up failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+  const matches = choices.filter((choice) => choice.matchesRepo);
+  if (matches.length !== 1) {
+    throw Boom.badRequest(
+      matches.length === 0
+        ? `${unset} None of its projects is a checkout of ${slug}.`
+        : `${unset} ${matches.length} of its projects are checkouts of ${slug}: ${matches.map((m) => m.label).join("; ")}.`,
+    );
+  }
+  const value = matches[0]!.value;
+  await updateProject(project.id, { settings: { workers: { [workerId]: value } } });
+  return value;
+}
+
 async function startRemoteThread(
   project: CodeProjectRow,
   instance: HarnessInstance,
@@ -499,13 +526,9 @@ async function startRemoteThread(
   input: ProjectThreadInput,
 ): Promise<{ threadId: string; nativeId: string; branch: string; worktree: null }> {
   const settings = projectSettings(project.settings);
-  const binding = settings.workers[instance.id]?.trim();
-  if (!binding) {
-    throw Boom.badRequest(
-      `${project.name} has no ${remote.binding.label} yet. Set it in the project's settings, then start again.`,
-    );
-  }
   const repo = repoOf(project);
+  const binding =
+    settings.workers[instance.id]?.trim() || (await adoptBinding(project, instance.id, remote));
   const github = await codeGitHub().client(project);
   const baseSha = await github.branchHead(repo, project.baseBranch);
   if (!baseSha) {

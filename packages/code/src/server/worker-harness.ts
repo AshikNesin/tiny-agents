@@ -21,6 +21,7 @@ import { turnOutcome } from "./outcome";
 
 const POLL_MS = 10_000;
 const SETTLE_MS = 20_000;
+const RECHECK_MS = 5 * 60_000;
 const LOG_MAX = 60;
 const TEXT_MAX = 8_000;
 
@@ -98,6 +99,8 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
   const settleMs = options.settleMs ?? SETTLE_MS;
   let timer: ReturnType<typeof setInterval> | undefined;
   let polling: Promise<void> | undefined;
+  let checked: { at: number; problem: string | undefined } | undefined;
+  let checking: Promise<InstanceStatus> | undefined;
 
   const book = new ThreadBook<Live>({
     instanceId,
@@ -241,6 +244,8 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
 
   async function pollOnce(): Promise<void> {
     if (worker.problem()) return;
+    if (checked?.problem && host.now().getTime() - checked.at >= RECHECK_MS) await check();
+    if (checked?.problem) return;
     const rows = await host.index.list(instanceId);
     for (const row of rows) {
       const data = dataOf(row);
@@ -264,14 +269,38 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
 
   function status(): InstanceStatus {
     const problem = worker.problem();
-    return problem ? { state: "disabled", detail: problem } : { state: "connected" };
+    if (problem) return { state: "disabled", detail: problem };
+    if (!checked) return { state: "connecting" };
+    return checked.problem
+      ? { state: "disabled", detail: checked.problem }
+      : { state: "connected" };
+  }
+
+  async function checkOnce(): Promise<InstanceStatus> {
+    const missing = worker.problem();
+    const problem =
+      missing ??
+      (await worker
+        .check()
+        .catch((error: unknown) => (error instanceof Error ? error.message : String(error))));
+    checked = { at: host.now().getTime(), problem };
+    const next = status();
+    book.events.emit({ type: "status", status: next });
+    return next;
+  }
+
+  function check(): Promise<InstanceStatus> {
+    checking ??= checkOnce().finally(() => {
+      checking = undefined;
+    });
+    return checking;
   }
 
   return {
     id: instanceId,
     kind: worker.id,
     label: worker.label,
-    remote: { binding: worker.binding },
+    remote: { binding: worker.binding, check },
     capabilities: () => capabilities,
     poll,
 
@@ -281,7 +310,7 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
       timer.unref?.();
       book.events.emit({ type: "status", status: status() });
       book.events.emit({ type: "connected" });
-      void poll();
+      void check().then(() => poll());
     },
 
     stop() {

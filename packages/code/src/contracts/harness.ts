@@ -26,7 +26,7 @@ export interface HarnessInstance {
   readonly id: InstanceId;
   readonly kind: HarnessKind;
   readonly label: string;
-  readonly remote?: { binding: WorkerBinding };
+  readonly remote?: { binding: WorkerBinding; check(): Promise<InstanceStatus> };
 
   capabilities(): Capabilities;
   start(): void;

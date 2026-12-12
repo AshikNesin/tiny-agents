@@ -273,6 +273,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/code/projects/:project/workers/:worker/choices"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/code/reviews"
   },
   {
@@ -950,6 +954,10 @@
   {
     "method": "POST",
     "path": "/api/v1/code/uploads/:instance"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/workers/:worker/check"
   },
   {
     "method": "POST",

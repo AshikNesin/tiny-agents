@@ -158,6 +158,38 @@ const LAUNCHED = ok({
   status: "preparing",
 });
 
+const listedProject = (
+  id: string,
+  title: string,
+  repositoryIdentity: Record<string, unknown> | null,
+  archivedAt: string | null = null,
+) => ({
+  id,
+  title,
+  workspaceRoot: `/home/t3/${title}`,
+  repositoryIdentity,
+  defaultModelSelection: null,
+  scripts: [],
+  archivedAt,
+  createdAt: "2026-12-12T16:50:46.401Z",
+  updatedAt: "2026-12-12T16:50:46.401Z",
+  deletedAt: null,
+});
+
+const githubIdentity = {
+  canonicalKey: "github.com/ashiknesin/tiny-agents",
+  locator: {
+    source: "git-remote",
+    remoteName: "origin",
+    remoteUrl: "https://github.com/AshikNesin/tiny-agents.git",
+  },
+  rootPath: "/home/t3/gh-demo",
+  displayName: "AshikNesin/tiny-agents",
+  provider: "github",
+  owner: "AshikNesin",
+  name: "tiny-agents",
+};
+
 describe("T3 Code worker", () => {
   it("fits the worker contract", () => {
     const worker = workerFor(fakeServer({}).fetch);
@@ -177,13 +209,17 @@ describe("T3 Code worker", () => {
       fetch,
     });
     expect(worker.problem()).toBe(
-      "T3 Code needs the server URL and a token. Add them in Settings, Code.",
+      "T3 Code needs the server URL and a token. Add them in Settings, Projects, Outside workers.",
     );
     settings.url = "https://t3.example.com";
-    expect(worker.problem()).toBe("T3 Code needs a token. Add it in Settings, Code.");
+    expect(worker.problem()).toBe(
+      "T3 Code needs a token. Add it in Settings, Projects, Outside workers.",
+    );
     settings.url = " ";
     settings.token = "secret-token";
-    expect(worker.problem()).toBe("T3 Code needs the server URL. Add it in Settings, Code.");
+    expect(worker.problem()).toBe(
+      "T3 Code needs the server URL. Add it in Settings, Projects, Outside workers.",
+    );
     settings.url = "https://t3.example.com";
     expect(worker.problem()).toBeUndefined();
   });
@@ -467,6 +503,68 @@ describe("T3 Code worker", () => {
     ]);
   });
 
+  it("passes the check by listing one project with the token", async () => {
+    const server = fakeServer({ t3_project_list: ok({ projects: [], nextCursor: null }) });
+    expect(await workerFor(server.fetch).check()).toBeUndefined();
+    expect(server.calls()).toEqual([{ name: "t3_project_list", arguments: { limit: 1 } }]);
+  });
+
+  it("fails the check with how to get a new token when T3 Code answers 401", async () => {
+    const fetch = (async () =>
+      json(
+        { error: "invalid_mcp_credential", message: "A valid T3 Code MCP credential is required." },
+        401,
+      )) as typeof globalThis.fetch;
+    expect(await workerFor(fetch).check()).toBe(
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.",
+    );
+  });
+
+  it("suggests the projects, a checkout of the repository first, without archived ones", async () => {
+    const server = fakeServer({
+      t3_project_list: ok({
+        projects: [
+          listedProject("c8bece40-da18-4c2a-b34f-fce5a5735b04", "demo-repo", null),
+          listedProject(
+            "0d1e2f3a-0000-4000-8000-000000000001",
+            "old",
+            githubIdentity,
+            "2026-12-01T00:00:00.000Z",
+          ),
+          listedProject("78ed8b72-677c-4215-87ed-883bcd5b2e95", "gh-demo", githubIdentity),
+        ],
+        nextCursor: null,
+      }),
+    });
+    expect(await workerFor(server.fetch).binding.suggest!("AshikNesin/tiny-agents")).toEqual([
+      {
+        value: "78ed8b72-677c-4215-87ed-883bcd5b2e95",
+        label: "gh-demo · AshikNesin/tiny-agents",
+        matchesRepo: true,
+      },
+      {
+        value: "c8bece40-da18-4c2a-b34f-fce5a5735b04",
+        label: "demo-repo · /home/t3/demo-repo",
+        matchesRepo: false,
+      },
+    ]);
+  });
+
+  it("reads every page of projects", async () => {
+    const server = fakeServer({
+      t3_project_list: (args) =>
+        (args as { cursor?: number }).cursor === 100
+          ? ok({ projects: [listedProject("p-2", "two", null)], nextCursor: null })
+          : ok({ projects: [listedProject("p-1", "one", null)], nextCursor: 100 }),
+    });
+    const choices = await workerFor(server.fetch).binding.suggest!("acme/web");
+    expect(choices.map((c) => c.value)).toEqual(["p-1", "p-2"]);
+    expect(server.calls()).toEqual([
+      { name: "t3_project_list", arguments: { limit: 100 } },
+      { name: "t3_project_list", arguments: { limit: 100, cursor: 100 } },
+    ]);
+  });
+
   it("tells the owner how to get a new token when T3 Code answers 401", async () => {
     const fetch = (async () =>
       json(
@@ -476,7 +574,7 @@ describe("T3 Code worker", () => {
       )) as typeof globalThis.fetch;
 
     await expect(workerFor(fetch).status(THREAD)).rejects.toThrow(
-      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Code.",
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.",
     );
   });
 
@@ -504,7 +602,7 @@ describe("T3 Code worker", () => {
       throw new TypeError("fetch failed");
     }) as typeof globalThis.fetch;
     await expect(workerFor(fetch).status(THREAD)).rejects.toThrow(
-      "Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, Code is right.",
+      "Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, Projects, Outside workers is right.",
     );
   });
 

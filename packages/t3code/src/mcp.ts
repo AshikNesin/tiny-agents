@@ -3,7 +3,7 @@ import { z } from "zod";
 const PROTOCOL = "2025-06-18";
 const SESSION_HEADER = "mcp-session-id";
 const NEW_TOKEN =
-  "On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Code.";
+  "On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.";
 
 const RpcReply = z.object({
   id: z.union([z.number(), z.string(), z.null()]).optional(),
@@ -96,7 +96,7 @@ export function createMcpClient(options: McpOptions): McpClient {
       });
     } catch (error) {
       throw new Error(
-        `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, Code is right.`,
+        `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, Projects, Outside workers is right.`,
         { cause: error },
       );
     }
@@ -128,7 +128,7 @@ export function createMcpClient(options: McpOptions): McpClient {
     }
     const detail = reply?.error ? `: ${oneLine(reply.error.message)}` : "";
     throw new Error(
-      `T3 Code at ${endpoint} answered HTTP ${status}${detail}. Check the URL in Settings, Code and that the server is up to date.`,
+      `T3 Code at ${endpoint} answered HTTP ${status}${detail}. Check the URL in Settings, Projects, Outside workers and that the server is up to date.`,
     );
   }
 
@@ -161,7 +161,9 @@ export function createMcpClient(options: McpOptions): McpClient {
       const url = options.url()?.trim();
       const token = options.token()?.trim();
       if (!url || !token) {
-        throw new Error("T3 Code needs its server URL and token. Add both in Settings, Code.");
+        throw new Error(
+          "T3 Code needs its server URL and token. Add both in Settings, Projects, Outside workers.",
+        );
       }
       const endpoint = endpointOf(url);
       const params = { name: tool, arguments: args };

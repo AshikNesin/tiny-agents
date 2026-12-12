@@ -1,6 +1,7 @@
 import type { OptionView } from "../../../shared/api/options";
 import { isOptionKey } from "../../../shared/api/options";
 import { appEnv, type AppEnv } from "../../env";
+import { codeHub } from "../code/code.hub";
 import { pluginCodeWorkers, type CodeWorkerOffer } from "../../plugins";
 import { readSetting, settingView, type PlaceOptionDef } from "./options";
 
@@ -40,4 +41,15 @@ export function workerSettingViews(env: AppEnv = appEnv()): OptionView[] {
       placeholder: def.placeholder ?? null,
     }),
   );
+}
+
+export async function checkCodeWorkers(): Promise<void> {
+  const remote = codeHub()
+    ?.instances()
+    .flatMap((instance) => (instance.remote ? [instance.remote] : []));
+  await Promise.all((remote ?? []).map((worker) => worker.check()));
+}
+
+export function workerSettingKeys(id: string): string[] {
+  return Object.keys(pluginCodeWorkers().find((offer) => offer.id === id)?.options ?? {});
 }

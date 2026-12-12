@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 import { db, kv } from "../../../apps/web/src/server/db";
 import { buildHarnesses } from "../../../apps/web/src/server/api/code/code.registry";
@@ -14,6 +14,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   db.delete(kv).where(like(kv.key, "OPTION:%")).run();
 });
 
@@ -44,17 +45,40 @@ describe("outside worker settings", () => {
     });
     expect(statusOf("amp")).toEqual({
       state: "disabled",
-      detail: "Add the Amp access token in Settings, Code.",
+      detail: "Add the Amp access token in Settings, Projects, Outside workers.",
     });
   });
 
-  it("saves the token sealed and turns the worker on without a restart", async () => {
+  it("saves the token sealed, checks it with Amp, and turns the worker on without a restart", async () => {
+    const sent: { url: string; auth: string | null }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      sent.push({ url: String(url), auth: new Headers(init?.headers).get("authorization") });
+      return Response.json({ error: "Thread not found" }, { status: 404 });
+    });
     const amp = buildHarnesses().find((harness) => harness.id === "amp")!;
     const saved = await save("ampAccessToken", "tok-secret-1");
     expect(saved.status).toBe(200);
     const row = db.select().from(kv).where(eq(kv.key, "OPTION:ampAccessToken")).get();
     expect(row?.value).not.toContain("tok-secret-1");
-    expect(amp.status()).toEqual({ state: "connected" });
+    expect(amp.status()).toEqual({ state: "connecting" });
+    expect(await amp.remote?.check()).toEqual({ state: "connected" });
+    expect(sent).toContainEqual({
+      url: "https://ampcode.com/api/v2/threads/T-00000000-0000-0000-0000-000000000000/metadata",
+      auth: "Bearer tok-secret-1",
+    });
+  });
+
+  it("shows Amp's refusal of a bad token as the worker's status", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ error: "Invalid access token" }, { status: 401 }),
+    );
+    const amp = buildHarnesses().find((harness) => harness.id === "amp")!;
+    await save("ampAccessToken", "tok-wrong");
+    expect(await amp.remote?.check()).toEqual({
+      state: "disabled",
+      detail:
+        "Amp refused the access token: Invalid access token. Make a new one with the scopes amp.api:threads:write, amp.api:threads.meta:read, amp.api:threads.contents:read.",
+    });
   });
 
   it("refuses a T3 Code server URL that is not a URL", async () => {
