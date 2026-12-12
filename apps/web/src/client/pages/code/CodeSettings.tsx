@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, EmptyState, Input, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
+import { KeyedOptionFields } from "../../components/OptionFields";
 import { Spinner } from "../../components/ui/spinner";
 import { Switch } from "@groot/ui/switch";
 import { errorMessage } from "../../lib/errors";
@@ -14,7 +15,7 @@ import { githubApi, projectsApi, useProjects } from "../../lib/code/projects";
 import { useBotsStore } from "../../store/bots";
 import { useCodeStore } from "../../store/code";
 import { RESOURCE_QUERY } from "../../queries/resource";
-import type { HarnessInfo } from "../../lib/code/api";
+import { codeApi, type HarnessInfo } from "../../lib/code/api";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import type { ProjectView } from "../../../shared/api/code";
 import { GitHubSettings, useGitHubStatus } from "./GitHubSettings";
@@ -120,6 +121,7 @@ function ProjectsSettings({
   return (
     <>
       <AddProject harnesses={harnesses} onChange={onChange} />
+      <OutsideWorkers harnesses={harnesses} />
       {projects.length > 0 && (
         <SettingsGroup title="Your projects">
           <ul className="divide-border divide-y">
@@ -281,5 +283,72 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
         </div>
       </form>
     </SettingsGroup>
+  );
+}
+
+function workerState(status: HarnessInfo["status"]): string {
+  if (status.state === "connected") return "Connected";
+  if (status.state === "connecting") return "Checking…";
+  if (status.state === "reconnecting") return "Reconnecting…";
+  return status.detail ?? "Not set up";
+}
+
+function OutsideWorkers({ harnesses }: { harnesses: HarnessInfo[] }) {
+  const remote = harnesses.filter((h) => h.binding);
+  if (remote.length === 0) return null;
+  return (
+    <SettingsGroup
+      title="Outside workers"
+      description="Coding agents that run outside this app's sandbox. One that shows Connected can take a bot's tasks."
+    >
+      <div className="divide-border divide-y">
+        {remote.map((h) => (
+          <OutsideWorker key={h.id} harness={h} />
+        ))}
+      </div>
+    </SettingsGroup>
+  );
+}
+
+function OutsideWorker({ harness }: { harness: HarnessInfo }) {
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try {
+      const { status } = await codeApi.checkWorker({ params: { worker: harness.id } });
+      useCodeStore.setState((s) => ({ statuses: { ...s.statuses, [harness.id]: status } }));
+      if (status.state === "connected") toast.success(`${harness.label} is connected`);
+      else toast.error(workerState(status));
+    } catch (error) {
+      toast.error(errorMessage(error, `Could not check ${harness.label}`));
+    } finally {
+      setChecking(false);
+    }
+  };
+  const failed = harness.status.state === "disabled";
+  return (
+    <section aria-label={harness.label} className="space-y-4 p-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{harness.label}</p>
+          <p
+            role="status"
+            className={cn("text-sm", failed ? "text-destructive" : "text-muted-foreground")}
+          >
+            {workerState(harness.status)}
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={checking}
+          onClick={() => void check()}
+        >
+          {checking ? "Checking…" : "Check connection"}
+        </Button>
+      </div>
+      <KeyedOptionFields keys={harness.binding!.settings} />
+    </section>
   );
 }

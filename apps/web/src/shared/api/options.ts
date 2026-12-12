@@ -25,7 +25,7 @@ export interface PlaceField {
   placeholder: string | null;
 }
 
-export type OptionCard = FeatureName | "clock" | "notifications";
+export type OptionCard = FeatureName | "clock" | "notifications" | "codeWorkers";
 
 export interface CoreField {
   feature: OptionCard;

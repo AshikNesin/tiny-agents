@@ -30,6 +30,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 
 const Tasks = page(() => import("./pages/tasks/Tasks"), "Tasks");
 const Routines = page(() => import("./pages/routines/Routines"), "Routines");
+const ArtifactsPage = page(() => import("./pages/artifacts/Artifacts"), "ArtifactsPage");
 const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storage");
 const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
 const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
@@ -173,6 +174,7 @@ export const appRoutes: RouteObject[] = [
                     path: "/code/settings/projects",
                     element: <Navigate to="/settings/projects" replace />,
                   },
+                  { path: "/artifacts", element: <ArtifactsPage /> },
                   { path: "/routines", element: <Routines /> },
                   { path: "/skills", element: <SkillsPage /> },
                   { path: "/skills/:id", element: <SkillsPage /> },

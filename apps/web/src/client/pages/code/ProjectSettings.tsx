@@ -9,6 +9,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
+import { useResource } from "../../queries/resource";
 import type { HarnessInfo } from "../../lib/code/api";
 import type { ProjectUpdateBody, ProjectView } from "../../../shared/api/code";
 import { useHarnessModels } from "./controls";
@@ -33,6 +34,7 @@ export function ProjectSettings({
       <ProjectHeader project={project} />
       <GeneralGroup project={project} harnesses={harnesses} update={update} />
       <InstructionsGroup project={project} update={update} />
+      <WorkersGroup project={project} harnesses={harnesses} update={update} />
       <ScriptsGroup project={project} update={update} />
       <PullRequestGroups project={project} update={update} />
       <LimitsGroup project={project} update={update} />
@@ -279,6 +281,130 @@ function ScriptsGroup({ project, update }: { project: ProjectView; update: Updat
   );
 }
 
+function WorkersGroup({
+  project,
+  harnesses,
+  update,
+}: {
+  project: ProjectView;
+  harnesses: HarnessInfo[];
+  update: Update;
+}) {
+  const remote = harnesses.filter((h) => h.binding);
+  if (remote.length === 0) return null;
+  return (
+    <SettingsGroup
+      title="Outside workers"
+      description="Where each outside worker does this project's work. A worker without a value here cannot take this project's tasks."
+    >
+      {remote.map((h) => (
+        <SettingsRow
+          key={h.id}
+          label={h.binding!.label}
+          description={h.binding!.hint}
+          htmlFor={fieldId(project, `worker-${h.id}`)}
+          stack
+        >
+          {h.binding!.suggests && h.status.state === "connected" ? (
+            <BindingPicker project={project} harness={h} update={update} />
+          ) : (
+            <BindingField project={project} harness={h} update={update} />
+          )}
+        </SettingsRow>
+      ))}
+    </SettingsGroup>
+  );
+}
+
+function BindingField({
+  project,
+  harness,
+  update,
+}: {
+  project: ProjectView;
+  harness: HarnessInfo;
+  update: Update;
+}) {
+  return (
+    <TextField
+      id={fieldId(project, `worker-${harness.id}`)}
+      value={project.settings.workers[harness.id] ?? ""}
+      mono
+      placeholder={harness.binding!.placeholder ?? undefined}
+      onSave={(value) => update({ settings: { workers: { [harness.id]: value } } })}
+    />
+  );
+}
+
+function BindingPicker({
+  project,
+  harness,
+  update,
+}: {
+  project: ProjectView;
+  harness: HarnessInfo;
+  update: Update;
+}) {
+  const choices = useResource(
+    ["code", "projects", project.id, "workers", harness.id, "choices"],
+    () => projectsApi.workerChoices({ params: { project: project.id, worker: harness.id } }),
+    `Could not list the ${harness.label} projects`,
+  );
+  const current = project.settings.workers[harness.id] ?? "";
+  if (choices.status === "loading") {
+    return <p className="text-muted-foreground text-sm">Looking up {harness.label} projects…</p>;
+  }
+  if (choices.status === "failed") {
+    return (
+      <div className="space-y-1.5">
+        <BindingField project={project} harness={harness} update={update} />
+        <p className="text-muted-foreground text-sm">{choices.loadError}</p>
+      </div>
+    );
+  }
+  const options = choices.data.map((c) => ({
+    value: c.value,
+    label: c.label,
+    ...(c.matchesRepo
+      ? { description: `A checkout of ${project.repo.owner}/${project.repo.name}` }
+      : {}),
+  }));
+  const known = options.some((o) => o.value === current);
+  const matches = choices.data.filter((c) => c.matchesRepo);
+  const shown =
+    options.find((o) => o.value === current)?.label ??
+    (current ? `${current} (not on the server)` : "Pick a project");
+  return (
+    <div className="space-y-1.5">
+      <SearchSelect
+        label={harness.binding!.label}
+        value={current}
+        onValueChange={(value) => update({ settings: { workers: { [harness.id]: value } } })}
+        options={[
+          { value: "", label: "None" },
+          ...(current && !known
+            ? [{ value: current, label: `${current} (not on the server)` }]
+            : []),
+          ...options,
+        ]}
+        inlineDescriptions
+      >
+        <span className="truncate">{shown}</span>
+        <ChevronDown className="opacity-50" />
+      </SearchSelect>
+      {!current && (
+        <p className="text-muted-foreground text-sm">
+          {matches.length === 1
+            ? `Left empty, the first task uses ${matches[0]!.label}, the only one that is a checkout of this repository.`
+            : matches.length === 0
+              ? `None of the ${harness.label} projects is a checkout of this repository. Add one there, then come back.`
+              : `${matches.length} ${harness.label} projects are checkouts of this repository. Pick one.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PullRequestGroups({ project, update }: { project: ProjectView; update: Update }) {
   const { settings } = project;
   const { autofix } = settings;
@@ -291,6 +417,12 @@ function PullRequestGroups({ project, update }: { project: ProjectView; update: 
           description="Off opens them ready for review. Each PR's Draft switch flips it later."
           checked={settings.draftPulls}
           onChange={(draftPulls) => update({ settings: { draftPulls } })}
+        />
+        <SwitchRow
+          label="Open a PR when a bot's task finishes"
+          description="After the check passes, the task's branch is pushed and its PR opened without asking."
+          checked={settings.autoPublish}
+          onChange={(autoPublish) => update({ settings: { autoPublish } })}
         />
         <SwitchRow
           label="Archive the thread when its PR merges or closes"

@@ -137,6 +137,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/artifact-lib/:file"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifacts"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/assistants"
   },
   {
@@ -166,6 +174,10 @@
   {
     "method": "GET",
     "path": "/api/v1/bots/:id/artifacts/:artifactId/versions/:seq"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bots/:id/artifacts/:artifactId/versions/:seq/raw"
   },
   {
     "method": "GET",
@@ -258,6 +270,10 @@
   {
     "method": "GET",
     "path": "/api/v1/code/projects"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/code/projects/:project/workers/:worker/choices"
   },
   {
     "method": "GET",
@@ -677,6 +693,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/bots/:id/artifacts/:artifactId/versions"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/bots/:id/browser/driver"
   },
   {
@@ -934,6 +954,10 @@
   {
     "method": "POST",
     "path": "/api/v1/code/uploads/:instance"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/workers/:worker/check"
   },
   {
     "method": "POST",

@@ -45,6 +45,7 @@ export interface App {
   connectionManager?: ConnectionManager;
   codeHub?: CodeHub;
   codeHarnesses?: HarnessInstance[];
+  codePublisher?: (threadId: string) => Promise<{ url: string; draft: boolean } | undefined>;
   codeChanges?: CodeChanges;
   codeGitHub?: CodeGitHub;
   codeGitHubApp?: { key: string; auth: AppAuth };

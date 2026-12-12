@@ -62,23 +62,20 @@ const FAUX_PAGE =
   "try{p.textContent='cookie:'+document.cookie+' storage:'+localStorage.length}" +
   "catch(e){p.textContent='blocked: '+e.name}</script></body></html>";
 
-function fauxArtifactCall(text: string): ToolCall | undefined {
+function fauxArtifactCall(text: string, earlier: string): ToolCall | undefined {
   const match = /^\/artifact\s+(html|markdown)(?:\s+v(\d+))?/.exec(text);
   if (!match) return undefined;
   const [, kind, base] = match;
+  const title = kind === "html" ? "Counter page" : "Trip plan";
   const content =
     kind === "html" ? FAUX_PAGE : `# Trip plan\n\n- Pack\n- ${base ? "Take the train" : "Fly"}\n`;
-  if (base) {
-    return fauxToolCall("rewrite_artifact", {
-      slug: `demo-${kind}`,
-      base_version: Number(base),
-      content,
-    });
-  }
-  return fauxToolCall("create_artifact", {
-    slug: `demo-${kind}`,
-    title: kind === "html" ? "Counter page" : "Trip plan",
-    kind,
+  const made = [...earlier.matchAll(/Saved (art_[a-z0-9]+) v\d+ "([^"]+)"/g)].findLast(
+    (m) => m[2] === title,
+  );
+  if (base && made) return fauxToolCall("artifact_write", { id: made[1]!, content });
+  return fauxToolCall("artifact_write", {
+    title,
+    name: kind === "html" ? "counter.html" : "trip-plan.md",
     content,
   });
 }
@@ -202,7 +199,11 @@ export async function createScriptedModels(env: AppEnv) {
       );
       return { ...call, stopReason: "toolUse" as const };
     }
-    const artifact = fauxArtifactCall(text);
+    const earlier = context.messages
+      .filter((m) => m.role === "toolResult")
+      .map(textOf)
+      .join("\n");
+    const artifact = fauxArtifactCall(text, earlier);
     if (artifact && toolResults === 0) {
       return { ...fauxAssistantMessage(artifact), stopReason: "toolUse" as const };
     }

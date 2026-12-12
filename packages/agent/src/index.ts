@@ -100,18 +100,16 @@ export {
   ARTIFACT_KINDS,
   MAX_ARTIFACT_CHARS,
   createArtifactsToolkit,
+  isBinaryKind,
+  kindOfName,
+  type ArtifactBody,
   type ArtifactCommit,
   type ArtifactKind,
   type ArtifactRef,
   type ArtifactSnapshot,
   type ArtifactStore,
 } from "./toolkits/artifacts";
-export {
-  createCodeToolkit,
-  createProjectToolkit,
-  type CodeHandoffRecord,
-  type CodeStore,
-} from "./toolkits/code";
+export { createCodeToolkit, type CodeStore, type CodeTaskRecord } from "./toolkits/code";
 export { createTodayCapability } from "./toolkits/today";
 export { createSandboxToolkit } from "./toolkits/sandbox";
 export { parseEgressList } from "./toolkits/sandbox-egress";

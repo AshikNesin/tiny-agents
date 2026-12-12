@@ -186,7 +186,8 @@
                   },
                   "status": "done",
                   "output": "Created task [<id3>] Book flights · medium · todo",
-                  "durationMs": "<ms>"
+                  "durationMs": "<ms>",
+                  "approval": "approved"
                 }
               ],
               "status": "done",

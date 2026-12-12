@@ -1,5 +1,5 @@
 // Feature: artifacts (features/artifacts.md). "/artifact html" makes the faux
-// bot call create_artifact: the card, the panel opening on it, the page
+// bot call artifact_write: the card, the panel opening on it, the page
 // running in the sandboxed frame with no cookie or storage, then a markdown
 // artifact rewritten to v2 and v1 restored as v3.
 import { journey, expect } from "../scripts/lib.mjs";

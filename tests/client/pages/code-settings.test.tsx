@@ -19,7 +19,7 @@ import type {
 } from "../../../apps/web/src/shared/api/reviews";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { FIXED_NOW } from "../../test-clock";
-import { fakeApi } from "../fakes/api";
+import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { signedInAs } from "../fakes/viewer";
 
@@ -46,6 +46,8 @@ const project: ProjectView = {
     scripts: {},
     archiveOnMerge: true,
     draftPulls: true,
+    autoPublish: true,
+    workers: {},
     branchPrefix: "ta/",
     protectedPaths: [".github/workflows/**"],
     workflowInstructions: "",
@@ -133,6 +135,49 @@ const shelley: HarnessInfo = {
   capabilities: NO_CAPABILITIES,
   commands: [],
   ssh: { host: null, user: null, port: null, keyFile: null },
+};
+
+const ampWorker: HarnessInfo = {
+  ...shelley,
+  id: "amp",
+  kind: "amp",
+  label: "Amp",
+  binding: {
+    label: "Amp project",
+    hint: "The project at ampcode.com.",
+    placeholder: "acme/website",
+    settings: ["ampAccessToken"],
+    suggests: false,
+  },
+};
+
+const t3Worker: HarnessInfo = {
+  ...shelley,
+  id: "t3code",
+  kind: "t3code",
+  label: "T3 Code",
+  binding: {
+    label: "T3 Code project",
+    hint: "The project on the T3 Code server.",
+    placeholder: null,
+    settings: ["t3codeUrl", "t3codeToken"],
+    suggests: true,
+  },
+};
+
+const ampToken = {
+  key: "ampAccessToken",
+  secret: true,
+  value: null,
+  set: false,
+  env: null,
+  field: null,
+  core: {
+    feature: "codeWorkers" as const,
+    label: "Amp access token",
+    hint: "A personal access token from ampcode.com.",
+    placeholder: null,
+  },
 };
 
 function Where() {
@@ -263,6 +308,116 @@ describe("Code settings", () => {
     expect(drafts).toBeChecked();
     await userEvent.click(drafts);
     await waitFor(() => expect(patches().at(-1)).toEqual({ settings: { draftPulls: false } }));
+  });
+
+  it("saves where an outside worker does the project's work, and only shows workers that need it", async () => {
+    const amp: HarnessInfo = {
+      ...shelley,
+      id: "amp",
+      kind: "amp",
+      label: "Amp",
+      binding: {
+        label: "Amp project",
+        hint: "The project at ampcode.com.",
+        placeholder: "acme/website",
+        settings: ["ampAccessToken"],
+        suggests: false,
+      },
+    };
+    useCodeStore.setState({ harnesses: [shelley, amp], statuses: {}, threads: [] });
+    renderAt("/settings/projects?project=p1");
+    const field = await screen.findByRole("textbox", { name: "Amp project" });
+    expect(field).toHaveValue("");
+    expect(screen.queryByRole("textbox", { name: /Shelley/ })).toBeNull();
+    await userEvent.type(field, "acme/website");
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(patches().at(-1)).toEqual({ settings: { workers: { amp: "acme/website" } } }),
+    );
+  });
+
+  it("turns off opening a PR when a bot's task finishes", async () => {
+    renderAt("/settings/projects?project=p1");
+    const auto = await screen.findByRole("switch", {
+      name: "Open a PR when a bot's task finishes",
+    });
+    expect(auto).toBeChecked();
+    await userEvent.click(auto);
+    await waitFor(() => expect(patches().at(-1)).toEqual({ settings: { autoPublish: false } }));
+  });
+
+  it("saves an outside worker's access token from the Projects page", async () => {
+    useCodeStore.setState({ harnesses: [shelley, ampWorker], statuses: {}, threads: [] });
+    api.get("/options", () => ({ options: [ampToken] }));
+    api.put("/options/:key", () => ({ options: [{ ...ampToken, set: true }] }));
+    renderAt("/settings/projects");
+    const group = await screen.findByRole("region", { name: "Amp" });
+    const field = await within(group).findByLabelText("Amp access token");
+    await userEvent.type(field, "tok-1");
+    await userEvent.click(within(group).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.sent("PUT", "/options/ampAccessToken").map((r) => r.body)).toEqual([
+        { value: "tok-1" },
+      ]),
+    );
+  });
+
+  it("checks an outside worker's connection and shows why it failed", async () => {
+    useCodeStore.setState({
+      harnesses: [shelley, { ...ampWorker, status: { state: "connecting" } }],
+      statuses: {},
+      threads: [],
+    });
+    api.get("/options", () => ({ options: [{ ...ampToken, set: true }] }));
+    api.post("/code/workers/:worker/check", () => ({
+      status: { state: "disabled", detail: "Amp refused the access token: Unauthorized." },
+    }));
+    renderAt("/settings/projects");
+    const group = await screen.findByRole("region", { name: "Amp" });
+    expect(within(group).getByRole("status")).toHaveTextContent("Checking…");
+    await userEvent.click(within(group).getByRole("button", { name: "Check connection" }));
+    await waitFor(() =>
+      expect(within(group).getByRole("status")).toHaveTextContent(
+        "Amp refused the access token: Unauthorized.",
+      ),
+    );
+    expect(posts()).toContain("/code/workers/amp/check");
+  });
+
+  it("lists T3 Code's projects to pick from, the repository's checkouts marked", async () => {
+    useCodeStore.setState({ harnesses: [shelley, t3Worker], statuses: {}, threads: [] });
+    api.get("/code/projects/:project/workers/:worker/choices", () => [
+      { value: "t3-a", label: "tiny-agents · AshikNesin/tiny-agents", matchesRepo: true },
+      { value: "t3-b", label: "scratch · /home/me/scratch", matchesRepo: false },
+    ]);
+    renderAt("/settings/projects?project=p1");
+    expect(
+      await screen.findByText(
+        "Left empty, the first task uses tiny-agents · AshikNesin/tiny-agents, the only one that is a checkout of this repository.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.sent("GET", "/code/projects/p1/workers/t3code/choices")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "T3 Code project" }));
+    expect(await screen.findByText("A checkout of AshikNesin/tiny-agents")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("scratch · /home/me/scratch"));
+    await waitFor(() =>
+      expect(patches().at(-1)).toEqual({ settings: { workers: { t3code: "t3-b" } } }),
+    );
+  });
+
+  it("falls back to typing T3 Code's project id when the list cannot be read", async () => {
+    useCodeStore.setState({ harnesses: [shelley, t3Worker], statuses: {}, threads: [] });
+    api.get("/code/projects/:project/workers/:worker/choices", () => {
+      throw new ApiFailure(502, "T3 Code refused the token (HTTP 401).");
+    });
+    renderAt("/settings/projects?project=p1");
+    const field = await screen.findByRole("textbox", { name: "T3 Code project" });
+    expect(await screen.findByText(/T3 Code refused the token \(HTTP 401\)/)).toBeInTheDocument();
+    await userEvent.type(field, "t3-typed");
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(patches().at(-1)).toEqual({ settings: { workers: { t3code: "t3-typed" } } }),
+    );
   });
 
   it("returns from GitHub's App setup to the GitHub settings page", async () => {

@@ -24,6 +24,9 @@ class ImageStore(private val api: TinyAgentsApi) {
     suspend fun toolImage(botId: String, callId: String, chatId: String?): Bitmap? =
         loadFrom(toolImageKey(botId, callId, chatId), THUMB_SIDE_PX) { api.toolImage(botId, callId, chatId) }
 
+    suspend fun artifact(botId: String, artifactId: String, seq: Int): Bitmap? =
+        loadFrom("artifact:$botId:$artifactId:$seq", MAX_SIDE_PX) { api.artifactRaw(botId, artifactId, seq) }
+
     private suspend fun loadFrom(key: String, maxSidePx: Int, fetch: suspend () -> Response): Bitmap? {
         cache.get(key)?.let { return it }
         return try {

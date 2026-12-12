@@ -1,4 +1,4 @@
-# 0083: A custom endpoint is connected by its URL and key
+# 0085: A custom endpoint is connected by its URL and key
 
 - Status: **accepted** (amends [0016](0016-models-are-owner-data.md))
 - Date: 2026-12-14

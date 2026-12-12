@@ -58,7 +58,7 @@
       - button "Run this again"
       - time: 06:30 AM
       - paragraph: Trip plan
-      - paragraph: markdown · v2 rewritten
+      - paragraph: markdown · v2 updated
       - button "Open"
       - paragraph: "Echo: Rewrote artifact \"demo-markdown\" (markdown) \"Trip plan\", version 2. The owner sees it in the side panel; don't repeat its content."
       - button "Copy message"

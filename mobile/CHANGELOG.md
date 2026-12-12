@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.1
+
+### Patch Changes
+
+- Wire fixtures list the outside worker check and project choices endpoints; the app itself is unchanged.
+
+## 0.26.0
+
+### Minor Changes
+
+- Artifacts: a drawer list, a viewer for text, images, pages and files, and a chat card that opens it
+
 ## 0.25.5
 
 ### Patch Changes

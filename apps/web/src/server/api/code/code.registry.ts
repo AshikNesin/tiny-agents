@@ -11,6 +11,7 @@ import {
 } from "@tiny-agents/agent";
 import {
   createPiHarness,
+  createWorkerHarness,
   HarnessError,
   type HarnessHost,
   type HarnessInstance,
@@ -26,7 +27,8 @@ import { sandboxConnection } from "../sandbox/sandbox-host";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { threadIndex } from "./code.store";
 import { codeToolChoices, nativeSkills, sharedConnectionToolkits } from "./code.tools";
-import { pluginCodeHarnesses } from "../../plugins";
+import { pluginCodeHarnesses, pluginCodeWorkers, type CodeHarnessInput } from "../../plugins";
+import { workerSetting } from "../options/worker-settings";
 import { reachedSkills } from "../bots/bot-reach";
 
 const SKILLS_TOOLKIT = "skills";
@@ -137,7 +139,7 @@ export function agentRuntimePort(
   };
 }
 
-function nativeHarness(env: AppEnv, host: HarnessHost): HarnessInstance | undefined {
+export function nativeHarness({ env, host }: CodeHarnessInput): HarnessInstance | undefined {
   if (!agentRuntimeReady() || !sandboxConnection(env)) return undefined;
   return createPiHarness({
     host,
@@ -145,12 +147,18 @@ function nativeHarness(env: AppEnv, host: HarnessHost): HarnessInstance | undefi
   });
 }
 
+function workerHarnesses(env: AppEnv, host: HarnessHost): HarnessInstance[] {
+  return pluginCodeWorkers(env).map((offer) =>
+    createWorkerHarness({ worker: offer.create({ setting: workerSetting(offer, env) }), host }),
+  );
+}
+
 export function buildHarnesses(options: RegistryOptions = {}): HarnessInstance[] {
   const env = options.env ?? appEnv();
   const host = options.host ?? harnessHost();
-  const instances: HarnessInstance[] = pluginCodeHarnesses({ env, host });
-  const native = nativeHarness(env, host);
-  if (native) instances.push(native);
-  instances.push(...(options.extra ?? []));
-  return instances;
+  return [
+    ...pluginCodeHarnesses({ env, host }),
+    ...workerHarnesses(env, host),
+    ...(options.extra ?? []),
+  ];
 }

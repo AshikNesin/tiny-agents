@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Hand, KeyRound } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "../../lib/chat-types";
 import {
   approvalText,
@@ -78,7 +79,7 @@ export function ApprovalCard({
           size="xs"
           variant="ghost"
           disabled={busy}
-          onClick={() => decide("approved", call.name)}
+          onClick={() => decide("approved", gatedCall(call).name)}
           title={text.alwaysAllowHint}
         >
           Always allow
@@ -87,7 +88,7 @@ export function ApprovalCard({
           size="xs"
           variant="ghost"
           disabled={busy}
-          onClick={() => decide("approved", call.name, true)}
+          onClick={() => decide("approved", gatedCall(call).name, true)}
           title={text.allowEveryBotHint}
         >
           Allow for every bot

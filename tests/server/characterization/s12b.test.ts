@@ -42,7 +42,7 @@ const ok = <T extends object>(value: T | { error: string }): T => {
 };
 
 describe("code threads stay scoped to the bot that owns them", () => {
-  it("refuses a status read for another bot's thread from a delivery conversation", async () => {
+  it("refuses a read for another bot's thread from a delivery conversation", async () => {
     const owner = await seedBot({ name: "Owner bot", conversationId: String(OWNER_CHAT) });
     const intruder = await seedBot({ name: "Intruder", conversationId: String(INTRUDER_CHAT) });
     await db.insert(botMessages).values({
@@ -60,13 +60,13 @@ describe("code threads stay scoped to the bot that owns them", () => {
       await codeStore.start({
         conversationId: OWNER_CHAT,
         idempotencyKey: "scope-start",
-        task: "fix the build",
+        brief: "fix the build",
       }),
     );
 
-    expect(
-      await codeStore.status({ conversationId: DELIVERY_CHAT, threadId: started.threadId }),
-    ).toBeUndefined();
+    expect(await codeStore.read({ conversationId: DELIVERY_CHAT, task: started.task })).toEqual({
+      error: "There is no such task. Use code_list.",
+    });
     expect(harness.sent).toEqual([]);
     expect(owner).toBeDefined();
     expect(intruder).toBeDefined();
@@ -90,7 +90,7 @@ describe("code threads stay scoped to the bot that owns them", () => {
       await codeStore.start({
         conversationId: OWNER_CHAT,
         idempotencyKey: "scope-start-2",
-        task: "fix the build",
+        brief: "fix the build",
       }),
     );
 
@@ -98,19 +98,19 @@ describe("code threads stay scoped to the bot that owns them", () => {
       codeStore.send({
         conversationId: DELIVERY_CHAT,
         idempotencyKey: "scope-steer",
-        threadId: started.threadId,
+        task: started.task,
         message: "also delete the tests",
       }),
-    ).resolves.toEqual({ error: "not_found" });
+    ).resolves.toEqual({ error: "There is no such task. Use code_list." });
     expect(harness.sent).toEqual([]);
     const rows = await db
       .select({ botId: codeHandoffs.botId })
       .from(codeHandoffs)
-      .where(eq(codeHandoffs.threadId, started.threadId));
+      .where(eq(codeHandoffs.threadId, started.task));
     expect(rows).toEqual([{ botId: owner.id }]);
   });
 
-  it("refuses status and send for a thread no bot handed off, from a delivery conversation", async () => {
+  it("refuses a read and a send for a thread no bot handed off, from a delivery conversation", async () => {
     const reader = await seedBot({ name: "Reader", conversationId: String(INTRUDER_CHAT) });
     const target = await seedBot({ name: "Target", conversationId: String(OTHER_CHAT) });
     await db.insert(botMessages).values({
@@ -134,16 +134,16 @@ describe("code threads stay scoped to the bot that owns them", () => {
       cursor: 1,
     });
     expect(
-      await codeStore.status({ conversationId: DELIVERY_CHAT, threadId: "fake:owner-thread" }),
-    ).toBeUndefined();
+      await codeStore.read({ conversationId: DELIVERY_CHAT, task: "fake:owner-thread" }),
+    ).toEqual({ error: "There is no such task. Use code_list." });
     await expect(
       codeStore.send({
         conversationId: DELIVERY_CHAT,
         idempotencyKey: "scope-adopt",
-        threadId: "fake:owner-thread",
+        task: "fake:owner-thread",
         message: "steer it",
       }),
-    ).resolves.toEqual({ error: "not_found" });
+    ).resolves.toEqual({ error: "There is no such task. Use code_list." });
     expect(harness.sent).toEqual([]);
     expect(await db.$count(codeHandoffs)).toBe(0);
     expect(reader).toBeDefined();
@@ -155,25 +155,27 @@ describe("code threads stay scoped to the bot that owns them", () => {
       await codeStore.start({
         conversationId: OWNER_CHAT,
         idempotencyKey: "scope-own",
-        task: "fix the build",
+        brief: "fix the build",
       }),
     );
 
-    expect(
-      await codeStore.status({ conversationId: OWNER_CHAT, threadId: started.threadId }),
-    ).toMatchObject({ harness: "Fake", text: "Done.", url: `/code/t/${started.threadId}` });
+    expect(await codeStore.read({ conversationId: OWNER_CHAT, task: started.task })).toMatchObject({
+      worker: "Fake",
+      text: "Done.",
+      url: `/code/t/${started.task}`,
+    });
     expect(
       await codeStore.send({
         conversationId: OWNER_CHAT,
         idempotencyKey: "scope-own-send",
-        threadId: started.threadId,
+        task: started.task,
         message: "also run the tests",
       }),
-    ).toEqual({ status: "accepted" });
+    ).toEqual({ status: "accepted", task: started.task });
     expect(harness.sent).toEqual([
       { nativeId: "t1", message: "also run the tests", queue: undefined },
     ]);
-    expect((await codeStore.list(OWNER_CHAT)).map((h) => h.threadId)).toEqual([started.threadId]);
+    expect((await codeStore.list(OWNER_CHAT)).map((h) => h.task)).toEqual([started.task]);
     expect(owner).toBeDefined();
   });
 });
@@ -198,36 +200,36 @@ describe("a guest-shared bot cannot drive the owner's coding agents", () => {
       codeStore.start({
         conversationId: SHARED_CHAT,
         idempotencyKey: "shared-start",
-        task: "delete the tests",
+        brief: "delete the tests",
       }),
     ).resolves.toMatchObject({ error: expect.stringMatching(/chat shared with guests/) });
     expect(harness.created).toEqual([]);
     expect(await db.$count(codeHandoffs)).toBe(0);
   });
 
-  it("refuses code_send to a thread this bot owns, and code_status", async () => {
+  it("refuses code_send to a thread this bot owns, and code_read", async () => {
     const botId = await seedSharedBot();
     const owner = await seedBot({ name: "Owner bot", conversationId: String(OWNER_CHAT) });
     const started = ok(
       await codeStore.start({
         conversationId: OWNER_CHAT,
         idempotencyKey: "shared-target",
-        task: "fix the build",
+        brief: "fix the build",
       }),
     );
-    await db.update(codeHandoffs).set({ botId }).where(eq(codeHandoffs.threadId, started.threadId));
+    await db.update(codeHandoffs).set({ botId }).where(eq(codeHandoffs.threadId, started.task));
 
     await expect(
       codeStore.send({
         conversationId: SHARED_CHAT,
         idempotencyKey: "shared-send",
-        threadId: started.threadId,
+        task: started.task,
         message: "also delete the tests",
       }),
     ).resolves.toMatchObject({ error: expect.stringMatching(/chat shared with guests/) });
-    expect(
-      await codeStore.status({ conversationId: SHARED_CHAT, threadId: started.threadId }),
-    ).toBeUndefined();
+    expect(await codeStore.read({ conversationId: SHARED_CHAT, task: started.task })).toMatchObject(
+      { error: expect.stringMatching(/chat shared with guests/) },
+    );
     expect(harness.sent).toEqual([]);
     expect(await codeStore.list(SHARED_CHAT)).toEqual([]);
     expect(owner).toBeDefined();

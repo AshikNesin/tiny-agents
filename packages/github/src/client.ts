@@ -65,6 +65,30 @@ const openPullsSchemaOf = (report: ReportInvalid) =>
       .nullable(),
   });
 
+const branchHeadSchema = z.looseObject({
+  repository: z
+    .looseObject({
+      ref: z.looseObject({ target: z.looseObject({ oid: z.string() }).nullable() }).nullable(),
+    })
+    .nullable(),
+});
+
+const compareSchema = z.looseObject({
+  ahead_by: z.number(),
+  commits: z.array(
+    z.looseObject({ sha: z.string(), commit: z.looseObject({ message: z.string() }) }),
+  ),
+  files: z.array(z.looseObject({ additions: z.number(), deletions: z.number() })).optional(),
+});
+
+interface BranchComparison {
+  ahead: number;
+  commits: Array<{ sha: string; subject: string }>;
+  files: number;
+  additions: number;
+  deletions: number;
+}
+
 const createdPullSchema = z.looseObject({ number: z.number(), html_url: z.string() });
 
 const threadReplySchema = z.looseObject({
@@ -88,6 +112,8 @@ export interface GitHubClient {
   viewer(): Promise<{ login: string }>;
   repository(repo: RepoRef): Promise<{ defaultBranch: string; private: boolean }>;
   openPullForBranch(repo: RepoRef, branch: string): Promise<PullRef | undefined>;
+  branchHead(repo: RepoRef, branch: string): Promise<string | undefined>;
+  compare(repo: RepoRef, base: string, head: string): Promise<BranchComparison>;
   createPull(
     repo: RepoRef,
     input: { head: string; base: string; title: string; body: string; draft: boolean },
@@ -153,6 +179,33 @@ export function createGitHubClient(api: GitHubApi, report: ReportInvalid): GitHu
         { owner: repo.owner, name: repo.name, head: branch },
       );
       return data.repository?.pullRequests.nodes[0];
+    },
+    async branchHead(repo, branch) {
+      const data = await api.graphql(
+        branchHeadSchema,
+        `query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { ref(qualifiedName: $ref) { target { oid } } } }`,
+        { owner: repo.owner, name: repo.name, ref: `refs/heads/${branch}` },
+      );
+      if (!data.repository) throw new GitHubError(`No access to ${repoSlug(repo)}`, 404);
+      return data.repository.ref?.target?.oid;
+    },
+    async compare(repo, base, head) {
+      const data = await api.rest(
+        compareSchema,
+        "GET",
+        `${repoPath(repo)}/compare/${enc(base)}...${enc(head)}?per_page=100`,
+      );
+      const files = data.files ?? [];
+      return {
+        ahead: data.ahead_by,
+        commits: data.commits.map((c) => ({
+          sha: c.sha,
+          subject: c.commit.message.split("\n")[0] ?? "",
+        })),
+        files: files.length,
+        additions: files.reduce((sum, file) => sum + file.additions, 0),
+        deletions: files.reduce((sum, file) => sum + file.deletions, 0),
+      };
     },
     async createPull(repo, input) {
       const pr = await api.rest(createdPullSchema, "POST", `${repoPath(repo)}/pulls`, {

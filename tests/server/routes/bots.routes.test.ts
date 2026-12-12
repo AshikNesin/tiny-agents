@@ -638,6 +638,33 @@ describe("Bots API routes", () => {
     expect(agentRuntime.decideApproval).toHaveBeenCalledTimes(1);
   });
 
+  it("'always allow' on a cataloged tool run through call_tool allows that tool, not call_tool", async () => {
+    const bot = await createBot();
+    const viaCallTool = {
+      args: { name: "update_instructions", arguments: { append: "Be brief." } },
+    };
+    waitingCard("call_tool", viaCallTool);
+    const wrapper = await call(`/api/v1/bots/${bot.id}/approvals/7`, {
+      method: "POST",
+      json: { decision: "approved", alwaysAllow: "call_tool" },
+    });
+    expect(wrapper.status).toBe(400);
+    expect(wrapper.body.error?.message).toBe(
+      '"Always allow" must name the tool being approved (update_instructions)',
+    );
+
+    waitingCard("call_tool", viaCallTool);
+    agentRuntime.decideApproval.mockResolvedValueOnce(undefined);
+    const approved = await call(`/api/v1/bots/${bot.id}/approvals/7`, {
+      method: "POST",
+      json: { decision: "approved", alwaysAllow: "update_instructions" },
+    });
+    expect(approved.status).toBe(200);
+    expect(JSON.parse((await findBot(bot.id))!.toolPermissions)).toEqual({
+      update_instructions: "allow",
+    });
+  });
+
   describe("tool permissions set once for every bot", () => {
     afterEach(async () => {
       await call("/api/v1/tool-permissions", { method: "PUT", json: { permissions: {} } });

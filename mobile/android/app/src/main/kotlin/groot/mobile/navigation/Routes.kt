@@ -28,6 +28,9 @@ object Routes {
     const val VAULT_NEW = "vault/new/{kind}"
     const val VAULT_ITEM = "vault/items/{handle}"
 
+    const val ARTIFACTS = "artifacts"
+    const val ARTIFACT = "artifacts/{botId}/{artifactId}?v={v}"
+
     const val CODE = "code"
     const val CODE_NEW = "code/new"
     const val CODE_THREAD = "code/thread/{threadId}"
@@ -48,5 +51,7 @@ object Routes {
     fun codeReview(reviewId: String) = "code/reviews/${Uri.encode(reviewId)}"
     fun vaultNew(kind: String) = "vault/new/${Uri.encode(kind)}"
     fun vaultItem(handle: String) = "vault/items/${Uri.encode(handle)}"
+    fun artifact(botId: String, artifactId: String, seq: Int?) =
+        "artifacts/${Uri.encode(botId)}/${Uri.encode(artifactId)}" + (seq?.let { "?v=$it" } ?: "")
     fun memory(botId: String?) = if (botId == null) "memory" else "memory?botId=${Uri.encode(botId)}"
 }

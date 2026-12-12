@@ -30,10 +30,14 @@ import { saying } from "./code.workspace";
 import { cleanBranchPrefix } from "./code.branches";
 import { threadParam } from "./code.threads";
 import { sendTurn } from "./code.turns";
+import { codeHub } from "./code.hub";
+import { repoSlug } from "@tiny-agents/github";
 import {
   createProject,
   deleteProject,
+  getProject,
   listProjects,
+  repoOf,
   threadWorktree,
   projectView,
   updateProject,
@@ -128,6 +132,8 @@ const updateSchema = z.strictObject({
       scripts: scriptsSchema.optional(),
       archiveOnMerge: z.boolean().optional(),
       draftPulls: z.boolean().optional(),
+      autoPublish: z.boolean().optional(),
+      workers: z.record(z.string().trim().min(1).max(40), z.string().trim().max(300)).optional(),
       branchPrefix: z
         .string()
         .max(40)
@@ -164,6 +170,19 @@ const updateSchema = z.strictObject({
 router.on(P.update, "signedIn", async (c) => {
   const change = await parseBody(c, updateSchema);
   return reply(c, projectView(await updateProject(c.req.param("project"), change)));
+});
+
+router.on(P.workerChoices, async (c) => {
+  const project = await getProject(c.req.param("project"));
+  const remote = codeHub()?.instance(c.req.param("worker"))?.remote;
+  if (!remote) throw Boom.notFound("No outside worker by that id");
+  if (!remote.binding.suggest) return reply(c, []);
+  const choices = await remote.binding
+    .suggest(repoSlug(repoOf(project)))
+    .catch((error: unknown) => {
+      throw Boom.badGateway(error instanceof Error ? error.message : String(error));
+    });
+  return reply(c, choices);
 });
 
 router.on(P.openChat, "signedIn", async (c) =>

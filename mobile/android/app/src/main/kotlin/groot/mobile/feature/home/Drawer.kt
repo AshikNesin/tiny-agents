@@ -63,6 +63,7 @@ data class DrawerDestination(val label: String, val icon: ImageVector, val route
 
 val OWNER_DESTINATIONS: List<DrawerDestination> = listOf(
     DrawerDestination("Tasks", AppIcons.Tasks, Routes.TASKS),
+    DrawerDestination("Artifacts", AppIcons.File, Routes.ARTIFACTS),
     DrawerDestination("Code", AppIcons.Code, Routes.CODE),
     DrawerDestination("Terminal", AppIcons.Terminal, Routes.TERMINAL),
     DrawerDestination("Computer", AppIcons.Monitor, Routes.livePage("computer")),

@@ -1,21 +1,26 @@
-import { FileCode2, FileText, GitBranch, Globe, Image, PanelRightOpen } from "lucide-react";
+import {
+  File,
+  FileCode2,
+  FileImage,
+  FileText,
+  GitBranch,
+  Globe,
+  Image,
+  PanelRightOpen,
+} from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { useArtifactPanel } from "../../store/artifacts";
 
-const ICONS: Record<string, typeof FileText> = {
+export const ARTIFACT_ICONS: Record<string, typeof FileText> = {
   markdown: FileText,
   code: FileCode2,
   html: Globe,
   svg: Image,
   mermaid: GitBranch,
-};
-
-const VERB: Record<string, string> = {
-  create_artifact: "created",
-  edit_artifact: "edited",
-  rewrite_artifact: "rewritten",
+  image: FileImage,
+  file: File,
 };
 
 export function ArtifactCard({
@@ -25,7 +30,7 @@ export function ArtifactCard({
 }) {
   const { artifact } = call;
   const show = useArtifactPanel((s) => s.show);
-  const Icon = ICONS[artifact.kind] ?? FileText;
+  const Icon = ARTIFACT_ICONS[artifact.kind] ?? FileText;
   return (
     <div
       className="border-border flex max-w-md min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5"
@@ -37,7 +42,7 @@ export function ArtifactCard({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{artifact.title}</p>
         <p className={cn("text-muted-foreground truncate text-xs", monoClass)}>
-          {artifact.kind} · v{artifact.seq} {VERB[call.name] ?? "saved"}
+          {artifact.kind} · v{artifact.seq} {artifact.seq === 1 ? "created" : "updated"}
         </p>
       </div>
       <Button

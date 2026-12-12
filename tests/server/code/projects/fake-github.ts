@@ -81,6 +81,32 @@ export function fakeGitHub(local: LocalExec, bare: string, login = "ashik"): Fak
     async repository() {
       return { defaultBranch: "main", private: true };
     },
+    async branchHead(_repo, branch) {
+      const head = await sh(
+        local,
+        `git -C ${bare} rev-parse --verify --quiet refs/heads/${branch} || true`,
+      );
+      return head || undefined;
+    },
+    async compare(_repo, base, head) {
+      const log = await sh(local, `git -C ${bare} log --format=%H%x09%s ${base}..${head}`);
+      const commits = log
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const [sha = "", subject = ""] = line.split("\t");
+          return { sha, subject };
+        })
+        .reverse();
+      const names = await sh(local, `git -C ${bare} diff --name-only ${base}...${head}`);
+      return {
+        ahead: commits.length,
+        commits,
+        files: names.split("\n").filter(Boolean).length,
+        additions: 0,
+        deletions: 0,
+      };
+    },
     async openPullForBranch(_repo, branch) {
       const found = gh.pulls.find((p) => p.head === branch && p.state === "open");
       return found

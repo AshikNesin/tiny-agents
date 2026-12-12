@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm";
-import type { CodeHandoffRecord, CodeStore } from "@tiny-agents/agent";
+import { eq, inArray } from "drizzle-orm";
+import type { CodeStore, CodeTaskRecord } from "@tiny-agents/agent";
+import { parseRepo, repoSlug } from "@tiny-agents/github";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import {
@@ -21,16 +22,15 @@ import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, type DeliveryRuntime } from "../bots/bots.delivery";
 import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
 import { codeHub, type SendLock } from "./code.hub";
-import { listProjects, projectSettings } from "./code.projects";
+import { createProject, listProjects, projectSettings } from "./code.projects";
 import { archiveCodeThread } from "./code.lifecycle";
-import { sendLocked, startFirstTurn, withSendLock, type SendTarget } from "./code.turns";
+import { sendLocked, startFirstTurn, stopTurn, withSendLock, type SendTarget } from "./code.turns";
 import {
   armHandoff,
   findHandoff,
   findHandoffByKey,
   listHandoffs,
   startHandoff,
-  type ThreadHandoff,
 } from "./code.handoffs";
 
 const DEFAULT_HANDOFF_HARNESS = "pi";
@@ -51,17 +51,40 @@ function labelOf(threadId: string): string {
   return threadRef(threadId)?.instanceId ?? threadId;
 }
 
-function toRecord(row: ThreadHandoff): CodeHandoffRecord {
-  return {
-    threadId: row.threadId,
-    harness: labelOf(row.threadId),
-    title: row.title,
-    task: row.task,
-    cwd: row.cwd,
-    status: row.status === "finished" ? "finished" : "running",
-    url: codePath(row.threadId),
-    createdAt: row.createdAt.toISOString(),
-  };
+async function taskRecords(
+  wanted: ReadonlyArray<{ threadId: string; title?: string | null; finished?: boolean }>,
+): Promise<CodeTaskRecord[]> {
+  if (wanted.length === 0) return [];
+  const ids = wanted.map((w) => w.threadId);
+  const [rows, projects, summaries] = await Promise.all([
+    db.select().from(codeThreads).where(inArray(codeThreads.id, ids)),
+    listProjects(),
+    codeHub()
+      ?.list()
+      .catch((error: unknown) => {
+        logger.warn({ error }, "Code: could not list threads for a bot");
+        return [];
+      }) ?? [],
+  ]);
+  return wanted.map(({ threadId, title, finished }) => {
+    const row = rows.find((r) => r.id === threadId);
+    const project = projects.find((p) => p.id === row?.projectId);
+    const summary = summaries.find((t) => t.id === threadId);
+    return {
+      task: threadId,
+      worker: labelOf(threadId),
+      title: summary?.title || row?.title || title || null,
+      repo: project ? slugOf(project) : null,
+      branch: row?.branch ?? null,
+      state: summary ? stateOf(summary.status) : finished ? "done" : "working",
+      pullRequest: summary?.pr?.url ?? null,
+      url: codePath(threadId),
+    };
+  });
+}
+
+async function taskRecord(threadId: string, title?: string | null): Promise<CodeTaskRecord> {
+  return (await taskRecords([{ threadId, title }]))[0]!;
 }
 
 async function ownerOf(conversationId: number): Promise<ConversationBot> {
@@ -109,15 +132,25 @@ const GROUP_LABEL: Record<NonNullable<ThreadSummary["status"]>["group"], string>
   done: "done",
 };
 
+const usable = (i: HarnessInstance) => i.status().state !== "disabled";
+
 function pickHarness(name?: string): HarnessInstance | { error: string } {
   const all = instances();
-  const available = all.map((i) => i.id).join(", ") || "none";
+  const ready = all.filter(usable);
   if (name) {
     const found = all.find((i) => i.id === name);
-    return found ?? { error: `No harness "${name}". Available: ${available}.` };
+    if (!found) {
+      return {
+        error: `No worker "${name}". Available: ${ready.map((i) => i.id).join(", ") || "none"}.`,
+      };
+    }
+    const status = found.status();
+    return status.state === "disabled"
+      ? { error: `${found.label} is not set up: ${status.detail ?? "see Code, Settings"}` }
+      : found;
   }
-  const fallback = all.find((i) => i.id === DEFAULT_HANDOFF_HARNESS) ?? all[0];
-  return fallback ?? { error: "No coding agent is configured." };
+  const fallback = ready.find((i) => i.id === DEFAULT_HANDOFF_HARNESS) ?? ready[0];
+  return fallback ?? { error: "No coding worker is configured." };
 }
 
 async function outcomeOf(threadId: string): Promise<{
@@ -138,38 +171,66 @@ async function outcomeOf(threadId: string): Promise<{
 
 const slugOf = (project: CodeProjectRow) => `${project.repoOwner}/${project.repoName}`;
 
-async function pickProject(name?: string): Promise<CodeProjectRow | { error: string }> {
+const named = (all: CodeProjectRow[], name: string) => {
+  const wanted = name.trim().toLowerCase();
+  const repo = parseRepo(name.trim());
+  const slug = repo ? repoSlug(repo).toLowerCase() : wanted;
+  return all.find((p) => p.name.toLowerCase() === wanted || slugOf(p).toLowerCase() === slug);
+};
+
+async function lastUsedProject(
+  botId: string,
+  conversationId: number,
+  all: CodeProjectRow[],
+): Promise<CodeProjectRow | undefined> {
+  const last = (await listHandoffs(botId)).find(
+    (h) => h.conversationId === String(conversationId) && h.cwd,
+  );
+  return last && all.find((p) => slugOf(p) === last.cwd);
+}
+
+async function pickProject(
+  botId: string,
+  conversationId: number,
+  name?: string,
+): Promise<CodeProjectRow | { error: string }> {
   const all = await listProjects();
+  if (name?.trim()) {
+    const found = named(all, name);
+    if (found) return found;
+    if (!parseRepo(name.trim())) {
+      return {
+        error: `No project "${name}". Projects: ${all.map((p) => p.name).join(", ") || "none"}. Pass owner/name to add a repository.`,
+      };
+    }
+    try {
+      return await createProject({ repo: name.trim() });
+    } catch (error) {
+      return {
+        error: `Could not add ${name}: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+  }
+  if (all.length === 1) return all[0]!;
+  const last = await lastUsedProject(botId, conversationId, all);
+  if (last) return last;
   if (all.length === 0) {
-    return {
-      error:
-        "There is no project to work in. Ask the owner to add the repository under Code, Settings, Projects.",
-    };
+    return { error: "There is no project yet. Pass project as owner/name to add the repository." };
   }
-  const wanted = name?.trim().toLowerCase();
-  if (!wanted) {
-    if (all.length === 1) return all[0]!;
-    return { error: `Say which project: ${all.map((p) => p.name).join(", ")}.` };
-  }
-  const found = all.find(
-    (p) => p.name.toLowerCase() === wanted || slugOf(p).toLowerCase() === wanted,
-  );
-  return (
-    found ?? { error: `No project "${name}". Projects: ${all.map((p) => p.name).join(", ")}.` }
-  );
+  return { error: `Say which project: ${all.map((p) => p.name).join(", ")}.` };
 }
 
 function harnessFor(project: CodeProjectRow, name?: string): HarnessInstance | { error: string } {
   if (name) return pickHarness(name);
-  const preferred = instances().find((i) => i.id === project.defaultInstanceId);
+  const preferred = instances().find((i) => i.id === project.defaultInstanceId && usable(i));
   return preferred ?? pickHarness();
 }
 
 type StartInput = Parameters<CodeStore["start"]>[0];
 type SendInput = Parameters<CodeStore["send"]>[0];
 
-function claimedBefore(row: CodeHandoff): CodeHandoffRecord | { error: string } {
-  if (row.threadId !== null) return toRecord({ ...row, threadId: row.threadId });
+async function claimedBefore(row: CodeHandoff): Promise<CodeTaskRecord | { error: string }> {
+  if (row.threadId !== null) return taskRecord(row.threadId, row.title);
   return {
     error:
       "This start was interrupted by a restart before its thread was recorded, so it was not repeated (that could start the work twice). Tell the owner, and start it again only if they ask.",
@@ -178,13 +239,13 @@ function claimedBefore(row: CodeHandoff): CodeHandoffRecord | { error: string } 
 
 async function scopedProject(
   bot: ConversationBot,
+  conversationId: number,
   name?: string,
 ): Promise<CodeProjectRow | { error: string }> {
-  if (!bot.projectId) return pickProject(name);
+  if (!bot.projectId) return pickProject(bot.id, conversationId, name);
   const project = await chatProject(bot.projectId);
   if (!project) return { error: NO_PROJECT };
-  const wanted = name?.trim().toLowerCase();
-  if (wanted && wanted !== project.name.toLowerCase() && wanted !== slugOf(project).toLowerCase()) {
+  if (name?.trim() && !named([project], name)) {
     return {
       error: `This chat works only in ${project.name}. Ask the owner to use that project's chat.`,
     };
@@ -195,20 +256,20 @@ async function scopedProject(
 async function startOnce(
   bot: ConversationBot,
   input: StartInput,
-): Promise<CodeHandoffRecord | { error: string }> {
+): Promise<CodeTaskRecord | { error: string }> {
   const botId = bot.id;
   const existing = await findHandoffByKey(input.idempotencyKey);
   if (existing) return claimedBefore(existing);
-  const project = await scopedProject(bot, input.project);
+  const project = await scopedProject(bot, input.conversationId, input.project);
   if ("error" in project) return project;
-  const instance = harnessFor(project, input.harness);
+  const instance = harnessFor(project, input.worker);
   if ("error" in instance) return instance;
   const caps = instance.capabilities();
   const claim = {
     botId,
     conversationId: String(input.conversationId),
     idempotencyKey: input.idempotencyKey,
-    task: input.task,
+    task: input.brief,
     cwd: slugOf(project),
   };
   const row = await startHandoff(claim, async () => {
@@ -216,7 +277,7 @@ async function startOnce(
       project,
       instance,
       {
-        message: input.task,
+        message: input.brief,
         ...(input.model ? { model: input.model } : {}),
         ...(caps.settings.defaultPermissionMode
           ? { permissionMode: caps.settings.defaultPermissionMode }
@@ -228,7 +289,7 @@ async function startOnce(
   });
   if (!row) return claimedBefore((await findHandoffByKey(input.idempotencyKey))!);
   codeHub()?.handedOff(row.threadId);
-  return toRecord(row);
+  return taskRecord(row.threadId, row.title);
 }
 
 async function sendArmed(
@@ -268,14 +329,34 @@ async function sendArmed(
   }
 }
 
+const NO_TASK = "There is no such task. Use code_list.";
+
+async function taskOf(
+  turn: { bot: ConversationBot; mayAdopt: boolean },
+  conversationId: number,
+  task: string | undefined,
+  adopting: boolean,
+): Promise<string | { error: string }> {
+  if (task) {
+    const owned = await ownedThread(turn.bot, task);
+    return owned || (adopting && turn.mayAdopt) ? task : { error: NO_TASK };
+  }
+  const latest = (await listHandoffs(turn.bot.id)).find(
+    (h) => h.conversationId === String(conversationId),
+  );
+  return latest?.threadId ?? { error: "This chat has no task yet. Pass task (see code_list)." };
+}
+
 export const codeStore: CodeStore = {
-  async harnesses() {
+  async workers() {
     const fallback = pickHarness();
-    return instances().map((i) => ({
-      id: i.id,
-      label: i.label,
-      isDefault: "id" in fallback && fallback.id === i.id,
-    }));
+    return instances()
+      .filter(usable)
+      .map((i) => ({
+        id: i.id,
+        label: i.label,
+        isDefault: "id" in fallback && fallback.id === i.id,
+      }));
   },
 
   async projects() {
@@ -292,20 +373,21 @@ export const codeStore: CodeStore = {
   async send(input) {
     const turn = await turnOf(input.conversationId);
     if (turn.shared) return { error: SHARED_MSG };
-    if (!(await ownedThread(turn.bot, input.threadId)) && !turn.mayAdopt) {
-      return { error: "not_found" };
-    }
-    return withSendLock(input.threadId, async (current, lock) =>
+    const task = await taskOf(turn, input.conversationId, input.task, true);
+    if (typeof task !== "string") return task;
+    const sent = await withSendLock(task, async (current, lock) =>
       current ? sendArmed(lock, turn.bot.id, current, input) : { error: "not_found" as const },
     );
+    return "error" in sent ? { error: NO_TASK } : { ...sent, task };
   },
 
-  async status(input) {
+  async read(input) {
     const turn = await turnOf(input.conversationId);
-    if (turn.shared) return undefined;
-    if (!(await ownedThread(turn.bot, input.threadId)) && !turn.mayAdopt) return undefined;
-    const found = await outcomeOf(input.threadId);
-    if (!found) return undefined;
+    if (turn.shared) return { error: SHARED_MSG };
+    const task = await taskOf(turn, input.conversationId, input.task, true);
+    if (typeof task !== "string") return task;
+    const found = await outcomeOf(task);
+    if (!found) return { error: NO_TASK };
     const { id, instance, outcome } = found;
     let changedFiles;
     if (outcome.cwd && instance.diffFiles) {
@@ -320,38 +402,57 @@ export const codeStore: CodeStore = {
           })),
         )
         .catch((error: unknown) => {
-          logger.warn({ error, threadId: input.threadId }, "Code: could not list a thread's diff");
+          logger.warn({ error, threadId: task }, "Code: could not list a thread's diff");
           return undefined;
         });
     }
+    const record = await taskRecord(id, outcome.title);
     return {
-      harness: instance.label,
-      working: outcome.working,
-      title: outcome.title,
+      ...record,
+      state: outcome.working ? "working" : outcome.failed ? "stopped with an error" : record.state,
       text: outcome.text,
-      failed: outcome.failed,
       ...(changedFiles ? { changedFiles } : {}),
-      url: codePath(id),
     };
-  },
-
-  async models(harness) {
-    const instance = pickHarness(harness);
-    if ("error" in instance) return instance;
-    return (await instance.models())
-      .filter((m) => m.ready !== false)
-      .map((m) => ({
-        id: m.id,
-        ...(m.label && m.label !== m.id ? { name: m.label } : {}),
-        isDefault: Boolean(m.isDefault),
-      }))
-      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
   },
 
   async list(conversationId) {
     const turn = await turnOf(conversationId);
     if (turn.shared) return [];
-    return (await listHandoffs(turn.bot.id)).map(toRecord);
+    const hub = codeHub();
+    if (turn.bot.projectId && hub) {
+      const threads = (await hub.list())
+        .filter((thread) => thread.projectId === turn.bot.projectId && thread.role !== "review")
+        .slice(0, THREADS_LISTED);
+      return taskRecords(threads.map((t) => ({ threadId: t.id, title: t.title })));
+    }
+    return taskRecords(
+      (await listHandoffs(turn.bot.id)).map((h) => ({
+        threadId: h.threadId,
+        title: h.title,
+        finished: h.status === "finished",
+      })),
+    );
+  },
+
+  async stop(input) {
+    const turn = await turnOf(input.conversationId);
+    if (turn.shared) return { error: SHARED_MSG };
+    const task = await taskOf(turn, input.conversationId, input.task, false);
+    if (typeof task !== "string") return task;
+    const found = await outcomeOf(task);
+    if (!found) return { error: NO_TASK };
+    let stopped = false;
+    if (found.outcome.working) {
+      try {
+        await stopTurn(found);
+        stopped = true;
+      } catch (error) {
+        if (!(error instanceof HarnessError)) throw error;
+        return { error: `${found.instance.label} did not stop it: ${error.message}` };
+      }
+    }
+    if (input.archive) await archiveCodeThread(found.id, true);
+    return { task: found.id, stopped, archived: Boolean(input.archive) };
   },
 
   async scope(conversationId) {
@@ -364,36 +465,6 @@ export const codeStore: CodeStore = {
       baseBranch: project.baseBranch,
       instructions: projectSettings(project.settings).instructions,
     };
-  },
-
-  async threads(conversationId) {
-    const bot = await ownerOf(conversationId);
-    const hub = codeHub();
-    if (!bot.projectId || !hub) return [];
-    return (await hub.list())
-      .filter((thread) => thread.projectId === bot.projectId && thread.role !== "review")
-      .slice(0, THREADS_LISTED)
-      .map((thread) => ({
-        threadId: thread.id,
-        title: thread.title,
-        state: stateOf(thread.status),
-        branch: thread.branch ?? null,
-        pr: thread.pr?.number ?? null,
-        url: codePath(thread.id),
-      }));
-  },
-
-  async resolve(input) {
-    const bot = await ownerOf(input.conversationId);
-    const target = codeHub()?.resolve(input.threadId);
-    if (!target) return { error: `There is no thread ${input.threadId}. Use code_list.` };
-    const threadId = target.id;
-    const row = await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, threadId) });
-    if (!bot.projectId || row?.projectId !== bot.projectId) {
-      return { error: "Only this project's threads can be resolved here." };
-    }
-    await archiveCodeThread(threadId, true);
-    return {};
   },
 };
 

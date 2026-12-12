@@ -3,7 +3,7 @@ import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
 import type { AgentHooks, AgentRuntime, Capability, HarnessPlugin } from "@tiny-agents/agent";
 import type { ModelConfig, ModelProvider, ProviderKindRules } from "@tiny-agents/models";
-import type { HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
+import type { CodeWorker, HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
 import {
   checkPlugins,
   hooksOf,
@@ -20,6 +20,7 @@ import type { SideCaller } from "./api/bots/side-call";
 import type { ConversationOwner } from "./api/bots/bots.owner";
 import type { AppSandboxPlace } from "./api/sandbox/sandbox-place";
 import type { AppBrowserPlace } from "./api/bots/browser-place";
+import type { PlaceOptionDef } from "./api/options/options";
 import { botChannel } from "./api/bots/bots.channel";
 import { assistantsPlugin } from "./api/assistants/assistants.plugin";
 import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
@@ -37,6 +38,8 @@ import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { localSandboxPlugin } from "./api/local-sandbox/local-sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
+import { ampPlugin } from "./api/amp/amp.plugin";
+import { t3codePlugin } from "./api/t3code/t3code.plugin";
 import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
 import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin";
 import { localBrowserPlugin } from "./api/local-browser/local-browser.plugin";
@@ -57,6 +60,12 @@ export interface CodeHarnessInput {
   host: HarnessHost;
 }
 
+export interface CodeWorkerOffer {
+  id: string;
+  options?: Readonly<Record<string, PlaceOptionDef>>;
+  create(input: { setting(key: string): string | undefined }): CodeWorker;
+}
+
 export interface McpToolOffer {
   name: string;
   description: string;
@@ -71,6 +80,7 @@ export interface McpToolOffer {
 type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
   codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined;
+  codeWorker?: CodeWorkerOffer;
   providerKinds?: readonly ProviderKindRules[];
   terminalLines?: () => Readonly<Record<string, string>>;
   attach?: (server: Server) => { close(): void };
@@ -132,6 +142,8 @@ function builtInPlugins(): readonly AppPlugin[] {
     sandboxBrowserPlugin,
     browserPlugin,
     codePlugin,
+    ampPlugin,
+    t3codePlugin,
     computerPlugin,
     pullsPlugin,
     reviewsPlugin,
@@ -245,6 +257,13 @@ export function pluginCodeHarnesses(
   list: readonly AppPlugin[] = plugins(input.env),
 ): HarnessInstance[] {
   return list.flatMap((plugin) => plugin.surface?.codeHarness?.(input) ?? []);
+}
+
+export function pluginCodeWorkers(
+  env: AppEnv = appEnv(),
+  list: readonly AppPlugin[] = plugins(env),
+): CodeWorkerOffer[] {
+  return list.flatMap((plugin) => plugin.surface?.codeWorker ?? []);
 }
 
 export interface ProviderKindOwner {

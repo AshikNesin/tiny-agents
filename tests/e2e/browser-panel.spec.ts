@@ -42,6 +42,10 @@ test.describe("Browser panel on mobile", () => {
     await expect(toggle).toBeVisible();
 
     await browse(page, name, 2);
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Always allow", exact: true })
+      .click({ timeout: 30_000 });
     await settled(page, 1);
     await expect(panel).not.toBeVisible();
 

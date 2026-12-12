@@ -69,4 +69,29 @@ describe("Code new thread", () => {
       message: "fix it",
     });
   });
+
+  it("offers only the agents that are set up", async () => {
+    const api = fakeApi();
+    api.get("/code/harnesses/:instanceId/models", () => models);
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <MemoryRouter>
+          <NewThread
+            focused={false}
+            projects={[project]}
+            harnesses={[
+              harness("pi", "Native", true),
+              harness("claude-code", "Claude Code", false),
+              { ...harness("amp", "Amp", false), status: { state: "disabled" } },
+            ]}
+          />
+        </MemoryRouter>
+      </AppQueryProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Agent" }));
+    expect(await screen.findByText("Claude Code")).toBeInTheDocument();
+    expect(screen.queryByText("Amp")).toBeNull();
+  });
 });

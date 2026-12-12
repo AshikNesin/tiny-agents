@@ -21,6 +21,7 @@ import { markSeen } from "./code.store";
 import { getProject, projectThread, repoOf, withWorkflowInstructions } from "./code.projects";
 import { codeChanges } from "./code.changes";
 import { editorSshTarget } from "./code.editor";
+import { workerSettingKeys } from "../options/worker-settings";
 import { codeGitHub } from "./code.github";
 import { archiveCodeThread, deleteCodeThread, renameCodeThread } from "./code.lifecycle";
 import { threadReview } from "./code.review";
@@ -112,8 +113,25 @@ function describe(instance: HarnessInstance) {
     capabilities: instance.capabilities(),
     commands: instance.commands?.() ?? [],
     ssh: editorSshTarget(),
+    ...(instance.remote
+      ? {
+          binding: {
+            label: instance.remote.binding.label,
+            hint: instance.remote.binding.hint,
+            placeholder: instance.remote.binding.placeholder ?? null,
+            settings: workerSettingKeys(instance.id),
+            suggests: typeof instance.remote.binding.suggest === "function",
+          },
+        }
+      : {}),
   };
 }
+
+router.on(E.checkWorker, "signedIn", async (c) => {
+  const remote = codeHub()?.instance(c.req.param("worker"))?.remote;
+  if (!remote) throw Boom.notFound("No outside worker by that id");
+  return reply(c, { status: await remote.check() });
+});
 
 router.on(E.status, (c) => {
   const current = codeHub();

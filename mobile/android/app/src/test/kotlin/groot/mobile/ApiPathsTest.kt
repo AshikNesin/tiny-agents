@@ -237,6 +237,15 @@ class ApiPathsTest {
         call("code.linkPull") { code.linkPull(thread, 1) }
         call("code.unlinkPull") { code.unlinkPull(thread) }
         call("code.setAutofix") { code.setAutofix(thread, true) }
+        call("artifacts") { api.artifacts() }
+        call("artifact") { api.artifact(id, "art_abc123") }
+        call("artifactVersion") { api.artifactVersion(id, "art_abc123", 2) }
+        call("artifactRaw") { api.artifactRaw(id, "art_abc123", 2) }
+        call("artifactRawRequest") {
+            val (url, headers) = api.artifactRawRequest(id, "art_abc123", 2)
+            val request = okhttp3.Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+            OkHttpClient.Builder().addInterceptor(recorder).build().newCall(request).execute().close()
+        }
         call("code.runWorkflow") { code.runWorkflow(thread, "ship") }
         call("code.rewind") { code.rewind(thread, RewindPoint("u1", 1, 1, "hi")) }
         call("code.merge") { code.merge(thread, "squash") }

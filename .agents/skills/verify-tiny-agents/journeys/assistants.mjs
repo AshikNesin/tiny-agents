@@ -12,13 +12,13 @@ await journey("assistants", async ({ page, step, proof, cleanup, api, stamp }) =
   let client;
   let botId;
 
-  await step("setup: a bot whose create_artifact asks, and an API key", async () => {
+  await step("setup: a bot whose artifact_write asks, and an API key", async () => {
     const { defaultModelId } = await api.get("/models");
     botId = (
       await api.post("/bots", {
         name: botName,
         modelId: defaultModelId,
-        toolPermissions: { create_artifact: "ask" },
+        toolPermissions: { artifact_write: "ask" },
       })
     ).id;
     cleanup(() => api.delete(`/bots/${botId}`));
@@ -51,8 +51,8 @@ await journey("assistants", async ({ page, step, proof, cleanup, api, stamp }) =
     await page.getByRole("option", { name: botName }).click();
     await expect(row().getByText("No tool calls yet")).toBeVisible();
     const tools = await names(client);
-    expect(tools).toContain("create_artifact");
-    expect(tools).toContain("list_artifacts");
+    expect(tools).toContain("artifact_write");
+    expect(tools).toContain("artifact_read");
     expect(tools).not.toContain("list_tasks");
     expect(tools).not.toContain("ask_owner");
   });
@@ -60,11 +60,11 @@ await journey("assistants", async ({ page, step, proof, cleanup, api, stamp }) =
   let pending;
   await step("a tool set to ask waits, and the page shows it", async () => {
     pending = client.callTool({
-      name: "create_artifact",
-      arguments: { slug: `plan-${stamp}`, title: "Plan", kind: "markdown", content: "# Plan" },
+      name: "artifact_write",
+      arguments: { title: `Plan ${stamp}`, name: "plan.md", content: "# Plan" },
     });
     await expect(row().getByText("Needs approval")).toBeVisible({ timeout: 15_000 });
-    await expect(row().getByText("create_artifact")).toBeVisible();
+    await expect(row().getByText("artifact_write")).toBeVisible();
   });
   await proof("needs-approval");
 
@@ -74,7 +74,7 @@ await journey("assistants", async ({ page, step, proof, cleanup, api, stamp }) =
     expect(result.isError ?? false).toBe(false);
     expect(JSON.stringify(result.content)).toContain("Plan");
     await expect(row().getByRole("button", { name: "Approve" })).toHaveCount(0);
-    await expect(row().getByText(/Last used create_artifact/)).toBeVisible({ timeout: 15_000 });
+    await expect(row().getByText(/Last used artifact_write/)).toBeVisible({ timeout: 15_000 });
   });
   await proof("approved");
 

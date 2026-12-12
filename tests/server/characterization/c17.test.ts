@@ -42,7 +42,7 @@ describe("C17: the Claude plan turned on after boot", () => {
     const fake = installFakeRuntime();
     fake.catalog.claudePlan.mockReturnValue({ enabled: true });
 
-    expect(buildHarnesses().map((instance) => instance.id)).toEqual([]);
+    expect(buildHarnesses().map((instance) => instance.id)).toEqual(["amp", "t3code"]);
   });
 
   it("adds no Claude Code harness until the next boot builds the set again", async () => {
@@ -55,21 +55,25 @@ describe("C17: the Claude plan turned on after boot", () => {
       codeHub()
         ?.instances()
         .map((instance) => instance.id),
-    ).toEqual([]);
-    expect(await statusIds()).toEqual([]);
+    ).toEqual(["amp", "t3code"]);
+    expect(await statusIds()).toEqual(["amp", "t3code"]);
 
     fake.catalog.claudePlan.mockReturnValue({ enabled: true });
     expect(
       codeHub()
         ?.instances()
         .map((instance) => instance.id),
-    ).toEqual([]);
-    expect(await statusIds()).toEqual([]);
+    ).toEqual(["amp", "t3code"]);
+    expect(await statusIds()).toEqual(["amp", "t3code"]);
 
-    expect(buildHarnesses().map((instance) => instance.id)).toEqual(["claude-code"]);
+    expect(buildHarnesses().map((instance) => instance.id)).toEqual([
+      "claude-code",
+      "amp",
+      "t3code",
+    ]);
     stop();
     stop = startCode(fake as unknown as DeliveryRuntime);
-    expect(await statusIds()).toEqual(["claude-code"]);
+    expect(await statusIds()).toEqual(["claude-code", "amp", "t3code"]);
   });
 });
 

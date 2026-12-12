@@ -7,6 +7,8 @@ const EXTENSION: Record<ArtifactKind, string> = {
   html: "html",
   svg: "svg",
   mermaid: "mmd",
+  image: "png",
+  file: "bin",
 };
 
 const MIME: Record<ArtifactKind, string> = {
@@ -15,6 +17,8 @@ const MIME: Record<ArtifactKind, string> = {
   html: "text/html",
   svg: "image/svg+xml",
   mermaid: "text/plain",
+  image: "application/octet-stream",
+  file: "application/octet-stream",
 };
 
 const CODE_EXTENSION: Record<string, string> = {
@@ -62,6 +66,10 @@ export function fenced(language: string, content: string): string {
   const longest = Math.max(2, ...(content.match(/`+/g) ?? []).map((run) => run.length));
   const fence = "`".repeat(longest + 1);
   return `${fence}${language}\n${content}\n${fence}`;
+}
+
+export function isBinaryArtifact(kind: ArtifactKind): boolean {
+  return kind === "image" || kind === "file";
 }
 
 export function runsInFrame(kind: ArtifactKind): boolean {

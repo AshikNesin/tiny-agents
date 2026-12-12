@@ -86,12 +86,16 @@ function modelFor(project: ProjectView | null, instanceId: string): string {
 export function NewThread({
   focused,
   projects,
-  harnesses,
+  harnesses: allHarnesses,
 }: {
   focused: boolean;
   projects: ProjectView[] | null;
   harnesses: HarnessInfo[];
 }) {
+  const harnesses = useMemo(
+    () => allHarnesses.filter((h) => h.status.state !== "disabled"),
+    [allHarnesses],
+  );
   const navigate = useNavigate();
   const box = useRef<HTMLTextAreaElement>(null);
   const [instanceId, setInstanceId] = useState<string>("");

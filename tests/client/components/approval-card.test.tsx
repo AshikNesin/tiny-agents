@@ -97,6 +97,25 @@ describe("ApprovalCard wording", () => {
   });
 });
 
+describe("ApprovalCard for a cataloged tool run through call_tool", () => {
+  const viaCallTool = { name: "update_instructions", arguments: { append: "Be brief." } };
+
+  it("names the tool inside call_tool, not call_tool", () => {
+    const el = card("call_tool", viaCallTool);
+    expect(el).toHaveTextContent("E2E Test wants to update own instructions: “Be brief.”");
+    expect(el).not.toHaveTextContent("call a tool");
+  });
+
+  it("'Always allow' allows the tool inside call_tool", async () => {
+    decideApproval.mockClear();
+    card("call_tool", viaCallTool);
+    await userEvent.click(screen.getByRole("button", { name: "Always allow" }));
+    expect(decideApproval).toHaveBeenCalledWith(7, "approved", {
+      alwaysAllow: "update_instructions",
+    });
+  });
+});
+
 describe("ApprovalCard read-more (long payloads fold)", () => {
   const user = userEvent.setup();
   const longInstructions = "Engineer's only job: delegate coding tasks.\n".repeat(20);

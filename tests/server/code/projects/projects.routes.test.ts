@@ -1587,14 +1587,14 @@ describe("editing an earlier turn", () => {
     const sent = codeStore.send({
       conversationId: Number(bot.conversationId),
       idempotencyKey: "after-edit",
-      threadId: thread.id,
+      task: thread.id,
       message: "and add a test",
     });
     await eventually(() => expect(queued).toBe(2));
     release();
 
     expect((await rewound).status).toBe(200);
-    expect(await sent).toEqual({ status: "accepted" });
+    expect(await sent).toEqual({ status: "accepted", task: thread.id });
     expect(harness.sent.at(-1)).toMatchObject({
       nativeId: `${thread.nativeId}-before-u2`,
       message: "and add a test",
