@@ -52,6 +52,15 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
     id; otherwise the whole of a small artifact, the first 40 lines of one
     over 30,000 characters, a line window, or the lines matching a search
     with three lines around each.
+- **Content that already exists is copied, never retyped.** `artifact_write`
+  takes `from` instead of `content`: a sandbox path, `attachment:ID` or
+  `artifact:ID@version`. The server reads the bytes (through the same
+  `SandboxConnection` that `copy_attachment_to_sandbox` uses, passed to the
+  artifacts plugin by `artifacts.plugin.ts`), so a report a script built
+  costs the model a few dozen tokens instead of the whole file twice.
+  `artifact_read({id, to})` is the reverse: it writes the artifact into the
+  sandbox and returns one line. Until versions can hold any file, a source
+  that is not UTF-8 text is refused with how to convert it.
 - **The server tracks what each chat has seen.** `artifact_seen` holds the
   last version each conversation wrote or read. A whole write onto an
   existing id is refused when the head is newer than that, or when the chat
@@ -73,7 +82,6 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
   of reading the whole artifact.
 - Rendering, the frame, guest access, append-only versions and replay by
   source key are unchanged from ADR 0053.
-- Still to come, from the same report: versions that hold any file by hash,
-  with `from` and `to` copying bytes between the sandbox, attachments and
-  artifacts without passing through the model; a raw route for new tabs and
-  Android; and the Artifacts page.
+- Still to come, from the same report: versions that hold any file (images,
+  PDFs) by hash, so `from` accepts binaries; and a raw route for new tabs and
+  Android.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { SandboxConnection } from "@tiny-agents/sandbox";
 import {
   createArtifactsToolkit,
+  type ArtifactSources,
   type ArtifactRef,
   type ArtifactSnapshot,
   type ArtifactStore,
@@ -90,7 +92,7 @@ type Reply = ReturnType<typeof fauxAssistantMessage>;
 async function chat(
   store: ArtifactStore,
   replies: (Reply | (() => Reply))[],
-  options: { cataloged?: boolean } = {},
+  options: { cataloged?: boolean; sources?: ArtifactSources } = {},
 ) {
   const queue = replies.map((entry) => () => {
     const message = typeof entry === "function" ? entry() : entry;
@@ -103,12 +105,12 @@ async function chat(
   const runtime = options.cataloged
     ? await openTestRuntime({
         storePath: ":memory:",
-        capabilities: [createArtifactsToolkit(store)],
+        capabilities: [createArtifactsToolkit(store, options.sources)],
         respondWith,
       })
     : await openTestRuntime({
         storePath: ":memory:",
-        extensions: [createArtifactsToolkit(store).extension],
+        extensions: [createArtifactsToolkit(store, options.sources).extension],
         respondWith,
       });
   const ref = await runtime.createConversation({
@@ -293,6 +295,108 @@ describe("artifact tools", () => {
       "- pack\n- fly\n\n[Lines 3-4 of 5. Pass offset 5 to read on.]",
     );
     expect(calls[2]!.output).toContain('1 line match "fly".\n--- lines 1-5\n# Plan');
+  }, 15_000);
+});
+
+function fakeSandbox(files: Record<string, string | Buffer>) {
+  const disk = new Map(Object.entries(files).map(([k, v]) => [k, Buffer.from(v)]));
+  const sandbox = {
+    host: "fake",
+    async readFile(path: string) {
+      const bytes = disk.get(path);
+      if (!bytes) throw new Error(`No such file: ${path}`);
+      return { bytes, size: bytes.length, truncated: false };
+    },
+    async writeFile(path: string, content: string | Uint8Array) {
+      disk.set(path, Buffer.from(content));
+    },
+  } as unknown as SandboxConnection;
+  return { sandbox, disk };
+}
+
+const REPORT = "<!doctype html>\n<h1>Q3</h1>\n<p>Revenue up.</p>\n";
+
+describe("artifacts by reference", () => {
+  it("saves a sandbox file as an artifact without the model retyping it", async () => {
+    const store = memoryStore();
+    const { sandbox } = fakeSandbox({ "/work/q3.html": REPORT });
+    const { calls } = await chat(
+      store,
+      [
+        fauxAssistantMessage([
+          fauxToolCall("artifact_write", { title: "Q3 report", from: "/work/q3.html" }),
+        ]),
+        fauxAssistantMessage([fauxText("Published.")]),
+      ],
+      { sources: { sandbox } },
+    );
+
+    expect(store.versions.get("art_000001")).toEqual([REPORT]);
+    expect(calls[0]!.output).toBe(
+      'Saved art_000001 v1 "Q3 report" (q3.html, 47 B, 3 lines) from /work/q3.html. The owner sees it; don\'t repeat its content.',
+    );
+    expect(calls[0]!.artifact).toMatchObject({ kind: "html", seq: 1 });
+  }, 15_000);
+
+  it("saves an attachment's text, and copies an artifact into the sandbox", async () => {
+    const store = memoryStore();
+    const { sandbox, disk } = fakeSandbox({});
+    const attachments = {
+      async original(_conversation: number, uploadId: string) {
+        return uploadId === "up1"
+          ? { name: "notes.md", bytes: new TextEncoder().encode(PLAN) }
+          : undefined;
+      },
+    };
+    const { calls } = await chat(
+      store,
+      [
+        fauxAssistantMessage([
+          fauxToolCall("artifact_write", { title: "Trip plan", from: "attachment:up1" }),
+        ]),
+        fauxAssistantMessage([
+          fauxToolCall("artifact_read", { id: "art_000001", to: "/work/plan.md" }),
+        ]),
+        fauxAssistantMessage([fauxText("Copied.")]),
+      ],
+      { sources: { sandbox, attachments } },
+    );
+
+    expect(store.versions.get("art_000001")).toEqual([PLAN]);
+    expect(calls.map((c) => c.output)).toEqual([
+      'Saved art_000001 v1 "Trip plan" (notes.md, 28 B, 5 lines) from attachment:up1. The owner sees it; don\'t repeat its content.',
+      "Copied art_000001 v1 (notes.md, 28 B, 5 lines) to /work/plan.md.",
+    ]);
+    expect(disk.get("/work/plan.md")?.toString("utf8")).toBe(PLAN);
+  }, 15_000);
+
+  it("refuses a binary file and a missing one, saying what to do", async () => {
+    const store = memoryStore();
+    const { sandbox } = fakeSandbox({
+      "/work/chart.png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0xff]),
+    });
+    const { calls } = await chat(
+      store,
+      [
+        fauxAssistantMessage([
+          fauxToolCall("artifact_write", { title: "Chart", from: "/work/chart.png" }),
+        ]),
+        fauxAssistantMessage([
+          fauxToolCall("artifact_write", { title: "Gone", from: "/work/gone.md" }),
+        ]),
+        fauxAssistantMessage([fauxText("Stopped.")]),
+      ],
+      { sources: { sandbox } },
+    );
+
+    expect(calls.map((c) => c.status)).toEqual(["error", "error"]);
+    expect(calls[0]!.output).toBe(
+      "/work/chart.png is not text. Artifacts hold text for now: convert it (e.g. to .md, .html or .svg with inline data) and pass that.",
+    );
+    expect(calls[1]!.output).toBe(
+      "Could not read /work/gone.md in the sandbox: No such file: /work/gone.md",
+    );
+    expect(store.versions.size).toBe(0);
   }, 15_000);
 });
 
