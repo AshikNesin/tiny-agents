@@ -1,6 +1,7 @@
 # Chat-product artifacts / canvas: creation and update protocols, types, storage, pain points (as of December 2026)
 
 Source-quality legend used below:
+
 - **[official]** vendor docs, help center, engineering blog, or the vendor's own open-source repo.
 - **[leaked]** system prompt extracted by third parties and posted on GitHub/gists/X. Unverified by the vendor; versions differ between copies.
 - **[secondary]** third-party write-up, blog or forum report.
@@ -12,25 +13,26 @@ Research caveat: several primary pages returned HTTP 404 through this session's 
 ## 1. Inline markup vs dedicated tool call vs plain files surfaced by a presenter: mechanisms and trade-offs
 
 ### Takeaway
+
 Three mechanisms exist and the industry has moved along them in order: inline tags in the assistant message (Claude 2024, LobeChat, LibreChat, bolt.new), a dedicated tool call (ChatGPT `canmore`, Claude `artifacts` tool 2025, Vercel template), and "write a real file, then call a present/publish tool with the path" (Claude from mid-2026, Claude Code, Manus, Devin/Replit-style agents). No vendor publishes a head-to-head measurement of the three; the evidence is that the two largest products both abandoned or never used inline markup for edits, and Anthropic's 2026 protocol is file-plus-publish.
 
 ### Cited Findings
 
 **Mechanism per system**
 
-| System | Creation mechanism | Source class |
-|---|---|---|
-| Claude.ai, 2024 (3.5 Sonnet) | Inline `<antArtifact identifier type title [language]>…</antArtifact>` streamed in the assistant message, preceded by a one-sentence `<antThinking>` evaluation | leaked |
-| Claude.ai, 2025 (Claude 4 / Sonnet 4.5) | `artifacts` tool with `create` / `update` (`old_str`,`new_str`) / `rewrite` commands; same MIME type list | leaked + secondary |
-| Claude.ai + Claude Code, 2026 | Model writes a self-contained HTML (or `.md`) file with ordinary file tools, then calls an `Artifact` tool with the file path; typed templates (Docs, Slides, Design, Sheets, Whiteboards, Data, Motion) go through their own connectors | official + leaked |
-| ChatGPT Canvas | Tool namespace `canmore`: `create_textdoc`, `update_textdoc`, `comment_textdoc` | leaked |
-| Vercel ai-chatbot template | Tools `createDocument` / `updateDocument` / `requestSuggestions`; the tool handler makes a *second* model call that streams the content to the client as custom data parts | official |
-| LibreChat | Inline remark-directive `:::artifact{identifier type title}` wrapping a fenced code block, rendered with Sandpack | official |
-| LobeChat | Inline `<lobeArtifact identifier type title>` + visible `<lobeThinking>`; parsed by a rehype plugin | official RFC + secondary |
-| Open WebUI | No protocol: HTML/SVG/JS content in the reply is auto-detected and rendered in an Artifacts tab | official |
-| bolt.new | Inline `<boltArtifact id title>` containing ordered `<boltAction type="file" filePath>` and `<boltAction type="shell">` | official (open-source repo) |
-| Manus | Files in the sandbox are the artifact; context holds only paths | official blog |
-| Chainlit | Developer code (not the model) attaches typed elements to a message with `display` = inline / side / page | official |
+| System                                  | Creation mechanism                                                                                                                                                                                                                       | Source class                |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Claude.ai, 2024 (3.5 Sonnet)            | Inline `<antArtifact identifier type title [language]>…</antArtifact>` streamed in the assistant message, preceded by a one-sentence `<antThinking>` evaluation                                                                          | leaked                      |
+| Claude.ai, 2025 (Claude 4 / Sonnet 4.5) | `artifacts` tool with `create` / `update` (`old_str`,`new_str`) / `rewrite` commands; same MIME type list                                                                                                                                | leaked + secondary          |
+| Claude.ai + Claude Code, 2026           | Model writes a self-contained HTML (or `.md`) file with ordinary file tools, then calls an `Artifact` tool with the file path; typed templates (Docs, Slides, Design, Sheets, Whiteboards, Data, Motion) go through their own connectors | official + leaked           |
+| ChatGPT Canvas                          | Tool namespace `canmore`: `create_textdoc`, `update_textdoc`, `comment_textdoc`                                                                                                                                                          | leaked                      |
+| Vercel ai-chatbot template              | Tools `createDocument` / `updateDocument` / `requestSuggestions`; the tool handler makes a _second_ model call that streams the content to the client as custom data parts                                                               | official                    |
+| LibreChat                               | Inline remark-directive `:::artifact{identifier type title}` wrapping a fenced code block, rendered with Sandpack                                                                                                                        | official                    |
+| LobeChat                                | Inline `<lobeArtifact identifier type title>` + visible `<lobeThinking>`; parsed by a rehype plugin                                                                                                                                      | official RFC + secondary    |
+| Open WebUI                              | No protocol: HTML/SVG/JS content in the reply is auto-detected and rendered in an Artifacts tab                                                                                                                                          | official                    |
+| bolt.new                                | Inline `<boltArtifact id title>` containing ordered `<boltAction type="file" filePath>` and `<boltAction type="shell">`                                                                                                                  | official (open-source repo) |
+| Manus                                   | Files in the sandbox are the artifact; context holds only paths                                                                                                                                                                          | official blog               |
+| Chainlit                                | Developer code (not the model) attaches typed elements to a message with `display` = inline / side / page                                                                                                                                | official                    |
 
 - Claude 3.5 Sonnet prompt: artifacts open with `<antArtifact>`, attributes `identifier` (kebab-case, reused for updates), `type` (MIME), `title`, plus `language` for code; before each artifact the model writes one sentence in `<antThinking>` evaluating it against the criteria; one artifact per message unless asked; "if unsure, don't create an artifact" **[leaked]** — [dedlim gist, Claude 3.5 Sonnet artifacts prompt](https://gist.github.com/dedlim/6bf6d81f77c19e20cd40594aa09e3ecd)
 - Claude's later tool form is described by users as a function with parameters like `command` ("create", "update", "rewrite"), an artifact id, and `old_str`/`new_str` **[secondary, bug report]** — [claudeissues.com #9434](https://claudeissues.com/issue/9434-bug-claude-web-not-given-an-error-message-when-it-passes-in-an-incorrect-string)
@@ -48,6 +50,7 @@ Three mechanisms exist and the industry has moved along them in order: inline ta
 - CopilotKit frames the design space as tiers from "high control, low freedom" (predefined components driven by tool calls, AG-UI) through declarative JSON UI (A2UI, Open-JSON-UI) to "low control, high freedom" (MCP Apps / open-ended generated UI) **[official repo]** — [CopilotKit/generative-ui](https://github.com/CopilotKit/generative-ui)
 
 **Reported trade-offs**
+
 - Token cost of artifacts is paid as output tokens: "a styled page is more token-intensive than the same content as terminal text. Inline CSS, JavaScript for interactive controls, and especially images embedded as data URIs are the main contributors" **[official]** — [Claude Code docs: artifacts](https://code.claude.com/docs/en/artifacts.md)
 - Streaming UX of the tool form: users watch old text disappear and new text appear live as `old_str`/`new_str` are generated, while the model itself is unaware of this and gets no error signal **[secondary, Oct 2025]** — [Bram Cohen: How Claude Web is Broken](https://bramcohen.com/p/how-claude-web-is-broken)
 - JSON-wrapped code is itself a reliability cost: Aider found that structured formats with JSON escaping "often" produce invalid code or decode failures, and that function/tool-calling edit formats did not perform as well as a plain diff in the message **[official, Aider benchmark]** — [aider.chat: unified diffs](https://aider.chat/docs/unified-diffs.html)
@@ -55,12 +58,14 @@ Three mechanisms exist and the industry has moved along them in order: inline ta
 - Cache cost of anything that mutates earlier context: "even a single-token difference can invalidate the cache from that token onward"; cached input 0.30 USD/MTok vs 3 USD/MTok uncached on Claude Sonnet; Manus's input:output ratio is about 100:1 **[official]** — [Manus: Context Engineering for AI Agents](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)
 
 ### Inferences
+
 - Inline markup gives the best first-paint streaming and needs no tool support from the model, which is why every open-source UI that must work with arbitrary models (LibreChat, LobeChat, Open WebUI) uses markup or detection. Its costs are a custom streaming parser, fragile parsing at tag boundaries (the LobeChat blank-line fix), and the full artifact body living inside the assistant message forever.
 - A tool call gives a typed, validated operation and a place to return an error, but the two documented implementations show the tool only pays off if the tool result actually reports failure (Claude's silent no-op is the counter-example).
 - File-plus-presenter costs one extra tool call, but reuses the edit tools the model is already best at, gives multi-file for free, makes the artifact addressable outside the conversation, and keeps the body out of the message history. Anthropic's move to this form in 2026 is the strongest available signal; it is an inference, not a published Anthropic rationale.
 - The Vercel "tool triggers a second model call" design keeps the artifact body out of the main conversation entirely (the main model only sees title/description), at the price of the writer model not seeing the full chat.
 
 ### Gaps
+
 - No vendor has published a measured comparison (latency, token overhead, failure rate) of inline tag vs tool call vs file for the same model. All trade-off statements above are per-system reports.
 - Anthropic's reason for replacing `<antArtifact>` with the `artifacts` tool and then with files is not documented in any source found.
 - Gemini Canvas, Copilot Pages and Le Chat canvas: no protocol-level source (leaked or official) was found for how the model emits canvas content.
@@ -72,9 +77,11 @@ Three mechanisms exist and the industry has moved along them in order: inline ta
 ## 2. How edits are handled, and reported failure modes
 
 ### Takeaway
+
 Exact-unique-string replacement is the dominant edit primitive (Claude `update`, Claude Code `Edit`, Devin, Replit), with a hard-coded escape hatch to full rewrite; ChatGPT uses regex but instructs the model to rewrite whole code documents with `.*`; bolt.new and the Vercel template only do full rewrites. The best-documented failures are silent non-matching replacements on Claude.ai and lazy "rest of code unchanged" placeholders on full rewrites.
 
 ### Cited Findings
+
 - Claude `artifacts` tool rule: "Use update when changing fewer than 20 lines and fewer than 5 distinct locations."; update may be called at most 4 times per message, after which substantial changes require a rewrite; "old_str must be perfectly unique (i.e. appear EXACTLY once) in the artifact." **[leaked, Sonnet 4.5, Sep 29 2025]** — [elder-plinius/CL4R1T4S Claude Sonnet 4.5](https://raw.githubusercontent.com/elder-plinius/CL4R1T4S/main/ANTHROPIC/Claude_Sonnet-4.5_Sep-29-2025.txt)
 - The same thresholds appear in a Claude 4 Opus copy (May 2025) **[leaked]** — [Wyatt Walls on X](https://x.com/lefthanddraft/status/1925627622215524810)
 - Failure: a non-matching `old_str` produced a new version identical to the old one with no error: "It made a v2 but it looks identical to v1" **[secondary bug report]** — [claudeissues.com #9434](https://claudeissues.com/issue/9434-bug-claude-web-not-given-an-error-message-when-it-passes-in-an-incorrect-string)
@@ -97,12 +104,14 @@ Exact-unique-string replacement is the dominant edit primitive (Claude `update`,
 - Open WebUI: the model edits through chat and each edit creates a new version; nothing constrains the model to a patch, so every edit is a re-emitted block **[official]** — [Open WebUI docs](https://docs.openwebui.com/features/chat/code-execution)
 
 ### Inferences
+
 - Edit-format summary: whole rewrite (Claude 3.5 inline, bolt.new, Vercel template, Open WebUI, ChatGPT for code); exact unique string replace (Claude 2025 tool, Claude Code/2026 file edits, Devin, Replit); regex (ChatGPT documents); line-anchored replace (Lovable); elided-section merge (v0). No product found uses unified diffs as the model-facing artifact edit format, despite Aider's benchmark favoring them for GPT-4-era models.
 - The Claude.ai failure was a harness bug, not a weakness of string replace: the same primitive is reliable where a failed match returns an error and the model can re-read the file. A from-scratch design should treat "edit returns an explicit error plus a way to re-read" as mandatory.
 - Anthropic's numeric rule (under 20 lines, under 5 locations, max 4 updates, else rewrite) is a prompt-level cost heuristic: many small replaces cost more round trips and more failure chances than one rewrite. With file tools and a re-read available the rule is less necessary.
 - Full-rewrite-only systems put the "no placeholders" rule in capitals because truncation is their main failure; patch-based systems trade that for match failures.
 
 ### Gaps
+
 - No published failure rate for Claude's `update` command, ChatGPT's regex updates, or Lovable's line replace.
 - LibreChat's model-side update instruction (whether an edit re-emits the full artifact under the same identifier) could not be confirmed from the prompt source (404); a docs mirror says the same identifier is reused and each modification creates a new version — [Mintlify mirror of LibreChat docs](https://www.mintlify.com/danny-avila/LibreChat/features/artifacts).
 - Aider's numbers are for 2023-24 OpenAI models; no equivalent public benchmark was found for 2026 models.
@@ -112,9 +121,11 @@ Exact-unique-string replacement is the dominant edit primitive (Claude `update`,
 ## 3. How user-side edits get back to the model
 
 ### Takeaway
+
 Only bolt.new documents a cheap, explicit mechanism: a diff-or-full-file block prepended to the next user message, with the system choosing whichever is smaller. Claude's 2026 system makes the stored artifact the source of truth that the model re-reads (with a stale-version check); for ChatGPT, Gemini and LibreChat the return path is undocumented.
 
 ### Cited Findings
+
 - bolt.new: user changes appear in a modifications section at the start of the user message; each modified file is either `<diff path="...">` (GNU unified diff, header omitted) or `<file path="...">` (full content); "The system chooses `<file>` if the diff exceeds the new content size, otherwise `<diff>`."; "ALWAYS use the latest file modifications and make any edits to the latest content of a file." **[official repo]** — [bolt.new prompts.ts](https://raw.githubusercontent.com/stackblitz/bolt.new/main/app/lib/.server/llm/prompts.ts)
 - Claude 2026: users can type in docs, edit slides and move design elements directly; "Edit with Claude" on highlighted text; "Ask Claude inside an artifact (beta)" lets the user point at a section, and Claude "saves a new version" with an Undo **[official]** — [Claude help: What are artifacts](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them)
 - Claude Code: to update from another session or after someone else's edit, "Claude pulls the current content and republishes with their changes"; a publish built on an older copy is refused and Claude merges onto the newer version **[official]** — [Claude Code docs: artifacts](https://code.claude.com/docs/en/artifacts.md)
@@ -127,11 +138,13 @@ Only bolt.new documents a cheap, explicit mechanism: a diff-or-full-file block p
 - Gemini Canvas: users edit code directly in a Code view; a "Show console" option exposes errors and logs from the preview; changes are auto-saved **[official]** — [Google Gemini help: Canvas](https://support.google.com/gemini/answer/16047321?hl=en)
 
 ### Inferences
+
 - Two workable patterns exist: (a) push — inject a diff of the user's change into the next turn (bolt); (b) pull — the artifact store is authoritative, the model is told the version changed and re-reads before editing (Claude 2026). Pattern (b) costs a read but never leaves the model editing a stale copy, and its version check converts stale edits into explicit errors.
 - LibreChat's approach (mutating the stored assistant message) is the cheapest to build and means the model simply sees the edited text next turn, but it rewrites history and breaks prompt caching from that message onward (per the Manus cache finding in section 1).
 - Selection context ("user highlighted this span") is a cheap, high-value signal: OpenAI uses it to switch between targeted edit and rewrite.
 
 ### Gaps
+
 - How ChatGPT serializes a user's manual canvas edit into the model's context is not in any leaked prompt or official page found; a targeted search for it returned nothing.
 - Same gap for Gemini Canvas, Copilot Pages and Le Chat.
 - Whether Claude's typed editors (Docs/Slides) send the model a diff or only a "changed" signal is not documented in the sources read.
@@ -141,9 +154,11 @@ Only bolt.new documents a cheap, explicit mechanism: a diff-or-full-file block p
 ## 4. What happens to artifact content in conversation history / context window
 
 ### Takeaway
+
 Inline and tool-argument designs leave every version's full body in the transcript; only file-centric designs (Manus explicitly, Claude 2026 and the Vercel template structurally) keep the body out of history and hold a restorable reference instead. Manus is the only vendor that states this as a principle.
 
 ### Cited Findings
+
 - Manus: "Our compression strategies are always designed to be restorable."; "the content of a web page can be dropped from the context as long as the URL is preserved"; "a document's contents can be omitted if its path remains available in the sandbox."; the file system is "unlimited in size, persistent by nature" and used "not just as storage, but as structured, externalized memory." **[official]** — [Manus: Context Engineering for AI Agents](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)
 - Manus on cache: "the KV-cache hit rate is the single most important metric for a production-stage AI agent"; context should be append-only because a single-token change invalidates the cache from that point; typical task is about 50 tool calls **[official]** — [Manus: Context Engineering](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)
 - Manus on errors: "leave the wrong turns in the context"; "Erasing failure removes evidence." **[official]** — [Manus: Context Engineering](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)
@@ -154,11 +169,13 @@ Inline and tool-argument designs leave every version's full body in the transcri
 - v0 swaps long blob URLs for short placeholders before the model call and restores them afterwards **[official]** — [Vercel: v0 coding agent](https://vercel.com/blog/how-we-made-v0-an-effective-coding-agent)
 
 ### Inferences
+
 - In a file-based design, creation still puts the body in history once (as the write tool's arguments), and each string-replace adds only the changed span; superseded bodies can later be compacted to "path + version" without loss because the store can restore them. This is the Manus rule applied to artifacts.
 - Compaction that rewrites old turns conflicts with the cache rule; the two are reconciled by compacting only at defined boundaries, or by never putting the body in a cacheable prefix in the first place (the Vercel second-call design).
 - A design where the model's memory of the artifact is the only copy (Claude 2025) is the root of the "edits from memory drift from reality" failure; any new design needs a cheap read-current-version operation.
 
 ### Gaps
+
 - No source states whether claude.ai or ChatGPT strip or summarize old artifact versions from the context they send to the model.
 - No measured figure for how much of a long artifact-heavy conversation's tokens are superseded versions.
 
@@ -167,9 +184,11 @@ Inline and tool-argument designs leave every version's full body in the transcri
 ## 5. Types that exist, which are used, and how dependencies are handled
 
 ### Takeaway
+
 The original MIME-typed set (markdown, code, HTML, SVG, Mermaid, React) has collapsed toward "one self-contained HTML page plus a few first-class document templates" at Anthropic; React-in-a-bundler survives in LibreChat and ChatGPT. Dependencies are handled either by a fixed pre-installed import list or by a CDN allowlist enforced with CSP.
 
 ### Cited Findings
+
 - Claude 2024-25 types: `application/vnd.ant.code` (with `language`), `text/markdown`, `text/html` (single file), `image/svg+xml` (viewBox, not width/height), `application/vnd.ant.mermaid`, `application/vnd.ant.react` **[leaked]** — [dedlim gist](https://gist.github.com/dedlim/6bf6d81f77c19e20cd40594aa09e3ecd); [CL4R1T4S Sonnet 4.5](https://raw.githubusercontent.com/elder-plinius/CL4R1T4S/main/ANTHROPIC/Claude_Sonnet-4.5_Sep-29-2025.txt)
 - Claude React dependencies, 2024: React, lucide-react@0.263.1, recharts, shadcn/ui; "NO OTHER LIBRARIES (e.g. zod, hookform) ARE INSTALLED OR ABLE TO BE IMPORTED."; Tailwind classes only with no arbitrary values (e.g. `h-[600px]`); external scripts only from cdnjs.cloudflare.com; no web images, use `/api/placeholder/400/320` **[leaked]** — [dedlim gist](https://gist.github.com/dedlim/6bf6d81f77c19e20cd40594aa09e3ecd)
 - Claude React dependencies, Sep 2025: adds mathjs, lodash, d3, Plotly, Papaparse, SheetJS, Chart.js, Tone, mammoth, tensorflow and Three.js (r128) **[leaked]** — [CL4R1T4S Sonnet 4.5](https://raw.githubusercontent.com/elder-plinius/CL4R1T4S/main/ANTHROPIC/Claude_Sonnet-4.5_Sep-29-2025.txt)
@@ -187,11 +206,13 @@ The original MIME-typed set (markdown, code, HTML, SVG, Mermaid, React) has coll
 - v0 fixes hallucinated dependencies after the fact: invalid lucide-react icon names are replaced by the nearest valid icon via embedding search during streaming; missing `package.json` dependencies are added by scanning generated code **[official]** — [Vercel: v0 coding agent](https://vercel.com/blog/how-we-made-v0-an-effective-coding-agent)
 
 ### Inferences
+
 - Anthropic dropped the separate React/Mermaid/SVG/code types in favor of a single HTML page: any of them can be expressed as HTML plus an allowed CDN script, which removes the bundler and the type enum from the protocol. Rich documents, decks and sheets became separate products with their own editors and storage rather than MIME types.
 - Pinned-version import lists age badly (lucide-react@0.263.1 and Three.js r128 were still pinned in a 2025 prompt), and the model must be told the list in the prompt. A CDN allowlist moves version choice to the page and enforcement to CSP.
 - "Single self-contained file, everything inlined" is the common denominator across Claude HTML, ChatGPT `webview`, and Open WebUI.
 
 ### Gaps
+
 - No vendor publishes usage share by artifact type. "Which types users actually use" can only be inferred from which types vendors kept (HTML page, document, slides, sheet) and dropped (standalone code, Mermaid, SVG as first-class types at Anthropic).
 - LibreChat's exact library list and versions (source file 404).
 - Whether ChatGPT canvas is still offered in its 2024-25 form: one Medium post claims OpenAI "quietly killed it" and an OpenAI community thread asks to "restore Canvas"; no official confirmation was found — [Medium post](https://medium.com/@mubashirburfat4/i-used-chatgpts-canvas-feature-for-six-months-then-openai-quietly-killed-it-88c542f1a63f); [OpenAI community 1393271](https://community.openai.com/t/canvas-again-restore-canvas-as-a-persistent-model-independent-workspace/1393271).
@@ -201,9 +222,11 @@ The original MIME-typed set (markdown, code, HTML, SVG, Mermaid, React) has coll
 ## 6. Persistence across conversations and identity
 
 ### Takeaway
+
 Early artifacts were identified by a model-chosen kebab-case identifier scoped to one conversation and could not be reopened elsewhere. Claude's 2026 system gives each artifact a server-assigned UUID and stable URL, a gallery, versions, and update-from-any-session; this is the only fully documented cross-conversation model.
 
 ### Cited Findings
+
 - Claude 2024: `identifier` is a descriptive kebab-case string chosen by the model; updates reuse it within the conversation **[leaked]** — [dedlim gist](https://gist.github.com/dedlim/6bf6d81f77c19e20cd40594aa09e3ecd)
 - Users worked around conversation-scoped identity with custom instructions forcing persistent, distinct identifiers in Projects **[secondary]** — [lmmx gist](https://gist.github.com/lmmx/b4e9577b544d12a54c9102adefc0a550)
 - Claude 2026: URL form `https://claude.ai/code/artifact/5fbea6f3-...`; "To update an artifact from a different session, give Claude its URL, or attach it with `/artifacts`"; the list is read from the account so it "works in a new session and after `/clear`"; galleries at claude.ai/code/artifacts and claude.ai/artifacts; artifacts can be moved into shared folders; "Duplicate" in the title menu makes a copy **[official]** — [Claude Code docs: artifacts](https://code.claude.com/docs/en/artifacts.md)
@@ -218,10 +241,12 @@ Early artifacts were identified by a model-chosen kebab-case identifier scoped t
 - Manus: identity is the file path in the sandbox **[official]** — [Manus: Context Engineering](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus)
 
 ### Inferences
+
 - Identity models seen: model-chosen slug per conversation (Claude 2024, LibreChat, LobeChat, bolt); implicit "most recent document" (ChatGPT); DB row id with timestamp versions (Vercel); file path (Manus, agents); server-assigned UUID with URL and version ids (Claude 2026). Only the last two survive outside the originating conversation.
 - "Implicit most recent" identity makes multi-artifact conversations ambiguous; model-chosen slugs collide and drift; a server-assigned id returned from the create call, plus an explicit base-version on each update, avoids both and enables the stale-write check.
 
 ### Gaps
+
 - Whether a ChatGPT canvas can be reopened and updated from a different conversation is not documented in sources found.
 - Gemini, Le Chat: no identity/persistence details found beyond auto-save.
 
@@ -230,9 +255,11 @@ Early artifacts were identified by a model-chosen kebab-case identifier scoped t
 ## 7. Data and capability access from inside an artifact
 
 ### Takeaway
+
 Claude is the only product with a documented capability surface inside the artifact: a key-value/document store, calls to the model billed to the viewer, MCP connector calls made by the host on the page's behalf under the viewer's account, uploads and downloads, each declared at publish time and consented to at first use. Other systems offer a sandboxed iframe and nothing else.
 
 ### Cited Findings
+
 - Model access, history: June 2025 `window.claude.complete(prompt)` (string in, string out, no attachments, no conversation); by July 31 2025 replaced by plain `fetch()` to `https://api.anthropic.com/v1/messages`, with `fetch` monkey-patched in the artifact to redirect to a claude.ai proxy (`/api/organizations/.../proxy/v1/messages`) so no key is in the page **[secondary, Simon Willison]** — [Simon Willison, Jul 31 2025](https://simonwillison.net/2025/Jul/31/updates-to-claude/); [Simon Willison, Jun 25 2025](https://simonwillison.net/2025/Jun/25/ai-powered-apps-with-claude/)
 - Prompt text for that feature: endpoint `https://api.anthropic.com/v1/messages`, model string `claude-sonnet-4-20250514`, "You don't need to pass in an API key"; files read with `window.fs.readFile` (Uint8Array by default, string with an encoding option) **[leaked]** — [CL4R1T4S Sonnet 4.5](https://raw.githubusercontent.com/elder-plinius/CL4R1T4S/main/ANTHROPIC/Claude_Sonnet-4.5_Sep-29-2025.txt)
 - Official: AI-powered artifacts need no API keys and have no cost to the creator; "Usage counts against each user's own plan limits"; some ask permission on first use; org owners can turn the capability off **[official]** — [Claude help: What are artifacts](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them)
@@ -248,11 +275,13 @@ Claude is the only product with a documented capability surface inside the artif
 - Gemini Canvas apps have associated data: "anyone with that public link can view and edit data associated with the app" **[official]** — [Google Gemini help: Canvas](https://support.google.com/gemini/answer/16047321?hl=en)
 
 ### Inferences
+
 - The stable shape of in-artifact capabilities is a host-mediated bridge: the page asks the host (postMessage or patched `fetch`), the host holds credentials, applies the viewer's identity and consent, and performs the call. The page never holds a token. Anthropic went from a custom global (`window.claude.complete`) to imitating the real API via patched `fetch`, so code written against the public API works unchanged.
 - The legacy rule that storage only works after publishing and is destroyed on unpublish was a recognised defect: the 2026 system removes both constraints.
 - For a single-user self-hosted agent the viewer-identity and per-viewer consent machinery is mostly unnecessary, but the declare-capabilities-at-publish step and a separate sandbox origin remain the relevant safety boundaries.
 
 ### Gaps
+
 - The exact 2026 JS API names for storage/database, uploads, connector calls and model calls inside artifacts are not in the public docs read (the docs describe capabilities, not signatures).
 - The `mcp_servers` parameter for MCP calls in legacy artifacts was not present in the leaked copy read; not confirmed.
 - No documented in-artifact capability surface was found for ChatGPT canvas, Gemini Canvas, LibreChat or LobeChat.
@@ -262,9 +291,11 @@ Claude is the only product with a documented capability surface inside the artif
 ## 8. Sharing / publishing model
 
 ### Takeaway
+
 All products start private and share by link. Claude's 2026 model is the most elaborate (private, named people with Viewer/Commenter/Editor roles, whole org, shared folders, public link, a public Explore gallery, comments routed to the agent); Gemini shares a public link whose app data is editable by anyone; open-source UIs have no artifact-level sharing.
 
 ### Cited Findings
+
 - Claude: "Artifacts start private to you. Nothing is shared until you share it."; options are specific people, everyone in the organization, and "Anyone with the link" (public, usually no sign-in); viewers see each published version but cannot change it; editors can invite others; public sharing is off on Team/Enterprise until an Owner enables it; turning it off blocks existing public links without changing each artifact's audience **[official]** — [Claude help: Share artifacts](https://support.claude.com/en/articles/9547008-share-artifacts); [Claude Code docs: artifacts](https://code.claude.com/docs/en/artifacts.md)
 - Public viewers get a degraded page: connector and Claude-backed parts do not work without sign-in or from outside the org, comments are hidden, and the page shows "Content is user-generated and unverified." **[official]** — [Claude Code docs: artifacts](https://code.claude.com/docs/en/artifacts.md)
 - Conflict between sources: one help-page version says a connector-backed artifact "can't be shared to a public link on any plan", while the Claude Code docs say such a page can be shared publicly and simply renders without live sections for signed-out viewers **[official, conflicting]** — [Claude help: Share artifacts](https://support.claude.com/en/articles/9547008-share-artifacts); contradicted by [Claude Code docs: artifacts](https://code.claude.com/docs/en/artifacts.md)
@@ -279,9 +310,11 @@ All products start private and share by link. Claude's 2026 model is the most el
 - LibreChat: Copy, Download (named after the title) and "Open in new window"; no artifact publishing **[official]** — [LibreChat docs: artifacts](https://www.librechat.ai/docs/features/artifacts)
 
 ### Inferences
+
 - Publishing is where risk concentrates, and Anthropic's guards are all on that boundary: private by default, capabilities declared at publish, extra confirmation before mutating something already public, an "unverified" banner, and capability-stripped rendering for anonymous viewers.
 - For a personal agent the minimum useful sharing model is: private by default, a stable URL per artifact, an optional unguessable public link that serves a static capability-free snapshot, and revocation that does not destroy data (the legacy Claude unpublish-deletes-storage behaviour is the anti-pattern).
 
 ### Gaps
+
 - ChatGPT canvas sharing and export details could not be read from the official help article (404); not covered.
 - No source found on abuse/phishing incident rates for public artifacts on any platform.
