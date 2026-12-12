@@ -60,6 +60,7 @@ export interface App {
   pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
   routinesHost?: RoutinesHost;
   workerSignIns: Map<string, WorkerSignInAttempt>;
+  workerViews: Map<string, Promise<string>>;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
@@ -119,6 +120,7 @@ function emptyApp(): App {
     worktreeLenders: new Set(),
     pullChangeListeners: new Set(),
     workerSignIns: new Map(),
+    workerViews: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),

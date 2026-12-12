@@ -563,11 +563,19 @@ Native and Claude Code run in the sandbox. Amp and T3 Code run somewhere
 else and plug in through the five-verb `CodeWorker` contract
 (`packages/code/src/contracts/worker.ts`, ADR 0084);
 `createWorkerHarness` gives each one a harness, so its tasks appear in the
-Code page with their messages and pull request, without a diff or files.
+Code page with their messages and pull request.
 Their settings are under Settings, Projects, **Outside workers**, and each
 project names where the worker does its work (the project's settings,
 **Outside workers**; `settings.workers`). Such a task has no worktree: the
 app picks a branch that is free on GitHub and tells the worker to push it.
+
+Changes and Files show that branch once the worker has pushed it.
+`threadView` (`code.worktrees.ts`) fetches it into the project's checkout
+(`fetchBranch`) and checks it out detached under `workers/<thread id>`, as a
+pull request review does. The copy is read-only: its range has
+`writable: false`, so editing a file is refused, and the terminal and every
+other action that writes say the worker works on its own machine. Until the
+worker pushes, Changes says it has not pushed the branch yet.
 
 Each worker card shows whether its settings work, not just whether they are
 filled in. The worker's `check` makes one real call: Amp reads the metadata

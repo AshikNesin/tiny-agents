@@ -28,7 +28,7 @@ import { codeHub } from "./code.hub";
 import { applyTitle, threadNames } from "./code.naming";
 import { checkpointRef, type ProjectScripts, type Workspace } from "./code.workspace";
 import { branchName, cleanBranchPrefix, DEFAULT_BRANCH_PREFIX } from "./code.branches";
-import { lentWorktrees } from "./code.worktrees";
+import { lentWorktrees, workerViewPath } from "./code.worktrees";
 import {
   PROJECT_RULE,
   branchTitle,
@@ -301,6 +301,7 @@ export async function deleteProject(id: string): Promise<void> {
   const threads = await db.select().from(codeThreads).where(eq(codeThreads.projectId, id));
   const taken = new Set([
     ...threads.map((row) => row.worktree).filter((path): path is string => !!path),
+    ...threads.filter((row) => !row.worktree).map((row) => workerViewPath(project, row.id)),
     ...(await lentWorktrees(id)),
   ]);
   await codeGitHub()
@@ -352,6 +353,12 @@ export async function threadWorktree(threadId: string) {
   const { thread, project } = await requireProjectThread(threadId);
   const { worktree, branch } = thread;
   if (!worktree || !branch) {
+    const worker = codeHub()?.instance(thread.instanceId);
+    if (worker?.remote) {
+      throw Boom.badRequest(
+        `${worker.label} works on this thread on its own machine, so it has no worktree or terminal here.`,
+      );
+    }
     throw Boom.notFound("Its worktree went when the thread was archived. Unarchive it first.");
   }
   const ws = await codeGitHub().workspace(project);

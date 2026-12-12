@@ -83,6 +83,7 @@ export interface Workspace {
   addWorktree(checkout: string, path: string, branch: string, base: string): Promise<string>;
   addWorktreeForBranch(checkout: string, path: string, branch: string): Promise<void>;
   fetchPull(checkout: string, number: number, base: string): Promise<string>;
+  fetchBranch(checkout: string, branch: string, base: string): Promise<string>;
   pullWorktree(checkout: string, path: string, head: string): Promise<string>;
   branchTaken(checkout: string, branch: string): Promise<boolean>;
   removeWorktree(checkout: string, path: string): Promise<void>;
@@ -339,6 +340,16 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       );
       if (fetched.exitCode !== 0) {
         throw new WorkspaceError(`Could not fetch pull request #${number}: ${tail(fetched)}`);
+      }
+      return (await must(`${git(checkout)} rev-parse ${q(ref)}`, "Could not read the head")).trim();
+    },
+    async fetchBranch(checkout, branch, base) {
+      const ref = `refs/remotes/origin/${branch}`;
+      const fetched = await authed(
+        `-C ${q(checkout)} fetch --quiet origin ${q(`+refs/heads/${branch}:${ref}`)} ${q(`+refs/heads/${base}:refs/remotes/origin/${base}`)}`,
+      );
+      if (fetched.exitCode !== 0) {
+        throw new WorkspaceError(`No branch ${branch} on GitHub: ${tail(fetched)}`, "missing");
       }
       return (await must(`${git(checkout)} rev-parse ${q(ref)}`, "Could not read the head")).trim();
     },
