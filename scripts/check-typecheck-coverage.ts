@@ -31,6 +31,24 @@ function toRepoRelative(absolutePath: string): string {
   return path.relative(repoRoot, absolutePath).split(path.sep).join("/");
 }
 
+const parsedFiles = new Map<string, ts.SourceFile | undefined>();
+
+function sharedHost(options: ts.CompilerOptions): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const parse = host.getSourceFile;
+  host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
+    const key =
+      typeof languageVersion === "object"
+        ? `${languageVersion.languageVersion}:${languageVersion.impliedNodeFormat}:${fileName}`
+        : `${languageVersion}:${fileName}`;
+    if (!parsedFiles.has(key)) {
+      parsedFiles.set(key, parse.call(host, fileName, languageVersion, onError, shouldCreate));
+    }
+    return parsedFiles.get(key);
+  };
+  return host;
+}
+
 function programFiles(configPath: string): Set<string> {
   const absolute = path.join(repoRoot, configPath);
   const read = ts.readConfigFile(absolute, ts.sys.readFile);
@@ -46,10 +64,12 @@ function programFiles(configPath: string): Set<string> {
     );
     throw new Error(`${configPath}: ${messages.join("; ")}`);
   }
+  const options = { ...parsed.options, noEmit: true, skipLibCheck: true };
   const program = ts.createProgram({
     rootNames: parsed.fileNames,
-    options: { ...parsed.options, noEmit: true, skipLibCheck: true },
+    options,
     projectReferences: parsed.projectReferences,
+    host: sharedHost(options),
   });
   return new Set(program.getSourceFiles().map((file) => toRepoRelative(file.fileName)));
 }
