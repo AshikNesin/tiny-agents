@@ -13,7 +13,7 @@ import {
   type CheckpointView,
 } from "../../../shared/api/code";
 import { terminalIn } from "../terminal/terminal.open";
-import { worktreeOf } from "./code.worktrees";
+import { threadView, worktreeOf } from "./code.worktrees";
 import {
   codeGitHub,
   disconnectGitHubApp,
@@ -253,7 +253,12 @@ router.on(P.editFile, "signedIn", async (c) => {
     }),
   );
   const path = safePath(body.path);
-  const { worktree, ws } = await worktreeOf(id).range();
+  const { worktree, ws, writable } = await worktreeOf(id).range();
+  if (!writable) {
+    throw Boom.badRequest(
+      "This thread's work lives with its outside worker; this is a read-only copy of its branch.",
+    );
+  }
   const expected = createHash("sha256").update(body.original, "utf8").digest("hex");
   const outcome = await ws.writeFile(worktree, path, expected, body.content).catch(saying);
   if (outcome === "outside") {
@@ -268,13 +273,13 @@ router.on(P.editFile, "signedIn", async (c) => {
 });
 
 router.on(P.files, async (c) => {
-  const { worktree, ws } = await threadWorktree(threadParam(c.req.param("id")));
+  const { worktree, ws } = await threadView(threadParam(c.req.param("id")));
   return reply(c, await ws.listFiles(worktree).catch(saying));
 });
 
 router.on(P.fileContent, async (c) => {
   const path = safePath(c.req.query("path"));
-  const { worktree, ws } = await threadWorktree(threadParam(c.req.param("id")));
+  const { worktree, ws } = await threadView(threadParam(c.req.param("id")));
   const read = await ws.readText(worktree, path).catch(saying);
   if (read === "outside") throw Boom.notFound(`No file ${path} in this worktree.`);
   return reply(
@@ -287,7 +292,7 @@ router.on(P.searchFiles, async (c) => {
   const query = (c.req.query("q") ?? "").trim();
   if (query.length < 2 || query.length > 200)
     throw Boom.badRequest("Search for 2 to 200 characters.");
-  const { worktree, ws } = await threadWorktree(threadParam(c.req.param("id")));
+  const { worktree, ws } = await threadView(threadParam(c.req.param("id")));
   return reply(c, await ws.search(worktree, query).catch(saying));
 });
 

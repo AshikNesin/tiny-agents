@@ -315,3 +315,62 @@ describe("the outside worker routes", () => {
     expect(JSON.stringify(down.body)).toContain("Fake Cloud is not answering");
   });
 });
+
+describe("the changes of a thread an outside worker does", () => {
+  const app = createTestApp();
+
+  it("shows the branch the worker pushed, read-only, and says so before it has pushed", async () => {
+    const token = await authToken("remote-changes@example.com");
+    const project = await updateProject(fixture.project.id, {
+      settings: { workers: { "fake-cloud": "proj-123" } },
+    });
+    const started = await startProjectThread(project, remote, { message: "Add b" });
+    const thread = `/api/v1/code/threads/${encodeURIComponent(started.threadId)}`;
+
+    const early = await api(app, `${thread}/review/files`, { token });
+    expect(early.status).toBe(404);
+    expect(early.body.error?.message).toBe(
+      "Fake Cloud has not pushed ta/add-b to GitHub yet, so there are no changes to show.",
+    );
+
+    const clone = `${fixture.local.home}/worker-clone`;
+    await sh(
+      fixture.local,
+      [
+        `git clone --quiet ${fixture.bare} ${clone}`,
+        `cd ${clone}`,
+        `git checkout --quiet -b ta/add-b`,
+        `printf 'export const b = 2;\\n' > src/b.ts`,
+        `git add -A`,
+        `git commit --quiet -m "Add b"`,
+        `git push --quiet origin ta/add-b`,
+      ].join(" && "),
+    );
+
+    const changed = await api<Array<{ path: string }>>(app, `${thread}/review/files`, { token });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data!.map((file) => file.path)).toEqual(["src/b.ts"]);
+    const listed = await api<string[]>(app, `${thread}/files`, { token });
+    expect(listed.body.data).toEqual(expect.arrayContaining(["README.md", "src/a.ts", "src/b.ts"]));
+    const read = await api<{ content: string }>(app, `${thread}/files/content?path=src/b.ts`, {
+      token,
+    });
+    expect(read.body.data!.content).toBe("export const b = 2;\n");
+
+    const edit = await api(app, `${thread}/review/file`, {
+      method: "PUT",
+      token,
+      json: { path: "src/b.ts", original: "export const b = 2;\n", content: "oops\n" },
+    });
+    expect(edit.status).toBe(400);
+    expect(edit.body.error?.message).toBe(
+      "This thread's work lives with its outside worker; this is a read-only copy of its branch.",
+    );
+
+    const terminal = await api(app, `${thread}/terminal`, { method: "POST", token });
+    expect(terminal.status).toBe(400);
+    expect(terminal.body.error?.message).toBe(
+      "Fake Cloud works on this thread on its own machine, so it has no worktree or terminal here.",
+    );
+  });
+});

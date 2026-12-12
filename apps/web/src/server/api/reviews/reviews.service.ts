@@ -292,7 +292,7 @@ export const reviewLender: WorktreeLender = {
   prefix: KEY_PREFIX,
   async range(id, scope) {
     const review = await reviewWorktree(id);
-    const at = { ws: review.ws, worktree: review.worktree, viewable: true };
+    const at = { ws: review.ws, worktree: review.worktree, viewable: true, writable: true };
     if (scope === "base") return { ...at, from: `merge-base:${review.row.baseRef}` };
     if (scope === "mine") return { ...at, from: review.row.headSha };
     if (scope !== "review") throw Boom.badRequest("A pull request review has no such scope.");
