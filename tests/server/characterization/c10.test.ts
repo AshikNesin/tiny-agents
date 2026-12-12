@@ -2,19 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { eq } from "drizzle-orm";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { db, routineRuns, routines } from "../../../apps/web/src/server/db";
-import {
-  recordAwaiting,
-  recordSubmitFailed,
-  runRequestId,
-} from "../../../apps/web/src/server/api/routines/routines.runs";
+import { insertRun, runRequestId } from "../../../apps/web/src/server/api/routines/routines.runs";
 import * as routinesService from "../../../apps/web/src/server/api/routines/routines.service";
 import {
   onBotChatEvent,
   type BotChatEvent,
 } from "../../../apps/web/src/server/api/bots/bots.events";
-import { installFakeRuntime, resetAppTables, seedBot, until } from "../fixtures";
+import { installFakeRuntime, resetAppTables, seedBot } from "../fixtures";
 
-async function seedRoutine(botId: string, conversationId?: string) {
+async function seedRoutine(botId: string) {
   const [routine] = await db
     .insert(routines)
     .values({
@@ -23,7 +19,6 @@ async function seedRoutine(botId: string, conversationId?: string) {
       prompt: "Do the thing.",
       schedule: { kind: "cron", expr: "0 9 * * 1-5" },
       enabled: false,
-      ...(conversationId ? { conversationId } : {}),
     })
     .returning();
   return routine!;
@@ -46,53 +41,44 @@ afterEach(async () => {
 });
 
 describe("C10: routine run writes outside the machine's guarded moves", () => {
-  it("keeps a failed run failed when the same slot is recorded awaiting", async () => {
-    const notify = vi.spyOn(notificationService, "notify").mockImplementation(() => undefined);
+  it("keeps a settled run settled when the same slot is started again", async () => {
     const bot = await seedBot({ name: "Bot", conversationId: "9701" });
-    const events: BotChatEvent[] = [];
-    stops.push(onBotChatEvent(bot.id, (event) => events.push(event)));
     const routine = await seedRoutine(bot.id);
-    const ref = { id: routine.id, name: routine.name, bot: { id: bot.id, name: bot.name } };
-    const slot = new Date(Date.now() - 60_000);
+    const slot = {
+      routineId: routine.id,
+      scheduledFor: new Date(Date.now() - 60_000),
+      trigger: "schedule" as const,
+    };
     const failedAt = new Date(Date.now() - 30_000);
 
-    const failedId = await recordSubmitFailed(
-      ref,
-      slot,
-      "schedule",
-      failedAt,
-      new Error("model gone"),
-    );
-    expect(await runRow(failedId)).toMatchObject({ status: "failed" });
-    expect(notify).toHaveBeenCalledTimes(1);
-    await until(() => events.some((event) => event.type === "routine-run"), "the failed card");
+    const failed = insertRun(slot, "failed", { error: "model gone" }, failedAt);
+    expect(failed).toBeDefined();
+    expect(insertRun(slot, "running", {}, new Date())).toBeUndefined();
 
-    const awaitingId = await recordAwaiting(ref, slot, "schedule", new Date());
-    expect(awaitingId).toBe(failedId);
-    const row = await runRow(awaitingId);
+    const row = await runRow(failed!.id);
     expect(row).toMatchObject({
       status: "failed",
-      error: expect.stringContaining("model gone"),
-      requestId: runRequestId(routine.id, slot),
+      error: "model gone",
+      requestId: runRequestId(routine.id, slot.scheduledFor),
     });
     expect(row?.finishedAt?.getTime()).toBe(failedAt.getTime());
     expect(await db.$count(routineRuns)).toBe(1);
   });
 
-  it("cancels awaiting runs on a move to another bot without a push or a chat event", async () => {
+  it("cancels running runs on a move to another bot without a push or a chat event", async () => {
     const notify = vi.spyOn(notificationService, "notify").mockImplementation(() => undefined);
     const from = await seedBot({ name: "From", conversationId: "9702" });
     const to = await seedBot({ name: "To", conversationId: "9703" });
-    const routine = await seedRoutine(from.id, "9704");
+    const routine = await seedRoutine(from.id);
     const [run] = await db
       .insert(routineRuns)
       .values({
         routineId: routine.id,
         scheduledFor: new Date(Date.now() - 60_000),
-        status: "awaiting",
+        status: "running",
         trigger: "schedule",
         requestId: "c10-run",
-        submittedAt: new Date(),
+        conversationId: "9704",
       })
       .returning();
     const events: Array<[string, BotChatEvent]> = [];

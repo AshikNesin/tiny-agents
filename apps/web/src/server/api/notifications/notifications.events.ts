@@ -44,15 +44,14 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
   {
     event: "routine.succeeded",
     label: "Routine messages",
-    description:
-      "A quiet push with what a routine run messaged you. Runs with nothing to say send none.",
+    description: "A quiet push with what a routine sent you. Runs with nothing new send none.",
     category: "notify",
     defaultEnabled: true,
   },
   {
     event: "routine.failed",
     label: "Routine failed",
-    description: "A routine failed, was missed or was paused.",
+    description: "A routine started going wrong, needs you, or was paused.",
     category: "notify",
     defaultEnabled: true,
   },
@@ -253,66 +252,50 @@ export interface RoutineRunRef {
   bot: { id: string; name: string };
 }
 
-export function routineSucceeded(run: RoutineRunRef, output?: string | null): Notification {
-  const preview = scrubText(output);
+export function routineMessage(run: RoutineRunRef, text?: string | null): Notification {
+  const preview = scrubText(text);
   return {
     event: "routine.succeeded",
     category: "notify",
-    title: `✅ ${run.routineName}`,
-    message: preview ? `${run.bot.name}: ${preview}` : `${run.bot.name} finished the routine.`,
-    path: "/routines",
-    urlTitle: "Open routines",
+    title: run.routineName,
+    message: preview ? `${run.bot.name}: ${preview}` : `${run.bot.name} sent you a message.`,
+    path: `/chats/${encodeURIComponent(run.bot.id)}`,
+    urlTitle: "Open chat",
     priority: -1,
     ttlSeconds: 24 * 60 * 60,
-    dedupeKey: `routine:${run.runId}:succeeded`,
+    dedupeKey: `routine:${run.runId}:delivered`,
     botId: run.bot.id,
   };
 }
 
-export type RoutineFailure = "failed" | "missed" | "paused";
+export type RoutineTrouble = "failed" | "needs_you" | "paused";
 
-export function routineFailed(
+export function routineTrouble(
   run: RoutineRunRef,
-  failure: RoutineFailure,
+  trouble: RoutineTrouble,
   reason?: string | null,
 ): Notification {
   const title =
-    failure === "paused"
+    trouble === "paused"
       ? `⏸️ ${run.routineName} paused`
-      : failure === "missed"
-        ? `⏭️ ${run.routineName} missed`
+      : trouble === "needs_you"
+        ? `✋ ${run.routineName} needs you`
         : `❌ ${run.routineName} failed`;
   const fallback =
-    failure === "paused"
-      ? "Its prompt could not be submitted. Fix the bot and resume the routine."
-      : failure === "missed"
-        ? "The run was too late to start."
-        : "The routine's reply failed.";
+    trouble === "paused"
+      ? "It went wrong several runs in a row. Fix what it needs, then resume it."
+      : trouble === "needs_you"
+        ? "It could not go on without you."
+        : "The routine's run failed.";
   return {
     event: "routine.failed",
     category: "notify",
     title,
     message: scrubText(reason) ?? fallback,
-    path: failure === "paused" ? `/chats/${encodeURIComponent(run.bot.id)}` : "/routines",
-    urlTitle: failure === "paused" ? "Open chat" : "Open routines",
-    priority: 0,
-    dedupeKey: `routine:${run.runId}:${failure}`,
-    botId: run.bot.id,
-  };
-}
-
-export function routinePausedBlocked(run: RoutineRunRef, reason: string): Notification {
-  return {
-    event: "routine.failed",
-    category: "notify",
-    title: `⏸️ ${run.routineName} paused`,
-    message:
-      scrubText(reason) ??
-      "It was blocked several runs in a row. Fix what it needs, then resume it.",
     path: "/routines",
     urlTitle: "Open routines",
     priority: 0,
-    dedupeKey: `routine:${run.runId}:paused-blocked`,
+    dedupeKey: `routine:${run.runId}:${trouble}`,
     botId: run.bot.id,
   };
 }

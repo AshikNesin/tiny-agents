@@ -79,7 +79,7 @@ async function sessionRows(filter?: TraceSessionFilter): Promise<SessionRow[]> {
       },
     });
     for (const run of runs) {
-      const startedAt = ms(run.startedAt ?? run.submittedAt ?? run.scheduledFor);
+      const startedAt = ms(run.startedAt ?? run.scheduledFor);
       rows.push({
         id: run.conversationId!,
         kind: "routine",

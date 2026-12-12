@@ -1,101 +1,87 @@
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { db, routineRuns, routines } from "../../db";
-import { routineRunMachine } from "../../../shared/machines/routine-run";
+import { bots, db, routineRuns, routines } from "../../db";
 import { conversationRef } from "../bots/bots.conversation";
 import { requireBot } from "../bots/bots.identity";
 import { getAgentRuntime } from "../bots/bots.runtime";
-import {
-  armRoutine,
-  createRoutine,
-  disarmRoutine,
-  moveToBot,
-  removeRoutine,
-} from "./routines.arming";
-import { dispatchOccurrence } from "./routines.jobs";
+import { previewFireTimes as previewTimes } from "../../../shared/routines-schedule";
+import type {
+  RecentRoutineRunData,
+  RoutineCheck,
+  RoutineData,
+  RoutineEnds,
+  RoutineRunData,
+  Schedule as WireSchedule,
+} from "../../../shared/api/routines";
+import { parseCheckState } from "./routines.check";
+import { fireRoutine } from "./routines.fire";
+import { cancelRunning } from "./routines.runs";
 import {
   MAX_PROGRESS_CHARS,
   MAX_ROUTINES,
   describeSchedule,
+  frequencyProblem,
   isSpentOnce,
-  nextOccurrence,
+  safeParseEnds,
   safeParseSchedule,
+  timeZoneOf,
   type Schedule,
 } from "./routines.schedule";
 import type { CreateRoutineDTO, UpdateRoutineDTO } from "./routines.schema";
-import type {
-  MessageRate,
-  RecentRoutineRunData,
-  RoutineData,
-  RoutineRunData,
-  Schedule as WireSchedule,
-} from "../../../shared/api/routines";
+import { armRoutine, disarmRoutine, insertRoutine } from "./routines.store";
+import { routinesHost } from "./routines.tick";
 
-const routineWithBot = {
-  bot: { columns: { id: true, name: true, conversationId: true } },
-} as const;
+const routineWithBot = { bot: { columns: { id: true, name: true } } } as const;
 
-type RoutineRow = {
-  id: string;
-  botId: string;
-  name: string;
-  prompt: string;
-  schedule: unknown;
-  enabled: boolean;
-  nextRunAt: Date | null;
-  pendingJobId: string | null;
-  conversationId: string | null;
-  blockedStreak: number;
-  pausedReason: string | null;
-  hookTokenHash: string | null;
-  progress: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  bot: { id: string; name: string; conversationId: string };
-};
+type RoutineRow = typeof routines.$inferSelect & { bot: { id: string; name: string } };
 
-const RATE_RUNS = 10;
-
-async function messageRates(ids: readonly string[]): Promise<Map<string, MessageRate>> {
-  if (ids.length === 0) return new Map();
-  const rows = await db
-    .select({ routineId: routineRuns.routineId, messages: routineRuns.messages })
-    .from(routineRuns)
-    .where(and(inArray(routineRuns.routineId, [...ids]), isNotNull(routineRuns.messages)))
-    .orderBy(desc(routineRuns.scheduledFor));
-  const rates = new Map<string, MessageRate>();
-  for (const row of rows) {
-    const rate = rates.get(row.routineId) ?? { runs: 0, messaged: 0 };
-    if (rate.runs >= RATE_RUNS) continue;
-    rate.runs += 1;
-    if ((row.messages ?? 0) > 0) rate.messaged += 1;
-    rates.set(row.routineId, rate);
-  }
-  return rates;
+function checkOf(value: unknown): RoutineCheck | null {
+  return value && typeof value === "object" && "url" in value && typeof value.url === "string"
+    ? { url: value.url }
+    : null;
 }
 
-function toApi(row: RoutineRow, rate?: MessageRate): RoutineData {
+function toApi(row: RoutineRow): RoutineData {
   const schedule = safeParseSchedule(row.schedule);
+  const timeZone = timeZoneOf(row);
+  const lastCheckedAt = parseCheckState(row.checkState).lastCheckedAt;
   return {
     id: row.id,
     botId: row.botId,
     botName: row.bot.name,
     name: row.name,
     prompt: row.prompt,
-    schedule: row.schedule as WireSchedule,
-    scheduleDescription: schedule ? describeSchedule(schedule) : "Unknown schedule",
+    action: row.action,
+    request: row.request,
+    schedule: (schedule ?? row.schedule) as WireSchedule,
+    scheduleDescription: schedule ? describeSchedule(schedule, timeZone) : "Unknown schedule",
+    tz: row.tz,
+    timeZone,
     enabled: row.enabled,
     nextRunAt: row.nextRunAt,
-    done: !row.enabled && schedule !== undefined && isSpentOnce(schedule, new Date()),
+    done: !row.enabled && row.pausedReason === null && isDone(row, schedule),
     blockedStreak: row.blockedStreak,
     pausedReason: row.pausedReason,
     hasHook: row.hookTokenHash !== null,
     progress: row.progress,
-    messageRate: rate ?? null,
+    check: checkOf(row.check),
+    lastCheckedAt: lastCheckedAt === undefined ? null : new Date(lastCheckedAt),
+    tools: row.tools ?? null,
+    model: row.model,
+    ends: safeParseEnds(row.ends) ?? null,
+    runCount: row.runCount,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+function isDone(row: RoutineRow, schedule: Schedule | undefined): boolean {
+  if (schedule && isSpentOnce(schedule, new Date())) return true;
+  const ends = safeParseEnds(row.ends);
+  if (!ends) return false;
+  if ("afterRuns" in ends) return row.runCount >= ends.afterRuns;
+  return new Date(ends.until).getTime() <= Date.now();
 }
 
 async function findRoutine(id: string): Promise<RoutineRow> {
@@ -107,28 +93,41 @@ async function findRoutine(id: string): Promise<RoutineRow> {
   return row;
 }
 
-async function retireConversation(conversationId: string | null): Promise<void> {
-  if (!conversationId) return;
-  try {
-    await getAgentRuntime().abort(conversationRef(conversationId));
-  } catch (error) {
-    logger.warn({ error, conversationId }, "Failed to stop a retired routine conversation");
+async function retireRuns(routineId: string, reason: string): Promise<void> {
+  const running = await db
+    .select({ conversationId: routineRuns.conversationId })
+    .from(routineRuns)
+    .where(
+      and(
+        eq(routineRuns.routineId, routineId),
+        eq(routineRuns.status, "running"),
+        isNotNull(routineRuns.conversationId),
+      ),
+    );
+  await cancelRunning(routineId, reason);
+  for (const { conversationId } of running) {
+    try {
+      await getAgentRuntime().abort(conversationRef(conversationId!));
+    } catch (error) {
+      logger.warn({ error, conversationId }, "Failed to stop a retired routine conversation");
+    }
   }
 }
 
 const unknownBot = () => Boom.badRequest("Bot not found");
 
-export async function list(): Promise<ReturnType<typeof toApi>[]> {
+const TEST_FAILED = "The routine's test run failed, so it was not kept. The bot's chat says why.";
+
+export async function list(): Promise<RoutineData[]> {
   const rows = await db.query.routines.findMany({
     with: routineWithBot,
     orderBy: [desc(routines.enabled), asc(routines.nextRunAt), desc(routines.createdAt)],
   });
-  const rates = await messageRates(rows.map((row) => row.id));
-  return rows.map((row) => toApi(row, rates.get(row.id)));
+  return rows.map(toApi);
 }
 
-export async function get(id: string): Promise<ReturnType<typeof toApi>> {
-  return toApi(await findRoutine(id), (await messageRates([id])).get(id));
+export async function get(id: string): Promise<RoutineData> {
+  return toApi(await findRoutine(id));
 }
 
 function assertFutureOnce(schedule: Schedule): void {
@@ -143,73 +142,107 @@ function assertCanArm(schedule: Schedule): void {
   }
 }
 
+function assertFrequency(schedule: Schedule, tz: string | null, check: RoutineCheck | null): void {
+  const problem = frequencyProblem(schedule, timeZoneOf({ tz }), check !== null);
+  if (problem) throw Boom.badRequest(problem);
+}
+
+function assertEnds(ends: RoutineEnds | null | undefined): void {
+  if (ends && "until" in ends && new Date(ends.until).getTime() <= Date.now()) {
+    throw Boom.badRequest("Pick an end time in the future");
+  }
+}
+
 export async function create(
   input: CreateRoutineDTO & { sourceKey?: string },
-): Promise<ReturnType<typeof toApi>> {
+): Promise<RoutineData> {
   await requireBot(input.botId, unknownBot);
   assertFutureOnce(input.schedule);
+  assertFrequency(input.schedule, input.tz ?? null, input.check ?? null);
+  assertEnds(input.ends);
   const count = await db.$count(routines);
   if (count >= MAX_ROUTINES) {
     throw Boom.badRequest(`Routine limit reached (${MAX_ROUTINES})`);
   }
-  const { id } = await createRoutine(
+  const { id, created } = await insertRoutine(
     {
       botId: input.botId,
       name: input.name,
       prompt: input.prompt,
+      action: input.action,
+      request: input.request ?? null,
       schedule: input.schedule,
+      tz: input.tz ?? null,
+      check: input.check ?? null,
+      model: input.model ?? null,
+      ends: input.ends ?? null,
       ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
     },
     input.enabled,
   );
+  if (created && input.test && input.action === "ask") {
+    await fireRoutine(routinesHost(), id, new Date(), "test");
+    const kept = await db.query.routines.findFirst({
+      where: eq(routines.id, id),
+      columns: { id: true },
+    });
+    if (!kept) throw Boom.badRequest(TEST_FAILED);
+  }
   return get(id);
 }
 
-export async function update(
-  id: string,
-  input: UpdateRoutineDTO,
-): Promise<ReturnType<typeof toApi>> {
+export async function update(id: string, input: UpdateRoutineDTO): Promise<RoutineData> {
   const row = await findRoutine(id);
+  const schedule = input.schedule ?? safeParseSchedule(row.schedule);
+  if (!schedule) throw Boom.badRequest("Routine has an invalid schedule");
   if (input.schedule !== undefined) assertFutureOnce(input.schedule);
+  const tz = input.tz !== undefined ? input.tz : row.tz;
+  const check = input.check !== undefined ? input.check : checkOf(row.check);
+  if (input.schedule !== undefined || input.tz !== undefined || input.check !== undefined) {
+    assertFrequency(schedule, tz, check);
+  }
+  assertEnds(input.ends);
   const botChanged = input.botId !== undefined && input.botId !== row.botId;
   if (botChanged) await requireBot(input.botId!, unknownBot);
+  const promptChanged = input.prompt !== undefined && input.prompt !== row.prompt;
   await db
     .update(routines)
     .set({
+      ...(input.botId !== undefined ? { botId: input.botId } : {}),
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.prompt !== undefined ? { prompt: input.prompt } : {}),
+      ...(input.action !== undefined ? { action: input.action } : {}),
+      ...(input.request !== undefined ? { request: input.request } : {}),
       ...(input.schedule !== undefined ? { schedule: input.schedule } : {}),
+      ...(input.tz !== undefined ? { tz: input.tz } : {}),
+      ...(input.check !== undefined
+        ? {
+            check: input.check,
+            ...(check?.url !== checkOf(row.check)?.url ? { checkState: null } : {}),
+          }
+        : {}),
+      ...(input.model !== undefined ? { model: input.model } : {}),
+      ...(input.ends !== undefined ? { ends: input.ends, runCount: 0 } : {}),
       ...(input.progress !== undefined ? { progress: input.progress?.trim() || null } : {}),
+      ...(promptChanged || botChanged ? { tools: null } : {}),
       updatedAt: new Date(),
     })
     .where(eq(routines.id, id));
-  if (botChanged) {
-    await retireConversation(await moveToBot(id, input.botId!));
-    await db
-      .update(routineRuns)
-      .set({ status: "cancelled", finishedAt: new Date(), error: "Moved to another bot" })
-      .where(
-        and(
-          eq(routineRuns.routineId, id),
-          inArray(routineRuns.status, routineRunMachine.sourcesOf("cancelled")),
-        ),
-      );
-  }
-  const scheduleChanged = input.schedule !== undefined;
-  if (scheduleChanged || botChanged) {
-    const schedule =
-      input.schedule !== undefined ? input.schedule : safeParseSchedule(row.schedule);
-    if (!schedule) throw Boom.badRequest("Routine has an invalid schedule");
-    const wantsEnabled = input.enabled ?? row.enabled;
-    if (wantsEnabled) await armRoutine(id, schedule, new Date());
+  if (botChanged) await retireRuns(id, "Moved to another bot");
+  const rearm =
+    input.schedule !== undefined ||
+    input.tz !== undefined ||
+    input.ends !== undefined ||
+    botChanged;
+  const wantsEnabled = input.enabled ?? row.enabled;
+  if (rearm) {
+    if (wantsEnabled) await armRoutine(id);
     else await disarmRoutine(id);
-  } else if (input.enabled !== undefined) {
-    if (input.enabled && !row.enabled) {
-      const schedule = safeParseSchedule(row.schedule);
-      if (!schedule) throw Boom.badRequest("Routine has an invalid schedule");
+  } else if (input.enabled !== undefined && input.enabled !== row.enabled) {
+    if (input.enabled) {
       assertCanArm(schedule);
-      await armRoutine(id, schedule, new Date());
-    } else if (!input.enabled && row.enabled) {
+      await armRoutine(id);
+    } else {
       await disarmRoutine(id);
     }
   }
@@ -218,34 +251,35 @@ export async function update(
 
 export async function remove(id: string): Promise<void> {
   await findRoutine(id);
-  await retireConversation(await removeRoutine(id));
+  await retireRuns(id, "Routine deleted");
+  await db.delete(routines).where(eq(routines.id, id));
 }
 
-export async function pause(id: string): Promise<ReturnType<typeof toApi>> {
+export async function pause(id: string): Promise<RoutineData> {
   const row = await findRoutine(id);
   if (row.enabled) await disarmRoutine(id);
   return get(id);
 }
 
-export async function resume(id: string): Promise<ReturnType<typeof toApi>> {
+export async function resume(id: string): Promise<RoutineData> {
   const row = await findRoutine(id);
   const schedule = safeParseSchedule(row.schedule);
   if (!schedule) throw Boom.badRequest("Routine has an invalid schedule");
   if (!row.enabled) {
     assertCanArm(schedule);
-    await armRoutine(id, schedule, new Date());
+    if (row.ends !== null && isDone(row, schedule)) {
+      await db.update(routines).set({ runCount: 0 }).where(eq(routines.id, id));
+    }
+    await armRoutine(id);
   }
   return get(id);
 }
 
 export async function runNow(id: string): Promise<{ runId: string }> {
-  const row = await findRoutine(id);
-  const now = new Date();
-  const runId = await dispatchOccurrence(
-    { routineId: row.id, scheduledFor: now.toISOString(), trigger: "manual" },
-    now,
-  );
-  return { runId: runId ?? "" };
+  await findRoutine(id);
+  const fired = await fireRoutine(routinesHost(), id, new Date(), "manual");
+  if (fired.kind === "skipped") throw Boom.conflict(`Not started: ${fired.reason}`);
+  return { runId: "runId" in fired ? (fired.runId ?? "") : "" };
 }
 
 export async function setProgress(id: string, text: string): Promise<void> {
@@ -258,44 +292,54 @@ export async function setProgress(id: string, text: string): Promise<void> {
 
 export async function listRuns(id: string, limit: number): Promise<RoutineRunData[]> {
   await findRoutine(id);
-  const rows = await db
-    .select()
+  return db
+    .select({
+      id: routineRuns.id,
+      routineId: routineRuns.routineId,
+      scheduledFor: routineRuns.scheduledFor,
+      status: routineRuns.status,
+      trigger: routineRuns.trigger,
+      requestId: routineRuns.requestId,
+      startedAt: routineRuns.startedAt,
+      finishedAt: routineRuns.finishedAt,
+      output: routineRuns.output,
+      error: routineRuns.error,
+      conversationId: routineRuns.conversationId,
+      tokens: routineRuns.tokens,
+    })
     .from(routineRuns)
     .where(eq(routineRuns.routineId, id))
     .orderBy(desc(routineRuns.scheduledFor))
     .limit(limit);
-  return rows;
 }
 
 export async function recentRuns(limit: number): Promise<RecentRoutineRunData[]> {
-  const routineIds = await db.query.routines.findMany({
-    columns: { id: true, name: true },
-    with: { bot: { columns: { name: true } } },
-  });
-  const byId = new Map(routineIds.map((r) => [r.id, { name: r.name, botName: r.bot.name }]));
-  const rows = await db
-    .select()
+  return db
+    .select({
+      id: routineRuns.id,
+      routineId: routineRuns.routineId,
+      scheduledFor: routineRuns.scheduledFor,
+      status: routineRuns.status,
+      trigger: routineRuns.trigger,
+      requestId: routineRuns.requestId,
+      startedAt: routineRuns.startedAt,
+      finishedAt: routineRuns.finishedAt,
+      output: routineRuns.output,
+      error: routineRuns.error,
+      conversationId: routineRuns.conversationId,
+      tokens: routineRuns.tokens,
+      routineName: routines.name,
+      botName: bots.name,
+    })
     .from(routineRuns)
+    .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+    .innerJoin(bots, eq(bots.id, routines.botId))
     .orderBy(desc(routineRuns.scheduledFor))
-    .limit(limit * 2);
-  return rows
-    .filter((row) => byId.has(row.routineId))
-    .map((row) => ({
-      ...row,
-      routineName: byId.get(row.routineId)!.name,
-      botName: byId.get(row.routineId)!.botName,
-    }))
-    .slice(0, limit);
+    .limit(limit);
 }
 
-export function previewFireTimes(schedule: Schedule, from: Date, count = 3): Date[] {
-  if (schedule.kind === "webhook") return [];
-  if (schedule.kind === "once") return [nextOccurrence(schedule, from)];
-  const times: Date[] = [];
-  let cursor = from;
-  for (let i = 0; i < count; i++) {
-    cursor = nextOccurrence(schedule, cursor);
-    times.push(cursor);
-  }
-  return times;
+export function previewFireTimes(routine: RoutineData, from: Date, count = 3): Date[] {
+  const schedule = safeParseSchedule(routine.schedule);
+  if (!schedule) return [];
+  return previewTimes(schedule, from, routine.timeZone, count);
 }

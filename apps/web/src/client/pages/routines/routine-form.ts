@@ -1,35 +1,36 @@
-import type { Routine, Schedule } from "../../../shared/api/routines";
+import type { Routine, RoutineAction, Schedule } from "../../../shared/api/routines";
 import {
+  DEFAULT_TIME_ZONE,
   MAX_INTERVAL_MINUTES,
+  MIN_CHECKED_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
-  TZ_IST,
-  istInputFromAt,
+  atFromLocalInput,
+  isTimeZone,
   isValidCron,
-  onceAtFromIstInput,
+  localInputFromAt,
 } from "../../../shared/routines-schedule";
 
-export type ScheduleKind = "once" | "daily" | "weekly" | "interval" | "cron" | "webhook";
+export type ScheduleKind = "once" | "daily" | "weekly" | "interval" | "cron" | "manual";
 
-const TZ = TZ_IST;
+const DEFAULT_TIME = "09:00";
 
-const DEFAULT_IST_TIME = "09:00";
+export function browserTimeZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && isTimeZone(zone) ? zone : DEFAULT_TIME_ZONE;
+}
 
-const IST_DAY = new Intl.DateTimeFormat("en-CA", {
-  timeZone: TZ,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function defaultOnceInput(now = new Date()): string {
-  const date = IST_DAY.format(new Date(now.getTime() + 24 * 60 * 60_000));
-  return `${date}T${DEFAULT_IST_TIME}`;
+function defaultOnceInput(timeZone: string, now = new Date()): string {
+  return localInputFromAt(
+    new Date(now.getTime() + 24 * 60 * 60_000).toISOString(),
+    timeZone,
+  ).replace(/T\d{2}:\d{2}$/, `T${DEFAULT_TIME}`);
 }
 
 export interface EditorForm {
   botId: string;
   name: string;
   prompt: string;
+  action: RoutineAction;
   kind: ScheduleKind;
   onceAt: string;
   dailyTime: string;
@@ -37,23 +38,31 @@ export interface EditorForm {
   weeklyTime: string;
   intervalMinutes: string;
   cronExpr: string;
+  checkUrl: string;
+  tz: string;
   progress: string;
+}
+
+export function zoneOf(form: Pick<EditorForm, "tz">, fallback: string): string {
+  const tz = form.tz.trim();
+  return tz && isTimeZone(tz) ? tz : fallback;
 }
 
 export function formFromRoutine(routine: Routine): EditorForm {
   const schedule = routine.schedule;
+  const zone = routine.timeZone;
   let kind: ScheduleKind = "cron";
-  let onceAt = defaultOnceInput();
-  let dailyTime = DEFAULT_IST_TIME;
+  let onceAt = defaultOnceInput(zone);
+  let dailyTime = DEFAULT_TIME;
   let weeklyDay = "1";
-  let weeklyTime = DEFAULT_IST_TIME;
-  let intervalMinutes = "30";
+  let weeklyTime = DEFAULT_TIME;
+  let intervalMinutes = "60";
   let cronExpr = "";
   if (schedule.kind === "once") {
     kind = "once";
-    onceAt = istInputFromAt(schedule.at) || defaultOnceInput();
-  } else if (schedule.kind === "webhook") {
-    kind = "webhook";
+    onceAt = localInputFromAt(schedule.at, zone) || defaultOnceInput(zone);
+  } else if (schedule.kind === "manual") {
+    kind = "manual";
   } else if (schedule.kind === "interval") {
     kind = "interval";
     intervalMinutes = String(schedule.minutes);
@@ -76,6 +85,7 @@ export function formFromRoutine(routine: Routine): EditorForm {
     botId: routine.botId,
     name: routine.name,
     prompt: routine.prompt,
+    action: routine.action,
     kind,
     onceAt,
     dailyTime,
@@ -83,17 +93,20 @@ export function formFromRoutine(routine: Routine): EditorForm {
     weeklyTime,
     intervalMinutes,
     cronExpr,
+    checkUrl: routine.check?.url ?? "",
+    tz: routine.tz ?? "",
     progress: routine.progress ?? "",
   };
 }
 
 export function compileSchedule(
   form: EditorForm,
+  timeZone: string,
 ): { schedule: Schedule; error?: undefined } | { schedule?: undefined; error: string } {
   switch (form.kind) {
     case "once": {
-      if (!form.onceAt) return { error: "Pick a date and time (IST)" };
-      const at = onceAtFromIstInput(form.onceAt);
+      if (!form.onceAt) return { error: "Pick a date and time" };
+      const at = atFromLocalInput(form.onceAt.replace("T", " "), timeZone);
       if (new Date(at).getTime() <= Date.now()) return { error: "Pick a time in the future" };
       return { schedule: { kind: "once", at } };
     }
@@ -107,13 +120,12 @@ export function compileSchedule(
     }
     case "interval": {
       const minutes = Number(form.intervalMinutes);
-      if (
-        !Number.isInteger(minutes) ||
-        minutes < MIN_INTERVAL_MINUTES ||
-        minutes > MAX_INTERVAL_MINUTES
-      ) {
+      const floor = form.checkUrl.trim() ? MIN_CHECKED_INTERVAL_MINUTES : MIN_INTERVAL_MINUTES;
+      if (!Number.isInteger(minutes) || minutes < floor || minutes > MAX_INTERVAL_MINUTES) {
         return {
-          error: `Interval must be ${MIN_INTERVAL_MINUTES} to ${MAX_INTERVAL_MINUTES} minutes`,
+          error:
+            `Interval must be ${floor} to ${MAX_INTERVAL_MINUTES} minutes` +
+            (floor === MIN_INTERVAL_MINUTES ? "; add a check URL to run more often" : ""),
         };
       }
       return { schedule: { kind: "interval", minutes } };
@@ -128,23 +140,26 @@ export function compileSchedule(
       }
       return { schedule: { kind: "cron", expr } };
     }
-    case "webhook":
-      return { schedule: { kind: "webhook" } };
+    case "manual":
+      return { schedule: { kind: "manual" } };
   }
 }
 
-export function defaultForm(): EditorForm {
+export function defaultForm(timeZone: string = browserTimeZone()): EditorForm {
   return {
     botId: "",
     name: "",
     prompt: "",
+    action: "ask",
     kind: "daily",
-    onceAt: defaultOnceInput(),
-    dailyTime: DEFAULT_IST_TIME,
+    onceAt: defaultOnceInput(timeZone),
+    dailyTime: DEFAULT_TIME,
     weeklyDay: "1",
-    weeklyTime: DEFAULT_IST_TIME,
-    intervalMinutes: "30",
+    weeklyTime: DEFAULT_TIME,
+    intervalMinutes: "60",
     cronExpr: "",
+    checkUrl: "",
+    tz: timeZone,
     progress: "",
   };
 }

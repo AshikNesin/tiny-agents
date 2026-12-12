@@ -187,7 +187,7 @@ describe("chat session: stream", () => {
     id,
     routineId: "r",
     routineName: "digest",
-    status: "succeeded",
+    status: "failed",
     trigger: "schedule",
     scheduledFor: "2026-10-20T03:30:00.000Z",
     finishedAt: "2026-10-20T03:31:00.000Z",

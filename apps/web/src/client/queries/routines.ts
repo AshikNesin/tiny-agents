@@ -9,7 +9,7 @@ import { routinesApi } from "../lib/routines-api";
 import { RESOURCE_MUTATION, useResource } from "./resource";
 
 const RECENT_RUNS = 10;
-const AWAITING_POLL_MS = 4_000;
+const RUNNING_POLL_MS = 4_000;
 
 export const useRoutines = () =>
   useResource(
@@ -24,7 +24,7 @@ export const useRoutines = () =>
     "Failed to load routines",
     {
       refetchInterval: (query) =>
-        query.state.data?.runs.some((run) => run.status === "awaiting") ? AWAITING_POLL_MS : false,
+        query.state.data?.runs.some((run) => run.status === "running") ? RUNNING_POLL_MS : false,
     },
   );
 

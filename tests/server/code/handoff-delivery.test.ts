@@ -392,7 +392,7 @@ describe("hand-off finishes go back to the conversation that asked", () => {
     await db.insert(routineRuns).values({
       routineId: routine!.id,
       scheduledFor: new Date(),
-      status: "succeeded",
+      status: "running",
       requestId: "routine-run-1",
       conversationId: String(ref),
     });

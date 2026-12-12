@@ -1,14 +1,14 @@
-import { and, desc, eq, gte, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import { db, routineRuns, routines } from "../../db";
-import { notifyRoutineRun, type RoutineOutcome } from "../notifications/notifications.wiring";
-import type { RoutineRunRef } from "../notifications/notifications.events";
 import type { RoutineRunCard } from "../../../shared/bot-stream";
 import { publishBotChatEvent } from "../bots/bots.events";
 
 export type { RoutineRunCard };
 
 const CHAT_CARDS = 50;
+
+const CARD_STATUSES: RoutineRunCard["status"][] = ["failed", "needs_you"];
 
 type CardRow = {
   id: string;
@@ -62,7 +62,7 @@ export async function chatCards(
     .where(
       and(
         eq(routines.botId, botId),
-        ne(routineRuns.status, "awaiting"),
+        inArray(routineRuns.status, CARD_STATUSES),
         gte(routineRuns.finishedAt, since),
         until ? lt(routineRuns.finishedAt, until) : undefined,
       ),
@@ -80,7 +80,8 @@ async function publishRunCard(runId: string): Promise<void> {
       .innerJoin(routines, eq(routineRuns.routineId, routines.id))
       .where(eq(routineRuns.id, runId))
       .limit(1);
-    if (!row || row.status === "awaiting" || !row.finishedAt) return;
+    if (!row || !row.finishedAt) return;
+    if (!CARD_STATUSES.includes(row.status as RoutineRunCard["status"])) return;
     const card = toCard({ ...row, finishedAt: row.finishedAt });
     publishBotChatEvent(row.botId, { type: "routine-run", run: card });
   } catch (error) {
@@ -88,7 +89,6 @@ async function publishRunCard(runId: string): Promise<void> {
   }
 }
 
-export function announceRun(ref: RoutineRunRef, outcome: RoutineOutcome): void {
-  notifyRoutineRun(ref, outcome);
-  void publishRunCard(ref.runId);
+export function announceTrouble(runId: string): void {
+  void publishRunCard(runId);
 }

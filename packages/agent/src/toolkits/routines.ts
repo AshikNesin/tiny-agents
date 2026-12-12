@@ -8,6 +8,7 @@ import { fail, ok } from "./result";
 import { errorText } from "../tool-text";
 
 export const REPORT_ROUTINE_BLOCKED = "report_routine_blocked";
+export const SAVE_ROUTINE_PROGRESS = "save_routine_progress";
 const MAX_BLOCKED_REASON = 300;
 const MAX_ROUTINE_PROGRESS = 1_500;
 
@@ -15,23 +16,37 @@ export type RoutineSchedule =
   | { kind: "once"; at: string }
   | { kind: "cron"; expr: string }
   | { kind: "interval"; minutes: number }
-  | { kind: "webhook" };
+  | { kind: "manual" };
+
+export type RoutineScheduleInput = RoutineSchedule | { kind: "at"; local: string };
+
+export type RoutineAction = "say" | "ask";
+
+export type RoutineEnds = { afterRuns: number } | { until: string };
 
 export interface RoutineRecord {
   id: string;
   name: string;
   prompt: string;
+  action: RoutineAction;
   schedule: RoutineSchedule;
+  timeZone: string;
+  check: string | null;
   enabled: boolean;
   sentence: string;
   nextFireTimes: string[];
   nextRunAt: string | null;
+  tested?: { status: string; detail: string | null };
 }
 
 export interface RoutineUpdateInput {
   name?: string;
   prompt?: string;
-  schedule?: RoutineSchedule;
+  action?: RoutineAction;
+  schedule?: RoutineScheduleInput;
+  tz?: string | null;
+  check?: string | null;
+  ends?: RoutineEnds | null;
   enabled?: boolean;
 }
 
@@ -39,7 +54,11 @@ interface RoutineCreateInput {
   idempotencyKey: string;
   name: string;
   prompt: string;
-  schedule: RoutineSchedule;
+  action: RoutineAction;
+  schedule: RoutineScheduleInput;
+  tz?: string;
+  check?: string;
+  ends?: RoutineEnds;
 }
 
 export interface RoutineStore {
@@ -59,7 +78,7 @@ const nameSchema = Type.String({ minLength: 1, maxLength: 80 });
 const promptSchema = Type.String({ minLength: 1, maxLength: 20_000 });
 const idSchema = Type.String({ minLength: 1 });
 
-type ScheduleInput = RoutineSchedule | { kind: "in"; minutes: number };
+type ScheduleInput = RoutineScheduleInput | { kind: "in"; minutes: number };
 
 const scheduleSchema = Type.Unsafe<ScheduleInput>(
   Type.Union([
@@ -72,26 +91,63 @@ const scheduleSchema = Type.Unsafe<ScheduleInput>(
       }),
     }),
     Type.Object({
-      kind: Type.Literal("once"),
-      at: Type.String({
-        format: "date-time",
-        description: "Once, ISO datetime with offset, e.g. 2026-11-01T09:00:00+05:30",
+      kind: Type.Literal("at"),
+      local: Type.String({
+        description:
+          'Once, at a wall-clock time in the routine\'s time zone: "HH:MM" (next time that comes) ' +
+          'or "YYYY-MM-DD HH:MM"',
       }),
     }),
     Type.Object({
       kind: Type.Literal("cron"),
       expr: Type.String({
-        description: '5-field cron in IST, e.g. "0 9 * * 1-5" (weekdays 09:00)',
+        description:
+          '5-field cron in the routine\'s time zone, e.g. "0 9 * * 1-5" (weekdays 09:00)',
       }),
     }),
     Type.Object({
       kind: Type.Literal("interval"),
-      minutes: Type.Integer({ minimum: 15, maximum: 1440, description: "Every N minutes" }),
+      minutes: Type.Integer({
+        minimum: 5,
+        maximum: 1440,
+        description: "Every N minutes; under 60 needs a check URL",
+      }),
     }),
+    Type.Object(
+      {
+        kind: Type.Literal("manual"),
+      },
+      { description: "No clock: runs only when started by hand or by its webhook" },
+    ),
   ]),
 );
 
-function resolveSchedule(schedule: ScheduleInput, now: () => Date): RoutineSchedule {
+const actionSchema = Type.Unsafe<RoutineAction>(
+  Type.Union([Type.Literal("say"), Type.Literal("ask")], {
+    description:
+      "say: post prompt as-is, no model, for plain reminders. ask (default): run prompt as a " +
+      "fresh lean task and post the reply.",
+  }),
+);
+
+const checkSchema = Type.String({
+  format: "uri",
+  description:
+    "Optional URL fetched first each run; the run is skipped, at no model cost, while it hasn't changed",
+});
+
+const tzSchema = Type.String({
+  description: "IANA time zone, e.g. Europe/London; omit for the owner's",
+});
+
+const endsSchema = Type.Unsafe<RoutineEnds>(
+  Type.Union([
+    Type.Object({ afterRuns: Type.Integer({ minimum: 1, maximum: 10_000 }) }),
+    Type.Object({ until: Type.String({ format: "date-time" }) }),
+  ]),
+);
+
+function resolveSchedule(schedule: ScheduleInput, now: () => Date): RoutineScheduleInput {
   if (schedule.kind !== "in") return schedule;
   return { kind: "once", at: new Date(now().getTime() + schedule.minutes * 60_000).toISOString() };
 }
@@ -113,9 +169,15 @@ function confirmationCard(routine: RoutineRecord): string {
   return [
     `${routine.id} "${routine.name}"`,
     `Schedule: ${routine.sentence}${routine.enabled ? "" : " (paused)"}`,
-    "Next runs (IST):",
+    `Next runs (${routine.timeZone}):`,
     fires,
-    `Prompt: ${routine.prompt.length > 200 ? `${routine.prompt.slice(0, 200)}...` : routine.prompt}`,
+    `${routine.action === "say" ? "Says" : "Asks"}: ${routine.prompt.length > 200 ? `${routine.prompt.slice(0, 200)}...` : routine.prompt}`,
+    ...(routine.check ? [`Runs only when this changes: ${routine.check}`] : []),
+    ...(routine.tested
+      ? [
+          `Test run: ${routine.tested.status}${routine.tested.detail ? ` (${routine.tested.detail})` : ""}`,
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -138,12 +200,19 @@ export function createRoutinesToolkit(
     askLabel: "create a routine",
     summary: "Create a routine",
     description:
-      "Create a routine: this bot runs the prompt on a schedule (reminders, recurring work) and replies here. " +
-      "Show the owner the returned card to confirm the schedule.",
+      "Create a routine: on its schedule this bot posts a message to the owner's chat. A say " +
+      "routine posts the prompt as written (reminders); an ask routine runs the prompt as a " +
+      "fresh task and posts the reply, or stays silent when the reply is NOTHING_NEW. Write an " +
+      "ask prompt as a self-contained task. An ask routine runs once right away as a test; " +
+      "if the test fails it is not kept. Show the owner the returned card.",
     parameters: Type.Object({
       name: nameSchema,
       prompt: promptSchema,
+      action: Type.Optional(actionSchema),
       schedule: scheduleSchema,
+      check: Type.Optional(checkSchema),
+      tz: Type.Optional(tzSchema),
+      ends: Type.Optional(endsSchema),
     }),
     replay: "safe",
     execute: async (args, api, context) =>
@@ -152,6 +221,7 @@ export function createRoutinesToolkit(
         const routine = await store.create(Number(api.conversationId), {
           idempotencyKey,
           ...args,
+          action: args.action ?? "ask",
           schedule: resolveSchedule(args.schedule, now),
         });
         return ok(`Created routine ${confirmationCard(routine)}`);
@@ -187,7 +257,11 @@ export function createRoutinesToolkit(
       id: idSchema,
       name: Type.Optional(nameSchema),
       prompt: Type.Optional(promptSchema),
+      action: Type.Optional(actionSchema),
       schedule: Type.Optional(scheduleSchema),
+      check: Type.Optional(Type.Union([checkSchema, Type.Null()])),
+      tz: Type.Optional(Type.Union([tzSchema, Type.Null()])),
+      ends: Type.Optional(Type.Union([endsSchema, Type.Null()])),
       enabled: Type.Optional(Type.Boolean()),
     }),
     replay: "safe",
@@ -235,7 +309,8 @@ export function createRoutinesToolkit(
       attempt(async () => {
         const { runId } = await store.runNow(Number(api.conversationId), args.id);
         return ok(
-          `Routine ${args.id} is running now (run ${runId}); its reply lands in this chat.`,
+          `Routine ${args.id} is running now (run ${runId}); it posts its message in the owner's ` +
+            "chat when done, or nothing if there is nothing new.",
         );
       }),
   });
@@ -247,18 +322,18 @@ export function createRoutinesToolkit(
     summary: "Flag a routine run that can't do its job",
     policy: { readOnly: true, unattendedOnly: true },
     description:
-      "Only in a scheduled routine run: report that this run cannot do its job until the owner " +
+      "Only in a routine run: report that this run cannot do its job until the owner " +
       "fixes something (a missing vault login, an approval routines can't get, an account it " +
       "can't reach). Give the reason as what the owner must do, e.g. \"Needs a vault login for " +
-      'the Gmail account". The run shows as needing attention, and the routine pauses after ' +
-      "3 blocked runs in a row. Don't use it when there was simply nothing to do.",
+      'the Gmail account". The run shows as needing the owner, and the routine pauses after ' +
+      "3 runs in a row go wrong. Don't use it when there was simply nothing new.",
     parameters: Type.Object({
       reason: Type.String({ minLength: 1, maxLength: MAX_BLOCKED_REASON }),
     }),
     replay: "safe",
     execute: async (_args, api, context) => {
       if (!(await isUnattendedConversation(api, context))) {
-        return fail("Only a scheduled routine run can report itself blocked.");
+        return fail("Only a routine run can report itself blocked.");
       }
       return ok(
         "Recorded: this run needs the owner's attention. Finish with a short reply saying what is needed.",
@@ -267,7 +342,7 @@ export function createRoutinesToolkit(
   });
 
   const saveProgress = tool({
-    name: "save_routine_progress",
+    name: SAVE_ROUTINE_PROGRESS,
     label: "Saved routine progress",
     askLabel: "save this routine's progress note",
     summary: "Keep notes for this routine's next run",

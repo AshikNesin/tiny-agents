@@ -2,19 +2,17 @@
   "runs": [
     {
       "id": "<id7>",
-      "routineId": "<id6>",
+      "routineId": "<id4>",
       "scheduledFor": "2026-11-06T06:30:00.000Z",
-      "status": "succeeded",
+      "status": "delivered",
       "trigger": "manual",
-      "requestId": "routine:<id6>:2026-11-06T06:30:00.000Z",
-      "submittedAt": "2026-11-06T06:30:00.000Z",
+      "requestId": "routine:<id4>:2026-11-06T06:30:00.000Z",
       "startedAt": "2026-11-06T06:30:00.000Z",
       "finishedAt": "2026-11-06T06:30:00.000Z",
-      "output": "Echo: **Routine \"Hourly check\" (scheduled Fri, 06 Nov 2026, 12:00 IST):** Check the weather",
+      "output": "Echo: [Routine \"Hourly check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
       "error": null,
       "conversationId": "33",
-      "tokens": 4436,
-      "messages": 0
+      "tokens": 4773
     }
   ]
 }

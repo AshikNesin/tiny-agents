@@ -485,10 +485,7 @@ export async function deliverHandoffFinish(
   const conversationId = finish.conversationId;
   const owner = conversationId ? await conversationOwner(conversationId) : undefined;
   if (conversationId && owner?.kind === "routine" && owner.bot.id === finish.botId) {
-    await submitToBot(finish.botId, submission, rt, {
-      unattendedConversationId: conversationId,
-      unattended: "routine",
-    });
+    await submitToBot(finish.botId, submission, rt, { unattendedConversationId: conversationId });
     return;
   }
   if (conversationId && owner?.kind === "delivery" && owner.bot.id === finish.botId) {

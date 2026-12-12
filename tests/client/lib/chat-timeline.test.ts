@@ -17,7 +17,7 @@ const card = (id: string, finishedAt: number): RoutineRunCard => ({
   id,
   routineId: "r",
   routineName: "digest",
-  status: "succeeded",
+  status: "failed",
   trigger: "schedule",
   scheduledFor: new Date(BASE + finishedAt).toISOString(),
   finishedAt: new Date(BASE + finishedAt).toISOString(),

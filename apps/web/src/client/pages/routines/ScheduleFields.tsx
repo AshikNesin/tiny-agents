@@ -6,8 +6,9 @@ import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import {
   MAX_INTERVAL_MINUTES,
+  MIN_CHECKED_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
-  istInputFromAt,
+  localInputFromAt,
 } from "../../../shared/routines-schedule";
 import type { EditorForm, ScheduleKind } from "./routine-form";
 
@@ -19,7 +20,7 @@ const SCHEDULE_TABS: { value: ScheduleKind; label: string }[] = [
   { value: "weekly", label: "Weekly" },
   { value: "interval", label: "Interval" },
   { value: "cron", label: "Cron" },
-  { value: "webhook", label: "Webhook" },
+  { value: "manual", label: "Manual" },
 ];
 
 const TIME_OPTIONS: string[] = Array.from(
@@ -31,10 +32,13 @@ const TIME_OPTIONS: string[] = Array.from(
 export function ScheduleFields({
   form,
   set,
+  timeZone,
 }: {
   form: EditorForm;
   set: <K extends keyof EditorForm>(key: K, value: EditorForm[K]) => void;
+  timeZone: string;
 }) {
+  const floor = form.checkUrl.trim() ? MIN_CHECKED_INTERVAL_MINUTES : MIN_INTERVAL_MINUTES;
   return (
     <div className="space-y-2">
       <Label>Schedule</Label>
@@ -52,20 +56,16 @@ export function ScheduleFields({
         <div className="space-y-1.5">
           <Input
             type="datetime-local"
-            aria-label="Run at (IST)"
-            min={istInputFromAt(new Date().toISOString())}
+            aria-label="Run at"
+            min={localInputFromAt(new Date().toISOString(), timeZone)}
             value={form.onceAt}
             onChange={(e) => set("onceAt", e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">Read as an IST wall time.</p>
+          <p className="text-xs text-muted-foreground">Read as a wall time in {timeZone}.</p>
         </div>
       )}
       {form.kind === "daily" && (
-        <TimeSelect
-          label="Time (IST)"
-          value={form.dailyTime}
-          onChange={(v) => set("dailyTime", v)}
-        />
+        <TimeSelect label="Time" value={form.dailyTime} onChange={(v) => set("dailyTime", v)} />
       )}
       {form.kind === "weekly" && (
         <div className="grid grid-cols-2 gap-3">
@@ -84,11 +84,7 @@ export function ScheduleFields({
               </SelectContent>
             </Select>
           </div>
-          <TimeSelect
-            label="Time (IST)"
-            value={form.weeklyTime}
-            onChange={(v) => set("weeklyTime", v)}
-          />
+          <TimeSelect label="Time" value={form.weeklyTime} onChange={(v) => set("weeklyTime", v)} />
         </div>
       )}
       {form.kind === "interval" && (
@@ -97,22 +93,22 @@ export function ScheduleFields({
             type="number"
             inputMode="numeric"
             aria-label="Interval minutes"
-            min={MIN_INTERVAL_MINUTES}
+            min={floor}
             max={MAX_INTERVAL_MINUTES}
             step={1}
             value={form.intervalMinutes}
             onChange={(e) => set("intervalMinutes", e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Every {form.intervalMinutes || "…"} minutes, {MIN_INTERVAL_MINUTES} to{" "}
-            {MAX_INTERVAL_MINUTES} allowed.
+            Every {form.intervalMinutes || "…"} minutes, {floor} to {MAX_INTERVAL_MINUTES} allowed
+            {floor === MIN_INTERVAL_MINUTES ? "; a check URL allows down to 5" : ""}.
           </p>
         </div>
       )}
-      {form.kind === "webhook" && (
+      {form.kind === "manual" && (
         <p className="text-xs text-muted-foreground">
-          Runs whenever its URL gets a POST, with the body as its input. Save, then use Webhook URL
-          on the routine to get the URL.
+          No clock: runs when you press Run now, or when its webhook URL gets a POST (save, then use
+          Webhook URL on the routine).
         </p>
       )}
       {form.kind === "cron" && (
@@ -125,7 +121,7 @@ export function ScheduleFields({
             onChange={(e) => set("cronExpr", e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            5-field cron (minute hour day-of-month month day-of-week), read in IST.
+            5-field cron (minute hour day-of-month month day-of-week), read in {timeZone}.
           </p>
         </div>
       )}

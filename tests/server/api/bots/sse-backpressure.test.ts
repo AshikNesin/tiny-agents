@@ -14,7 +14,7 @@ const bigRun = (i: number, size: number) => ({
     id: `run-${i}`,
     routineId: "r1",
     routineName: "digest",
-    status: "succeeded" as const,
+    status: "failed" as const,
     trigger: "schedule" as const,
     scheduledFor: "2026-11-05T09:00:00.000Z",
     finishedAt: "2026-11-05T09:01:00.000Z",

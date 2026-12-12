@@ -17,6 +17,15 @@
         "status": "done",
         "model": "test-model",
         "createdAt": 1793946600000
+      },
+      {
+        "id": "<e3>",
+        "role": "assistant",
+        "text": "**Hourly check**\n\nEcho: [Routine \"Hourly check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.]\nCheck the weather",
+        "posted": true,
+        "requestId": "routine:<id4>:2026-11-06T06:30:00.000Z:reply",
+        "status": "done",
+        "createdAt": 1793946600000
       }
     ],
     "busy": false,

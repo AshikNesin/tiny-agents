@@ -44,8 +44,12 @@ const routine: Routine = {
   botName: "Helper Bot",
   name: "morning-digest",
   prompt: "Summarize HN.",
+  action: "ask",
+  request: null,
   schedule: { kind: "cron", expr: "0 9 * * 1-5" },
   scheduleDescription: "At 09:00, Monday through Friday",
+  tz: null,
+  timeZone: "Asia/Kolkata",
   enabled: true,
   nextRunAt: "2026-10-21T03:30:00.000Z",
   done: false,
@@ -53,7 +57,12 @@ const routine: Routine = {
   pausedReason: null,
   hasHook: false,
   progress: null,
-  messageRate: null,
+  check: null,
+  lastCheckedAt: null,
+  tools: null,
+  model: null,
+  ends: null,
+  runCount: 0,
   createdAt: "2026-10-01T00:00:00.000Z",
   updatedAt: "2026-10-01T00:00:00.000Z",
 };
@@ -64,17 +73,15 @@ const run: RoutineRun = {
   routineName: "morning-digest",
   botName: "Helper Bot",
   scheduledFor: "2026-10-21T03:30:00.000Z",
-  status: "succeeded",
+  status: "delivered",
   trigger: "manual",
   requestId: "routine:r1:2026-10-21T03:30:00.000Z",
-  submittedAt: "2026-10-21T03:30:00.000Z",
   startedAt: "2026-10-21T03:30:00.000Z",
   finishedAt: "2026-10-21T03:31:04.000Z",
   output: "Echo: done",
   error: null,
   conversationId: null,
   tokens: null,
-  messages: null,
 };
 
 function loadPage(routines: Routine[] = [routine], runs: RoutineRun[] = [run]) {
@@ -115,6 +122,12 @@ async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Prompt"), "say the thing");
 }
 
+async function setZone(user: ReturnType<typeof userEvent.setup>, zone: string) {
+  const field = screen.getByLabelText("Time zone");
+  await user.clear(field);
+  await user.type(field, zone);
+}
+
 describe("Routines page", { timeout: 15_000 }, () => {
   beforeEach(() => {
     api = fakeApi();
@@ -129,7 +142,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(screen.getAllByText("morning-digest").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday").length).toBe(4);
     expect(screen.getByText(/took 1m 4s/)).toBeTruthy();
-    expect(screen.getByText("succeeded")).toBeTruthy();
+    expect(screen.getByText("sent you a message")).toBeTruthy();
     expect(screen.getByText("manual")).toBeTruthy();
   });
 
@@ -137,8 +150,8 @@ describe("Routines page", { timeout: 15_000 }, () => {
     ...routine,
     id: "r9",
     name: "inbox",
-    schedule: { kind: "webhook" },
-    scheduleDescription: "When its webhook URL is called",
+    schedule: { kind: "manual" },
+    scheduleDescription: "Only when run by hand or by its webhook",
     nextRunAt: null,
     hasHook: true,
   };
@@ -152,7 +165,9 @@ describe("Routines page", { timeout: 15_000 }, () => {
     const user = userEvent.setup();
     mount();
 
-    expect(await screen.findByText("Runs when its webhook URL is called")).toBeTruthy();
+    expect(
+      await screen.findByText("Runs when you start it or its webhook URL is called"),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Webhook URL" }));
     expect(api.sent("POST", "/routines/r9/hook")).toEqual([]);
     expect(screen.getByText("A new URL stops the old one from working.")).toBeTruthy();
@@ -190,17 +205,17 @@ describe("Routines page", { timeout: 15_000 }, () => {
     ]);
   });
 
-  it("creates a webhook routine from the Webhook schedule tab", async () => {
+  it("creates a manual routine from the Manual schedule tab", async () => {
     loadPage([], []);
     const user = userEvent.setup();
     mount();
     await user.click(await screen.findByRole("button", { name: /New routine/ }));
     await fillBasics(user);
-    await user.click(screen.getByRole("tab", { name: "Webhook" }));
-    expect(screen.getByText("When its webhook URL is called")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Manual" }));
+    expect(screen.getByText(/No clock: runs when you press Run now/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(created()).toHaveLength(1));
-    expect(created()[0]!.body).toMatchObject({ schedule: { kind: "webhook" } });
+    expect(created()[0]!.body).toMatchObject({ schedule: { kind: "manual" } });
   });
 
   it("editing shows the routine's progress note, and clearing it saves null", async () => {
@@ -216,19 +231,21 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(api.sent("PATCH", "/routines/r1")[0]!.body).toMatchObject({ progress: null });
   });
 
-  it("says how often a routine messaged you, and flags one that messages every run", async () => {
+  it("says which page a checked routine watches and when it last looked", async () => {
     loadPage(
       [
-        { ...routine, messageRate: { runs: 10, messaged: 3 } },
-        { ...routine, id: "r2", name: "loud", messageRate: { runs: 6, messaged: 6 } },
+        {
+          ...routine,
+          check: { url: "https://example.com/feed" },
+          lastCheckedAt: "2026-10-21T03:30:00.000Z",
+        },
       ],
       [],
     );
     mount();
-    expect(await screen.findByText("Messaged you in 3 of the last 10 runs")).toBeTruthy();
     expect(
-      screen.getByText(
-        "Messaged you in 6 of the last 6 runs. It messages you every run: tell it in the prompt to stay quiet when nothing is new.",
+      await screen.findByText(
+        "Only when https://example.com/feed changes · checked Wed, 21 Oct 2026, 09:00 IST",
       ),
     ).toBeTruthy();
   });
@@ -246,12 +263,13 @@ describe("Routines page", { timeout: 15_000 }, () => {
     await user.click(await screen.findByRole("button", { name: /new routine/i }));
 
     await fillBasics(user);
+    await setZone(user, "Asia/Kolkata");
     await user.click(screen.getByRole("tab", { name: "Interval" }));
     const minutes = await screen.findByLabelText(/interval minutes/i);
     await user.clear(minutes);
-    await user.type(minutes, "15");
+    await user.type(minutes, "90");
 
-    expect(await screen.findByText("Every 15 minutes")).toBeTruthy();
+    expect(await screen.findByText("Every 90 minutes")).toBeTruthy();
     expect(screen.getAllByText(/IST$/).length).toBeGreaterThanOrEqual(3);
 
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -261,7 +279,8 @@ describe("Routines page", { timeout: 15_000 }, () => {
         botId: "b1",
         name: "e2e-routine",
         prompt: "say the thing",
-        schedule: { kind: "interval", minutes: 15 },
+        schedule: { kind: "interval", minutes: 90 },
+        tz: "Asia/Kolkata",
       }),
     );
   });
@@ -274,10 +293,11 @@ describe("Routines page", { timeout: 15_000 }, () => {
 
     await user.click(screen.getByRole("tab", { name: "Daily" }));
     await fillBasics(user);
-    await user.click(screen.getByRole("combobox", { name: "Time (IST)" }));
+    await setZone(user, "Asia/Kolkata");
+    await user.click(screen.getByRole("combobox", { name: "Time" }));
     await user.click(await screen.findByRole("option", { name: "18:30" }));
 
-    expect(await screen.findByText("At 18:30")).toBeTruthy();
+    expect(await screen.findByText("At 18:30 (Asia/Kolkata)")).toBeTruthy();
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText(/\d{2}:\d{2} IST/).length).toBe(3);
 
@@ -286,7 +306,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(created()[0]!.body).toMatchObject({ schedule: { kind: "cron", expr: "30 18 * * *" } });
   });
 
-  it("sends a once schedule with the +05:30 IST offset", async () => {
+  it("reads a once time in the routine's zone and sends the instant", async () => {
     const year = new Date().getUTCFullYear() + 1;
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
@@ -294,7 +314,8 @@ describe("Routines page", { timeout: 15_000 }, () => {
     await user.click(await screen.findByRole("button", { name: /new routine/i }));
 
     await user.click(await screen.findByRole("tab", { name: "Once" }));
-    const at = screen.getByLabelText(/run at \(ist\)/i);
+    await setZone(user, "Asia/Kolkata");
+    const at = screen.getByLabelText(/run at/i);
     await user.clear(at);
     await user.type(at, `${year}-11-01T09:00`);
 
@@ -309,7 +330,8 @@ describe("Routines page", { timeout: 15_000 }, () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(created()).toHaveLength(1));
     expect(created()[0]!.body).toMatchObject({
-      schedule: { kind: "once", at: `${year}-11-01T09:00:00+05:30` },
+      schedule: { kind: "once", at: `${year}-11-01T03:30:00.000Z` },
+      tz: "Asia/Kolkata",
     });
   });
 
@@ -346,21 +368,23 @@ describe("Routines page", { timeout: 15_000 }, () => {
   });
 
   it("shows a started run's result without a reload", async () => {
-    const awaiting: RoutineRun = {
+    const running: RoutineRun = {
       ...run,
-      status: "awaiting",
+      status: "running",
       finishedAt: null,
       output: null,
     };
     api.get("/routines", () => [routine]);
     api.get("/routines/runs/recent", (): RoutineRuns => ({
-      runs: api.sent("GET", "/routines/runs/recent").length === 1 ? [awaiting] : [run],
+      runs: api.sent("GET", "/routines/runs/recent").length === 1 ? [running] : [run],
     }));
     mount();
 
-    expect(await screen.findByText("awaiting")).toBeTruthy();
-    expect(await screen.findByText("succeeded", undefined, { timeout: 6_000 })).toBeTruthy();
-    expect(screen.queryByText("awaiting")).toBeNull();
+    expect(await screen.findByText("running")).toBeTruthy();
+    expect(
+      await screen.findByText("sent you a message", undefined, { timeout: 6_000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText("running")).toBeNull();
   });
 
   it("skips the Upcoming list when one routine's card already shows its next run", async () => {

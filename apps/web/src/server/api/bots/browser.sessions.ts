@@ -8,7 +8,8 @@ import { pluginBrowserPlaces } from "../../plugins";
 import type { AppBrowserPlace } from "./browser-place";
 import { chosenPlaceId, placeSetting } from "../options/place-settings";
 import { appEnv, type AppEnv } from "../../env";
-import { isLocale, isTimeZone, option } from "../options/options";
+import { isLocale, option } from "../options/options";
+import { isTimeZone } from "../../../shared/routines-schedule";
 import { featureOn } from "../options/features";
 import { app } from "../../app-root";
 

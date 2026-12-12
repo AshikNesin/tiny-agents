@@ -31,6 +31,7 @@ import type { MasterKeyCustody } from "./crypto/master-key-store";
 import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
+import type { RoutinesHost } from "./api/routines/routines.fire";
 import type { ImageProcessor } from "@tiny-agents/agent";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
@@ -56,7 +57,7 @@ export interface App {
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
   worktreeLenders: Set<WorktreeLender>;
   pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
-  routineDispatches: Map<string, Promise<unknown>>;
+  routinesHost?: RoutinesHost;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
@@ -114,7 +115,6 @@ function emptyApp(): App {
     reviewCheckouts: new Map(),
     worktreeLenders: new Set(),
     pullChangeListeners: new Set(),
-    routineDispatches: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),

@@ -255,7 +255,7 @@ val sampleRoutines = listOf(
     routine("r2", "Invoice reminders", "b5", "Finance", "Weekdays at 10:30"),
     routine("r3", "Fare watch, Chennai to Singapore", "b1", "Travel Planner", "Every 6 hours", blockedStreak = 2),
     routine("r4", "Weekly draft review", "b4", "Writer", "Fridays at 17:00", enabled = false),
-    routine("r5", "Server disk check", "b3", "Ops", "Every hour", enabled = false, pausedReason = "Paused after 3 blocked runs"),
+    routine("r5", "Server disk check", "b3", "Ops", "Every hour", enabled = false, pausedReason = "Paused after 3 runs in a row went wrong"),
 )
 
 fun liveStatus(configured: Boolean = true, active: Boolean = false, starting: Boolean = false, phase: String? = null, error: String? = null, setupHint: String? = null) = LiveStatus(
@@ -343,14 +343,14 @@ fun fakeAvatarStore(): AvatarStore = AvatarStore(
     }.build(),
 )
 
-fun routineRun(id: String, name: String, minutesAgo: Long, status: String = "succeeded", output: String? = "Nothing new from your key senders.", error: String? = null) =
+fun routineRun(id: String, name: String, minutesAgo: Long, status: String = "delivered", output: String? = "Nothing new from your key senders.", error: String? = null) =
     RoutineRunCard(id, "r-$name", name, status, "schedule", 0, FIXED_NOW - minutesAgo * 60_000, output, error)
 
 fun sampleRoutineChatView(): ChatView {
     val runs = (0 until 24).map { i ->
         val minutesAgo = 380L - i * 15
         when (i) {
-            7 -> routineRun("p$i", "Process emails from key senders", minutesAgo, status = "blocked", output = null, error = "Gmail asked to sign in again.")
+            7 -> routineRun("p$i", "Process emails from key senders", minutesAgo, status = "needs_you", output = null, error = "Gmail asked to sign in again.")
             15 -> routineRun("p$i", "Process emails from key senders", minutesAgo, status = "failed", output = null, error = "The model timed out.")
             else -> routineRun("p$i", "Process emails from key senders", minutesAgo)
         }

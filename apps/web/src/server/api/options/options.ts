@@ -23,6 +23,7 @@ import {
   type OptionView,
   type PlaceSocket,
 } from "../../../shared/api/options";
+import { isTimeZone } from "../../../shared/routines-schedule";
 
 export type EnvName = {
   [K in keyof AppEnv]: AppEnv[K] extends string | undefined ? K : never;
@@ -61,15 +62,6 @@ interface CoreOptionDef extends PlaceOptionDef {
 export function isLocale(value: string): boolean {
   try {
     return Intl.getCanonicalLocales(value).length === 1;
-  } catch {
-    return false;
-  }
-}
-
-export function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
   } catch {
     return false;
   }
@@ -172,7 +164,7 @@ const OPTIONS: Record<OptionKey, CoreOptionDef> = {
     feature: "clock",
     restarts: ["capabilities"],
     label: "Time zone",
-    hint: "The time zone bots use for today's date. Empty uses the server's.",
+    hint: "The time zone bots use for today's date, and routines without their own. Empty uses the server's.",
     placeholder: "Asia/Kolkata",
   },
 };

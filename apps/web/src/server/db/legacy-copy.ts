@@ -181,6 +181,14 @@ function copyLegacyDatabase(
   return Object.assign(db, { legacyCopyReport: report });
 }
 
+const LEGACY_RUN_STATUS: Record<string, string> = {
+  awaiting: "running",
+  succeeded: "delivered",
+  blocked: "needs_you",
+  missed: "skipped",
+};
+const LEGACY_ROUTINE_TZ = "Asia/Kolkata";
+
 function copyRows(source: Database.Database, target: AppDatabase, report: LegacyCopyReport): void {
   const sourceTables = new Set(
     source
@@ -194,7 +202,12 @@ function copyRows(source: Database.Database, target: AppDatabase, report: Legacy
       if (!sourceTables.has(name)) continue;
       const rows = source.prepare(`SELECT * FROM "${name}"`).all() as Record<string, unknown>[];
       const converted = rows.map((row) => convertRow(table, row));
-      if (table === schema.routines) for (const row of converted) row.pendingJobId = null;
+      if (table === schema.routines) for (const row of converted) row.tz ??= LEGACY_ROUTINE_TZ;
+      if (table === schema.routineRuns) {
+        for (const row of converted) {
+          row.status = LEGACY_RUN_STATUS[row.status as string] ?? row.status;
+        }
+      }
       if (table === schema.bots) for (const row of converted) row.modelId = null;
       for (let i = 0; i < converted.length; i += 200) {
         tx.insert(table)

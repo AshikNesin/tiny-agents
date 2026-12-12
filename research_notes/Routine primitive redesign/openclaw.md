@@ -9,6 +9,7 @@ Reading notes for the writer:
 ## 1. Cron / Automations: job schema, storage, missed runs, retries, overlap, stagger
 
 ### Takeaway
+
 A job is `schedule` + `payload` + `sessionTarget` + `delivery` + optional policies. The late-2026 model has five schedule kinds, four payload kinds and four session styles, stored in SQLite, with explicit and fairly conservative rules for catch-up, retry and replay (never replay anything that may already have had side effects). The early-2026 model was much smaller (3 schedules, 2 payloads, 2 session targets, a JSON file) and most of the added surface is there to fix a reported failure.
 
 ### Cited Findings
@@ -73,17 +74,20 @@ A job is `schedule` + `payload` + `sessionTarget` + `delivery` + optional polici
 - The agent can also record a structured outcome with `record_result`: `no_change`, `progress`, `done`, `blocked`, `needs_attention` (summary 1 to 2000 chars). `blocked`/`needs_attention` stay pinned in the UI until cleared. — [Payloads](https://docs.openclaw.ai/automation/cron-jobs/payloads)
 
 ### Inferences
+
 - The growth from "main+systemEvent / isolated+agentTurn" to four payloads and four session styles tracks two pressures: cost (command, script and condition triggers exist so quiet ticks spend no tokens) and context (the `current` and `session:<id>` styles exist because isolated runs knew nothing and main-session runs polluted the chat).
 - The replay rules encode one principle a designer can lift directly: retry automatically only when you can prove nothing was delivered and the payload is a model turn that can be told to reconcile; otherwise mark "unknown" and make a human decide.
 - Separating "ran", "delivered" and "completed" looks like the fix for a whole class of "it says OK but I got nothing" reports.
 
 ### Gaps
+
 - I did not read `src/cron` source, so the exact stored column or JSON field names of the current schema (beyond those the docs name) are unverified.
 - The current value of the delivery lateness limit is stated only as "three-hour late-start limit"; I did not find where it is configured.
 
 ## 2. Heartbeat: how it worked, and what replaced it
 
 ### Takeaway
+
 Heartbeat was a second, config-driven scheduler: a full agent turn in the main session every 30 minutes that read `HEARTBEAT.md` and replied `HEARTBEAT_OK` when nothing needed attention. It was retired during the second half of 2026 and converted into an ordinary disabled-by-default automation called "Proactive check"; the runtime no longer reads `HEARTBEAT.md`.
 
 ### Cited Findings
@@ -115,20 +119,24 @@ Heartbeat was a second, config-driven scheduler: a full agent turn in the main s
 - Timeline evidence: v2026.8.1 release notes list "Move heartbeat cadence into system-owned cron monitors" (#112585), "Move heartbeat checklists into database-backed cron scratch" (#112967), "Convert heartbeat tasks into independent cron jobs" (#113165), "unify heartbeat automations under cron ownership" (#129862). By 2026.11.5 the config key `agents.defaults.heartbeat` is refused as unrecognised. — [v2026.8.1 release notes](https://docs.openclaw.ai/releases/2026.8.1/automations-and-scheduling); [issue #200224](https://github.com/openclaw/openclaw/issues/200224)
 
 ### Inferences
+
 - Heartbeat's original selling point (one batched context-aware turn is cheaper than N jobs) was reversed by experience: the batched turn carried the whole main session, so it was the most expensive turn, not the cheapest. The replacement gives each check its own job with its own history and makes "do nothing" cheap by other means (scratch-empty skip, condition scripts, `NO_REPLY`).
 - Shipping the proactive check **disabled** is a clear retreat from "ambient agent on by default".
 - `HEARTBEAT.md` with a `tasks:` block was a scheduler hidden in a prompt file. Its replacement by database rows plus "scratch is not a scheduler" is an explicit lesson about not letting free text carry schedule semantics.
 
 ### Gaps
+
 - No maintainer-written rationale (blog post, RFC, ADR) for retiring heartbeat was found; the reasons above are inferred from docs wording and release notes.
 - The exact release in which the heartbeat runner was fully removed is not pinned down (between 2026.8.1 and 2026.11.5).
 
 ## 3. How a user creates an automation, and the friction
 
 ### Takeaway
+
 There are four entry points (chat, CLI, Control UI, config/API). The late-2026 design pushes hard toward "do the work once in chat, then promote it", with a plain-language confirmation and an immediate real test run, because the flag-heavy CLI and the number of decisions were the friction.
 
 ### Cited Findings
+
 - Chat: the agent has an `automations` tool (`add`, `update`, `list`, `get`, `run`, `remove`, `runs`, plus self-scoped `scratch_get`, `scratch_set`, `record_result`, `next_check`). — [Payloads](https://docs.openclaw.ai/automation/cron-jobs/payloads), [Managing jobs](https://docs.openclaw.ai/automation/cron-jobs/managing-jobs)
 - Promotion flow: "Most automations should start as work the agent already did." When the user asks for substantially the same job several times, the agent offers to schedule it. There is "no repetition-detection engine"; it is prompt guidance, and the agent first calls `list` to avoid duplicating an existing job. — [How automations work](https://docs.openclaw.ai/automation/cron-jobs/how-it-works)
 - The confirmation restates schedule and task in plain words ("Every weekday at 07:00 Europe/Vienna, I summarize overnight updates and post them here.") and the docs say: "Confirm that sentence, not a cron expression." — [How automations work](https://docs.openclaw.ai/automation/cron-jobs/how-it-works)
@@ -144,17 +152,20 @@ There are four entry points (chat, CLI, Control UI, config/API). The late-2026 d
 - Older (v2026.6.1) friction: heartbeat was configured only by editing JSON5 config plus a Markdown file, with five levels of precedence for visibility flags (account, channel, channel defaults, built-in). — [heartbeat.md, openclaw@2026.6.1](https://cdn.jsdelivr.net/npm/openclaw@2026.6.1/docs/gateway/heartbeat.md)
 
 ### Inferences
+
 - The "promote a run you already read" pattern removes the two hardest decisions for a non-technical user (what the output looks like, where it goes) by copying them from the conversation. Step count for the user falls to: ask, confirm one sentence, read the test result.
 - "Created enabled plus immediate test run, auto-removed on failure" is a compact alternative to a draft/approval state.
 - The permission and provenance text in the docs is very long, which suggests that letting a scheduled job inherit "whoever created it" authority was a major source of later complexity.
 
 ### Gaps
+
 - No usability data (how often users create automations by chat versus UI versus CLI) was found.
 - I did not open the Control UI, so the exact number of fields in Quick Create is unknown.
 
 ## 4. Token economics
 
 ### Takeaway
+
 A scheduled model turn costs the full prompt: system prompt, tool schemas, bootstrap files, and, for main-session runs, the whole conversation history. The docs' own figure is about 100K tokens per main-session heartbeat versus 2 to 5K isolated. Mitigations were added one flag at a time and by late 2026 the guidance is structural: do not call the model when a script can decide.
 
 ### Cited Findings
@@ -187,12 +198,14 @@ A scheduled model turn costs the full prompt: system prompt, tool schemas, boots
 - A third-party guide estimates about $50/month for an idle agent on default 30-minute wake-ups with a premium model. Vendor/affiliate content, unverified. — [DEV Community](https://dev.to/lars_winstand/why-does-nobody-talk-about-how-expensive-idle-openclaw-agents-are-56bo)
 
 ### Inferences
+
 - At 48 ticks a day, 100K input tokens per tick is 4.8M input tokens a day for an agent that mostly answers "nothing to do". That arithmetic, not any single bug, is why the default heartbeat became a disabled job.
 - The mitigation sequence is informative: first knobs on the expensive turn (cheaper model, light context, isolated session, cache-TTL alignment, empty-file skip), then moving the decision out of the model entirely (condition scripts with persisted state, script and command payloads, automatic "switch to script" offers). The second generation is the one the current docs lead with.
 - Cache-warming by heartbeat only pays when the periodic turn shares the main session's prefix, which is exactly the configuration that is most expensive per tick. Isolated checks give that benefit up.
 - A scheduled turn from a different "surface" can rewrite the prompt cache prefix (issue #186683 title), so a routine primitive should keep the prefix byte-identical between interactive and scheduled turns if it shares a session.
 
 ### Gaps
+
 - No official per-run token measurement for a current isolated automation (system prompt plus tool schemas, with and without `--light-context`) was found.
 - The 404 on one community "heartbeat cost analysis" page (justinhuangcode.github.io) meant its $6.48/day versus $0.43/day model could not be verified; it is omitted from findings.
 - Hacker News and Reddit threads were not read directly; the Reddit and X figures above are second-hand via Notebookcheck.
@@ -200,9 +213,11 @@ A scheduled model turn costs the full prompt: system prompt, tool schemas, boots
 ## 5. Reliability and failure reports
 
 ### Takeaway
+
 The recurring failure families were: timers that stop or double-fire, duplicate or missing deliveries around restarts, silent "OK" runs that did nothing, time and timezone confusion, internal heartbeat traffic leaking into chats, and migration breakage. The v2026.8.1 release carries a long list of fixes, and the present docs read as a catalogue of those lessons.
 
 ### Cited Findings
+
 - "Gateway Heartbeat timer stops after 1-2 triggers (introduced in v2026.3.8)" (#45772, 2026-03-14, closed, 23 comments). Title only. — [issue #45772](https://github.com/openclaw/openclaw/issues/45772)
 - "Heartbeat alternates between sent and ok-token every cycle, effective interval is 2x configured" (#47940, closed). Title only. — [issue #47940](https://github.com/openclaw/openclaw/issues/47940)
 - Heartbeat isolated mode (2026.4.10): cadence stalled after config reload; `heartbeat last` reported an `exec-event` as if it were a scheduled heartbeat; commenters traced this to background-command exit notifications enqueueing a system event on the heartbeat session and swapping the HEARTBEAT.md prompt for an exec-event prompt; last-heartbeat state was process-local though documented as persisted. The reporter closed it as not planned on 2026-07-13 after "moving to cron-based scheduling". — [issue #65161](https://github.com/openclaw/openclaw/issues/65161)
@@ -222,11 +237,13 @@ The recurring failure families were: timers that stop or double-fire, duplicate 
 - Sessions and resets: automation and heartbeat wakeups do not extend `sessionStartedAt` or `lastInteractionAt`, after reports that they appeared to prevent `/new`-style rollover. — [Troubleshooting](https://docs.openclaw.ai/automation/cron-jobs/troubleshooting)
 
 ### Inferences
+
 - Many of the bugs come from heartbeat and cron being two schedulers sharing one queue and one wake mechanism (`wakeMode: next-heartbeat`, cron lanes deferring heartbeats, exec completions hijacking the heartbeat prompt). Folding heartbeat into cron removed the interaction surface.
 - Internal wake messages travelled as user-role text in the main session, which is the common root of the "phantom user message" and "leaks to Telegram" reports. A routine primitive should carry its trigger as typed metadata, not as a fake user message.
 - The migration itself became a reliability incident, months long. Retiring a default-on config-driven primitive is expensive; a data-row primitive is cheaper to evolve.
 
 ### Gaps
+
 - Most issues are cited by title and state only; root causes and fix PRs for #45772, #47940, #10841, #44993, #143278 and #151962 were not read.
 - #13929 and #42883 are cited second-hand from a third-party blog and were not opened.
 - No quantitative reliability data (miss rate, duplicate rate) exists in any source found.
@@ -234,6 +251,7 @@ The recurring failure families were: timers that stop or double-fire, duplicate 
 ## 6. Hooks, webhooks, standing orders and other event triggers
 
 ### Takeaway
+
 External events reach the agent through a small HTTP surface (`/hooks/wake`, `/hooks/agent`, mapped `/hooks/<name>`), plus packaged sources (Gmail Pub/Sub, IMAP IDLE, MCP Events) and Gateway-supervised local sources (`on-exit`, `stream`, condition scripts). "Hooks" and "standing orders" are different things: hooks are in-process lifecycle handlers, standing orders are just prompt text in `AGENTS.md`.
 
 ### Cited Findings
@@ -279,20 +297,24 @@ External events reach the agent through a small HTTP surface (`/hooks/wake`, `/h
 - "The inferred commitments experiment was removed in v2026.8.1: OpenClaw no longer extracts follow-ups from conversations or delivers them through heartbeat." — [Automation overview](https://docs.openclaw.ai/automation)
 
 ### Inferences
+
 - Every external-content path ends in the same shape: an isolated, per-event session on a restricted reader agent with delivery off, and only a short controlled notice goes to the main session. The split between `wake` (trusted, short, main session) and `agent` (untrusted, wrapped, isolated) is the core safety idea.
 - Event sources converge on the automation as the single unit of instructions, tool policy, delivery and history (MCP Events "runs an existing Automation"; stream and on-exit are schedule kinds). The trigger varies; the job record does not.
 - Standing intents show the same cost lesson as condition triggers: prospective memory is matched by code and the model sees only the hit.
 
 ### Gaps
+
 - The `/gateway/config-hooks` reference (payload limits, batch caps, retry cache lifetime) was not read.
 - No direct file-change trigger was found in the docs; whether a plugin provides one is unknown.
 
 ## 7. Best practice and regrets, from maintainers and power users
 
 ### Takeaway
+
 The project's own late-2026 docs amount to a list of reversals: one scheduler instead of two, explicit jobs instead of inferred or ambient behaviour, code instead of a model for "did anything change", and visible failure instead of silent disabled states. Power users reached the same place earlier by turning heartbeat off and using cron with a cheap model.
 
 ### Cited Findings
+
 - Removed or retired in 2026: the heartbeat runner and `HEARTBEAT.md`; inferred commitments; the Tasks ledger, TaskFlow and TaskFlow Webhooks; the weekly Skill Workshop curator job; `cron.store` JSON files. — [Automation overview](https://docs.openclaw.ai/automation), [Payloads](https://docs.openclaw.ai/automation/cron-jobs/payloads), [Managing jobs](https://docs.openclaw.ai/automation/cron-jobs/managing-jobs)
 - "For reminders or scheduled work, create an explicit automation. Automations are an alternative with a schedule and instructions you choose; they do not restore inferred follow-ups." — [Automation overview](https://docs.openclaw.ai/automation)
 - "Each independently scheduled task belongs in its own job." "Scratch is not a scheduler. Put recurring work in separate automation jobs, not a `tasks:` block." — [Automation overview](https://docs.openclaw.ai/automation), [Heartbeat migration](https://docs.openclaw.ai/gateway/heartbeat)
@@ -309,6 +331,7 @@ The project's own late-2026 docs amount to a list of reversals: one scheduler in
 - Still-open user asks: end conditions for recurring jobs (`--until`, `--max-runs`, run counter) (#130247, open); a per-run or per-agent cost cap was requested in #3181 and #42475 (the latter closed; outcome not read). — [issue #130247](https://github.com/openclaw/openclaw/issues/130247), [issue #3181](https://github.com/openclaw/openclaw/issues/3181)
 
 ### Inferences
+
 - Lessons a "routine" designer can take, in rough priority order:
   1. One primitive, stored as a row, with its own schedule, context, delivery and history. Do not run a second ambient loop beside it.
   2. Decide the context source per routine (fresh, bounded tail of a conversation, or a named persistent thread) and never default to "the whole main chat".
@@ -321,5 +344,6 @@ The project's own late-2026 docs amount to a list of reversals: one scheduler in
 - The authority model (whose permissions a job runs with after its creator's role, device or conversation changes) consumes more documentation than scheduling itself. A simpler ownership rule decided early would avoid most of that.
 
 ### Gaps
+
 - No first-person maintainer retrospective (post, talk or ADR) on the automation redesign was found; "regrets" here are read off what was removed and what the docs now warn against.
 - Hacker News and Reddit discussions of best practice were not read directly.

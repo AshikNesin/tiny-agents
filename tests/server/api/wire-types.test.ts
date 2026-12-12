@@ -97,7 +97,7 @@ describe("shared/api request bodies", () => {
 
   it("name every column a handler sends as a whole row", () => {
     expectTypeOf<keyof ServerBot>().toEqualTypeOf<keyof Bots.BotData>();
-    expectTypeOf<RoutineRun>().toEqualTypeOf<Routines.RoutineRunData>();
+    expectTypeOf<Omit<RoutineRun, "checkState">>().toEqualTypeOf<Routines.RoutineRunData>();
     expectTypeOf<VaultAuditEvent>().toEqualTypeOf<Vault.VaultAuditEventData>();
   });
 

@@ -40,25 +40,25 @@ On cost, the order of the levers is settled by vendor price lists more than by a
 
 The tables stay in `apps/web/src/server/db/schema.ts`. There is no plugin socket for tables and adding one for a feature that is already built in would be the over-engineering this report is asked to avoid; the change is one migration.
 
-| Table | Kept | Changed | New | Removed |
-|---|---|---|---|---|
-| `routines` | `id`, `bot_id`, `name`, `prompt`, `enabled`, `next_run_at`, `source_key`, `paused_reason`, `hook_token_hash`, `hook_secret_enc` | `schedule` becomes nullable JSON of `once {at}`, `every {minutes}` or `cron {expr}`; `progress` is renamed `notes`; `blocked_streak` becomes `fail_streak` | `action` (`say` or `ask`), `request` (the owner's own sentence), `tz`, `check`, `check_state`, `tools`, `model`, `ends` | `pending_job_id`, `conversation_id` |
-| `routine_runs` | `id`, `routine_id`, `scheduled_for`, `trigger`, `request_id`, `conversation_id`, `started_at`, `finished_at`, `tokens`, unique `(routine_id, scheduled_for)` | `status` becomes `outcome`; `error` becomes `reason`; `output` becomes `message` (the delivered text) | `check_state` (the value to commit if the run succeeds) | `submitted_at`, `messages` |
-| `routine_events` | all columns | none | none | none |
+| Table            | Kept                                                                                                                                                         | Changed                                                                                                                                                    | New                                                                                                                     | Removed                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `routines`       | `id`, `bot_id`, `name`, `prompt`, `enabled`, `next_run_at`, `source_key`, `paused_reason`, `hook_token_hash`, `hook_secret_enc`                              | `schedule` becomes nullable JSON of `once {at}`, `every {minutes}` or `cron {expr}`; `progress` is renamed `notes`; `blocked_streak` becomes `fail_streak` | `action` (`say` or `ask`), `request` (the owner's own sentence), `tz`, `check`, `check_state`, `tools`, `model`, `ends` | `pending_job_id`, `conversation_id` |
+| `routine_runs`   | `id`, `routine_id`, `scheduled_for`, `trigger`, `request_id`, `conversation_id`, `started_at`, `finished_at`, `tokens`, unique `(routine_id, scheduled_for)` | `status` becomes `outcome`; `error` becomes `reason`; `output` becomes `message` (the delivered text)                                                      | `check_state` (the value to commit if the run succeeds)                                                                 | `submitted_at`, `messages`          |
+| `routine_events` | all columns                                                                                                                                                  | none                                                                                                                                                       | none                                                                                                                    | none                                |
 
 Each new field exists for one stated reason. `action` separates reminders from agent work (Decision 4). `request` keeps what the owner said next to what executes, which Khoj does so a later judgment can refer to the original wish ([Khoj helpers.py](https://github.com/khoj-ai/khoj/blob/master/src/khoj/routers/helpers.py)). `tz` ends the single hard-coded zone (Decision 6). `check` and `check_state` are the pre-model gate (Decision 11). `tools` and `model` make a run lean and cheap (Decisions 10 and 12). `ends` gives a recurring routine a stop, which OpenClaw still lacks and whose users keep asking for it ([issue #130247](https://github.com/openclaw/openclaw/issues/130247)).
 
 A run has one of seven outcomes, and this single list replaces today's six statuses plus error-text conventions.
 
-| Outcome | Meaning | Model called | Owner told |
-|---|---|---|---|
-| `delivered` | A message was posted to the bot's chat | `ask`: yes; `say`: no | Push with the text |
-| `quiet` | The run finished and had nothing to report | yes | No |
-| `skipped` | Did not start; `reason` is "too late" or "previous run still working" | no | No |
-| `needs_you` | The run could not proceed without the owner; `reason` says what to change | yes | Push, once per streak |
-| `failed` | Error, budget or tool-call cap, interrupted by restart, or the check's source failed | maybe | Push, once per streak |
-| `cancelled` | The owner stopped it or moved the routine | maybe | No |
-| `running` | In flight | | |
+| Outcome     | Meaning                                                                              | Model called          | Owner told            |
+| ----------- | ------------------------------------------------------------------------------------ | --------------------- | --------------------- |
+| `delivered` | A message was posted to the bot's chat                                               | `ask`: yes; `say`: no | Push with the text    |
+| `quiet`     | The run finished and had nothing to report                                           | yes                   | No                    |
+| `skipped`   | Did not start; `reason` is "too late" or "previous run still working"                | no                    | No                    |
+| `needs_you` | The run could not proceed without the owner; `reason` says what to change            | yes                   | Push, once per streak |
+| `failed`    | Error, budget or tool-call cap, interrupted by restart, or the check's source failed | maybe                 | Push, once per streak |
+| `cancelled` | The owner stopped it or moved the routine                                            | maybe                 | No                    |
+| `running`   | In flight                                                                            |                       |                       |
 
 A check that finds nothing changed creates **no run row**; it updates `check_state.last_checked_at` on the routine. OpenClaw does the same ("quiet evaluations create no run history", [schedules](https://docs.openclaw.ai/automation/cron-jobs/schedules)), and the reason is concrete here: a 5-minute check would otherwise write 288 rows a day into a history capped at 50 per routine (`routines.runs.ts:18`). The routine card shows "last checked 3 min ago, last changed Tuesday" so silence is still distinguishable from a dead routine.
 
@@ -148,26 +148,26 @@ All three use two **assumptions**, because the repository holds no measurement: 
 
 **A digest: "weekdays at 7:30, summarise unread mail and today's calendar".** Judgment is needed on every run, so there is no check; OpenClaw's rule is not to gate a requested digest on change ([schedules](https://docs.openclaw.ai/automation/cron-jobs/schedules)). The test run finds the Gmail and Calendar tools through the catalog, and those two names become the routine's tool list. A scheduled run then takes two model turns (both tool calls, then the summary), with about 8,000 tokens of tool results and 800 of output. The turn counts and data sizes are assumptions too.
 
-| | Turns | Prefix cost | Tool data | Output | Per run | Per month (22 runs) |
-|---|---|---|---|---|---|---|
-| Today, Opus 5.5 | about 6 | $0.05 write + $0.01 reads | $0.045 | $0.016 | about $0.12 | about $2.66 |
-| New, Opus 5.5 | 2 | $0.02 write + $0.001 read | $0.042 | $0.016 | about $0.08 | about $1.72 |
-| New, Haiku 5.5 | 2 | $0.0005 | $0.001 | $0.0004 | about $0.002 | about $0.04 |
+|                 | Turns   | Prefix cost               | Tool data | Output  | Per run      | Per month (22 runs) |
+| --------------- | ------- | ------------------------- | --------- | ------- | ------------ | ------------------- |
+| Today, Opus 5.5 | about 6 | $0.05 write + $0.01 reads | $0.045    | $0.016  | about $0.12  | about $2.66         |
+| New, Opus 5.5   | 2       | $0.02 write + $0.001 read | $0.042    | $0.016  | about $0.08  | about $1.72         |
+| New, Haiku 5.5  | 2       | $0.0005                   | $0.001    | $0.0004 | about $0.002 | about $0.04         |
 
 The first two rows show that for a run that does real work, the lean prefix and the saved turns are a modest gain, about a third; the third row shows that the model setting is worth 40 times more. Whether Haiku 5.5 writes a digest the owner is happy with is a quality question no source in the notes answers, which is why the model is the owner's setting and the test run is where it is judged.
 
 ## What is kept, what is removed, what is new
 
-| Kept | Removed | New |
-|---|---|---|
-| pi-durable for the run's conversation, request-id dedupe and recovery | The job chain: `routines.arming.ts`, `pending_job_id`, boot re-arm, in-memory dispatch lock | `routines-tick` over `next_run_at` |
-| Fresh conversation per run (ADR 0031) | `cron-parser`; the IST-only rule (ADR 0031, to be superseded) | `tz` per routine, owner timezone setting |
-| Unique run per `(routine_id, scheduled_for)` | Private reply plus `message_owner`; two texts per run | Final reply is the message, posted to the bot's chat |
-| Webhook endpoint, signing, dedupe, batching, rate limit | Run cards on web and Android (`routines.cards.ts`, `RoutineRuns.tsx`, `RoutineRuns.kt`) | `NOTHING_NEW` whole-reply token; seven outcomes |
-| Approval refusal and vault "Use in routines" | Statuses `missed` and `blocked` with meaning in error text | `say` action with no model call |
-| 500K-token and 150-call ceilings; 50-routine cap | Quoting the last three results; 15-minute ungated interval | URL `check` with ETag and hash |
-| Grace window formula; skip on overlap | Webhook as an exclusive schedule kind | Hook independent of schedule; manual-only routines |
-| Web page, Android screen, notification pipeline | Routine wording in `bots.conversation.ts` and `gate.ts` | `conversations` socket; captured `tools`; owner-set `model`; `ends`; test run at creation |
+| Kept                                                                  | Removed                                                                                     | New                                                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| pi-durable for the run's conversation, request-id dedupe and recovery | The job chain: `routines.arming.ts`, `pending_job_id`, boot re-arm, in-memory dispatch lock | `routines-tick` over `next_run_at`                                                        |
+| Fresh conversation per run (ADR 0031)                                 | `cron-parser`; the IST-only rule (ADR 0031, to be superseded)                               | `tz` per routine, owner timezone setting                                                  |
+| Unique run per `(routine_id, scheduled_for)`                          | Private reply plus `message_owner`; two texts per run                                       | Final reply is the message, posted to the bot's chat                                      |
+| Webhook endpoint, signing, dedupe, batching, rate limit               | Run cards on web and Android (`routines.cards.ts`, `RoutineRuns.tsx`, `RoutineRuns.kt`)     | `NOTHING_NEW` whole-reply token; seven outcomes                                           |
+| Approval refusal and vault "Use in routines"                          | Statuses `missed` and `blocked` with meaning in error text                                  | `say` action with no model call                                                           |
+| 500K-token and 150-call ceilings; 50-routine cap                      | Quoting the last three results; 15-minute ungated interval                                  | URL `check` with ETag and hash                                                            |
+| Grace window formula; skip on overlap                                 | Webhook as an exclusive schedule kind                                                       | Hook independent of schedule; manual-only routines                                        |
+| Web page, Android screen, notification pipeline                       | Routine wording in `bots.conversation.ts` and `gate.ts`                                     | `conversations` socket; captured `tools`; owner-set `model`; `ends`; test run at creation |
 
 How much code this removes is an estimate from file sizes, not a measurement: roughly 300 lines of arming, most of the dispatch half of `routines.jobs.ts` (241 lines), and about 385 lines of card code across server, web and Android, against a check, a tick and the socket that I expect to total less than what goes.
 
@@ -179,17 +179,17 @@ A heartbeat or any ambient loop, which the field's largest project retired. Scri
 
 Nothing in this design was run. These are the real checks, each small enough for an afternoon, against the real provider or the real library and not a fake.
 
-| # | Check | Why it decides something |
-|---|---|---|
-| 0.1 | Fire one trivial routine today on the real provider; record input, cache-write, cache-read and output tokens for a quiet one-turn run and for one that calls `message_owner`; find what `usedTokens` sums | Replaces the 10,000-token assumption; sets the baseline every later step is judged against |
-| 0.2 | With pi-durable 1.6.0 installed (`pnpm install`; `node_modules` is absent in the checkout the notes read), append a bot message to a conversation without a model turn | `post` and Decision 14 depend on it; if impossible, delivery needs another route before anything else is built |
-| 0.3 | Start a conversation with a three-tool list and a different model than the bot's; read `packages/agent/src/runtime.ts`, `bot-toolkits.ts` and `tools-primitive.ts` to see whether a plugin toolkit can be direct under ADR 0080 | Decisions 10 and 12 |
-| 0.4 | Run 20 nothing-to-report ticks on Haiku 5.5 and on the bot's current model with the new guidance; count replies that are exactly `NOTHING_NEW`; record output tokens including thinking at low effort | Decides whether a whole-reply token is reliable enough or tolerant matching is needed |
-| 0.5 | Send conditional requests through the app's own fetch path to the GitHub releases API and to one ordinary page the owner cares about; confirm 304s and a stable body hash | Decision 11; also shows whether the outbound proxy and SSRF policy allow server-side fetches |
-| 0.6 | Compute next runs with croner for `0 9 * * *` in `Asia/Kolkata` and in a zone with daylight saving, across a change date | Decision 6; one library, known behaviour |
-| 0.7 | Open a push on the Android app that links to a bot chat instead of `/routines` | Decision 14 on the fixed-point client |
-| 0.8 | Check whether the model catalog holds prices | Decides whether the creation card shows dollars or only tokens |
-| 0.9 | Count existing routines and their kinds in the owner's database | Decides whether migration is a script or a re-creation by hand |
+| #   | Check                                                                                                                                                                                                                           | Why it decides something                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 0.1 | Fire one trivial routine today on the real provider; record input, cache-write, cache-read and output tokens for a quiet one-turn run and for one that calls `message_owner`; find what `usedTokens` sums                       | Replaces the 10,000-token assumption; sets the baseline every later step is judged against                     |
+| 0.2 | With pi-durable 1.6.0 installed (`pnpm install`; `node_modules` is absent in the checkout the notes read), append a bot message to a conversation without a model turn                                                          | `post` and Decision 14 depend on it; if impossible, delivery needs another route before anything else is built |
+| 0.3 | Start a conversation with a three-tool list and a different model than the bot's; read `packages/agent/src/runtime.ts`, `bot-toolkits.ts` and `tools-primitive.ts` to see whether a plugin toolkit can be direct under ADR 0080 | Decisions 10 and 12                                                                                            |
+| 0.4 | Run 20 nothing-to-report ticks on Haiku 5.5 and on the bot's current model with the new guidance; count replies that are exactly `NOTHING_NEW`; record output tokens including thinking at low effort                           | Decides whether a whole-reply token is reliable enough or tolerant matching is needed                          |
+| 0.5 | Send conditional requests through the app's own fetch path to the GitHub releases API and to one ordinary page the owner cares about; confirm 304s and a stable body hash                                                       | Decision 11; also shows whether the outbound proxy and SSRF policy allow server-side fetches                   |
+| 0.6 | Compute next runs with croner for `0 9 * * *` in `Asia/Kolkata` and in a zone with daylight saving, across a change date                                                                                                        | Decision 6; one library, known behaviour                                                                       |
+| 0.7 | Open a push on the Android app that links to a bot chat instead of `/routines`                                                                                                                                                  | Decision 14 on the fixed-point client                                                                          |
+| 0.8 | Check whether the model catalog holds prices                                                                                                                                                                                    | Decides whether the creation card shows dollars or only tokens                                                 |
+| 0.9 | Count existing routines and their kinds in the owner's database                                                                                                                                                                 | Decides whether migration is a script or a re-creation by hand                                                 |
 
 The build order puts the generic socket first and alone, and each later step is a separate pull request that leaves the app working. Step 1 is the `conversations` socket, with routines, bot messages and code hand-offs moved onto it and no behaviour change. Step 2 is the tick, `tz`, croner only and the outcome list, with a new routines ADR that supersedes ADR 0031's one-clock section. Step 3 is delivery: final reply as the message, the silence token, removal of the cards on web and Android, and the push link. Step 4 is `say` and the new schedule fields on the tool. Step 5 is the creation test run, captured tools, the owner model setting and the cost line. Step 6 is the URL check and the frequency floors. Step 7, only if step 0.1 and real use show hourly mail or calendar routines are a real cost, is a second check kind that calls one read-only tool with fixed arguments and hashes the result; it needs its own check that a plugin can call a bot's tool outside a turn. Per `AGENTS.md`, each step's tests call the real route or tick against the in-memory SQLite and fake only the model and the clock.
 

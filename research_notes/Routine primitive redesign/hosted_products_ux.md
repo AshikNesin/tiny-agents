@@ -9,9 +9,11 @@ Reading notes for the report writer:
 ## 1. Creation: natural language, form, or both? Confirmation card? Ambiguous times, timezones, travel? Proactive suggestion?
 
 ### Takeaway
+
 Every assistant-style product now offers both paths: say it in chat and get a confirmation the user approves, or fill a short form on a "Scheduled" page. The form fields have converged on name, instructions, when, and little else. Timezone handling is the weak point: most products pin the schedule to the zone (or location) at creation and make the user ask for a change after travelling.
 
 ### Cited Findings
+
 - ChatGPT: two creation paths. On the Scheduled page, "New task", describe what to do and choose when. In conversation, ask (example given: "Let me know when my package is delivered") and ChatGPT confirms the task in the chat. Event-triggered tasks are created by describing the event and action, then reviewing the generated Trigger, Condition and Prompt and completing authorization. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - Claude (chat / Cowork): describe the task and cadence in any conversation, answer Claude's clarifying questions, then review a proposed name, schedule and instructions and click "Schedule". Cowork also has "New task > Create with Claude" (same flow) and "Set up manually" (modal with task name, prompt, approval mode, frequency, optional model, optional working folder). (official) — [Claude support](https://support.claude.com/en/articles/13854387-schedule-recurring-tasks-in-cowork)
 - Claude Code cloud scheduled tasks (formerly routines): created on the web form or from the CLI with `/schedule` plus a plain description, e.g. `/schedule daily PR review at 9am` or `/schedule clean up feature flag in one week`. For one-off runs "Claude resolves the phrase against the current time and confirms the absolute timestamp before saving." (official) — [Claude Code docs](https://code.claude.com/docs/en/routines)
@@ -35,12 +37,14 @@ Every assistant-style product now offers both paths: say it in chat and get a co
 - Google Home has a "Help me create" path for automations (title only seen). — [Google support](https://support.google.com/googlehome/answer/15684131)
 
 ### Inferences
+
 - The lowest-friction creation flow seen is: user says it in chat, assistant asks at most a clarifying question, assistant shows a card with name, schedule as an absolute time, and instructions, user taps one button. Claude, Perplexity and Gemini all do a version of this.
 - "Schedule from this conversation" (Devin) removes the need to restate the prompt and is cheap to build on a chat product.
 - No product I read auto-follows the user across timezones. All pin to the creation zone and rely on an edit-by-chat. A product that detects a device zone change and asks once ("you are in a new zone, keep 8:00 local or 8:00 home time?") would be ahead of the field.
 - Echoing the resolved absolute timestamp, and telling the user when an interval was rounded, is the cheapest defence against the "ran at the wrong time" complaint.
 
 ### Gaps
+
 - I found no official statement from any product that the assistant proposes a routine unprompted after noticing a repeated request. Pulse (see section 4) was proactive about content, not about creating schedules. Not found does not mean it does not exist.
 - Lindy, Zapier Agents and Manus creation flows were not read from primary pages (Manus docs URLs returned 404 for me; Lindy and Zapier seen as snippets only).
 - Microsoft's end-user creation flow was not read; only the admin page was fetched.
@@ -48,9 +52,11 @@ Every assistant-style product now offers both paths: say it in chat and get a co
 ## 2. Model: parts, trigger kinds, granularity, minimum interval, caps
 
 ### Takeaway
+
 The shared shape is trigger(s) + optional plain-language condition + instruction + delivery, with an OR over multiple triggers. Assistant products enforce an hourly floor for scheduled runs and a small cap on active automations (3 to 50); developer tools allow cron and webhooks, and only in-session loops go down to one minute.
 
 ### Cited Findings
+
 - ChatGPT event-triggered tasks expose three reviewable parts: Trigger, Condition, Prompt. Supported event sources: Gmail (filter by sender or subject), Slack (channel must include @ChatGPT), GitHub (pull request activity in authorized repos). (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - ChatGPT granularity: Free is one-time or at most once a day in flexible windows; eligible paid plans up to once per hour at a specific time, and "ChatGPT may start the task up to five minutes before or after that time". Event-triggered: up to 30 runs per hour and 720 per day across all such tasks; multiple events may be grouped. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - ChatGPT active-task caps: Free and Go 3, Plus 5, Business and Edu 10, Pro and Enterprise 15. At the cap the user must pause or delete one, or wait for one to finish. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
@@ -72,6 +78,7 @@ The shared shape is trigger(s) + optional plain-language condition + instruction
 - Zapier Agents: a trigger "determines when and why your agent runs"; Schedule by Zapier offers hourly, daily, weekly and custom; billing unit is the "activity". (snippet only) — [Zapier help](https://help.zapier.com/hc/en-us/articles/45697369669517-Zapier-Agents-agent-is-not-running)
 
 ### Inferences
+
 - A one-hour floor for cloud-run recurring work is the norm among assistant products (ChatGPT paid, Claude cloud, Gemini). Perplexity's 15 minutes is the outlier. Sub-hour polling is offered only where the run is cheap or local (`/loop`, Desktop when Claude sets it).
 - Free tiers replace exact times with windows ("morning", "overnight"). This is a load-spreading device presented as a simpler choice, and it also sidesteps most timezone precision problems.
 - The plain-language condition evaluated before the main run (ChatGPT "Condition", Perplexity "condition check") is the LLM-era version of Home Assistant conditions. It serves two purposes: it filters event noise and it is the mechanism behind "only notify me if".
@@ -79,6 +86,7 @@ The shared shape is trigger(s) + optional plain-language condition + instruction
 - Webhook text treated as untrusted data (Claude Code) is worth copying for any API or email trigger on a personal agent.
 
 ### Gaps
+
 - No published active-automation cap for Claude (chat, Cowork or Code), Perplexity, Devin, Cursor/Grok Build or Poke in the pages read.
 - Manus: docs say the cap "depends on your plan" and to check Settings (snippet only); the page 404'd on fetch. — [Manus docs](https://www.manus.im/docs/features/scheduled-tasks)
 - Location triggers: only seen in iOS Shortcuts (Arrive, Leave) and a Poke reviewer's anecdote. No assistant product documents a location trigger.
@@ -88,9 +96,11 @@ The shared shape is trigger(s) + optional plain-language condition + instruction
 ## 3. Run context: same conversation or fresh? Memory and connectors? Approval or login needed while unattended?
 
 ### Takeaway
+
 Products split on thread model: ChatGPT and Gemini chat post each run into the task's own conversation; Claude, Devin and Perplexity background runs start a fresh session per run. The unattended-approval problem has three answers in the wild: pause and wait, proceed without the tool, or let a classifier decide. None is silent-free; "task paused because it re-asked for approval" is a live complaint.
 
 ### Cited Findings
+
 - ChatGPT offers a "Same chat for every run" option; when the chat hits its length limit reports move to a new chat, and background steps such as web searches count toward that limit. Monitoring tasks "can use prior run information and stop when an end condition is met". (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - ChatGPT limits on context: tasks in a project cannot access that project's files; voice chats, GPTs and locked chats are unsupported. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - ChatGPT approvals: "Actions that send messages or change external data may require approval, which pauses the task until reviewed." Troubleshooting advice for a stalled event task: look for a paused task or pending approval and check the app connection is still authorized. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
@@ -107,12 +117,14 @@ Products split on thread model: ChatGPT and Gemini chat post each run into the t
 - ChatGPT user-reported: the scheduled runtime lacks things the live chat had (an app, file, GPT, approval), so a task works manually and fails on schedule. (vendor blog, unsourced reports) — [Carly blog](https://www.usecarly.com/blog/chatgpt-scheduled-tasks-not-working/)
 
 ### Inferences
+
 - Fresh-session-per-run avoids context rot and length limits but loses "what did I tell you last time". Products patch this with a small per-automation memory (Cursor/Grok Build) or by letting monitors read prior-run info (ChatGPT). A per-routine notes file is the minimum viable bridge.
 - Same-thread delivery keeps the history readable in one place but hits length limits; ChatGPT's roll-over to a new chat is the admitted cost.
 - The "test run that harvests approvals" pattern (Claude Desktop) converts unattended-approval failure into a one-time attended setup step. Combined with Lindy's "hold as draft" for side effects, it gives a clear rule: reads run freely, writes either were pre-approved for this routine or are held as drafts.
 - Proceeding without a failed connector (Cursor/Grok Build, Cowork option) trades a stall for the risk of a confident answer built on missing data. It only works if the result states plainly what was unavailable.
 
 ### Gaps
+
 - Claude Agent SDK guidance on long-running and scheduled agents was not researched (ran out of call budget); no findings to report.
 - Whether ChatGPT scheduled runs can read saved memories is not stated on the page read (shared links exclude them, which is a different statement).
 - How each product handles an expired website login inside a browser-driving run was not found, beyond Perplexity saying browser tasks run attended.
@@ -120,9 +132,11 @@ Products split on thread model: ChatGPT and Gemini chat post each run into the t
 ## 4. Delivery: channels, noise control, run history
 
 ### Takeaway
+
 Delivery defaults to an in-app result plus an optional push or email, set globally rather than per task in most products. The clearest anti-noise rule published is Perplexity's "if a run finds nothing new, you aren't notified"; Devin defaults email to failures only. Run history exists everywhere, but a "succeeded" row usually means the session ended, not that the job was done.
 
 ### Cited Findings
+
 - ChatGPT: notification channel is chosen under Settings > Notifications as Push, Email or both; mobile push requires creating the task in a supported mobile app with notification permission. A completed run consumes plan usage "even without posting an update". Results or notifications may arrive late. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - Gemini chat: on web the schedule's chat is marked unread; on mobile a device notification. (official) — [Google support](https://support.google.com/gemini/answer/16316416)
 - Perplexity: channels are in-app (default), mobile push, web push and email; each notification links to the task's session; "If a run finds nothing new, you aren't notified." (official) — [Perplexity help](https://www.perplexity.ai/help-center/en/articles/11521526-perplexity-tasks)
@@ -139,12 +153,14 @@ Delivery defaults to an in-app result plus an optional push or email, set global
 - OpenAI forum user (reported 2026-10-06): "A run entry alone made it look like the task had worked, even though there was nothing to read"; asks for separate states for triggered, completed and result published. (user report) — [OpenAI community](https://community.openai.com/t/scheduled-tasks-are-breaking/1390827)
 
 ### Inferences
+
 - Three noise controls recur and stack: (a) a condition in the routine so the run ends silently when nothing matched, (b) a per-routine notify level (always, only when something to report, only on failure), (c) a digest surface that expires (Pulse cards gone after a day). Perplexity's default of (a) without the user asking is the most opinionated.
 - Silent-when-nothing-new needs a visible audit trail to be trusted; otherwise it is indistinguishable from a missed run. Claude Desktop's "skipped, with reason" rows and the forum request for triggered / completed / published states point at the same fix.
 - "Ask the assistant why last night's run did nothing" (Claude Code CLI) turns run history from a log the user must read into a question they can ask. That suits a chat-first product.
 - Pulse's daily expiry and its reported retirement into Scheduled Tasks suggest a separate proactive feed did not hold its own against plain scheduled briefings. This is an inference from a weakly sourced retirement notice.
 
 ### Gaps
+
 - No product page read offers per-task quiet hours or a cross-routine digest ("bundle everything into one 8am message").
 - Claude chat/Cowork notification behaviour for scheduled runs is not documented on the page read.
 - Pulse retirement date and rationale not confirmed from a primary page.
@@ -152,9 +168,11 @@ Delivery defaults to an in-app result plus an optional push or email, set global
 ## 5. Lifecycle: pause, edit by chat, expiry, auto-disable, one-off versus recurring
 
 ### Takeaway
+
 Pause/resume, run-now, edit-by-chat and a single Scheduled page are universal. Automatic pausing is common and under-explained: for inactivity (ChatGPT, Gemini), repeated failure or skipped runs (Perplexity, Devin), lost connection (Claude Code after 72 hours), or deleted parent chat (ChatGPT). One-off reminders are the same object as recurring tasks with a "run once" schedule that completes itself.
 
 ### Cited Findings
+
 - ChatGPT: edit, pause, manage or delete from the task panel in its conversation or from Scheduled. Tasks "may pause if inactive, if they need action, or if their chat is archived or deleted". A "Never end" setting appears in a screenshot caption. (official) — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - Gemini chat: edit by asking in the schedule's chat (applies to future occurrences) or in the form; "A schedule may be turned off automatically due to inactivity. You can turn it back on at any time." (official) — [Google support](https://support.google.com/gemini/answer/16316416)
 - Gemini tasks: Scheduled page groups Active, Paused, Completed; completed schedules can only be deleted; deleting a task thread deletes its schedules; turning off task mode pauses all schedules. (official) — [Google support](https://support.google.com/gemini/answer/17094710)
@@ -167,12 +185,14 @@ Pause/resume, run-now, edit-by-chat and a single Scheduled page are universal. A
 - OpenAI forum thread titles (2026-11): "Scheduled Tasks Pausing as its re-requesting approval"; earlier thread "Scheduled task paused automaticaly". (user reports, titles only) — [OpenAI community](https://community.openai.com/t/scheduled-tasks-are-breaking/1390827); [OpenAI community](https://community.openai.com/t/scheduled-task-paused-automaticaly/1363206)
 
 ### Inferences
+
 - Auto-pause is a cost control for the vendor and a trust hazard for the user. Every product that auto-pauses makes resuming a one-tap action; fewer say that they notify at the moment of pausing. Perplexity's "stays paused after credits return" is the kind of behaviour that produces "it silently stopped" complaints unless announced.
 - Expiry suits ephemeral loops (30 days for `/loop`) and is not applied to durable schedules. For a personal agent, an "is this still useful?" check after a period of unread results is gentler than silent inactivity pausing.
 - Treating "Manual" as a schedule option means a routine is first a saved, named prompt and only optionally timed. That lets the same object serve reminders, recurring jobs and on-demand shortcuts.
 - A routine editing its own schedule (monitor that stops when its end condition is met, task that backs off) exists in ChatGPT and Claude Desktop and is gated by approval in the latter.
 
 ### Gaps
+
 - Exact inactivity thresholds for ChatGPT and Gemini auto-pause are not published on the pages read.
 - Number of consecutive failures before Devin's Error state or Perplexity's pause is not stated.
 - Whether any product notifies at the moment of auto-pause was not confirmed in the pages read.
@@ -180,9 +200,11 @@ Pause/resume, run-now, edit-by-chat and a single Scheduled page are universal. A
 ## 6. Failure and trust: what users complain about
 
 ### Takeaway
+
 Complaints cluster around silence: a run that did not happen, or happened and produced nothing, with a status that still looks fine. Late starts are designed in (jitter, windows, "may be delayed") and are documented more openly by developer tools than by consumer assistants. I found little quantified evidence; this section is anecdote plus vendor caveats.
 
 ### Cited Findings
+
 - OpenAI forum (2026-08-28): tasks vanished, new tasks did not appear while old paused or deleted ones did, tasks did not run at the scheduled time or on "execute", and web and app showed different task data. (user report) — [OpenAI community](https://community.openai.com/t/scheduled-tasks-are-breaking/1390827)
 - OpenAI forum (reported 2026-10-06): a recurring task logged a run with no result, and its next-run time changed without an edit; a one-time task with the same prompt worked. OpenAI support replied 2026-10-16 with hard refresh, re-login and clear site data. (user report and staff reply) — [OpenAI community](https://community.openai.com/t/scheduled-tasks-are-breaking/1390827)
 - OpenAI forum thread title (2025-11): "GPT-5.1 - Scheduled tasks do not work at all"; (2025-06) tasks not performing in o3-pro. (titles only) — [OpenAI community](https://community.openai.com/t/gpt-5-1-scheduled-tasks-do-not-work-at-all/1368523)
@@ -200,12 +222,14 @@ Complaints cluster around silence: a run that did not happen, or happened and pr
 - Home Assistant: default single mode silently drops a trigger that arrives during a run (logged as a warning), a known source of "automation did not fire" confusion; a core maintainer wrote "Why the default isn't your friend". (snippet only) — [frenck.dev](https://frenck.dev/automation-modes-in-home-assistant-why-the-default-isnt-your-friend/)
 
 ### Inferences
+
 - The trust-breaking failure is not lateness but ambiguity: the user cannot tell "did not fire", "fired and found nothing", "fired and failed" and "fired, succeeded, notification lost" apart. Products that record each of these as a distinct, visible state (Claude Desktop skipped-with-reason, Claude Code "This didn't run" warnings with next step) pre-empt most forum complaints.
 - Catch-up policy must be explicit. "One catch-up for the latest miss, discard the rest, and tell the user" (Claude Desktop, n8n option) is the defensible default for briefings; replaying every missed run is what causes duplicate-run complaints.
 - I found no first-hand duplicate-run complaints for the assistant products in this pass. Duplicate or looping runs show up in workflow tools (Zapier loops), where triggers can feed themselves.
 - Manual migration at a backend change (Microsoft) and schedules tied to a parent chat that can be deleted (ChatGPT, Gemini tasks) are avoidable ways to lose user automations.
 
 ### Gaps
+
 - No Reddit or Hacker News threads were opened; the search engine returned forum and vendor pages only. Complaint evidence here is thin and skewed to OpenAI's own forum.
 - No published reliability numbers (missed-run rate, median lateness) from any vendor.
 - No user complaints found for Claude scheduled tasks, Perplexity Automations, Poke, Devin, Manus or Lindy in this pass; absence here reflects search coverage, not product quality.
@@ -213,9 +237,11 @@ Complaints cluster around silence: a run that did not happen, or happened and pr
 ## 7. Published numbers on limits, usage or cost
 
 ### Takeaway
+
 Limits are published as small integers per plan; usage and reliability figures are not published at all. Cost models differ: plan quota (ChatGPT, Claude), credits per run (Perplexity, Manus), activities (Zapier), or personalised pricing (Poke).
 
 ### Cited Findings
+
 - ChatGPT active tasks: 3 (Free, Go), 5 (Plus), 10 (Business, Edu), 15 (Pro, Enterprise). Event-triggered: 30 runs/hour and 720/day across tasks. Start tolerance ±5 minutes. Completed runs consume plan usage or workspace credits even with no update posted. — [OpenAI help](https://help.openai.com/en/articles/10291617-tasks-in-chatgpt)
 - Gemini: 10 active schedules in chat; task schedules 50 active (AI Pro/Ultra) or 10; 15 concurrent tasks. — [Google support](https://support.google.com/gemini/answer/16316416); [Google support](https://support.google.com/gemini/answer/17094710)
 - Microsoft Copilot: 10 active, 50 total schedules per user. — [Microsoft Learn](https://learn.microsoft.com/copilot/microsoft-365/scheduled-prompts)
@@ -231,10 +257,12 @@ Limits are published as small integers per plan; usage and reliability figures a
 - Home Assistant: `max` concurrent or queued runs defaults to 10. (snippet only) — [Home Assistant docs](https://home-assistant.io/docs/automation/modes)
 
 ### Inferences
+
 - Caps of 3 to 15 active tasks on consumer plans mean vendors expect a handful of routines per person, not dozens. A personal agent serving one owner can afford a much higher or no cap, but a visible budget per routine is still useful against runaway loops.
 - Charging for a run that posts nothing (ChatGPT) is the hidden cost of "only notify me if": the check itself is the expensive part. A cheap pre-check (condition on raw trigger data, small model) before the full run is the obvious mitigation and is what the Trigger / Condition / Prompt split permits.
 
 ### Gaps
+
 - No vendor publishes adoption numbers for scheduled tasks (share of users, tasks per user, retention of tasks).
 - No per-run cost figures found for any product.
 - Lindy, Zapier Agents, n8n Cloud, Devin and Manus plan-level numbers for scheduled agents not retrieved.
@@ -242,9 +270,11 @@ Limits are published as small integers per plan; usage and reliability figures a
 ## 8. Closing lists: UX patterns that reduce friction, and common failure complaints
 
 ### Takeaway
+
 The lowest-friction design visible across products is: create by chat with a one-tap confirmation card showing the resolved absolute time; a test run that collects approvals; fresh run with a small per-routine memory; silent when nothing new; a history that distinguishes skipped, empty, failed and delivered; and loud, reversible auto-pause.
 
 ### Cited Findings
+
 UX patterns that reduce friction, with the products that use them (sources as cited in sections 1 to 7):
 
 1. Create in chat, confirm on a card with name, schedule and instructions, one button to accept — Claude chat/Cowork, Perplexity, Gemini, ChatGPT. [Claude support](https://support.claude.com/en/articles/13854387-schedule-recurring-tasks-in-cowork); [Perplexity help](https://www.perplexity.ai/help-center/en/articles/11521526-perplexity-tasks)
@@ -295,9 +325,11 @@ Common failure complaints (user reports unless marked official):
 16. "Succeeded" means the session ended, not that the work was done — Claude Code cloud (official caveat). [Claude Code docs](https://code.claude.com/docs/en/routines)
 
 ### Inferences
+
 - For a single-owner personal agent on web and Android, the patterns with the best friction-to-effort ratio are 1, 3, 6, 7, 11, 15, 17 and 20. Together they cover create, trust, quiet delivery and audit without a dashboard-heavy UI.
 - Most complaints (1 to 5, 9, 10) reduce to one design rule: every scheduled fire must leave a visible record with one of a small set of outcomes (delivered, nothing to report, skipped with reason, waiting on you, failed with reason), and any change of state the user did not make (auto-pause, rescheduling) must be announced.
 
 ### Gaps
+
 - Pattern list is drawn from documentation, not from observed product use; some documented behaviours may differ in practice.
 - Lindy, Zapier Agents, n8n agents, Manus and the Claude Agent SDK are under-covered; ChatGPT agent scheduling as a feature separate from Scheduled Tasks was not found as a distinct page.

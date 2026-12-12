@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { db, botSkills, bots, routines, skills } from "../../../../apps/web/src/server/db";
+import { db, botSkills, bots, skills } from "../../../../apps/web/src/server/db";
+import { seedRoutineRun } from "../../fixtures";
 import {
   chatOwner,
   conversationOwner,
@@ -29,16 +30,15 @@ async function seed() {
     })
     .returning();
   botIds.push(bot!.id);
-  const [routine] = await db
-    .insert(routines)
-    .values({
+  const routine = await seedRoutineRun(
+    {
       botId: bot!.id,
       name: "digest",
       prompt: "Do it.",
       schedule: { kind: "interval", minutes: 60 },
-      conversationId: String(chat + 1),
-    })
-    .returning();
+    },
+    chat + 1,
+  );
   return { bot: bot!, routine: routine!, chat, routineConversation: chat + 1 };
 }
 

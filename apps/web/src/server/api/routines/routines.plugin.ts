@@ -2,12 +2,11 @@ import { logger } from "@groot/core/logger";
 import { createRoutinesToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
-import { rearmRoutinesOnBoot } from "./routines.arming";
+import { createRoutineRunResolver } from "./routines.fire";
 import { hookRouter } from "./routines.hooks";
-import { registerRoutineJobs } from "./routines.jobs";
-import routinesRoutes from "./routines.routes";
-import { createRoutineRunResolver } from "./routines.runs";
 import { routineConversationOwner } from "./routines.owner";
+import routinesRoutes from "./routines.routes";
+import { registerRoutineJobs, scheduleRoutinesTick, setRoutinesHost } from "./routines.tick";
 import { createRoutineStore } from "./routines.toolkit-store";
 
 export const routinesPlugin: AppPlugin = definePlugin({
@@ -20,15 +19,22 @@ export const routinesPlugin: AppPlugin = definePlugin({
     jobs: registerRoutineJobs,
     ownsConversation: routineConversationOwner,
   },
-  start({ runtime }) {
-    void rearmRoutinesOnBoot();
-    const runs = createRoutineRunResolver(runtime);
+  start({ runtime, channel }) {
+    const host = { runtime, channel };
+    setRoutinesHost(host);
+    void scheduleRoutinesTick().catch((error: unknown) =>
+      logger.warn({ error }, "Scheduling the routines tick failed"),
+    );
+    const runs = createRoutineRunResolver(host);
     void runs
-      .bootSweep()
+      .sweep()
       .catch((error: unknown) => logger.warn({ error }, "The routine runs boot sweep failed"));
     return {
       on: {
         "turn.ended": ({ conversationId, chat }) => runs.resolveConversation(conversationId, chat),
+      },
+      stop() {
+        setRoutinesHost(undefined);
       },
     };
   },

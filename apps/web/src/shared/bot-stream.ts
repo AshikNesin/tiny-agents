@@ -1,12 +1,13 @@
 import type { ChatEvent } from "@tiny-agents/agent";
 import type { SettledRoutineRunStatus } from "./machines/routine-run";
+import type { RoutineTrigger } from "./api/routines";
 
 export interface RoutineRunCard {
   id: string;
   routineId: string;
   routineName: string;
   status: SettledRoutineRunStatus;
-  trigger: "schedule" | "manual";
+  trigger: RoutineTrigger;
   scheduledFor: string;
   finishedAt: string;
   output: string | null;

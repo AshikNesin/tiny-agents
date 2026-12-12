@@ -65,7 +65,7 @@ await journey(
         botId: bot.id,
         name: long(80),
         prompt: long(300),
-        schedule: { kind: "interval", minutes: 15 },
+        schedule: { kind: "interval", minutes: 60 },
         enabled: false,
       });
       const skill = await api.post("/skills", {

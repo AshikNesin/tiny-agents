@@ -17,7 +17,6 @@ import * as schema from "../../../apps/web/src/server/db";
 import {
   db,
   botReleases,
-  jobs,
   notificationLog,
   skillRevisions,
   skills,
@@ -34,10 +33,6 @@ import { conversationRef } from "../../../apps/web/src/server/api/bots/bots.conv
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
-import {
-  setLatestConversation,
-  createRoutine,
-} from "../../../apps/web/src/server/api/routines/routines.arming";
 import {
   createBrowserSessions,
   type BrowserSession,
@@ -57,6 +52,7 @@ import {
   openAppRuntime,
   resetAppTables,
   seedBot,
+  seedRoutineRun,
   spyOnRuntime,
   type SeededBot,
   type SpiedRuntime,
@@ -217,23 +213,19 @@ const seeds: Record<SeededKind, (world: World) => Promise<Check>> = {
     };
   },
   async routines({ bot, rt, spied }) {
-    const { id } = await createRoutine(
+    const conversation = String(
+      await rt.createConversation({ modelId: bot.modelId ?? "test-model", systemPrompt: "" }),
+    );
+    await seedRoutineRun(
       {
         botId: bot.id,
         name: "digest",
         prompt: "Summarize.",
         schedule: { kind: "interval", minutes: 60 },
       },
-      true,
+      conversation,
     );
-    const conversation = String(
-      await rt.createConversation({ modelId: bot.modelId ?? "test-model", systemPrompt: "" }),
-    );
-    await setLatestConversation(id, conversation);
-    const routine = await db.query.routines.findFirst({ where: eq(schema.routines.id, id) });
     return async () => {
-      const [job] = await db.select().from(jobs).where(eq(jobs.id, routine!.pendingJobId!));
-      expect(job?.state).toBe("cancelled");
       expect(spied.abort).toHaveBeenCalledWith(conversationRef(conversation));
     };
   },

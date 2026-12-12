@@ -7,11 +7,19 @@ export type Schedule =
   | { kind: "once"; at: string }
   | { kind: "cron"; expr: string }
   | { kind: "interval"; minutes: number }
-  | { kind: "webhook" };
+  | { kind: "manual" };
 
-export type ClockSchedule = Exclude<Schedule, { kind: "webhook" }>;
+export type ClockSchedule = Exclude<Schedule, { kind: "manual" }>;
 
-export type RoutineTrigger = "schedule" | "manual" | "webhook";
+export interface RoutineCheck {
+  url: string;
+}
+
+export type RoutineEnds = { afterRuns: number } | { until: string };
+
+export type RoutineTrigger = "schedule" | "manual" | "webhook" | "check" | "test";
+
+export type RoutineAction = "say" | "ask";
 
 export interface RoutineData {
   id: string;
@@ -19,8 +27,12 @@ export interface RoutineData {
   botName: string;
   name: string;
   prompt: string;
+  action: RoutineAction;
+  request: string | null;
   schedule: Schedule;
   scheduleDescription: string;
+  tz: string | null;
+  timeZone: string;
   enabled: boolean;
   nextRunAt: Date | null;
   done: boolean;
@@ -28,14 +40,14 @@ export interface RoutineData {
   pausedReason: string | null;
   hasHook: boolean;
   progress: string | null;
-  messageRate: MessageRate | null;
+  check: RoutineCheck | null;
+  lastCheckedAt: Date | null;
+  tools: string[] | null;
+  model: string | null;
+  ends: RoutineEnds | null;
+  runCount: number;
   createdAt: Date;
   updatedAt: Date;
-}
-
-export interface MessageRate {
-  runs: number;
-  messaged: number;
 }
 
 export type Routine = Jsonified<RoutineData>;
@@ -50,14 +62,12 @@ export interface RoutineRunData {
   status: RoutineRunStatus;
   trigger: RoutineTrigger;
   requestId: string;
-  submittedAt: Date | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   output: string | null;
   error: string | null;
   conversationId: string | null;
   tokens: number | null;
-  messages: number | null;
 }
 
 export type RecentRoutineRunData = RoutineRunData & { routineName: string; botName: string };
@@ -89,7 +99,12 @@ export interface RoutineUpdateBody {
   botId?: string;
   name?: string;
   prompt?: string;
+  action?: RoutineAction;
   schedule?: Schedule;
+  tz?: string | null;
+  check?: RoutineCheck | null;
+  model?: string | null;
+  ends?: RoutineEnds | null;
   enabled?: boolean;
   progress?: string | null;
 }

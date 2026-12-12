@@ -37,7 +37,7 @@ config.
 ## Unattended work runs in a fresh conversation of its own
 
 `apps/web/src/server/api/bots/bots.delivery.ts` and
-`apps/web/src/server/api/routines/routines.jobs.ts`. A bot-to-bot message and
+`apps/web/src/server/api/routines/routines.fire.ts`. A bot-to-bot message and
 each routine run start a fresh durable conversation of the target bot's own,
 unattended and on a routine run's token budget. Answering one never re-sends
 the target's whole chat history, a run's cost never grows with the routine's
@@ -47,9 +47,10 @@ conversation is stored on the ledger or run row before the submit, so a
 retried delivery or fire reuses it and the request id dedupes the submit.
 
 A routine occurrence that fires while an earlier run still works is recorded
-missed, not queued behind it (`routines.runs.ts`), so runs never pile up and
-each one's spend stays its own. A failed submit fails the run once and pauses
-the routine instead of retrying in a loop.
+skipped, not queued behind it (`routines.fire.ts`), so runs never pile up and
+each one's spend stays its own. [ADR 0085](0085-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md)
+amends the rest for routines: each run's conversation is on its run row, and a
+failed start counts toward the three troubled runs that pause the routine.
 
 ## Who owns a conversation is asked in one place
 
@@ -231,10 +232,10 @@ is still seen.
 
 ## Routines run on one clock
 
-`apps/web/src/server/api/routines/routines.schedule.ts`. Schedules compute and
-render in IST only: one owner, one time zone, no daylight saving. A schedule
-edit carries the routine's `enabled` with it, so it never silently re-enables
-a paused routine (`routines.service.ts`).
+Superseded by [ADR 0085](0085-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md):
+each routine has its own time zone. What still holds: a schedule edit carries
+the routine's `enabled` with it, so it never silently re-enables a paused
+routine (`routines.service.ts`).
 
 ## Uploads are read, never run
 

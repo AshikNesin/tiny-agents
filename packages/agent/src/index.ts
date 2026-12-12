@@ -11,6 +11,7 @@ export type {
   AgentEngine,
   CompiledConversation,
   EngineHost,
+  EnginePost,
   EngineSubmission,
   HarnessCompiled,
   HarnessEngine,
@@ -132,8 +133,12 @@ export { createComputerToolkit } from "./toolkits/computer";
 export {
   createRoutinesToolkit,
   REPORT_ROUTINE_BLOCKED,
+  SAVE_ROUTINE_PROGRESS,
+  type RoutineAction,
+  type RoutineEnds,
   type RoutineRecord,
   type RoutineSchedule,
+  type RoutineScheduleInput,
   type RoutineStore,
   type RoutineUpdateInput,
 } from "./toolkits/routines";

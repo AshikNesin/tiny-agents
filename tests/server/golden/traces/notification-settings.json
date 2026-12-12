@@ -72,14 +72,14 @@
           {
             "event": "routine.succeeded",
             "label": "Routine messages",
-            "description": "A quiet push with what a routine run messaged you. Runs with nothing to say send none.",
+            "description": "A quiet push with what a routine sent you. Runs with nothing new send none.",
             "category": "notify",
             "defaultEnabled": true
           },
           {
             "event": "routine.failed",
             "label": "Routine failed",
-            "description": "A routine failed, was missed or was paused.",
+            "description": "A routine started going wrong, needs you, or was paused.",
             "category": "notify",
             "defaultEnabled": true
           },

@@ -227,7 +227,7 @@ class WireFixturesTest {
 
         val run = parsed<List<RoutineRun>>("get-routines-id-runs").single()
         assertEquals(routine.id, run.routineId)
-        assertEquals("succeeded", run.status)
+        assertEquals("delivered", run.status)
         assertEquals("manual", run.trigger)
         assertEquals(now, run.finishedAt)
         assertTrue(run.output.orEmpty().contains("Check the weather"))

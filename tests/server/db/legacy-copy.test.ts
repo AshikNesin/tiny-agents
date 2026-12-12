@@ -192,10 +192,12 @@ describe("legacy (Prisma) database copy", () => {
     expect(routine).toMatchObject({
       schedule: { kind: "cron", expression: "0 9 * * *", timezone: "UTC" },
       enabled: true,
-      pendingJobId: null,
+      tz: "Asia/Kolkata",
     });
     expect(routine!.nextRunAt).toEqual(new Date("2026-11-01T09:00:00.000Z"));
-    expect(await db.$count(schema.routineRuns)).toBe(1);
+    expect(await db.select({ status: schema.routineRuns.status }).from(schema.routineRuns)).toEqual(
+      [{ status: "delivered" }],
+    );
 
     const memories = await db.select().from(schema.memories).orderBy(asc(schema.memories.id));
     expect(memories.map((m) => [m.id, m.supersededById])).toEqual([
