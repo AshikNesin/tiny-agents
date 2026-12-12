@@ -1,0 +1,208 @@
+import { describe, expect, it } from "vite-plus/test";
+import type {
+  CodeWorker,
+  InstanceEvent,
+  WorkerStart,
+  WorkerStatus,
+} from "@tiny-agents/code/contracts";
+import { capabilityProblems, memoryIndex, testHost } from "@tiny-agents/code/testing";
+import { workerProblems } from "../../../packages/code/src/contracts/worker";
+import { createWorkerHarness } from "../../../packages/code/src/server/worker-harness";
+import { describeTurnOutcomeRule, type TurnCase } from "./turn-outcome-conformance";
+
+const WORK = {
+  binding: "acme/api",
+  repo: "acme/api",
+  branch: "ta/fix-parse-date",
+  baseRef: "main",
+  title: "Fix parseDate",
+};
+
+interface Script {
+  status: WorkerStatus;
+  summary: string;
+  problem?: string;
+}
+
+function fakeWorker(script: Script, options: { cancel?: boolean } = {}) {
+  const calls: Array<[string, ...unknown[]]> = [];
+  const worker: CodeWorker = {
+    id: "fake",
+    label: "Fake",
+    capabilities: { cancel: options.cancel !== false, steer: true, idempotentStart: false },
+    binding: { label: "Fake project", hint: "The project's id at Fake." },
+    problem: () => script.problem,
+    async start(input: WorkerStart) {
+      calls.push(["start", input]);
+      return { ref: "R-1", url: "https://fake.test/threads/R-1" };
+    },
+    async send(ref, message, sendOptions) {
+      calls.push(["send", ref, message, sendOptions]);
+    },
+    async status(ref) {
+      calls.push(["status", ref]);
+      return script.status;
+    },
+    async result(ref) {
+      calls.push(["result", ref]);
+      return { summary: script.summary };
+    },
+    ...(options.cancel === false
+      ? {}
+      : {
+          async cancel(ref: string) {
+            calls.push(["cancel", ref]);
+          },
+        }),
+  };
+  return { worker, calls };
+}
+
+function setup(script: Script, options: { cancel?: boolean } = {}) {
+  let now = Date.parse("2026-12-12T10:00:00Z");
+  const index = memoryIndex();
+  const host = testHost({ index, now: () => new Date(now) });
+  const { worker, calls } = fakeWorker(script, options);
+  const harness = createWorkerHarness({ worker, host, pollMs: 3_600_000, settleMs: 20_000 });
+  const events: InstanceEvent[] = [];
+  harness.subscribe((event) => events.push(event));
+  return {
+    harness,
+    worker,
+    calls,
+    events,
+    index,
+    script,
+    later: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+
+describe("a five-verb worker shown as a Code harness", () => {
+  it("declares only what it can do", () => {
+    const { harness, worker } = setup({ status: { state: "running" }, summary: "" });
+    expect(workerProblems(worker)).toEqual([]);
+    expect(capabilityProblems(harness)).toEqual([]);
+    expect(harness.remote).toEqual({
+      binding: { label: "Fake project", hint: "The project's id at Fake." },
+    });
+  });
+
+  it("starts the work with the place the app chose and the thread's id as the key", async () => {
+    const { harness, calls, index } = setup({ status: { state: "running" }, summary: "" });
+    const { nativeId } = await harness.createThread({ message: "Fix the null check", work: WORK });
+    expect(calls).toEqual([["start", { key: nativeId, ...WORK, brief: "Fix the null check" }]]);
+    const [row] = await index.list("fake");
+    expect(row).toMatchObject({ title: "Fix parseDate", cwd: "acme/api" });
+    const [thread] = await harness.listThreads("active");
+    expect(thread).toMatchObject({
+      working: true,
+      externalUrl: "https://fake.test/threads/R-1",
+    });
+  });
+
+  it("refuses a thread outside a project", async () => {
+    const { harness } = setup({ status: { state: "running" }, summary: "" });
+    await expect(harness.createThread({ message: "hi" })).rejects.toThrow(
+      "Fake works only in a project that has its Fake project set.",
+    );
+  });
+
+  it("does not believe an idle read before the worker was seen running", async () => {
+    const t = setup({ status: { state: "idle" }, summary: "Stale." });
+    const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
+    await t.harness.poll();
+    expect((await t.harness.outcome(nativeId)).working).toBe(true);
+    expect(t.calls.map(([verb]) => verb)).toEqual(["start", "status"]);
+
+    t.later(20_000);
+    await t.harness.poll();
+    expect(await t.harness.outcome(nativeId)).toMatchObject({ working: false, text: "Stale." });
+  });
+
+  it("ends the turn once, when a poll finds the worker idle", async () => {
+    const t = setup({ status: { state: "running" }, summary: "Fixed it." });
+    const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
+    await t.harness.poll();
+    t.script.status = { state: "idle" };
+    await t.harness.poll();
+    await t.harness.poll();
+    const ended = t.events.filter((event) => event.type === "turn_ended");
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ nativeId, outcome: { working: false, text: "Fixed it." } });
+  });
+
+  it("reports a wait for the owner once and keeps watching", async () => {
+    const t = setup({
+      status: { state: "needs_input", note: "Approve the push?" },
+      summary: "",
+    });
+    const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
+    await t.harness.poll();
+    await t.harness.poll();
+    const waits = t.events.filter((event) => event.type === "attention");
+    expect(waits).toEqual([
+      { type: "attention", nativeId, text: "Approve the push?", key: `${nativeId}-1` },
+    ]);
+    expect((await t.harness.outcome(nativeId)).working).toBe(true);
+  });
+
+  it("steers a working thread and queues when asked to", async () => {
+    const t = setup({ status: { state: "running" }, summary: "" });
+    const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
+    expect(await t.harness.send(nativeId, { message: "also the docs" })).toEqual({
+      status: "accepted",
+    });
+    expect(await t.harness.send(nativeId, { message: "then tests", queue: true })).toEqual({
+      status: "queued",
+    });
+    expect(t.calls.filter(([verb]) => verb === "send")).toEqual([
+      ["send", "R-1", "also the docs", { key: `${nativeId}-1`, steer: true }],
+      ["send", "R-1", "then tests", { key: `${nativeId}-2`, steer: false }],
+    ]);
+  });
+
+  it("says it cannot stop a turn when the worker has no cancel", async () => {
+    const t = setup({ status: { state: "running" }, summary: "" }, { cancel: false });
+    const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
+    expect(t.harness.capabilities().turns.interrupt).toBe(false);
+    await expect(t.harness.interrupt(nativeId)).rejects.toThrow("This harness cannot stop a turn.");
+  });
+
+  it("is disabled, with the reason, while the worker is not set up", async () => {
+    const t = setup({ status: { state: "running" }, summary: "", problem: "Add the Fake token." });
+    expect(t.harness.status()).toEqual({ state: "disabled", detail: "Add the Fake token." });
+    await expect(t.harness.createThread({ message: "go", work: WORK })).rejects.toThrow(
+      "Add the Fake token.",
+    );
+  });
+});
+
+describeTurnOutcomeRule("A worker", async (turn: TurnCase) => {
+  const t = setup({ status: { state: "running" }, summary: "" });
+  const first = turn === "steered" ? "task" : turn === "unanswered" ? "one" : "go";
+  const { nativeId } = await t.harness.createThread({ message: first, work: WORK });
+  await t.harness.poll();
+  if (turn === "answered") {
+    t.script.status = { state: "idle" };
+    t.script.summary = "Done: 3 files.";
+  } else if (turn === "failed") {
+    t.script.status = { state: "failed", note: "boom" };
+  } else if (turn === "steered") {
+    await t.harness.send(nativeId, { message: "also docs" });
+    t.script.status = { state: "idle" };
+    t.script.summary = "Halfway.";
+  } else {
+    t.script.status = { state: "idle" };
+    t.script.summary = "First done.";
+    await t.harness.poll();
+    t.script.status = { state: "running" };
+    await t.harness.send(nativeId, { message: "two" });
+    await t.harness.poll();
+    await t.harness.interrupt(nativeId);
+    return { harness: t.harness, nativeId, events: t.events };
+  }
+  await t.harness.poll();
+  return { harness: t.harness, nativeId, events: t.events };
+});

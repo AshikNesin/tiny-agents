@@ -17,6 +17,8 @@ import { resetAppTables, TEST_MODEL } from "../fixtures";
 import { eventually } from "../fixtures/until";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 
+const noFinish = async () => ({ bounced: false as const, lines: [] });
+
 let harness: FakeHarness;
 let hub: CodeHub;
 let stop: () => void;
@@ -43,6 +45,7 @@ beforeEach(async () => {
   pushed = [];
   stop = startCodeWatcher({
     hub,
+    finish: noFinish,
     deliver: async (finish) => void delivered.push(finish),
     notify: (n) => void pushed.push(n),
   });
@@ -194,6 +197,7 @@ describe("Code watcher", () => {
     hub = createCodeHub({ instances: [shelley], listDebounceMs: 5 });
     stop = startCodeWatcher({
       hub,
+      finish: noFinish,
       deliver: async (finish) => void delivered.push(finish),
       notify: (n) => void pushed.push(n),
     });
@@ -256,6 +260,7 @@ describe("Code watcher, for a project chat", () => {
     stop();
     stop = startCodeWatcher({
       hub,
+      finish: noFinish,
       deliver: async (finish) => void delivered.push(finish),
       notify: (n) => void pushed.push(n),
       retryMs: 20,

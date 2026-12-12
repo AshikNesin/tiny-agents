@@ -40,6 +40,8 @@ import {
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 import { seedProject, type ProjectFixture } from "./projects/project-fixture";
 
+const noFinish = async () => ({ bounced: false as const, lines: [] });
+
 let runtime: AgentRuntime;
 let harness: FakeHarness;
 let hub: CodeHub;
@@ -67,7 +69,7 @@ const settle = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 const intoChat: WatcherDeps["deliver"] = (finish) => deliverHandoffFinish(runtime, finish);
 
 function watch(deliver: WatcherDeps["deliver"] = intoChat, retryMs = 60_000): () => void {
-  const stop = startCodeWatcher({ hub, deliver, notify: () => {}, retryMs });
+  const stop = startCodeWatcher({ hub, finish: noFinish, deliver, notify: () => {}, retryMs });
   stops.push(stop);
   return stop;
 }

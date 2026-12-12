@@ -160,6 +160,67 @@ export async function publish(
   return (await getPull(row.id)) ?? row;
 }
 
+async function publishPushed(threadId: string): Promise<CodePullRow | undefined> {
+  const { thread, project } = await requireProjectThread(threadId);
+  if (!thread.branch) return undefined;
+  const open = (await openPullOf(threadId)) ?? (await linkByBranch(threadId));
+  if (open) return open;
+  const repo = repoOf(project);
+  const github = await codeGitHub().client(project);
+  const diff = await github.compare(repo, project.baseBranch, thread.branch);
+  if (diff.ahead === 0) return undefined;
+  const title =
+    (await pullTitle({
+      thread: thread.title || null,
+      commits: diff.commits.map((c) => c.subject),
+    })) ||
+    thread.title ||
+    diff.commits.at(-1)?.subject ||
+    thread.branch;
+  const created = await github
+    .createPull(repo, {
+      head: thread.branch,
+      base: project.baseBranch,
+      title,
+      body: pullBody(diff.commits),
+      draft: projectSettings(project.settings).draftPulls,
+    })
+    .catch((error: unknown) => {
+      throw Boom.badRequest(`GitHub refused the pull request: ${githubMessage(error)}`);
+    });
+  const row = await insertPull({
+    threadId,
+    projectId: project.id,
+    number: created.number,
+    url: created.url,
+    title,
+    headRef: thread.branch,
+    baseRef: project.baseBranch,
+    autofix: false,
+  });
+  await tellProjectChat(row, "opened");
+  await reconcileNow(row.id);
+  await armReconcile(row.id, 60_000);
+  return (await getPull(row.id)) ?? row;
+}
+
+export async function publishFinished(
+  threadId: string,
+): Promise<{ url: string; draft: boolean } | undefined> {
+  const { thread, project } = await requireProjectThread(threadId);
+  let row: CodePullRow | undefined;
+  if (thread.worktree) {
+    const ws = await codeGitHub().workspace(project);
+    const dirty = (await ws.uncommitted(thread.worktree)).length > 0;
+    const ahead = (await ws.commitsAhead(thread.worktree, project.baseBranch)).length;
+    if (!dirty && ahead === 0 && !(await openPullOf(threadId))) return undefined;
+    row = await publish(threadId, { commit: true });
+  } else {
+    row = await publishPushed(threadId);
+  }
+  return row && { url: row.url, draft: row.draft };
+}
+
 export async function linkPull(threadId: string, number: number): Promise<CodePullRow> {
   const { project } = await requireProjectThread(threadId);
   const taken = await findPull(project.id, number);

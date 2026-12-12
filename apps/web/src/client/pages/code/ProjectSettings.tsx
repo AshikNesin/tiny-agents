@@ -33,6 +33,7 @@ export function ProjectSettings({
       <ProjectHeader project={project} />
       <GeneralGroup project={project} harnesses={harnesses} update={update} />
       <InstructionsGroup project={project} update={update} />
+      <WorkersGroup project={project} harnesses={harnesses} update={update} />
       <ScriptsGroup project={project} update={update} />
       <PullRequestGroups project={project} update={update} />
       <LimitsGroup project={project} update={update} />
@@ -279,6 +280,42 @@ function ScriptsGroup({ project, update }: { project: ProjectView; update: Updat
   );
 }
 
+function WorkersGroup({
+  project,
+  harnesses,
+  update,
+}: {
+  project: ProjectView;
+  harnesses: HarnessInfo[];
+  update: Update;
+}) {
+  const remote = harnesses.filter((h) => h.binding);
+  if (remote.length === 0) return null;
+  return (
+    <SettingsGroup
+      title="Outside workers"
+      description="Where each outside worker does this project's work. A worker without a value here cannot take this project's tasks."
+    >
+      {remote.map((h) => (
+        <SettingsRow
+          key={h.id}
+          label={h.binding!.label}
+          description={h.binding!.hint}
+          htmlFor={fieldId(project, `worker-${h.id}`)}
+        >
+          <TextField
+            id={fieldId(project, `worker-${h.id}`)}
+            value={project.settings.workers[h.id] ?? ""}
+            mono
+            placeholder={h.binding!.placeholder ?? undefined}
+            onSave={(value) => update({ settings: { workers: { [h.id]: value } } })}
+          />
+        </SettingsRow>
+      ))}
+    </SettingsGroup>
+  );
+}
+
 function PullRequestGroups({ project, update }: { project: ProjectView; update: Update }) {
   const { settings } = project;
   const { autofix } = settings;
@@ -291,6 +328,12 @@ function PullRequestGroups({ project, update }: { project: ProjectView; update: 
           description="Off opens them ready for review. Each PR's Draft switch flips it later."
           checked={settings.draftPulls}
           onChange={(draftPulls) => update({ settings: { draftPulls } })}
+        />
+        <SwitchRow
+          label="Open a PR when a bot's task finishes"
+          description="After the check passes, the task's branch is pushed and its PR opened without asking."
+          checked={settings.autoPublish}
+          onChange={(autoPublish) => update({ settings: { autoPublish } })}
         />
         <SwitchRow
           label="Archive the thread when its PR merges or closes"

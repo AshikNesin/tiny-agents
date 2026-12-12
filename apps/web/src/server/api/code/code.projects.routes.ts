@@ -128,6 +128,8 @@ const updateSchema = z.strictObject({
       scripts: scriptsSchema.optional(),
       archiveOnMerge: z.boolean().optional(),
       draftPulls: z.boolean().optional(),
+      autoPublish: z.boolean().optional(),
+      workers: z.record(z.string().trim().min(1).max(40), z.string().trim().max(300)).optional(),
       branchPrefix: z
         .string()
         .max(40)

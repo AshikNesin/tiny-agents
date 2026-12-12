@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, EmptyState, Input, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
+import { OptionFields } from "../../components/OptionFields";
 import { Spinner } from "../../components/ui/spinner";
 import { Switch } from "@groot/ui/switch";
 import { errorMessage } from "../../lib/errors";
@@ -120,6 +121,14 @@ function ProjectsSettings({
   return (
     <>
       <AddProject harnesses={harnesses} onChange={onChange} />
+      <SettingsGroup
+        title="Outside workers"
+        description="Coding agents that run outside this app's sandbox. One with its settings filled in can take a bot's tasks."
+      >
+        <div className="p-4">
+          <OptionFields feature="codeWorkers" />
+        </div>
+      </SettingsGroup>
       {projects.length > 0 && (
         <SettingsGroup title="Your projects">
           <ul className="divide-border divide-y">

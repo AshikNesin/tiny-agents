@@ -534,28 +534,60 @@ review's checkout.
 ## Bots hand off coding
 
 Every bot has the `code` toolkit (`packages/agent/src/toolkits/code.ts`).
-The bot's prompt lists the configured harnesses and the projects.
+The bot's prompt lists the workers that are set up and the projects. A task
+is one thread: one branch and at most one pull request.
 
-| Tool          | Permission | What it does                                                           |
-| ------------- | ---------- | ---------------------------------------------------------------------- |
-| `code_start`  | allow      | Start a thread (`task`, `project`, `harness`, `model`); returns a link |
-| `code_send`   | allow      | Steer or follow up any thread by id (adopts one started elsewhere)     |
-| `code_status` | allow      | Working or idle, the last answer, and uncommitted changed files        |
-| `code_list`   | allow      | This bot's hand-offs                                                   |
-| `code_models` | allow      | A harness's ready models, its default first                            |
+| Tool         | Permission | What it does                                                               |
+| ------------ | ---------- | -------------------------------------------------------------------------- |
+| `code_start` | allow      | Start a task from a brief (`goal`, `done_when`, `constraints`, `pointers`) |
+| `code_send`  | allow      | Steer or follow up a task (adopts one started elsewhere)                   |
+| `code_read`  | allow      | State, branch, pull request, last answer and uncommitted files             |
+| `code_list`  | allow      | This bot's tasks; in a project chat, the project's open ones               |
+| `code_stop`  | allow      | Stop the running turn; `archive: true` also archives the task              |
 
-`code_start` starts a thread of a project, exactly as the owner's new
-thread does: its own worktree and branch, recorded as a run with trigger
-`bot` (`startOnce` in `code.bots.ts`). `project` is the project's name or
-`owner/name`. It may be left out when there is one project; with several,
-the tool answers with their names. With none, it says to add a repository
-first. The harness is the one named, else the project's default agent, else
-Native, else the first one configured.
+`task` may be left out of `code_send`, `code_read` and `code_stop`: it then
+means the latest task this chat started or followed up (`taskOf` in
+`code.bots.ts`).
+
+`code_start` starts a thread of a project, recorded as a run with trigger
+`bot` (`startOnce` in `code.bots.ts`). The project is found by `pickProject`:
+the one named (by name, `owner/name` or GitHub URL; a repository that is not
+a project yet is added), else the only project, else the one this chat last
+used; otherwise the tool answers with the names. The worker is the one
+named, else the project's default agent, else Native, else the first one
+that is set up. A worker whose settings are missing is skipped.
+
+### Outside workers
+
+Native and Claude Code run in the sandbox. Amp and T3 Code run somewhere
+else and plug in through the five-verb `CodeWorker` contract
+(`packages/code/src/contracts/worker.ts`, ADR 0084);
+`createWorkerHarness` gives each one a harness, so its tasks appear in the
+Code page with their messages and pull request, without a diff or files.
+Their settings are under Settings, Projects, **Outside workers**, and each
+project names where the worker does its work (the project's settings,
+**Outside workers**; `settings.workers`). Such a task has no worktree: the
+app picks a branch that is free on GitHub and tells the worker to push it.
+
+### The finish
+
+When a bot-started turn ends, `finishTurn` (`code.finish.ts`) runs before
+the bot hears of it:
+
+- In the sandbox it runs the project's check command. A failure goes back to
+  the worker with the output, at most `MAX_CHECK_BOUNCES` times in a row;
+  after that the bot is told the check still fails and no pull request is
+  opened.
+- On a pass, or with no check, it commits what is left, pushes and opens the
+  pull request (`publishFinished` in `pulls.service.ts`), unless the project
+  turned off **Open a PR when a bot's task finishes**.
+- For an outside worker it reads the branch from GitHub and opens the pull
+  request from there, or says the branch was never pushed.
 
 The chat shows a hand-off as a card with the live state and **Open in
 Code**. When the turn ends, the outcome arrives once as "Reply from
-<harness>" (untrusted peer text), in the conversation that last asked;
-nothing polls:
+<worker>" (untrusted peer text) with the check result and the pull request,
+in every conversation that asked; nothing polls:
 
 - from the bot's chat: that chat;
 - from a routine run: that run's conversation, unattended and on its token
@@ -563,13 +595,13 @@ nothing polls:
 - from the bot's answer to another bot: that answer's conversation, and what
   the bot says there is relayed back to the bot that asked.
 
-A follow-up (`code_send`) moves the hand-off to the conversation that sent
-it. A finish is recorded as owed before it is sent, so one cut off by a
+A follow-up (`code_send`) from another conversation records its own
+hand-off, so both hear the finish. A finish is recorded as owed before it is sent, so one cut off by a
 restart or a failed send is sent again until it lands; the chat takes it
 once. A replayed `code_start` makes one thread, and a follow-up is armed to
 report back before the harness hears it.
 
-`code_send` and `code_status` reach a thread the calling bot handed off, one
+`code_send` and `code_read` reach a thread the calling bot handed off, one
 of the project-scoped bot's project, or, from the owner's own chat, any
 thread by id. In a chat shared with guests, and in a routine run's or
 another bot's answer conversation, every code tool refuses, so untrusted
@@ -595,12 +627,12 @@ search palette's Bots, and a `/chats/<id>` link to one opens it here
 (`chatBots` in `store/bots.ts`). Its past chats keep their
 `/chats/<id>/history/<chat>` links, and a guest it is shared with still finds
 it in Chat. The Android app still lists them with the other bots. It
-coordinates instead of coding: its `project` toolkit
-(`createProjectToolkit` in `packages/agent/src/toolkits/code.ts`) starts and
-follows up threads of that project only, lists them with their state,
-branch and PR (`code_list`), and archives finished ones (`code_resolve`).
-Its toolkits are the plugins' `projectBots` defaults (the code plugin gives
-it `project`) and `CORE_PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`, so it has
+coordinates instead of coding: its `code` toolkit carries the coordinator's
+rules (`coordinatorRules` in `packages/agent/src/toolkits/code.ts`), starts
+and follows up tasks of that project only, lists them with their state,
+branch and PR (`code_list`), and archives finished ones (`code_stop` with
+`archive`). Its toolkits are the plugins' `projectBots` defaults (the code
+plugin gives it `code`) and `CORE_PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`, so it has
 no browser or computer.
 
 A side panel sits beside the chat (`ProjectPanel.tsx`), shown or hidden
@@ -671,7 +703,7 @@ points to the thread for the rest.
   its turn-end handling.
 - **Turn outcome:** `packages/code/src/server/outcome.ts`. Both `outcome()`
   and the `turn_ended` event are `turnOutcome(thread, rows, endedAt)`, so a
-  hand-off finish, `code_status` and a push read the same thing for every
+  hand-off finish, `code_read` and a push read the same thing for every
   harness:
   - the text is the newest turn's last answer (consecutive text rows are
     one answer) or its error (`failed`), cut to a chat-sized excerpt;
@@ -754,7 +786,7 @@ points to the thread for the rest.
     branch, worktree, harness address and how far you have read it.
   - `code_runs`: the runs of a thread, with their trigger and workflow.
   - `code_handoffs`: the hand-offs, `starting → running → finished`
-    compare-and-set, each with the conversation that last asked.
+    compare-and-set, each with the conversation that asked.
   - `code_handoff_finishes`: finishes owed to bots, until delivered.
   - `code_projects`; `code_pull_requests` (a cache of GitHub plus the
     Auto-fix loop); `code_autofix_passes`; `code_pr_comments` (the app's own

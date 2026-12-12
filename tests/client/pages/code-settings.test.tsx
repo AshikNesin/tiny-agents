@@ -46,6 +46,8 @@ const project: ProjectView = {
     scripts: {},
     archiveOnMerge: true,
     draftPulls: true,
+    autoPublish: true,
+    workers: {},
     branchPrefix: "ta/",
     protectedPaths: [".github/workflows/**"],
     workflowInstructions: "",

@@ -5,6 +5,7 @@ import type { HarnessInstance, TurnOutcome } from "@tiny-agents/code/server";
 import { relayText } from "../bots/bots.delivery";
 import { codeUpdate } from "../notifications/notifications.events";
 import type { HandoffFinish } from "./code.bots";
+import type { TurnFinish } from "./code.finish";
 import type { CodeHub } from "./code.hub";
 import { attentionNote, reportToProject } from "./code.report";
 import {
@@ -25,6 +26,7 @@ export interface WatcherDeps {
   hub: CodeHub;
   deliver(finish: HandoffFinish): Promise<void>;
   notify(notification: Notification): void;
+  finish(threadId: string, outcome: TurnOutcome): Promise<TurnFinish>;
   retryMs?: number;
 }
 
@@ -32,6 +34,7 @@ export function handoffFinishText(
   harness: string,
   handoff: Pick<ThreadHandoff, "threadId" | "title">,
   outcome: { text: string; failed: boolean; title?: string | null },
+  facts: readonly string[] = [],
 ): string {
   const name = outcome.title || handoff.title || handoff.threadId;
   const head = outcome.failed
@@ -43,9 +46,10 @@ export function handoffFinishText(
       ? `${text.slice(0, FINISH_MAX).trimEnd()}… (the rest is in the thread)`
       : text;
   const body = clipped ? `\n\n${clipped}` : "";
+  const tail = facts.length > 0 ? `\n\n${facts.join("\n")}` : "";
   return relayText(
     harness,
-    `${head} [Open in Code](/code/t/${encodeURIComponent(handoff.threadId)})${body}`,
+    `${head} [Open in Code](/code/t/${encodeURIComponent(handoff.threadId)})${body}${tail}`,
   );
 }
 
@@ -57,6 +61,7 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
   const { hub } = deps;
 
   const sending = new Set<string>();
+  const finishing = new Set<string>();
 
   async function send(finishes: OwedFinish[]) {
     const batches = new Map<string, OwedFinish[]>();
@@ -94,12 +99,27 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
     handoffs: ThreadHandoff[],
     outcome: TurnOutcome,
   ) {
+    if (handoffs.length === 0) return;
+    const threadId = handoffs[0]!.threadId;
+    if (finishing.has(threadId)) return;
+    finishing.add(threadId);
+    let facts: string[] = [];
+    try {
+      const finish = await deps.finish(threadId, outcome);
+      if (finish.bounced) return;
+      facts = finish.lines;
+    } catch (error) {
+      logError(error, threadId, "the check and pull request step");
+      facts = ["The check and pull request step failed here; open the thread to see the work."];
+    } finally {
+      finishing.delete(threadId);
+    }
     const owed: OwedFinish[] = [];
     for (const handoff of handoffs) {
       const finish = oweFinish(handoff, {
         requestId: `code-${handoff.id}-${outcome.cursor}`,
         harness: instance.label,
-        text: handoffFinishText(instance.label, handoff, outcome),
+        text: handoffFinishText(instance.label, handoff, outcome, facts),
       });
       if (finish) owed.push(finish);
     }
