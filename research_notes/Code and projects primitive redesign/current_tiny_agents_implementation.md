@@ -6,9 +6,11 @@ Token figures are my estimates at about 4 characters per token; they are labelle
 ## 1. Which code tools are exposed to a bot (schemas, returns, token cost)?
 
 ### Takeaway
+
 There is one tool file, `packages/agent/src/toolkits/code.ts` (431 lines), that builds two toolkits from seven tool definitions: `code` (every ordinary bot: `code_start`, `code_send`, `code_status`, `code_list`, `code_models`) and `project` (the one bot tied to a project: `code_start`, `code_send`, `code_status`, a different `code_list`, `code_models`, `code_resolve`). All are thin async hand-off tools: start returns at once, and the result arrives later as a "Reply from <harness>" turn; there is no bot tool for diff, tests, commit, push or PR.
 
 ### Cited Findings
+
 - Toolkit `code`: id `code`, `cataloged: true`, tools `[start, send, status, list, models]`, offered only when a `CodeStore` exists — `packages/agent/src/toolkits/code.ts:374-391`.
 - Toolkit `project`: id `project`, tools `[start, send, status, threads, models, resolve]` — `code.ts:411-431`. `threads` is registered under the same name `code_list` as the generic list tool but with different behaviour (`code.ts:333-348` versus `296-309`).
 - `code_start` input: `task` (string, 1 to 20,000 chars, "What to do, with all the context it needs (it cannot see this chat)"), `project?` (string ≤200, name or `owner/name`), `model?` (string ≤200), `harness?` (pattern `^[a-z][a-z0-9-]{0,39}$`) — `code.ts:180-208`. Policy `allowByDefault: true`, `replay: "safe"`.
@@ -28,6 +30,7 @@ There is one tool file, `packages/agent/src/toolkits/code.ts` (431 lines), that 
 - The same tools are lent to outside assistants over MCP (ADR 0081): this session's own deferred tool list shows `mcp__Tiny_Agents__code_start/send/status/list/models` (observed in the session environment, not in a repo file).
 
 ### Inferences
+
 - Estimated schema cost if sent directly: the five `code` tools are about 1,100 chars of descriptions plus JSON-schema scaffolding, roughly 450 to 550 tokens. After ADR 0080 that cost is replaced by one directory line of tool names (roughly 20 tokens) plus whatever `find_tools` returns on demand; I did not measure `find_tools` output.
 - Estimated standing prompt cost: `rules()` is about 900 chars plus about 30 chars per project, so roughly 230 to 300 tokens on every turn of every bot that has a harness, whether or not the chat is about code. `coordinatorRules()` is about 1,900 chars (about 480 tokens) plus up to 8,000 chars (about 2,000 tokens) of project instructions on every project-chat turn.
 - Estimated result cost: `code_start` about 50 tokens; a finish reply up to about 450 tokens; generic `code_list` up to about 1,200 tokens at 20 rows; `code_status` is unbounded only by the outcome excerpt (`excerpt()` in `packages/code/src/server/items.ts`, length not read) plus 30 file entries.
@@ -35,15 +38,18 @@ There is one tool file, `packages/agent/src/toolkits/code.ts` (431 lines), that 
 - The tool surface is "fire and wait": a bot cannot read a diff, run the project's check, or publish. Its only levers after start are a free-text follow-up and a status excerpt.
 
 ### Gaps
+
 - I did not read `find_tools`/`call_tool` output formats, so the real post-ADR-0080 token cost of the first `code_start` in a conversation is not measured.
 - `docs/features/code.md:574-576` says every code tool refuses in a routine run's or another bot's answer conversation, while `docs/features/code.md:561-564` and `code.bots.ts:285-301` show `start` refusing only a guest-shared chat (`turn.shared`) and `send`/`status` allowing owned threads from any conversation kind. A gate-level rule (ADR 0067) may add the refusal; I did not verify which statement holds.
 
 ## 2. What is a "project" in the data model, and how does it relate to conversations, bots, sandboxes and code sessions?
 
 ### Takeaway
+
 A project is exactly one GitHub repository cloned once on the single sandbox (`code_projects`, unique on owner+name), with a base branch, a default harness and model, and a JSON settings blob. Threads (`code_threads`) point at a project and own a branch and a git worktree; a project optionally has one coordinating bot (`bots.project_id`, unique). There is no project-to-sandbox column: the project lives on whatever the one sandbox connection is.
 
 ### Cited Findings
+
 - `code_projects` columns: `id, name, repo_owner, repo_name, transport ('gh'|'app'), base_branch, checkout_path, installation_id, default_instance_id, default_model, settings (JSON text), created_at, updated_at`; unique index on `(repo_owner, repo_name)` — `apps/web/src/server/db/schema.code.ts:78-98`.
 - Settings blob: `scripts {setup, check, archive}`, `archiveOnMerge`, `draftPulls`, `branchPrefix`, `protectedPaths` (default `.github/workflows/**`), `workflowInstructions`, `instructions`, `autofix {...}` — `apps/web/src/server/api/code/code.projects.ts:60-104`. Scripts can also come from a checked-in `.tiny-agents/code.json` (`code.workspace.ts:49`, `code.projects.ts:341-354`; project settings override the file).
 - Disk layout on the sandbox: `~/tiny-agents-code/<owner>--<name>/checkout`, `.../worktrees/<branch with / as _>`, `.../hooks/<branch>` — `code.projects.ts:177-182`, `483`.
@@ -60,19 +66,23 @@ A project is exactly one GitHub repository cloned once on the single sandbox (`c
 - Deleting a project removes worktrees, nulls `project_id`/`worktree` on its threads, deletes the row — `code.projects.ts:278-307`.
 
 ### Inferences
+
 - "Project" conflates four things: a repo identity, a clone location on one machine, a set of PR/Auto-fix policies, and (optionally) a chat bot. There is no concept of a project without a GitHub repo, with several repos, or with a non-git working directory.
 - Conversations relate to projects only indirectly: conversation → bot → `bots.project_id`, or conversation → `code_handoffs.conversation_id` → thread → project. A hand-off remembers only the last conversation that asked.
 - Because `checkout_path` is a path on the single sandbox and nothing records which sandbox place it was cloned on, switching the sandbox place (ADR 0071) would leave project rows pointing at paths that do not exist there. I did not find code that re-clones on a place change.
 
 ### Gaps
+
 - I did not read `code.threads.ts`, `code.store.ts` or `code.hub.ts` in full; the thread status derivation (`threadStatus` in `apps/web/src/shared/code-status.ts`) is described from the docs only.
 
 ## 3. Which harnesses are supported and how is one plugged in?
 
 ### Takeaway
+
 Two harnesses exist today: Native (`pi`, the app's own pi-durable agent loop with five coding tools on the sandbox) and Claude Code (`claude-code`, an opt-in plugin driving the Agent SDK through a worker on the sandbox). There is a generic socket, `PluginSurface.codeHarness`, returning a `HarnessInstance`; Codex, Amp, opencode and ACP are not present, and Shelley was removed.
 
 ### Cited Findings
+
 - Harness table (instance id, where it runs, transcript owner, rewind support) — `docs/features/code.md:18-21`.
 - The socket: `codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined` on `PluginSurface`, collected by `pluginCodeHarnesses` — `apps/web/src/server/plugins.ts:55-58`, `71-81`, `243-248`.
 - `buildHarnesses` = plugin harnesses, then Native if the agent runtime and a sandbox connection exist — `apps/web/src/server/api/code/code.registry.ts:140-156`. Native is wired in the core registry, not through the plugin socket.
@@ -86,19 +96,23 @@ Two harnesses exist today: Native (`pi`, the app's own pi-durable agent loop wit
 - A separate, differently named socket exists for bot chat engines: `PluginParts.harnesses` returning `HarnessPlugin { kind; open(host): HarnessEngine }` — `packages/plugin/src/index.ts:71`, `packages/agent/src/engine.ts:82-85`.
 
 ### Inferences
+
 - The word "harness" names two unrelated sockets (chat engine versus Code driver); a redesign should expect confusion here.
 - The contract is wide: a new driver must implement threads, transcript normalisation to `TranscriptItem`, feed snapshots and outcome semantics. That suits long-lived UI-visible threads, but is heavy for a "run this CLI agent headlessly in a worktree and return the result" provider. An ACP-style driver would fit as one more `HarnessInstance`, but nothing ACP-shaped exists.
 - The toolkit description hardcodes "(Native, Claude Code)" (`code.ts:384`), a copy of a list the registry owns.
 
 ### Gaps
+
 - I did not read the two drivers (`packages/code/src/drivers/pi/driver.ts` 648 lines, `drivers/claude-code/driver.ts` 575 lines) or the worker's coding mode (`packages/claude-worker/src/coding-*.ts`); their internals are taken from `docs/features/code.md`.
 
 ## 4. How does a code session run (where, checkout, credentials, results, durability)?
 
 ### Takeaway
+
 A bot `code_start` claims an idempotent hand-off row, creates a git worktree on a new branch off the freshly fetched base in the project's clone on the one sandbox, runs the `setup` script, checkpoints, and opens a harness thread whose first message is a preamble plus the task. Completion is pushed, not polled: the hub's `turn_ended` event writes an owed finish to an outbox and a watcher submits it into the asking conversation as a peer "Reply from <harness>" turn, retrying every 30 s.
 
 ### Cited Findings
+
 - Start path: `codeStore.start` → `turnOf` (refuse guest-shared chat) → `startOnce`, serialised per idempotency key — `code.bots.ts:285-290`, `195-232`.
 - Idempotency key is `pi:<sessionId>:<taskId>` from the pi-durable tool API — `packages/agent/src/toolkits/tasks.ts:75-78`. Tools are declared `replay: "safe"`; `code_send` memoises its status with `api.memo("code_send:status", ...)` — `code.ts:207`, `222-223`, `237`.
 - `startHandoff`: insert `starting` row (on conflict do nothing), run start, set `running` with the thread id, or drop the claim on error — `code.handoffs.ts:265-278`. A replay that finds a `starting` row with no thread answers "This start was interrupted by a restart ... was not repeated" — `code.bots.ts:171-177`.
@@ -119,21 +133,25 @@ A bot `code_start` claims an idempotent hand-off row, creates a git worktree on 
 - pi-durable's role: it is the bot's own loop (tool replay, memo, idempotency keys) and it is the Native harness's engine (a Native thread is a runtime conversation; `PiPort` maps create/submit/abort/fork/compact/approvals) — `code.registry.ts:106-138`, ADR 0020. Claude Code threads keep their transcript in Claude Code's session files on the sandbox (`docs/features/code.md:20`).
 
 ### Inferences
+
 - The durable guarantees are on the hand-off bookkeeping (claim, outbox, retry), not on the coding work itself: for Claude Code the turn lives in a worker process on the sandbox, and ADR 0014's status line notes Claude-plan turns and owner waits "still do not survive a restart".
 - All sessions of all projects share one sandbox machine and one OS user; isolation between threads is a git worktree, not a container or VM. `setup` runs per worktree, so dependency installs repeat per thread.
 - The task text is the only context channel into a thread ("it cannot see this chat"); attachments, memory and chat history do not flow.
 - The harness reply is treated as untrusted peer text (`sanitizePeerText`, `relayText`), which is a deliberate prompt-injection boundary worth keeping.
 
 ### Gaps
+
 - I did not read `code.hub.ts`, `code.runs.ts`, `code.checkpoints.ts` or the Claude worker; details of per-turn checkpoints and spend limits come from ADR 0024 and the docs.
 - How long a fetch of the base branch takes or whether it can fail a start silently was not checked.
 
 ## 5. How is finished work verified and shipped? Is anything enforced?
 
 ### Takeaway
+
 Shipping is an owner action in the UI: the only caller of `publish()` is the HTTP route behind the "Create PR" button, and the harness is told not to push. Verification is by instruction, not enforcement: the agent is told to run the project's `check` script and the coordinator bot is told to check the result; hard rules exist only in Auto-fix (protected paths, no push without a new commit, limits).
 
 ### Cited Findings
+
 - `publish(threadId, {title, body, commit})` commits leftovers (as the GitHub viewer), pushes (never forced, hooks off) and opens a draft PR; its only caller is `apps/web/src/server/api/pulls/pulls.routes.ts:46` — `apps/web/src/server/api/pulls/pulls.service.ts:78-110`; grep for `publish(` across `apps/web/src/server` (run 2026-12-12).
 - The agent is told "Do not push or open a pull request: the app publishes it" — `apps/web/src/shared/code-messages.ts:1-2`.
 - `check` is advisory text in the preamble: "Run `<check>` before you report done." — `code.projects.ts:366`.
@@ -144,21 +162,26 @@ Shipping is an owner action in the UI: the only caller of `publish()` is the HTT
 - Per-turn checkpoints and rewind (Native only) — `docs/features/code.md:146-158`, ADR 0024.
 
 ### Inferences
+
 - A bot cannot take "fix bug X" to an open PR by itself through the code tools: there is no publish, diff or check tool. The PR step needs the owner (button or `P`), unless a generic bot improvises with its sandbox `exec` and `gh`, which would bypass the thread/PR bookkeeping.
 - Nothing mechanically confirms that tests ran or passed before a finish is reported; the finish text is the agent's own last answer, clipped to 1,500 chars.
 - There is no automatic independent review of a thread's work before the owner sees it.
 
 ### Gaps
+
 - I did not read `pulls.passes.ts` or `pulls.autofix.ts`; Auto-fix rules are from the docs and ADR 0023.
 - Whether the project bot is notified with enough detail (for example the check output) to actually verify was not tested.
 
 ## 6. Which ADRs concern code, projects, sandboxes, delegation or external agents?
 
 ### Takeaway
+
 About 30 of the 83 ADRs bear on this area. The load-bearing ones for a redesign are 0011 (harness adapters), 0020 (native harness), 0021 (projects and worktrees), 0022/0058 (GitHub credentials), 0039 (threads own ids, runs), 0040 (project chat is a bot), 0057 (Shelley dropped), 0060/0062/0069/0071 (plugins), 0063 (thread book), 0080 (frozen tool surface) and 0081 (tools lent over MCP).
 
 ### Cited Findings
+
 All in `docs/adr/`; summaries are from each file's Status, Context and Decision head.
+
 - 0008 Claude subscription inference goes through Claude Code: a Claude plan is a different credential, so those calls run through Claude Code (Agent SDK) in a worker, with tool calls coming back through the app's gate. Amended by 0010, 0014, 0016, 0018.
 - 0009 Coding goes to Shelley (superseded by 0057): the app was a client of Shelley's API with no transcripts of its own; bots polled for results.
 - 0010 The Claude worker runs on the sandbox, set up by the app over SSH on first use; no hand-run worker.
@@ -195,18 +218,22 @@ All in `docs/adr/`; summaries are from each file's Status, Context and Decision 
 - 0081 An outside assistant borrows a bot's tools over MCP through `AgentRuntime.toolSurface`, authenticated but not trusted.
 
 ### Inferences
+
 - ADRs 0021, 0039 and 0040 are the ones a from-scratch redesign of "project" would reverse or amend; AGENTS.md requires reading an ADR before reversing it.
 - ADR 0071 made the sandbox location pluggable, but 0021's project model predates it and still assumes one always-there machine with a persistent home directory.
 
 ### Gaps
+
 - ADRs 0037, 0047, 0055, 0067, 0078, 0079 were identified by title only. ADR bodies beyond the first ~20 lines were not read for most entries, so later amendments inside them may be missed.
 
 ## 7. What is the UI and Android surface, briefly?
 
 ### Takeaway
+
 The web app has a full keyboard-first `/code` workspace (thread list, thread, work pane with Changes / Pull request / Files / Terminal), a full-screen PR review page, project settings, and a project chat with a threads side panel. Android covers list, steer, edit/retry, Changes, pull request, workflows and reviews, without terminal or file editor.
 
 ### Cited Findings
+
 - Three-column workspace, key bindings, thread list grouped by Needs you / Working / In review / Done, derived status — `docs/features/code.md:42-98`.
 - Thread view: steer (Enter) versus queue (Alt+Enter), approval and question cards, rewind, suggested next message, archive — `docs/features/code.md:100-172`.
 - Work pane and terminal, open in Cursor/Zed over SSH — `docs/features/code.md:174-242`.
@@ -216,17 +243,21 @@ The web app has a full keyboard-first `/code` workspace (thread list, thread, wo
 - Android files: `mobile/android/app/src/main/kotlin/groot/mobile/feature/code/{CodeListScreen, CodeThreadScreen, NewCodeThreadScreen, CodeChangesScreen, CodePullScreen, ReviewScreen, ReviewsScreen, CodeTranscript, CodeThreadViewModel}.kt`, `data/api/{CodeApi, WireCode}.kt` (file listing run 2026-12-12). Known gap: no terminal or file editor; project chats are listed with other bots on Android — `docs/features/code.md:596-597`, `634-636`.
 
 ### Inferences
+
 - The UI investment is large relative to the bot-facing surface: most capabilities (publish, merge, review, rewind, workflows) exist only as owner UI actions and HTTP routes, not as bot tools.
 
 ### Gaps
+
 - Client code was not read; this section is from the feature doc and file names.
 
 ## 8. Concrete friction points
 
 ### Takeaway
+
 From "fix bug X in repo Y" a bot needs one `code_start` call and then cannot finish: the PR needs an owner click, the project must have been added by the owner beforehand, and verification is prose. State is fragile at four documented or visible points: a restart between claim and thread creation, a non-idempotent harness create, a single `conversation_id` per hand-off, and the single-sandbox clone path.
 
 ### Cited Findings
+
 - Prerequisite the bot cannot satisfy: a project must exist; with none, the tool says to ask the owner to add the repository in Settings — `code.bots.ts:143-148`, `code.ts:121`.
 - With more than one project and no `project` argument, the call fails with "Say which project: ..." (a wasted call) — `code.bots.ts:150-153`.
 - Bot-visible path to a PR: `code_start` (1 call) → wait for "Reply from <harness>" → no bot tool publishes; owner presses Create PR (`publish` only from `pulls.routes.ts:46`). A project bot then hears "PR #n opened" through `reportPull` — `code.report.ts:33-63`.
@@ -243,6 +274,7 @@ From "fix bug X in repo Y" a bot needs one `code_start` call and then cannot fin
 - Claude Code threads cannot edit or retry a turn; Native has no delete, attachments or effort levels — `docs/features/code.md:631`, `824-826`.
 
 ### Inferences
+
 - Minimum tool calls, generic bot, happy path, one project: 1 (`code_start`), or 2 to 3 after ADR 0080 if the model first uses `find_tools` to get the schema, then waits for an injected reply turn. Result: committed branch in a worktree, no PR. To reach an open PR the owner must act, so the true count is "1 tool call + 1 human action + N follow-up `code_send` calls if the result fell short".
 - Each round trip costs at least two full bot turns (the turn that starts, and the injected reply turn that the bot must process and summarise), each paying the bot's whole prompt including the standing Code section.
 - The design has three layers of agents for one fix (generic bot or owner → project coordinator bot → harness thread), each re-describing the task in prose; context is lost at every boundary because only text crosses.
@@ -250,5 +282,6 @@ From "fix bug X in repo Y" a bot needs one `code_start` call and then cannot fin
 - Opinion: the largest gaps for a redesign are (a) no bot-callable ship step, (b) no enforced verification, (c) project tied to one persistent machine and one GitHub repo, (d) a wide harness contract that makes adding Codex/ACP-style agents expensive, and (e) standing prompt cost paid by every bot on every turn.
 
 ### Gaps
+
 - No runtime measurements were taken (no real hand-off was run); all counts are from reading code. Token numbers are estimates, not tokenizer output.
 - I did not verify behaviour when the sandbox place changes or a MicroVM-style sandbox expires with worktrees on it.

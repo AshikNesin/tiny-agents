@@ -30,7 +30,7 @@ export interface McpClient {
   call<T>(tool: string, args: Record<string, unknown>, shape: z.ZodType<T>): Promise<T>;
 }
 
-export function endpointOf(url: string): string {
+function endpointOf(url: string): string {
   return `${url
     .trim()
     .replace(/\/+$/, "")

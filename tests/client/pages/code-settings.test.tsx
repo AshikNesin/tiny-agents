@@ -267,6 +267,69 @@ describe("Code settings", () => {
     await waitFor(() => expect(patches().at(-1)).toEqual({ settings: { draftPulls: false } }));
   });
 
+  it("saves where an outside worker does the project's work, and only shows workers that need it", async () => {
+    const amp: HarnessInfo = {
+      ...shelley,
+      id: "amp",
+      kind: "amp",
+      label: "Amp",
+      binding: {
+        label: "Amp project",
+        hint: "The project at ampcode.com.",
+        placeholder: "acme/website",
+      },
+    };
+    useCodeStore.setState({ harnesses: [shelley, amp], statuses: {}, threads: [] });
+    renderAt("/settings/projects?project=p1");
+    const field = await screen.findByRole("textbox", { name: "Amp project" });
+    expect(field).toHaveValue("");
+    expect(screen.queryByRole("textbox", { name: /Shelley/ })).toBeNull();
+    await userEvent.type(field, "acme/website");
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(patches().at(-1)).toEqual({ settings: { workers: { amp: "acme/website" } } }),
+    );
+  });
+
+  it("turns off opening a PR when a bot's task finishes", async () => {
+    renderAt("/settings/projects?project=p1");
+    const auto = await screen.findByRole("switch", {
+      name: "Open a PR when a bot's task finishes",
+    });
+    expect(auto).toBeChecked();
+    await userEvent.click(auto);
+    await waitFor(() => expect(patches().at(-1)).toEqual({ settings: { autoPublish: false } }));
+  });
+
+  it("saves an outside worker's access token from the Projects page", async () => {
+    const token = {
+      key: "ampAccessToken",
+      secret: true,
+      value: null,
+      set: false,
+      env: null,
+      field: null,
+      core: {
+        feature: "codeWorkers" as const,
+        label: "Amp access token",
+        hint: "A personal access token from ampcode.com.",
+        placeholder: null,
+      },
+    };
+    api.get("/options", () => ({ options: [token] }));
+    api.put("/options/:key", () => ({ options: [{ ...token, set: true }] }));
+    renderAt("/settings/projects");
+    const group = await screen.findByRole("region", { name: "Outside workers" });
+    const field = await within(group).findByLabelText("Amp access token");
+    await userEvent.type(field, "tok-1");
+    await userEvent.click(within(group).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.sent("PUT", "/options/ampAccessToken").map((r) => r.body)).toEqual([
+        { value: "tok-1" },
+      ]),
+    );
+  });
+
   it("returns from GitHub's App setup to the GitHub settings page", async () => {
     renderAt("/code?github=installed");
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/settings/github"));

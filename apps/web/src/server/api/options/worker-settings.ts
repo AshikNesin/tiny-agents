@@ -19,10 +19,6 @@ function workerOptions(offers: readonly CodeWorkerOffer[]): Map<string, PlaceOpt
   return found;
 }
 
-export function checkWorkerSettings(offers: readonly CodeWorkerOffer[]): void {
-  workerOptions(offers);
-}
-
 export function workerSetting(offer: CodeWorkerOffer, env: AppEnv) {
   const options = offer.options ?? {};
   return (key: string): string | undefined => {

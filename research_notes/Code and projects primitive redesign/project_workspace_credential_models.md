@@ -12,6 +12,7 @@ Reading notes for the report writer:
 ## 1. Project / environment definitions: how per-repo setup is defined, minimum schema, auto-detection
 
 ### Takeaway
+
 Every product converges on the same small record: a repo (or repo group), a setup script whose disk result is cached as a snapshot, a per-start script, plain env vars, secrets kept in a separate store, and a network policy. The 2026 trend is that the agent proposes this record itself on first run and a human approves it, with the result saved either in the vendor's settings or as a file in the repo.
 
 ### Cited Findings
@@ -52,6 +53,7 @@ Local worktree managers
 - Claude Code local: no setup-script file; a `.worktreeinclude` file (gitignore syntax) copies gitignored files such as `.env` into each new worktree, and dependency install is left to the agent or a SessionStart hook. — [Claude Code worktrees](https://code.claude.com/docs/en/worktrees.md)
 
 ### Inferences
+
 - Minimum useful schema, as the intersection of the above: (1) repo identity (URL, default branch, optional subdirectory); (2) `setup` command(s) whose disk result is cached; (3) `start` command(s) run on every boot, since caches hold files and not processes; (4) optional `teardown`; (5) plain env vars; (6) secret references by name, with values held elsewhere; (7) network policy (off, allowlist, full); (8) optional `run`/preview command and port. Everything else (base image, clone depth, layering) is an optimisation.
 - The build-time vs start-time split is universal (Codex setup/maintenance, Cursor install/start, Devin initialize/maintenance, devcontainer onCreate/postStart, Claude setup script/SessionStart hook). A schema with one script will have to be split later.
 - Secrets and snapshots conflict: three vendors document that a secret present at build can end up baked into the snapshot (Devin, Cursor `.env.local`) or must be stripped (Codex). The safe rule is that build-time setup gets no long-lived secrets.
@@ -60,6 +62,7 @@ Local worktree managers
 - AGENTS.md doubles as the cheapest project definition: Codex and Jules both read it for lint, test and setup hints, so a product can start with zero config when the file exists.
 
 ### Gaps
+
 - Current non-legacy Codex "Cloud environments" guide (`/codex/environments/cloud-environments`) was not fetched; the facts above are from the page labelled legacy.
 - Amp: no source found on project or environment definitions.
 - Sculptor: only container-per-agent behaviour found (section 2); no setup-script schema found.
@@ -70,6 +73,7 @@ Local worktree managers
 ## 2. Workspace isolation: worktrees, clones, containers/VMs, copy-on-write snapshots
 
 ### Takeaway
+
 Local tools use one git worktree per task; cloud products use one VM or container per task started from a cached snapshot. Worktrees isolate tracked files only, so ports, databases, gitignored files and dependencies need explicit handling, which is why every worktree tool grew setup scripts, file-copy lists and per-workspace port variables.
 
 ### Cited Findings
@@ -101,6 +105,7 @@ Copy-on-write snapshots and persistent VMs
 - Startup latency figures are mostly vendor claims and conflict: Daytona advertises sub-90 ms creation while one test measured 742 ms create and 1254 ms resume; E2B is cited at about 150 ms by one source and 300 to 500 ms by another; Modal claims sub-second; one benchmark found an E2B snapshot with 2 GiB in use restores in 1.13 s but reading the 2 GiB back takes 99.3 s. (snippets, secondary sources; unverified) — [aimultiple benchmark](https://aimultiple.com/ai-agent-sandbox); [Upstash comparison](https://upstash.com/blog/ai-agent-sandbox-providers-compared-2026); [Superagent benchmark](https://www.superagent.sh/blog/ai-code-sandbox-benchmark-2026)
 
 ### Inferences
+
 - The choice follows the trust boundary, not preference. Worktrees are fast and cheap but share the host, the git store and credentials, so they suit an owner's own trusted machine. A VM per task is needed once the agent runs with broad permissions or untrusted input.
 - A combined shape is visible in several products and fits an owner's sandbox VM: one long-lived warm checkout per project (kept fetched, used as the snapshot or worktree base) plus one cheap disposable workspace per task (worktree inside the VM, or a VM cloned from the snapshot).
 - Snapshot "restore time" understates real latency: lazy page-in (the 99.3 s read figure) and the per-start script both add to it. Measure time to first passing test command, not time to boot.
@@ -108,6 +113,7 @@ Copy-on-write snapshots and persistent VMs
 - A shared git object store means one workspace can affect another through hooks, config and filter drivers. If tasks may process untrusted content, prefer a full clone (or a clone with `--reference` made read-only) over a shared-store worktree.
 
 ### Gaps
+
 - No primary-source numbers were collected for E2B, Daytona, Modal, Morph or Cloudflare Sandbox start and fork latency; the figures above are secondary and conflict.
 - Nothing found on reflink or APFS clone copies of `node_modules` as a worktree speed-up.
 - Sprites wake latency is not stated numerically on the page; restore time is not given.
@@ -118,9 +124,11 @@ Copy-on-write snapshots and persistent VMs
 ## 3. Branch and PR conventions
 
 ### Takeaway
+
 The universal mapping is one task to one new branch to at most one pull request, with the agent's branch namespaced by a product prefix and follow-up messages adding commits to the same branch. The pull request is the durable, reviewable record; the conversation and VM are treated as disposable.
 
 ### Cited Findings
+
 - Copilot: "a new `copilot/` branch is created for Copilot, and the agent can only push to that branch." It "can only work on one branch at a time and can open one pull request per task." — [Copilot risks and mitigations](https://docs.github.com/en/copilot/concepts/agents/cloud-agent/risks-and-mitigations); [About Copilot cloud agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent)
 - Copilot review rules: draft pull requests "must be reviewed and merged by a human"; the requester cannot approve their own Copilot PR; workflows "are not triggered until Copilot cloud agent's code is reviewed"; commits are authored by Copilot with the requester as co-author. — [Copilot risks and mitigations](https://docs.github.com/en/copilot/concepts/agents/cloud-agent/risks-and-mitigations)
 - Claude Code Projects: a cloud thread "works on a new branch, started from the repository's default branch", "opens [a PR] when you ask, and can open one on its own for a bug fix or another concrete change", then watches it with auto-fix: "pushes fixes when CI fails, addresses review comments". — [Claude Code Projects](https://code.claude.com/docs/en/claude-projects.md)
@@ -139,6 +147,7 @@ The universal mapping is one task to one new branch to at most one pull request,
 - Codex: no official statement on a `codex/` branch prefix or branch reuse was found; forum posts report users cannot control branch naming and that follow-ups do not always commit to the wanted branch. (snippets, community reports, unverified) — [OpenAI community thread](https://community.openai.com/t/branch-naming-is-there-any-way-to-set-it/1315157)
 
 ### Inferences
+
 - The branch is the only state that survives every lifecycle event (VM reclaim, worktree deletion, handoff to another harness). A task record therefore needs just `repo`, `base ref`, `branch name` and optional `PR number`; everything else can be rebuilt.
 - A product prefix on branches (`copilot/`, `worktree-`) is what makes push restrictions and cleanup possible: the server side can allow pushes only under the prefix and garbage-collect only branches it created.
 - Pushing early and often is the cheap durability mechanism; a draft PR adds a human-visible record and a place for follow-up comments. Opening the PR automatically is still product-dependent (Claude and Jules on request or by judgment; Copilot one PR per task).
@@ -146,6 +155,7 @@ The universal mapping is one task to one new branch to at most one pull request,
 - Multi-repo tasks are modelled as N branches and N PRs under one task; no product found makes one PR span repos.
 
 ### Gaps
+
 - Claude Code cloud branch prefix (`claude/`) was not confirmed in the pages read.
 - Branch naming for Cursor, Devin, Jules, Conductor, Paradev, Vibe Kanban and T3 Code was not stated on the fetched pages.
 - Whether products open PRs as draft by default was only confirmed for Copilot.
@@ -154,6 +164,7 @@ The universal mapping is one task to one new branch to at most one pull request,
 ## 4. Credentials: git push and API access without leaking secrets
 
 ### Takeaway
+
 Best practice in late 2026 is that real credentials never enter the sandbox: the agent holds a placeholder or a scoped session credential, and a proxy outside the sandbox swaps in the real token for approved hosts, combined with a default-deny or allowlist egress policy. This limits theft of the secret but not misuse of it through the proxy, so tokens must also be short-lived and narrowly scoped.
 
 ### Cited Findings
@@ -189,6 +200,7 @@ API keys and other secrets
 - Older pattern still in use: Codex gives secrets only to the setup script and removes them before the agent phase; Devin and Cursor inject secrets as env vars into the session. — [Codex cloud environment](https://learn.chatgpt.com/docs/environments/cloud-environment); [Devin blueprints](https://docs.devin.ai/onboard-devin/environment/blueprints); [Cloud agent docs](https://docs.grok.com/build/agents-window/cloud-agent)
 
 ### Inferences
+
 - Ranked from weakest to strongest: (a) long-lived PAT or `.env` inside the sandbox; (b) secrets as env vars in the session (Devin, Cursor); (c) secrets at setup time only, agent phase offline (Codex default); (d) short-lived, repo-scoped token minted per task (GitHub App installation token, 1 hour, permission subset); (e) placeholder in the sandbox with a proxy outside that swaps in the real token per host and enforces policy (Claude, Docker, Cloudflare, exe.dev, Sprites). (d) and (e) combine well: the proxy holds a freshly minted installation token.
 - Comment and Control shows egress allowlists alone are not enough: the exfiltration channel was the allowed host (GitHub). The defences that still work are that the secret is not present to be read, the token cannot reach other repos, and the write surface is narrow (push branch only, no tags or deletions, no GraphQL).
 - For an owner-run sandbox the minimum credible design is: no real token on disk in the VM; a git credential helper or HTTPS proxy on the control side that mints a per-task installation token scoped to the task's repo(s) with `contents:write` and `pull_requests:write` only; branch protection on the default branch as the backstop.
@@ -196,6 +208,7 @@ API keys and other secrets
 - Handing a task to a third-party harness means the third party's GitHub App, not the owner's token, should do the pushing; the owner's project record should store which installation or connection covers the repo, never a token.
 
 ### Gaps
+
 - No vendor postmortem (as opposed to researcher write-ups) of a production credential theft through a coding agent was found.
 - The CVSS figure for a June 2026 Claude Code GitHub Action chain conflicts across secondary sources (7.8 vs 9.4) and was not resolved.
 - How Codex, Cursor, Devin and Jules authenticate git pushes internally (token type and lifetime) is not documented on the fetched pages.
@@ -205,9 +218,11 @@ API keys and other secrets
 ## 5. Repo identification UX from chat
 
 ### Takeaway
+
 Products resolve a repo from chat through a fixed fallback chain: explicit `owner/repo` in the message, then names or keywords in the message, then recent activity, then routing rules, then a channel default, then a personal or global default. Registration is mostly implicit: the set of repos the GitHub App can see is the registry.
 
 ### Cited Findings
+
 - Cursor in Slack: explicit `repo=acme/backend` and `env=` options; otherwise Cursor "automatically selects the right repository based on: Your message content, Recent agent activity, Routing rules, Default repository". Channel defaults are set with `@Cursor settings`. Cursor's own pages disagree on where the channel default sits in the order. (snippet) — [Cursor Slack integration](https://cursor.com/docs/integrations/slack)
 - Cursor forum reports (community, unverified): routing rules bias but do not force the choice; a single default repo is awkward for multi-repo setups; wrong repo or branch selections occur. (snippet) — [Cursor forum](https://forum.cursor.com/t/slack-integration-wrong-repo-branch/107202)
 - Copilot in Slack: a default repository is set at setup; `@GitHub settings` sets channel defaults with the first repo as primary; "If a channel has no defaults, the repository from your first session there becomes the default." In DMs there is no default, so the prompt must name the repo. — [Copilot Slack integration](https://docs.github.com/en/copilot/how-tos/copilot-integrations/integrate-cloud-agent-with-slack)
@@ -220,12 +235,14 @@ Products resolve a repo from chat through a fixed fallback chain: explicit `owne
 - Vibe Kanban registers a repo as a display name plus a local path. — [Vibe Kanban projects and repositories](https://vibekanban.com/docs/settings/projects-repositories.md)
 
 ### Inferences
+
 - A workable resolution order for a personal assistant: explicit `owner/repo` or URL; exact match on a registered project name or alias; fuzzy match against repos the GitHub App installation can list; the conversation's last-used project; then ask. Always echo the resolved repo and branch in the first reply, since the documented failure mode is silently choosing the wrong repo.
 - Auto-registration on first use is what Copilot does for channels (first session becomes the default) and what Cursor and Devin do for environments (agent-led setup on first run). The pattern is: resolve, create a project record with defaults, run, then offer to save what was learned.
 - Scope the default to the conversation, not only globally: both Slack integrations ended up with per-channel defaults on top of a global one.
 - The access list should be the source of truth: if the App cannot see the repo, the right response is a link to grant access, not a guess.
 
 ### Gaps
+
 - Codex and Devin Slack or chat repo resolution were not researched from primary sources.
 - No product documentation of user-defined aliases for repos was found.
 - Whether `repo=` overrides routing rules at Cursor is not officially stated.
@@ -234,9 +251,11 @@ Products resolve a repo from chat through a fixed fallback chain: explicit `owne
 ## 6. Lifecycle: suspend/resume, warm checkouts, garbage collection, previews
 
 ### Takeaway
+
 State is kept in three tiers with different lifetimes: the conversation and branch (kept indefinitely), a paused VM or worktree (minutes to days, reclaimable), and the environment snapshot (rebuilt on a schedule). Resuming days later means rebuilding the machine from the snapshot plus the pushed branch, so anything unpushed or running is lost.
 
 ### Cited Findings
+
 - Claude Code cloud: "after a few minutes without activity, a session's VM pauses with its files saved. Your next message restores the same VM". A paused VM can later be reclaimed; reopening then "provisions a fresh VM" with conversation history restored but shell commands, subagents and session-scoped scheduled tasks not restored. — [Cloud environments](https://code.claude.com/docs/en/cloud-environments.md); [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web)
 - Claude: the setup script does not run on restore after idle; env var changes reach a session only when its VM is next restored or rebuilt. — [Cloud environments](https://code.claude.com/docs/en/cloud-environments.md)
 - Codex: container cache up to 12 hours, maintenance script on resume. — [Codex cloud environment](https://learn.chatgpt.com/docs/environments/cloud-environment)
@@ -253,6 +272,7 @@ State is kept in three tiers with different lifetimes: the conversation and bran
 - Phone use: Claude cloud sessions keep running "after you close your laptop, and you can check on it or steer it from any device"; Projects group threads into Ready for review, Waiting on you, Working, Landing, Idle and Resolved. — [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web); [Claude Code Projects](https://code.claude.com/docs/en/claude-projects.md)
 
 ### Inferences
+
 - A simple, defensible rule set: push after every meaningful step; pause the workspace after minutes of idleness; delete it once the PR is merged or closed or after N days idle, but only if nothing is uncommitted or unpushed; keep the branch and transcript indefinitely.
 - "Resume days later" should be designed as a rebuild (snapshot plus `git fetch` plus checkout of the task branch plus start script), since every vendor documents that paused machines are eventually reclaimed. Pause and resume is an optimisation on top.
 - Keep the warm per-project checkout fresh with a scheduled fetch and dependency refresh (Devin's 24-hour rebuild, devcontainer `updateContentCommand`, Codex maintenance script) so a new task starts close to the latest default branch.
@@ -260,6 +280,7 @@ State is kept in three tiers with different lifetimes: the conversation and bran
 - For phone review, a private-by-default HTTPS URL per workspace with an auth gate, waking the VM on request, is the pattern at both persistent-VM providers; it needs the project record to name a preview command and port.
 
 ### Gaps
+
 - Exact idle and reclaim timeouts for Claude Code cloud ("a few minutes", "a period of inactivity") are not stated numerically.
 - Preview URL features for Devin, Cursor cloud, Jules and Daytona were not confirmed from primary sources.
 - Current Devin sleep behaviour is supported only by a 2024 post via a search snippet.
@@ -268,9 +289,11 @@ State is kept in three tiers with different lifetimes: the conversation and bran
 ## 7. Portability: one project definition for the owner's sandbox or an external harness
 
 ### Takeaway
+
 An external harness needs only a repo URL, a ref, a prompt and its own access to the repo; everything else (setup, secrets, network) lives in the harness's own environment record or in files committed to the repo. A portable project definition therefore puts as much as possible in the repo and keeps the per-harness part to a thin mapping.
 
 ### Cited Findings
+
 - What travels with the repo into Claude cloud threads: "The `CLAUDE.md` in each of the project's repositories, but not the repositories' `.mcp.json` servers or `.claude/settings.json` hooks, permission rules, and `env`"; "Cloud threads don't pick up anything from the Claude Code setup on your own machine." — [Claude Code Projects](https://code.claude.com/docs/en/claude-projects.md)
 - Claude's documented way to make setup portable across local and cloud is a repo-committed SessionStart hook that checks `CLAUDE_CODE_REMOTE`; hooks "run in both local and cloud sessions". It does not run in multi-repo sessions or in project threads. — [Cloud environments](https://code.claude.com/docs/en/cloud-environments.md)
 - Handing off from local to cloud needs the ref on the remote: "push first if you have local commits"; if the branch is missing the session starts "from a pushed commit from your branch's history, or the repository's default branch." — [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web)
@@ -281,6 +304,7 @@ An external harness needs only a repo URL, a ref, a prompt and its own access to
 - Vibe Kanban shows the harness-agnostic layer in practice: one workspace model drives Claude Code, Codex, Gemini CLI, OpenCode, Amp, Cursor CLI and others. — [Vibe Kanban docs index](https://vibekanban.com/docs/llms.txt)
 
 ### Inferences
+
 - Split the project definition in two. Portable part, in the repo: AGENTS.md with build, test and lint commands; a single idempotent setup script (for example `scripts/agent-setup.sh`) that every harness's config file calls in one line; a start/dev command and port. Owner-side part, in the project record: repo URL, default branch, aliases, secret names with the hosts they apply to, network allowlist, and per-harness bindings (environment id, GitHub App installation).
 - The hand-off contract to any external harness is then `{repo URL, base ref, task branch name, prompt}` plus a pointer to the harness's environment. The return contract is `{branch, PR URL, status}`. Using the branch as the exchange format is what every teleport or handoff feature found here does.
 - Because secrets and network policy cannot be exported, a task that needs a secret is only portable to harnesses where that secret has been registered; the project record should say which harnesses are "ready" for the project.
@@ -288,6 +312,7 @@ An external harness needs only a repo URL, a ref, a prompt and its own access to
 - The same definition should drive the owner's sandbox: the owner-side runner reads the same setup script and AGENTS.md, so "runs in my VM" and "runs at a third party" differ only in who mints the git credential and who enforces egress.
 
 ### Gaps
+
 - No cross-vendor standard for agent environment definitions was found; devcontainer.json is the closest and only Ona was confirmed to consume it.
 - Amp, T3 Code and Nimbalyst portability or config files were not confirmed from primary sources.
 - Whether any harness exposes an API that accepts repo URL, ref and prompt in one call was not researched here (Devin and Cursor APIs are mentioned in their docs but were not read).

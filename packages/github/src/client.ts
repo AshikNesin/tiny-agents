@@ -81,7 +81,7 @@ const compareSchema = z.looseObject({
   files: z.array(z.looseObject({ additions: z.number(), deletions: z.number() })).optional(),
 });
 
-export interface BranchComparison {
+interface BranchComparison {
   ahead: number;
   commits: Array<{ sha: string; subject: string }>;
   files: number;

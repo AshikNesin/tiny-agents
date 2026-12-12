@@ -52,7 +52,7 @@ function keyLabel(key: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `key-${safe}`.slice(0, 48);
+  return `key-${safe}`.slice(0, 32);
 }
 
 function instructions(input: WorkerStart): string {

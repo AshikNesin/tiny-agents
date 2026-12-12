@@ -52,11 +52,11 @@ The cost of adding a provider is the other problem. `HarnessInstance` in `packag
 
 **Problem.** The repository already uses "harness" for two unrelated sockets: `PluginParts.harnesses` for bot chat engines (`packages/plugin/src/index.ts:71`) and `PluginSurface.codeHarness` for Code drivers (`apps/web/src/server/plugins.ts:55-58`). **Choice.** Call the new thing a Worker: an own-sandbox agent (Native on pi-durable, Claude Code) or an external party (Amp, T3 Code, Shelley). **Cost.** One more term; the gain is that it cannot be confused with the other two.
 
-| Noun | Holds | Authority for it | Closest thing today |
-|---|---|---|---|
-| Project | `owner/name`, base branch, aliases, policy, secret names, one opaque binding per worker | The owner (record) and the repository (`AGENTS.md`, `.tiny-agents/code.json`) | `code_projects` minus `checkout_path` |
-| Task | Project, branch, base commit, pull request number, worker reference, asker per turn | GitHub for what was produced; the worker for whether it is running | `code_threads` + `code_runs` + `code_handoffs` |
-| Worker | Five verbs and declared capabilities | Its own package | `HarnessInstance`, narrowed |
+| Noun    | Holds                                                                                   | Authority for it                                                              | Closest thing today                            |
+| ------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| Project | `owner/name`, base branch, aliases, policy, secret names, one opaque binding per worker | The owner (record) and the repository (`AGENTS.md`, `.tiny-agents/code.json`) | `code_projects` minus `checkout_path`          |
+| Task    | Project, branch, base commit, pull request number, worker reference, asker per turn     | GitHub for what was produced; the worker for whether it is running            | `code_threads` + `code_runs` + `code_handoffs` |
+| Worker  | Five verbs and declared capabilities                                                    | Its own package                                                               | `HarnessInstance`, narrowed                    |
 
 ## One socket of five verbs; the rich contract becomes optional
 
@@ -71,16 +71,24 @@ interface Worker {
   id: string;
   capabilities: {
     runsOn: "own-sandbox" | "external";
-    push: boolean;            // can call back; polling still runs
+    push: boolean; // can call back; polling still runs
     cancel: boolean;
-    steer: boolean;           // send can interrupt, not only queue
+    steer: boolean; // send can interrupt, not only queue
     returns: "worktree" | "branch" | "pull-request";
     idempotentStart: boolean; // accepts a caller key or caller-made id
   };
-  start(i: { key: string; binding: unknown; branch: string; baseRef: string; brief: string }):
-    Promise<{ ref: string; url?: string }>;
+  start(i: {
+    key: string;
+    binding: unknown;
+    branch: string;
+    baseRef: string;
+    brief: string;
+  }): Promise<{ ref: string; url?: string }>;
   send(ref: string, message: string, o: { key: string; steer?: boolean }): Promise<void>;
-  status(ref: string): Promise<{ state: "queued" | "running" | "needs_input" | "idle" | "failed" | "cancelled"; note?: string }>;
+  status(ref: string): Promise<{
+    state: "queued" | "running" | "needs_input" | "idle" | "failed" | "cancelled";
+    note?: string;
+  }>;
   result(ref: string): Promise<{ summary: string; branch?: string; pullRequestUrl?: string }>;
   cancel(ref: string): Promise<void>; // throws "unsupported" when capabilities.cancel is false
 }
@@ -96,12 +104,12 @@ interface Worker {
 
 **Comparison of contract sizes (verified from the files named).**
 
-| Contract | Required | Optional | Built for |
-|---|---|---|---|
-| `HarnessInstance`, `packages/code/src/contracts/harness.ts` | 13 members | about 25 | A UI that shows the thread live |
-| T3 `ProviderAdapterV2` session runtime, [ProviderAdapter.ts](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/ProviderAdapter.ts) | 9 methods plus an event stream | 7 | Owning approvals, rollback and fork for hosted agents |
-| T3 outside-agent tools, [outside-agents doc](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md) | launch, send, wait, read, interrupt | project, worktree and pull-request tools | Being driven by another program |
-| Proposed Worker | start, send, status, result | cancel, push | Delegating and reading a result |
+| Contract                                                                                                                                                         | Required                            | Optional                                 | Built for                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------- | ----------------------------------------------------- |
+| `HarnessInstance`, `packages/code/src/contracts/harness.ts`                                                                                                      | 13 members                          | about 25                                 | A UI that shows the thread live                       |
+| T3 `ProviderAdapterV2` session runtime, [ProviderAdapter.ts](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/ProviderAdapter.ts) | 9 methods plus an event stream      | 7                                        | Owning approvals, rollback and fork for hosted agents |
+| T3 outside-agent tools, [outside-agents doc](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md)                                          | launch, send, wait, read, interrupt | project, worktree and pull-request tools | Being driven by another program                       |
+| Proposed Worker                                                                                                                                                  | start, send, status, result         | cancel, push                             | Delegating and reading a result                       |
 
 **Alternatives that lost.** Adopting ACP as the socket is tempting because about 65 agents speak it, but ACP defines only a stdio transport, names the workspace as a `cwd` on the agent's own filesystem, returns only a stop reason, and has no completion push for a disconnected client ([ACP transports](https://agentclientprotocol.com/protocol/transports), [ACP prompt turn](https://agentclientprotocol.com/protocol/prompt-turn)); Amp, Jules, Devin and Shelley are not on its agent list. OpenClaw's ACP defaults also show its sharpest edge: with no terminal, a write prompt aborts the session with `PermissionPromptUnavailableError` ([OpenClaw ACP setup](https://docs.openclaw.ai/tools/acp-agents-setup)). ACP fits later as one worker package that drives local CLIs in the own sandbox. A2A lost because no surveyed coding harness documents an A2A endpoint. Borrowing T3's capability rule costs nothing and is kept: "Declare only what the provider actually supports" and "Orchestration and clients read declared capabilities, never provider names" ([providers doc](https://github.com/pingdotgg/t3code/blob/main/docs/internals/03_providers.md)).
 
@@ -113,16 +121,16 @@ interface Worker {
 
 Rows for Amp, T3 Code and Shelley are verified from documentation or source unless a cell says otherwise; none was executed.
 
-| Worker | start | send | status | result | cancel | Push | Repo access |
-|---|---|---|---|---|---|---|---|
-| Native / Claude Code on own sandbox | App makes worktree and branch, then `createThread` | `send` (steer or queue) | Hub events in process | Last answer; app reads the branch itself | `interrupt` | In-process `turn_ended` | App's `gh`, vault token or GitHub App token (ADR 0022, 0058) |
-| Amp ([API](https://ampcode.com/api/external)) | `POST /api/v2/threads` with `message`, `project`, `title`, `labels`; 201 with `id`, `url` | `POST /threads/{id}/messages`, optional `messageID` idempotency key and `steer`; 202 | Poll `GET /threads/{id}/metadata`, `agentState.state` of `working`, `idle`, `awaiting_approval`, `error`; trails by about 10 s | `GET /threads/{id}/messages`; commits carry an `Amp-Thread-ID` trailer; branch or pull request fields unverified | None found (unverified) | None documented outbound | The Amp project; how an orb gets push rights is unread |
-| T3 Code ([MCP at `/mcp`](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md)) | `t3_thread_launch` with a project id and worktree base | `t3_thread_send` | `t3_thread_wait`, `t3_thread_read`; run statuses include `waiting`, `completed`, `failed`, `cancelled` | `t3_thread_read`, `t3_worktree_status`, `pull_request_create` | `t3_thread_interrupt` | MCP Events webhooks, 1-hour leases, last 1,000 milestones in memory | The T3 server's own git credentials and `GH_TOKEN` |
-| Shelley on exe.dev ([API.md](https://github.com/boldsoftware/shelley/blob/main/API.md)) | `POST /api/conversations/new` with `message`, `cwd`, `model` | `POST /api/conversation/<id>/chat`, `queue` | `GET /api/conversation/<id>`; `conversation_state.working` | Transcript plus `/api/git/diffs`; no pull request object | `POST /api/conversation/<id>/cancel` | `POST /api/conversation/<id>/hooks` end-of-turn webhook; body and retries unread | exe.dev GitHub integration, clone through `github.int.exe.xyz` |
-| Cursor cloud agents ([API](https://docs.grok.com/build/agents-window/cloud-agent/api/endpoints), public beta) | `POST /v1/agents` with `repos[].url`, `autoCreatePR` | `POST /v1/agents/{id}/runs` | Run status or SSE | `result`, `git.branches[].prUrl` | Run cancel endpoint | SSE; webhooks "coming soon" | Not read |
-| Jules ([API](https://jules.google/docs/api/reference/), alpha) | `POST /sessions` with a source and `AUTO_CREATE_PR` | `:sendMessage` | Poll `GET /sessions/{id}` | `outputs.pullRequest.url` | Not found | None found | Jules GitHub app |
-| Copilot cloud agent ([REST](https://docs.github.com/en/rest/agent-tasks/agent-tasks), preview) | `POST /agents/repos/{owner}/{repo}/tasks` | Not on the page read | `GET` task | `artifacts[]` of `pull` or `branch` | Not found | Not found | User token with "Agent tasks" |
-| Codex, Claude Code, OpenCode, Droid as local CLIs | `codex exec`, `claude -p`, `opencode run`, `droid exec` in a checkout | `resume` by session id | Stream while attached | Final message; changes left in the tree | Signal or interrupt | Only while attached | The machine's own credentials |
+| Worker                                                                                                        | start                                                                                     | send                                                                                 | status                                                                                                                         | result                                                                                                           | cancel                               | Push                                                                             | Repo access                                                    |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Native / Claude Code on own sandbox                                                                           | App makes worktree and branch, then `createThread`                                        | `send` (steer or queue)                                                              | Hub events in process                                                                                                          | Last answer; app reads the branch itself                                                                         | `interrupt`                          | In-process `turn_ended`                                                          | App's `gh`, vault token or GitHub App token (ADR 0022, 0058)   |
+| Amp ([API](https://ampcode.com/api/external))                                                                 | `POST /api/v2/threads` with `message`, `project`, `title`, `labels`; 201 with `id`, `url` | `POST /threads/{id}/messages`, optional `messageID` idempotency key and `steer`; 202 | Poll `GET /threads/{id}/metadata`, `agentState.state` of `working`, `idle`, `awaiting_approval`, `error`; trails by about 10 s | `GET /threads/{id}/messages`; commits carry an `Amp-Thread-ID` trailer; branch or pull request fields unverified | None found (unverified)              | None documented outbound                                                         | The Amp project; how an orb gets push rights is unread         |
+| T3 Code ([MCP at `/mcp`](https://github.com/pingdotgg/t3code/blob/main/docs/user/outside-agents.md))          | `t3_thread_launch` with a project id and worktree base                                    | `t3_thread_send`                                                                     | `t3_thread_wait`, `t3_thread_read`; run statuses include `waiting`, `completed`, `failed`, `cancelled`                         | `t3_thread_read`, `t3_worktree_status`, `pull_request_create`                                                    | `t3_thread_interrupt`                | MCP Events webhooks, 1-hour leases, last 1,000 milestones in memory              | The T3 server's own git credentials and `GH_TOKEN`             |
+| Shelley on exe.dev ([API.md](https://github.com/boldsoftware/shelley/blob/main/API.md))                       | `POST /api/conversations/new` with `message`, `cwd`, `model`                              | `POST /api/conversation/<id>/chat`, `queue`                                          | `GET /api/conversation/<id>`; `conversation_state.working`                                                                     | Transcript plus `/api/git/diffs`; no pull request object                                                         | `POST /api/conversation/<id>/cancel` | `POST /api/conversation/<id>/hooks` end-of-turn webhook; body and retries unread | exe.dev GitHub integration, clone through `github.int.exe.xyz` |
+| Cursor cloud agents ([API](https://docs.grok.com/build/agents-window/cloud-agent/api/endpoints), public beta) | `POST /v1/agents` with `repos[].url`, `autoCreatePR`                                      | `POST /v1/agents/{id}/runs`                                                          | Run status or SSE                                                                                                              | `result`, `git.branches[].prUrl`                                                                                 | Run cancel endpoint                  | SSE; webhooks "coming soon"                                                      | Not read                                                       |
+| Jules ([API](https://jules.google/docs/api/reference/), alpha)                                                | `POST /sessions` with a source and `AUTO_CREATE_PR`                                       | `:sendMessage`                                                                       | Poll `GET /sessions/{id}`                                                                                                      | `outputs.pullRequest.url`                                                                                        | Not found                            | None found                                                                       | Jules GitHub app                                               |
+| Copilot cloud agent ([REST](https://docs.github.com/en/rest/agent-tasks/agent-tasks), preview)                | `POST /agents/repos/{owner}/{repo}/tasks`                                                 | Not on the page read                                                                 | `GET` task                                                                                                                     | `artifacts[]` of `pull` or `branch`                                                                              | Not found                            | Not found                                                                        | User token with "Agent tasks"                                  |
+| Codex, Claude Code, OpenCode, Droid as local CLIs                                                             | `codex exec`, `claude -p`, `opencode run`, `droid exec` in a checkout                     | `resume` by session id                                                               | Stream while attached                                                                                                          | Final message; changes left in the tree                                                                          | Signal or interrupt                  | Only while attached                                                              | The machine's own credentials                                  |
 
 Three readings of this table matter. Amp is the only priority worker reachable purely over REST with a bearer token and a vendor-hosted executor; T3 Code and Shelley both need a machine the owner hosts. Outbound completion webhooks are rare: only T3 Code and Shelley document one. And nearly every cloud API here is alpha, beta or preview, so each adapter should be expected to break and must be isolated in its own package.
 
@@ -226,31 +234,31 @@ Token figures are estimates for what passes through the bot's context; the worke
 
 **On the own sandbox.**
 
-| Step | Who acts | What happens | Bot tokens (estimate) |
-|---|---|---|---|
-| 1 | Owner | "Fix bug X in acme/api" | message itself |
-| 2 | Bot, one tool call | `code_start({ project: "acme/api", goal, done_when })` | 80 to 200 output |
-| 3 | App | Resolve project; write Task row and branch `ta/fix-x`; fetch; `git worktree add`; run setup; start the worker's turn | 0 |
-| 4 | App to bot | "Started T-12 on acme/api, branch ta/fix-x, worker pi. The result will arrive here." | about 40 |
-| 5 | Bot | One line to the owner; turn ends | about 20 output |
-| 6 | Worker | Explores, edits, commits on the branch | 0 for the bot |
-| 7 | App | Turn ended: run the check; on failure send the output tail back, at most twice | 0 |
-| 8 | App | Check passed: push, open draft PR #214; write the finish to the outbox | 0 |
-| 9 | App to bot, new turn | Structured finish | 100 to 250 |
-| 10 | Bot | Two sentences to the owner with the PR link | 60 to 100 output |
+| Step | Who acts             | What happens                                                                                                         | Bot tokens (estimate) |
+| ---- | -------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| 1    | Owner                | "Fix bug X in acme/api"                                                                                              | message itself        |
+| 2    | Bot, one tool call   | `code_start({ project: "acme/api", goal, done_when })`                                                               | 80 to 200 output      |
+| 3    | App                  | Resolve project; write Task row and branch `ta/fix-x`; fetch; `git worktree add`; run setup; start the worker's turn | 0                     |
+| 4    | App to bot           | "Started T-12 on acme/api, branch ta/fix-x, worker pi. The result will arrive here."                                 | about 40              |
+| 5    | Bot                  | One line to the owner; turn ends                                                                                     | about 20 output       |
+| 6    | Worker               | Explores, edits, commits on the branch                                                                               | 0 for the bot         |
+| 7    | App                  | Turn ended: run the check; on failure send the output tail back, at most twice                                       | 0                     |
+| 8    | App                  | Check passed: push, open draft PR #214; write the finish to the outbox                                               | 0                     |
+| 9    | App to bot, new turn | Structured finish                                                                                                    | 100 to 250            |
+| 10   | Bot                  | Two sentences to the owner with the PR link                                                                          | 60 to 100 output      |
 
 The bot makes **one tool call and takes two turns**, with roughly 300 to 600 new tokens through its context plus two reads of its cached prefix. The owner's remaining step is reviewing the pull request. Today the same job costs the same call, a finish of up to about 450 tokens of unverified prose, the standing section on every turn, a manual Create PR click, and no check evidence. If the second turn lands after the cache lifetime, the prefix is written again at 1.25 times input price on a five-minute cache; a one-hour cache costs 2 times on write and pays for itself if it turns one later miss into a hit (researcher's reading of the [pricing table](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)).
 
 **On Amp.** Steps 1, 2, 4, 5, 9 and 10 are identical, which is the point of the socket. The app's side differs:
 
-| Step | Who acts | What happens | Verified? |
-|---|---|---|---|
-| 3a | App | `POST https://ampcode.com/api/v2/threads` with the brief as `message`, the project's Amp binding as `project`, `title`, `labels: [task id]`; 201 with thread `id` and `url` | Endpoint and fields verified from docs; not run |
-| 3b | App | The brief tells Amp to work on branch `ta/fix-x` and push it | Inference; whether an orb can push to GitHub is unread |
-| 6 | Amp orb | Works in Amp's cloud sandbox | Verified from docs |
-| 7a | App watcher | Poll `GET /threads/{id}/metadata` on a timer; ignore `idle` until `working` was seen; `awaiting_approval` becomes `needs_input` | States verified; the guard is inference |
-| 7b | App | On `idle`: read `GET /threads/{id}/messages` for the summary; confirm the branch exists on GitHub | Endpoint verified; branch check is this design |
-| 8 | App | Open the draft pull request from the pushed branch; CI runs on GitHub and its result attaches to the task | Uses existing `GitHubClient`; flow not run |
+| Step | Who acts    | What happens                                                                                                                                                                | Verified?                                              |
+| ---- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 3a   | App         | `POST https://ampcode.com/api/v2/threads` with the brief as `message`, the project's Amp binding as `project`, `title`, `labels: [task id]`; 201 with thread `id` and `url` | Endpoint and fields verified from docs; not run        |
+| 3b   | App         | The brief tells Amp to work on branch `ta/fix-x` and push it                                                                                                                | Inference; whether an orb can push to GitHub is unread |
+| 6    | Amp orb     | Works in Amp's cloud sandbox                                                                                                                                                | Verified from docs                                     |
+| 7a   | App watcher | Poll `GET /threads/{id}/metadata` on a timer; ignore `idle` until `working` was seen; `awaiting_approval` becomes `needs_input`                                             | States verified; the guard is inference                |
+| 7b   | App         | On `idle`: read `GET /threads/{id}/messages` for the summary; confirm the branch exists on GitHub                                                                           | Endpoint verified; branch check is this design         |
+| 8    | App         | Open the draft pull request from the pushed branch; CI runs on GitHub and its result attaches to the task                                                                   | Uses existing `GitHubClient`; flow not run             |
 
 The bot's cost is the same as on the own sandbox plus about 15 tokens for the Amp thread link. The model is never involved in waiting.
 
@@ -258,18 +266,18 @@ The bot's cost is the same as on the own sandbox plus about 15 tokens for the Am
 
 Each row is its own pull request with its own test, and nothing after step 0 depends on guessing how a vendor behaves. Steps 1 to 4 improve today's two workers before any new provider exists, so each is useful alone.
 
-| Step | Change | Fails before, passes after | Touches |
-|---|---|---|---|
-| 0 | Spikes against the real services, no repository code: Amp, then T3 Code, then Shelley | Written answers to the questions below | Nothing |
-| 1 | Record the asker on each turn; build the structured finish; add `code_read` with parts | A follow-up from a second chat no longer redirects the first chat's finish; a bot can read the full diff stat and check output | `code.handoffs.ts`, `code.watcher.ts`, `code.ts` |
-| 2 | App runs the check after an own-sandbox turn, with a bound of two bounces | A turn that leaves the check red is reported `checks_failed` with the output tail, not `done` | `code.watcher.ts`, `code.projects.ts` |
-| 3 | Draft pull request by project policy after a passing check | A bot-started task ends with an open draft PR and no owner click | turn-end path calling `publish()` |
-| 4 | Project resolution chain, registration on first use, one `code_list`, shrunken standing prompt | "fix X in owner/repo" works for an unregistered visible repository; no "Say which project" error when the conversation has a last-used project | `code.bots.ts`, `code.ts` |
-| 5 | The generic Worker socket, plus the wrapper that exposes any `HarnessInstance` as a Worker; Native registers through it | Conformance test over five verbs passes for Native and Claude Code; `code.registry.ts` no longer names Native | `plugins.ts`, `packages/code/src/contracts/` |
-| 6 | Amp worker as its own package, with the durable poll and idempotent start | A task started on Amp survives an app restart mid-run and delivers exactly one finish | New package, one line in `plugins.ts` |
-| 7 | Checkout location moves from the project row to the own-sandbox binding, rebuilt on demand | A project works after the sandbox place changes | `code.projects.ts`, schema |
-| 8 | Optional diff-only review by policy | Findings attach to the finish and the pull request | review thread path |
-| 9 | T3 Code worker, then Shelley worker, each its own package and ADR | Same conformance test | New packages |
+| Step | Change                                                                                                                  | Fails before, passes after                                                                                                                     | Touches                                          |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 0    | Spikes against the real services, no repository code: Amp, then T3 Code, then Shelley                                   | Written answers to the questions below                                                                                                         | Nothing                                          |
+| 1    | Record the asker on each turn; build the structured finish; add `code_read` with parts                                  | A follow-up from a second chat no longer redirects the first chat's finish; a bot can read the full diff stat and check output                 | `code.handoffs.ts`, `code.watcher.ts`, `code.ts` |
+| 2    | App runs the check after an own-sandbox turn, with a bound of two bounces                                               | A turn that leaves the check red is reported `checks_failed` with the output tail, not `done`                                                  | `code.watcher.ts`, `code.projects.ts`            |
+| 3    | Draft pull request by project policy after a passing check                                                              | A bot-started task ends with an open draft PR and no owner click                                                                               | turn-end path calling `publish()`                |
+| 4    | Project resolution chain, registration on first use, one `code_list`, shrunken standing prompt                          | "fix X in owner/repo" works for an unregistered visible repository; no "Say which project" error when the conversation has a last-used project | `code.bots.ts`, `code.ts`                        |
+| 5    | The generic Worker socket, plus the wrapper that exposes any `HarnessInstance` as a Worker; Native registers through it | Conformance test over five verbs passes for Native and Claude Code; `code.registry.ts` no longer names Native                                  | `plugins.ts`, `packages/code/src/contracts/`     |
+| 6    | Amp worker as its own package, with the durable poll and idempotent start                                               | A task started on Amp survives an app restart mid-run and delivers exactly one finish                                                          | New package, one line in `plugins.ts`            |
+| 7    | Checkout location moves from the project row to the own-sandbox binding, rebuilt on demand                              | A project works after the sandbox place changes                                                                                                | `code.projects.ts`, schema                       |
+| 8    | Optional diff-only review by policy                                                                                     | Findings attach to the finish and the pull request                                                                                             | review thread path                               |
+| 9    | T3 Code worker, then Shelley worker, each its own package and ADR                                                       | Same conformance test                                                                                                                          | New packages                                     |
 
 **What to test against the real services first.** For Amp, with a personal access token: whether an orb can push a named branch to the GitHub repository behind an Amp project and how that access is granted; whether any cancel or stop exists in the part of the REST reference that was truncated; what a repeated `POST /threads` does and whether threads can be found by label; whether thread metadata exposes a branch or pull request; how long after the last message `agentState` settles. For T3 Code: completing the PKCE OAuth flow to `/mcp` from a server process and where the 30-day sign-in is kept; the full `t3_thread_launch` input (it was not read); whether a webhook lease can be renewed unattended; and reachability from the app, since `/mcp` requires `https://` or `localhost`. For Shelley: the JSON body and retry behaviour of the end-of-turn webhook, and the exact response of `POST /api/conversations/new`; its client is marked "EXPERIMENTAL and may change without notice". From the cloud session used for this research, an earlier memory note records that plain HTTPS calls to a provider worked through the proxy while SSH on a non-standard port was refused, so the Amp REST spike can run from a cloud session and anything needing SSH needs the owner's machine.
 

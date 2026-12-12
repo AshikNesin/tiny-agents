@@ -144,6 +144,25 @@ describe("amp worker", () => {
     expect(Object.keys(sent[0]!.body as object)).toEqual(["message", "title", "labels"]);
   });
 
+  it("keeps the key label within Amp's 32 characters for the app's 32-character task keys", async () => {
+    const { worker, sent } = setup([{ status: 201, body: { thread: { id: "T-3" } } }]);
+
+    await worker.start({
+      key: "87272d55a4d440a697eb404b46f1eb47",
+      binding: "",
+      repo: "acme/website",
+      branch: "b",
+      baseRef: "main",
+      title: "T",
+      brief: "Do it.",
+    });
+
+    expect((sent[0]!.body as { labels: string[] }).labels).toEqual([
+      "tiny-agents",
+      "key-87272d55a4d440a697eb404b46f1",
+    ]);
+  });
+
   it("sends a follow-up with a message id that is the same for the same key", async () => {
     const accepted = { status: 202, body: { thread: { id: "T-1" }, messageID: "M-x" } };
     const { worker, sent } = setup([accepted, accepted, accepted]);

@@ -8,14 +8,14 @@ import { projectSettings, projectThread, repoOf, scriptsFor } from "./code.proje
 import { runsOf } from "./code.runs";
 import { sendTurn } from "./code.turns";
 
-export const CHECK_WORKFLOW = "check";
+const CHECK_WORKFLOW = "check";
 export const MAX_CHECK_BOUNCES = 2;
 const BOUNCE_TAIL = 3_000;
 const REPORT_TAIL = 600;
 
 export type TurnFinish = { bounced: true } | { bounced: false; lines: string[] };
 
-export interface PublishedPull {
+interface PublishedPull {
   url: string;
   draft: boolean;
 }
