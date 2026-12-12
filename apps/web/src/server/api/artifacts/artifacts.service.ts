@@ -1,13 +1,13 @@
-import { createHash } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import type {
-  ArtifactCommit,
-  ArtifactKind,
-  ArtifactRef,
-  ArtifactSnapshot,
+import {
+  kindOfName,
+  type ArtifactCommit,
+  type ArtifactRef,
+  type ArtifactSnapshot,
 } from "@tiny-agents/agent";
-import { artifacts, artifactVersions, db } from "../../db";
+import { artifacts, artifactSeen, artifactVersions, db } from "../../db";
 import type {
   ArtifactDetail,
   ArtifactVersion,
@@ -21,34 +21,51 @@ export interface NewArtifact {
   botId: string;
   conversationId: string;
   sourceKey: string;
-  slug: string;
   title: string;
-  kind: ArtifactKind;
-  language?: string;
+  name: string;
   content: string;
 }
 
 export interface ArtifactChange {
+  botId: string;
   conversationId: string;
   sourceKey: string;
   slug: string;
   baseSeq: number;
   op: Exclude<ArtifactVersionOp, "create">;
   title?: string;
+  name?: string;
   content: string;
   author?: "bot" | "owner";
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-function refOf(row: ArtifactRow, seq = row.headSeq): ArtifactRef {
+const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+function newSlug(): string {
+  const bytes = randomBytes(6);
+  let out = "art_";
+  for (const byte of bytes) out += ID_ALPHABET[byte % ID_ALPHABET.length];
+  return out;
+}
+
+function nameOf(row: ArtifactRow): string {
+  return row.name ?? `${row.slug}.${row.kind === "markdown" ? "md" : (row.language ?? "txt")}`;
+}
+
+function refOf(row: ArtifactRow, seq = row.headSeq, conversationId?: string): ArtifactRef {
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
+    name: nameOf(row),
     kind: row.kind,
     language: row.language,
     seq,
+    ...(conversationId !== undefined
+      ? { updatedAt: row.updatedAt.toISOString(), here: row.conversationId === conversationId }
+      : {}),
   };
 }
 
@@ -61,33 +78,55 @@ function versionBySource(sourceKey: string) {
     .get();
 }
 
-function inConversation(conversationId: string, slug: string) {
-  return and(eq(artifacts.conversationId, conversationId), eq(artifacts.slug, slug));
+function findRow(botId: string, slug: string, conversationId: string): ArtifactRow | undefined {
+  return db
+    .select()
+    .from(artifacts)
+    .where(and(eq(artifacts.botId, botId), eq(artifacts.slug, slug)))
+    .orderBy(desc(sql`${artifacts.conversationId} = ${conversationId}`), desc(artifacts.updatedAt))
+    .get();
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function markSeen(tx: Tx | typeof db, artifactId: string, conversationId: string, seq: number) {
+  tx.insert(artifactSeen)
+    .values({ artifactId, conversationId, seq })
+    .onConflictDoUpdate({
+      target: [artifactSeen.artifactId, artifactSeen.conversationId],
+      set: { seq },
+    })
+    .run();
+}
+
+function unusedSlug(tx: Tx, botId: string): string {
+  for (let tries = 0; tries < 5; tries++) {
+    const slug = newSlug();
+    const taken = tx
+      .select({ id: artifacts.id })
+      .from(artifacts)
+      .where(and(eq(artifacts.botId, botId), eq(artifacts.slug, slug)))
+      .get();
+    if (!taken) return slug;
+  }
+  throw new Error("Could not pick a free artifact id; try again.");
 }
 
 export function createArtifact(input: NewArtifact): ArtifactRef {
   return db.transaction((tx) => {
     const replayed = versionBySource(input.sourceKey);
     if (replayed) return refOf(replayed.artifact, replayed.seq);
-    const existing = tx
-      .select()
-      .from(artifacts)
-      .where(inConversation(input.conversationId, input.slug))
-      .get();
-    if (existing) {
-      throw new Error(
-        `This chat already has an artifact "${input.slug}" at version ${existing.headSeq}. Change it with edit_artifact or rewrite_artifact, or pick another slug.`,
-      );
-    }
+    const { kind, language } = kindOfName(input.name);
     const row = tx
       .insert(artifacts)
       .values({
         botId: input.botId,
         conversationId: input.conversationId,
-        slug: input.slug,
+        slug: unusedSlug(tx, input.botId),
         title: input.title,
-        kind: input.kind,
-        language: input.kind === "code" ? (input.language ?? null) : null,
+        name: input.name,
+        kind,
+        language,
         headSeq: 1,
       })
       .returning()
@@ -101,8 +140,10 @@ export function createArtifact(input: NewArtifact): ArtifactRef {
         content: input.content,
         contentSha256: sha256(input.content),
         sourceKey: input.sourceKey,
+        conversationId: input.conversationId,
       })
       .run();
+    markSeen(tx, row.id, input.conversationId, 1);
     return refOf(row);
   });
 }
@@ -111,24 +152,25 @@ export function commitArtifact(change: ArtifactChange): ArtifactCommit | undefin
   return db.transaction((tx) => {
     const replayed = versionBySource(change.sourceKey);
     if (replayed) return { artifact: refOf(replayed.artifact, replayed.seq) };
-    const row = tx
-      .select()
-      .from(artifacts)
-      .where(inConversation(change.conversationId, change.slug))
-      .get();
+    const row = findRow(change.botId, change.slug, change.conversationId);
     if (!row) return undefined;
     return appendVersion(tx, row, change);
   });
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 function appendVersion(
   tx: Tx,
   row: ArtifactRow,
-  change: Omit<ArtifactChange, "conversationId" | "slug">,
+  change: Omit<ArtifactChange, "botId" | "slug" | "conversationId"> & { conversationId?: string },
 ): ArtifactCommit {
   if (row.headSeq !== change.baseSeq) return { stale: refOf(row) };
+  const renamed = change.name !== undefined && change.name !== nameOf(row);
+  const shape = renamed ? kindOfName(change.name!) : undefined;
+  if (shape && shape.kind !== row.kind) {
+    throw new Error(
+      `${change.name} would show as ${shape.kind}, but ${row.slug} is ${row.kind}. Keep the extension, or create a new artifact.`,
+    );
+  }
   const seq = row.headSeq + 1;
   const title = change.title ?? row.title;
   tx.insert(artifactVersions)
@@ -141,15 +183,22 @@ function appendVersion(
       contentSha256: sha256(change.content),
       sourceKey: change.sourceKey,
       author: change.author ?? "bot",
+      conversationId: change.conversationId ?? null,
     })
     .run();
   const updated = tx
     .update(artifacts)
-    .set({ headSeq: seq, title, updatedAt: new Date() })
+    .set({
+      headSeq: seq,
+      title,
+      updatedAt: new Date(),
+      ...(renamed ? { name: change.name, language: shape!.language } : {}),
+    })
     .where(and(eq(artifacts.id, row.id), eq(artifacts.headSeq, row.headSeq)))
     .returning()
     .get();
   if (!updated) throw new Error(`Artifact "${row.slug}" changed while saving; try again.`);
+  if (change.conversationId) markSeen(tx, row.id, change.conversationId, seq);
   return { artifact: refOf(updated) };
 }
 
@@ -162,25 +211,39 @@ function versionRow(artifactId: string, seq: number): VersionRow | undefined {
 }
 
 export function readArtifact(
+  botId: string,
   conversationId: string,
   slug: string,
   seq?: number,
 ): ArtifactSnapshot | undefined {
-  const row = db.select().from(artifacts).where(inConversation(conversationId, slug)).get();
+  const row = findRow(botId, slug, conversationId);
   if (!row) return undefined;
   const version = versionRow(row.id, seq ?? row.headSeq);
   if (!version) return undefined;
+  if (version.seq === row.headSeq) markSeen(db, row.id, conversationId, version.seq);
   return { ...refOf(row, version.seq), title: version.title, content: version.content };
 }
 
-export function listArtifacts(conversationId: string): ArtifactRef[] {
+export function seenSeq(botId: string, conversationId: string, slug: string): number | undefined {
+  const row = findRow(botId, slug, conversationId);
+  if (!row) return undefined;
+  return db
+    .select({ seq: artifactSeen.seq })
+    .from(artifactSeen)
+    .where(
+      and(eq(artifactSeen.artifactId, row.id), eq(artifactSeen.conversationId, conversationId)),
+    )
+    .get()?.seq;
+}
+
+export function listArtifacts(botId: string, conversationId: string): ArtifactRef[] {
   return db
     .select()
     .from(artifacts)
-    .where(eq(artifacts.conversationId, conversationId))
-    .orderBy(asc(artifacts.createdAt))
+    .where(eq(artifacts.botId, botId))
+    .orderBy(desc(artifacts.updatedAt), asc(artifacts.createdAt))
     .all()
-    .map((row) => refOf(row));
+    .map((row) => refOf(row, row.headSeq, conversationId));
 }
 
 function ownedRow(botId: string, artifactId: string): ArtifactRow {

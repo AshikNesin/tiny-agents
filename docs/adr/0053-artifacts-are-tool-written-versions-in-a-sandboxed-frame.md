@@ -1,6 +1,8 @@
 # ADR 0053: Artifacts are tool-written versions, rendered in a sandboxed frame
 
-- Status: **accepted**
+- Status: **accepted**; the tool surface, conversation scope, model-chosen slugs
+  and `base_version` are amended by
+  [ADR 0083](0083-artifacts-belong-to-the-bot-and-three-tools-edit-them.md)
 - Date: 2026-11-28
 
 ## Context

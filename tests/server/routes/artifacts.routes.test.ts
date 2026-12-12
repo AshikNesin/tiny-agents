@@ -9,7 +9,6 @@ import { authToken, resetAppTables, seedBot } from "../fixtures";
 const app = createTestApp();
 const ownerToken = await authToken("artifacts-owner@example.com", 880_001);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 const asOwner = (path: string, init: { method?: string; json?: unknown } = {}) =>
@@ -19,12 +18,15 @@ async function seedArtifact(content = "# Plan\n\n- one\n- two\n") {
   const bot = await seedBot();
   const ref = await artifactStore.create(bot.conversationId!, {
     idempotencyKey: `key-${bot.id}-1`,
-    slug: "trip-plan",
     title: "Trip plan",
-    kind: "markdown",
+    name: "trip-plan.md",
     content,
   });
   return { bot, ref };
+}
+
+async function newChat(botId: string, conversationId: string) {
+  await db.update(bots).set({ conversationId }).where(eq(bots.id, botId));
 }
 
 describe("artifacts", () => {
@@ -38,13 +40,25 @@ describe("artifacts", () => {
     for (const id of made.splice(0)) await db.delete(users).where(eq(users.id, id));
   });
 
+  it("gives a new artifact a short server id and derives how it shows from its name", async () => {
+    const { ref } = await seedArtifact();
+    expect(ref.slug).toMatch(/^art_[a-z0-9]{6}$/);
+    expect(ref).toMatchObject({
+      title: "Trip plan",
+      name: "trip-plan.md",
+      kind: "markdown",
+      language: null,
+      seq: 1,
+    });
+  });
+
   it("keeps every change as a new version and refuses one built on an old version", async () => {
     const { bot, ref } = await seedArtifact();
     const conversation = bot.conversationId!;
 
     const edited = await artifactStore.commit(conversation, {
       idempotencyKey: "key-edit",
-      slug: "trip-plan",
+      slug: ref.slug,
       baseSeq: 1,
       op: "edit",
       content: "# Plan\n\n- one\n- three\n",
@@ -53,27 +67,26 @@ describe("artifacts", () => {
 
     const stale = await artifactStore.commit(conversation, {
       idempotencyKey: "key-stale",
-      slug: "trip-plan",
+      slug: ref.slug,
       baseSeq: 1,
       op: "rewrite",
       content: "lost",
     });
     expect(stale).toEqual({ stale: { ...ref, seq: 2 } });
 
-    expect((await artifactStore.read(conversation, "trip-plan"))?.content).toBe(
+    expect((await artifactStore.read(conversation, ref.slug))?.content).toBe(
       "# Plan\n\n- one\n- three\n",
     );
-    expect((await artifactStore.read(conversation, "trip-plan", 1))?.content).toBe(
+    expect((await artifactStore.read(conversation, ref.slug, 1))?.content).toBe(
       "# Plan\n\n- one\n- two\n",
     );
-    expect(await artifactStore.list(conversation)).toEqual([{ ...ref, seq: 2 }]);
   });
 
   it("returns the same version when a replayed tool call commits again", async () => {
-    const { bot } = await seedArtifact();
+    const { bot, ref } = await seedArtifact();
     const change = {
       idempotencyKey: "key-replay",
-      slug: "trip-plan",
+      slug: ref.slug,
       baseSeq: 1,
       op: "rewrite" as const,
       content: "v2",
@@ -81,27 +94,56 @@ describe("artifacts", () => {
     const first = await artifactStore.commit(bot.conversationId!, change);
     const again = await artifactStore.commit(bot.conversationId!, change);
     expect(again).toEqual(first);
-    expect((await artifactStore.read(bot.conversationId!, "trip-plan"))?.seq).toBe(2);
+    expect((await artifactStore.read(bot.conversationId!, ref.slug))?.seq).toBe(2);
   });
 
-  it("refuses a second artifact with the same slug in one chat", async () => {
-    const { bot } = await seedArtifact();
+  it("lets a later chat with the same bot list and continue an artifact, once it has read it", async () => {
+    const { bot, ref } = await seedArtifact();
+    await newChat(bot.id, "later-chat");
+
+    const listed = await artifactStore.list("later-chat");
+    expect(listed.map((r) => [r.slug, r.seq, r.here])).toEqual([[ref.slug, 1, false]]);
+    expect(await artifactStore.seen("later-chat", ref.slug)).toBeUndefined();
+
+    await artifactStore.read("later-chat", ref.slug);
+    expect(await artifactStore.seen("later-chat", ref.slug)).toBe(1);
+    const continued = await artifactStore.commit("later-chat", {
+      idempotencyKey: "key-later",
+      slug: ref.slug,
+      baseSeq: 1,
+      op: "rewrite",
+      content: "# Plan\n\n- continued\n",
+    });
+    expect(continued).toEqual({ artifact: { ...ref, seq: 2 } });
+    expect(await artifactStore.seen("later-chat", ref.slug)).toBe(2);
+  });
+
+  it("does not let one bot reach another bot's artifact by its id", async () => {
+    const { ref } = await seedArtifact();
+    const other = await seedBot();
+    expect(await artifactStore.read(other.conversationId!, ref.slug)).toBeUndefined();
+    expect(await artifactStore.list(other.conversationId!)).toEqual([]);
+  });
+
+  it("refuses a rename that would change how the artifact shows", async () => {
+    const { bot, ref } = await seedArtifact();
     await expect(
-      artifactStore.create(bot.conversationId!, {
-        idempotencyKey: "key-dup",
-        slug: "trip-plan",
-        title: "Again",
-        kind: "markdown",
-        content: "x",
+      artifactStore.commit(bot.conversationId!, {
+        idempotencyKey: "key-rename",
+        slug: ref.slug,
+        baseSeq: 1,
+        op: "rewrite",
+        name: "trip-plan.html",
+        content: "<p>x</p>",
       }),
-    ).rejects.toThrow(/already has an artifact "trip-plan" at version 1/);
+    ).rejects.toThrow("trip-plan.html would show as html, but " + ref.slug + " is markdown");
   });
 
   it("serves versions to the owner and restores an old one as a new version", async () => {
     const { bot, ref } = await seedArtifact();
     await artifactStore.commit(bot.conversationId!, {
       idempotencyKey: "key-rw",
-      slug: "trip-plan",
+      slug: ref.slug,
       baseSeq: 1,
       op: "rewrite",
       title: "Trip plan v2",
@@ -112,7 +154,7 @@ describe("artifacts", () => {
     const detail = await asOwner(base);
     expect(detail.status).toBe(200);
     expect(detail.body.data).toMatchObject({
-      slug: "trip-plan",
+      slug: ref.slug,
       title: "Trip plan v2",
       kind: "markdown",
       headSeq: 2,

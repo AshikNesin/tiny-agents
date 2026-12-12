@@ -45,7 +45,7 @@ function detail(kind: ArtifactKind, headSeq: number): ArtifactDetail {
 function call(kind: ArtifactKind, seq: number): ChatToolCall {
   return {
     id: "t1",
-    name: "create_artifact",
+    name: "artifact_write",
     args: {},
     status: "done",
     artifact: { id: "art1", slug: "landing", title: "Landing page", kind, seq },

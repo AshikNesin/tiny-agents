@@ -100,6 +100,7 @@ export {
   ARTIFACT_KINDS,
   MAX_ARTIFACT_CHARS,
   createArtifactsToolkit,
+  kindOfName,
   type ArtifactCommit,
   type ArtifactKind,
   type ArtifactRef,

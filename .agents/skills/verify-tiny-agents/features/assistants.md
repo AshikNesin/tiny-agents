@@ -17,11 +17,11 @@ An outside assistant (any MCP client) connects to `/mcp` and uses one bot's tool
 
 Preconditions:
 
-- Baseline run, doctor OK, signed in. The journey makes its own bot (with `create_artifact` set to ask) and its own API key, and connects the MCP SDK's client to the instance's `/mcp` with that key.
+- Baseline run, doctor OK, signed in. The journey makes its own bot (with `artifact_write` set to ask) and its own API key, and connects the MCP SDK's client to the instance's `/mcp` with that key.
 
 - **Unbound.** `tools/list` is `["whoami"]`; `/settings/mcp` shows the row `<key name> (API key)` with the no-bot line.
-- **Bind.** Pick the bot in `Bot for <key name> (API key)`: the row says `No tool calls yet`; `tools/list` has `create_artifact` and `list_artifacts`, and has neither `list_tasks` nor `ask_owner`.
-- **Approve.** Call `create_artifact` from the client and leave it pending: the row shows `Needs approval` within a few seconds (the card polls). `Approve`: the call returns the artifact, the buttons go, and the row says `Last used create_artifact …`.
+- **Bind.** Pick the bot in `Bot for <key name> (API key)`: the row says `No tool calls yet`; `tools/list` has `artifact_write` and `artifact_read`, and has neither `list_tasks` nor `ask_owner`.
+- **Approve.** Call `artifact_write` from the client and leave it pending: the row shows `Needs approval` within a few seconds (the card polls). `Approve`: the call returns the artifact, the buttons go, and the row says `Last used artifact_write …`.
 - **Unbind.** Pick `No bot`: `tools/list` is `["whoami"]` again.
 
 Journey: `journeys/assistants.mjs`.

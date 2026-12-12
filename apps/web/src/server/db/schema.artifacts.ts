@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 import type { ArtifactKind, ArtifactVersionOp } from "../../shared/api/artifacts";
 import { createdAt, id, ms } from "./schema.columns";
 import { bots } from "./schema";
@@ -14,6 +14,7 @@ export const artifacts = sqliteTable(
     conversationId: text("conversation_id").notNull(),
     slug: text("slug").notNull(),
     title: text("title").notNull(),
+    name: text("name"),
     kind: text("kind").$type<ArtifactKind>().notNull(),
     language: text("language"),
     headSeq: integer("head_seq").notNull().default(1),
@@ -25,6 +26,7 @@ export const artifacts = sqliteTable(
   (t) => [
     unique("artifacts_conversation_slug_unique").on(t.conversationId, t.slug),
     index("artifacts_bot_id_idx").on(t.botId),
+    index("artifacts_bot_slug_idx").on(t.botId, t.slug),
   ],
 );
 
@@ -42,9 +44,22 @@ export const artifactVersions = sqliteTable(
     contentSha256: text("content_sha256").notNull(),
     sourceKey: text("source_key").unique(),
     author: text("author").$type<"bot" | "owner">().notNull().default("bot"),
+    conversationId: text("conversation_id"),
     createdAt: createdAt(),
   },
   (t) => [unique("artifact_versions_artifact_seq_unique").on(t.artifactId, t.seq)],
+);
+
+export const artifactSeen = sqliteTable(
+  "artifact_seen",
+  {
+    artifactId: text("artifact_id")
+      .notNull()
+      .references(() => artifacts.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").notNull(),
+    seq: integer("seq").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.artifactId, t.conversationId] })],
 );
 
 export const artifactsRelations = relations(artifacts, ({ many }) => ({

@@ -12,12 +12,6 @@ const ICONS: Record<string, typeof FileText> = {
   mermaid: GitBranch,
 };
 
-const VERB: Record<string, string> = {
-  create_artifact: "created",
-  edit_artifact: "edited",
-  rewrite_artifact: "rewritten",
-};
-
 export function ArtifactCard({
   call,
 }: {
@@ -37,7 +31,7 @@ export function ArtifactCard({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{artifact.title}</p>
         <p className={cn("text-muted-foreground truncate text-xs", monoClass)}>
-          {artifact.kind} · v{artifact.seq} {VERB[call.name] ?? "saved"}
+          {artifact.kind} · v{artifact.seq} {artifact.seq === 1 ? "created" : "updated"}
         </p>
       </div>
       <Button
