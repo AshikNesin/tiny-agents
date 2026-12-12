@@ -263,7 +263,7 @@ Serve an artifact's files under one path root so relative URLs work, resolve eve
 
 ### Inferences
 
-- There is a real tension between the one-domain sandbox and multi-file artifacts. An opaque-origin document has no "self" to load sibling files from: with `Content-Security-Policy: sandbox` on `/a/<id>/v/<n>/index.html`, requests for `./data.csv` are cross-origin from an origin of `null`, carry no cookies, and `'self'` in CSP does not match. Ways through, smallest first:
+- There is a real tension between the one-domain sandbox and multi-file artifacts. An opaque-origin document has no "self" to load sibling files from: with `Content-Security-Policy: sandbox` on `/a/<id>/v/<n>/index.html`, requests for a sibling data.csv file are cross-origin from an origin of `null`, carry no cookies, and `'self'` in CSP does not match. Ways through, smallest first:
   1. Single-file artifacts only: inline CSS/JS, data as embedded JSON, images as `data:` URLs. Zero serving complexity; fine for most charts and small apps; breaks down for large data and binaries.
   2. Assets through the bridge: the artifact asks the host for `asset(name)` over postMessage and receives bytes or a blob. Keeps `connect-src 'none'`.
   3. Path-based serving where the path itself is the credential: `/a/<unguessable-token>/...` serves files without cookies, with CORS `Access-Control-Allow-Origin: *` or `null` for that prefix, and the CSP lists that exact prefix in `img-src`/`connect-src`. Relative URLs then work, at the price of treating the token as a capability URL (section 4 rules) and of a CSP that allows requests to one path on the app's host (which the artifact could use to send data to the server's logs, though not to a third party).

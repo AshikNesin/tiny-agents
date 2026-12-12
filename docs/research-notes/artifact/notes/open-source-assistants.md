@@ -19,7 +19,7 @@ Four distinct models exist: (a) OpenClaw's dedicated `show_widget` tool storing 
 - A second unit is the pinned dashboard widget: `pin: true` gives the dashboard copy "its own identity and capability grants"; dashboards are "a core feature, owned by the thread, stored with the agent, and they survive `/new` and `/reset` (the conversation context clears; the board stays)". — [show-widget docs](https://docs.openclaw.ai/tools/show-widget); [dashboards docs](https://docs.openclaw.ai/web/dashboards)
 - A third content form is a structured native `report` (a `blocks` array, max 8KB JSON, requires `pin: true`) rendered with the dashboard's own typography instead of an HTML frame. — [show-widget docs](https://docs.openclaw.ai/tools/show-widget)
 - The macOS panel "is not a standalone visual workspace"; the Canvas plugin (`@openclaw/canvas-plugin`, bundled) only "presents hosted widget documents on paired macOS panels". — [Widget panel docs](https://docs.openclaw.ai/platforms/mac/canvas); [Canvas plugin reference](https://docs.openclaw.ai/plugins/reference/canvas)
-- Ordinary files are separate: the agent workspace defaults to `~/.openclaw/workspace`, holds `AGENTS.md`, `SOUL.md`, `USER.md`, `IDENTITY.md`, `memory/YYYY-MM-DD.md`, `MEMORY.md`, `skills/`, and is "not a hard sandbox". The workspace page lists no canvas directory. — [agent-workspace docs](https://docs.openclaw.ai/concepts/agent-workspace)
+- Ordinary files are separate: the agent workspace defaults to `~/.openclaw/workspace`, holds the AGENTS, SOUL, USER, IDENTITY and MEMORY markdown files, one dated memory file per day, and a skills folder, and is "not a hard sandbox". The workspace page lists no canvas directory. — [agent-workspace docs](https://docs.openclaw.ai/concepts/agent-workspace)
 
 **OpenClaw (earlier 2026 design, now retired)**
 
@@ -28,7 +28,7 @@ Four distinct models exist: (a) OpenClaw's dedicated `show_widget` tool storing 
 - Now: "A2UI widgets and the `registerBoardWidgetContentKind` Plugin SDK API have been removed. Use `show_widget` with `kind: "html"`"; calls requesting `kind: "a2ui"` fail with `A2UI widgets were removed; use kind "html"`. — [config-migrations docs](https://docs.openclaw.ai/gateway/doctor/config-migrations)
 - The custom-root setting (`plugins.entries.canvas.config.host.root`, older `canvasHost.root`) is retired; `openclaw doctor --fix` moves documents into `canvas/documents`. — [Widget panel docs](https://docs.openclaw.ai/platforms/mac/canvas)
 
-**pi (badlogic/pi-mono, `apps/p2`, "a self-hosted Pi Durable UI")**
+**pi (badlogic/pi-mono, [apps/p2](https://github.com/badlogic/pi-mono/tree/8d3d0b4/apps/p2), "a self-hosted Pi Durable UI")**
 
 - "Artifacts are pages and documents the agent writes for the person: an html page ... or a Markdown document. They belong to the session, keep every version, show in the transcript where the agent shows them, open as views beside the chat, and are listed in the artifacts side panel." — [apps/p2/docs/artifacts.md](https://github.com/badlogic/pi-mono/blob/main/apps/p2/docs/artifacts.md)
 - Storage is DB rows, not files: summaries in document `p2.artifacts` keyed by session; "Each version's content (at most 2 MiB)" in table `artifact_versions`, "written once"; an html artifact's state in document `p2.artifact-states`. — [apps/p2/docs/artifacts.md](https://github.com/badlogic/pi-mono/blob/main/apps/p2/docs/artifacts.md)
@@ -75,7 +75,7 @@ Four distinct models exist: (a) OpenClaw's dedicated `show_widget` tool storing 
 
 - OpenClaw source for `show_widget` was not read (docs only), so the exact JSON schema field types and the SQLite table that holds Canvas documents are unverified.
 - CopilotKit OpenBot's artifact data model (what an `/artifacts` entry is, how a Bot creates one) was not found in the README; its docs were not read.
-- The classic pi `web-ui` package with a single `artifacts` tool is no longer in the `main` tree (`packages/web-ui` is absent at commit `8d3d0b4`); its design could not be verified from a primary source in this session.
+- The classic pi `web-ui` package with a single `artifacts` tool is no longer in the `main` tree (the packages folder has no web-ui package at commit `8d3d0b4`); its design could not be verified from a primary source in this session.
 
 ## 2. How does the model create and edit one?
 
@@ -131,7 +131,7 @@ Three editing strategies are in production: whole-content resend keyed by a stab
 ### Gaps
 
 - Whether OpenClaw offers any partial-edit path for widget HTML (for example via `apply_patch` on the stored document) is not documented in the pages read; the docs only describe same-name full replacement.
-- Goose's `apps_create.md` / `apps_iterate.md` prompt templates were not read.
+- Goose's app-creation and app-iteration prompt templates were not read.
 
 ## 3. How does content reach the user?
 
@@ -165,7 +165,7 @@ Rich artifacts render only on first-party surfaces (web Control UI, native apps,
 **Goose**
 
 - Created apps open automatically in a standalone window (default 800x600, resizable) and are listed in an Apps tab: "Created app '{}'! It should have automatically opened in a new window. You can always find it again in the [Apps] tab." The extension sends platform notifications `app_created`, `app_updated`, `app_deleted`. — [apps.rs](https://github.com/block/goose/blob/main/crates/goose/src/agents/platform_extensions/apps.rs)
-- The desktop renders MCP Apps through `ui/desktop/src/components/McpApps/McpAppRenderer.tsx`; Goose's blog documents the move from MCP-UI to MCP Apps in January 2026. — [goose repo](https://github.com/block/goose/tree/main/ui/desktop/src/components/McpApps); [goose blog index](https://github.com/block/goose/tree/main/documentation/blog)
+- The desktop renders MCP Apps through [McpAppRenderer.tsx](https://github.com/block/goose/blob/main/ui/desktop/src/components/McpApps/McpAppRenderer.tsx); Goose's blog documents the move from MCP-UI to MCP Apps in January 2026. — [goose repo](https://github.com/block/goose/tree/main/ui/desktop/src/components/McpApps); [goose blog index](https://github.com/block/goose/tree/main/documentation/blog)
 
 **Hermes Agent**
 
@@ -270,7 +270,7 @@ The common baseline is an opaque-origin sandboxed iframe with scripts allowed an
 
 ### Gaps
 
-- Goose's actual sandbox attributes and CSP for app windows were not read from `McpAppRenderer.tsx`.
+- Goose's actual sandbox attributes and CSP for app windows were not read from [McpAppRenderer.tsx](https://github.com/block/goose/blob/main/ui/desktop/src/components/McpApps/McpAppRenderer.tsx).
 - The exact iframe attributes of OpenClaw's outer frame were not read from source.
 
 ## 7. What maintainers and users say works badly
@@ -282,12 +282,12 @@ The strongest signal is what was removed: OpenClaw deleted A2UI, pluggable widge
 ### Cited Findings
 
 - OpenClaw removed A2UI without conversion: Doctor "backs up the affected agent database before deleting stored A2UI widgets ... This repair does not convert their source into HTML"; "Runtime readers accept only the current widget formats; they do not retain a compatibility renderer." — [config-migrations docs](https://docs.openclaw.ai/gateway/doctor/config-migrations)
-- Timeline evidence: A2UI is documented in the `openclaw@2026.2.1` package and still appears in the canvas doc of packages 2026.5.2, 2026.6.1 and 2026.7.1; a `show-widget.md` doc exists in the 2026.9.2 package; A2UI is absent from the 2026.12.10 docs index. — [canvas.md in openclaw@2026.2.1](https://cdn.jsdelivr.net/npm/openclaw@2026.2.1/docs/platforms/mac/canvas.md); [canvas.md in openclaw@2026.7.1](https://cdn.jsdelivr.net/npm/openclaw@2026.7.1/docs/platforms/mac/canvas.md); [show-widget.md in openclaw@2026.9.2](https://app.unpkg.com/openclaw@2026.9.2/files/docs/tools/show-widget.md); [docs index](https://docs.openclaw.ai/llms.txt)
+- Timeline evidence: A2UI is documented in the `openclaw@2026.2.1` package and still appears in the canvas doc of packages 2026.5.2, 2026.6.1 and 2026.7.1; a show-widget doc exists in the 2026.9.2 package; A2UI is absent from the 2026.12.10 docs index. — [canvas.md in openclaw@2026.2.1](https://cdn.jsdelivr.net/npm/openclaw@2026.2.1/docs/platforms/mac/canvas.md); [canvas.md in openclaw@2026.7.1](https://cdn.jsdelivr.net/npm/openclaw@2026.7.1/docs/platforms/mac/canvas.md); [show-widget.md in openclaw@2026.9.2](https://app.unpkg.com/openclaw@2026.9.2/files/docs/tools/show-widget.md); [docs index](https://docs.openclaw.ai/llms.txt)
 - OpenClaw also lists a "Retired Workspaces" section for an experimental Workspaces plugin and its Control UI tab. — [dashboards docs](https://docs.openclaw.ai/web/dashboards)
 - OpenClaw has a dedicated FAQ entry "My skill generated an image/PDF, but nothing was sent", answered by requiring structured media fields. — [FAQ: media and attachments](https://docs.openclaw.ai/help/faq/media-and-attachments)
 - OpenClaw documents a one-way interaction limit: "There is no feedback channel into the widget: a dropped prompt fails silently, and the widget cannot read the agent's reply." — [show-widget docs](https://docs.openclaw.ai/tools/show-widget)
 - OpenClaw streaming preview caveat: "Large inputs can stop updating until the call finishes". — [show-widget docs](https://docs.openclaw.ai/tools/show-widget)
-- Hermes code comments describe a "silent black hole": mismatched extension lists between `extract_media()` and `extract_local_files()` plus unconditional `MEDIA:` cleanup meant "a `MEDIA:/report.md` tag" was stripped but never delivered. — [gateway/platforms/base.py](https://github.com/NousResearch/hermes-agent/blob/main/gateway/platforms/base.py)
+- Hermes code comments describe a "silent black hole": mismatched extension lists between `extract_media()` and `extract_local_files()` plus unconditional `MEDIA:` cleanup meant a MEDIA tag naming a report.md file was stripped but never delivered. — [gateway/platforms/base.py](https://github.com/NousResearch/hermes-agent/blob/main/gateway/platforms/base.py)
 - Hermes: models wrap tags in Markdown emphasis (`**MEDIA:/x.pdf**`), which "was silently never delivered and the literal `MEDIA:` text leaked into the chat"; glued tags (`MEDIA:/a.pngMEDIA:/b.png`) needed special handling. — [gateway/platforms/base.py](https://github.com/NousResearch/hermes-agent/blob/main/gateway/platforms/base.py)
 - Hermes: "Docker agents emit MEDIA:/workspace/... — map container paths to host paths first"; "Files that don't exist on disk when the notifier runs are silently skipped." — [gateway/platforms/base.py](https://github.com/NousResearch/hermes-agent/blob/main/gateway/platforms/base.py); [deliverable-mode.md](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/deliverable-mode.md)
 - Hermes docs concede a discovery problem: "The agent doesn't reach for artifacts by default — it has to know to." — [deliverable-mode.md](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/deliverable-mode.md)

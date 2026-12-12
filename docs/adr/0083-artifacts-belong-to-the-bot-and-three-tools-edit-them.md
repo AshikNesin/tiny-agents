@@ -22,7 +22,7 @@ conversation under a slug the model chose, and made every change carry the
 - **Bookkeeping in the model.** `base_version` made the model carry a number
   the server already knew.
 
-The research behind this is in `reports/Artifact primitive rebuild design.md`.
+The research behind this is in `docs/research-notes/artifact/` (start with its `README.md`).
 
 ## Decision
 
