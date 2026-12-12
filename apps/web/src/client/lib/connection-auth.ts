@@ -82,14 +82,22 @@ function openBrowserPopup(): AuthPopup | null {
   };
 }
 
-export const connectionAuth: ConnectionAuth = createConnectionAuth({
-  openPopup: openBrowserPopup,
-  authorize: (id) => connectionsApi.authorize({ params: { id } }),
-  onMessage: (listener) => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin === window.location.origin) listener(event.data);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  },
-});
+export function popupAuth(
+  authorize: (id: string) => Promise<{ authorizationUrl?: string }>,
+): ConnectionAuth {
+  return createConnectionAuth({
+    openPopup: openBrowserPopup,
+    authorize,
+    onMessage: (listener) => {
+      const onMessage = (event: MessageEvent) => {
+        if (event.origin === window.location.origin) listener(event.data);
+      };
+      window.addEventListener("message", onMessage);
+      return () => window.removeEventListener("message", onMessage);
+    },
+  });
+}
+
+export const connectionAuth: ConnectionAuth = popupAuth((id) =>
+  connectionsApi.authorize({ params: { id } }),
+);

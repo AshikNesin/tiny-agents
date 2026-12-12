@@ -60,9 +60,15 @@ export interface CodeHarnessInput {
   host: HarnessHost;
 }
 
+export interface WorkerSignIn {
+  tokenSetting: string;
+  server(setting: (key: string) => string | undefined): string | undefined;
+}
+
 export interface CodeWorkerOffer {
   id: string;
   options?: Readonly<Record<string, PlaceOptionDef>>;
+  signIn?: WorkerSignIn;
   create(input: { setting(key: string): string | undefined }): CodeWorker;
 }
 

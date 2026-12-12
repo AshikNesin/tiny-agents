@@ -516,7 +516,7 @@ describe("T3 Code worker", () => {
         401,
       )) as typeof globalThis.fetch;
     expect(await workerFor(fetch).check()).toBe(
-      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.",
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, Projects, Outside workers, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
     );
   });
 
@@ -574,7 +574,7 @@ describe("T3 Code worker", () => {
       )) as typeof globalThis.fetch;
 
     await expect(workerFor(fetch).status(THREAD)).rejects.toThrow(
-      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.",
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, Projects, Outside workers, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
     );
   });
 

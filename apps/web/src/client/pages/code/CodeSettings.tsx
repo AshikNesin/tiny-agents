@@ -8,6 +8,8 @@ import { Button, EmptyState, Input, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
 import { KeyedOptionFields } from "../../components/OptionFields";
+import { popupAuth } from "../../lib/connection-auth";
+import { useReloadOptions } from "../../queries/options";
 import { Spinner } from "../../components/ui/spinner";
 import { Switch } from "@groot/ui/switch";
 import { errorMessage } from "../../lib/errors";
@@ -310,20 +312,41 @@ function OutsideWorkers({ harnesses }: { harnesses: HarnessInfo[] }) {
   );
 }
 
+const workerAuth = popupAuth((worker) => codeApi.signInWorker({ params: { worker } }));
+
 function OutsideWorker({ harness }: { harness: HarnessInfo }) {
   const [checking, setChecking] = useState(false);
+  const reloadOptions = useReloadOptions();
+  const { id, label } = harness;
   const check = async () => {
     setChecking(true);
     try {
-      const { status } = await codeApi.checkWorker({ params: { worker: harness.id } });
-      useCodeStore.setState((s) => ({ statuses: { ...s.statuses, [harness.id]: status } }));
-      if (status.state === "connected") toast.success(`${harness.label} is connected`);
+      const { status } = await codeApi.checkWorker({ params: { worker: id } });
+      useCodeStore.setState((s) => ({ statuses: { ...s.statuses, [id]: status } }));
+      if (status.state === "connected") toast.success(`${label} is connected`);
       else toast.error(workerState(status));
     } catch (error) {
-      toast.error(errorMessage(error, `Could not check ${harness.label}`));
+      toast.error(errorMessage(error, `Could not check ${label}`));
     } finally {
       setChecking(false);
     }
+  };
+  useEffect(
+    () =>
+      workerAuth.onCompleted(id, ({ error }) => {
+        void reloadOptions();
+        if (error) toast.error(error);
+        else toast.success(`Signed in to ${label}`);
+      }),
+    [id, label, reloadOptions],
+  );
+  const signIn = async () => {
+    const outcome = await workerAuth.signIn(id);
+    if (outcome.status === "opened") return;
+    if (outcome.status === "blocked") toast.error("Allow pop-ups to finish signing in");
+    else if (outcome.status === "no_url") toast.error(`${harness.label} sent no sign-in page`);
+    else
+      toast.error(errorMessage(outcome.error, `Could not start the sign-in to ${harness.label}`));
   };
   const failed = harness.status.state === "disabled";
   return (
@@ -338,6 +361,11 @@ function OutsideWorker({ harness }: { harness: HarnessInfo }) {
             {workerState(harness.status)}
           </p>
         </div>
+        {harness.binding!.signIn ? (
+          <Button type="button" size="sm" onClick={() => void signIn()}>
+            Sign in
+          </Button>
+        ) : null}
         <Button
           type="button"
           size="sm"

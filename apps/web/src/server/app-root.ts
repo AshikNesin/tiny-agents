@@ -19,6 +19,7 @@ import type { HarnessInstance } from "@tiny-agents/code/server";
 import type { ProviderKindOwner } from "./plugins";
 import type { CodeChanges } from "./api/code/code.changes";
 import type { WorktreeLender } from "./api/code/code.worktrees";
+import type { WorkerSignInAttempt } from "./api/code/worker-sign-in";
 import type { CodeReviewRow } from "./db";
 import type { ConnectionManager } from "./api/connections/connections.manager";
 import type { HeldLiveAccess } from "./api/people/live-access";
@@ -56,6 +57,7 @@ export interface App {
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
   worktreeLenders: Set<WorktreeLender>;
   pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
+  workerSignIns: Map<string, WorkerSignInAttempt>;
   routineDispatches: Map<string, Promise<unknown>>;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
@@ -114,6 +116,7 @@ function emptyApp(): App {
     reviewCheckouts: new Map(),
     worktreeLenders: new Set(),
     pullChangeListeners: new Set(),
+    workerSignIns: new Map(),
     routineDispatches: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
