@@ -59,8 +59,23 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
   artifacts plugin by `artifacts.plugin.ts`), so a report a script built
   costs the model a few dozen tokens instead of the whole file twice.
   `artifact_read({id, to})` is the reverse: it writes the artifact into the
-  sandbox and returns one line. Until versions can hold any file, a source
-  that is not UTF-8 text is refused with how to convert it.
+  sandbox and returns one line.
+- **Images and other files are artifacts too.** Two kinds, `image` (.png,
+  .jpg, .gif, .webp) and `file` (.pdf, .zip, office files, audio, video, or
+  any source that is not UTF-8 text), hold bytes. Migration 0050 adds
+  `artifact_blobs`, keyed by SHA-256 so a restore or a copy stores nothing
+  twice, and `artifact_versions.blob_sha256`. Bytes arrive only through
+  `from`, up to 10 MB (`MAX_ARTIFACT_BYTES`). `artifact_read` returns one
+  line of metadata for them, `to` copies the bytes out, and `artifact_edit`
+  refuses them. An artifact stays text or binary for life.
+- **A raw route serves any version's bytes**:
+  `/api/v1/bots/:id/artifacts/:artifactId/versions/:seq/raw`
+  (`artifacts.routes.ts`). Every response carries
+  `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`,
+  `no-referrer` and `noindex`. An image whose bytes sniff as PNG, JPEG, GIF or
+  WebP is inline with that type; text is inline as `text/plain`, so an HTML
+  artifact never runs from this origin; everything else is an
+  `application/octet-stream` attachment. Guests of the bot may read it.
 - **The server tracks what each chat has seen.** `artifact_seen` holds the
   last version each conversation wrote or read. A whole write onto an
   existing id is refused when the head is newer than that, or when the chat
@@ -82,6 +97,8 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
   of reading the whole artifact.
 - Rendering, the frame, guest access, append-only versions and replay by
   source key are unchanged from ADR 0053.
-- Still to come, from the same report: versions that hold any file (images,
-  PDFs) by hash, so `from` accepts binaries; and a raw route for new tabs and
-  Android.
+- Blobs are not collected when their artifact goes; they are shared by hash,
+  so dropping one needs a reference count. Collect them when the space
+  matters.
+- PDFs download rather than preview: browsers' PDF viewers do not run inside
+  a sandboxed response.

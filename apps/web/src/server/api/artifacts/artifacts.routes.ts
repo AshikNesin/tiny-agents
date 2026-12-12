@@ -2,11 +2,19 @@ import { z } from "zod";
 import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
 import type { AppContext } from "@groot/core/types";
 import { Boom } from "@groot/core/errors";
+import { sanitizeFileName } from "@groot/core/storage/storage.utils";
+import { isBinaryKind } from "@tiny-agents/agent";
 import { reply, routes } from "../routes";
-import { artifactEndpoints as E, artifactFrame } from "../../../shared/api/artifacts";
+import {
+  artifactEndpoints as E,
+  artifactFrame,
+  artifactRaw as rawPage,
+} from "../../../shared/api/artifacts";
+import { sniffImage } from "../uploads/uploads.prepare";
 import {
   artifactDetail,
   artifactLibrary,
+  artifactRaw,
   artifactVersion,
   restoreArtifact,
 } from "./artifacts.service";
@@ -39,6 +47,23 @@ router.on(E.detail, (c) => {
 router.on(E.version, (c) => {
   const { botId, artifactId } = params(c);
   return reply(c, artifactVersion(botId, artifactId, parseSeq(c.req.param("seq"))));
+});
+
+router.on(rawPage, (c) => {
+  const { botId, artifactId } = params(c);
+  const { bytes, name, kind } = artifactRaw(botId, artifactId, parseSeq(c.req.param("seq")));
+  const image = kind === "image" ? sniffImage(bytes) : undefined;
+  const text = !isBinaryKind(kind);
+  return c.body(new Uint8Array(bytes), 200, {
+    "Content-Type": image ?? (text ? "text/plain; charset=utf-8" : "application/octet-stream"),
+    "Content-Disposition": `${image || text ? "inline" : "attachment"}; ${sanitizeFileName(name)}`,
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex",
+    "Cache-Control": "private, max-age=31536000, immutable",
+    "Content-Length": String(bytes.byteLength),
+  });
 });
 
 router.on(E.restore, "signedIn", async (c) => {

@@ -61,6 +61,8 @@ export const artifactEndpoints = {
   restore: endpoint<ArtifactDetail, ArtifactRestoreBody>()("post", `${artifact}/restore`),
 };
 
+export const artifactRaw = page(`${artifact}/versions/:seq/raw`);
+
 export const artifactFrame = page("/artifact-frame");
 
 export const ARTIFACT_FRAME_CSP = [

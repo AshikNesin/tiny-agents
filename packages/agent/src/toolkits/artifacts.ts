@@ -9,10 +9,20 @@ import { errorText } from "../tool-text";
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { OUTPUT_CHARS, utf8TextOf, windowOf } from "./sandbox-io";
 
-export const ARTIFACT_KINDS = ["markdown", "code", "html", "svg", "mermaid"] as const;
+export const ARTIFACT_KINDS = [
+  "markdown",
+  "code",
+  "html",
+  "svg",
+  "mermaid",
+  "image",
+  "file",
+] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export const MAX_ARTIFACT_CHARS = 1_000_000;
+
+const MAX_ARTIFACT_BYTES = 10 * 1024 * 1024;
 
 const PEEK_LINES = 40;
 const SEARCH_CONTEXT = 3;
@@ -31,15 +41,17 @@ export interface ArtifactRef {
   here?: boolean;
 }
 
+export type ArtifactBody = string | Uint8Array;
+
 export interface ArtifactSnapshot extends ArtifactRef {
-  content: string;
+  content: ArtifactBody;
 }
 
 interface ArtifactCreateInput {
   idempotencyKey: string;
   title: string;
   name: string;
-  content: string;
+  content: ArtifactBody;
 }
 
 interface ArtifactCommitInput {
@@ -49,7 +61,7 @@ interface ArtifactCommitInput {
   op: "edit" | "rewrite";
   title?: string;
   name?: string;
-  content: string;
+  content: ArtifactBody;
 }
 
 export type ArtifactCommit = { artifact: ArtifactRef } | { stale: ArtifactRef };
@@ -93,8 +105,31 @@ const CODE_LANGUAGES: Readonly<Record<string, string>> = {
   txt: "text",
 };
 
+const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
+const FILE_EXTENSIONS = new Set([
+  "pdf",
+  "zip",
+  "gz",
+  "tar",
+  "docx",
+  "xlsx",
+  "pptx",
+  "odt",
+  "ods",
+  "mp3",
+  "wav",
+  "ogg",
+  "mp4",
+  "webm",
+  "bin",
+]);
+
+export const isBinaryKind = (kind: ArtifactKind) => kind === "image" || kind === "file";
+
 export function kindOfName(name: string): { kind: ArtifactKind; language: string | null } {
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  if (IMAGE_EXTENSIONS.has(ext)) return { kind: "image", language: null };
+  if (FILE_EXTENSIONS.has(ext)) return { kind: "file", language: null };
   if (ext === "md" || ext === "markdown") return { kind: "markdown", language: null };
   if (ext === "html" || ext === "htm") return { kind: "html", language: null };
   if (ext === "svg") return { kind: "svg", language: null };
@@ -113,7 +148,7 @@ export interface ArtifactSources {
 }
 
 interface Sourced {
-  content: string;
+  content: ArtifactBody;
   name: string;
   label: string;
 }
@@ -123,18 +158,24 @@ const ARTIFACT = /^artifact:([^@\s]+)(?:@v?(\d+))?$/;
 
 const basename = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
 
-function decoded(bytes: Uint8Array, label: string): string | { error: string } {
-  const text = utf8TextOf({ bytes: Buffer.from(bytes), size: bytes.length, truncated: false });
+function decoded(bytes: Uint8Array, name: string, label: string): ArtifactBody | { error: string } {
+  const text = isBinaryKind(kindOfName(name).kind)
+    ? undefined
+    : utf8TextOf({ bytes: Buffer.from(bytes), size: bytes.length, truncated: false });
   if (text === undefined) {
-    return {
-      error: `${label} is not text. Artifacts hold text for now: convert it (e.g. to .md, .html or .svg with inline data) and pass that.`,
-    };
+    if (bytes.length > MAX_ARTIFACT_BYTES) {
+      return { error: `${label} is over ${MAX_ARTIFACT_BYTES / 1024 / 1024} MB.` };
+    }
+    return bytes;
   }
   if (text.length > MAX_ARTIFACT_CHARS) {
     return { error: `${label} is over ${MAX_ARTIFACT_CHARS} characters.` };
   }
   return text;
 }
+
+const isError = (value: unknown): value is { error: string } =>
+  typeof value === "object" && value !== null && "error" in value;
 
 async function sourceOf(
   from: string,
@@ -147,8 +188,8 @@ async function sourceOf(
     if (!sources.attachments) return { error: "Attachments aren't available here." };
     const found = await sources.attachments.original(Number(conversationId), attachment[1]!);
     if (!found) return { error: `No attachment "${attachment[1]}" in this chat.` };
-    const content = decoded(found.bytes, found.name);
-    return typeof content === "string" ? { content, name: found.name, label: from } : content;
+    const content = decoded(found.bytes, found.name, found.name);
+    return isError(content) ? content : { content, name: found.name, label: from };
   }
   const artifact = ARTIFACT.exec(from);
   if (artifact) {
@@ -160,18 +201,19 @@ async function sourceOf(
   if (!sources.sandbox) return { error: "This bot has no sandbox; pass content instead." };
   let file;
   try {
-    file = await sources.sandbox.readFile(from, { maxBytes: MAX_ARTIFACT_CHARS * 4 });
+    file = await sources.sandbox.readFile(from, { maxBytes: MAX_ARTIFACT_BYTES });
   } catch (error) {
     return { error: `Could not read ${from} in the sandbox: ${errorText(error)}` };
   }
-  if (file.truncated) return { error: `${from} is over ${MAX_ARTIFACT_CHARS} characters.` };
-  const content = decoded(file.bytes, from);
-  return typeof content === "string" ? { content, name: basename(from), label: from } : content;
+  if (file.truncated) return { error: `${from} is over ${MAX_ARTIFACT_BYTES / 1024 / 1024} MB.` };
+  const content = decoded(file.bytes, basename(from), from);
+  return isError(content) ? content : { content, name: basename(from), label: from };
 }
 
 const nameSchema = Type.String({
   pattern: "^[^/\\\\]{1,80}\\.[A-Za-z0-9]{1,10}$",
-  description: "Filename; its extension sets how it shows: .md, .html, .svg, .mmd, or code",
+  description:
+    "Filename; its extension sets how it shows: .md, .html, .svg, .mmd, .png, .pdf or code",
 });
 const titleSchema = Type.String({ minLength: 1, maxLength: 120 });
 const idSchema = Type.String({ minLength: 1, maxLength: 64, description: "e.g. art_7f3k9q" });
@@ -185,7 +227,8 @@ const GUIDANCE = [
     "sets how it shows (.md, .html, .svg, .mmd, or code). artifact_write({id, content}) replaces " +
     "it whole: only when most of it changes.",
   "- When the content is already a file, pass from instead of content: a sandbox path, " +
-    '"attachment:ID" or "artifact:ID@version". The server copies it; you never retype it.',
+    '"attachment:ID" or "artifact:ID@version". The server copies it; you never retype it. ' +
+    "Images, PDFs and other binary files are saved only this way.",
   "- artifact_edit({id, edits:[{old_text, new_text}]}) for changes: exact text, unique match.",
   "- artifact_read({id, offset?, limit?, search?}) reads part of one; artifact_read({}) lists " +
     "them; artifact_read({id, to}) copies one into the sandbox instead of returning it.",
@@ -193,9 +236,16 @@ const GUIDANCE = [
     "all CSS, JS and images. Never put secrets in one.",
 ].join("\n");
 
-function size(content: string): string {
-  const bytes = new TextEncoder().encode(content).length;
-  const amount = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+function size(content: ArtifactBody): string {
+  const bytes =
+    typeof content === "string" ? new TextEncoder().encode(content).length : content.length;
+  const amount =
+    bytes < 1024
+      ? `${bytes} B`
+      : bytes < 1024 * 1024
+        ? `${(bytes / 1024).toFixed(1)} KB`
+        : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (typeof content !== "string") return amount;
   const lines = content.length === 0 ? 0 : content.replace(/\n$/, "").split("\n").length;
   return `${amount}, ${lines.toLocaleString("en-US")} line${lines === 1 ? "" : "s"}`;
 }
@@ -206,7 +256,7 @@ function details(ref: ArtifactRef) {
   };
 }
 
-function saved(ref: ArtifactRef, content: string, from?: string): ToolExecutionResult {
+function saved(ref: ArtifactRef, content: ArtifactBody, from?: string): ToolExecutionResult {
   return {
     output: [
       {
@@ -313,7 +363,7 @@ export function createArtifactsToolkit(
         if ((args.content === undefined) === (args.from === undefined)) {
           return fail("Pass either content or from, not both.");
         }
-        let content = args.content ?? "";
+        let content: ArtifactBody = args.content ?? "";
         let name = args.name;
         let label: string | undefined;
         if (args.from !== undefined) {
@@ -322,6 +372,12 @@ export function createArtifactsToolkit(
           content = source.content;
           name ??= args.id === undefined ? source.name : undefined;
           label = source.label;
+        }
+        const kind = name ? kindOfName(name).kind : undefined;
+        if (typeof content === "string" && kind && isBinaryKind(kind)) {
+          return fail(
+            `${name} is a binary file: pass it with from (a sandbox path or attachment), not content.`,
+          );
         }
         const idempotencyKey = await toolIdempotencyKey(api, context);
         if (args.id === undefined) {
@@ -382,6 +438,11 @@ export function createArtifactsToolkit(
         const idempotencyKey = await toolIdempotencyKey(api, context);
         const head = await store.read(conversationId, args.id);
         if (!head) return missing(args.id);
+        if (typeof head.content !== "string") {
+          return fail(
+            `${head.slug} is ${head.kind === "image" ? "an image" : "a binary file"}; edits apply to text. Replace it with artifact_write({id, from}).`,
+          );
+        }
         const edited = applyEdits(head.content, args.edits);
         const failed = edited.failures.map((f) =>
           args.edits.length > 1 ? `Edit ${f.index}: ${f.message}` : f.message,
@@ -469,6 +530,16 @@ export function createArtifactsToolkit(
               {
                 type: "text",
                 text: `Copied ${ref.slug} v${ref.seq} (${ref.name}, ${size(content)}) to ${args.to}.`,
+              },
+            ],
+          };
+        }
+        if (typeof content !== "string") {
+          return {
+            output: [
+              {
+                type: "text",
+                text: `${ref.slug} v${ref.seq} "${ref.title}" (${ref.name}, ${size(content)}) is ${ref.kind === "image" ? "an image" : "a binary file"}; the owner sees it. Pass to with a sandbox path to work on it there.`,
               },
             ],
           };

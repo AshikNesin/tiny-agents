@@ -230,6 +230,91 @@ describe("artifacts", () => {
     expect((await asOwner(`/api/v1/bots/${other.id}/artifacts/${ref.id}`)).status).toBe(404);
   });
 
+  it("keeps an image's bytes, serves them raw with locked-down headers, and restores them", async () => {
+    const bot = await seedBot();
+    const conversation = bot.conversationId!;
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+    const ref = await artifactStore.create(conversation, {
+      idempotencyKey: "key-png",
+      title: "Chart",
+      name: "chart.png",
+      content: png,
+    });
+    expect(ref).toMatchObject({ kind: "image", name: "chart.png", seq: 1 });
+    await artifactStore.commit(conversation, {
+      idempotencyKey: "key-png-2",
+      slug: ref.slug,
+      baseSeq: 1,
+      op: "rewrite",
+      content: new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+    });
+    expect(await artifactStore.read(conversation, ref.slug, 1)).toMatchObject({ content: png });
+
+    const raw = await app.request(`/api/v1/bots/${bot.id}/artifacts/${ref.id}/versions/1/raw`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    expect(raw.status).toBe(200);
+    expect(new Uint8Array(await raw.arrayBuffer())).toEqual(png);
+    expect(Object.fromEntries(raw.headers)).toMatchObject({
+      "content-type": "image/png",
+      "content-disposition": 'inline; filename="chart.png"',
+      "content-security-policy": "default-src 'none'; sandbox",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "x-robots-tag": "noindex",
+    });
+
+    const base = `/api/v1/bots/${bot.id}/artifacts/${ref.id}`;
+    const restored = await asOwner(`${base}/restore`, { method: "POST", json: { seq: 1 } });
+    expect(restored.body.data).toMatchObject({ headSeq: 3, kind: "image" });
+    expect(await artifactStore.read(conversation, ref.slug)).toMatchObject({
+      seq: 3,
+      content: png,
+    });
+  });
+
+  it("serves a PDF as a download and text as plain text, never as a page", async () => {
+    const bot = await seedBot();
+    const pdf = await artifactStore.create(bot.conversationId!, {
+      idempotencyKey: "key-pdf",
+      title: "Deck",
+      name: "deck.pdf",
+      content: new TextEncoder().encode("%PDF-1.7\n"),
+    });
+    const page = await artifactStore.create(bot.conversationId!, {
+      idempotencyKey: "key-html",
+      title: "Page",
+      name: "page.html",
+      content: "<script>alert(1)</script>",
+    });
+    const rawOf = (id: string) =>
+      app.request(`/api/v1/bots/${bot.id}/artifacts/${id}/versions/1/raw`, {
+        headers: { authorization: `Bearer ${ownerToken}` },
+      });
+
+    const file = await rawOf(pdf.id);
+    expect(pdf.kind).toBe("file");
+    expect(file.headers.get("content-type")).toBe("application/octet-stream");
+    expect(file.headers.get("content-disposition")).toBe('attachment; filename="deck.pdf"');
+
+    const text = await rawOf(page.id);
+    expect(text.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await text.text()).toBe("<script>alert(1)</script>");
+  });
+
+  it("refuses to put text into an image artifact, or bytes into a text one", async () => {
+    const { bot, ref } = await seedArtifact();
+    await expect(
+      artifactStore.commit(bot.conversationId!, {
+        idempotencyKey: "key-bytes-into-text",
+        slug: ref.slug,
+        baseSeq: 1,
+        op: "rewrite",
+        content: new Uint8Array([0x89, 0x50]),
+      }),
+    ).rejects.toThrow(`${ref.slug} is text; this content is not. Create a new artifact for it.`);
+  });
+
   it("lets a guest read a shared bot's artifact but not restore it", async () => {
     const { bot, ref } = await seedArtifact();
     const email = `artifacts-guest-${Date.now()}@example.com`;
@@ -248,6 +333,10 @@ describe("artifacts", () => {
     await db.insert(botGuests).values({ botId: bot.id, userId: guestId });
     expect((await api(app, base, { token: guestToken })).status).toBe(200);
     expect((await api(app, `${base}/versions/1`, { token: guestToken })).status).toBe(200);
+    const raw = await app.request(`${base}/versions/1/raw`, {
+      headers: { authorization: `Bearer ${guestToken}` },
+    });
+    expect(raw.status).toBe(200);
     const restore = await api(app, `${base}/restore`, {
       method: "POST",
       json: { seq: 1 },

@@ -1,5 +1,13 @@
 import { relations } from "drizzle-orm";
-import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  unique,
+} from "drizzle-orm/sqlite-core";
 import type { ArtifactKind, ArtifactVersionOp } from "../../shared/api/artifacts";
 import { createdAt, id, ms } from "./schema.columns";
 import { bots } from "./schema";
@@ -30,6 +38,13 @@ export const artifacts = sqliteTable(
   ],
 );
 
+export const artifactBlobs = sqliteTable("artifact_blobs", {
+  sha256: text("sha256").primaryKey(),
+  bytes: blob("bytes", { mode: "buffer" }).notNull(),
+  size: integer("size").notNull(),
+  createdAt: createdAt(),
+});
+
 export const artifactVersions = sqliteTable(
   "artifact_versions",
   {
@@ -42,6 +57,7 @@ export const artifactVersions = sqliteTable(
     title: text("title").notNull(),
     content: text("content").notNull(),
     contentSha256: text("content_sha256").notNull(),
+    blobSha256: text("blob_sha256").references(() => artifactBlobs.sha256),
     sourceKey: text("source_key").unique(),
     author: text("author").$type<"bot" | "owner">().notNull().default("bot"),
     conversationId: text("conversation_id"),

@@ -2,12 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import {
+  isBinaryKind,
   kindOfName,
+  type ArtifactBody,
   type ArtifactCommit,
   type ArtifactRef,
   type ArtifactSnapshot,
 } from "@tiny-agents/agent";
-import { artifacts, artifactSeen, artifactVersions, bots, db } from "../../db";
+import { artifactBlobs, artifacts, artifactSeen, artifactVersions, bots, db } from "../../db";
 import type {
   ArtifactDetail,
   ArtifactListItem,
@@ -24,7 +26,7 @@ export interface NewArtifact {
   sourceKey: string;
   title: string;
   name: string;
-  content: string;
+  content: ArtifactBody;
 }
 
 export interface ArtifactChange {
@@ -36,11 +38,11 @@ export interface ArtifactChange {
   op: Exclude<ArtifactVersionOp, "create">;
   title?: string;
   name?: string;
-  content: string;
+  content: ArtifactBody;
   author?: "bot" | "owner";
 }
 
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+const sha256 = (body: ArtifactBody) => createHash("sha256").update(body).digest("hex");
 
 const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 
@@ -90,6 +92,36 @@ function findRow(botId: string, slug: string, conversationId: string): ArtifactR
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+function stored(tx: Tx, body: ArtifactBody) {
+  const hash = sha256(body);
+  if (typeof body === "string") return { content: body, contentSha256: hash, blobSha256: null };
+  tx.insert(artifactBlobs)
+    .values({ sha256: hash, bytes: Buffer.from(body), size: body.length })
+    .onConflictDoNothing()
+    .run();
+  return { content: "", contentSha256: hash, blobSha256: hash };
+}
+
+function shapeOf(name: string, body: ArtifactBody) {
+  const shape = kindOfName(name);
+  if (typeof body === "string") {
+    if (isBinaryKind(shape.kind)) throw new Error(`${name} is a binary file; it can't hold text.`);
+    return shape;
+  }
+  return isBinaryKind(shape.kind) ? shape : { kind: "file" as const, language: null };
+}
+
+function bodyOf(version: VersionRow): ArtifactBody {
+  if (!version.blobSha256) return version.content;
+  const found = db
+    .select({ bytes: artifactBlobs.bytes })
+    .from(artifactBlobs)
+    .where(eq(artifactBlobs.sha256, version.blobSha256))
+    .get();
+  if (!found) throw new Error(`The bytes of version ${version.seq} are missing.`);
+  return new Uint8Array(found.bytes);
+}
+
 function markSeen(tx: Tx | typeof db, artifactId: string, conversationId: string, seq: number) {
   tx.insert(artifactSeen)
     .values({ artifactId, conversationId, seq })
@@ -117,7 +149,7 @@ export function createArtifact(input: NewArtifact): ArtifactRef {
   return db.transaction((tx) => {
     const replayed = versionBySource(input.sourceKey);
     if (replayed) return refOf(replayed.artifact, replayed.seq);
-    const { kind, language } = kindOfName(input.name);
+    const { kind, language } = shapeOf(input.name, input.content);
     const row = tx
       .insert(artifacts)
       .values({
@@ -138,8 +170,7 @@ export function createArtifact(input: NewArtifact): ArtifactRef {
         seq: 1,
         op: "create",
         title: input.title,
-        content: input.content,
-        contentSha256: sha256(input.content),
+        ...stored(tx, input.content),
         sourceKey: input.sourceKey,
         conversationId: input.conversationId,
       })
@@ -165,8 +196,13 @@ function appendVersion(
   change: Omit<ArtifactChange, "botId" | "slug" | "conversationId"> & { conversationId?: string },
 ): ArtifactCommit {
   if (row.headSeq !== change.baseSeq) return { stale: refOf(row) };
+  if (isBinaryKind(row.kind) !== (typeof change.content !== "string")) {
+    throw new Error(
+      `${row.slug} is ${isBinaryKind(row.kind) ? "a binary file" : "text"}; this content is not. Create a new artifact for it.`,
+    );
+  }
   const renamed = change.name !== undefined && change.name !== nameOf(row);
-  const shape = renamed ? kindOfName(change.name!) : undefined;
+  const shape = renamed ? shapeOf(change.name!, change.content) : undefined;
   if (shape && shape.kind !== row.kind) {
     throw new Error(
       `${change.name} would show as ${shape.kind}, but ${row.slug} is ${row.kind}. Keep the extension, or create a new artifact.`,
@@ -180,8 +216,7 @@ function appendVersion(
       seq,
       op: change.op,
       title,
-      content: change.content,
-      contentSha256: sha256(change.content),
+      ...stored(tx, change.content),
       sourceKey: change.sourceKey,
       author: change.author ?? "bot",
       conversationId: change.conversationId ?? null,
@@ -222,7 +257,7 @@ export function readArtifact(
   const version = versionRow(row.id, seq ?? row.headSeq);
   if (!version) return undefined;
   if (version.seq === row.headSeq) markSeen(db, row.id, conversationId, version.seq);
-  return { ...refOf(row, version.seq), title: version.title, content: version.content };
+  return { ...refOf(row, version.seq), title: version.title, content: bodyOf(version) };
 }
 
 export function seenSeq(botId: string, conversationId: string, slug: string): number | undefined {
@@ -323,6 +358,17 @@ export function artifactVersion(botId: string, artifactId: string, seq: number):
   };
 }
 
+export function artifactRaw(
+  botId: string,
+  artifactId: string,
+  seq: number,
+): { bytes: Buffer; name: string; kind: ArtifactDetail["kind"] } {
+  const row = ownedRow(botId, artifactId);
+  const version = versionRow(row.id, seq);
+  if (!version) throw Boom.notFound("Version not found");
+  return { bytes: Buffer.from(bodyOf(version)), name: nameOf(row), kind: row.kind };
+}
+
 export function restoreArtifact(botId: string, artifactId: string, seq: number): ArtifactDetail {
   db.transaction((tx) => {
     const row = ownedRow(botId, artifactId);
@@ -334,7 +380,7 @@ export function restoreArtifact(botId: string, artifactId: string, seq: number):
       baseSeq: row.headSeq,
       op: "restore",
       title: version.title,
-      content: version.content,
+      content: bodyOf(version),
       author: "owner",
     });
   });

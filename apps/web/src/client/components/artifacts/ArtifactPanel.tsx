@@ -15,7 +15,14 @@ import {
   TabsTrigger,
 } from "@groot/ui";
 import type { ArtifactDetail, ArtifactVersion } from "../../../shared/api/artifacts";
-import { artifactFile, fenced, runsInFrame, sourceLanguage } from "../../lib/artifact-view";
+import { artifactRawUrl } from "../../lib/artifacts-api";
+import {
+  artifactFile,
+  fenced,
+  isBinaryArtifact,
+  runsInFrame,
+  sourceLanguage,
+} from "../../lib/artifact-view";
 import { copyText } from "../../lib/clipboard";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
@@ -78,6 +85,8 @@ function ArtifactPanelBody({
   const seq = requestedSeq;
   const version = useArtifactVersion(botId, artifactId, seq);
   const restore = useRestoreArtifact(botId, artifactId);
+  const binary = artifact !== undefined && isBinaryArtifact(artifact.kind);
+  const raw = artifactRawUrl(botId, artifactId, seq);
 
   const doRestore = async () => {
     try {
@@ -97,14 +106,31 @@ function ArtifactPanelBody({
             {artifact?.title ?? "Artifact"}
           </CardTitle>
           {artifact && <VersionPicker artifact={artifact} seq={seq} onPick={onShow} />}
-          <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-            <TabsList>
-              <TabsTrigger value="preview">Preview</TabsTrigger>
-              <TabsTrigger value="source">Source</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {version.status === "ready" && artifact && (
-            <PanelActions artifact={artifact} content={version.data.content} />
+          {!binary && (
+            <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+              <TabsList>
+                <TabsTrigger value="preview">Preview</TabsTrigger>
+                <TabsTrigger value="source">Source</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {binary && artifact ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Download"
+              title="Download"
+              render={(linkProps) => (
+                <a {...linkProps} href={raw} download={artifact.name}>
+                  {linkProps.children}
+                </a>
+              )}
+            >
+              <Download />
+            </Button>
+          ) : (
+            version.status === "ready" &&
+            artifact && <PanelActions artifact={artifact} content={version.data.content} />
           )}
           <Button
             variant="ghost"
@@ -133,7 +159,9 @@ function ArtifactPanelBody({
           ) : version.status === "failed" ? (
             <p className="text-destructive p-4 text-sm">{version.loadError}</p>
           ) : artifact && version.status === "ready" ? (
-            view === "preview" ? (
+            binary ? (
+              <BinaryPreview artifact={artifact} title={version.data.title} raw={raw} />
+            ) : view === "preview" ? (
               <ArtifactPreview artifact={artifact} version={version.data} />
             ) : (
               <ArtifactSource artifact={artifact} content={version.data.content} />
@@ -223,6 +251,45 @@ function ArtifactPreview({
   return (
     <div className="prose-chat p-4 text-sm" data-testid="artifact-preview">
       <Markdown>{markdown}</Markdown>
+    </div>
+  );
+}
+
+function BinaryPreview({
+  artifact,
+  title,
+  raw,
+}: {
+  artifact: ArtifactDetail;
+  title: string;
+  raw: string;
+}) {
+  if (artifact.kind === "image") {
+    return (
+      <div className="flex justify-center p-4" data-testid="artifact-preview">
+        <img src={raw} alt={title} className="h-auto max-w-full" />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="flex flex-col items-center gap-3 p-8 text-center text-sm"
+      data-testid="artifact-preview"
+    >
+      <p className="font-medium">{artifact.name}</p>
+      <p className="text-muted-foreground">This file can't be previewed here.</p>
+      <Button
+        size="sm"
+        variant="outline"
+        render={(linkProps) => (
+          <a {...linkProps} href={raw} download={artifact.name}>
+            {linkProps.children}
+          </a>
+        )}
+      >
+        <Download />
+        Download
+      </Button>
     </div>
   );
 }

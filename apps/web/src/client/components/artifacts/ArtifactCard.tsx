@@ -1,4 +1,13 @@
-import { FileCode2, FileText, GitBranch, Globe, Image, PanelRightOpen } from "lucide-react";
+import {
+  File,
+  FileCode2,
+  FileImage,
+  FileText,
+  GitBranch,
+  Globe,
+  Image,
+  PanelRightOpen,
+} from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import type { ChatToolCall } from "../../lib/chat-types";
@@ -10,6 +19,8 @@ export const ARTIFACT_ICONS: Record<string, typeof FileText> = {
   html: Globe,
   svg: Image,
   mermaid: GitBranch,
+  image: FileImage,
+  file: File,
 };
 
 export function ArtifactCard({

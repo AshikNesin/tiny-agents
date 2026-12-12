@@ -89,6 +89,42 @@ describe("artifact card and panel", () => {
     expect(document.body.textContent).not.toContain("Hello from the page");
   });
 
+  it("shows an image from its raw URL and a PDF as a download, with no source view", async () => {
+    const api = fakeApi();
+    let kind: ArtifactKind = "image";
+    api.get("/bots/:id/artifacts/:artifactId", () => ({
+      ...detail(kind, 1),
+      name: kind === "image" ? "chart.png" : "deck.pdf",
+    }));
+    api.get("/bots/:id/artifacts/:artifactId/versions/:seq", (): ArtifactVersion => ({
+      seq: 1,
+      op: "create",
+      title: "Landing page",
+      content: "",
+      createdAt: at,
+    }));
+    renderChat("image", 1);
+    await userEvent.click(screen.getByRole("button", { name: /open/i }));
+
+    const image = await screen.findByRole("img", { name: "Landing page" });
+    expect(image.getAttribute("src")).toBe("/api/v1/bots/b1/artifacts/art1/versions/1/raw");
+    expect(screen.queryByRole("tab", { name: "Source" })).toBeNull();
+
+    cleanup();
+    useArtifactPanel.setState({ open: null });
+    kind = "file";
+    renderChat("file", 1);
+    await userEvent.click(screen.getByRole("button", { name: /open/i }));
+    await screen.findByText("This file can't be previewed here.");
+    const links = screen.getAllByRole("link", { name: /download/i });
+    expect(links.map((link) => [link.getAttribute("href"), link.getAttribute("download")])).toEqual(
+      [
+        ["/api/v1/bots/b1/artifacts/art1/versions/1/raw", "deck.pdf"],
+        ["/api/v1/bots/b1/artifacts/art1/versions/1/raw", "deck.pdf"],
+      ],
+    );
+  });
+
   it("shows an old version and lets the owner restore it as the newest", async () => {
     const api = fakeApi();
     let head = 2;

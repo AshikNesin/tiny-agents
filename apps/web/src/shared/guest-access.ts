@@ -36,7 +36,7 @@ export const GUEST_ACCESS: Record<string, GuestFeature> = {
     ],
   },
   artifacts: {
-    api: [{ methods: READ, bot: /^\/artifacts\/[^/]+(\/versions\/\d+)?$/ }],
+    api: [{ methods: READ, bot: /^\/artifacts\/[^/]+(\/versions\/\d+(\/raw)?)?$/ }],
   },
   liveViews: {
     api: [

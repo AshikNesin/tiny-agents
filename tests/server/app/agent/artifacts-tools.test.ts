@@ -3,6 +3,7 @@ import type { SandboxConnection } from "@tiny-agents/sandbox";
 import {
   createArtifactsToolkit,
   type ArtifactSources,
+  type ArtifactBody,
   type ArtifactRef,
   type ArtifactSnapshot,
   type ArtifactStore,
@@ -20,11 +21,11 @@ import type { ChatEvent, ChatState, ChatToolCall } from "../../../../packages/ag
 import { until } from "../../fixtures/until";
 
 function memoryStore(): ArtifactStore & {
-  versions: Map<string, string[]>;
+  versions: Map<string, ArtifactBody[]>;
   seenBy: Map<string, number>;
 } {
   const refs = new Map<string, ArtifactRef>();
-  const versions = new Map<string, string[]>();
+  const versions = new Map<string, ArtifactBody[]>();
   const seenBy = new Map<string, number>();
   const snapshot = (slug: string, seq: number): ArtifactSnapshot | undefined => {
     const ref = refs.get(slug);
@@ -370,16 +371,58 @@ describe("artifacts by reference", () => {
     expect(disk.get("/work/plan.md")?.toString("utf8")).toBe(PLAN);
   }, 15_000);
 
-  it("refuses a binary file and a missing one, saying what to do", async () => {
+  it("saves a binary file as an image the model can copy back but not read or edit", async () => {
     const store = memoryStore();
-    const { sandbox } = fakeSandbox({
-      "/work/chart.png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0xff]),
-    });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0xff]);
+    const { sandbox, disk } = fakeSandbox({ "/work/chart.png": png });
     const { calls } = await chat(
       store,
       [
         fauxAssistantMessage([
           fauxToolCall("artifact_write", { title: "Chart", from: "/work/chart.png" }),
+        ]),
+        fauxAssistantMessage([fauxToolCall("artifact_read", { id: "art_000001" })]),
+        fauxAssistantMessage([
+          fauxToolCall("artifact_edit", {
+            id: "art_000001",
+            edits: [{ old_text: "PNG", new_text: "GIF" }],
+          }),
+        ]),
+        fauxAssistantMessage([
+          fauxToolCall("artifact_read", { id: "art_000001", to: "/work/copy.png" }),
+        ]),
+        fauxAssistantMessage([fauxText("Done.")]),
+      ],
+      { sources: { sandbox } },
+    );
+
+    expect(calls.map((c) => [c.status, c.output])).toEqual([
+      [
+        "done",
+        'Saved art_000001 v1 "Chart" (chart.png, 11 B) from /work/chart.png. The owner sees it; don\'t repeat its content.',
+      ],
+      [
+        "done",
+        'art_000001 v1 "Chart" (chart.png, 11 B) is an image; the owner sees it. Pass to with a sandbox path to work on it there.',
+      ],
+      [
+        "error",
+        "art_000001 is an image; edits apply to text. Replace it with artifact_write({id, from}).",
+      ],
+      ["done", "Copied art_000001 v1 (chart.png, 11 B) to /work/copy.png."],
+    ]);
+    expect(calls[0]!.artifact).toMatchObject({ kind: "image", seq: 1 });
+    expect(disk.get("/work/copy.png")).toEqual(png);
+  }, 15_000);
+
+  it("refuses a binary name given as content, and a missing file, saying what to do", async () => {
+    const store = memoryStore();
+    const { sandbox } = fakeSandbox({});
+    const { calls } = await chat(
+      store,
+      [
+        fauxAssistantMessage([
+          fauxToolCall("artifact_write", { title: "Deck", name: "deck.pdf", content: "%PDF" }),
         ]),
         fauxAssistantMessage([
           fauxToolCall("artifact_write", { title: "Gone", from: "/work/gone.md" }),
@@ -389,13 +432,13 @@ describe("artifacts by reference", () => {
       { sources: { sandbox } },
     );
 
-    expect(calls.map((c) => c.status)).toEqual(["error", "error"]);
-    expect(calls[0]!.output).toBe(
-      "/work/chart.png is not text. Artifacts hold text for now: convert it (e.g. to .md, .html or .svg with inline data) and pass that.",
-    );
-    expect(calls[1]!.output).toBe(
-      "Could not read /work/gone.md in the sandbox: No such file: /work/gone.md",
-    );
+    expect(calls.map((c) => [c.status, c.output])).toEqual([
+      [
+        "error",
+        "deck.pdf is a binary file: pass it with from (a sandbox path or attachment), not content.",
+      ],
+      ["error", "Could not read /work/gone.md in the sandbox: No such file: /work/gone.md"],
+    ]);
     expect(store.versions.size).toBe(0);
   }, 15_000);
 });
