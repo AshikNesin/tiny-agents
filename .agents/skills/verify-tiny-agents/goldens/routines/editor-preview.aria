@@ -2,12 +2,14 @@
 - region "Notifications alt+T"
 - dialog "New routine":
   - heading "New routine" [level=2]
-  - paragraph: Times are read in IST. The preview shows the next 3 runs before you save.
+  - paragraph: The bot posts each run's message in its chat. The preview shows the next 3 runs.
   - text: Bot
   - combobox "Bot": Routine Bot fixed
+  - text: Each run
+  - combobox "Each run": Ask the bot, post its reply
   - text: Prompt
   - textbox "Prompt":
-    - /placeholder: What should the bot do each run?
+    - /placeholder: What should the bot do each run? It replies NOTHING_NEW to stay quiet.
     - text: say the thing
   - text: Name (optional)
   - textbox "Name (optional)":
@@ -20,15 +22,22 @@
     - tab "Weekly"
     - tab "Interval" [selected]
     - tab "Cron"
-    - tab "Webhook"
-  - spinbutton "Interval minutes": "15"
-  - paragraph: Every 15 minutes, 15 to 1440 allowed.
+    - tab "Manual"
+  - spinbutton "Interval minutes": "90"
+  - paragraph: Every 90 minutes, 60 to 1440 allowed; a check URL allows down to 5.
+  - text: Time zone
+  - textbox "Time zone":
+    - /placeholder: Your default
+    - text: Asia/Kolkata
+  - text: Only when this changes (optional)
+  - textbox "Only when this changes (optional)":
+    - /placeholder: https://…
   - paragraph: Preview
-  - paragraph: Every 15 minutes
+  - paragraph: Every 90 minutes
   - list:
-    - listitem: Fri, 06 Nov 2026, 12:15 IST
-    - listitem: Fri, 06 Nov 2026, 12:30 IST
-    - listitem: Fri, 06 Nov 2026, 12:45 IST
+    - listitem: Fri, 06 Nov 2026, 13:30 IST
+    - listitem: Fri, 06 Nov 2026, 15:00 IST
+    - listitem: Fri, 06 Nov 2026, 16:30 IST
   - button "Cancel"
   - button "Create"
   - button "Close"
