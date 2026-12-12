@@ -137,6 +137,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/artifacts"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/assistants"
   },
   {
