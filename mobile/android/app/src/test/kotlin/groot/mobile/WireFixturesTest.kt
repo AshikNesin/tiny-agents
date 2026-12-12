@@ -1,6 +1,10 @@
 package groot.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import groot.mobile.data.api.ArtifactDetail
+import groot.mobile.data.api.ArtifactListItem
+import groot.mobile.data.api.ArtifactVersion
+import groot.mobile.data.api.ArtifactVersionSummary
 import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.Bot
 import groot.mobile.data.api.BotListEntry
@@ -230,6 +234,22 @@ class WireFixturesTest {
     }
 
     @Test
+    fun `the artifact library, an artifact and a version parse`() {
+        val item = parsed<List<ArtifactListItem>>("get-artifacts").single()
+        assertEquals(listOf("Echo", "Trip plan", "trip-plan.md", "markdown", "1"), listOf(item.botName, item.title, item.name, item.kind, item.headSeq.toString()))
+        assertEquals(now, item.updatedAt)
+
+        val detail = parsed<ArtifactDetail>("get-bots-id-artifacts-artifactid")
+        assertEquals(item.id, detail.id)
+        assertEquals(item.botId, detail.botId)
+        assertEquals(listOf(ArtifactVersionSummary(1, "create", false)), detail.versions)
+        assertEquals(false, detail.binary)
+
+        val version = parsed<ArtifactVersion>("get-bots-id-artifacts-artifactid-versions-seq")
+        assertEquals(ArtifactVersion(1, "Trip plan", "# Trip plan\n\n- Pack\n- Fly\n"), version)
+    }
+
+    @Test
     fun `tasks, skills and guests parse`() {
         val task = parsed<List<OwnerTask>>("get-tasks").single()
         assertEquals("Book flights", task.title)
@@ -439,6 +459,9 @@ class WireFixturesTest {
         val PARSERS: Map<String, (Any) -> Any?> = mapOf(
             "endpoints" to list { it.string("method") to it.string("path") },
             "get-auth-me" to obj(SessionUser::from),
+            "get-artifacts" to list(ArtifactListItem::from),
+            "get-bots-id-artifacts-artifactid" to obj(ArtifactDetail::from),
+            "get-bots-id-artifacts-artifactid-versions-seq" to obj(ArtifactVersion::from),
             "get-bots" to list(BotListEntry::from),
             "get-bots-id" to obj(Bot::from),
             "get-bots-id-chats" to obj { it.arr("chats").mapObjects(PastChat::from) },
@@ -561,6 +584,11 @@ class WireFixturesTest {
                 "$.runs[].startedAt", "$.runs[].submittedAt", "$.runs[].tokens",
             ),
             "get-skills" to setOf("$[].createdAt", "$[].updatedAt"),
+            "get-artifacts" to setOf("$[].slug", "$[].createdAt"),
+            "get-bots-id-artifacts-artifactid" to setOf(
+                "$.slug", "$.createdAt", "$.updatedAt", "$.versions[].title", "$.versions[].createdAt",
+            ),
+            "get-bots-id-artifacts-artifactid-versions-seq" to setOf("$.op", "$.createdAt"),
             "get-tasks" to setOf("$[].updatedAt"),
             "get-uploads-id-text" to setOf("$.format", "$.label"),
             "get-vault" to setOf(

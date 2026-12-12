@@ -111,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf ../pruned-boot && mkdir -p ../pruned-boot
-          tar cf - $(git ls-files) dist | tar xf - -C ../pruned-boot
+          { git ls-files -z; printf 'dist\0'; } | tar cf - --null -T - | tar xf - -C ../pruned-boot
           (
             cd ../pruned-boot
             # --offline: from the store the setup restored, never the network.

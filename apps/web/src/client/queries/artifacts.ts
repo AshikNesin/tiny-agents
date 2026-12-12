@@ -1,6 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { artifactsApi } from "../lib/artifacts-api";
 import { RESOURCE_MUTATION, useResource } from "./resource";
+
+export const useArtifactLibrary = () =>
+  useResource(["artifacts", "library"], () => artifactsApi.list(), "Failed to load artifacts");
 
 export const useArtifact = (botId: string, artifactId: string) =>
   useResource(
@@ -17,10 +20,22 @@ export const useArtifactVersion = (botId: string, artifactId: string, seq: numbe
     { staleTime: Infinity, gcTime: 5 * 60_000 },
   );
 
+export function useSaveArtifact(botId: string, artifactId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { baseSeq: number; content: string }) =>
+      artifactsApi.save({ params: { id: botId, artifactId }, body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["artifacts"] }),
+    ...RESOURCE_MUTATION,
+  });
+}
+
 export function useRestoreArtifact(botId: string, artifactId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (seq: number) =>
       artifactsApi.restore({ params: { id: botId, artifactId }, body: { seq } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["artifacts"] }),
     ...RESOURCE_MUTATION,
   });
 }

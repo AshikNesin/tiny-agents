@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { ARTIFACT_FRAME_CSP } from "../../../shared/api/artifacts";
 
-const RESPONSE_CSP = [
+export const RESPONSE_CSP = [
   "sandbox allow-scripts",
   ...ARTIFACT_FRAME_CSP,
   "frame-ancestors 'self'",
@@ -10,6 +13,24 @@ const SVG_PAGE_HEAD =
   '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}' +
   "body{display:flex;align-items:center;justify-content:center}" +
   "svg{max-width:100%;max-height:100%;height:auto}</style></head><body>";
+
+const FRAGMENT_PAGE_HEAD =
+  '<!doctype html><html><head><meta charset="utf-8">' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+  ":root{color-scheme:light}" +
+  "body{margin:0 auto;max-width:48rem;padding:1.5rem;font:16px/1.6 system-ui,sans-serif;color:#1f2328;background:#fff}" +
+  "h1,h2,h3{line-height:1.25}a{color:#0969da}" +
+  "table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:.4rem .6rem;text-align:left}th{background:#f6f8fa}" +
+  "code,pre{font-family:ui-monospace,monospace;background:#f6f8fa;border-radius:4px}pre{padding:.8rem;overflow:auto}" +
+  "img,canvas,svg,video{max-width:100%;height:auto}" +
+  "</style></head><body>";
+
+const WHOLE_DOCUMENT = /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)/i;
+
+export function artifactPage(kind: "html" | "svg", content: string): string {
+  if (kind === "svg") return `${SVG_PAGE_HEAD}${content}</body></html>`;
+  return WHOLE_DOCUMENT.test(content) ? content : `${FRAGMENT_PAGE_HEAD}${content}</body></html>`;
+}
 
 const SHELL = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"></head><body><script>
@@ -27,7 +48,9 @@ const SHELL = `<!doctype html>
     var data = event.data;
     if (!data || data.type !== "artifact.render" || data.nonce !== nonce || typeof data.content !== "string") return;
     rendered = true;
-    var page = data.kind === "svg" ? ${JSON.stringify(SVG_PAGE_HEAD)} + data.content + "</body></html>" : data.content;
+    var whole = ${WHOLE_DOCUMENT}.test(data.content);
+    var page = data.kind === "svg" ? ${JSON.stringify(SVG_PAGE_HEAD)} + data.content + "</body></html>"
+      : whole ? data.content : ${JSON.stringify(FRAGMENT_PAGE_HEAD)} + data.content + "</body></html>";
     document.open();
     document.write(page);
     document.close();
@@ -35,6 +58,29 @@ const SHELL = `<!doctype html>
   window.parent.postMessage({ type: "artifact.ready", nonce: nonce }, appOrigin);
 })();
 </script></body></html>`;
+
+const SHELF: Record<string, () => string> = {
+  "chart.js": () =>
+    readFileSync(
+      path.join(
+        path.dirname(createRequire(import.meta.url).resolve("chart.js")),
+        "chart.umd.min.js",
+      ),
+      "utf8",
+    ),
+};
+
+export function artifactLibResponse(file: string): Response {
+  const load = Object.hasOwn(SHELF, file) ? SHELF[file] : undefined;
+  if (!load) return new Response("Not found", { status: 404 });
+  return new Response(load(), {
+    headers: {
+      "Content-Type": "text/javascript; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
 
 export function artifactFrameResponse(): Response {
   return new Response(SHELL, {

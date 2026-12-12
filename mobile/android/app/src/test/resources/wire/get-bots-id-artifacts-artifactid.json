@@ -1,0 +1,21 @@
+{
+  "id": "<id21>",
+  "botId": "<id1>",
+  "slug": "<id22>",
+  "title": "Trip plan",
+  "name": "trip-plan.md",
+  "kind": "markdown",
+  "language": null,
+  "headSeq": 1,
+  "createdAt": "2026-11-06T06:30:00.000Z",
+  "updatedAt": "2026-11-06T06:30:00.000Z",
+  "versions": [
+    {
+      "seq": 1,
+      "op": "create",
+      "title": "Trip plan",
+      "author": "bot",
+      "createdAt": "2026-11-06T06:30:00.000Z"
+    }
+  ]
+}

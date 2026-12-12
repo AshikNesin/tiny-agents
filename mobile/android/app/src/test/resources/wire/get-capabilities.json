@@ -234,42 +234,28 @@
       "id": "artifacts",
       "kind": "toolkit",
       "name": "Artifacts",
-      "description": "Create and revise documents, diagrams and pages in a side panel",
+      "description": "Create, revise and read the bot's documents, pages and diagrams",
       "cataloged": true,
       "tools": [
         {
-          "name": "create_artifact",
-          "label": "Created artifact",
-          "askLabel": "create an artifact",
-          "description": "Create a document in the side panel",
+          "name": "artifact_write",
+          "label": "Saved artifact",
+          "askLabel": "save an artifact",
+          "description": "Create an artifact, or replace one whole",
           "allowByDefault": true
         },
         {
-          "name": "edit_artifact",
+          "name": "artifact_edit",
           "label": "Edited artifact",
           "askLabel": "edit an artifact",
           "description": "Change part of an artifact",
           "allowByDefault": true
         },
         {
-          "name": "rewrite_artifact",
-          "label": "Rewrote artifact",
-          "askLabel": "rewrite an artifact",
-          "description": "Replace an artifact's whole content",
-          "allowByDefault": true
-        },
-        {
-          "name": "read_artifact",
+          "name": "artifact_read",
           "label": "Read artifact",
           "askLabel": "read an artifact",
-          "description": "Read an artifact's content",
-          "readOnly": true
-        },
-        {
-          "name": "list_artifacts",
-          "label": "Listed artifacts",
-          "askLabel": "list artifacts",
-          "description": "List this chat's artifacts",
+          "description": "Read an artifact, or list them",
           "readOnly": true
         }
       ]

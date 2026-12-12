@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import groot.kit.theme.S
 import groot.mobile.data.ImageStore
+import groot.mobile.data.artifactLink
+import groot.mobile.feature.artifacts.artifactIcon
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerQuestion
 import groot.mobile.data.api.ToolCall
@@ -218,6 +220,7 @@ private fun ToolStepRow(call: ToolCall, actions: ChatActions) {
             actions = actions,
         )
         ToolCard.CodeHandoff -> CodeHandoffCard(call, actions)
+        ToolCard.Artifact -> ArtifactToolCard(call, actions)
         null -> TraceLine(call, stepTitle(call, actions.labels), actions)
     }
 }
@@ -410,6 +413,26 @@ private fun CodeHandoffCard(call: ToolCall, actions: ChatActions) {
         CardTitle(code.title ?: argSummary(call).ifEmpty { "Coding task" })
         if (code.cwd != null) CardBody(code.cwd)
         SecondaryButton("Open in Code", onClick = { actions.onOpenLink(code.url) }, icon = AppIcons.Code)
+    }
+}
+
+@Composable
+private fun ArtifactToolCard(call: ToolCall, actions: ChatActions) {
+    val artifact = call.artifact ?: return
+    val botId = actions.toolImages?.botId
+    CardFrame {
+        Row(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(artifactIcon(artifact.kind), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${artifact.kind} · v${artifact.seq} ${if (artifact.seq == 1) "created" else "updated"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        CardTitle(artifact.title)
+        if (botId != null) {
+            SecondaryButton("Open", onClick = { actions.onOpenLink(artifactLink(botId, artifact.id, artifact.seq)) }, icon = AppIcons.File)
+        }
     }
 }
 

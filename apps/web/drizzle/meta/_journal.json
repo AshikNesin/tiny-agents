@@ -344,6 +344,20 @@
       "when": 1796999862133,
       "tag": "0048_assistants",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1797056471190,
+      "tag": "0049_artifact_files_bot_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1797058784681,
+      "tag": "0050_artifact_blobs",
+      "breakpoints": true
     }
   ]
 }

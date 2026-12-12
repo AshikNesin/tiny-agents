@@ -3,6 +3,7 @@ package groot.mobile
 import groot.mobile.data.api.CredentialRequest
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.api.VaultUse
+import groot.mobile.data.api.ArtifactRef
 import groot.mobile.data.chat.ToolCard
 import groot.mobile.data.chat.ToolPhase
 import groot.mobile.data.chat.approvalNote
@@ -40,6 +41,15 @@ class ToolCallTextTest {
         assertEquals(200, long.foldedPayload?.length)
         val newBot = approvalText(tool("create_bot", mapOf("name" to "Helper", "description" to "Helps")), "Ops", sampleLabels)
         assertEquals(listOf("Description", "Model", "Instructions"), newBot.facts.map { it.label })
+    }
+
+    @Test
+    fun `a saved artifact gets a card, one still running or failed does not`() {
+        val saved = tool("artifact_write", status = ToolStatus.Done).copy(artifact = ArtifactRef("a1", "art_x", "Trip plan", "markdown", 2))
+        assertEquals(ToolCard.Artifact, viewOf(saved).card)
+        assertEquals(ToolCard.Artifact, viewOf(saved, readOnly = true).card)
+        assertNull(viewOf(saved.copy(status = ToolStatus.Running)).card)
+        assertNull(viewOf(saved.copy(status = ToolStatus.Error)).card)
     }
 
     @Test

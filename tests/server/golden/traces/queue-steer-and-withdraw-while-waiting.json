@@ -213,7 +213,8 @@
                   },
                   "status": "done",
                   "output": "Created task [<id3>] Water plants · medium · todo",
-                  "durationMs": "<ms>"
+                  "durationMs": "<ms>",
+                  "approval": "approved"
                 }
               ],
               "status": "done",

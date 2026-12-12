@@ -5,6 +5,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import groot.mobile.AppContainer
+import groot.mobile.feature.artifacts.ArtifactRoute
+import groot.mobile.feature.artifacts.ArtifactsRoute
 import groot.mobile.feature.bots.BotEditorRoute
 import groot.mobile.feature.bots.PastChatRoute
 import groot.mobile.feature.bots.PastChatsRoute
@@ -64,6 +66,18 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
         val surface = entry.arguments?.getString("surface").orEmpty()
         val profile = entry.arguments?.getString("profile").orEmpty()
         ScreenContainer { LiveRoute(container, LiveTarget(surface, profile = profile), title = if (surface == "browser") "Browser" else "Computer", onBack = back) }
+    }
+    composable(Routes.ARTIFACTS) {
+        ScreenContainer { ArtifactsRoute(container, onOpen = { navigate(Routes.artifact(it.botId, it.id, null)) }, onBack = back) }
+    }
+    composable(
+        Routes.ARTIFACT,
+        arguments = listOf(navArgument("v") { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) { entry ->
+        val botId = entry.arguments?.getString("botId").orEmpty()
+        val artifactId = entry.arguments?.getString("artifactId").orEmpty()
+        val seq = entry.arguments?.getString("v")?.toIntOrNull()
+        ScreenContainer { ArtifactRoute(container, botId, artifactId, seq, onBack = back) }
     }
     composable(Routes.TERMINAL) { ScreenContainer { TerminalRoute(container, back) } }
     composable(Routes.TASKS) { ScreenContainer { TasksRoute(container, back) } }

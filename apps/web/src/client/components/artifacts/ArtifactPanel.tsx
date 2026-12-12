@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Download, History, X } from "lucide-react";
+import { Copy, Download, ExternalLink, History, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -15,13 +15,26 @@ import {
   TabsTrigger,
 } from "@groot/ui";
 import type { ArtifactDetail, ArtifactVersion } from "../../../shared/api/artifacts";
-import { artifactFile, fenced, runsInFrame, sourceLanguage } from "../../lib/artifact-view";
+import { artifactRawUrl } from "../../lib/artifacts-api";
+import {
+  artifactFile,
+  fenced,
+  isBinaryArtifact,
+  runsInFrame,
+  sourceLanguage,
+} from "../../lib/artifact-view";
 import { copyText } from "../../lib/clipboard";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
-import { useArtifact, useArtifactVersion, useRestoreArtifact } from "../../queries/artifacts";
+import {
+  useArtifact,
+  useArtifactVersion,
+  useRestoreArtifact,
+  useSaveArtifact,
+} from "../../queries/artifacts";
 import { useRefreshOn } from "../../queries/resource";
 import { useArtifactPanel } from "../../store/artifacts";
+import { Textarea } from "@groot/ui/textarea";
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
 import { ArtifactFrame } from "./ArtifactFrame";
@@ -78,6 +91,23 @@ function ArtifactPanelBody({
   const seq = requestedSeq;
   const version = useArtifactVersion(botId, artifactId, seq);
   const restore = useRestoreArtifact(botId, artifactId);
+  const binary = artifact !== undefined && isBinaryArtifact(artifact.kind);
+  const raw = artifactRawUrl(botId, artifactId, seq);
+  const save = useSaveArtifact(botId, artifactId);
+  const [draft, setDraft] = useState<string | null>(null);
+  const editable = owner && artifact !== undefined && !binary && seq === artifact.headSeq;
+
+  const doSave = async () => {
+    if (draft === null) return;
+    try {
+      const saved = await save.mutateAsync({ baseSeq: seq, content: draft });
+      setDraft(null);
+      onShow(saved.headSeq);
+      toast.success(`Saved as version ${saved.headSeq}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save your edit"));
+    }
+  };
 
   const doRestore = async () => {
     try {
@@ -97,14 +127,46 @@ function ArtifactPanelBody({
             {artifact?.title ?? "Artifact"}
           </CardTitle>
           {artifact && <VersionPicker artifact={artifact} seq={seq} onPick={onShow} />}
-          <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-            <TabsList>
-              <TabsTrigger value="preview">Preview</TabsTrigger>
-              <TabsTrigger value="source">Source</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {version.status === "ready" && artifact && (
-            <PanelActions artifact={artifact} content={version.data.content} />
+          {!binary && (
+            <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+              <TabsList>
+                <TabsTrigger value="preview">Preview</TabsTrigger>
+                <TabsTrigger value="source">Source</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {binary && artifact ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Download"
+              title="Download"
+              render={(linkProps) => (
+                <a {...linkProps} href={raw} download={artifact.name}>
+                  {linkProps.children}
+                </a>
+              )}
+            >
+              <Download />
+            </Button>
+          ) : (
+            version.status === "ready" &&
+            artifact && <PanelActions artifact={artifact} content={version.data.content} />
+          )}
+          {artifact && runsInFrame(artifact.kind) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open in new tab"
+              title="Open in new tab"
+              render={(linkProps) => (
+                <a {...linkProps} href={raw} target="_blank" rel="noopener noreferrer">
+                  {linkProps.children}
+                </a>
+              )}
+            >
+              <ExternalLink />
+            </Button>
           )}
           <Button
             variant="ghost"
@@ -133,10 +195,47 @@ function ArtifactPanelBody({
           ) : version.status === "failed" ? (
             <p className="text-destructive p-4 text-sm">{version.loadError}</p>
           ) : artifact && version.status === "ready" ? (
-            view === "preview" ? (
+            binary ? (
+              <BinaryPreview artifact={artifact} title={version.data.title} raw={raw} />
+            ) : view === "preview" ? (
               <ArtifactPreview artifact={artifact} version={version.data} />
+            ) : draft !== null && editable ? (
+              <div className="flex h-full flex-col gap-2 p-2">
+                <Textarea
+                  aria-label="Artifact source"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  className="min-h-0 flex-1 resize-none font-mono text-xs"
+                />
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={save.isPending || draft === version.data.content}
+                    onClick={doSave}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
             ) : (
-              <ArtifactSource artifact={artifact} content={version.data.content} />
+              <>
+                {editable && (
+                  <div className="flex justify-end px-2 pt-2">
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      onClick={() => setDraft(version.data.content)}
+                    >
+                      <Pencil />
+                      Edit
+                    </Button>
+                  </div>
+                )}
+                <ArtifactSource artifact={artifact} content={version.data.content} />
+              </>
             )
           ) : (
             <p className="text-muted-foreground p-4 text-sm">Loading…</p>
@@ -223,6 +322,45 @@ function ArtifactPreview({
   return (
     <div className="prose-chat p-4 text-sm" data-testid="artifact-preview">
       <Markdown>{markdown}</Markdown>
+    </div>
+  );
+}
+
+function BinaryPreview({
+  artifact,
+  title,
+  raw,
+}: {
+  artifact: ArtifactDetail;
+  title: string;
+  raw: string;
+}) {
+  if (artifact.kind === "image") {
+    return (
+      <div className="flex justify-center p-4" data-testid="artifact-preview">
+        <img src={raw} alt={title} className="h-auto max-w-full" />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="flex flex-col items-center gap-3 p-8 text-center text-sm"
+      data-testid="artifact-preview"
+    >
+      <p className="font-medium">{artifact.name}</p>
+      <p className="text-muted-foreground">This file can't be previewed here.</p>
+      <Button
+        size="sm"
+        variant="outline"
+        render={(linkProps) => (
+          <a {...linkProps} href={raw} download={artifact.name}>
+            {linkProps.children}
+          </a>
+        )}
+      >
+        <Download />
+        Download
+      </Button>
     </div>
   );
 }

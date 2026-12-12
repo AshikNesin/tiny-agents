@@ -93,14 +93,14 @@ describe("an outside assistant over MCP", () => {
   });
 
   it("lists its bot's tools, without the owner-only ones, the owner's chat tools, or any turned off", async () => {
-    const { token, client, bot } = await setUp({ read_artifact: "off" });
+    const { token, client, bot } = await setUp({ artifact_edit: "off" });
     const bound = await bind(token, client, bot.id);
     expect(bound.bot).toEqual({ id: bot.id, name: bot.name });
 
     const tools = await names(client);
-    expect(tools).toContain("list_artifacts");
+    expect(tools).toContain("artifact_read");
     expect(tools).toContain("load_skill");
-    expect(tools).not.toContain("read_artifact");
+    expect(tools).not.toContain("artifact_edit");
     expect(tools).not.toContain("list_tasks");
     expect(tools).not.toContain("create_routine");
     expect(tools).not.toContain("ask_owner");
@@ -114,15 +114,15 @@ describe("an outside assistant over MCP", () => {
     const { tools } = await client.listTools();
     const hint = (name: string) =>
       tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint;
-    expect(hint("list_artifacts")).toBe(true);
-    expect(hint("create_artifact")).toBe(false);
+    expect(hint("artifact_read")).toBe(true);
+    expect(hint("artifact_write")).toBe(false);
   });
 
   it("runs an allowed tool through the gate and records the call", async () => {
-    const { token, client, bot } = await setUp({ list_artifacts: "allow" });
+    const { token, client, bot } = await setUp({ artifact_read: "allow" });
     await bind(token, client, bot.id);
 
-    const result = await client.callTool({ name: "list_artifacts", arguments: {} });
+    const result = await client.callTool({ name: "artifact_read", arguments: {} });
     expect(result.isError).toBeFalsy();
     expect(result.content).toEqual([{ type: "text", text: expect.any(String) }]);
 
@@ -130,17 +130,17 @@ describe("an outside assistant over MCP", () => {
       const all = await listed(token);
       return all[0]!.calls.length > 0 ? all : undefined;
     }, "the call to be recorded");
-    expect(assistant!.calls).toMatchObject([{ tool: "list_artifacts", failed: false }]);
+    expect(assistant!.calls).toMatchObject([{ tool: "artifact_read", failed: false }]);
     expect(assistant!.lastCallAt).not.toBeNull();
   });
 
   it("holds a tool set to ask until the owner approves it in tiny-agents", async () => {
-    const { token, client, bot } = await setUp({ list_artifacts: "ask" });
+    const { token, client, bot } = await setUp({ artifact_read: "ask" });
     const { id } = await bind(token, client, bot.id);
 
-    const pending = client.callTool({ name: "list_artifacts", arguments: {} });
+    const pending = client.callTool({ name: "artifact_read", arguments: {} });
     const approval = await waitingApproval(token);
-    expect(approval.tool).toBe("list_artifacts");
+    expect(approval.tool).toBe("artifact_read");
 
     expect((await decide(token, id, approval.taskId, "approved")).status).toBe(200);
     expect((await pending).isError).toBeFalsy();
@@ -148,18 +148,18 @@ describe("an outside assistant over MCP", () => {
   });
 
   it("does not run a tool the owner denies", async () => {
-    const { token, client, bot } = await setUp({ create_artifact: "ask" });
+    const { token, client, bot } = await setUp({ artifact_write: "ask" });
     const { id } = await bind(token, client, bot.id);
 
     const pending = client.callTool({
-      name: "create_artifact",
-      arguments: { slug: "plan", title: "Plan", kind: "markdown", content: "# Plan" },
+      name: "artifact_write",
+      arguments: { title: "Plan", name: "plan.md", content: "# Plan" },
     });
     const approval = await waitingApproval(token);
     await decide(token, id, approval.taskId, "denied");
 
     expect((await pending).isError).toBe(true);
-    const after = await client.callTool({ name: "list_artifacts", arguments: {} });
+    const after = await client.callTool({ name: "artifact_read", arguments: {} });
     expect(JSON.stringify(after.content)).not.toContain("Plan");
   });
 
@@ -181,7 +181,7 @@ describe("an outside assistant over MCP", () => {
   it("goes back to whoami alone when the owner unbinds it or deletes its bot", async () => {
     const { token, client, bot } = await setUp();
     await bind(token, client, bot.id);
-    expect(await names(client)).toContain("list_artifacts");
+    expect(await names(client)).toContain("artifact_read");
 
     await bind(token, client, null);
     expect(await names(client)).toEqual(["whoami"]);
@@ -200,24 +200,24 @@ describe("a call that outlasts the assistant's patience", () => {
   const signal = () => new AbortController().signal;
 
   it("tells the assistant to ask the owner and call again, then hands over the one result", async () => {
-    const { runtime, token, client, bot, caller } = await setUp({ create_artifact: "ask" });
+    const { runtime, token, client, bot, caller } = await setUp({ artifact_write: "ask" });
     const { id } = await bind(token, client, bot.id);
-    const args = { slug: "plan", title: "Plan", kind: "markdown", content: "# Plan" };
+    const args = { title: "Plan", name: "plan.md", content: "# Plan" };
 
     const first = await (
-      await tool(caller, runtime, "create_artifact")
+      await tool(caller, runtime, "artifact_write")
     ).call(args, {
       signal: signal(),
     });
     expect(first.isError).toBe(true);
     expect(first.text).toBe(
-      "create_artifact has not run yet: it is waiting for the owner's approval in tiny-agents " +
-        "(Settings → MCP). Ask them to approve it there, then call create_artifact again with " +
+      "artifact_write has not run yet: it is waiting for the owner's approval in tiny-agents " +
+        "(Settings → MCP). Ask them to approve it there, then call artifact_write again with " +
         "exactly the same arguments to get its result. Do not change the arguments, or it starts over.",
     );
 
     const again = await (
-      await tool(caller, runtime, "create_artifact")
+      await tool(caller, runtime, "artifact_write")
     ).call(args, {
       signal: signal(),
     });
@@ -228,7 +228,7 @@ describe("a call that outlasts the assistant's patience", () => {
     await decide(token, id, waiting[0]!.taskId, "approved");
     const done = await until(async () => {
       const result = await (
-        await tool(caller, runtime, "create_artifact")
+        await tool(caller, runtime, "artifact_write")
       ).call(args, {
         signal: signal(),
       });
@@ -237,7 +237,7 @@ describe("a call that outlasts the assistant's patience", () => {
     expect(done.text).toContain("Plan");
 
     const artifacts = await (
-      await tool(caller, runtime, "list_artifacts")
+      await tool(caller, runtime, "artifact_read")
     ).call({}, { signal: signal() });
     expect(artifacts.text.match(/Plan/g)?.length).toBe(1);
   });
@@ -245,9 +245,9 @@ describe("a call that outlasts the assistant's patience", () => {
 
 describe("the conversation behind an assistant's connection", () => {
   it("belongs to its bot and is never an owner turn", async () => {
-    const { runtime, token, client, bot } = await setUp({ list_artifacts: "allow" });
+    const { runtime, token, client, bot } = await setUp({ artifact_read: "allow" });
     await bind(token, client, bot.id);
-    await client.callTool({ name: "list_artifacts", arguments: {} });
+    await client.callTool({ name: "artifact_read", arguments: {} });
 
     const row = await db.query.assistants.findFirst({ where: eq(assistants.botId, bot.id) });
     expect(row!.conversationId).not.toBeNull();
@@ -260,14 +260,14 @@ describe("the conversation behind an assistant's connection", () => {
   });
 
   it("starts over when the connection moves to another bot", async () => {
-    const { token, client, bot } = await setUp({ list_artifacts: "allow" });
+    const { token, client, bot } = await setUp({ artifact_read: "allow" });
     await bind(token, client, bot.id);
-    await client.callTool({ name: "list_artifacts", arguments: {} });
+    await client.callTool({ name: "artifact_read", arguments: {} });
     const before = await db.query.assistants.findFirst({ where: eq(assistants.botId, bot.id) });
 
-    const second = await seedBot({ toolPermissions: JSON.stringify({ list_artifacts: "allow" }) });
+    const second = await seedBot({ toolPermissions: JSON.stringify({ artifact_read: "allow" }) });
     await bind(token, client, second.id);
-    await client.callTool({ name: "list_artifacts", arguments: {} });
+    await client.callTool({ name: "artifact_read", arguments: {} });
     const after = await db.query.assistants.findFirst({ where: eq(assistants.botId, second.id) });
     expect(after!.conversationId).not.toBeNull();
     expect(after!.conversationId).not.toBe(before!.conversationId);

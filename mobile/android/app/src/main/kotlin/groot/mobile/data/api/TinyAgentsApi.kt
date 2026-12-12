@@ -196,6 +196,23 @@ class TinyAgentsApi(private val client: ApiClient) {
         },
     )
 
+    suspend fun artifacts(): List<ArtifactListItem> = list(client.get("/artifacts")).mapObjects(ArtifactListItem::from)
+
+    suspend fun artifact(botId: String, artifactId: String): ArtifactDetail =
+        ArtifactDetail.from(client.getObject("/bots/${enc(botId)}/artifacts/${enc(artifactId)}"))
+
+    suspend fun artifactVersion(botId: String, artifactId: String, seq: Int): ArtifactVersion =
+        ArtifactVersion.from(client.getObject("/bots/${enc(botId)}/artifacts/${enc(artifactId)}/versions/$seq"))
+
+    suspend fun artifactRaw(botId: String, artifactId: String, seq: Int): Response =
+        client.download(artifactRawPath(botId, artifactId, seq))
+
+    private fun artifactRawPath(botId: String, artifactId: String, seq: Int) =
+        "/bots/${enc(botId)}/artifacts/${enc(artifactId)}/versions/$seq/raw"
+
+    fun artifactRawRequest(botId: String, artifactId: String, seq: Int): Pair<String, Map<String, String>> =
+        client.absoluteUrl(artifactRawPath(botId, artifactId, seq)) to client.authHeaders()
+
     suspend fun deleteUpload(uploadId: String) {
         client.delete("/uploads/${enc(uploadId)}")
     }

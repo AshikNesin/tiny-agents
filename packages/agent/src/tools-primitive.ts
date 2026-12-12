@@ -199,7 +199,11 @@ function nestedToResult(result: NestedToolExecutionResult): ToolExecutionResult 
       .join("\n");
     output.push({ type: "text", text: diag || "Tool call failed." });
   }
-  return { output, ...(result.isError ? { isError: true } : {}) };
+  return {
+    output,
+    ...(result.details !== undefined ? { details: result.details } : {}),
+    ...(result.isError ? { isError: true } : {}),
+  };
 }
 
 export interface ToolsCapabilityOptions {

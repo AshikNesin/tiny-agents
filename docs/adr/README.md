@@ -68,7 +68,7 @@ that the code alone cannot show.
 | 0050 | [Retired modules stay gone; narrowed modules keep their names](0050-retired-modules-stay-gone.md)                                                 | accepted                                                       |
 | 0051 | [API wire types live once, in `shared/api`](0051-wire-types-live-in-shared-api.md)                                                                | accepted                                                       |
 | 0052 | [Code thread ids always carry their instance](0052-thread-ids-always-carry-their-instance.md)                                                     | accepted (supersedes 0011's bare-id rule)                      |
-| 0053 | [Artifacts are tool-written versions, rendered in a sandboxed frame](0053-artifacts-are-tool-written-versions-in-a-sandboxed-frame.md)            | accepted                                                       |
+| 0053 | [Artifacts are tool-written versions, rendered in a sandboxed frame](0053-artifacts-are-tool-written-versions-in-a-sandboxed-frame.md)            | accepted; tools, scope and ids amended by 0083                 |
 | 0054 | [A sandbox machine below the connection](0054-a-sandbox-machine-below-the-connection.md)                                                          | accepted (amends 0013)                                         |
 | 0055 | [The sandbox can run on an AWS Lambda MicroVM](0055-aws-lambda-microvm-sandbox.md)                                                                | accepted                                                       |
 | 0056 | [An endpoint is declared once, as a descriptor in `shared/api`](0056-an-endpoint-is-declared-once.md)                                             | accepted (amended by 0068)                                     |
@@ -98,6 +98,7 @@ that the code alone cannot show.
 | 0081 | [An outside assistant borrows a bot's tools over MCP](0081-an-outside-assistant-borrows-a-bots-tools-over-mcp.md)                                 | accepted                                                       |
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | accepted (amends 0006, 0073); phases 0 to 3 built              |
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | proposed (amends 0006, 0073)                                   |
+| 0083 | [Artifacts belong to the bot, and three tools edit them](0083-artifacts-belong-to-the-bot-and-three-tools-edit-them.md)                           | accepted (amends 0053)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                  | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                               | accepted (groot; the same decision as 0044)                    |
 
