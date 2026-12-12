@@ -82,8 +82,11 @@ export function fakeGitHub(local: LocalExec, bare: string, login = "ashik"): Fak
       return { defaultBranch: "main", private: true };
     },
     async branchHead(_repo, branch) {
-      const head = await headOf(branch);
-      return head === "missing" ? undefined : head;
+      const head = await sh(
+        local,
+        `git -C ${bare} rev-parse --verify --quiet refs/heads/${branch} || true`,
+      );
+      return head || undefined;
     },
     async compare(_repo, base, head) {
       const log = await sh(local, `git -C ${bare} log --format=%H%x09%s ${base}..${head}`);

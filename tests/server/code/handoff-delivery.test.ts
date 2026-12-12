@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   botMessages,
@@ -182,9 +182,8 @@ describe("hand-off starts (C7b: one thread per tool call)", () => {
   const startInput = (bot: SeededBot, idempotencyKey: string) => ({
     conversationId: Number(bot.conversationId),
     idempotencyKey,
-    task: "fix the build",
-    cwd: "/repo",
-    harness: "fake",
+    brief: "fix the build",
+    worker: "fake",
   });
 
   it("makes one thread when a replay arrives while the first run is still starting", async () => {
@@ -201,9 +200,9 @@ describe("hand-off starts (C7b: one thread per tool call)", () => {
     await settle(10);
     release();
     const [a, b] = await Promise.all([first, replay]);
-    expect(b).toEqual(a);
-    expect(threadRef(ok(a).threadId)).toEqual({ instanceId: "fake", nativeId: "t1" });
-    expect(await codeStore.start(startInput(bot, "start-1"))).toEqual(a);
+    expect(ok(b).task).toBe(ok(a).task);
+    expect(threadRef(ok(a).task)).toEqual({ instanceId: "fake", nativeId: "t1" });
+    expect(ok(await codeStore.start(startInput(bot, "start-1"))).task).toBe(ok(a).task);
     expect(harness.created).toHaveLength(1);
   });
 
@@ -233,9 +232,9 @@ describe("hand-off starts (C7b: one thread per tool call)", () => {
       "the harness is down",
     );
     harness.createThread = create;
-    expect(
-      threadRef(ok(await codeStore.start(startInput(bot, "start-3"))).threadId)?.nativeId,
-    ).toBe("t1");
+    expect(threadRef(ok(await codeStore.start(startInput(bot, "start-3"))).task)?.nativeId).toBe(
+      "t1",
+    );
   });
 
   it("delivers the finish of a start whose turn ends before its thread is recorded", async () => {
@@ -264,11 +263,11 @@ describe("hand-off follow-ups (C7c: sends wait for their reopen)", () => {
       await codeStore.start({
         conversationId: Number(bot.conversationId),
         idempotencyKey: "s1",
-        task: "fix login",
-        harness: "fake",
+        brief: "fix login",
+        worker: "fake",
       }),
     );
-    return { threadId: handoff.threadId, nativeId: threadRef(handoff.threadId)!.nativeId };
+    return { threadId: handoff.task, nativeId: threadRef(handoff.task)!.nativeId };
   }
 
   it("delivers a follow-up whose turn ends before the send returns", async () => {
@@ -291,10 +290,10 @@ describe("hand-off follow-ups (C7c: sends wait for their reopen)", () => {
       await codeStore.send({
         conversationId: Number(bot.conversationId),
         idempotencyKey: "f1",
-        threadId,
+        task: threadId,
         message: "also logout",
       }),
-    ).toEqual({ status: "accepted" });
+    ).toEqual({ status: "accepted", task: threadId });
     await eventually(async () => expect(await finishesIn(bot)).toHaveLength(2));
     expect((await finishesIn(bot))[1]).toContain("Logout fixed too.");
     expect(await runningHandoffs()).toHaveLength(0);
@@ -319,14 +318,14 @@ describe("hand-off follow-ups (C7c: sends wait for their reopen)", () => {
       codeStore.send({
         conversationId: Number(bot.conversationId),
         idempotencyKey: `f${index}`,
-        threadId,
+        task: threadId,
         message,
       });
     const sends = ["one", "two", "three"].map(send);
     expect(await Promise.all(sends)).toEqual([
-      { status: "accepted" },
-      { status: "accepted" },
-      { status: "accepted" },
+      { status: "accepted", task: threadId },
+      { status: "accepted", task: threadId },
+      { status: "accepted", task: threadId },
     ]);
     expect(order).toEqual(["one", "two", "three"]);
     expect(most).toBe(1);
@@ -361,7 +360,7 @@ describe("hand-off follow-ups (C7c: sends wait for their reopen)", () => {
     await codeStore.send({
       conversationId: Number(bot.conversationId),
       idempotencyKey: "f-old",
-      threadId: "fake:tOld",
+      task: "fake:tOld",
       message: "also logout",
     });
     harness.emit({ type: "connected" });
@@ -407,11 +406,11 @@ describe("hand-off finishes go back to the conversation that asked", () => {
       await codeStore.start({
         conversationId: ref,
         idempotencyKey: key,
-        task: "fix the flaky test",
-        harness: "fake",
+        brief: "fix the flaky test",
+        worker: "fake",
       }),
     );
-    return threadRef(handoff.threadId)!.nativeId;
+    return threadRef(handoff.task)!.nativeId;
   }
 
   it("delivers a routine run's hand-off into that run's conversation, not the bot's chat", async () => {
@@ -479,13 +478,13 @@ describe("hand-off finishes go back to the conversation that asked", () => {
       codeStore.send({
         conversationId: Number(bot.conversationId),
         idempotencyKey: "r3-follow-up",
-        threadId: `fake:${nativeId}`,
+        task: `fake:${nativeId}`,
         message: "also add a regression test",
       }),
     ).rejects.toThrow("the harness refused it");
 
-    const [handoff] = await db.select().from(codeHandoffs).where(eq(codeHandoffs.botId, bot.id));
-    expect([handoff!.status, handoff!.conversationId]).toEqual(["finished", String(run)]);
+    const handoffs = await db.select().from(codeHandoffs).where(eq(codeHandoffs.botId, bot.id));
+    expect(handoffs.map((h) => [h.status, h.conversationId])).toEqual([["finished", String(run)]]);
   });
 
   it("sends a follow-up's finish to the conversation that sent the follow-up", async () => {
@@ -500,7 +499,7 @@ describe("hand-off finishes go back to the conversation that asked", () => {
     await codeStore.send({
       conversationId: Number(bot.conversationId),
       idempotencyKey: "r2-follow-up",
-      threadId: `fake:${nativeId}`,
+      task: `fake:${nativeId}`,
       message: "also add a regression test",
     });
     harness.outcomes.set(nativeId, ended("Regression test added.", 2));
@@ -509,5 +508,39 @@ describe("hand-off finishes go back to the conversation that asked", () => {
     await eventually(async () => expect(await finishesIn(bot)).toHaveLength(1));
     expect((await finishesIn(bot))[0]).toContain("Regression test added.");
     expect(await finishesIn(run)).toHaveLength(1);
+  });
+
+  it("gives each conversation of one bot that asked a working thread its own finish", async () => {
+    const bot = await seedBot();
+    const run = await routineRunConversation(bot);
+    watch();
+    const nativeId = await startFrom(run, "r4");
+    expect(
+      await codeStore.send({
+        conversationId: Number(bot.conversationId),
+        idempotencyKey: "r4-steer",
+        task: `fake:${nativeId}`,
+        message: "also add a regression test",
+      }),
+    ).toMatchObject({ status: "accepted" });
+    const handoffs = await db
+      .select()
+      .from(codeHandoffs)
+      .where(eq(codeHandoffs.botId, bot.id))
+      .orderBy(asc(codeHandoffs.createdAt));
+    expect(handoffs.map((h) => [h.status, h.conversationId])).toEqual([
+      ["running", String(run)],
+      ["running", bot.conversationId],
+    ]);
+    expect(new Set(handoffs.map((h) => h.threadId)).size).toBe(1);
+
+    harness.outcomes.set(nativeId, ended("Both done.", 2));
+    harness.endTurn(nativeId);
+
+    await eventually(async () => expect(await finishesIn(run)).toHaveLength(1));
+    await eventually(async () => expect(await finishesIn(bot)).toHaveLength(1));
+    expect((await finishesIn(run))[0]).toContain("Both done.");
+    expect((await finishesIn(bot))[0]).toContain("Both done.");
+    expect(await runningHandoffs()).toEqual([]);
   });
 });

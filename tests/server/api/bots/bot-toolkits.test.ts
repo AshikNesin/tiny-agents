@@ -74,9 +74,10 @@ describe("botToolkits", () => {
     ).toEqual(["notes", "today", "questions", "attachments", TOOLS_TOOLKIT]);
   });
 
-  it("gives a project chat its project's threads, but no shell, browser or vault, from the shipped plugins", () => {
+  it("gives a project chat the code toolkit, but no shell, browser or vault, from the shipped plugins", () => {
     const project = botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog);
-    expect(project).toContain("project");
+    expect(project).toContain("code");
+    expect(project).not.toContain("project");
     expect(project).not.toContain("sandbox");
     expect(project).not.toContain("browser");
     expect(project).not.toContain("vault");

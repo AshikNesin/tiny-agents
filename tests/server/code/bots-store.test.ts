@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { HarnessError } from "@tiny-agents/code/server";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { createCodeToolkit, createProjectToolkit } from "../../../packages/agent/src/toolkits/code";
+import { createCodeToolkit } from "../../../packages/agent/src/toolkits/code";
 import { effectivePermission } from "../../../packages/agent/src/capabilities";
 import { defaultPermission } from "../../../packages/agent/src/wire";
 import { db, bots, codeHandoffs, codeProjects, codeThreads } from "../../../apps/web/src/server/db";
@@ -63,58 +63,80 @@ const ok = <T extends object>(value: T | { error: string }): T => {
 };
 
 describe("code hand-off store", () => {
-  it("starts a thread of the project on its own branch, once per tool task, as a bot run", async () => {
+  it("starts a task in the only project on its own branch, once per tool task, as a bot run", async () => {
     const first = ok(
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "task-1",
-        task: "fix the login test",
+        brief: "fix the login test",
       }),
     );
     const replay = await codeStore.start({
       conversationId: 101,
       idempotencyKey: "task-1",
-      task: "fix the login test",
+      brief: "fix the login test",
     });
-    expect(replay).toEqual(first);
-    expect(threadRef(first.threadId)).toEqual({ instanceId: "pi", nativeId: "t1" });
+    expect(replay).toMatchObject({ task: first.task, branch: "ta/fix-login-test" });
+    expect(threadRef(first.task)).toEqual({ instanceId: "pi", nativeId: "t1" });
     expect(first).toMatchObject({
-      harness: "Native",
-      status: "running",
-      cwd: "acme/web",
-      url: `/code/t/${first.threadId}`,
+      worker: "Native",
+      repo: "acme/web",
+      branch: "ta/fix-login-test",
+      pullRequest: null,
+      url: `/code/t/${first.task}`,
     });
-    const [thread] = await db.select().from(codeThreads).where(eq(codeThreads.id, first.threadId));
+    const [thread] = await db.select().from(codeThreads).where(eq(codeThreads.id, first.task));
     expect(thread).toMatchObject({ projectId: fixture.project.id, branch: "ta/fix-login-test" });
     expect(native.created).toEqual([expect.objectContaining({ cwd: thread!.worktree })]);
-    expect((await runsOf(first.threadId)).map((run) => run.trigger)).toEqual(["bot"]);
-    expect(await isFollowed(first.threadId)).toBe(true);
-    expect((await codeStore.list(101)).map((h) => h.threadId)).toEqual([first.threadId]);
-    expect(await codeStore.harnesses()).toEqual([
+    expect((await runsOf(first.task)).map((run) => run.trigger)).toEqual(["bot"]);
+    expect(await isFollowed(first.task)).toBe(true);
+    expect((await codeStore.list(101)).map((h) => h.task)).toEqual([first.task]);
+    expect(await codeStore.workers()).toEqual([
       { id: "claude-code", label: "Fake", isDefault: false },
       { id: "pi", label: "Native", isDefault: true },
     ]);
   });
 
-  it("starts in a named harness in its default permission mode", async () => {
+  it("starts on a named worker in its default permission mode", async () => {
     const started = ok(
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "task-3",
-        task: "t",
-        harness: "claude-code",
+        brief: "t",
+        worker: "claude-code",
       }),
     );
-    expect(threadRef(started.threadId)).toEqual({ instanceId: "claude-code", nativeId: "t1" });
+    expect(threadRef(started.task)).toEqual({ instanceId: "claude-code", nativeId: "t1" });
+    expect(started.worker).toBe("Fake");
     expect(fake.created[0]).toMatchObject({ permissionMode: "acceptEdits" });
     expect(
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "task-4",
-        task: "t",
-        harness: "nope",
+        brief: "t",
+        worker: "nope",
       }),
-    ).toEqual({ error: 'No harness "nope". Available: claude-code, pi.' });
+    ).toEqual({ error: 'No worker "nope". Available: claude-code, pi.' });
+  });
+
+  it("skips a worker that is not set up, and says why when it is named", async () => {
+    native.status = () => ({ state: "disabled", detail: "Add a sandbox." });
+    expect(await codeStore.workers()).toEqual([
+      { id: "claude-code", label: "Fake", isDefault: true },
+    ]);
+    expect(
+      await codeStore.start({
+        conversationId: 101,
+        idempotencyKey: "off-1",
+        brief: "t",
+        worker: "pi",
+      }),
+    ).toEqual({ error: "Native is not set up: Add a sandbox." });
+    const started = ok(
+      await codeStore.start({ conversationId: 101, idempotencyKey: "off-2", brief: "t" }),
+    );
+    expect(threadRef(started.task)).toEqual({ instanceId: "claude-code", nativeId: "t1" });
+    expect(native.created).toEqual([]);
   });
 
   it("keeps the project's default model for the project's own harness", async () => {
@@ -126,14 +148,14 @@ describe("code hand-off store", () => {
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "model-1",
-        task: "t",
-        harness: "claude-code",
+        brief: "t",
+        worker: "claude-code",
       }),
     );
     expect(fake.created[0]).not.toHaveProperty("model", "native-opus");
   });
 
-  it("asks which project when there are several, and for one when there is none", async () => {
+  it("asks which project when there are several, and uses the one this chat used last", async () => {
     await db.insert(codeProjects).values({
       ...fixture.project,
       id: "p-api",
@@ -141,28 +163,52 @@ describe("code hand-off store", () => {
       repoName: "api",
       checkoutPath: `${fixture.project.checkoutPath}-api`,
     });
-    const start = (project?: string) =>
+    const start = (key: string, project?: string, conversationId = 101) =>
       codeStore.start({
-        conversationId: 101,
-        idempotencyKey: `which-${project}`,
-        task: "tidy the readme",
+        conversationId,
+        idempotencyKey: key,
+        brief: "tidy the readme",
         ...(project ? { project } : {}),
       });
-    expect(await start()).toEqual({ error: "Say which project: web, api." });
-    expect(await start("docs")).toEqual({ error: 'No project "docs". Projects: web, api.' });
-    expect(ok(await start("ACME/web"))).toMatchObject({ cwd: "acme/web", status: "running" });
+    expect(await start("which-1")).toEqual({ error: "Say which project: web, api." });
+    expect(await start("which-2", "docs")).toEqual({
+      error: 'No project "docs". Projects: web, api. Pass owner/name to add a repository.',
+    });
+    expect(ok(await start("which-3", "ACME/web"))).toMatchObject({ repo: "acme/web" });
+    expect(ok(await start("which-4", "https://github.com/acme/web"))).toMatchObject({
+      repo: "acme/web",
+    });
     expect(await codeStore.projects()).toEqual([
       { name: "web", repo: "acme/web" },
       { name: "api", repo: "acme/api" },
     ]);
 
-    await db.delete(codeHandoffs);
-    await db.delete(codeThreads);
-    await db.delete(codeProjects);
-    expect(await start("web")).toEqual({
-      error:
-        "There is no project to work in. Ask the owner to add the repository under Code, Settings, Projects.",
+    expect(ok(await start("which-5"))).toMatchObject({ repo: "acme/web" });
+    expect(await start("which-6", undefined, 202)).toEqual({
+      error: "Say which project: web, api.",
     });
+  });
+
+  it("asks for a repository when there is no project, and adds one named as owner/name", async () => {
+    await db.delete(codeProjects);
+    const start = (key: string, project?: string) =>
+      codeStore.start({
+        conversationId: 101,
+        idempotencyKey: key,
+        brief: "tidy the readme",
+        ...(project ? { project } : {}),
+      });
+    expect(await start("none-1")).toEqual({
+      error: "There is no project yet. Pass project as owner/name to add the repository.",
+    });
+    expect(await start("none-2", "web")).toEqual({
+      error: 'No project "web". Projects: none. Pass owner/name to add a repository.',
+    });
+    expect(ok(await start("none-3", "acme/docs"))).toMatchObject({
+      repo: "acme/docs",
+      branch: "ta/tidy-readme",
+    });
+    expect(await codeStore.projects()).toEqual([{ name: "docs", repo: "acme/docs" }]);
   });
 
   it("adopts an existing thread on send, and re-arms a finished hand-off on follow-up", async () => {
@@ -176,61 +222,129 @@ describe("code hand-off store", () => {
       await codeStore.send({
         conversationId: 202,
         idempotencyKey: "send-1",
-        threadId: "pi:cMissing",
+        task: "pi:cMissing",
         message: "x",
       }),
-    ).toEqual({ error: "not_found" });
+    ).toEqual({ error: "There is no such task. Use code_list." });
     expect(
       await codeStore.send({
         conversationId: 202,
         idempotencyKey: "send-2",
-        threadId: "pi:cExisting",
+        task: "pi:cExisting",
         message: "continue",
       }),
-    ).toEqual({ status: "accepted" });
+    ).toEqual({ status: "accepted", task: "pi:cExisting" });
     expect((await runsOf(threadKey("pi", "cExisting"))).map((run) => run.trigger)).toEqual(["bot"]);
-    expect(await codeStore.list(202)).toMatchObject([
-      { threadId: "pi:cExisting", title: "old-work", cwd: "/repo", status: "running" },
+    expect(await codeStore.list(202)).toEqual([
+      {
+        task: "pi:cExisting",
+        worker: "Native",
+        title: "old-work",
+        repo: null,
+        branch: null,
+        state: "working",
+        pullRequest: null,
+        url: "/code/t/pi%3AcExisting",
+      },
     ]);
     expect(await codeStore.list(101)).toEqual([]);
 
     const handoff = ok(
-      await codeStore.start({ conversationId: 101, idempotencyKey: "task-5", task: "t" }),
+      await codeStore.start({ conversationId: 101, idempotencyKey: "task-5", brief: "t" }),
     );
     const [row] = await db
       .select()
       .from(codeHandoffs)
-      .where(eq(codeHandoffs.threadId, handoff.threadId));
+      .where(eq(codeHandoffs.threadId, handoff.task));
     expect(await finishHandoffOnce(row!.id)).toBe(true);
     expect(await finishHandoffOnce(row!.id)).toBe(false);
     expect(
       await codeStore.send({
         conversationId: 101,
         idempotencyKey: "send-3",
-        threadId: handoff.threadId,
+        task: handoff.task,
         message: "also logout",
         queue: true,
       }),
-    ).toEqual({ status: "queued" });
+    ).toEqual({ status: "queued", task: handoff.task });
     const [after] = await db.select().from(codeHandoffs).where(eq(codeHandoffs.id, row!.id));
     expect(after!.status).toBe("running");
   });
 
-  it("lists a harness's ready models, its default first", async () => {
-    native.models = async () => [
-      { id: "native-opus", label: "Native Opus", isDefault: false },
-      { id: "native-glm", label: "GLM", isDefault: true },
-    ];
-    expect(await codeStore.models()).toEqual([
-      { id: "native-glm", name: "GLM", isDefault: true },
-      { id: "native-opus", name: "Native Opus", isDefault: false },
+  it("sends to and reads this chat's latest task when none is named", async () => {
+    expect(
+      await codeStore.send({ conversationId: 101, idempotencyKey: "latest-0", message: "hi" }),
+    ).toEqual({ error: "This chat has no task yet. Pass task (see code_list)." });
+    expect(await codeStore.read({ conversationId: 101 })).toEqual({
+      error: "This chat has no task yet. Pass task (see code_list).",
+    });
+    const older = ok(
+      await codeStore.start({ conversationId: 101, idempotencyKey: "latest-1", brief: "one" }),
+    );
+    const other = ok(
+      await codeStore.start({ conversationId: 202, idempotencyKey: "latest-2", brief: "two" }),
+    );
+    const newer = ok(
+      await codeStore.start({ conversationId: 101, idempotencyKey: "latest-3", brief: "three" }),
+    );
+    expect([older.task, other.task, newer.task].map((id) => threadRef(id)?.nativeId)).toEqual([
+      "t1",
+      "t2",
+      "t3",
     ]);
-    expect(await codeStore.models("claude-code")).toEqual([
-      { id: "m1", name: "Model One", isDefault: true },
-    ]);
+
+    expect(
+      await codeStore.send({ conversationId: 101, idempotencyKey: "latest-4", message: "go on" }),
+    ).toEqual({ status: "accepted", task: newer.task });
+    expect(native.sent).toEqual([{ nativeId: "t3", message: "go on", queue: undefined }]);
+    expect(await codeStore.read({ conversationId: 101 })).toMatchObject({
+      task: newer.task,
+      text: "Done.",
+    });
+    expect(await codeStore.read({ conversationId: 202 })).toMatchObject({ task: other.task });
+    expect(await codeStore.read({ conversationId: 101, task: older.task })).toMatchObject({
+      task: older.task,
+    });
   });
 
-  it("reports status with the working tree's changed files", async () => {
+  it("stops a working task, archives it when asked, and leaves an idle one alone", async () => {
+    const interrupted: string[] = [];
+    native.interrupt = async (nativeId) => void interrupted.push(nativeId);
+    const started = ok(
+      await codeStore.start({ conversationId: 101, idempotencyKey: "stop-1", brief: "t" }),
+    );
+    expect(await codeStore.stop({ conversationId: 101 })).toEqual({
+      task: started.task,
+      stopped: false,
+      archived: false,
+    });
+    expect(interrupted).toEqual([]);
+
+    native.outcomes.set("t1", { ...(await native.outcome("t1")), working: true });
+    expect(await codeStore.stop({ conversationId: 101, task: started.task })).toEqual({
+      task: started.task,
+      stopped: true,
+      archived: false,
+    });
+    expect(interrupted).toEqual(["t1"]);
+    const [kept] = await db.select().from(codeThreads).where(eq(codeThreads.id, started.task));
+    expect(kept!.archived).toBe(false);
+
+    expect(await codeStore.stop({ conversationId: 101, archive: true })).toEqual({
+      task: started.task,
+      stopped: true,
+      archived: true,
+    });
+    expect(interrupted).toEqual(["t1", "t1"]);
+    const [row] = await db.select().from(codeThreads).where(eq(codeThreads.id, started.task));
+    expect(row).toMatchObject({ archived: true, worktree: null });
+
+    expect(await codeStore.stop({ conversationId: 202, task: started.task })).toEqual({
+      error: "There is no such task. Use code_list.",
+    });
+  });
+
+  it("reads a task with the working tree's changed files", async () => {
     native.diffFiles = async () => [
       { path: "math.js", status: "modified", additions: 4, deletions: 0, isGenerated: false },
     ];
@@ -238,20 +352,22 @@ describe("code hand-off store", () => {
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "task-6",
-        task: "t",
+        brief: "t",
       }),
     );
-    native.outcomes.set(threadRef(handoff.threadId)!.nativeId, {
+    native.outcomes.set(threadRef(handoff.task)!.nativeId, {
       ...(await native.outcome("t1")),
       working: true,
     });
-    const status = await codeStore.status({ conversationId: 101, threadId: handoff.threadId });
-    expect(status).toMatchObject({
-      harness: "Native",
-      working: true,
-      url: `/code/t/${encodeURIComponent(handoff.threadId)}`,
+    const reading = ok(await codeStore.read({ conversationId: 101, task: handoff.task }));
+    expect(reading).toMatchObject({
+      worker: "Native",
+      state: "working",
+      repo: "acme/web",
+      text: "Done.",
+      url: `/code/t/${encodeURIComponent(handoff.task)}`,
     });
-    expect(status?.changedFiles).toEqual([
+    expect(reading.changedFiles).toEqual([
       { path: "math.js", status: "modified", additions: 4, deletions: 0 },
     ]);
   });
@@ -282,14 +398,11 @@ describe("a project chat", () => {
     });
   });
 
-  it("starts threads in its own project, with the project's instructions, and refuses others", async () => {
+  it("starts tasks in its own project, with the project's instructions, and refuses others", async () => {
     const started = ok(
-      await codeStore.start({ conversationId: LEAD, idempotencyKey: "lead-1", task: "fix login" }),
+      await codeStore.start({ conversationId: LEAD, idempotencyKey: "lead-1", brief: "fix login" }),
     );
-    const [thread] = await db
-      .select()
-      .from(codeThreads)
-      .where(eq(codeThreads.id, started.threadId));
+    const [thread] = await db.select().from(codeThreads).where(eq(codeThreads.id, started.task));
     expect(thread?.projectId).toBe(fixture.project.id);
     expect(newConversations()[0]?.message).toContain(
       "The owner's instructions for this project:\nUse pnpm. Never touch migrations.\n----- END OF PROJECT INSTRUCTIONS -----\n\nfix login",
@@ -298,16 +411,16 @@ describe("a project chat", () => {
       await codeStore.start({
         conversationId: LEAD,
         idempotencyKey: "lead-2",
-        task: "tidy",
+        brief: "tidy",
         project: "api",
       }),
     ).toEqual({ error: "This chat works only in web. Ask the owner to use that project's chat." });
     expect(
-      await codeStore.start({ conversationId: 101, idempotencyKey: "plain-1", task: "tidy" }),
+      await codeStore.start({ conversationId: 101, idempotencyKey: "plain-1", brief: "tidy" }),
     ).toEqual({ error: "Say which project: web, api." });
   });
 
-  it("names its project, base branch and instructions, and a plain bot has no project", async () => {
+  it("gets the coordinator's rules for its project, and a plain bot the hand-off rules", async () => {
     expect(await codeStore.scope(LEAD)).toEqual({
       name: "web",
       repo: "acme/web",
@@ -315,26 +428,30 @@ describe("a project chat", () => {
       instructions: "Use pnpm. Never touch migrations.",
     });
     expect(await codeStore.scope(101)).toBeUndefined();
-    const section = createProjectToolkit({ store: codeStore }).extension.sections!.find(
-      (s) => s.key === "project",
-    )!;
+    const sections = createCodeToolkit({ store: codeStore }).extension.sections!;
+    expect(sections.map((s) => s.key)).toEqual(["code"]);
+    const section = sections[0]!;
     const rules = await section.render({ conversationId: LEAD } as never, BACKGROUND_CONTEXT);
-    expect(rules).toContain("You coordinate the Code project web (acme/web");
+    expect(rules).toContain(
+      "You coordinate the Code project web (acme/web, base branch main). You never change code yourself",
+    );
     expect(rules).toContain(
       "The owner's instructions for this project:\nUse pnpm. Never touch migrations.",
     );
-    expect(await section.render({ conversationId: 101 } as never, BACKGROUND_CONTEXT)).toBe(
-      undefined,
+    const plain = await section.render({ conversationId: 101 } as never, BACKGROUND_CONTEXT);
+    expect(plain).toContain(
+      "Workers: claude-code (Fake), pi (Native, default). Use the default unless the owner names another.\nProjects: web (acme/web), api (acme/api).",
     );
+    expect(plain).not.toContain("You coordinate");
   });
 
-  it("lists its project's threads with their state, and resolves only those", async () => {
+  it("lists its project's tasks with their state, and stops or archives only those", async () => {
     const mine = ok(
       await codeStore.start({
         conversationId: LEAD,
         idempotencyKey: "lead-3",
-        task: "fix login",
-        harness: "claude-code",
+        brief: "fix login",
+        worker: "claude-code",
       }),
     );
     await db.insert(codeThreads).values({
@@ -344,24 +461,30 @@ describe("a project chat", () => {
       projectId: "p-api",
       branch: "ta/tidy",
     });
-    expect(await codeStore.threads(LEAD)).toEqual([
+    expect(await codeStore.list(LEAD)).toEqual([
       {
-        threadId: mine.threadId,
+        task: mine.task,
+        worker: "Fake",
         title: "Fix login",
-        state: "done",
+        repo: "acme/web",
         branch: "ta/fix-login",
-        pr: null,
-        url: `/code/t/${mine.threadId}`,
+        state: "done",
+        pullRequest: null,
+        url: `/code/t/${mine.task}`,
       },
     ]);
-    expect(await codeStore.threads(101)).toEqual([]);
-    expect(await codeStore.resolve({ conversationId: LEAD, threadId: "api-thread" })).toEqual({
-      error: "Only this project's threads can be resolved here.",
+    expect(await codeStore.list(101)).toEqual([]);
+    expect(
+      await codeStore.stop({ conversationId: LEAD, task: "api-thread", archive: true }),
+    ).toEqual({ error: "There is no such task. Use code_list." });
+    expect(await codeStore.stop({ conversationId: LEAD, task: mine.task, archive: true })).toEqual({
+      task: mine.task,
+      stopped: false,
+      archived: true,
     });
-    expect(await codeStore.resolve({ conversationId: LEAD, threadId: mine.threadId })).toEqual({});
-    const [row] = await db.select().from(codeThreads).where(eq(codeThreads.id, mine.threadId));
+    const [row] = await db.select().from(codeThreads).where(eq(codeThreads.id, mine.task));
     expect(row).toMatchObject({ archived: true, worktree: null });
-    expect(await codeStore.threads(LEAD)).toEqual([]);
+    expect(await codeStore.list(LEAD)).toEqual([]);
   });
 });
 
@@ -371,19 +494,20 @@ describe("code toolkit", () => {
     expect(off.setupHint).toBe("Set SANDBOX_HOST");
     expect(off.extension.tools ?? []).toHaveLength(0);
     const on = createCodeToolkit({ store: codeStore });
+    expect(on.id).toBe("code");
     expect((on.extension.tools ?? []).map((t) => t.name)).toEqual([
       "code_start",
       "code_send",
-      "code_status",
+      "code_read",
       "code_list",
-      "code_models",
+      "code_stop",
     ]);
     expect(on.tools.map((t) => [t.name, defaultPermission(t)])).toEqual([
       ["code_start", "allow"],
       ["code_send", "allow"],
-      ["code_status", "allow"],
+      ["code_read", "allow"],
       ["code_list", "allow"],
-      ["code_models", "allow"],
+      ["code_stop", "allow"],
     ]);
     expect(effectivePermission(on.tools[0]!, { code_start: "ask" })).toBe("ask");
   });
@@ -400,8 +524,8 @@ describe("a hand-off thread's title", () => {
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "titled-1",
-        harness: "claude-code",
-        task: "The login page redirects to /404 after a password reset. Find out why and fix it.",
+        worker: "claude-code",
+        brief: "The login page redirects to /404 after a password reset. Find out why and fix it.",
       }),
     );
     await eventually(() =>

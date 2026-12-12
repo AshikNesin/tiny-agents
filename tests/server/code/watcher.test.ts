@@ -12,6 +12,7 @@ import { follow } from "../../../apps/web/src/server/api/code/code.store";
 import {
   handoffFinishText,
   startCodeWatcher,
+  type WatcherDeps,
 } from "../../../apps/web/src/server/api/code/code.watcher";
 import { resetAppTables, TEST_MODEL } from "../fixtures";
 import { eventually } from "../fixtures/until";
@@ -320,7 +321,106 @@ describe("Code watcher, for a project chat", () => {
   });
 });
 
+describe("Code watcher, with the check and pull request step", () => {
+  const ended = (text: string, cursor: number) => ({
+    working: false,
+    title: "fix-login",
+    cwd: "/repo",
+    text,
+    failed: false,
+    endedAt: Date.now() + 1000,
+    cursor,
+  });
+
+  async function handOff(nativeId: string, finish: WatcherDeps["finish"]) {
+    stop();
+    stop = startCodeWatcher({
+      hub,
+      finish,
+      deliver: async (owed) => void delivered.push(owed),
+      notify: (n) => void pushed.push(n),
+    });
+    await recordHandoff({
+      botId,
+      conversationId: "1",
+      idempotencyKey: `finish-${nativeId}`,
+      task: "fix login",
+      threadId: `fake:${nativeId}`,
+    });
+    harness.outcomes.set(nativeId, { ...ended("", 1), working: true, endedAt: undefined });
+    hub.start();
+    await settle();
+  }
+
+  it("delivers nothing and keeps the hand-off running while the turn went back to the worker", async () => {
+    const asked: Array<{ threadId: string; text: string }> = [];
+    let bounce = true;
+    await handOff("tB", async (threadId, outcome) => {
+      asked.push({ threadId, text: outcome.text });
+      return bounce ? { bounced: true } : { bounced: false, lines: [] };
+    });
+    harness.outcomes.set("tB", ended("Done, I think.", 2));
+    harness.endTurn("tB");
+    await eventually(() =>
+      expect(asked).toEqual([{ threadId: "fake:tB", text: "Done, I think." }]),
+    );
+    await settle();
+    expect(delivered).toEqual([]);
+    expect((await runningHandoffs()).map((h) => h.threadId)).toEqual(["fake:tB"]);
+
+    bounce = false;
+    harness.outcomes.set("tB", ended("Fixed the check.", 3));
+    harness.endTurn("tB");
+    await eventually(() => expect(delivered).toHaveLength(1));
+    expect(delivered[0]!.text).toContain("Fixed the check.");
+    expect(delivered[0]!.text).not.toContain("Done, I think.");
+    expect(await runningHandoffs()).toEqual([]);
+  });
+
+  it("ends the finish with the lines the step reports", async () => {
+    await handOff("tL", async () => ({
+      bounced: false,
+      lines: [
+        "Check `pnpm test` passed.",
+        "Draft pull request: https://github.com/acme/web/pull/7",
+      ],
+    }));
+    harness.outcomes.set("tL", ended("All tests pass.", 2));
+    harness.endTurn("tL");
+    await eventually(() => expect(delivered).toHaveLength(1));
+    expect(delivered[0]!.text).toMatch(
+      /All tests pass\.\n\nCheck `pnpm test` passed\.\nDraft pull request: https:\/\/github\.com\/acme\/web\/pull\/7$/,
+    );
+  });
+
+  it("still delivers the finish, saying so, when the step itself fails", async () => {
+    await handOff("tX", async () => {
+      throw new Error("the sandbox is down");
+    });
+    harness.outcomes.set("tX", ended("All tests pass.", 2));
+    harness.endTurn("tX");
+    await eventually(() => expect(delivered).toHaveLength(1));
+    expect(delivered[0]!.text).toMatch(
+      /All tests pass\.\n\nThe check and pull request step failed here; open the thread to see the work\.$/,
+    );
+    expect(await runningHandoffs()).toEqual([]);
+  });
+});
+
 describe("watcher helpers", () => {
+  it("puts the facts after the worker's answer", () => {
+    expect(
+      handoffFinishText(
+        "Amp",
+        { threadId: "amp:c1", title: "Fix login" },
+        { text: "Done.", failed: false },
+        ["Check `pnpm test` passed.", "Pull request: https://github.com/acme/web/pull/7"],
+      ),
+    ).toBe(
+      "**Reply from Amp:** Amp finished **Fix login**. [Open in Code](/code/t/amp%3Ac1)\n\nDone.\n\nCheck `pnpm test` passed.\nPull request: https://github.com/acme/web/pull/7",
+    );
+  });
+
   it("frames the finish as untrusted peer text", () => {
     const text = handoffFinishText(
       "Shelley",
