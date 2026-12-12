@@ -68,12 +68,15 @@ const connection = {
   viaProviderId: id.nullable().optional(),
 };
 
-export const discoverSchema = z.strictObject(connection);
+const detectableKind = z.enum([...KINDS, "auto"]);
+
+export const discoverSchema = z.strictObject({ ...connection, kind: detectableKind });
 
 export const createAccountSchema = z.strictObject({
   ...connection,
+  kind: detectableKind,
   name: name.optional(),
-  discovery: z.enum(["auto", "manual"]).default("auto"),
+  discovery: z.enum(["auto", "follow", "manual"]).default("auto"),
   models: z.array(z.string().min(1).max(300)).max(5_000).default([]),
   model: z
     .strictObject({

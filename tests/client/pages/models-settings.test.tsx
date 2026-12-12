@@ -135,6 +135,39 @@ describe("Settings → Models", () => {
     expect(created.headers.get("X-Vault-Step-Up")).toBe(STEP_UP.token);
   });
 
+  it("connects a custom endpoint from its URL and key alone, following its list", async () => {
+    api.post("/models/providers", () => ({ ...account([]), id: "gw" }));
+    const user = userEvent.setup();
+    render(
+      <AppQueryProvider>
+        <ModelsSettings />
+      </AppQueryProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Custom endpoint" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("combobox", { name: "Kind" })).toHaveTextContent(
+      "Detect automatically",
+    );
+    await user.type(within(dialog).getByLabelText("Endpoint"), "https://llm.example.com");
+    await user.type(within(dialog).getByLabelText("API key"), "sk-gw-test");
+    expect(
+      within(dialog).getByRole("checkbox", {
+        name: "Add every model it lists, and the ones it adds later",
+      }),
+    ).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(api.sent("POST", "/models/providers")).toHaveLength(1));
+    expect(api.sent("POST", "/models/providers")[0]!.body).toEqual(
+      expect.objectContaining({
+        kind: "auto",
+        baseUrl: "https://llm.example.com",
+        apiKey: "sk-gw-test",
+        discovery: "follow",
+        models: [],
+      }),
+    );
+  });
+
   it("starts an aggregator's list with nothing checked", async () => {
     discovers([found("a/one", "One"), found("b/two", "Two")]);
     const user = userEvent.setup();
@@ -345,6 +378,7 @@ describe("Settings → Models · the claude-code plugin", () => {
   it("leaves the Claude plan kind out of Add models while the plugin is off", async () => {
     pluginsAre([]);
     expect(await kindsOffered()).toEqual([
+      "Detect automatically",
       "Anthropic",
       "OpenAI Chat",
       "OpenAI Responses",

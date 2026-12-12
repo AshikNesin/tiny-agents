@@ -100,6 +100,7 @@ that the code alone cannot show.
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | proposed (amends 0006, 0073)                                   |
 | 0083 | [Artifacts belong to the bot, and three tools edit them](0083-artifacts-belong-to-the-bot-and-three-tools-edit-them.md)                           | accepted (amends 0053)                                         |
 | 0084 | [Outside coding workers plug in through five verbs, and the app enforces the finish](0084-code-workers-and-app-enforced-finish.md)                | accepted (amends 0011, 0021, 0039, 0040)                       |
+| 0085 | [A custom endpoint is connected by its URL and key](0085-a-custom-endpoint-is-connected-by-url-and-key.md)                                        | accepted (amends 0016)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                  | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                               | accepted (groot; the same decision as 0044)                    |
 

@@ -7,7 +7,7 @@ import type {
   AccountCreateBody,
   AccountPatchBody,
   ModelAddBody,
-  ModelEndpoint,
+  DetectableEndpoint,
   ModelPatchBody,
   ModelTestBody,
   RolesBody,
@@ -101,7 +101,7 @@ export function useModelMutations() {
 
 export function useModelDiscovery() {
   const onSuccess = useModelsChanged();
-  const discover = useSecretMutation((connection: ModelEndpoint) =>
+  const discover = useSecretMutation((connection: DetectableEndpoint) =>
     modelsApi.discover({ body: connection }),
   );
   const test = useSecretMutation((input: ModelTestBody) => modelsApi.test({ body: input }));

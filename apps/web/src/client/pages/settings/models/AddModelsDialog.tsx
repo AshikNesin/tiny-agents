@@ -22,6 +22,7 @@ import { errorMessage } from "../../../lib/errors";
 import type {
   Account,
   AccountCreateBody,
+  DetectableEndpoint,
   DiscoveredModel,
   ModelEndpoint,
   ProviderTemplate,
@@ -36,7 +37,10 @@ import { formatTokens } from "../../../lib/format";
 import { KIND_LABEL, KINDS } from "./model-labels";
 import { usePluginOn } from "../../../queries/options";
 
-type Kind = ModelEndpoint["kind"];
+type Kind = DetectableEndpoint["kind"];
+
+const AUTO_LABEL = "Detect automatically";
+const kindLabel = (kind: Kind) => (kind === "auto" ? AUTO_LABEL : KIND_LABEL[kind]);
 type ImageInput = "auto" | "yes" | "no";
 
 interface Draft {
@@ -51,7 +55,7 @@ interface Draft {
 }
 
 const EMPTY: Draft = {
-  kind: "anthropic",
+  kind: "auto",
   baseUrl: "",
   apiKey: "",
   name: "",
@@ -72,7 +76,7 @@ function fromTemplate(template: ProviderTemplate | undefined): Draft {
   };
 }
 
-function connectionOf(draft: Draft): ModelEndpoint {
+function connectionOf(draft: Draft): DetectableEndpoint {
   return {
     kind: draft.kind,
     ...(draft.kind === "claude-plan" || !draft.baseUrl.trim()
@@ -127,10 +131,15 @@ function ConnectionFields({
   set: (patch: Partial<Draft>) => void;
   templates: ProviderTemplate[];
 }) {
-  const presets = templates.filter((t) => t.kind === draft.kind && t.baseUrl);
+  const presets = templates.filter(
+    (t) => (draft.kind === "auto" || t.kind === draft.kind) && t.baseUrl && !t.keyless,
+  );
   const gateway = draft.kind === "cloudflare-ai-gateway";
   const claudeOn = usePluginOn("claude-code");
-  const kinds = KINDS.filter((kind) => kind !== "claude-plan" || claudeOn === true);
+  const kinds: Kind[] = [
+    "auto",
+    ...KINDS.filter((kind) => kind !== "claude-plan" || claudeOn === true),
+  ];
   return (
     <div className="space-y-4">
       <Field label="Kind" htmlFor="model-kind">
@@ -141,12 +150,18 @@ function ConnectionFields({
           <SelectContent>
             {kinds.map((kind) => (
               <SelectItem key={kind} value={kind}>
-                {KIND_LABEL[kind]}
+                {kindLabel(kind)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </Field>
+      {draft.kind === "auto" && (
+        <Text variant="meta" className="block">
+          For any LLM gateway or OpenAI- or Anthropic-compatible endpoint: the endpoint's model list
+          shows how to talk to it.
+        </Text>
+      )}
       {draft.kind === "claude-plan" ? (
         <Text variant="meta" className="block">
           The Claude plan needs no key here: Claude Code signs in on the sandbox (sign in from this
@@ -395,6 +410,7 @@ function SingleModelFields({
 function Actions({
   tab,
   checked,
+  follow,
   canConnect,
   canAdd,
   canTest,
@@ -406,6 +422,7 @@ function Actions({
 }: {
   tab: "connect" | "single";
   checked: boolean;
+  follow: boolean;
   canConnect: boolean;
   canAdd: boolean;
   canTest: boolean;
@@ -427,7 +444,7 @@ function Actions({
       </>
     );
   }
-  return checked ? (
+  return checked || follow ? (
     <Button onClick={onConnect} disabled={busy || !canConnect}>
       Connect
     </Button>
@@ -454,6 +471,7 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [single, setSingleState] = useState<SingleModel>(EMPTY_SINGLE);
+  const [followChoice, setFollow] = useState<boolean | null>(null);
   const [tested, setTested] = useState<string | null>(null);
 
   const set = (patch: Partial<Draft>) => {
@@ -469,6 +487,10 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   const aggregator = templates.some(
     (t) => t.aggregator && t.kind === draft.kind && (t.baseUrl ?? "") === draft.baseUrl,
   );
+  const canFollow = draft.kind !== "claude-plan";
+  const follow =
+    canFollow &&
+    (followChoice ?? (!template && !aggregator && draft.kind !== "cloudflare-ai-gateway"));
 
   const busyWith = async (work: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -486,6 +508,11 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
       const found = await run(() => discover.mutateAsync(connectionOf(draft)));
       if (!found) return;
       const { models } = found;
+      if (found.kind && found.baseUrl) {
+        const detected = { kind: found.kind, baseUrl: found.baseUrl };
+        setDraft((current) => ({ ...current, ...detected }));
+        toast.info(`Found ${KIND_LABEL[found.kind]} at ${found.baseUrl}`);
+      }
       setFound(models);
       setChosen(new Set(aggregator ? [] : models.map((m) => m.upstreamId)));
       if (models.length === 0) {
@@ -508,7 +535,9 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   const name = draft.name.trim() ? { name: draft.name.trim() } : {};
   const connect = () =>
     save(
-      { ...connectionOf(draft), ...name, discovery: "auto", models: [...chosen] },
+      follow
+        ? { ...connectionOf(draft), ...name, discovery: "follow", models: [] }
+        : { ...connectionOf(draft), ...name, discovery: "auto", models: [...chosen] },
       (account) => `Connected ${account.name}`,
       "Couldn't connect",
     );
@@ -529,9 +558,11 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
     );
   const test = () =>
     busyWith(async () => {
+      if (draft.kind === "auto") return;
+      const endpoint: ModelEndpoint = { ...connectionOf(draft), kind: draft.kind };
       const result = await run(() =>
         testModel.mutateAsync({
-          ...connectionOf(draft),
+          ...endpoint,
           upstreamId: single.upstreamId.trim(),
           image: single.imageInput === "yes",
         }),
@@ -568,7 +599,24 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
           <TabsContent value="connect" className="space-y-4">
             {fields}
             {nameField}
-            {found && found.length > 0 && (
+            {canFollow && (
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="model-follow"
+                  checked={follow}
+                  onCheckedChange={(checked) => setFollow(checked === true)}
+                />
+                <Label htmlFor="model-follow" className="font-normal">
+                  Add every model it lists, and the ones it adds later
+                </Label>
+              </div>
+            )}
+            {follow && found && found.length > 0 && (
+              <Text variant="meta" className="block">
+                Adds the {found.length} models it lists now.
+              </Text>
+            )}
+            {!follow && found && found.length > 0 && (
               <ModelChecklist models={found} chosen={chosen} setChosen={setChosen} />
             )}
           </TabsContent>
@@ -588,9 +636,12 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
         <Actions
           tab={tab}
           checked={found !== null}
-          canConnect={chosen.size > 0 || draft.kind === "claude-plan"}
+          follow={follow}
+          canConnect={follow || chosen.size > 0 || draft.kind === "claude-plan"}
           canAdd={single.upstreamId.trim() !== ""}
-          canTest={single.upstreamId.trim() !== "" && draft.kind !== "claude-plan"}
+          canTest={
+            single.upstreamId.trim() !== "" && draft.kind !== "claude-plan" && draft.kind !== "auto"
+          }
           busy={busy}
           onCheck={check}
           onConnect={connect}

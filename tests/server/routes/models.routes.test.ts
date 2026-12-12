@@ -483,6 +483,54 @@ describe("models routes", () => {
     expect(refreshed.body.data.available.map((m: Data) => m.upstreamId)).toEqual(["model-b"]);
   });
 
+  it("connects a gateway from its URL and key alone, then adds the models it lists later", async () => {
+    const origin = endpoint.replace(/\/v1$/, "");
+    const found = await call("/models/discover", {
+      method: "POST",
+      json: { ...connection, kind: "auto", baseUrl: origin },
+    });
+    expect(found.status).toBe(200);
+    expect(found.body.data).toMatchObject({ kind: "openai-chat", baseUrl: endpoint });
+
+    const created = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: { ...connection, kind: "auto", baseUrl: origin, name: "Gateway", discovery: "follow" },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      kind: "openai-chat",
+      baseUrl: endpoint,
+      discovery: "follow",
+      status: "ok",
+    });
+    expect(created.body.data.models.map((m: Data) => m.upstreamId)).toEqual(["model-a", "model-b"]);
+
+    listed = ["model-a", "model-c"];
+    const refreshed = await call(`/models/providers/${created.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.account.models.map((m: Data) => [m.upstreamId, m.missing])).toEqual([
+      ["model-a", false],
+      ["model-b", true],
+      ["model-c", false],
+    ]);
+    expect(refreshed.body.data.available).toEqual([]);
+    await assertNoSentinel();
+  });
+
+  it("says when no model list answers at a URL given without its kind", async () => {
+    const missing = await call("/models/discover", {
+      method: "POST",
+      json: { ...connection, kind: "auto", baseUrl: `${endpoint}/nothing-here` },
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error?.message).toMatch(
+      /^Couldn't find an OpenAI- or Anthropic-compatible model list/,
+    );
+  });
+
   it("suggests the models the endpoint lists that the account lacks, without touching its status", async () => {
     const created = (await createAccount(await stepUp())).body.data;
     listed = ["model-a", "model-b", "model-c"];

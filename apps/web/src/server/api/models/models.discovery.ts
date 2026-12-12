@@ -1,11 +1,13 @@
 import {
+  detectEndpoint,
   DiscoveryError,
   discoverModels,
   gatewayCustomBaseUrl,
   resolveCapabilities,
   type DiscoveredModel,
 } from "@tiny-agents/models";
-import { guardedGet } from "./models.fetch";
+import { Boom } from "@groot/core/errors";
+import { checkBaseUrl, guardedGet } from "./models.fetch";
 import type { DiscoverDTO } from "./models.schema";
 import type { DiscoveredModels } from "../../../shared/api/models";
 import { accountOrThrow, parseObject, storedKey } from "./models.records";
@@ -17,7 +19,35 @@ import {
   outbound,
   refuseClaudeToken,
   type Endpoint,
+  type Kind,
 } from "./models.endpoint";
+
+export interface Detected {
+  kind: Kind;
+  baseUrl: string;
+  models: DiscoveredModel[];
+}
+
+export async function detectKind(input: {
+  baseUrl?: string | null;
+  apiKey?: string;
+  allowPrivateNetwork: boolean;
+  viaProviderId?: string | null;
+}): Promise<Detected> {
+  if (input.viaProviderId) throw Boom.badRequest("Pick the kind of a gateway's upstream.");
+  if (!input.baseUrl) throw Boom.badRequest("Set the endpoint.");
+  try {
+    const baseUrl = checkBaseUrl(input.baseUrl, input.allowPrivateNetwork);
+    return await detectEndpoint({
+      baseUrl,
+      ...(input.apiKey ? { apiKey: input.apiKey } : {}),
+      get: (url, headers) =>
+        guardedGet(url, headers, { allowPrivateNetwork: input.allowPrivateNetwork }),
+    });
+  } catch (error) {
+    outbound(error);
+  }
+}
 
 async function discoverThroughGateway(input: Endpoint): Promise<DiscoveredModel[]> {
   const gateway = await accountOrThrow(input.viaProviderId!);
@@ -133,6 +163,10 @@ async function discoverDirect(input: Endpoint): Promise<DiscoveredModel[]> {
 
 export async function discover(input: DiscoverDTO): Promise<DiscoveredModels> {
   refuseClaudeToken(input.apiKey);
+  if (input.kind === "auto") {
+    const { kind, baseUrl, models } = await detectKind(input);
+    return { models, kind, baseUrl };
+  }
   const found = await discoverNew({
     ...input,
     kind: input.kind,
