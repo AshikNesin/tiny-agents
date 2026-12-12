@@ -4,7 +4,8 @@ import type { AppPlugin } from "../../plugins";
 import { codeHub } from "../code/code.hub";
 import { hearPullWebhooks, rearmReconcilers, registerPullJobs } from "./pulls.reconcile";
 import pullsRoutes from "./pulls.routes";
-import { readPullTurns, readThreadChanges } from "./pulls.service";
+import { offerPublisher } from "../code/code.finish";
+import { publishFinished, readPullTurns, readThreadChanges } from "./pulls.service";
 
 export const pullsPlugin: AppPlugin = definePlugin({
   id: "pulls",
@@ -14,18 +15,25 @@ export const pullsPlugin: AppPlugin = definePlugin({
       .then((armed) => armed && logger.info(`Pulls: re-armed ${armed} pull request reconciler(s)`))
       .catch((error: unknown) => logger.warn({ error }, "Pulls: could not re-arm PR reconcilers"));
     const stopWebhooks = hearPullWebhooks();
+    const stopPublishing = offerPublisher(publishFinished);
     const hub = codeHub();
     if (!hub) {
       logger.warn(
         "Pulls: no Code hub runs, so turn ends and thread changes are not read; start the code plugin before pulls",
       );
-      return { stop: stopWebhooks };
+      return {
+        stop() {
+          stopWebhooks();
+          stopPublishing();
+        },
+      };
     }
     const stopTurns = readPullTurns(hub);
     const stopChanges = readThreadChanges(hub);
     return {
       stop() {
         stopWebhooks();
+        stopPublishing();
         stopTurns();
         stopChanges();
       },

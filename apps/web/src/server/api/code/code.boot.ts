@@ -4,6 +4,7 @@ import type { HarnessInstance } from "@tiny-agents/code/server";
 import { app } from "../../app-root";
 import type { DeliveryRuntime } from "../bots/bots.delivery";
 import { deliverHandoffFinish } from "./code.bots";
+import { finishTurn } from "./code.finish";
 import { createCodeHub, setCodeHub } from "./code.hub";
 import { buildHarnesses } from "./code.registry";
 import { startCodeWatcher } from "./code.watcher";
@@ -18,6 +19,7 @@ export function startCode(
     hub,
     deliver: (finish) => deliverHandoffFinish(runtime, finish),
     notify: (notification) => notificationService.notify(notification),
+    finish: (threadId, outcome) => finishTurn(hub, threadId, outcome),
   });
   hub.start();
   if (instances.length) {

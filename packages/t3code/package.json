@@ -1,0 +1,14 @@
+{
+  "name": "@tiny-agents/t3code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Code worker for T3 Code: launches, messages, reads and stops threads on the owner's T3 Code server through its MCP endpoint (/mcp) with a bearer token. Imports no app code.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tiny-agents/code": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

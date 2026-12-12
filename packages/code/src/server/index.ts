@@ -24,3 +24,9 @@ export {
   type PiPort,
   type PiThreadConfig,
 } from "../drivers/pi";
+export {
+  createWorkerHarness,
+  workOf,
+  type WorkerHarness,
+  type WorkerHarnessOptions,
+} from "./worker-harness";

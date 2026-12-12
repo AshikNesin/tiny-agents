@@ -1,0 +1,79 @@
+import type { ModelOption } from "./threads";
+
+export type WorkerState = "queued" | "running" | "needs_input" | "idle" | "failed" | "cancelled";
+
+export interface WorkerCapabilities {
+  cancel: boolean;
+  steer: boolean;
+  idempotentStart: boolean;
+}
+
+export interface WorkerBinding {
+  label: string;
+  hint: string;
+  placeholder?: string;
+  problem?(value: string): string | undefined;
+}
+
+export interface WorkerStart {
+  key: string;
+  binding: string;
+  repo: string;
+  branch: string;
+  baseRef: string;
+  title: string;
+  brief: string;
+  model?: string;
+}
+
+export interface WorkerStatus {
+  state: WorkerState;
+  note?: string;
+}
+
+export interface WorkerResult {
+  summary: string;
+  branch?: string;
+  pullRequestUrl?: string;
+}
+
+export interface CodeWorker {
+  readonly id: string;
+  readonly label: string;
+  readonly capabilities: WorkerCapabilities;
+  readonly binding: WorkerBinding;
+  readonly pollMs?: number;
+
+  problem(): string | undefined;
+  start(input: WorkerStart): Promise<{ ref: string; url?: string }>;
+  send(ref: string, message: string, options: { key: string; steer: boolean }): Promise<void>;
+  status(ref: string): Promise<WorkerStatus>;
+  result(ref: string): Promise<WorkerResult>;
+  cancel?(ref: string): Promise<void>;
+  models?(): Promise<ModelOption[]>;
+}
+
+export interface WorkPlace {
+  binding: string;
+  repo: string;
+  branch: string;
+  baseRef: string;
+  title: string;
+}
+
+export function workerProblems(worker: CodeWorker): string[] {
+  const problems: string[] = [];
+  if (!/^[a-z][a-z0-9-]{0,39}$/.test(worker.id)) {
+    problems.push(`id "${worker.id}" must be lowercase letters, digits and dashes`);
+  }
+  if (worker.capabilities.cancel && typeof worker.cancel !== "function") {
+    problems.push("capability cancel needs cancel() but the worker has none");
+  }
+  if (!worker.capabilities.cancel && typeof worker.cancel === "function") {
+    problems.push("the worker has cancel() but does not declare the cancel capability");
+  }
+  if (!worker.binding.label.trim() || !worker.binding.hint.trim()) {
+    problems.push("binding needs a label and a hint, so Settings can ask for it");
+  }
+  return problems;
+}

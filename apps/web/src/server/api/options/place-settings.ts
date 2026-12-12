@@ -16,6 +16,7 @@ import {
   type PlaceOptionDef,
   type Restart,
 } from "./options";
+import { workerOptionDef } from "./worker-settings";
 
 export interface SettingsOwner {
   id: string;
@@ -122,7 +123,9 @@ export function settingDef(key: string): SettingDef | undefined {
   const core = coreOptionDef(key);
   if (core) return { def: core, restarts: core.restarts };
   const place = placeSettingDefs().get(key);
-  return place && { def: place.def, restarts: SOCKETS[place.socket].restarts };
+  if (place) return { def: place.def, restarts: SOCKETS[place.socket].restarts };
+  const worker = workerOptionDef(key);
+  return worker && { def: worker, restarts: [] };
 }
 
 export function resealSettings(): ReturnType<typeof resealOptions> {

@@ -4,7 +4,7 @@
   its bare-id rule is superseded by
   [0052](0052-thread-ids-always-carry-their-instance.md): every thread id
   names its instance, and no id defaults to Shelley; amended by
-  [0063](0063-code-drivers-share-one-thread-book.md)
+  [0063](0063-code-drivers-share-one-thread-book.md); amended by [0084](0084-code-workers-and-app-enforced-finish.md)
 - Date: 2026-11-05
 
 ## Context

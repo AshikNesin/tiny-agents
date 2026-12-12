@@ -362,6 +362,9 @@ importers:
       '@tiny-agents/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@tiny-agents/amp':
+        specifier: workspace:*
+        version: link:../../packages/amp
       '@tiny-agents/claude-code':
         specifier: workspace:*
         version: link:../../packages/claude-code
@@ -392,6 +395,9 @@ importers:
       '@tiny-agents/std':
         specifier: workspace:*
         version: link:../../packages/std
+      '@tiny-agents/t3code':
+        specifier: workspace:*
+        version: link:../../packages/t3code
       '@xterm/addon-clipboard':
         specifier: 0.2.0
         version: 0.2.0
@@ -526,6 +532,15 @@ importers:
       '@types/ws':
         specifier: 8.18.2
         version: 8.18.2
+
+  packages/amp:
+    dependencies:
+      '@tiny-agents/code':
+        specifier: workspace:*
+        version: link:../code
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/browser-sdk:
     dependencies:
@@ -879,6 +894,15 @@ importers:
 
   packages/std:
     dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/t3code:
+    dependencies:
+      '@tiny-agents/code':
+        specifier: workspace:*
+        version: link:../code
       zod:
         specifier: ^4.6.7
         version: 4.6.7

@@ -116,6 +116,8 @@ const project: NonNullable<ThreadPullsView["project"]> = {
     scripts: {},
     archiveOnMerge: true,
     draftPulls: true,
+    autoPublish: true,
+    workers: {},
     branchPrefix: "ta/",
     protectedPaths: [],
     workflowInstructions: "",

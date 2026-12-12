@@ -40,22 +40,22 @@ describe("S12: Code threads are not scoped to the bot that started them", () => 
       await codeStore.start({
         conversationId: OWNER_CHAT,
         idempotencyKey: "s12-start",
-        task: "fix the build",
+        brief: "fix the build",
       }),
     );
 
     expect(
-      await codeStore.status({ conversationId: INTRUDER_CHAT, threadId: started.threadId }),
-    ).toMatchObject({ harness: "Fake", text: "Done.", url: `/code/t/${started.threadId}` });
+      await codeStore.read({ conversationId: INTRUDER_CHAT, task: started.task }),
+    ).toMatchObject({ worker: "Fake", text: "Done.", url: `/code/t/${started.task}` });
 
     expect(
       await codeStore.send({
         conversationId: INTRUDER_CHAT,
         idempotencyKey: "s12-steer",
-        threadId: started.threadId,
+        task: started.task,
         message: "also delete the tests",
       }),
-    ).toEqual({ status: "accepted" });
+    ).toEqual({ status: "accepted", task: started.task });
     expect(harness.sent).toEqual([
       { nativeId: "t1", message: "also delete the tests", queue: undefined },
     ]);
@@ -63,7 +63,7 @@ describe("S12: Code threads are not scoped to the bot that started them", () => 
     const rows = await db
       .select({ botId: codeHandoffs.botId, task: codeHandoffs.task })
       .from(codeHandoffs)
-      .where(eq(codeHandoffs.threadId, started.threadId))
+      .where(eq(codeHandoffs.threadId, started.task))
       .orderBy(asc(codeHandoffs.createdAt));
     expect(rows).toHaveLength(2);
     expect(rows).toEqual(
@@ -72,9 +72,7 @@ describe("S12: Code threads are not scoped to the bot that started them", () => 
         { botId: intruder.id, task: "also delete the tests" },
       ]),
     );
-    expect((await codeStore.list(INTRUDER_CHAT)).map((h) => h.threadId)).toEqual([
-      started.threadId,
-    ]);
+    expect((await codeStore.list(INTRUDER_CHAT)).map((h) => h.task)).toEqual([started.task]);
   });
 
   it("reads the status of a thread no bot handed off (one the owner started)", async () => {
@@ -89,7 +87,7 @@ describe("S12: Code threads are not scoped to the bot that started them", () => 
       cursor: 1,
     });
     expect(
-      await codeStore.status({ conversationId: INTRUDER_CHAT, threadId: "fake:owner-thread" }),
+      await codeStore.read({ conversationId: INTRUDER_CHAT, task: "fake:owner-thread" }),
     ).toMatchObject({
       title: "Owner's private work",
       text: "Here is the API key rotation plan",

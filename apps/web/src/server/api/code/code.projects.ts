@@ -24,6 +24,7 @@ import type {
   ProjectView,
 } from "../../../shared/api/code";
 import { codeGitHub } from "./code.github";
+import { codeHub } from "./code.hub";
 import { applyTitle, threadNames } from "./code.naming";
 import { checkpointRef, type ProjectScripts, type Workspace } from "./code.workspace";
 import { branchName, cleanBranchPrefix, DEFAULT_BRANCH_PREFIX } from "./code.branches";
@@ -61,6 +62,8 @@ const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   scripts: {},
   archiveOnMerge: true,
   draftPulls: true,
+  autoPublish: true,
+  workers: {},
   branchPrefix: DEFAULT_BRANCH_PREFIX,
   protectedPaths: [".github/workflows/**"],
   workflowInstructions: "",
@@ -83,6 +86,8 @@ const storedSettingsSchema = z.object({
     .catch(undefined),
   archiveOnMerge: z.boolean().optional().catch(undefined),
   draftPulls: z.boolean().optional().catch(undefined),
+  autoPublish: z.boolean().optional().catch(undefined),
+  workers: z.record(z.string(), z.string()).optional().catch(undefined),
   branchPrefix: z.string().optional().catch(undefined),
   protectedPaths: z.array(z.string()).optional().catch(undefined),
   workflowInstructions: z.string().optional().catch(undefined),
@@ -115,6 +120,8 @@ export function projectSettings(raw: string): ProjectSettings {
     scripts: { ...d.scripts, ...value.scripts },
     archiveOnMerge: value.archiveOnMerge ?? d.archiveOnMerge,
     draftPulls: typeof value.draftPulls === "boolean" ? value.draftPulls : d.draftPulls,
+    autoPublish: value.autoPublish ?? d.autoPublish,
+    workers: value.workers ?? d.workers,
     branchPrefix:
       (typeof value.branchPrefix === "string" ? cleanBranchPrefix(value.branchPrefix) : null) ??
       d.branchPrefix,
@@ -251,6 +258,7 @@ export async function updateProject(
         ...current,
         ...change.settings,
         scripts: { ...current.scripts, ...change.settings.scripts },
+        workers: checkedBindings({ ...current.workers, ...change.settings.workers }),
         autofix: {
           ...current.autofix,
           ...change.settings.autofix,
@@ -273,6 +281,19 @@ export async function updateProject(
     .where(eq(codeProjects.id, id))
     .returning();
   return updated!;
+}
+
+function checkedBindings(workers: Record<string, string>): Record<string, string> {
+  const kept: Record<string, string> = {};
+  for (const [id, raw] of Object.entries(workers)) {
+    const value = raw.trim();
+    if (!value) continue;
+    const remote = codeHub()?.instance(id)?.remote;
+    const problem = remote?.binding.problem?.(value);
+    if (problem) throw Boom.badRequest(problem);
+    kept[id] = value;
+  }
+  return kept;
 }
 
 export async function deleteProject(id: string): Promise<void> {
@@ -398,7 +419,8 @@ export async function startProjectThread(
   project: CodeProjectRow,
   instance: HarnessInstance,
   input: ProjectThreadInput,
-): Promise<{ threadId: string; nativeId: string; branch: string; worktree: string }> {
+): Promise<{ threadId: string; nativeId: string; branch: string; worktree: string | null }> {
+  if (instance.remote) return startRemoteThread(project, instance, instance.remote, input);
   const ws = await codeGitHub().workspace(project);
   const names = input.branch ? null : await threadNames(input.message);
   const prefix = projectSettings(project.settings).branchPrefix;
@@ -458,6 +480,65 @@ export async function startProjectThread(
   return { threadId: id, nativeId, branch, worktree: path };
 }
 
+async function freeRemoteBranch(
+  taken: (branch: string) => Promise<boolean>,
+  prefix: string,
+  slug: string,
+): Promise<string> {
+  for (let n = 1; n <= 20; n += 1) {
+    const branch = branchName(prefix, n === 1 ? slug : `${slug}-${n}`);
+    if (!(await taken(branch))) return branch;
+  }
+  return branchName(prefix, `${slug}-${randomBytes(2).toString("hex")}`);
+}
+
+async function startRemoteThread(
+  project: CodeProjectRow,
+  instance: HarnessInstance,
+  remote: NonNullable<HarnessInstance["remote"]>,
+  input: ProjectThreadInput,
+): Promise<{ threadId: string; nativeId: string; branch: string; worktree: null }> {
+  const settings = projectSettings(project.settings);
+  const binding = settings.workers[instance.id]?.trim();
+  if (!binding) {
+    throw Boom.badRequest(
+      `${project.name} has no ${remote.binding.label} yet. Set it in the project's settings, then start again.`,
+    );
+  }
+  const repo = repoOf(project);
+  const github = await codeGitHub().client(project);
+  const baseSha = await github.branchHead(repo, project.baseBranch);
+  if (!baseSha) {
+    throw Boom.badRequest(`${repoSlug(repo)} has no ${project.baseBranch} branch on GitHub.`);
+  }
+  const names = input.branch ? null : await threadNames(input.message);
+  const branch =
+    input.branch ??
+    (await freeRemoteBranch(
+      async (name) => (await github.branchHead(repo, name)) !== undefined,
+      settings.branchPrefix,
+      names!.slug,
+    ));
+  const title = names?.title ?? branchTitle(branch) ?? "";
+  const instructions = settings.instructions.trim();
+  const { branch: _branch, tools: _tools, ...create } = input;
+  const cwd = repoSlug(repo);
+  const { threadId, nativeId } = await openThread(
+    instance,
+    {
+      ...create,
+      cwd,
+      message: instructions
+        ? `${projectInstructionsBlock(instructions)}\n\n${input.message}`
+        : input.message,
+      model: input.model ?? projectModel(project, instance.id),
+      work: { binding, repo: cwd, branch, baseRef: project.baseBranch, title },
+    },
+    { title, projectId: project.id, branch, baseSha, worktree: null },
+  );
+  return { threadId, nativeId, branch, worktree: null };
+}
+
 export async function openThread(
   instance: HarnessInstance,
   create: CreateThreadInput & { cwd: string },
@@ -493,6 +574,7 @@ export async function onProjectThreadArchived(threadId: string, archived: boolea
   const branch = found?.thread.branch;
   if (!found || !branch) return;
   const { thread, project } = found;
+  if (codeHub()?.resolve(threadId)?.instance.remote) return;
   const ws = await codeGitHub().workspace(project);
   const path = thread.worktree ?? worktreePath(project, branch);
   if (archived) {

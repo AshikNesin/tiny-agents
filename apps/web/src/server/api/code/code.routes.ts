@@ -112,6 +112,15 @@ function describe(instance: HarnessInstance) {
     capabilities: instance.capabilities(),
     commands: instance.commands?.() ?? [],
     ssh: editorSshTarget(),
+    ...(instance.remote
+      ? {
+          binding: {
+            label: instance.remote.binding.label,
+            hint: instance.remote.binding.hint,
+            placeholder: instance.remote.binding.placeholder ?? null,
+          },
+        }
+      : {}),
   };
 }
 

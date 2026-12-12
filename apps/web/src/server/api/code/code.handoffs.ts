@@ -101,9 +101,14 @@ export async function listHandoffs(
 export async function findHandoff(
   botId: string,
   threadId: string,
+  conversationId?: string,
 ): Promise<ThreadHandoff | undefined> {
   const row = await db.query.codeHandoffs.findFirst({
-    where: and(eq(codeHandoffs.botId, botId), eq(codeHandoffs.threadId, threadId)),
+    where: and(
+      eq(codeHandoffs.botId, botId),
+      eq(codeHandoffs.threadId, threadId),
+      conversationId === undefined ? undefined : eq(codeHandoffs.conversationId, conversationId),
+    ),
     orderBy: desc(codeHandoffs.createdAt),
   });
   return hasThread(row) ? row : undefined;
@@ -119,15 +124,6 @@ async function reopenHandoff(id: string): Promise<void> {
         inArray(codeHandoffs.status, handoffMachine.sourcesOf("running")),
       ),
     );
-}
-
-async function askedFrom(id: string, conversationId: string): Promise<string | null> {
-  const row = await db.query.codeHandoffs.findFirst({
-    where: eq(codeHandoffs.id, id),
-    columns: { conversationId: true },
-  });
-  await db.update(codeHandoffs).set({ conversationId }).where(eq(codeHandoffs.id, id));
-  return row?.conversationId ?? null;
 }
 
 export function endsHandoff(handoff: CodeHandoff, endedAt: number): boolean {
@@ -288,24 +284,19 @@ export async function armHandoff(
   conversationId: string,
   adopt: () => Promise<HandoffInput | undefined>,
 ): Promise<ArmedHandoff | undefined> {
-  const handoff = await findHandoff(botId, threadId);
+  const handoff = await findHandoff(botId, threadId, conversationId);
   if (!handoff) {
     const input = await adopt();
     if (!input) return undefined;
     const row = await recordHandoff(input);
     return { adopted: true, undo: () => forgetHandoff(row.id) };
   }
-  const before = await askedFrom(handoff.id, conversationId);
-  const restore = async () => {
-    if (before !== null) await askedFrom(handoff.id, before);
-  };
-  if (handoff.status !== "finished") return { adopted: false, undo: restore };
+  if (handoff.status !== "finished") return { adopted: false, undo: async () => {} };
   await reopenHandoff(handoff.id);
   return {
     adopted: false,
     undo: async () => {
       await finishHandoffOnce(handoff.id);
-      await restore();
     },
   };
 }

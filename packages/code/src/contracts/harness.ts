@@ -20,11 +20,13 @@ import type {
   TurnOutcome,
   UsageReport,
 } from "./threads";
+import type { WorkerBinding } from "./worker";
 
 export interface HarnessInstance {
   readonly id: InstanceId;
   readonly kind: HarnessKind;
   readonly label: string;
+  readonly remote?: { binding: WorkerBinding };
 
   capabilities(): Capabilities;
   start(): void;

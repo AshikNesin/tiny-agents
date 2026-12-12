@@ -38,6 +38,8 @@ export interface ProjectSettings {
   scripts: ProjectScripts;
   archiveOnMerge: boolean;
   draftPulls: boolean;
+  autoPublish: boolean;
+  workers: Record<string, string>;
   branchPrefix: string;
   protectedPaths: string[];
   workflowInstructions: string;
@@ -173,6 +175,7 @@ export interface HarnessInfo {
   capabilities: Capabilities;
   commands: SlashCommand[];
   ssh: EditorSshTarget;
+  binding?: { label: string; hint: string; placeholder: string | null };
 }
 
 export interface ThreadCreateBody {

@@ -27,7 +27,7 @@ that the code alone cannot show.
 | 0008 | [Claude subscription inference goes through Claude Code](0008-claude-code-engine.md)                                                              | accepted (amended by 0010, 0014, 0016, 0018)                   |
 | 0009 | [Coding goes to Shelley; tiny-agents is a client of its API](0009-shelley-is-the-coding-agent.md)                                                 | superseded by 0057                                             |
 | 0010 | [The Claude worker runs on the sandbox, set up by the app](0010-claude-worker-runs-on-the-sandbox.md)                                             | accepted (amends 0008; amended by 0013)                        |
-| 0011 | [The Code page talks to coding agents through harness adapters](0011-code-harness-adapters.md)                                                    | accepted (amended by 0063; bare ids superseded by 0052)        |
+| 0011 | [The Code page talks to coding agents through harness adapters](0011-code-harness-adapters.md)                                                    | accepted (amended by 0063, 0084; bare ids superseded by 0052)  |
 | 0012 | [Claude Code's coding mode on the sandbox worker](0012-claude-code-coding-mode.md)                                                                | accepted (amends 0008)                                         |
 | 0013 | [One sandbox connection](0013-one-sandbox-connection.md)                                                                                          | accepted (amends 0010)                                         |
 | 0014 | [One Tool gate for both engines, behind a real AgentEngine seam](0014-tool-gate-and-engine-seam.md)                                               | accepted (amends 0008; amended by 0016, 0018)                  |
@@ -37,7 +37,7 @@ that the code alone cannot show.
 | 0018 | [Claude plan transcripts are durable entries](0018-claude-plan-transcripts-are-durable-entries.md)                                                | accepted (amends 0008, 0014)                                   |
 | 0019 | [Vault values live in a table, opened under their row's policy](0019-vault-values-table.md)                                                       | accepted (amends 0015, 0017)                                   |
 | 0020 | [A native Code harness on the agent runtime](0020-native-code-harness.md)                                                                         | accepted                                                       |
-| 0021 | [Code projects: a repository on the sandbox, a worktree per thread](0021-code-projects-and-worktrees.md)                                          | accepted (amends 0012; amended by 0025)                        |
+| 0021 | [Code projects: a repository on the sandbox, a worktree per thread](0021-code-projects-and-worktrees.md)                                          | accepted (amends 0012; amended by 0025, 0084)                  |
 | 0022 | [GitHub through `gh` or a vault token; the app publishes](0022-github-through-gh-or-a-token.md)                                                   | accepted (amends 0015; amended by 0058)                        |
 | 0023 | [Auto-fix: a pure decision, claimed passes, explicit trust and limits](0023-auto-fix.md)                                                          | accepted                                                       |
 | 0024 | [The GitHub App transport, auto-merge, checkpoints and the rest of phase 6](0024-code-github-app-and-checkpoints.md)                              | accepted (amends 0021, 0022, 0023; amended by 0025)            |
@@ -54,8 +54,8 @@ that the code alone cannot show.
 | 0036 | [Decisions recorded from code comments: Android app](0036-decisions-from-comments-android.md)                                                     | accepted                                                       |
 | 0037 | [Owner waits park the tool call](0037-owner-waits-park-the-tool-call.md)                                                                          | accepted                                                       |
 | 0038 | [Browser traffic goes through a pinning proxy](0038-browser-traffic-goes-through-a-pinning-proxy.md)                                              | accepted (amends 0034)                                         |
-| 0039 | [Code threads own their id, belong to a project, and record runs](0039-code-threads-and-runs.md)                                                  | accepted                                                       |
-| 0040 | [A project chat is a bot tied to one Code project](0040-project-chat-is-a-bot.md)                                                                 | accepted                                                       |
+| 0039 | [Code threads own their id, belong to a project, and record runs](0039-code-threads-and-runs.md)                                                  | accepted (amended by 0084)                                     |
+| 0040 | [A project chat is a bot tied to one Code project](0040-project-chat-is-a-bot.md)                                                                 | accepted (amended by 0084)                                     |
 | 0041 | [Bots share what the owner sets up, guests included](0041-bots-share-what-the-owner-sets-up.md)                                                   | accepted (extends 0004)                                        |
 | 0042 | [Code threads use the owner's shared connections and skills](0042-code-threads-use-shared-connections.md)                                         | accepted (extends 0041; amended by 0046)                       |
 | 0043 | [Bot avatars load from DiceBear](0043-bot-avatars-from-dicebear.md)                                                                               | accepted                                                       |
@@ -99,6 +99,7 @@ that the code alone cannot show.
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | accepted (amends 0006, 0073); phases 0 to 3 built              |
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | proposed (amends 0006, 0073)                                   |
 | 0083 | [Artifacts belong to the bot, and three tools edit them](0083-artifacts-belong-to-the-bot-and-three-tools-edit-them.md)                           | accepted (amends 0053)                                         |
+| 0084 | [Outside coding workers plug in through five verbs, and the app enforces the finish](0084-code-workers-and-app-enforced-finish.md)                | accepted (amends 0011, 0021, 0039, 0040)                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                  | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                               | accepted (groot; the same decision as 0044)                    |
 
