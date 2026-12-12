@@ -22,6 +22,7 @@ interface Script {
   status: WorkerStatus;
   summary: string;
   problem?: string;
+  refused?: string;
 }
 
 function fakeWorker(script: Script, options: { cancel?: boolean } = {}) {
@@ -32,6 +33,10 @@ function fakeWorker(script: Script, options: { cancel?: boolean } = {}) {
     capabilities: { cancel: options.cancel !== false, steer: true, idempotentStart: false },
     binding: { label: "Fake project", hint: "The project's id at Fake." },
     problem: () => script.problem,
+    async check() {
+      calls.push(["check"]);
+      return script.refused;
+    },
     async start(input: WorkerStart) {
       calls.push(["start", input]);
       return { ref: "R-1", url: "https://fake.test/threads/R-1" };
@@ -84,8 +89,9 @@ describe("a five-verb worker shown as a Code harness", () => {
     const { harness, worker } = setup({ status: { state: "running" }, summary: "" });
     expect(workerProblems(worker)).toEqual([]);
     expect(capabilityProblems(harness)).toEqual([]);
-    expect(harness.remote).toEqual({
-      binding: { label: "Fake project", hint: "The project's id at Fake." },
+    expect(harness.remote?.binding).toEqual({
+      label: "Fake project",
+      hint: "The project's id at Fake.",
     });
   });
 
@@ -168,6 +174,52 @@ describe("a five-verb worker shown as a Code harness", () => {
     const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
     expect(t.harness.capabilities().turns.interrupt).toBe(false);
     await expect(t.harness.interrupt(nativeId)).rejects.toThrow("This harness cannot stop a turn.");
+  });
+
+  it("is connected only once the worker's own check passed", async () => {
+    const t = setup({ status: { state: "running" }, summary: "" });
+    expect(t.harness.status()).toEqual({ state: "connecting" });
+    expect(await t.harness.remote!.check()).toEqual({ state: "connected" });
+    expect(t.harness.status()).toEqual({ state: "connected" });
+    expect(t.events).toContainEqual({ type: "status", status: { state: "connected" } });
+  });
+
+  it("is disabled with the service's answer when the check fails, and stops polling", async () => {
+    const t = setup({
+      status: { state: "running" },
+      summary: "",
+      refused: "Fake refused the token.",
+    });
+    await t.harness.createThread({ message: "go", work: WORK });
+    expect(await t.harness.remote!.check()).toEqual({
+      state: "disabled",
+      detail: "Fake refused the token.",
+    });
+    await t.harness.poll();
+    expect(t.calls.map(([verb]) => verb)).toEqual(["start", "check"]);
+  });
+
+  it("checks a failed worker again after five minutes and recovers", async () => {
+    const t = setup({ status: { state: "running" }, summary: "", refused: "Fake is down." });
+    await t.harness.remote!.check();
+    t.script.refused = undefined;
+    t.later(299_000);
+    await t.harness.poll();
+    expect(t.harness.status()).toEqual({ state: "disabled", detail: "Fake is down." });
+    t.later(1_000);
+    await t.harness.poll();
+    expect(t.harness.status()).toEqual({ state: "connected" });
+  });
+
+  it("reports a check that throws as the error's message", async () => {
+    const t = setup({ status: { state: "running" }, summary: "" });
+    t.worker.check = async () => {
+      throw new Error("socket hang up");
+    };
+    expect(await t.harness.remote!.check()).toEqual({
+      state: "disabled",
+      detail: "socket hang up",
+    });
   });
 
   it("is disabled, with the reason, while the worker is not set up", async () => {

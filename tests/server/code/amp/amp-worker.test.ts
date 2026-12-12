@@ -55,7 +55,9 @@ describe("amp worker", () => {
   });
 
   it("reports a missing token as a problem and none once it is set", () => {
-    expect(setup([], "").worker.problem()).toBe("Add the Amp access token in Settings, Code.");
+    expect(setup([], "").worker.problem()).toBe(
+      "Add the Amp access token in Settings, Projects, Outside workers.",
+    );
     expect(setup([], "tok").worker.problem()).toBeUndefined();
   });
 
@@ -292,6 +294,48 @@ describe("amp worker", () => {
     expect(await worker.result("T-1")).toEqual({ summary: "" });
   });
 
+  it("passes the check when Amp answers 404 for a thread that cannot exist, which needs a good token", async () => {
+    const { worker, sent } = setup([{ status: 404, body: { error: "Thread not found" } }]);
+    expect(await worker.check()).toBeUndefined();
+    expect(sent).toEqual([
+      {
+        url: "https://ampcode.com/api/v2/threads/T-00000000-0000-0000-0000-000000000000/metadata",
+        method: undefined,
+        headers: { authorization: "Bearer tok", accept: "application/json" },
+        body: undefined,
+      },
+    ]);
+  });
+
+  it("fails the check with Amp's message and the scopes when the token is refused", async () => {
+    const { worker } = setup([
+      { status: 401, body: { status: 401, message: "Invalid access token" } },
+    ]);
+    expect(await worker.check()).toBe(
+      "Amp refused the access token: Invalid access token. Make a new one with the scopes amp.api:threads:write, amp.api:threads.meta:read, amp.api:threads.contents:read.",
+    );
+  });
+
+  it("fails the check on any other answer, naming the status", async () => {
+    const { worker } = setup([{ status: 503, body: "Service Unavailable" }]);
+    expect(await worker.check()).toBe(
+      "Amp answered 503: Service Unavailable when the token was checked.",
+    );
+  });
+
+  it("fails the check when Amp cannot be reached", async () => {
+    const { worker } = setup([]);
+    expect(await worker.check()).toBe("Cannot reach Amp: no reply queued");
+  });
+
+  it("fails the check without calling Amp when no token is set", async () => {
+    const { worker, sent } = setup([], "");
+    expect(await worker.check()).toBe(
+      "Add the Amp access token in Settings, Projects, Outside workers.",
+    );
+    expect(sent).toEqual([]);
+  });
+
   it("names Amp, the status, Amp's message and the scopes on a 403", async () => {
     const { worker } = setup([
       {
@@ -333,7 +377,7 @@ describe("amp worker", () => {
   it("asks for the token instead of calling Amp when none is set", async () => {
     const { worker, sent } = setup([], "");
     await expect(worker.status("T-1")).rejects.toThrow(
-      "Add the Amp access token in Settings, Code.",
+      "Add the Amp access token in Settings, Projects, Outside workers.",
     );
     expect(sent).toEqual([]);
   });

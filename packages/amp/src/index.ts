@@ -15,8 +15,9 @@ export interface AmpWorkerOptions {
 
 const DEFAULT_BASE_URL = "https://ampcode.com/api/v2";
 const TIMEOUT_MS = 30_000;
+const PROBE_THREAD = "T-00000000-0000-0000-0000-000000000000";
 const SCOPES = "amp.api:threads:write, amp.api:threads.meta:read, amp.api:threads.contents:read";
-const NO_TOKEN = "Add the Amp access token in Settings, Code.";
+const NO_TOKEN = "Add the Amp access token in Settings, Projects, Outside workers.";
 const ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const PROJECT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PROJECT_NAME = /^[\w.-]+\/[\w.-]+$/;
@@ -38,7 +39,9 @@ const Messages = z.object({
   ),
 });
 
-const Failure = z.object({ message: z.string() });
+const Failure = z
+  .union([z.object({ error: z.string() }), z.object({ message: z.string() })])
+  .transform((body) => ("error" in body ? body.error : body.message));
 
 export function ampMessageId(key: string): string {
   const digest = createHash("sha256").update(key).digest();
@@ -106,7 +109,7 @@ export function createAmpWorker(options: AmpWorkerOptions): CodeWorker {
     }
     if (!response.ok) {
       const failure = Failure.safeParse(json);
-      const said = failure.success ? failure.data.message : text.slice(0, 200).trim();
+      const said = failure.success ? failure.data : text.slice(0, 200).trim();
       const scope =
         response.status === 401 || response.status === 403
           ? ` The Amp access token may be wrong or lack a scope (${SCOPES}).`
@@ -138,6 +141,34 @@ export function createAmpWorker(options: AmpWorkerOptions): CodeWorker {
     },
 
     problem: () => (options.token() ? undefined : NO_TOKEN),
+
+    async check() {
+      const token = options.token();
+      if (!token) return NO_TOKEN;
+      const send = options.fetch ?? fetch;
+      let response: Response;
+      try {
+        response = await send(`${baseUrl}${thread(PROBE_THREAD)}/metadata`, {
+          headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+      } catch (error) {
+        return `Cannot reach Amp: ${error instanceof Error ? error.message : String(error)}`;
+      }
+      if (response.status === 404) return undefined;
+      const text = await response.text();
+      let json: unknown;
+      try {
+        json = text ? JSON.parse(text) : undefined;
+      } catch {
+        json = undefined;
+      }
+      const failure = Failure.safeParse(json);
+      const said = failure.success ? failure.data : text.slice(0, 200).trim();
+      return response.status === 401 || response.status === 403
+        ? `Amp refused the access token${said ? `: ${said}` : ""}. Make a new one with the scopes ${SCOPES}.`
+        : `Amp answered ${response.status}${said ? `: ${said}` : ""} when the token was checked.`;
+    },
 
     async start(input) {
       const project = input.binding.trim();

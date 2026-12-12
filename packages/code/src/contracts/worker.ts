@@ -8,11 +8,18 @@ export interface WorkerCapabilities {
   idempotentStart: boolean;
 }
 
+export interface BindingChoice {
+  value: string;
+  label: string;
+  matchesRepo: boolean;
+}
+
 export interface WorkerBinding {
   label: string;
   hint: string;
   placeholder?: string;
   problem?(value: string): string | undefined;
+  suggest?(repo: string): Promise<BindingChoice[]>;
 }
 
 export interface WorkerStart {
@@ -45,6 +52,7 @@ export interface CodeWorker {
   readonly pollMs?: number;
 
   problem(): string | undefined;
+  check(): Promise<string | undefined>;
   start(input: WorkerStart): Promise<{ ref: string; url?: string }>;
   send(ref: string, message: string, options: { key: string; steer: boolean }): Promise<void>;
   status(ref: string): Promise<WorkerStatus>;

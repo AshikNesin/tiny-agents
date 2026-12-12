@@ -45,7 +45,13 @@ export interface PlaceOption extends PlaceOptionDef {
   socket: PlaceSocket;
 }
 
-export type Restart = "notifications" | "sandbox" | "browser" | "computer" | "capabilities";
+export type Restart =
+  | "notifications"
+  | "sandbox"
+  | "browser"
+  | "computer"
+  | "capabilities"
+  | "codeWorkers";
 
 interface CoreOptionDef extends PlaceOptionDef {
   feature: OptionCard;

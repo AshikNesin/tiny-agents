@@ -569,6 +569,23 @@ project names where the worker does its work (the project's settings,
 **Outside workers**; `settings.workers`). Such a task has no worktree: the
 app picks a branch that is free on GitHub and tells the worker to push it.
 
+Each worker card shows whether its settings work, not just whether they are
+filled in. The worker's `check` makes one real call: Amp reads the metadata
+of a thread that cannot exist (a "Thread not found" answer means Amp took
+the token), and T3 Code lists one project. The card reads **Checking…**
+until the first answer, then **Connected** or, in red, what went wrong. A
+failed check keeps the worker from new tasks. It runs again every
+`RECHECK_MS` (`worker-harness.ts`), whenever a setting is saved, and from
+**Check connection** (`POST /code/workers/:worker/check`).
+
+T3 Code lists its projects (`binding.suggest`), so the project's setting is
+a picker (`GET /code/projects/:project/workers/:worker/choices`) with the
+repository's checkouts marked. If the setting is empty, the first task takes
+the only checkout of the repository and saves it (`adoptBinding` in
+`code.projects.ts`); with none or several, the task is refused and the
+choices are named. Amp's personal access token reaches only thread
+endpoints, so Amp's project is typed.
+
 ### The finish
 
 When a bot-started turn ends, `finishTurn` (`code.finish.ts`) runs before

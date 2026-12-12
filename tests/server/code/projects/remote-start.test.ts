@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import {
   createWorkerHarness,
+  type BindingChoice,
   type CodeWorker,
   type HarnessInstance,
   type WorkerStart,
@@ -18,11 +19,16 @@ import {
   updateProject,
 } from "../../../../apps/web/src/server/api/code/code.projects";
 import { threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
-import { resetAppTables } from "../../fixtures";
+import type { BindingChoiceView } from "../../../../apps/web/src/shared/api/code";
+import { api, createTestApp } from "../../helpers";
+import { authToken, resetAppTables } from "../../fixtures";
 import { sh } from "./local-exec";
 import { seedProject, type ProjectFixture } from "./project-fixture";
 
 const REPO = { owner: "acme", name: "web" };
+
+let choices: BindingChoice[] | undefined;
+let refusal: string | undefined;
 
 function fakeWorker() {
   const starts: WorkerStart[] = [];
@@ -30,8 +36,18 @@ function fakeWorker() {
     id: "fake-cloud",
     label: "Fake Cloud",
     capabilities: { cancel: false, steer: true, idempotentStart: false },
-    binding: { label: "Fake Cloud project", hint: "The project's id at Fake Cloud." },
+    binding: {
+      label: "Fake Cloud project",
+      hint: "The project's id at Fake Cloud.",
+      async suggest() {
+        if (!choices) throw new Error("Fake Cloud is not answering");
+        return choices;
+      },
+    },
     problem: () => undefined,
+    async check() {
+      return refusal;
+    },
     async start(input) {
       starts.push(input);
       return { ref: "R-1", url: "https://fake.test/threads/R-1" };
@@ -56,6 +72,8 @@ let stopPublishing: () => void;
 
 beforeEach(async () => {
   await resetAppTables();
+  choices = [];
+  refusal = undefined;
   const fake = fakeWorker();
   starts = fake.starts;
   remote = createWorkerHarness({
@@ -91,10 +109,43 @@ describe("starting a project thread on a worker that works elsewhere", () => {
     await expect(
       startProjectThread(fixture.project, remote, { message: "Fix the null check" }),
     ).rejects.toThrow(
-      "web has no Fake Cloud project yet. Set it in the project's settings, then start again.",
+      "web has no Fake Cloud project yet. Set it in the project's settings, then start again. None of its projects is a checkout of acme/web.",
     );
     expect(starts).toEqual([]);
     expect(await db.$count(codeThreads)).toBe(0);
+  });
+
+  it("uses and saves the worker's only project that is a checkout of the repository", async () => {
+    choices = [
+      { value: "proj-other", label: "other · acme/api", matchesRepo: false },
+      { value: "proj-web", label: "web · acme/web", matchesRepo: true },
+    ];
+    await startProjectThread(fixture.project, remote, { message: "Fix the null check" });
+    expect(starts.map((start) => start.binding)).toEqual(["proj-web"]);
+    const saved = await db.query.codeProjects.findFirst();
+    expect(JSON.parse(saved!.settings).workers).toEqual({ "fake-cloud": "proj-web" });
+  });
+
+  it("refuses to guess when several of the worker's projects are checkouts", async () => {
+    choices = [
+      { value: "proj-a", label: "web · acme/web", matchesRepo: true },
+      { value: "proj-b", label: "web-2 · acme/web", matchesRepo: true },
+    ];
+    await expect(
+      startProjectThread(fixture.project, remote, { message: "Fix the null check" }),
+    ).rejects.toThrow(
+      "web has no Fake Cloud project yet. Set it in the project's settings, then start again. 2 of its projects are checkouts of acme/web: web · acme/web; web-2 · acme/web.",
+    );
+    expect(starts).toEqual([]);
+  });
+
+  it("says why when the worker cannot list its projects", async () => {
+    choices = undefined;
+    await expect(
+      startProjectThread(fixture.project, remote, { message: "Fix the null check" }),
+    ).rejects.toThrow(
+      "web has no Fake Cloud project yet. Set it in the project's settings, then start again. Looking one up failed: Fake Cloud is not answering",
+    );
   });
 
   it("starts the worker on the repository with a free branch, and makes no worktree", async () => {
@@ -207,5 +258,60 @@ describe("finishTurn, for a thread whose worker pushes to GitHub", () => {
       lines: ["Branch `ta/fix-null-check`: 1 commit(s), 1 file(s), +0 -0."],
     });
     expect(published).toEqual([]);
+  });
+});
+
+describe("the outside worker routes", () => {
+  const app = createTestApp();
+
+  it("checks a worker on demand and answers with its new status", async () => {
+    const token = await authToken("remote-check@example.com");
+    refusal = "Fake Cloud refused the token.";
+    const failed = await api<{ status: unknown }>(app, "/api/v1/code/workers/fake-cloud/check", {
+      method: "POST",
+      token,
+    });
+    expect(failed.status).toBe(200);
+    expect(failed.body.data).toEqual({
+      status: { state: "disabled", detail: "Fake Cloud refused the token." },
+    });
+    expect(hub.statuses()["fake-cloud"]).toEqual({
+      state: "disabled",
+      detail: "Fake Cloud refused the token.",
+    });
+
+    refusal = undefined;
+    const fixed = await api<{ status: unknown }>(app, "/api/v1/code/workers/fake-cloud/check", {
+      method: "POST",
+      token,
+    });
+    expect(fixed.body.data).toEqual({ status: { state: "connected" } });
+
+    const missing = await api(app, "/api/v1/code/workers/nope/check", { method: "POST", token });
+    expect(missing.status).toBe(404);
+  });
+
+  it("lists the worker's projects for a project, the repository's checkouts first", async () => {
+    const token = await authToken("remote-choices@example.com");
+    choices = [
+      { value: "P-9", label: "web · acme/web", matchesRepo: true },
+      { value: "P-2", label: "scratch · /srv/scratch", matchesRepo: false },
+    ];
+    const listed = await api<BindingChoiceView[]>(
+      app,
+      `/api/v1/code/projects/${fixture.project.id}/workers/fake-cloud/choices`,
+      { token },
+    );
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toEqual(choices);
+
+    choices = undefined;
+    const down = await api(
+      app,
+      `/api/v1/code/projects/${fixture.project.id}/workers/fake-cloud/choices`,
+      { token },
+    );
+    expect(down.status).toBe(502);
+    expect(JSON.stringify(down.body)).toContain("Fake Cloud is not answering");
   });
 });

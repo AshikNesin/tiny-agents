@@ -28,6 +28,10 @@ export function OptionFields({ feature, onSaved }: { feature: OptionCard; onSave
   );
 }
 
+export function KeyedOptionFields({ keys }: { keys: readonly string[] }) {
+  return <OptionList pick={(options) => options.filter((o) => keys.includes(o.key))} />;
+}
+
 export function PlaceOptionFields({ socket, place }: { socket: PlaceSocket; place: string }) {
   return (
     <OptionList

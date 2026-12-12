@@ -10,7 +10,7 @@ import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { listOptions, saveSetting, type Restart } from "./options";
 import { placeSettingViews, settingDef } from "./place-settings";
-import { workerSettingViews } from "./worker-settings";
+import { checkCodeWorkers, workerSettingViews } from "./worker-settings";
 import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
 import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
 
@@ -25,6 +25,7 @@ const RESTART: Record<Restart, () => Promise<unknown> | void> = {
   browser: restartBrowserSessions,
   computer: restartComputerSessions,
   capabilities: reinstallOptionCapabilities,
+  codeWorkers: checkCodeWorkers,
 };
 
 async function restart(what: readonly Restart[]): Promise<void> {

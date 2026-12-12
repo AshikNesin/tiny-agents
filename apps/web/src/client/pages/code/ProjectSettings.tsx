@@ -9,6 +9,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
+import { useResource } from "../../queries/resource";
 import type { HarnessInfo } from "../../lib/code/api";
 import type { ProjectUpdateBody, ProjectView } from "../../../shared/api/code";
 import { useHarnessModels } from "./controls";
@@ -302,17 +303,105 @@ function WorkersGroup({
           label={h.binding!.label}
           description={h.binding!.hint}
           htmlFor={fieldId(project, `worker-${h.id}`)}
+          stack
         >
-          <TextField
-            id={fieldId(project, `worker-${h.id}`)}
-            value={project.settings.workers[h.id] ?? ""}
-            mono
-            placeholder={h.binding!.placeholder ?? undefined}
-            onSave={(value) => update({ settings: { workers: { [h.id]: value } } })}
-          />
+          {h.binding!.suggests && h.status.state === "connected" ? (
+            <BindingPicker project={project} harness={h} update={update} />
+          ) : (
+            <BindingField project={project} harness={h} update={update} />
+          )}
         </SettingsRow>
       ))}
     </SettingsGroup>
+  );
+}
+
+function BindingField({
+  project,
+  harness,
+  update,
+}: {
+  project: ProjectView;
+  harness: HarnessInfo;
+  update: Update;
+}) {
+  return (
+    <TextField
+      id={fieldId(project, `worker-${harness.id}`)}
+      value={project.settings.workers[harness.id] ?? ""}
+      mono
+      placeholder={harness.binding!.placeholder ?? undefined}
+      onSave={(value) => update({ settings: { workers: { [harness.id]: value } } })}
+    />
+  );
+}
+
+function BindingPicker({
+  project,
+  harness,
+  update,
+}: {
+  project: ProjectView;
+  harness: HarnessInfo;
+  update: Update;
+}) {
+  const choices = useResource(
+    ["code", "projects", project.id, "workers", harness.id, "choices"],
+    () => projectsApi.workerChoices({ params: { project: project.id, worker: harness.id } }),
+    `Could not list the ${harness.label} projects`,
+  );
+  const current = project.settings.workers[harness.id] ?? "";
+  if (choices.status === "loading") {
+    return <p className="text-muted-foreground text-sm">Looking up {harness.label} projects…</p>;
+  }
+  if (choices.status === "failed") {
+    return (
+      <div className="space-y-1.5">
+        <BindingField project={project} harness={harness} update={update} />
+        <p className="text-muted-foreground text-sm">{choices.loadError}</p>
+      </div>
+    );
+  }
+  const options = choices.data.map((c) => ({
+    value: c.value,
+    label: c.label,
+    ...(c.matchesRepo
+      ? { description: `A checkout of ${project.repo.owner}/${project.repo.name}` }
+      : {}),
+  }));
+  const known = options.some((o) => o.value === current);
+  const matches = choices.data.filter((c) => c.matchesRepo);
+  const shown =
+    options.find((o) => o.value === current)?.label ??
+    (current ? `${current} (not on the server)` : "Pick a project");
+  return (
+    <div className="space-y-1.5">
+      <SearchSelect
+        label={harness.binding!.label}
+        value={current}
+        onValueChange={(value) => update({ settings: { workers: { [harness.id]: value } } })}
+        options={[
+          { value: "", label: "None" },
+          ...(current && !known
+            ? [{ value: current, label: `${current} (not on the server)` }]
+            : []),
+          ...options,
+        ]}
+        inlineDescriptions
+      >
+        <span className="truncate">{shown}</span>
+        <ChevronDown className="opacity-50" />
+      </SearchSelect>
+      {!current && (
+        <p className="text-muted-foreground text-sm">
+          {matches.length === 1
+            ? `Left empty, the first task uses ${matches[0]!.label}, the only one that is a checkout of this repository.`
+            : matches.length === 0
+              ? `None of the ${harness.label} projects is a checkout of this repository. Add one there, then come back.`
+              : `${matches.length} ${harness.label} projects are checkouts of this repository. Pick one.`}
+        </p>
+      )}
+    </div>
   );
 }
 

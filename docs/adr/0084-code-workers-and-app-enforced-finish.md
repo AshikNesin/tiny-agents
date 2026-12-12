@@ -33,13 +33,22 @@ and the design in `reports/Code and projects primitive redesign.md`.
   `packages/code/src/contracts/worker.ts`): `start`, `send`, `status`,
   `result`, and `cancel` when the worker can. It declares what it cannot do
   (`capabilities`) and what a project must tell it (`binding`: Amp's
-  project, T3 Code's project id). Nothing else is required of a provider.
+  project, T3 Code's project id). Besides the verbs it answers `check`:
+  one cheap call that proves its settings work (amended after the first
+  release, when a saved but wrong token still showed Connected). Nothing
+  else is required of a provider. A worker that can list its own projects
+  adds `binding.suggest`, so a project picks from a list, and a task for a
+  project with no binding takes the one listed project that is a checkout
+  of its repository.
 - **One adapter turns a worker into a harness** (`createWorkerHarness` in
   `packages/code/src/server/worker-harness.ts`). The hub, the watcher,
   hand-offs, pulls and the Code page already speak `HarnessInstance`, so the
   adapter is the only new code they need. It keeps a small log per thread
   and polls `status` on a timer; a webhook may shorten the wait later but
-  nothing depends on one. `idle` is believed only after the worker has been
+  nothing depends on one. A worker shows Connected only after its check
+  passed; a failed check keeps it from new tasks and is tried again every
+  `RECHECK_MS`, on every save of its settings, and from **Check
+  connection**. `idle` is believed only after the worker has been
   seen working, or after a settle window, because a remote status has no
   turn identity.
 - **Providers are plugins.** A plugin offers `surface.codeWorker` with its
