@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0
+
+### Minor Changes
+
+- Artifacts: a drawer list, a viewer for text, images, pages and files, and a chat card that opens it
+
 ## 0.25.5
 
 ### Patch Changes

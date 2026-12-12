@@ -9,10 +9,12 @@ import { ToolRow } from "@/components/chat-message/ToolRow";
 import { ArtifactPanel } from "@/components/artifacts/ArtifactPanel";
 import { NO_TOOL_LABELS } from "@/lib/tool-call-text";
 import { useArtifactPanel } from "@/store/artifacts";
+import { useArtifactLibrary } from "@/queries/artifacts";
 import type { ChatToolCall } from "@/lib/chat-types";
 import type {
   ArtifactDetail,
   ArtifactKind,
+  ArtifactListItem,
   ArtifactVersion,
 } from "../../../apps/web/src/shared/api/artifacts";
 import { fakeApi } from "../fakes/api";
@@ -53,9 +55,31 @@ function call(kind: ArtifactKind, seq: number): ChatToolCall {
   };
 }
 
+function LibraryLine() {
+  const library = useArtifactLibrary();
+  if (library.status !== "ready") return null;
+  return <p>{library.data.map((item) => `Library: ${item.title} v${item.headSeq}`).join(", ")}</p>;
+}
+
+function libraryItem(headSeq: number): ArtifactListItem {
+  return {
+    id: "art1",
+    botId: "b1",
+    botName: "Helper",
+    slug: "landing",
+    title: "Landing page",
+    name: "landing.md",
+    kind: "markdown",
+    headSeq,
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
 function renderChat(kind: ArtifactKind, seq: number, owner = true) {
   return render(
     <AppQueryProvider>
+      <LibraryLine />
       <ToolRow call={call(kind, seq)} labels={NO_TOOL_LABELS} botName="Helper" />
       <ArtifactPanel botId="b1" owner={owner} />
     </AppQueryProvider>,
@@ -141,11 +165,13 @@ describe("artifact card and panel", () => {
       content: Number(params.seq) === 1 ? "First **draft**" : "Second **draft**",
       createdAt: at,
     }));
+    api.get("/artifacts", () => [libraryItem(head)]);
     api.post("/bots/:id/artifacts/:artifactId/restore", () => {
       head = 3;
       return detail("markdown", 3);
     });
     renderChat("markdown", 1);
+    expect(await screen.findByText("Library: Landing page v2")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: /open/i }));
     expect(await screen.findByText("First")).toBeTruthy();
@@ -157,6 +183,7 @@ describe("artifact card and panel", () => {
     );
     expect(api.sent("POST", "/bots/b1/artifacts/art1/restore")[0]?.body).toEqual({ seq: 1 });
     await waitFor(() => expect(screen.queryByText(/Viewing version/)).toBeNull());
+    expect(await screen.findByText("Library: Landing page v3")).toBeTruthy();
   });
 
   it("lets the owner edit the latest source and saves it as a new version", async () => {
@@ -170,11 +197,13 @@ describe("artifact card and panel", () => {
       content: Number(params.seq) === 1 ? "First draft" : "Owner draft",
       createdAt: at,
     }));
+    api.get("/artifacts", () => [libraryItem(head)]);
     api.post("/bots/:id/artifacts/:artifactId/versions", () => {
       head = 2;
       return detail("markdown", 2);
     });
     renderChat("markdown", 1);
+    expect(await screen.findByText("Library: Landing page v1")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: /open/i }));
     await userEvent.click(await screen.findByRole("tab", { name: "Source" }));
@@ -192,6 +221,7 @@ describe("artifact card and panel", () => {
       content: "Owner draft",
     });
     await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    expect(await screen.findByText("Library: Landing page v2")).toBeTruthy();
   });
 
   it("offers no edit to a guest", async () => {
