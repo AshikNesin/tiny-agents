@@ -98,6 +98,7 @@ that the code alone cannot show.
 | 0081 | [An outside assistant borrows a bot's tools over MCP](0081-an-outside-assistant-borrows-a-bots-tools-over-mcp.md)                                 | accepted                                                       |
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | accepted (amends 0006, 0073); phases 0 to 3 built              |
 | 0082 | [Hybrid computer-use primitive: persistent daemon, semantic AX, and cache-safe vision](0082-hybrid-computer-use-daemon-and-semantic-primitive.md) | proposed (amends 0006, 0073)                                   |
+| 0083 | [A custom endpoint is connected by its URL and key](0083-a-custom-endpoint-is-connected-by-url-and-key.md)                                        | accepted (amends 0016)                                         |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                  | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                               | accepted (groot; the same decision as 0044)                    |
 

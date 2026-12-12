@@ -59,7 +59,7 @@ export interface AccountData {
   baseUrl: string | null;
   viaProviderId: string | null;
   settings: Record<string, unknown>;
-  discovery: "auto" | "manual";
+  discovery: AccountDiscovery;
   allowPrivateNetwork: boolean;
   enabled: boolean;
   status: "ok" | "unchecked" | "key_rejected" | "unreachable" | "locked";
@@ -79,8 +79,12 @@ export interface AccountListData {
 
 export type AccountList = Jsonified<AccountListData>;
 
+type AccountDiscovery = "auto" | "follow" | "manual";
+
 export interface DiscoveredModels {
   models: DiscoveredModel[];
+  kind?: ModelEndpoint["kind"];
+  baseUrl?: string;
 }
 
 export interface AccountRefreshData {
@@ -122,9 +126,13 @@ export interface ModelAddBody {
   compat?: Record<string, unknown> | null;
 }
 
-export type AccountCreateBody = ModelEndpoint & {
+export type DetectableEndpoint = Omit<ModelEndpoint, "kind"> & {
+  kind: ModelEndpoint["kind"] | "auto";
+};
+
+export type AccountCreateBody = DetectableEndpoint & {
   name?: string;
-  discovery?: "auto" | "manual";
+  discovery?: AccountDiscovery;
   models?: string[];
   model?: ModelAddBody;
 };
@@ -157,7 +165,7 @@ export interface MoveToQuery {
 
 export const modelEndpoints = {
   accounts: endpoint<AccountList>()("get", "/models/providers"),
-  discover: endpoint<DiscoveredModels, ModelEndpoint>()("post", "/models/discover"),
+  discover: endpoint<DiscoveredModels, DetectableEndpoint>()("post", "/models/discover"),
   create: endpoint<Account, AccountCreateBody>()("post", "/models/providers"),
   patch: endpoint<Account, AccountPatchBody>()("patch", "/models/providers/:id"),
   updateConnection: endpoint<Account, AccountConnectionBody>()(

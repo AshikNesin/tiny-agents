@@ -145,7 +145,10 @@ function catalogEntry(kind: ProviderKind, baseUrl: string | null, upstreamId: st
   const host = hostOf(baseUrl ?? PROVIDER_KINDS[kind].defaultBaseUrl ?? null);
   const own = CATALOGS_BY_HOST.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1];
   const bare = upstreamId.replace(/^models\//, "");
-  return own?.find((m) => m.id === bare) ?? anywhere(bare);
+  const exact = own?.find((m) => m.id === bare) ?? anywhere(bare);
+  if (exact || !bare.includes("/")) return exact;
+  const entry = anywhere(bare.split("/").at(-1)!);
+  return entry && { ...entry, name: upstreamId, compat: undefined };
 }
 
 export function resolveCapabilities(
@@ -221,18 +224,89 @@ async function listAnthropic(input: DiscoverInput, base: string) {
   return ids;
 }
 
-async function listOpenAi(input: DiscoverInput, base: string) {
+interface ListedModel {
+  id: string;
+  name?: string;
+  context?: number;
+  output?: number;
+  image?: boolean;
+  reasoning?: boolean;
+}
+
+const positive = (...values: unknown[]) =>
+  values.find((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+
+function listedModel(item: Record<string, unknown>): ListedModel | undefined {
+  if (typeof item.id !== "string") return undefined;
+  const top = (item.top_provider ?? {}) as Record<string, unknown>;
+  const architecture = (item.architecture ?? {}) as Record<string, unknown>;
+  const context = positive(
+    item.context_length,
+    item.context_window,
+    item.max_context_length,
+    item.max_input_tokens,
+    top.context_length,
+  );
+  const output = positive(
+    top.max_completion_tokens,
+    item.max_completion_tokens,
+    item.max_output_tokens,
+    item.max_tokens,
+  );
+  const modalities = [
+    ...strings(architecture.input_modalities),
+    ...strings(item.input_modalities),
+    ...strings(item.modalities),
+  ];
+  const params = strings(item.supported_parameters);
+  const image =
+    modalities.length > 0
+      ? modalities.includes("image")
+      : typeof item.supports_vision === "boolean"
+        ? item.supports_vision
+        : undefined;
+  const reasoning =
+    params.length > 0
+      ? params.includes("reasoning") || params.includes("include_reasoning")
+      : typeof item.supports_reasoning === "boolean"
+        ? item.supports_reasoning
+        : undefined;
+  return {
+    id: item.id,
+    ...(typeof item.name === "string" ? { name: item.name } : {}),
+    ...(context ? { context } : {}),
+    ...(output ? { output } : {}),
+    ...(image !== undefined ? { image } : {}),
+    ...(reasoning !== undefined ? { reasoning } : {}),
+  };
+}
+
+async function listOpenAi(input: DiscoverInput, base: string): Promise<ListedModel[]> {
   const body = await getJson(
     input,
     `${base}/models`,
     input.headers ?? (input.apiKey ? { Authorization: `Bearer ${input.apiKey}` } : {}),
   );
   const data = Array.isArray(body.data) ? body.data : [];
-  return (data as { id?: unknown; name?: unknown }[]).flatMap((item) =>
-    typeof item.id === "string"
-      ? [{ id: item.id, ...(typeof item.name === "string" ? { name: item.name } : {}) }]
-      : [],
-  );
+  return (data as Record<string, unknown>[]).flatMap((item) => {
+    const listed = item && typeof item === "object" ? listedModel(item) : undefined;
+    return listed ? [listed] : [];
+  });
+}
+
+function withListed(model: DiscoveredModel, listed: ListedModel): DiscoveredModel {
+  return {
+    ...model,
+    ...(listed.context ? { contextWindow: listed.context } : {}),
+    ...(listed.output
+      ? { maxOutputTokens: Math.min(listed.output, listed.context ?? listed.output) }
+      : {}),
+    ...(listed.image !== undefined ? { imageInput: listed.image } : {}),
+    ...(listed.reasoning !== undefined ? { reasoning: listed.reasoning } : {}),
+  };
 }
 
 async function listGemini(input: DiscoverInput, base: string) {
@@ -305,7 +379,45 @@ export async function discoverModels(input: DiscoverInput): Promise<DiscoveredMo
   }
   return (await listOpenAi(input, base))
     .slice(0, MAX_MODELS)
-    .map((m) => resolveCapabilities(kind, base, m.id, m.name));
+    .map((m) => withListed(resolveCapabilities(kind, base, m.id, m.name), m));
+}
+
+export interface DetectedEndpoint {
+  kind: "openai-chat" | "anthropic";
+  baseUrl: string;
+  models: DiscoveredModel[];
+}
+
+const rank: Record<DiscoveryError["code"], number> = {
+  key_rejected: 0,
+  invalid: 1,
+  unreachable: 2,
+};
+
+export async function detectEndpoint(
+  input: Omit<DiscoverInput, "kind" | "headers"> & { baseUrl: string },
+): Promise<DetectedEndpoint> {
+  const base = trim(input.baseUrl);
+  const versioned = /\/v\d+[a-z]*$/i.test(base);
+  const attempts: { kind: DetectedEndpoint["kind"]; baseUrl: string }[] = [
+    { kind: "openai-chat", baseUrl: base },
+    ...(versioned ? [] : [{ kind: "openai-chat" as const, baseUrl: `${base}/v1` }]),
+    { kind: "anthropic", baseUrl: base.replace(/\/v1$/i, "") },
+  ];
+  let refused: DiscoveryError | undefined;
+  for (const attempt of attempts) {
+    try {
+      const models = await discoverModels({ ...input, ...attempt });
+      return { ...attempt, models };
+    } catch (error) {
+      if (!(error instanceof DiscoveryError)) throw error;
+      if (!refused || rank[error.code] < rank[refused.code]) refused = error;
+    }
+  }
+  throw new DiscoveryError(
+    refused?.code ?? "unreachable",
+    `Couldn't find an OpenAI- or Anthropic-compatible model list at ${base}. ${refused?.message ?? ""}`.trim(),
+  );
 }
 
 export interface ProviderTemplate {

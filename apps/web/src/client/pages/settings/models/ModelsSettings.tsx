@@ -63,6 +63,9 @@ function ModelsSettingsBody() {
                   {template.label}
                 </Button>
               ))}
+              <Button variant="outline" className="justify-start" onClick={() => setAdding({})}>
+                Custom endpoint
+              </Button>
             </div>
           </CardContent>
         )}

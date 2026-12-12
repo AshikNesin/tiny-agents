@@ -38,7 +38,9 @@ import {
   type Endpoint,
   type Kind,
 } from "./models.endpoint";
-import { discoverAt, discoverNew } from "./models.discovery";
+import { detectKind, discoverAt, discoverNew } from "./models.discovery";
+
+const listsModels = (discovery: string) => discovery === "auto" || discovery === "follow";
 
 const WORKERS_AI_HOST = "api.cloudflare.com";
 
@@ -130,8 +132,12 @@ function modelValues(
   };
 }
 
-export async function createAccount(input: CreateAccountDTO): Promise<AccountData> {
-  refuseClaudeToken(input.apiKey);
+export async function createAccount(request: CreateAccountDTO): Promise<AccountData> {
+  refuseClaudeToken(request.apiKey);
+  const detected = request.kind === "auto" ? await detectKind(request) : undefined;
+  const input = detected
+    ? { ...request, kind: detected.kind, baseUrl: detected.baseUrl }
+    : { ...request, kind: request.kind as Kind };
   const kind = input.kind;
   const rules = kindRules(kind);
   const onlyOne = `There is already a ${kindLabel(kind)} account.`;
@@ -165,19 +171,19 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
   if (input.discovery === "manual" && !input.model && input.models.length === 0) {
     throw Boom.badRequest("Add a model.");
   }
-  const found =
-    input.discovery === "auto"
-      ? await discoverNew({ ...input, kind, baseUrl })
-      : input.model
-        ? [
-            resolveCapabilities(
-              kind,
-              baseUrl,
-              input.model.upstreamId,
-              input.model.name ?? input.model.upstreamId,
-            ),
-          ]
-        : input.models.map((upstreamId) => resolveCapabilities(kind, baseUrl, upstreamId));
+  const listing = listsModels(input.discovery);
+  const found = listing
+    ? (detected?.models ?? (await discoverNew({ ...input, kind, baseUrl })))
+    : input.model
+      ? [
+          resolveCapabilities(
+            kind,
+            baseUrl,
+            input.model.upstreamId,
+            input.model.name ?? input.model.upstreamId,
+          ),
+        ]
+      : input.models.map((upstreamId) => resolveCapabilities(kind, baseUrl, upstreamId));
   const wanted = new Set(input.models);
   const chosen = input.discovery === "auto" ? found.filter((m) => wanted.has(m.upstreamId)) : found;
 
@@ -207,8 +213,8 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
         settingsJson: JSON.stringify(settings),
         discovery: input.discovery,
         allowPrivateNetwork: input.allowPrivateNetwork,
-        status: input.discovery === "auto" && !input.viaProviderId ? "ok" : "unchecked",
-        checkedAt: input.discovery === "auto" ? new Date() : null,
+        status: listing && !input.viaProviderId ? "ok" : "unchecked",
+        checkedAt: listing ? new Date() : null,
       })
       .returning()
       .get();
@@ -216,7 +222,7 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
   if (chosen.length > 0) {
     await db.insert(models).values(
       chosen.map((m) =>
-        modelValues(account.id, m, input.discovery === "auto" ? "discovered" : "manual", {
+        modelValues(account.id, m, listing ? "discovered" : "manual", {
           ...(input.model?.overrides ? { overrides: input.model.overrides } : {}),
           ...(input.model?.compat !== undefined ? { compat: input.model.compat } : {}),
         }),
@@ -333,17 +339,16 @@ export async function updateConnection(
       }
     : saved;
   const key = input.apiKey ?? (await storedKey(row));
-  const found =
-    row.discovery === "auto"
-      ? await discoverAt({
-          kind,
-          baseUrl,
-          ...(key ? { apiKey: key } : {}),
-          allowPrivateNetwork,
-          viaProviderId: row.viaProviderId,
-          settings: settings as Endpoint["settings"],
-        })
-      : undefined;
+  const found = listsModels(row.discovery)
+    ? await discoverAt({
+        kind,
+        baseUrl,
+        ...(key ? { apiKey: key } : {}),
+        allowPrivateNetwork,
+        viaProviderId: row.viaProviderId,
+        settings: settings as Endpoint["settings"],
+      })
+    : undefined;
   const item = input.apiKey ? await storeKey(kind, row.name, baseUrl, input.apiKey) : undefined;
   const [updated] = await db
     .update(providers)
@@ -369,6 +374,7 @@ export async function updateConnection(
   }
   if (item && row.credentialItemId) await removeKey(row.credentialItemId);
   if (found) await markListed(id, found);
+  if (found && row.discovery === "follow") await addListed(id, found);
   await reloadModels();
   return accountView(updated!, await botUsage());
 }
@@ -434,8 +440,8 @@ export async function refreshAccount(id: string): Promise<AccountRefreshData> {
     .update(providers)
     .set({ status: "ok", statusDetail: null, checkedAt: new Date() })
     .where(eq(providers.id, id));
-  if (row.discovery === "auto") await markListed(id, found);
-  if (kindRules(row.kind).listModels) await addListed(id, found);
+  if (listsModels(row.discovery)) await markListed(id, found);
+  if (row.discovery === "follow" || kindRules(row.kind).listModels) await addListed(id, found);
   await reloadModels();
   const have = await savedUpstreamIds(id);
   return {
