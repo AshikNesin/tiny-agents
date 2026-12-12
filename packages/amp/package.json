@@ -1,0 +1,14 @@
+{
+  "name": "@tiny-agents/amp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Amp (ampcode.com) as a Code worker: the CodeWorker contract over Amp's REST threads API. Imports only @tiny-agents/code contracts.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tiny-agents/code": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
