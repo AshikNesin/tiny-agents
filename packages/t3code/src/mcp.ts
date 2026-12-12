@@ -3,7 +3,7 @@ import { z } from "zod";
 const PROTOCOL = "2025-06-18";
 const SESSION_HEADER = "mcp-session-id";
 const NEW_TOKEN =
-  "On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.";
+  "Sign in again from Settings, Projects, Outside workers, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.";
 
 const RpcReply = z.object({
   id: z.union([z.number(), z.string(), z.null()]).optional(),
@@ -30,7 +30,7 @@ export interface McpClient {
   call<T>(tool: string, args: Record<string, unknown>, shape: z.ZodType<T>): Promise<T>;
 }
 
-function endpointOf(url: string): string {
+export function mcpEndpoint(url: string): string {
   return `${url
     .trim()
     .replace(/\/+$/, "")
@@ -165,7 +165,7 @@ export function createMcpClient(options: McpOptions): McpClient {
           "T3 Code needs its server URL and token. Add both in Settings, Projects, Outside workers.",
         );
       }
-      const endpoint = endpointOf(url);
+      const endpoint = mcpEndpoint(url);
       const params = { name: tool, arguments: args };
       let answer = await request(
         endpoint,

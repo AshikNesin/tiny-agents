@@ -53,3 +53,7 @@ export async function checkCodeWorkers(): Promise<void> {
 export function workerSettingKeys(id: string): string[] {
   return Object.keys(pluginCodeWorkers().find((offer) => offer.id === id)?.options ?? {});
 }
+
+export function workerHasSignIn(id: string): boolean {
+  return Boolean(pluginCodeWorkers().find((offer) => offer.id === id)?.signIn);
+}

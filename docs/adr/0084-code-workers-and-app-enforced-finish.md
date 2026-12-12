@@ -85,6 +85,16 @@ and the design in `reports/Code and projects primitive redesign.md`.
 - **Each asking conversation gets the finish.** A hand-off is per bot,
   thread and conversation; a follow-up from another conversation records its
   own instead of moving the first one.
+- **A worker behind MCP OAuth gets a Sign in button, not a token field to
+  fill.** T3 Code's `/mcp` hands tokens only to OAuth clients, and its
+  sign-in page never shows one to copy, so a pasted-token field had no
+  honest way to be filled. The worker declares `signIn` (which setting, which
+  `/mcp`); the Code feature runs the flow with the MCP SDK's `auth()`, the
+  same one Connections uses, and saves the token in that setting so the
+  worker's client is unchanged. A sign-in in progress lives in memory on the
+  App root: losing it to a restart costs one more click, and keeping nothing
+  on disk keeps no half-made credential. T3 Code grants no refresh token, so
+  there is no renewal: after 30 days the check fails and asks for Sign in.
 
 ## Consequences
 

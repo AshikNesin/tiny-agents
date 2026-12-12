@@ -7,6 +7,8 @@ import type {
 } from "@tiny-agents/code/contracts";
 import { createMcpClient, type McpOptions } from "./mcp";
 
+export { mcpEndpoint } from "./mcp";
+
 export type T3CodeWorkerOptions = McpOptions;
 
 const ThreadStatus = z.enum([

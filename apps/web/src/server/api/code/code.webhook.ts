@@ -1,6 +1,6 @@
 import { parseJson } from "@tiny-agents/std";
 import { reply, routes } from "../routes";
-import { codeGitHubPages, codeWebhook } from "../../../shared/api/code";
+import { codeGitHubPages, codeWebhook, codeWorkerSignInCallback } from "../../../shared/api/code";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { env } from "@groot/core/env";
@@ -13,6 +13,10 @@ import { codePrEvents, codeProjects, codePullRequests, db, type CodePullRow } fr
 import type { AppContext } from "@groot/core/types";
 import { completeInstall, completeManifest, FLOW_COOKIE, webhookSecret } from "./code.github";
 import { app } from "../../app-root";
+import { verifySessionToken } from "@groot/core/session";
+import { readSessionToken } from "@groot/core/session/cookie";
+import { authRateLimiter } from "@groot/core/middlewares/rate-limit.middleware";
+import { finishWorkerSignIn } from "./worker-sign-in";
 
 const numberedSchema = z.looseObject({ number: z.number().nullish() });
 
@@ -109,6 +113,48 @@ for (const kind of ["callback", "installed"] as const) {
     }
   });
 }
+
+async function viewerOf(c: AppContext): Promise<number | undefined> {
+  const token = readSessionToken(c);
+  if (!token) return undefined;
+  try {
+    return (await verifySessionToken(token)).userId;
+  } catch {
+    return undefined;
+  }
+}
+
+function single(c: AppContext, name: string): string | undefined {
+  const values = c.req.queries(name);
+  return values?.length === 1 ? values[0] : undefined;
+}
+
+router.on(codeWorkerSignInCallback, [authRateLimiter], async (c) => {
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "no-referrer");
+  const code = single(c, "code");
+  const state = single(c, "state");
+  let id: string | undefined;
+  let error = single(c, "error_description") ?? single(c, "error");
+  if (!error && code && state) {
+    try {
+      id = await finishWorkerSignIn(state, code, await viewerOf(c));
+    } catch (cause) {
+      logger.warn({ error: cause }, "Code: an outside worker's sign-in failed");
+      error = cause instanceof Error ? cause.message : "The sign-in failed";
+    }
+  } else if (!error) {
+    error = "The sign-in page sent no code.";
+  }
+  const payload = JSON.stringify({ type: "tiny-agents:oauth", id, error }).replace(/</g, "\\u003c");
+  return c.html(
+    `<!doctype html><meta charset="utf-8"><title>Sign-in</title><script>` +
+      `if (window.opener) { window.opener.postMessage(${payload}, location.origin); window.close(); }` +
+      ` else { location.replace("/settings/projects"); }` +
+      `</script>`,
+    200,
+  );
+});
 
 router.on(
   codeWebhook,

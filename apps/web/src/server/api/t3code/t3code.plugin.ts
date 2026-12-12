@@ -1,5 +1,5 @@
 import { definePlugin } from "@tiny-agents/plugin";
-import { createT3CodeWorker } from "@tiny-agents/t3code";
+import { createT3CodeWorker, mcpEndpoint } from "@tiny-agents/t3code";
 import type { AppPlugin } from "../../plugins";
 
 export const t3codePlugin: AppPlugin = definePlugin({
@@ -20,7 +20,14 @@ export const t3codePlugin: AppPlugin = definePlugin({
         t3codeToken: {
           secret: true,
           label: "T3 Code access token",
-          hint: "A bearer token for the server's MCP endpoint. A full-access token lasts 30 days; make a pairing code with `t3 auth pairing create` on that machine to get one.",
+          hint: "Filled in by Sign in, which lasts 30 days. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
+        },
+      },
+      signIn: {
+        tokenSetting: "t3codeToken",
+        server: (setting) => {
+          const url = setting("t3codeUrl")?.trim();
+          return url ? mcpEndpoint(url) : undefined;
         },
       },
       create: ({ setting }) =>
