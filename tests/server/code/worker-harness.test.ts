@@ -89,10 +89,48 @@ describe("a five-verb worker shown as a Code harness", () => {
     const { harness, worker } = setup({ status: { state: "running" }, summary: "" });
     expect(workerProblems(worker)).toEqual([]);
     expect(capabilityProblems(harness)).toEqual([]);
+    expect(harness.capabilities().settings.modelSwitch).toBe(false);
+    expect(harness.updateSettings).toBeUndefined();
     expect(harness.remote?.binding).toEqual({
       label: "Fake project",
       hint: "The project's id at Fake.",
     });
+  });
+
+  it("offers a model picker when the worker lists models and can switch one, and switches it", async () => {
+    const t = setup({ status: { state: "running" }, summary: "" });
+    const configured: Array<[string, { model: string }]> = [];
+    const worker: CodeWorker = {
+      ...t.worker,
+      async models() {
+        return [{ id: "claudeAgent/claude-opus-5-5", label: "Claude: Claude Opus 5.5" }];
+      },
+      async configure(ref, change) {
+        configured.push([ref, change]);
+      },
+    };
+    const harness = createWorkerHarness({ worker, host: testHost({ index: t.index }) });
+    expect(workerProblems(worker)).toEqual([]);
+    expect(capabilityProblems(harness)).toEqual([]);
+    expect(harness.capabilities().settings.modelSwitch).toBe(true);
+
+    const { nativeId } = await harness.createThread({
+      message: "Fix the null check",
+      work: WORK,
+      model: "claudeAgent/claude-sonnet-5-5",
+    });
+    expect((await harness.getThread(nativeId)).settings.model).toBe(
+      "claudeAgent/claude-sonnet-5-5",
+    );
+    expect(
+      await harness.updateSettings!(nativeId, { model: "claudeAgent/claude-opus-5-5" }),
+    ).toEqual({ model: "claudeAgent/claude-opus-5-5", effort: null, permissionMode: null });
+    expect(configured).toEqual([["R-1", { model: "claudeAgent/claude-opus-5-5" }]]);
+    expect((await harness.getThread(nativeId)).settings.model).toBe("claudeAgent/claude-opus-5-5");
+    await expect(harness.updateSettings!(nativeId, { model: null })).rejects.toThrow(
+      "Pick a model: Fake cannot go back to its default.",
+    );
+    expect(configured).toHaveLength(1);
   });
 
   it("starts the work with the place the app chose and the thread's id as the key", async () => {

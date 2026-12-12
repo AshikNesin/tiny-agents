@@ -578,6 +578,13 @@ failed check keeps the worker from new tasks. It runs again every
 `RECHECK_MS` (`worker-harness.ts`), whenever a setting is saved, and from
 **Check connection** (`POST /code/workers/:worker/check`).
 
+A worker that lists its models (`models`) and can switch a thread's model
+(`configure`) gets the composer's model picker: `createWorkerHarness` turns
+on `settings.modelSwitch` and passes a new thread's model to `start` and a
+later change to `configure`. T3 Code lists the models of each provider it
+runs (`orchestrator_capabilities`) and switches with `t3_thread_configure`.
+Amp does neither, so its threads use the model Amp picks.
+
 A worker whose server is an OAuth-protected MCP endpoint declares `signIn`
 on its `CodeWorkerOffer` (`plugins.ts`): which secret setting takes the token
 and which `/mcp` to sign in to. Its card then has **Sign in**
