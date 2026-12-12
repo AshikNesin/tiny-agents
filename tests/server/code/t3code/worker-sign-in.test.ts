@@ -146,10 +146,17 @@ describe("signing in to T3 Code from Settings", () => {
     expect(token()).toBeUndefined();
   });
 
-  it("refuses a callback from a browser that is not signed in as the person who started it", async () => {
+  it("finishes when T3 Code's page sends the popup back without the session cookie, as a cross-site redirect does", async () => {
     const approved = t3.approve(await startSignIn());
-    expect((await callback(approved)).error).toBe(
-      "Finish the sign-in in the browser that started it, signed in as yourself.",
+    expect(await callback(approved)).toEqual({ type: "tiny-agents:oauth", id: "t3code" });
+    expect(token()).toBe("t3-access-1");
+  });
+
+  it("refuses a callback signed in as someone other than who started it", async () => {
+    const approved = t3.approve(await startSignIn());
+    const other = await authToken("other@example.com", 2);
+    expect((await callback(approved, other)).error).toBe(
+      "Someone else started this sign-in. Click Sign in again yourself.",
     );
     expect(token()).toBeUndefined();
   });

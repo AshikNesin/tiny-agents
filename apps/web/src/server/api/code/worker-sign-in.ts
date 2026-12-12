@@ -131,8 +131,8 @@ export async function finishWorkerSignIn(
   if (!attempt || now - attempt.startedAt > SIGN_IN_TTL_MS) {
     throw new Error("This sign-in is unknown or expired. Click Sign in again.");
   }
-  if (viewer !== attempt.userId) {
-    throw new Error("Finish the sign-in in the browser that started it, signed in as yourself.");
+  if (viewer !== undefined && viewer !== attempt.userId) {
+    throw new Error("Someone else started this sign-in. Click Sign in again yourself.");
   }
   const offer = offerWithSignIn(attempt.worker);
   let token: string | undefined;
