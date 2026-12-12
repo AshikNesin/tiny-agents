@@ -1,5 +1,14 @@
 # @groot/web
 
+## 0.5.14
+
+### Patch Changes
+
+- Updated dependencies [[`f667d36`](https://github.com/AshikNesin/tiny-agents/commit/f667d36d256f2be81a0b51a6637d60ef1663f654)]:
+  - @tiny-agents/agent@1.5.0
+  - @tiny-agents/plugin@0.2.0
+  - @tiny-agents/claude-code@0.1.3
+
 ## 0.5.13
 
 ### Patch Changes
