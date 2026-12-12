@@ -87,6 +87,11 @@ describe("artifact card and panel", () => {
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame.getAttribute("src")).toBe("/api/v1/artifact-frame");
     expect(document.body.textContent).not.toContain("Hello from the page");
+    const tab = screen.getByRole("link", { name: "Open in new tab" });
+    expect([tab.getAttribute("href"), tab.getAttribute("rel")]).toEqual([
+      "/api/v1/bots/b1/artifacts/art1/versions/1/raw",
+      "noopener noreferrer",
+    ]);
   });
 
   it("shows an image from its raw URL and a PDF as a download, with no source view", async () => {

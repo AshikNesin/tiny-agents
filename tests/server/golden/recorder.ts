@@ -38,6 +38,7 @@ const ID_PATTERNS = [
   /\bc[a-z0-9]{23,31}\b/g,
   /\b[0-9a-f]{24}\b/g,
   /\btool:\d+:[a-z0-9]+\b/g,
+  /\bart_[a-z0-9]{6}\b/g,
 ];
 
 const TIMING_KEYS = new Set(["durationMs", "waitedMs"]);

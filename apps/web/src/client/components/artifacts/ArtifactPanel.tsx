@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Download, History, Pencil, X } from "lucide-react";
+import { Copy, Download, ExternalLink, History, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -152,6 +152,21 @@ function ArtifactPanelBody({
           ) : (
             version.status === "ready" &&
             artifact && <PanelActions artifact={artifact} content={version.data.content} />
+          )}
+          {artifact && runsInFrame(artifact.kind) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open in new tab"
+              title="Open in new tab"
+              render={(linkProps) => (
+                <a {...linkProps} href={raw} target="_blank" rel="noopener noreferrer">
+                  {linkProps.children}
+                </a>
+              )}
+            >
+              <ExternalLink />
+            </Button>
           )}
           <Button
             variant="ghost"

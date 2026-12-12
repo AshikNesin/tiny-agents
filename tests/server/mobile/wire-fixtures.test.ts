@@ -5,7 +5,15 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { TranscriptItem } from "@tiny-agents/code/contracts";
 import { api, createTestApp, type TestApp } from "../helpers";
-import { codeProjects, codeThreads, connections, db, users } from "../../../apps/web/src/server/db";
+import {
+  bots,
+  codeProjects,
+  codeThreads,
+  connections,
+  db,
+  users,
+} from "../../../apps/web/src/server/db";
+import { artifactStore } from "../../../apps/web/src/server/api/artifacts/artifacts.store";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { createWorkspace } from "../../../apps/web/src/server/api/code/code.workspace";
 import { reviewsPlugin } from "../../../apps/web/src/server/api/reviews/reviews.plugin";
@@ -150,6 +158,13 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
   await chat(bot.id, "wire-turn-0001", "first");
   await send(`/bots/${bot.id}/reset`, "POST");
   await chat(bot.id, "wire-turn-0002", "hello");
+  const [owner] = await db.select().from(bots).where(eq(bots.id, bot.id));
+  await artifactStore.create(owner!.conversationId!, {
+    idempotencyKey: "wire-artifact-1",
+    title: "Trip plan",
+    name: "trip-plan.md",
+    content: "# Trip plan\n\n- Pack\n- Fly\n",
+  });
   await send("/memory/pages", "PUT", {
     scope: "owner",
     path: "USER.md",
@@ -243,6 +258,12 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
   await recordLive(r, bot.id);
   await recordOwnerTools(r, steps);
   const home = await recordPulls(r);
+  const [artifact] = (await r.http("get-artifacts", "/api/v1/artifacts")) as Array<{ id: string }>;
+  await r.http("get-bots-id-artifacts-artifactid", `${base}/artifacts/${artifact!.id}`);
+  await r.http(
+    "get-bots-id-artifacts-artifactid-versions-seq",
+    `${base}/artifacts/${artifact!.id}/versions/1`,
+  );
   return { steps, home };
 }
 

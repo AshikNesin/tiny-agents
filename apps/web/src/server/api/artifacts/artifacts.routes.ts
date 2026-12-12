@@ -20,7 +20,12 @@ import {
   restoreArtifact,
   saveArtifact,
 } from "./artifacts.service";
-import { artifactFrameResponse, artifactLibResponse } from "./artifacts.frame";
+import {
+  RESPONSE_CSP,
+  artifactFrameResponse,
+  artifactLibResponse,
+  artifactPage,
+} from "./artifacts.frame";
 
 const router = routes();
 
@@ -59,6 +64,16 @@ router.on(E.version, (c) => {
 router.on(rawPage, (c) => {
   const { botId, artifactId } = params(c);
   const { bytes, name, kind } = artifactRaw(botId, artifactId, parseSeq(c.req.param("seq")));
+  if (kind === "html" || kind === "svg") {
+    return c.body(artifactPage(kind, bytes.toString("utf8")), 200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": RESPONSE_CSP,
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+      "Cache-Control": "private, max-age=31536000, immutable",
+    });
+  }
   const image = kind === "image" ? sniffImage(bytes) : undefined;
   const text = !isBinaryKind(kind);
   return c.body(new Uint8Array(bytes), 200, {

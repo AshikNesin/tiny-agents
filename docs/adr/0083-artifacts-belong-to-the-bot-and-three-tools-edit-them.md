@@ -72,10 +72,24 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
   `/api/v1/bots/:id/artifacts/:artifactId/versions/:seq/raw`
   (`artifacts.routes.ts`). Every response carries
   `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`,
-  `no-referrer` and `noindex`. An image whose bytes sniff as PNG, JPEG, GIF or
-  WebP is inline with that type; text is inline as `text/plain`, so an HTML
-  artifact never runs from this origin; everything else is an
-  `application/octet-stream` attachment. Guests of the bot may read it.
+  `no-referrer` and `noindex`. `.html` and `.svg` are served as pages under
+  the frame shell's own policy (`sandbox allow-scripts` and the
+  `ARTIFACT_FRAME_CSP` deny-list), wrapped the same way the shell wraps them
+  (`artifactPage` in `artifacts.frame.ts`), so the document gets an opaque
+  origin: no cookies, no storage, no network. This is how the web panel's
+  "Open in new tab" and the Android app show pages. An image whose bytes
+  sniff as PNG, JPEG, GIF or WebP is inline with that type; other text is
+  inline as `text/plain`; everything else is an `application/octet-stream`
+  attachment. Guests of the bot may read it.
+- **Android renders the same contract.** Tool rows with `artifact` show a
+  card that opens the artifact screen; the drawer has an Artifacts library
+  (`mobile/android/app/src/main/kotlin/groot/mobile/feature/artifacts/`).
+  Markdown and code render natively. Images load through the app's
+  authenticated client. Pages load the raw route in a WebView with file and
+  content access off, no JavaScript interface, no DOM storage and no
+  navigation: a link asks before it opens in the browser. The bearer token
+  goes only on the WebView's first request. Files download through
+  `DownloadManager` with the same header.
 - **The server tracks what each chat has seen.** `artifact_seen` holds the
   last version each conversation wrote or read. A whole write onto an
   existing id is refused when the head is newer than that, or when the chat

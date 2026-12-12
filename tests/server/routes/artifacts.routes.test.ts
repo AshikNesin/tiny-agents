@@ -274,20 +274,18 @@ describe("artifacts", () => {
     });
   });
 
-  it("serves a PDF as a download and text as plain text, never as a page", async () => {
+  it("serves a PDF as a download, text as plain text, and a page only inside a sandbox", async () => {
     const bot = await seedBot();
-    const pdf = await artifactStore.create(bot.conversationId!, {
-      idempotencyKey: "key-pdf",
-      title: "Deck",
-      name: "deck.pdf",
-      content: new TextEncoder().encode("%PDF-1.7\n"),
-    });
-    const page = await artifactStore.create(bot.conversationId!, {
-      idempotencyKey: "key-html",
-      title: "Page",
-      name: "page.html",
-      content: "<script>alert(1)</script>",
-    });
+    const create = (key: string, name: string, content: string | Uint8Array) =>
+      artifactStore.create(bot.conversationId!, {
+        idempotencyKey: key,
+        title: name,
+        name,
+        content,
+      });
+    const pdf = await create("key-pdf", "deck.pdf", new TextEncoder().encode("%PDF-1.7\n"));
+    const notes = await create("key-md", "notes.md", "# Notes\n");
+    const page = await create("key-html", "page.html", "<h1>Q3</h1><script>alert(1)</script>");
     const rawOf = (id: string) =>
       app.request(`/api/v1/bots/${bot.id}/artifacts/${id}/versions/1/raw`, {
         headers: { authorization: `Bearer ${ownerToken}` },
@@ -298,9 +296,18 @@ describe("artifacts", () => {
     expect(file.headers.get("content-type")).toBe("application/octet-stream");
     expect(file.headers.get("content-disposition")).toBe('attachment; filename="deck.pdf"');
 
-    const text = await rawOf(page.id);
+    const text = await rawOf(notes.id);
     expect(text.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await text.text()).toBe("<script>alert(1)</script>");
+    expect(await text.text()).toBe("# Notes\n");
+
+    const shown = await rawOf(page.id);
+    expect(shown.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(shown.headers.get("content-security-policy")).toBe(
+      "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+    );
+    const body = await shown.text();
+    expect(body).toMatch(/^<!doctype html><html><head>.*color-scheme:light/);
+    expect(body).toContain("<h1>Q3</h1><script>alert(1)</script></body></html>");
   });
 
   it("refuses to put text into an image artifact, or bytes into a text one", async () => {

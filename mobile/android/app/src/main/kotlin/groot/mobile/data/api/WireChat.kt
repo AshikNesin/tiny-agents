@@ -125,6 +125,7 @@ data class ToolCall(
     val questions: List<OwnerQuestion>? = null,
     val answers: List<OwnerAnswer>? = null,
     val image: Boolean = false,
+    val artifact: ArtifactRef? = null,
 ) {
     companion object {
         fun from(json: JSONObject) = ToolCall(
@@ -136,6 +137,7 @@ data class ToolCall(
             durationMs = json.longOrNull("durationMs"),
             waitedMs = json.longOrNull("waitedMs"),
             image = json.bool("image"),
+            artifact = json.objOrNull("artifact")?.let(ArtifactRef::from),
             taskId = json.intOrNull("taskId"),
             approval = json.stringOrNull("approval"),
             expiresAt = json.longOrNull("expiresAt"),

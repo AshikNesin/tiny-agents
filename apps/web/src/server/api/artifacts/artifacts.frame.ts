@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { ARTIFACT_FRAME_CSP } from "../../../shared/api/artifacts";
 
-const RESPONSE_CSP = [
+export const RESPONSE_CSP = [
   "sandbox allow-scripts",
   ...ARTIFACT_FRAME_CSP,
   "frame-ancestors 'self'",
@@ -25,6 +25,13 @@ const FRAGMENT_PAGE_HEAD =
   "img,canvas,svg,video{max-width:100%;height:auto}" +
   "</style></head><body>";
 
+const WHOLE_DOCUMENT = /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)/i;
+
+export function artifactPage(kind: "html" | "svg", content: string): string {
+  if (kind === "svg") return `${SVG_PAGE_HEAD}${content}</body></html>`;
+  return WHOLE_DOCUMENT.test(content) ? content : `${FRAGMENT_PAGE_HEAD}${content}</body></html>`;
+}
+
 const SHELL = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"></head><body><script>
 (function () {
@@ -41,7 +48,7 @@ const SHELL = `<!doctype html>
     var data = event.data;
     if (!data || data.type !== "artifact.render" || data.nonce !== nonce || typeof data.content !== "string") return;
     rendered = true;
-    var whole = /^\\s*(<!--[\\s\\S]*?-->\\s*)*<(!doctype|html)/i.test(data.content);
+    var whole = ${WHOLE_DOCUMENT}.test(data.content);
     var page = data.kind === "svg" ? ${JSON.stringify(SVG_PAGE_HEAD)} + data.content + "</body></html>"
       : whole ? data.content : ${JSON.stringify(FRAGMENT_PAGE_HEAD)} + data.content + "</body></html>";
     document.open();

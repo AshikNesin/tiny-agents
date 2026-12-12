@@ -162,6 +162,11 @@ class ApiClient(
         return socketHttp.newWebSocket(request, listener)
     }
 
+    fun absoluteUrl(path: String): String =
+        (baseUrl().resolve("$API_PREFIX$path") ?: throw NetworkException("Invalid path $path")).toString()
+
+    fun authHeaders(): Map<String, String> = session.token?.let { mapOf("Authorization" to "Bearer $it") }.orEmpty()
+
     private fun baseUrl(): HttpUrl =
         session.serverUrl?.toHttpUrlOrNull() ?: throw NetworkException("No server is set")
 
