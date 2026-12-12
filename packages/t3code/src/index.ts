@@ -103,6 +103,8 @@ const ThreadRead = z.object({
   ),
 });
 
+const Configured = z.object({ sequence: z.number() });
+
 const Capabilities = z.object({
   providers: z.array(
     z.object({
@@ -257,6 +259,14 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
 
     async cancel(ref) {
       await mcp.call("t3_thread_interrupt", { threadId: ref, stop: true }, Interrupted);
+    },
+
+    async configure(ref, { model }) {
+      await mcp.call(
+        "t3_thread_configure",
+        { threadId: ref, modelSelection: modelSelectionOf(model) },
+        Configured,
+      );
     },
 
     async models() {

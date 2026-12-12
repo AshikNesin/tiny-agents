@@ -503,6 +503,20 @@ describe("T3 Code worker", () => {
     ]);
   });
 
+  it("switches a thread's model the way `t3 thread configure` does", async () => {
+    const server = fakeServer({ t3_thread_configure: ok({ sequence: 42 }) });
+    await workerFor(server.fetch).configure!(THREAD, { model: "claudeAgent/claude-opus-5-5" });
+    expect(server.calls()).toEqual([
+      {
+        name: "t3_thread_configure",
+        arguments: {
+          threadId: THREAD,
+          modelSelection: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+        },
+      },
+    ]);
+  });
+
   it("passes the check by listing one project with the token", async () => {
     const server = fakeServer({ t3_project_list: ok({ projects: [], nextCursor: null }) });
     expect(await workerFor(server.fetch).check()).toBeUndefined();

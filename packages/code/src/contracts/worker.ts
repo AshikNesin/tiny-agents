@@ -59,6 +59,7 @@ export interface CodeWorker {
   result(ref: string): Promise<WorkerResult>;
   cancel?(ref: string): Promise<void>;
   models?(): Promise<ModelOption[]>;
+  configure?(ref: string, change: { model: string }): Promise<void>;
 }
 
 export interface WorkPlace {
@@ -79,6 +80,9 @@ export function workerProblems(worker: CodeWorker): string[] {
   }
   if (!worker.capabilities.cancel && typeof worker.cancel === "function") {
     problems.push("the worker has cancel() but does not declare the cancel capability");
+  }
+  if (typeof worker.configure === "function" && typeof worker.models !== "function") {
+    problems.push("the worker has configure() but no models() to pick a model from");
   }
   if (!worker.binding.label.trim() || !worker.binding.hint.trim()) {
     problems.push("binding needs a label and a hint, so Settings can ask for it");
