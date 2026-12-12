@@ -1,5 +1,11 @@
 # @tiny-agents/models
 
+## 0.3.0
+
+### Minor Changes
+
+- [#786](https://github.com/AshikNesin/tiny-agents/pull/786) [`b006df4`](https://github.com/AshikNesin/tiny-agents/commit/b006df458729cc490560a120f222ee909f47756b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A custom LLM gateway connects from its URL and key alone (ADR 0085). Add models opens on "Detect automatically": the server finds an OpenAI-compatible or Anthropic model list and stores the kind and base URL it found (`detectEndpoint`, `packages/models/src/discovery.ts`). A custom endpoint follows its list (`discovery: "follow"`): every model it lists is added, and each refresh adds new ones. A model's context window, output limit, image input and reasoning are read from the gateway's `/models` answer, and a catalog model behind a gateway prefix (`team/claude-haiku-4-5`) is recognised.
+
 ## 0.2.0
 
 ### Minor Changes

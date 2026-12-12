@@ -1,6 +1,6 @@
 {
   "name": "@tiny-agents/sandbox-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A small SDK to drive a sandbox machine from any project. Its root opens a box from a machine or a connection, then runs commands (a failed command is a result), quotes values with the $ template, and reads, writes, edits and lists files. The ./ssh subpath is the SSH layer under it: the pooled connection, SFTP, ptys, port forwarding, host keys and machines. The ./instabox subpath turns an Instabox machine into one, through Instabox's HTTP API, ./exedev an exe.dev VM, through exe.dev's HTTPS API, and ./microvm one on an AWS Lambda MicroVM (install @aws-sdk/client-lambda-microvms to use its AWS client). It imports no other @tiny-agents package.",
   "type": "module",
