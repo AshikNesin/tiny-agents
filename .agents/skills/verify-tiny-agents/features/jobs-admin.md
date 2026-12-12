@@ -31,7 +31,7 @@ Preconditions:
 ## Gotchas
 
 - Purge deletes **every** job in that state on the instance, not only yours. The journey refuses (guard step) when the Cancelled list holds a job it did not create; never purge `created`/`completed` on a shared run.
-- No job type the app registers fails on demand since routines stopped queueing a `routine-fire` job per occurrence (ADR 0085), so Retry and Purge are driven on cancelled jobs, bulk re-run on completed ones, and a failed job is not driven.
+- No job type the app registers fails on demand since routines stopped queueing a `routine-fire` job per occurrence (ADR 0086), so Retry and Purge are driven on cancelled jobs, bulk re-run on completed ones, and a failed job is not driven.
 - Which states each action takes is `JOB_ACTIONS` in `packages/jobs/src/lifecycle.ts`: a cancelled job can be retried but not re-run.
 - Schedules are keyed by job name (one per name, saving again replaces it). Use a stamped job type of your own so a real schedule is never replaced or cancelled, and a cron that cannot fire during the drive.
 - A job type appears in the pickers only once a job of that name exists or a handler is registered; a job with no handler stays Created forever (it is never claimed).

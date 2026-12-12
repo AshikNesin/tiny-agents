@@ -181,6 +181,7 @@ export interface HarnessInfo {
     placeholder: string | null;
     settings: string[];
     suggests: boolean;
+    signIn: boolean;
   };
 }
 
@@ -233,6 +234,7 @@ export interface ThreadSettingsBody {
 export const codeEndpoints = {
   status: endpoint<{ harnesses: HarnessInfo[] }>()("get", "/code/status"),
   checkWorker: endpoint<{ status: InstanceStatus }>()("post", "/code/workers/:worker/check"),
+  signInWorker: endpoint<{ authorizationUrl: string }>()("post", "/code/workers/:worker/sign-in"),
   list: endpoint<ThreadSummary[], undefined, { view?: "active" | "archived" }>()(
     "get",
     "/code/threads",
@@ -298,6 +300,8 @@ export const codeStreams = {
 };
 
 export const codeAsset = page("/code/harnesses/:instance/asset");
+
+export const codeWorkerSignInCallback = page("/code/workers/oauth/callback");
 
 export const codeGitHubPages = {
   callback: page("/code/github/callback"),

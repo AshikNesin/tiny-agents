@@ -578,6 +578,24 @@ failed check keeps the worker from new tasks. It runs again every
 `RECHECK_MS` (`worker-harness.ts`), whenever a setting is saved, and from
 **Check connection** (`POST /code/workers/:worker/check`).
 
+A worker that lists its models (`models`) and can switch a thread's model
+(`configure`) gets the composer's model picker: `createWorkerHarness` turns
+on `settings.modelSwitch` and passes a new thread's model to `start` and a
+later change to `configure`. T3 Code lists the models of each provider it
+runs (`orchestrator_capabilities`) and switches with `t3_thread_configure`.
+Amp does neither, so its threads use the model Amp picks.
+
+A worker whose server is an OAuth-protected MCP endpoint declares `signIn`
+on its `CodeWorkerOffer` (`plugins.ts`): which secret setting takes the token
+and which `/mcp` to sign in to. Its card then has **Sign in**
+(`POST /code/workers/:worker/sign-in`), which opens the server's approval
+page in a popup. `apps/web/src/server/api/code/worker-sign-in.ts` runs the MCP authorization flow through
+the MCP SDK's `auth()`: discovery, client registration, PKCE, and the code
+exchange when the page returns to `/code/workers/oauth/callback`. A sign-in
+works once, for the person who started it, within `SIGN_IN_TTL_MS`, and is
+kept only in memory. T3 Code grants no refresh token, so its token lasts the
+30 days T3 Code gives a sign-in, then the card asks to sign in again.
+
 T3 Code lists its projects (`binding.suggest`), so the project's setting is
 a picker (`GET /code/projects/:project/workers/:worker/choices`) with the
 repository's checkouts marked. If the setting is empty, the first task takes

@@ -8,6 +8,7 @@ import {
   type HarnessInstance,
   type IndexedThread,
   type InstanceStatus,
+  type ThreadSettings,
   type ThreadSnapshot,
   type ThreadSummary,
   type TranscriptItem,
@@ -119,6 +120,10 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
       queue: true,
     },
     threads: { ...NO_CAPABILITIES.threads, archive: true, rename: true },
+    settings: {
+      ...NO_CAPABILITIES.settings,
+      modelSwitch: typeof worker.models === "function" && typeof worker.configure === "function",
+    },
   };
 
   function summaryOf(row: IndexedThread): ThreadSummary {
@@ -422,7 +427,30 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
     rename: (nativeId, title) => book.rename(nativeId, title, (live) => summaryOf(live.row)),
     externalUrl: (thread) => thread.externalUrl,
     models: async () => (await worker.models?.()) ?? [],
+    ...(capabilities.settings.modelSwitch ? { updateSettings } : {}),
   };
+
+  async function updateSettings(
+    nativeId: string,
+    change: Partial<ThreadSettings>,
+  ): Promise<ThreadSettings> {
+    if (change.effort || change.permissionMode) {
+      throw badRequest(`${worker.label} takes only a model here.`);
+    }
+    const live = await book.get(nativeId);
+    if (change.model !== undefined) {
+      const model = change.model?.trim();
+      if (!model) {
+        throw badRequest(`Pick a model: ${worker.label} cannot go back to its default.`);
+      }
+      const { ref } = dataOf(live.row);
+      if (!ref) throw badRequest(`This thread never started at ${worker.label}.`);
+      await worker.configure!(ref, { model });
+      await book.save(live, () => ({ model }));
+      show(live);
+    }
+    return { model: live.row.model, effort: null, permissionMode: null };
+  }
 }
 
 export function workOf(row: Pick<IndexedThread, "data">): {

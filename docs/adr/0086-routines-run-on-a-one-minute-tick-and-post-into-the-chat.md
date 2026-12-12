@@ -1,4 +1,4 @@
-# ADR 0085: Routines run on a one-minute tick, in their own time zone, and post into the bot's chat
+# ADR 0086: Routines run on a one-minute tick, in their own time zone, and post into the bot's chat
 
 - Status: **accepted** (supersedes the "Routines run on one clock" section of [0031](0031-decisions-from-comments-server-api.md); amends its "Unattended work runs in a fresh conversation of its own" section for routines)
 - Date: 2026-12-12

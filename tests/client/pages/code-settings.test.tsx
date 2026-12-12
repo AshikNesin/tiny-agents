@@ -1,7 +1,7 @@
 import React from "react";
 import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
@@ -22,6 +22,9 @@ import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { signedInAs } from "../fakes/viewer";
+import { toast } from "sonner";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
@@ -148,6 +151,7 @@ const ampWorker: HarnessInfo = {
     placeholder: "acme/website",
     settings: ["ampAccessToken"],
     suggests: false,
+    signIn: false,
   },
 };
 
@@ -162,6 +166,7 @@ const t3Worker: HarnessInfo = {
     placeholder: null,
     settings: ["t3codeUrl", "t3codeToken"],
     suggests: true,
+    signIn: true,
   },
 };
 
@@ -322,6 +327,7 @@ describe("Code settings", () => {
         placeholder: "acme/website",
         settings: ["ampAccessToken"],
         suggests: false,
+        signIn: false,
       },
     };
     useCodeStore.setState({ harnesses: [shelley, amp], statuses: {}, threads: [] });
@@ -382,6 +388,73 @@ describe("Code settings", () => {
       ),
     );
     expect(posts()).toContain("/code/workers/amp/check");
+  });
+
+  describe("signing in to an outside worker", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.clearAllMocks();
+    });
+
+    it("opens the worker's sign-in page in a popup, then reloads its settings once it signs in", async () => {
+      const popup = { location: { href: "about:blank" }, close: vi.fn() };
+      const open = vi.fn(() => popup);
+      vi.stubGlobal("open", open);
+      useCodeStore.setState({
+        harnesses: [
+          shelley,
+          ampWorker,
+          {
+            ...t3Worker,
+            status: { state: "disabled", detail: "T3 Code refused the token (HTTP 401)" },
+          },
+        ],
+        statuses: {},
+        threads: [],
+      });
+      api.get("/options", () => ({ options: [] }));
+      api.post("/code/workers/:worker/sign-in", () => ({
+        authorizationUrl: "https://t3.test/oauth/mcp/authorize?state=s1",
+      }));
+      renderAt("/settings/projects");
+
+      const amp = await screen.findByRole("region", { name: "Amp" });
+      expect(within(amp).queryByRole("button", { name: "Sign in" })).toBeNull();
+      const t3 = screen.getByRole("region", { name: "T3 Code" });
+      await userEvent.click(within(t3).getByRole("button", { name: "Sign in" }));
+      await waitFor(() =>
+        expect(popup.location.href).toBe("https://t3.test/oauth/mcp/authorize?state=s1"),
+      );
+      expect(posts()).toContain("/code/workers/t3code/sign-in");
+
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: window.location.origin,
+          data: { type: "tiny-agents:oauth", id: "t3code" },
+        }),
+      );
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Signed in to T3 Code"));
+      await waitFor(() => expect(api.sent("GET", "/options")).toHaveLength(2));
+    });
+
+    it("shows why the sign-in failed", async () => {
+      vi.stubGlobal(
+        "open",
+        vi.fn(() => ({ location: { href: "" }, close: vi.fn() })),
+      );
+      useCodeStore.setState({ harnesses: [shelley, t3Worker], statuses: {}, threads: [] });
+      api.get("/options", () => ({ options: [] }));
+      renderAt("/settings/projects");
+      await screen.findByRole("region", { name: "T3 Code" });
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: window.location.origin,
+          data: { type: "tiny-agents:oauth", id: "t3code", error: "access_denied" },
+        }),
+      );
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("access_denied"));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
   });
 
   it("lists T3 Code's projects to pick from, the repository's checkouts marked", async () => {

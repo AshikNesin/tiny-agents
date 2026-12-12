@@ -45,7 +45,7 @@ Preconditions:
 ## Gotchas
 
 - No UI sets a connection's `secretRef` (features/connections.md), so pointing the header at the vault item is the one step done through the API. The UI's `Reconnect` and the server's own log of received keys prove it took effect.
-- A routine's `ask` run happens in its own unattended conversation, so the bot never shows `Replying` and the title count never moves; its final reply is then posted into the main chat (ADR 0085), which updates the bot's last activity and preview and so marks it unread.
+- A routine's `ask` run happens in its own unattended conversation, so the bot never shows `Replying` and the title count never moves; its final reply is then posted into the main chat (ADR 0086), which updates the bot's last activity and preview and so marks it unread.
 - What the faux model cannot show: the routine actually using the skill, calling `mcp__<slug>__echo`, or reading the vault item. The faux model only echoes the labelled prompt, so the proof ends at the pieces being linked to the bot and installed (`mcp:<slug>`). A real tool call from a routine needs a real provider.
 - The capability lists full tool names (`mcp__<slug>__echo`), not the server's bare names.
 - The fire takes about 100 s, and the whole drive about 3 minutes.

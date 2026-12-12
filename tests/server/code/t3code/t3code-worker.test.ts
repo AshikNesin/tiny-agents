@@ -503,6 +503,20 @@ describe("T3 Code worker", () => {
     ]);
   });
 
+  it("switches a thread's model the way `t3 thread configure` does", async () => {
+    const server = fakeServer({ t3_thread_configure: ok({ sequence: 42 }) });
+    await workerFor(server.fetch).configure!(THREAD, { model: "claudeAgent/claude-opus-5-5" });
+    expect(server.calls()).toEqual([
+      {
+        name: "t3_thread_configure",
+        arguments: {
+          threadId: THREAD,
+          modelSelection: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+        },
+      },
+    ]);
+  });
+
   it("passes the check by listing one project with the token", async () => {
     const server = fakeServer({ t3_project_list: ok({ projects: [], nextCursor: null }) });
     expect(await workerFor(server.fetch).check()).toBeUndefined();
@@ -516,7 +530,7 @@ describe("T3 Code worker", () => {
         401,
       )) as typeof globalThis.fetch;
     expect(await workerFor(fetch).check()).toBe(
-      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.",
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, Projects, Outside workers, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
     );
   });
 
@@ -574,7 +588,7 @@ describe("T3 Code worker", () => {
       )) as typeof globalThis.fetch;
 
     await expect(workerFor(fetch).status(THREAD)).rejects.toThrow(
-      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Projects, Outside workers.",
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. Sign in again from Settings, Projects, Outside workers, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
     );
   });
 

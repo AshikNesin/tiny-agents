@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FeatureName, FeaturesData, OptionsData } from "../../shared/api/options";
 import { optionsApi } from "../lib/options-api";
@@ -59,4 +60,9 @@ export function useSaveFeature() {
       await client.invalidateQueries({ queryKey: OPTIONS_KEY });
     }
   };
+}
+
+export function useReloadOptions() {
+  const client = useQueryClient();
+  return useCallback(() => client.invalidateQueries({ queryKey: OPTIONS_KEY }), [client]);
 }

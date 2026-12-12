@@ -48,7 +48,7 @@ retried delivery or fire reuses it and the request id dedupes the submit.
 
 A routine occurrence that fires while an earlier run still works is recorded
 skipped, not queued behind it (`routines.fire.ts`), so runs never pile up and
-each one's spend stays its own. [ADR 0085](0085-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md)
+each one's spend stays its own. [ADR 0086](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md)
 amends the rest for routines: each run's conversation is on its run row, and a
 failed start counts toward the three troubled runs that pause the routine.
 
@@ -232,7 +232,7 @@ is still seen.
 
 ## Routines run on one clock
 
-Superseded by [ADR 0085](0085-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md):
+Superseded by [ADR 0086](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md):
 each routine has its own time zone. What still holds: a schedule edit carries
 the routine's `enabled` with it, so it never silently re-enables a paused
 routine (`routines.service.ts`).

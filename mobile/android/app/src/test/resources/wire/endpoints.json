@@ -353,6 +353,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/code/workers/oauth/callback"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/computer"
   },
   {
@@ -958,6 +962,10 @@
   {
     "method": "POST",
     "path": "/api/v1/code/workers/:worker/check"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/code/workers/:worker/sign-in"
   },
   {
     "method": "POST",

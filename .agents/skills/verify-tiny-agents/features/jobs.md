@@ -42,7 +42,7 @@ Preconditions:
 
 - Regression check for #169 (fixed 2026-11): the kit links to `/jobs/<id>` (row link, `View job` toast after Add Job, `View new job` after Re-run), which the app now mounts beside `/jobs/:queueName/:jobId`; before the fix those links fell through to `/chats`. Two steps assert the links open the job.
 - `Resume` and `Retry` set the run time to now: the job runs on the queue's next poll.
-- No job type the app registers fails on demand since routines stopped queueing a `routine-fire` job per occurrence (ADR 0085), so the Failed state, its Error card and Retry on a failed job are not driven here. A job name with no handler stays `Created` forever instead of failing.
+- No job type the app registers fails on demand since routines stopped queueing a `routine-fire` job per occurrence (ADR 0086), so the Failed state, its Error card and Retry on a failed job are not driven here. A job name with no handler stays `Created` forever instead of failing.
 - `routines-tick` adds a completed row every minute: find your rows by id or by the stamp in their data, never by position or count. The journey's last cleanup deletes every job carrying its stamp.
 - Type the payload with `keyboard.insertText` (CodeMirror auto-closes quotes on `type()`), and edit the payload before opening the `Job type` menu: the menu's focus return can swallow the editor click.
 - Jobs are global to the instance; filter by your own ids, not by counts.

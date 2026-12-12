@@ -15,10 +15,12 @@ export {
 export { testClassifierCall, testModelCall, testUnsavedModel, type TestResult } from "./test-call";
 export {
   claudePlanModels,
+  detectEndpoint,
   discoverModels,
   DiscoveryError,
   PROVIDER_TEMPLATES,
   resolveCapabilities,
+  type DetectedEndpoint,
   type DiscoveredModel,
   type DiscoverInput,
   type DiscoveryGet,
