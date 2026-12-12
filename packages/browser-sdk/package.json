@@ -1,6 +1,6 @@
 {
   "name": "@tiny-agents/browser-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Drive a browser from any project, wherever it runs: openLocalBrowser starts Chromium on this machine, connectBrowser attaches to any CDP endpoint, and the ./sandbox subpath's openSandboxBrowser installs and starts Chrome on a sandbox. Each gives the same Browser: accessibility snapshots with refs, clicks, typing, tabs, screenshots and secret fills, with private addresses refused. Its root imports no sandbox code; only ./sandbox needs @tiny-agents/sandbox-sdk.",
   "type": "module",
