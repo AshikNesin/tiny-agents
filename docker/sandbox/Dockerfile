@@ -82,6 +82,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf \
       thunar xfce4-terminal mousepad \
       xdotool scrot xclip wmctrl dbus-x11 xdg-utils libgtk-3-bin python3 \
+      python3-gi gir1.2-atspi-2.0 at-spi2-core \
       fonts-dejavu-core fonts-liberation fonts-noto-color-emoji
 
 # The desktop's "Terminal Emulator" and "Web Browser" launchers: apt picks
@@ -153,7 +154,7 @@ RUN if [ "$INSTALL_CLIS" = 1 ]; then \
 
 # The install markers the app checks (STACK_VERSION, COMPUTER_STACK_VERSION).
 ARG BROWSER_STACK_VERSION=v2
-ARG COMPUTER_STACK_VERSION=v1
+ARG COMPUTER_STACK_VERSION=v2
 RUN su exedev -c "mkdir -p ~/.tiny-agents \
  && touch ~/.tiny-agents/browser-stack-${BROWSER_STACK_VERSION} \
           ~/.tiny-agents/computer-stack-${COMPUTER_STACK_VERSION}"

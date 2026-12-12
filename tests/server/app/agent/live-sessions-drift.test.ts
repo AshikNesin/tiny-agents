@@ -667,6 +667,18 @@ function fakeDesktop(): ComputerDesktop {
     clipboardSet: none,
     typeSecret: none,
     actions: async (list) => ({ applied: list.length }),
+    observe: async () => ({ text: "", windows: 0, nodes: 0, truncated: false }),
+    act: async (list) => ({
+      applied: list.length,
+      effect: "confirmed",
+      diff: "",
+      changes: 0,
+      active: "",
+      focus: "",
+    }),
+    capture: async () => ({ frame: "f1", image: Buffer.alloc(0), unchanged: false }),
+    gui: async (_frame, list) => ({ applied: list.length }),
+    interrupt: none,
     close: none,
   };
 }

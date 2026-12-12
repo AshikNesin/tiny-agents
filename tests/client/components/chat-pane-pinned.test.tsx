@@ -191,7 +191,7 @@ describe("ChatPane, pinned", () => {
     seed();
     api.get("/bots/host/computer", () => computerOff);
     await mount();
-    open([using("computer_click")]);
+    open([using("computer_ax")]);
     await settle();
     expect(document.querySelector("[data-testid=computer-panel]")).toBeNull();
     await user.click(screen.getByTestId("live-view-toggle"));

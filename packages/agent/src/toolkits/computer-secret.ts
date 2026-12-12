@@ -16,7 +16,7 @@ export function fillSecretTool(desktop: ComputerDesktop, broker: VaultBroker) {
     vault: true,
     description:
       "Type a vault login's password (or username) into the focused field of a desktop window, " +
-      "without seeing it. Bind it to the window: its class from computer_list_windows " +
+      "without seeing it. Bind it to the window: its app name from computer_ax observe " +
       "(e.g. firefox, org.gnome.Evolution) and words of its title. Nothing is typed if another " +
       "window is in front. Click the field first. Every use asks the owner. " +
       VAULT_RULE,

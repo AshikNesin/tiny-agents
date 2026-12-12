@@ -1,6 +1,14 @@
 import type { Duplex } from "node:stream";
 import type { Sandbox } from "@tiny-agents/sandbox-sdk";
 import type {
+  AxAction,
+  AxObservation,
+  ActOptions,
+  AxOutcome,
+  Frame,
+  GuiAction,
+  GuiOutcome,
+  ObserveOptions,
   ComputerAction,
   ComputerApp,
   ComputerDesktop,
@@ -50,6 +58,12 @@ export interface Computer {
   type(text: string): Promise<void>;
   key(keys: string | string[], options?: { repeat?: number }): Promise<void>;
   actions(list: readonly ComputerAction[]): Promise<{ applied: number }>;
+  readonly ax: {
+    observe(options?: ObserveOptions): Promise<AxObservation>;
+    act(actions: readonly AxAction[], options?: ActOptions): Promise<AxOutcome>;
+  };
+  capture(): Promise<Frame>;
+  gui(frame: string, actions: readonly GuiAction[]): Promise<GuiOutcome>;
   readonly windows: {
     list(): Promise<ComputerWindow[]>;
     focus(id: string): Promise<void>;
@@ -90,6 +104,12 @@ function computerOf(desktop: ComputerDesktop, wipe: () => Promise<void>): Comput
     key: (keys, options = {}) =>
       desktop.key(typeof keys === "string" ? [keys] : keys, options.repeat ?? 1),
     actions: (list) => desktop.actions(list),
+    ax: {
+      observe: (options) => desktop.observe(options),
+      act: (list, options) => desktop.act(list, options),
+    },
+    capture: () => desktop.capture(),
+    gui: (frame, list) => desktop.gui(frame, list),
     windows: {
       list: () => desktop.listWindows(),
       focus: (id) => desktop.focusWindow(id),

@@ -1,9 +1,11 @@
+import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import type { WaitTracker } from "../waiting";
 import type { VaultBroker } from "../vault";
 import {
   DesktopGoneError,
   type ComputerSessions,
+  type Frame,
   type LiveComputer,
 } from "@tiny-agents/sandbox/computer";
 import { fail } from "./result";
@@ -17,17 +19,13 @@ export interface ComputerToolkitOptions {
   setupHint?: string;
   vault?: VaultBroker;
   ownerWaits?: WaitTracker;
-  settleMs?: number;
   takeoverWaitMs?: number;
 }
-
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function computerDesktop(options: ComputerToolkitOptions) {
   const sessions = options.sessions;
   const width = sessions?.width ?? 1280;
   const height = sessions?.height ?? 800;
-  const settleMs = options.settleMs ?? 500;
   const profileOf = async (conversationId: number) =>
     (await options.resolveProfile?.(conversationId)) ?? SHARED_COMPUTER_PROFILE;
 
@@ -72,35 +70,39 @@ export function computerDesktop(options: ComputerToolkitOptions) {
 
   const act = async (
     conversationId: number,
-    done: string,
-    fn: (live: LiveComputer) => Promise<void>,
-    shot = true,
+    fn: (live: LiveComputer) => Promise<ToolExecutionResult>,
   ): Promise<ToolExecutionResult> => {
     if (!sessions) return unavailable();
     const profile = await profileOf(conversationId);
     let live: LiveComputer | undefined;
     try {
       live = await sessions.actionTurn(profile);
-      await fn(live);
+      return await fn(live);
     } catch (error) {
       dropIfGone(profile, live, error);
       return fail(describe(error));
     }
-    if (!shot) return { output: [{ type: "text", text: done }] };
-    await sleep(settleMs);
-    if (live.driver === "human") {
-      return { output: [{ type: "text", text: `${done} The owner has taken control since.` }] };
+  };
+
+  const sentFrames = new Map<number, string>();
+  const frameBlocks = (
+    conversationId: number,
+    frame: Frame,
+    repeat: "send" | "skip",
+  ): (TextContent | ImageContent)[] => {
+    if (repeat === "skip" && sentFrames.get(conversationId) === frame.frame) {
+      return [
+        {
+          type: "text",
+          text: `The screen is unchanged: still frame ${frame.frame}, already shown above.`,
+        },
+      ];
     }
-    try {
-      const screenshot = await live.desktop.screenshot();
-      return {
-        output: [{ type: "text", text: done }, image(screenshot)],
-        details: { screenshot: true },
-      };
-    } catch (error) {
-      dropIfGone(profile, live, error);
-      return { output: [{ type: "text", text: `${done} (No screenshot: ${describe(error)})` }] };
-    }
+    sentFrames.set(conversationId, frame.frame);
+    return [
+      { type: "text", text: `Frame ${frame.frame} of the ${width}x${height} desktop.` },
+      image(frame.image),
+    ];
   };
 
   const guard = (x: number, y: number) => {
@@ -120,6 +122,7 @@ export function computerDesktop(options: ComputerToolkitOptions) {
     image,
     read,
     act,
+    frameBlocks,
     guard,
   };
 }
