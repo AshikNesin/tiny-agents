@@ -137,6 +137,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/artifact-lib/:file"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/artifacts"
   },
   {
@@ -682,6 +686,10 @@
   {
     "method": "POST",
     "path": "/api/v1/bots/:id/artifacts/:artifactId/restore"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bots/:id/artifacts/:artifactId/versions"
   },
   {
     "method": "POST",

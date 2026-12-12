@@ -5,6 +5,7 @@ import { app } from "../../app-root";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { createAttachmentStore } from "../uploads/uploads.store";
 import artifactsRoutes, { artifactFrameRouter } from "./artifacts.routes";
+import { artifactNotices } from "./artifacts.service";
 import { artifactStore } from "./artifacts.store";
 
 const attachments = createAttachmentStore({
@@ -17,5 +18,6 @@ export const artifactsPlugin: AppPlugin = definePlugin({
   toolsets: ({ env }) => [
     createArtifactsToolkit(artifactStore, { sandbox: sandboxConnection(env), attachments }),
   ],
+  context: ({ conversationId }) => artifactNotices(String(conversationId)),
   surface: { routes: artifactsRoutes, open: artifactFrameRouter },
 });

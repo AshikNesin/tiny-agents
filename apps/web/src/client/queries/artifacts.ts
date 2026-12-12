@@ -20,6 +20,14 @@ export const useArtifactVersion = (botId: string, artifactId: string, seq: numbe
     { staleTime: Infinity, gcTime: 5 * 60_000 },
   );
 
+export function useSaveArtifact(botId: string, artifactId: string) {
+  return useMutation({
+    mutationFn: (body: { baseSeq: number; content: string }) =>
+      artifactsApi.save({ params: { id: botId, artifactId }, body }),
+    ...RESOURCE_MUTATION,
+  });
+}
+
 export function useRestoreArtifact(botId: string, artifactId: string) {
   return useMutation({
     mutationFn: (seq: number) =>

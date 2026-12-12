@@ -82,6 +82,33 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
   never read it. The safety check stays on and required; the model no longer
   carries its input. An edit needs no such check: it applies to the head, and
   an exact match against text the owner changed fails loudly.
+- **HTML fragments get a page.** The frame shell
+  (`artifacts.frame.ts`) wraps HTML that does not start with `<!doctype` or
+  `<html>` (after comments) in a plain light page with a small default
+  stylesheet. The stored version stays as the model wrote it. A model can
+  write `<h1>…</h1><table>…` and skip the boilerplate.
+- **One library on a shelf.** `/api/v1/artifact-lib/chart.js` serves Chart.js
+  4 from the root dependency, and the frame's `script-src` adds `'self'`
+  (`ARTIFACT_FRAME_CSP`). `'self'` rather than a path, because behind a
+  reverse proxy the server does not know its public origin, and the client's
+  `csp` attribute must match the response exactly. What `'self'` adds is
+  bounded: the frame is still an opaque origin, its requests carry no
+  session cookie, and `connect-src 'none'` blocks every call; at most a page
+  can run the app's own scripts inside its sandbox. Checked in Chromium
+  against the running app: the chart renders, `document.cookie` throws, a
+  `fetch` to the API is refused. Firefox and Safari are unchecked.
+- **The owner can edit the source.** `POST
+  /api/v1/bots/:id/artifacts/:artifactId/versions` with `{baseSeq, content}`
+  saves an `edit` version by the owner, refused with 409 when the head moved
+  and with 400 for images and files; guests get 403. The panel's Source tab
+  shows Edit on the latest version of a text artifact.
+- **The bot hears about it.** The artifacts plugin's `context` hook
+  (`artifactNotices` in `artifacts.service.ts`) adds one line per artifact
+  this chat has seen whose head is newer and was written by the owner:
+  "The owner changed art_x "Title" to v5 after you saw v3. Read it before you
+  change it." The line goes away when the chat reads it. The hook lands in a
+  system prompt section, so the notice costs one prompt-cache rebuild when it
+  appears and one when it goes; owner edits are rare enough to pay that.
 - **Stored permissions move with the names.** Migration 0049 maps
   `create_artifact`/`rewrite_artifact` to `artifact_write`,
   `edit_artifact` to `artifact_edit`, and `read_artifact`/`list_artifacts`
@@ -100,5 +127,7 @@ The research behind this is in `reports/Artifact primitive rebuild design.md`.
 - Blobs are not collected when their artifact goes; they are shared by hash,
   so dropping one needs a reference count. Collect them when the space
   matters.
+- The shelf is a list someone keeps; it holds one library until a real need
+  shows for a second.
 - PDFs download rather than preview: browsers' PDF viewers do not run inside
   a sandboxed response.

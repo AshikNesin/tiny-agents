@@ -369,6 +369,66 @@ export function artifactRaw(
   return { bytes: Buffer.from(bodyOf(version)), name: nameOf(row), kind: row.kind };
 }
 
+export function saveArtifact(
+  botId: string,
+  artifactId: string,
+  baseSeq: number,
+  content: string,
+): ArtifactDetail {
+  db.transaction((tx) => {
+    const row = ownedRow(botId, artifactId);
+    if (isBinaryKind(row.kind)) throw Boom.badRequest("Only text artifacts can be edited here.");
+    if (row.headSeq !== baseSeq) {
+      throw Boom.conflict(
+        `This artifact changed to v${row.headSeq} while you were editing. Copy your text, reload, and save again.`,
+      );
+    }
+    appendVersion(tx, row, {
+      sourceKey: `owner-save:${row.id}:${baseSeq}`,
+      baseSeq,
+      op: "edit",
+      content,
+      author: "owner",
+    });
+  });
+  return artifactDetail(botId, artifactId);
+}
+
+export function artifactNotices(conversationId: string): string | undefined {
+  const rows = db
+    .select({
+      slug: artifacts.slug,
+      title: artifacts.title,
+      head: artifacts.headSeq,
+      seen: artifactSeen.seq,
+    })
+    .from(artifactSeen)
+    .innerJoin(artifacts, eq(artifacts.id, artifactSeen.artifactId))
+    .innerJoin(
+      artifactVersions,
+      and(
+        eq(artifactVersions.artifactId, artifacts.id),
+        eq(artifactVersions.seq, artifacts.headSeq),
+      ),
+    )
+    .where(
+      and(
+        eq(artifactSeen.conversationId, conversationId),
+        sql`${artifacts.headSeq} > ${artifactSeen.seq}`,
+        eq(artifactVersions.author, "owner"),
+      ),
+    )
+    .orderBy(asc(artifacts.slug))
+    .all();
+  if (rows.length === 0) return undefined;
+  return rows
+    .map(
+      (r) =>
+        `The owner changed ${r.slug} "${r.title}" to v${r.head} after you saw v${r.seen}. Read it before you change it.`,
+    )
+    .join("\n");
+}
+
 export function restoreArtifact(botId: string, artifactId: string, seq: number): ArtifactDetail {
   db.transaction((tx) => {
     const row = ownedRow(botId, artifactId);

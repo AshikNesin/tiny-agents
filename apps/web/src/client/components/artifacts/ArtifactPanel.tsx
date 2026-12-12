@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Download, History, X } from "lucide-react";
+import { Copy, Download, History, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -26,9 +26,15 @@ import {
 import { copyText } from "../../lib/clipboard";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
-import { useArtifact, useArtifactVersion, useRestoreArtifact } from "../../queries/artifacts";
+import {
+  useArtifact,
+  useArtifactVersion,
+  useRestoreArtifact,
+  useSaveArtifact,
+} from "../../queries/artifacts";
 import { useRefreshOn } from "../../queries/resource";
 import { useArtifactPanel } from "../../store/artifacts";
+import { Textarea } from "@groot/ui/textarea";
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
 import { ArtifactFrame } from "./ArtifactFrame";
@@ -87,6 +93,21 @@ function ArtifactPanelBody({
   const restore = useRestoreArtifact(botId, artifactId);
   const binary = artifact !== undefined && isBinaryArtifact(artifact.kind);
   const raw = artifactRawUrl(botId, artifactId, seq);
+  const save = useSaveArtifact(botId, artifactId);
+  const [draft, setDraft] = useState<string | null>(null);
+  const editable = owner && artifact !== undefined && !binary && seq === artifact.headSeq;
+
+  const doSave = async () => {
+    if (draft === null) return;
+    try {
+      const saved = await save.mutateAsync({ baseSeq: seq, content: draft });
+      setDraft(null);
+      onShow(saved.headSeq);
+      toast.success(`Saved as version ${saved.headSeq}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save your edit"));
+    }
+  };
 
   const doRestore = async () => {
     try {
@@ -163,8 +184,43 @@ function ArtifactPanelBody({
               <BinaryPreview artifact={artifact} title={version.data.title} raw={raw} />
             ) : view === "preview" ? (
               <ArtifactPreview artifact={artifact} version={version.data} />
+            ) : draft !== null && editable ? (
+              <div className="flex h-full flex-col gap-2 p-2">
+                <Textarea
+                  aria-label="Artifact source"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  className="min-h-0 flex-1 resize-none font-mono text-xs"
+                />
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={save.isPending || draft === version.data.content}
+                    onClick={doSave}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
             ) : (
-              <ArtifactSource artifact={artifact} content={version.data.content} />
+              <>
+                {editable && (
+                  <div className="flex justify-end px-2 pt-2">
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      onClick={() => setDraft(version.data.content)}
+                    >
+                      <Pencil />
+                      Edit
+                    </Button>
+                  </div>
+                )}
+                <ArtifactSource artifact={artifact} content={version.data.content} />
+              </>
             )
           ) : (
             <p className="text-muted-foreground p-4 text-sm">Loading…</p>

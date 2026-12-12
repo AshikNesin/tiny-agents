@@ -3,11 +3,12 @@ import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils"
 import type { AppContext } from "@groot/core/types";
 import { Boom } from "@groot/core/errors";
 import { sanitizeFileName } from "@groot/core/storage/storage.utils";
-import { isBinaryKind } from "@tiny-agents/agent";
+import { MAX_ARTIFACT_CHARS, isBinaryKind } from "@tiny-agents/agent";
 import { reply, routes } from "../routes";
 import {
   artifactEndpoints as E,
   artifactFrame,
+  artifactLib,
   artifactRaw as rawPage,
 } from "../../../shared/api/artifacts";
 import { sniffImage } from "../uploads/uploads.prepare";
@@ -17,12 +18,18 @@ import {
   artifactRaw,
   artifactVersion,
   restoreArtifact,
+  saveArtifact,
 } from "./artifacts.service";
-import { artifactFrameResponse } from "./artifacts.frame";
+import { artifactFrameResponse, artifactLibResponse } from "./artifacts.frame";
 
 const router = routes();
 
 const restoreSchema = z.object({ seq: z.number().int().min(1) });
+
+const saveSchema = z.object({
+  baseSeq: z.number().int().min(1),
+  content: z.string().max(MAX_ARTIFACT_CHARS),
+});
 
 function params(c: AppContext) {
   return {
@@ -72,10 +79,18 @@ router.on(E.restore, "signedIn", async (c) => {
   return reply(c, restoreArtifact(botId, artifactId, seq));
 });
 
+router.on(E.save, "signedIn", async (c) => {
+  const { botId, artifactId } = params(c);
+  const { baseSeq, content } = await parseBody(c, saveSchema);
+  return reply(c, saveArtifact(botId, artifactId, baseSeq, content));
+});
+
 export default router.hono;
 
 const frame = routes();
 
 frame.on(artifactFrame, () => artifactFrameResponse());
+
+frame.on(artifactLib, (c) => artifactLibResponse(c.req.param("file") ?? ""));
 
 export const artifactFrameRouter = frame.hono;

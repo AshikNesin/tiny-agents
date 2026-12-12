@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { artifacts, botGuests, bots, db, users } from "../../../apps/web/src/server/db";
 import { artifactStore } from "../../../apps/web/src/server/api/artifacts/artifacts.store";
+import { artifactsPlugin } from "../../../apps/web/src/server/api/artifacts/artifacts.plugin";
 import { api, createTestApp } from "../helpers";
 import { authToken, resetAppTables, seedBot } from "../fixtures";
 
@@ -315,6 +316,68 @@ describe("artifacts", () => {
     ).rejects.toThrow(`${ref.slug} is text; this content is not. Create a new artifact for it.`);
   });
 
+  it("saves the owner's edit as a new version, and refuses one made on an old version", async () => {
+    const { bot, ref } = await seedArtifact();
+    const base = `/api/v1/bots/${bot.id}/artifacts/${ref.id}`;
+
+    const saved = await asOwner(`${base}/versions`, {
+      method: "POST",
+      json: { baseSeq: 1, content: "# Plan\n\n- one\n- two\n- three\n" },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({ headSeq: 2 });
+    expect(saved.body.data.versions[0]).toMatchObject({ seq: 2, op: "edit", author: "owner" });
+    expect((await asOwner(`${base}/versions/2`)).body.data.content).toBe(
+      "# Plan\n\n- one\n- two\n- three\n",
+    );
+
+    const stale = await asOwner(`${base}/versions`, {
+      method: "POST",
+      json: { baseSeq: 1, content: "lost" },
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error?.message).toBe(
+      "This artifact changed to v2 while you were editing. Copy your text, reload, and save again.",
+    );
+  });
+
+  it("tells the bot, once per chat that saw it, that the owner changed an artifact", async () => {
+    const { bot, ref } = await seedArtifact();
+    const conversation = bot.conversationId!;
+    const artifactNotices = (id: string) =>
+      artifactsPlugin.context!({ conversationId: Number(id) || -1 });
+    const base = `/api/v1/bots/${bot.id}/artifacts/${ref.id}`;
+    expect(await artifactNotices(conversation)).toBeUndefined();
+
+    await asOwner(`${base}/versions`, {
+      method: "POST",
+      json: { baseSeq: 1, content: "# Plan\n\n- owner's line\n" },
+    });
+    expect(await artifactNotices(conversation)).toBe(
+      `The owner changed ${ref.slug} "Trip plan" to v2 after you saw v1. Read it before you change it.`,
+    );
+    expect(await artifactNotices("999999")).toBeUndefined();
+
+    await artifactStore.read(conversation, ref.slug);
+    expect(await artifactNotices(conversation)).toBeUndefined();
+  });
+
+  it("refuses an owner's text save onto an image", async () => {
+    const bot = await seedBot();
+    const ref = await artifactStore.create(bot.conversationId!, {
+      idempotencyKey: "key-png-owner",
+      title: "Chart",
+      name: "chart.png",
+      content: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+    });
+    const saved = await asOwner(`/api/v1/bots/${bot.id}/artifacts/${ref.id}/versions`, {
+      method: "POST",
+      json: { baseSeq: 1, content: "text" },
+    });
+    expect(saved.status).toBe(400);
+    expect(saved.body.error?.message).toBe("Only text artifacts can be edited here.");
+  });
+
   it("lets a guest read a shared bot's artifact but not restore it", async () => {
     const { bot, ref } = await seedArtifact();
     const email = `artifacts-guest-${Date.now()}@example.com`;
@@ -343,6 +406,12 @@ describe("artifacts", () => {
       token: guestToken,
     });
     expect(restore.status).toBe(403);
+    const save = await api(app, `${base}/versions`, {
+      method: "POST",
+      json: { baseSeq: 1, content: "guest text" },
+      token: guestToken,
+    });
+    expect(save.status).toBe(403);
   });
 
   it("drops a bot's artifacts with the bot", async () => {
@@ -362,6 +431,21 @@ describe("artifacts", () => {
     expect(csp).toContain("frame-ancestors 'self'");
     const body = await response.text();
     expect(body).toContain('postMessage({ type: "artifact.ready", nonce: nonce }, appOrigin)');
+  });
+
+  it("lets a page load only the shelf's scripts, and serves Chart.js from the shelf", async () => {
+    const frame = await app.request("/api/v1/artifact-frame");
+    expect(frame.headers.get("content-security-policy")).toContain(
+      "script-src 'unsafe-inline' 'self'",
+    );
+
+    const chart = await app.request("/api/v1/artifact-lib/chart.js");
+    expect(chart.status).toBe(200);
+    expect(chart.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(chart.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await chart.text()).toContain("Chart.js v4");
+
+    expect((await app.request("/api/v1/artifact-lib/other.js")).status).toBe(404);
   });
 
   it("serves a frame shell that only renders the artifact it asked for", async () => {
@@ -439,5 +523,56 @@ describe("artifacts", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(dom.window.document.querySelector("#real")?.textContent).toBe("REAL CONTENT");
     dom.window.close();
+  });
+
+  it("wraps an HTML fragment in a plain light page, and leaves a whole document alone", async () => {
+    const body = await (await app.request("/api/v1/artifact-frame")).text();
+    const render = async (content: string) => {
+      const appOrigin = "http://localhost:3000";
+      const dom = new JSDOM(body, {
+        url: `${appOrigin}/api/v1/artifact-frame`,
+        runScripts: "dangerously",
+        beforeParse(window) {
+          window.parent.postMessage = (data: unknown) => {
+            const message = data as { type?: string; nonce?: unknown };
+            if (message?.type === "artifact.ready") {
+              window.dispatchEvent(
+                new window.MessageEvent("message", {
+                  data: { type: "artifact.render", kind: "html", content, nonce: message.nonce },
+                  origin: appOrigin,
+                  source: window.parent,
+                }),
+              );
+            }
+            return undefined;
+          };
+        },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const doc = dom.window.document;
+      const seen = {
+        styles: doc.querySelectorAll("style").length,
+        scheme: doc.querySelector("style")?.textContent?.includes("color-scheme:light") ?? false,
+        heading: doc.querySelector("h1")?.textContent,
+      };
+      dom.window.close();
+      return seen;
+    };
+
+    expect(await render("<h1>Q3</h1><p>Revenue up.</p>")).toEqual({
+      styles: 1,
+      scheme: true,
+      heading: "Q3",
+    });
+    expect(await render("  <!-- made by a script -->\n<h1>Q3</h1>")).toMatchObject({
+      styles: 1,
+      heading: "Q3",
+    });
+    expect(
+      await render("<!doctype html><html><head></head><body><h1>Q3</h1></body></html>"),
+    ).toEqual({ styles: 0, scheme: false, heading: "Q3" });
+    expect(
+      await render("\n  <!-- built -->\n<!DOCTYPE html><html><body><h1>Q3</h1></body></html>"),
+    ).toEqual({ styles: 0, scheme: false, heading: "Q3" });
   });
 });

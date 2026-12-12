@@ -154,6 +154,58 @@ describe("artifact card and panel", () => {
     await waitFor(() => expect(screen.queryByText(/Viewing version/)).toBeNull());
   });
 
+  it("lets the owner edit the latest source and saves it as a new version", async () => {
+    const api = fakeApi();
+    let head = 1;
+    api.get("/bots/:id/artifacts/:artifactId", () => detail("markdown", head));
+    api.get("/bots/:id/artifacts/:artifactId/versions/:seq", ({ params }): ArtifactVersion => ({
+      seq: Number(params.seq),
+      op: "create",
+      title: "Landing page",
+      content: Number(params.seq) === 1 ? "First draft" : "Owner draft",
+      createdAt: at,
+    }));
+    api.post("/bots/:id/artifacts/:artifactId/versions", () => {
+      head = 2;
+      return detail("markdown", 2);
+    });
+    renderChat("markdown", 1);
+
+    await userEvent.click(screen.getByRole("button", { name: /open/i }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Source" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const source = screen.getByRole("textbox", { name: "Artifact source" });
+    await userEvent.clear(source);
+    await userEvent.type(source, "Owner draft");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(useArtifactPanel.getState().open).toEqual({ artifactId: "art1", seq: 2 }),
+    );
+    expect(api.sent("POST", "/bots/b1/artifacts/art1/versions")[0]?.body).toEqual({
+      baseSeq: 1,
+      content: "Owner draft",
+    });
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  });
+
+  it("offers no edit to a guest", async () => {
+    const api = fakeApi();
+    api.get("/bots/:id/artifacts/:artifactId", () => detail("markdown", 1));
+    api.get("/bots/:id/artifacts/:artifactId/versions/:seq", (): ArtifactVersion => ({
+      seq: 1,
+      op: "create",
+      title: "Landing page",
+      content: "First draft",
+      createdAt: at,
+    }));
+    renderChat("markdown", 1, false);
+    await userEvent.click(screen.getByRole("button", { name: /open/i }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Source" }));
+    await screen.findByTestId("artifact-source");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
   it("does not offer restore to a guest", async () => {
     const api = fakeApi();
     api.get("/bots/:id/artifacts/:artifactId", () => detail("markdown", 2));

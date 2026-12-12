@@ -233,7 +233,8 @@ const GUIDANCE = [
   "- artifact_read({id, offset?, limit?, search?}) reads part of one; artifact_read({}) lists " +
     "them; artifact_read({id, to}) copies one into the sandbox instead of returning it.",
   "- Don't repeat an artifact's content in chat. .html and .svg run with no network: inline " +
-    "all CSS, JS and images. Never put secrets in one.",
+    'all CSS, JS and images, except <script src="/api/v1/artifact-lib/chart.js"> for Chart.js. ' +
+    "An .html without <html> gets a plain default style. Never put secrets in one.",
 ].join("\n");
 
 function size(content: ArtifactBody): string {
