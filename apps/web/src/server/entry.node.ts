@@ -67,7 +67,8 @@ if (config.sentry.dsn) {
     dsn: config.sentry.dsn,
     release: config.sentry.release,
     environment: env.NODE_ENV,
-    integrations: [Sentry.zodErrorsIntegration()],
+    integrations: [Sentry.zodErrorsIntegration(), Sentry.honoIntegration()],
+    tracesSampleRate: env.NODE_ENV === "production" ? 0.1 : 1.0,
     beforeSend(event) {
       if (event.request?.url?.includes("/vault/")) delete event.request.data;
       if (event.request?.url) event.request.url = redactSecretPath(event.request.url);
