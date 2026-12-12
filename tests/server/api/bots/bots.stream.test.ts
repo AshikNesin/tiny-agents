@@ -26,7 +26,7 @@ function deferred<T>() {
 async function seedRun(
   bot: SeededBot,
   finishedAt: Date | null,
-  status: RoutineRunStatus = "succeeded",
+  status: RoutineRunStatus = "failed",
 ) {
   const [routine] = await db
     .insert(routines)
@@ -35,7 +35,6 @@ async function seedRun(
       name: "digest",
       prompt: "p",
       schedule: { kind: "interval", minutes: 60 },
-      conversationId: `r-${bot.id}-${Math.random()}`,
     })
     .returning();
   await db.insert(routineRuns).values({
@@ -44,7 +43,7 @@ async function seedRun(
     status,
     requestId: `routine:${routine!.id}`,
     finishedAt,
-    output: "Digest ready.",
+    error: "The digest site was down.",
   });
 }
 
@@ -52,7 +51,7 @@ const card = (id: string): RoutineRunCard => ({
   id,
   routineId: "r1",
   routineName: "digest",
-  status: "succeeded",
+  status: "failed",
   trigger: "schedule",
   scheduledFor: "2026-11-05T09:00:00.000Z",
   finishedAt: "2026-11-05T09:01:00.000Z",
@@ -67,7 +66,7 @@ describe("followBotChat", () => {
   it("sends the transcript window, then the thread's routine cards, then YOLO mode", async () => {
     const bot = await seedBot({ conversationId: "601" });
     await seedRun(bot, new Date(Date.now() + 1000));
-    await seedRun(bot, null, "awaiting");
+    await seedRun(bot, null, "running");
     await seedRun(bot, new Date(bot.chatStartedAt.getTime() - 60_000));
     const rt = createFakeRuntime();
     rt.yolo.mockResolvedValue(true);
@@ -79,7 +78,9 @@ describe("followBotChat", () => {
     expect(rt.watchChat).toHaveBeenCalledWith(601, expect.any(Function), { window: CHAT_WINDOW });
     expect(events[1]).toEqual({
       type: "routine-runs",
-      runs: [expect.objectContaining({ routineName: "digest", output: "Digest ready." })],
+      runs: [
+        expect.objectContaining({ routineName: "digest", error: "The digest site was down." }),
+      ],
     });
     expect(events[2]).toEqual({ type: "yolo", on: true });
     stop();

@@ -48,8 +48,28 @@ export interface ChannelMessage {
   text: string;
 }
 
+export interface ChannelPost {
+  botId: string;
+  requestId: string;
+  text: string;
+  context: string;
+}
+
+export interface UnattendedStart {
+  botId: string;
+  requestId: string;
+  text: string;
+  guidance: string;
+  budgetTokens: number;
+  tools?: readonly string[];
+  model?: string | null;
+  created?(conversationId: number): Promise<void>;
+}
+
 export interface Channel {
   send(message: ChannelMessage): Promise<{ conversationId: number }>;
+  post(message: ChannelPost): Promise<{ conversationId: number }>;
+  startUnattended(run: UnattendedStart): Promise<{ conversationId: number }>;
 }
 
 export interface Started {

@@ -14,13 +14,13 @@ import {
 } from "@earendil-works/pi-durable";
 import { gateHooksOf } from "../approvals";
 import { loadHistory, type ConversationStore } from "../conversation-store";
-import type { AgentEngine, EngineSubmission } from "../engine";
+import type { AgentEngine, EnginePost, EngineSubmission } from "../engine";
 import { toJson } from "../durable-json";
 import { ownerOnlyOf, type ToolGate } from "../gate";
 import type { GateUserMessage } from "../policy";
 import { ChatProjection, unansweredOf, type ProjectionSnapshot } from "../projection";
 import { REVIEW_ENTRY_LOOKBACK } from "../reviewer";
-import { CHAT_USER_ENTRY, queuedOf, userMessagesOf } from "../transcript";
+import { CHAT_POST_ENTRY, CHAT_USER_ENTRY, queuedOf, userMessagesOf } from "../transcript";
 import type {
   ChatEvent,
   ChatState,
@@ -100,6 +100,23 @@ export class PiEngine implements AgentEngine {
       ctx,
     );
     return "accepted";
+  }
+
+  async post(ref: ConversationRef, input: EnginePost): Promise<void> {
+    const conversation = await this.#conversation(ref);
+    const sentAt = Date.now();
+    await conversation.submit(
+      {
+        type: "write",
+        requestId: input.requestId,
+        entry: {
+          kind: CHAT_POST_ENTRY,
+          data: toJson({ requestId: input.requestId, text: input.text, sentAt }),
+          model: [{ role: "user", content: input.context, timestamp: sentAt }],
+        },
+      },
+      ctx,
+    );
   }
 
   async abort(ref: ConversationRef): Promise<void> {

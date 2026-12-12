@@ -8,8 +8,8 @@ import {
   rotateHookSchema,
   updateRoutineSchema,
 } from "./routines.schema";
-import { formatIst, safeParseSchedule } from "./routines.schedule";
-import { routineEndpoints as E } from "../../../shared/api/routines";
+import { formatIn } from "./routines.schedule";
+import { routineEndpoints as E, type RoutineData } from "../../../shared/api/routines";
 
 const router = routes();
 
@@ -18,7 +18,7 @@ router.on(E.list, async (c) => reply(c, await routinesService.list()));
 router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createRoutineSchema);
   const routine = await routinesService.create(payload);
-  return reply(c, { ...routine, nextFireTimes: fireTimesOf(routine.schedule) }, 201);
+  return reply(c, { ...routine, nextFireTimes: fireTimesOf(routine) }, 201);
 });
 
 router.on(E.recentRuns, async (c) => {
@@ -36,7 +36,7 @@ router.on(E.update, "signedIn", async (c) => {
   const routine = await routinesService.update(id, payload);
   return reply(c, {
     ...routine,
-    nextFireTimes: fireTimesOf(routine.schedule),
+    nextFireTimes: fireTimesOf(routine),
   });
 });
 
@@ -69,10 +69,10 @@ router.on(E.listRuns, async (c) => {
   return reply(c, { runs: await routinesService.listRuns(id, limit) });
 });
 
-function fireTimesOf(schedule: unknown): string[] {
-  const parsed = safeParseSchedule(schedule);
-  if (!parsed) return [];
-  return routinesService.previewFireTimes(parsed, new Date()).map((time) => formatIst(time));
+function fireTimesOf(routine: RoutineData): string[] {
+  return routinesService
+    .previewFireTimes(routine, new Date())
+    .map((time) => formatIn(time, routine.timeZone));
 }
 
 export default router.hono;

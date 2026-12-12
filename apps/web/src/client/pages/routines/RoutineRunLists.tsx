@@ -9,7 +9,8 @@ import { routineRunLabels } from "../../../shared/machines/routine-run";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { formatDuration, formatTokens } from "../../lib/format";
 import { markdownToPlainText } from "../../lib/plain-text";
-import { formatIst } from "../../../shared/routines-schedule";
+import { formatIn } from "../../../shared/routines-schedule";
+import { browserTimeZone } from "./routine-form";
 
 function durationMs(run: RoutineRun): number | null {
   if (!run.startedAt || !run.finishedAt) return null;
@@ -31,7 +32,9 @@ export function UpcomingRuns({ upcoming }: { upcoming: Routine[] }) {
                   {routine.botName} · {routine.scheduleDescription}
                 </p>
               </div>
-              <span className="text-sm whitespace-nowrap">{formatIst(routine.nextRunAt!)}</span>
+              <span className="text-sm whitespace-nowrap">
+                {formatIn(routine.nextRunAt!, routine.timeZone)}
+              </span>
             </li>
           ))}
         </ul>
@@ -62,7 +65,7 @@ export function RecentRuns({ runs }: { runs: RoutineRun[] }) {
                 </Badge>
               </div>
               <p className="line-clamp-2 w-full text-xs text-muted-foreground">
-                {formatIst(run.scheduledFor)}
+                {formatIn(run.scheduledFor, browserTimeZone())}
                 {durationMs(run) !== null &&
                   ` · took ${formatDuration(durationMs(run)!, { precision: "seconds" })}`}
                 {run.tokens != null && run.tokens > 0 && ` · ${formatTokens(run.tokens)} tokens`}
@@ -75,9 +78,7 @@ export function RecentRuns({ runs }: { runs: RoutineRun[] }) {
                 {run.error && (
                   <>
                     {" · "}
-                    <span
-                      className={run.status === "blocked" ? "text-warning" : "text-destructive"}
-                    >
+                    <span className={run.status === "failed" ? "text-destructive" : "text-warning"}>
                       {run.error}
                     </span>
                   </>

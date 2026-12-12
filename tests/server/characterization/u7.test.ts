@@ -1,29 +1,44 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import type { AgentRuntime } from "@tiny-agents/agent";
-import { db, jobs, routineRuns, routines } from "../../../apps/web/src/server/db";
-import { dispatchOccurrence } from "../../../apps/web/src/server/api/routines/routines.jobs";
+import type { Channel, UnattendedStart } from "@tiny-agents/plugin";
+import { db, routineRuns, routines } from "../../../apps/web/src/server/db";
 import { runNow } from "../../../apps/web/src/server/api/routines/routines.service";
-import { ROUTINE_FIRE_JOB } from "../../../apps/web/src/server/api/routines/routines.arming";
 import {
-  createFakeRuntime,
-  installFakeRuntime,
-  resetAppTables,
-  seedBot,
-  type FakeRuntime,
-} from "../fixtures";
+  setRoutinesHost,
+  tickRoutines,
+} from "../../../apps/web/src/server/api/routines/routines.tick";
+import type { RoutinesHost } from "../../../apps/web/src/server/api/routines/routines.fire";
+import { createFakeRuntime, installFakeRuntime, resetAppTables, seedBot } from "../fixtures";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 
-let runtime: FakeRuntime;
+let started: UnattendedStart[];
+let failStart: Error | undefined;
+let host: RoutinesHost;
 
 beforeEach(async () => {
-  runtime = installFakeRuntime(createFakeRuntime());
+  const runtime = installFakeRuntime(createFakeRuntime());
+  started = [];
+  failStart = undefined;
+  const channel: Channel = {
+    send: async () => ({ conversationId: 10701 }),
+    post: async () => ({ conversationId: 10701 }),
+    startUnattended: async (run) => {
+      if (failStart) throw failStart;
+      started.push(run);
+      return { conversationId: 10702 };
+    },
+  };
+  host = { channel, runtime };
+  setRoutinesHost(host);
   await resetAppTables();
 });
 
-afterEach(resetAppTables);
+afterEach(async () => {
+  setRoutinesHost(undefined);
+  await resetAppTables();
+});
 
 async function seedRoutine(schedule: unknown, armed: Partial<typeof routines.$inferInsert> = {}) {
   const bot = await seedBot({ name: "Bot", conversationId: "10701" });
@@ -36,67 +51,59 @@ async function seedRoutine(schedule: unknown, armed: Partial<typeof routines.$in
 
 const routineRow = (id: string) => db.query.routines.findFirst({ where: eq(routines.id, id) });
 const runsOf = (id: string) => db.select().from(routineRuns).where(eq(routineRuns.routineId, id));
-const fireJobs = () => db.select().from(jobs).where(eq(jobs.name, ROUTINE_FIRE_JOB));
 
 describe("U7: routine firing policy", () => {
-  it("records one missed run for a slot 10 hours late and restarts the hourly chain from now", async () => {
-    const routine = await seedRoutine({ kind: "interval", minutes: 60 }, { enabled: true });
+  it("skips a slot 10 hours late and moves the hourly routine on from now", async () => {
     const now = new Date();
     const slot = new Date(now.getTime() - 10 * HOUR);
-
-    await dispatchOccurrence(
-      { routineId: routine.id, scheduledFor: slot.toISOString(), trigger: "schedule" },
-      now,
+    const routine = await seedRoutine(
+      { kind: "interval", minutes: 60 },
+      { enabled: true, nextRunAt: slot },
     );
+
+    await tickRoutines(host, now);
 
     const runs = await runsOf(routine.id);
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ status: "missed", scheduledFor: slot });
-    expect(runtime.submit).not.toHaveBeenCalled();
+    expect(runs[0]).toMatchObject({ status: "skipped", scheduledFor: slot });
+    expect(started).toEqual([]);
     expect((await routineRow(routine.id))?.nextRunAt?.getTime()).toBe(now.getTime() + HOUR);
-    const queued = await fireJobs();
-    expect(queued).toHaveLength(1);
-    expect(queued[0]!.data).toMatchObject({
-      scheduledFor: new Date(now.getTime() + HOUR).toISOString(),
-    });
   });
 
-  it("fires a once-routine 30 days after its time", async () => {
+  it("fires a once-routine 30 days after its time and then is done", async () => {
     const at = new Date(Date.now() - 30 * DAY);
-    const routine = await seedRoutine({ kind: "once", at: at.toISOString() }, { enabled: true });
-
-    await dispatchOccurrence(
-      { routineId: routine.id, scheduledFor: at.toISOString(), trigger: "schedule" },
-      new Date(),
+    const routine = await seedRoutine(
+      { kind: "once", at: at.toISOString() },
+      { enabled: true, nextRunAt: at },
     );
+
+    await tickRoutines(host, new Date());
 
     expect(await runsOf(routine.id)).toEqual([
-      expect.objectContaining({ status: "awaiting", scheduledFor: at }),
+      expect.objectContaining({ status: "running", scheduledFor: at }),
     ]);
-    expect(runtime.submit).toHaveBeenCalledTimes(1);
-    expect(runtime.submit.mock.calls[0]![1].text).toContain("(late by 30 days)");
+    expect(started).toHaveLength(1);
+    expect(started[0]!.text).toContain("It started 30 days late.");
+    expect(await routineRow(routine.id)).toMatchObject({ enabled: false, nextRunAt: null });
   });
 
-  it("disarms an armed routine when a Run now submit fails", async () => {
+  it("records a Run now that cannot start as failed, without pausing on the first", async () => {
+    const nextRunAt = new Date(Date.now() + DAY);
     const routine = await seedRoutine(
       { kind: "cron", expr: "0 9 * * 1-5" },
-      { enabled: true, nextRunAt: new Date(Date.now() + DAY), pendingJobId: "job-armed" },
+      { enabled: true, nextRunAt },
     );
-    installFakeRuntime(
-      createFakeRuntime({
-        submit: vi.fn<AgentRuntime["submit"]>().mockRejectedValue(new Error("gateway down")),
-      }),
-    );
+    failStart = new Error("gateway down");
 
     const { runId } = await runNow(routine.id);
 
     const [run] = await runsOf(routine.id);
     expect(run).toMatchObject({ id: runId, status: "failed", trigger: "manual" });
-    expect(run!.error).toContain("gateway down");
+    expect(run!.error).toBe("The run could not start: gateway down");
     expect(await routineRow(routine.id)).toMatchObject({
-      enabled: false,
-      nextRunAt: null,
-      pendingJobId: null,
+      enabled: true,
+      nextRunAt,
+      blockedStreak: 1,
     });
   });
 });

@@ -32,6 +32,7 @@ import type { MasterKeyCustody } from "./crypto/master-key-store";
 import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
+import type { RoutinesHost } from "./api/routines/routines.fire";
 import type { ImageProcessor } from "@tiny-agents/agent";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
@@ -57,8 +58,8 @@ export interface App {
   reviewCheckouts: Map<string, Promise<CodeReviewRow>>;
   worktreeLenders: Set<WorktreeLender>;
   pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
+  routinesHost?: RoutinesHost;
   workerSignIns: Map<string, WorkerSignInAttempt>;
-  routineDispatches: Map<string, Promise<unknown>>;
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
@@ -72,6 +73,7 @@ export interface App {
   turnBudgets: WeakMap<object, TurnBudget>;
   botViewers: Map<string, number>;
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
+  chatPostListeners: Set<(conversation: string) => void>;
   openSseStreams: Set<SseStream<never>>;
   backgroundBotReleases: Set<Promise<void>>;
   liveAccess: Set<HeldLiveAccess>;
@@ -117,7 +119,6 @@ function emptyApp(): App {
     worktreeLenders: new Set(),
     pullChangeListeners: new Set(),
     workerSignIns: new Map(),
-    routineDispatches: new Map(),
     sandboxConnections: new Map(),
     ownerWaits: new WaitTracker(),
     botMessagingStores: new WeakMap(),
@@ -125,6 +126,7 @@ function emptyApp(): App {
     turnBudgets: new WeakMap(),
     botViewers: new Map(),
     botChatListeners: new Map(),
+    chatPostListeners: new Set(),
     openSseStreams: new Set(),
     backgroundBotReleases: new Set(),
     liveAccess: new Set(),

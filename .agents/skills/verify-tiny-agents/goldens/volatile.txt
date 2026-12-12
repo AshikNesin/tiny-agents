@@ -23,7 +23,6 @@ shared-bots/guest-view
 vault/deleted
 vault/unlinked
 vault/list-by-kind
-jobs/detail-failed
 # A deleted bot's chat: its log region renders with or without its label.
 bot-settings/deleted
 # Seen on a third frozen run: the sidebar's preview line catches a reply

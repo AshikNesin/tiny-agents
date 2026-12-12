@@ -20,12 +20,16 @@ import { createRoutinesToolkit } from "../../../packages/agent/src/toolkits/rout
 import { createSelfImproveCapability } from "../../../packages/agent/src/toolkits/self-improve";
 import { createInstructionsStore } from "../../../apps/web/src/server/api/bots/self-improve.store";
 import { createRoutineStore } from "../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { setRoutinesHost } from "../../../apps/web/src/server/api/routines/routines.tick";
 import { bots, db, promptRevisions, routineRuns, routines } from "../../../apps/web/src/server/db";
 import { installFakeRuntime, resetAppTables, seedBot, until } from "../fixtures";
 import { loaded } from "../fixtures/loaded-tools";
 
 beforeEach(resetAppTables);
-afterEach(resetAppTables);
+afterEach(async () => {
+  setRoutinesHost(undefined);
+  await resetAppTables();
+});
 
 function dieOnce() {
   let release!: () => void;
@@ -155,6 +159,18 @@ describe("C15: interrupted tool calls on resume", () => {
     { timeout: 30_000 },
     async () => {
       const app = installFakeRuntime();
+      const posted: string[] = [];
+      setRoutinesHost({
+        runtime: app,
+        channel: {
+          send: async () => ({ conversationId: 1 }),
+          post: async (post) => {
+            posted.push(post.text);
+            return { conversationId: 1 };
+          },
+          startUnattended: async () => ({ conversationId: 2 }),
+        },
+      });
       const death = dieOnce();
       const real = createRoutineStore();
       const capability = () =>
@@ -181,6 +197,7 @@ describe("C15: interrupted tool calls on resume", () => {
             id: "c15-routine",
             botId: bot.id,
             name: "Standup",
+            action: "say",
             prompt: "Post the standup",
             schedule: { kind: "cron", expr: "0 9 * * *" },
           });
@@ -193,10 +210,12 @@ describe("C15: interrupted tool calls on resume", () => {
         where: eq(routineRuns.routineId, "c15-routine"),
       });
       expect(runs.map((run) => run.trigger)).toEqual(["manual", "manual"]);
-      expect(app.submit).toHaveBeenCalledTimes(2);
+      expect(posted).toHaveLength(2);
+      expect(posted[1]).toContain("Post the standup");
       const second = runs.find((run) => run.scheduledFor.getTime() === Date.now())!;
       expect(result).toBe(
-        `Routine c15-routine is running now (run ${second.id}); its reply lands in this chat.`,
+        `Routine c15-routine is running now (run ${second.id}); it posts its message in the owner's ` +
+          "chat when done, or nothing if there is nothing new.",
       );
     },
   );

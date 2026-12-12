@@ -72,7 +72,7 @@ const run = (id: string, minute: number, extra: Partial<RoutineRunCard> = {}): R
   id,
   routineId: "r1",
   routineName: "Process emails",
-  status: "succeeded",
+  status: "needs_you",
   trigger: "schedule",
   scheduledFor: new Date(at(minute)).toISOString(),
   finishedAt: new Date(at(minute)).toISOString(),
@@ -142,7 +142,7 @@ describe("ChatPane — routine runs", () => {
     expect(lines).toHaveLength(1);
     const line = lines[0];
     const toggle = within(line).getByRole("button");
-    expect(toggle).toHaveTextContent(/^Process emails·ran 3×1 failed·last 09:00$/);
+    expect(toggle).toHaveTextContent(/^Process emails·ran 3×1 failed2 need attention·last 03:30$/);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(within(line).queryByText("Output a")).toBeNull();
 
@@ -154,9 +154,9 @@ describe("ChatPane — routine runs", () => {
     await userEvent.setup().click(toggle);
     const details = within(line).getAllByTestId("routine-run");
     expect(details.map((detail) => detail.dataset.status)).toEqual([
-      "succeeded",
+      "needs_you",
       "failed",
-      "succeeded",
+      "needs_you",
     ]);
     expect(within(details[1]).getByText("Drafted the email.")).toBeInTheDocument();
     expect(within(details[1]).getByText(/Needs approval for `send_email`/)).toBeInTheDocument();
@@ -169,6 +169,6 @@ describe("ChatPane — routine runs", () => {
   it("shows a single run as its name, status and time", async () => {
     renderWith([run("only", 20)]);
     const line = await screen.findByTestId("routine-runs");
-    expect(within(line).getByRole("button")).toHaveTextContent(/^Process emails·succeeded·08:50$/);
+    expect(within(line).getByRole("button")).toHaveTextContent(/^Process emails·needs you·03:20$/);
   });
 });

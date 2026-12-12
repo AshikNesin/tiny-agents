@@ -16,7 +16,7 @@ import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { metaLabelClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
-import type { Routine } from "../../../shared/api/routines";
+import type { Routine, RoutineAction } from "../../../shared/api/routines";
 import { landingBotId } from "../../lib/last-bot";
 import { useBotChoices } from "../../queries/bot-choices";
 import { useRoutineMutations } from "../../queries/routines";
@@ -24,7 +24,7 @@ import {
   MAX_NAME_CHARS,
   MAX_PROMPT_CHARS,
   describeSchedule,
-  formatIst,
+  formatIn,
   previewFireTimes,
   MAX_PROGRESS_CHARS,
 } from "../../../shared/routines-schedule";
@@ -34,6 +34,8 @@ import {
   defaultForm,
   formFromRoutine,
   nameFromPrompt,
+  zoneOf,
+  browserTimeZone,
   type EditorForm,
 } from "./routine-form";
 import { ScheduleFields } from "./ScheduleFields";
@@ -76,21 +78,22 @@ export function RoutineEditor({
     setForm(routine ? formFromRoutine(routine) : defaultForm());
   }
 
-  const compiled = compileSchedule(form);
+  const timeZone = zoneOf(form, routine?.timeZone ?? browserTimeZone());
+  const compiled = compileSchedule(form, timeZone);
   const preview = useMemo(() => {
     if (!compiled.schedule) return null;
     try {
       const count = compiled.schedule.kind === "once" ? 1 : 3;
       return {
-        sentence: describeSchedule(compiled.schedule),
-        times: previewFireTimes(compiled.schedule, new Date(), count).map((time) =>
-          formatIst(time),
+        sentence: describeSchedule(compiled.schedule, timeZone),
+        times: previewFireTimes(compiled.schedule, new Date(), timeZone, count).map((time) =>
+          formatIn(time, timeZone),
         ),
       };
     } catch {
       return null;
     }
-  }, [compiled.schedule]);
+  }, [compiled.schedule, timeZone]);
 
   const set = <K extends keyof EditorForm>(key: K, value: EditorForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -110,11 +113,15 @@ export function RoutineEditor({
     }
     setSaving(true);
     try {
+      const checkUrl = form.checkUrl.trim();
       const base = {
         botId: form.botId,
         name: form.name.trim() || nameFromPrompt(form.prompt),
         prompt: form.prompt.trim(),
+        action: form.action,
         schedule: compiled.schedule,
+        tz: form.tz.trim() || null,
+        check: checkUrl ? { url: checkUrl } : null,
       };
       if (routine) {
         await update.mutateAsync({
@@ -137,7 +144,7 @@ export function RoutineEditor({
         <DialogHeader>
           <DialogTitle>{routine ? "Edit routine" : "New routine"}</DialogTitle>
           <DialogDescription>
-            Times are read in IST. The preview shows the next 3 runs before you save.
+            The bot posts each run's message in its chat. The preview shows the next 3 runs.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -158,7 +165,19 @@ export function RoutineEditor({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="routine-prompt">Prompt</Label>
+              <Label>Each run</Label>
+              <Select value={form.action} onValueChange={(v) => set("action", v as RoutineAction)}>
+                <SelectTrigger aria-label="Each run" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value="ask">Ask the bot, post its reply</SelectItem>
+                  <SelectItem value="say">Post this text as-is (no model)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="routine-prompt">{form.action === "say" ? "Message" : "Prompt"}</Label>
               <Textarea
                 id="routine-prompt"
                 rows={4}
@@ -166,7 +185,11 @@ export function RoutineEditor({
                 value={form.prompt}
                 maxLength={MAX_PROMPT_CHARS}
                 onChange={(e) => set("prompt", e.target.value)}
-                placeholder="What should the bot do each run?"
+                placeholder={
+                  form.action === "say"
+                    ? "What should the message say?"
+                    : "What should the bot do each run? It replies NOTHING_NEW to stay quiet."
+                }
               />
             </div>
             <div className="space-y-2">
@@ -182,7 +205,32 @@ export function RoutineEditor({
               />
             </div>
 
-            <ScheduleFields form={form} set={set} />
+            <ScheduleFields form={form} set={set} timeZone={timeZone} />
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="routine-tz">Time zone</Label>
+                <Input
+                  id="routine-tz"
+                  value={form.tz}
+                  onChange={(e) => set("tz", e.target.value)}
+                  placeholder="Your default"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="routine-check">
+                  Only when this changes{" "}
+                  <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="routine-check"
+                  type="url"
+                  value={form.checkUrl}
+                  onChange={(e) => set("checkUrl", e.target.value)}
+                  placeholder="https://…"
+                />
+              </div>
+            </div>
 
             {routine && (
               <div className="space-y-2">

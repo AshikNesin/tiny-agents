@@ -6,6 +6,8 @@
     - button "Search"
     - link "Tasks":
       - /url: /tasks
+    - link "Code":
+      - /url: /code
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -14,6 +16,7 @@
       - listitem:
         - link "Routine Bot fixed":
           - /url: /chats/<id1>
+          - text: "Routine Bot fixed verify-routine-fixed Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner st now"
         - button "Routine Bot fixed actions"
   - button "Account and navigation": D Demo User
   - link "Terminal":
@@ -29,11 +32,14 @@
     - button "Routine Bot fixed menu": Routine Bot fixed
   - button "Open live view"
   - button "Past chats"
-  - button "Start a new chat" [disabled]
+  - button "Start a new chat"
   - region "Messages":
     - log:
-      - text: Today
-      - button "verify-routine-fixed succeeded 12:00"
+      - text: Today New messages
+      - paragraph: verify-routine-fixed
+      - paragraph: "Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] say the thing"
+      - button "Copy message"
+      - time: 01:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Routine Bot fixed"
   - button "Add files or mention a bot"

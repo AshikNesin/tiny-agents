@@ -33,8 +33,10 @@ describe("U1: an owner whose server runs with TZ=America/Los_Angeles", () => {
       botId: bot.id,
       name: "Daily brief",
       prompt: "Brief me.",
+      action: "ask",
       schedule: { kind: "cron", expr: "0 9 * * *" },
       enabled: true,
+      test: false,
     });
     expect(routine.nextRunAt).toEqual(new Date("2026-11-07T03:30:00.000Z"));
 

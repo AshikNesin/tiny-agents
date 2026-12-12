@@ -12,7 +12,7 @@ import {
   skills,
   tasks,
 } from "../../../apps/web/src/server/db";
-import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.jobs";
+import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.tick";
 import {
   authToken,
   closeAppRuntime,
@@ -227,7 +227,7 @@ describe("golden: tasks, memory, skills, people, routines", () => {
     r.note("tick after run now", await runTick());
     await until(async () => {
       const runs = await get(`/api/v1/routines/${every.id}/runs`);
-      return runs?.runs?.[0]?.status && runs.runs[0].status !== "awaiting";
+      return runs?.runs?.[0]?.status && runs.runs[0].status !== "running";
     }, "the manual run settled");
     await r.http("runs", `/api/v1/routines/${every.id}/runs`);
 
@@ -246,7 +246,7 @@ describe("golden: tasks, memory, skills, people, routines", () => {
       r.note("tick", await runTick());
       await until(async () => {
         const runs = await get(`/api/v1/routines/${once.id}/runs`);
-        return runs?.runs?.[0]?.status && runs.runs[0].status !== "awaiting";
+        return runs?.runs?.[0]?.status && runs.runs[0].status !== "running";
       }, "the scheduled run settled");
     } finally {
       vi.setSystemTime(FIXED_NOW);

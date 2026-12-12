@@ -87,7 +87,11 @@ describe("past-chats plugin", () => {
     return pastChatsPlugin.start!({
       runtime: runtime as never,
       sideCaller: undefined,
-      channel: { send: async () => ({ conversationId: 0 }) },
+      channel: {
+        send: async () => ({ conversationId: 0 }),
+        post: async () => ({ conversationId: 0 }),
+        startUnattended: async () => ({ conversationId: 0 }),
+      },
     })!;
   }
   const ended = (started: ReturnType<typeof start>, conversationId: string) =>

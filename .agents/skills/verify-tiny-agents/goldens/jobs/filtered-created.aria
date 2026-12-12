@@ -6,15 +6,13 @@
     - button "Search"
     - link "Tasks":
       - /url: /tasks
+    - link "Code":
+      - /url: /code
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
-    - list:
-      - listitem:
-        - link "Jobs Bot fixed":
-          - /url: /chats/<id2>
-        - button "Jobs Bot fixed actions"
+    - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
   - link "Terminal":
     - /url: /terminal
@@ -60,22 +58,25 @@
         - columnheader "Started"
         - columnheader "Actions"
     - rowgroup:
-      - row "Job routine-fire (<job>)":
-        - cell "View details for job routine-fire (<job>) Select job routine-fire (<job>) routine-fire <job>":
-          - link "View details for job routine-fire (<job>)":
+      - row "Job routines-tick (<job>)":
+        - cell "View details for job routines-tick (<job>) Select job routines-tick (<job>) routines-tick <job>":
+          - link "View details for job routines-tick (<job>)":
             - /url: /jobs/<id1>
-          - checkbox "Select job routine-fire (<job>)"
-          - text: routine-fire <job>
+          - checkbox "Select job routines-tick (<job>)"
+          - text: routines-tick <job>
         - cell "Created"
         - cell "a few seconds ago"
         - cell "-"
-        - cell "Actions for job routine-fire (<job>)":
-          - button "Actions for job routine-fire (<job>)"
+        - cell "Actions for job routines-tick (<job>)":
+          - button "Actions for job routines-tick (<job>)"
   - heading "Scheduled jobs" [level=2]
-  - text: 2 total Job name Schedule Timezone Data code-review-prune 15 4 * * * Asia/Kolkata null
+  - text: 3 total Job name Schedule Timezone Data code-review-prune 15 4 * * * Asia/Kolkata null
   - button "Edit schedule code-review-prune"
   - button "Cancel schedule code-review-prune"
-  - text: memory-tidy 30 3 * * 0 Asia/Kolkata null
+  - text: memory-tidy 30 3 * * * Asia/Kolkata null
   - button "Edit schedule memory-tidy"
   - button "Cancel schedule memory-tidy"
+  - text: routines-tick * * * * * Server time null
+  - button "Edit schedule routines-tick"
+  - button "Cancel schedule routines-tick"
 - region "Notifications alt+T"

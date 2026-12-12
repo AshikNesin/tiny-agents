@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { db, routineRuns, routines } from "../../../../apps/web/src/server/db";
 import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { setRoutinesHost } from "../../../../apps/web/src/server/api/routines/routines.tick";
 import {
   createFakeRuntime,
   installFakeRuntime,
@@ -22,10 +23,19 @@ beforeEach(async () => {
   fake = createFakeRuntime();
   fake.createConversation.mockResolvedValue(99);
   installFakeRuntime(fake);
+  setRoutinesHost({
+    runtime: fake,
+    channel: {
+      send: async () => ({ conversationId: CHAT }),
+      post: async () => ({ conversationId: CHAT }),
+      startUnattended: async () => ({ conversationId: 99 }),
+    },
+  });
   await resetAppTables();
 });
 
 afterEach(async () => {
+  setRoutinesHost(undefined);
   await resetAppTables();
 });
 
@@ -33,7 +43,7 @@ async function seedBot(name: string, conversationId: string) {
   return seedBotRow({ name, conversationId });
 }
 
-async function seedRoutine(botId: string, name = "digest", conversationId?: number) {
+async function seedRoutine(botId: string, name = "digest") {
   const [routine] = await db
     .insert(routines)
     .values({
@@ -42,7 +52,6 @@ async function seedRoutine(botId: string, name = "digest", conversationId?: numb
       prompt: `Prompt of ${name}`,
       schedule: { kind: "cron", expr: "0 9 * * 1-5" },
       enabled: true,
-      ...(conversationId !== undefined ? { conversationId: String(conversationId) } : {}),
     })
     .returning();
   return routine!;
@@ -57,7 +66,10 @@ describe("the routines toolkit store stays inside the calling bot", () => {
 
     const listed = await store.list(CHAT);
     expect(listed.map((r) => r.id)).toEqual([own.id]);
-    expect(listed[0]).toMatchObject({ id: own.id, sentence: "At 09:00, Monday through Friday" });
+    expect(listed[0]).toMatchObject({
+      id: own.id,
+      sentence: "At 09:00, Monday through Friday (Asia/Kolkata)",
+    });
     expect(foreign).toBeDefined();
   });
 

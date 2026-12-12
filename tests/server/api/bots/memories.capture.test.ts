@@ -16,8 +16,8 @@ import {
 } from "../../../../apps/web/src/server/api/memories/memories.pages";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import type { ConversationOwner } from "../../../../apps/web/src/server/api/bots/bots.owner";
-import { bots, db, memoryPages, routines, users } from "../../../../apps/web/src/server/db";
-import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
+import { bots, db, memoryPages, users } from "../../../../apps/web/src/server/db";
+import { resetAppTables, seedBot as seedBotRow, seedRoutineRun } from "../../fixtures";
 
 const conversationId = () => Math.floor(Math.random() * 1_000_000_000);
 vi.mock("@groot/core/logger", () => ({
@@ -403,13 +403,15 @@ describe("captureConversation", () => {
   it("never captures a routine's conversation (issue #63): only the chat is a source", async () => {
     const { botId } = await seedBot();
     const routineConversation = conversationId();
-    await db.insert(routines).values({
-      botId,
-      name: "Daily",
-      prompt: "News",
-      schedule: { kind: "interval", minutes: 60 },
-      conversationId: String(routineConversation),
-    });
+    await seedRoutineRun(
+      {
+        botId,
+        name: "Daily",
+        prompt: "News",
+        schedule: { kind: "interval", minutes: 60 },
+      },
+      String(routineConversation),
+    );
     const caller = sideCaller();
     const readTranscript = vi.fn(ownerSays("I prefer TypeScript, never JavaScript"));
     await captureConversation(routineConversation, {

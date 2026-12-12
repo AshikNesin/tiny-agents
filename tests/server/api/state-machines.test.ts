@@ -81,16 +81,17 @@ describe("defineMachine", () => {
 });
 
 describe("the app's machines", () => {
-  it("settle a routine run only out of awaiting", () => {
+  it("settle a routine run only out of running", () => {
     expect(routineRunMachine.terminal).toEqual([
-      "succeeded",
-      "blocked",
+      "delivered",
+      "quiet",
+      "skipped",
+      "needs_you",
       "failed",
-      "missed",
       "cancelled",
     ]);
     for (const to of routineRunMachine.terminal) {
-      expect(routineRunMachine.sourcesOf(to)).toEqual(to === "missed" ? [] : ["awaiting"]);
+      expect(routineRunMachine.sourcesOf(to)).toEqual(to === "skipped" ? [] : ["running"]);
     }
   });
 

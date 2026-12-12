@@ -419,9 +419,9 @@ importers:
       console-feed:
         specifier: ^3.8.0
         version: 3.8.0(jquery@4.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      cron-parser:
-        specifier: 5.10.2
-        version: 5.10.2
+      croner:
+        specifier: ^11.0.0
+        version: 11.0.0
       cronstrue:
         specifier: 3.38.0
         version: 3.38.0
@@ -4291,10 +4291,6 @@ packages:
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
 
-  cron-parser@5.10.2:
-    resolution: {integrity: sha512-JfAYMY0LZaWQTuict8PhtF/ksSnq8xefSDmQUnnoqvkPYkU/y3UP0DTWzJKFBz0P1IXsDG8q0vY3zHkoFZOhvw==}
-    engines: {node: '>=18'}
-
   croner@11.0.0:
     resolution: {integrity: sha512-T17ADjdttrVToyzLpLq9Xb9xzcMwpQ/M3Qs9szhh0MVNTbv6NWQ9OFYa2qlzPYXFMn+uoDlnW1IpIv6cAvFtyA==}
     engines: {node: '>=18.0'}
@@ -5310,10 +5306,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  luxon@3.7.2:
-    resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
-    engines: {node: '>=12'}
 
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
@@ -9683,10 +9675,6 @@ snapshots:
 
   crelt@1.0.7: {}
 
-  cron-parser@5.10.2:
-    dependencies:
-      luxon: 3.7.2
-
   croner@11.0.0: {}
 
   cronstrue@3.38.0: {}
@@ -10694,8 +10682,6 @@ snapshots:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.0
-
-  luxon@3.7.2: {}
 
   lz-string@1.5.0: {}
 

@@ -1,18 +1,21 @@
 // Feature: jobs-admin (features/jobs-admin.md). The /jobs operator tools jobs.mjs leaves out:
-// Retry a failed job from its detail page (POST /jobs/:id/retry), select rows and bulk re-run
+// Retry a cancelled job from its detail page (POST /jobs/:id/retry), select rows and bulk re-run
 // them (POST /jobs/bulk-rerun), the Schedule dialog → Scheduled jobs panel → edit → cancel
-// (POST/DELETE /jobs/schedule…), and Purge by state (DELETE /jobs/state/failed) on a state that
-// holds only this drive's jobs, proving every other job survives.
+// (POST/DELETE /jobs/schedule…), and Purge by state (DELETE /jobs/state/cancelled) on a state that
+// holds only this drive's jobs, proving every other job survives. No job type this app registers
+// fails on demand, so the jobs here are real `routines-tick` jobs that are cancelled or complete.
 import { journey, expect } from "../scripts/lib.mjs";
 
 // 03:00 on 1 January (then 04:00 after the edit): cannot fire during a drive in November.
 const CRON = "0 3 1 1 *";
 const CRON_EDITED = "0 4 1 1 *";
+// The routines plugin's one-minute tick: running it early only fires routines already due.
+const TICK = "routines-tick";
 
 await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) => {
   const schedName = `verify-sched-${stamp}`;
   const short = (id) => id.slice(0, 6);
-  const label = (id) => `routine-fire (${short(id)})`;
+  const label = (id) => `${TICK} (${short(id)})`;
   const jobRow = (id) => page.getByRole("row", { name: `Job ${label(id)}` });
   const job = (id) => api.get(`/jobs/${id}`);
   const editButton = () => page.getByRole("button", { name: `Edit schedule ${schedName}` });
@@ -23,8 +26,9 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     );
   const responseTo = (method, pathRe) =>
     page.waitForResponse((r) => r.request().method() === method && pathRe.test(r.url()));
-  let failedA;
-  let failedB;
+  let jobA;
+  let jobB;
+  let jobC;
   let parked;
   let copies = [];
   let othersBeforePurge = [];
@@ -42,70 +46,67 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
   });
 
   await step(
-    "setup: two failing routine-fire jobs and one parked job of its own type (API)",
+    `setup: three ${TICK} jobs queued an hour ahead and cancelled, one parked job of its own type (API)`,
     async () => {
-      // A routine-fire payload without routineId fails validation at once; retryLimit 0 = no retries.
-      const fail = async (n) =>
+      const queue = async (n) =>
         (
           await api.post("/jobs", {
-            jobName: "routine-fire",
+            jobName: TICK,
             data: { verify: stamp, n },
-            options: { retryLimit: 0 },
+            options: { delaySeconds: 3600 },
           })
         ).jobId;
-      failedA = await fail(1);
-      failedB = await fail(2);
+      jobA = await queue(1);
+      jobB = await queue(2);
+      jobC = await queue(3);
+      for (const id of [jobA, jobB, jobC]) {
+        await api.post(`/jobs/${id}/cancel`);
+        expect((await job(id)).state).toBe("cancelled");
+      }
       // No handler is registered for this name: the job stays Created, and the name becomes a
       // job type the Schedule dialog offers (no collision with any real schedule).
       parked = (await api.post("/jobs", { jobName: schedName, data: { verify: stamp } })).jobId;
-      for (const id of [failedA, failedB])
-        await expect.poll(async () => (await job(id)).state, { timeout: 30_000 }).toBe("failed");
       expect((await job(parked)).state).toBe("created");
     },
   );
 
-  await step("Failed tab: open a failed job from its row (/jobs/:jobId)", async () => {
-    await page.goto("/jobs?state=failed");
-    await expect(page.getByRole("heading", { name: "Failed jobs" })).toBeVisible();
-    await page.getByRole("link", { name: `View details for job ${label(failedA)}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/jobs/${failedA}$`));
-    await expect(page.getByRole("heading", { name: "routine-fire", level: 1 })).toBeVisible();
-    await expect(page.getByText("Error", { exact: true })).toBeVisible();
+  await step("Cancelled tab: open a cancelled job from its row (/jobs/:jobId)", async () => {
+    await page.goto("/jobs?state=cancelled");
+    await expect(page.getByRole("heading", { name: "Cancelled jobs" })).toBeVisible();
+    await page.getByRole("link", { name: `View details for job ${label(jobA)}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/jobs/${jobA}$`));
+    await expect(page.getByRole("heading", { name: TICK, level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
   });
-  await proof("failed-detail");
+  await proof("cancelled-detail");
 
-  await step("Retry: the job is queued again, runs again and fails again", async () => {
-    const before = await job(failedA);
-    const retried = responseTo("POST", new RegExp(`/api/v1/jobs/${failedA}/retry$`));
+  await step("Retry: the job is queued again, runs now and completes", async () => {
+    expect((await job(jobA)).startedAt).toBeNull();
+    const retried = responseTo("POST", new RegExp(`/api/v1/jobs/${jobA}/retry$`));
     await page.getByRole("button", { name: "Retry" }).click();
     expect((await retried).status()).toBe(200);
     await expect(page.getByText("Job has been queued for retry")).toBeVisible();
-    // A second run: a newer start time, and the payload still fails.
-    await expect
-      .poll(
-        async () => {
-          const now = await job(failedA);
-          const at = (j) => new Date(j.startedAt ?? 0).getTime();
-          return now.state === "failed" && at(now) > at(before);
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(true);
+    await expect.poll(async () => (await job(jobA)).state, { timeout: 30_000 }).toBe("completed");
+    expect((await job(jobA)).startedAt).not.toBeNull();
     await page.reload();
-    await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Re-run" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
   await proof("retried");
 
-  await step("select both failed rows and Rerun 2 after confirming", async () => {
-    await page.goto("/jobs?state=failed");
-    await expect(jobRow(failedA)).toBeVisible();
-    await page.getByRole("checkbox", { name: `Select job ${label(failedA)}` }).click();
-    await page.getByRole("checkbox", { name: `Select job ${label(failedB)}` }).click();
-    await expect(
-      page.getByRole("checkbox", { name: `Select job ${label(failedA)}` }),
-    ).toBeChecked();
+  await step("setup: job B retried too (API), so two rows can be re-run", async () => {
+    await api.post(`/jobs/${jobB}/retry`);
+    await expect.poll(async () => (await job(jobB)).state, { timeout: 30_000 }).toBe("completed");
+  });
+
+  await step("select both completed rows and Rerun 2 after confirming", async () => {
+    await page.goto("/jobs?state=completed");
+    await expect(jobRow(jobA)).toBeVisible();
+    await page.getByRole("checkbox", { name: `Select job ${label(jobA)}` }).click();
+    await page.getByRole("checkbox", { name: `Select job ${label(jobB)}` }).click();
+    await expect(page.getByRole("checkbox", { name: `Select job ${label(jobA)}` })).toBeChecked();
     await page.getByRole("button", { name: "Rerun 2" }).click();
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText("Re-run 2 selected jobs?");
@@ -115,8 +116,8 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     const results = (await (await bulk).json()).data;
     expect(results.map((r) => [r.jobId, r.success]).sort()).toEqual(
       [
-        [failedA, true],
-        [failedB, true],
+        [jobA, true],
+        [jobB, true],
       ].sort(),
     );
     await expect(page.getByText("Successfully triggered re-run for 2 of 2 jobs.")).toBeVisible();
@@ -125,15 +126,15 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
     await expect(page.getByRole("button", { name: /^Rerun \d/ })).toHaveCount(0);
   });
 
-  await step("the copies carry the same payloads and fail too; the originals stay", async () => {
+  await step("the copies carry the same payloads and run too; the originals stay", async () => {
     for (const id of copies)
-      await expect.poll(async () => (await job(id)).state, { timeout: 30_000 }).toBe("failed");
+      await expect.poll(async () => (await job(id)).state, { timeout: 30_000 }).toBe("completed");
     const data = await Promise.all(copies.map(async (id) => (await job(id)).data.n));
     expect(data.sort()).toEqual([1, 2]);
-    expect((await job(failedA)).state).toBe("failed");
-    expect((await job(failedB)).state).toBe("failed");
+    expect((await job(jobA)).state).toBe("completed");
+    expect((await job(jobB)).state).toBe("completed");
     await page.reload();
-    for (const id of [failedA, failedB, ...copies]) await expect(jobRow(id)).toBeVisible();
+    for (const id of [jobA, jobB, ...copies]) await expect(jobRow(id)).toBeVisible();
   });
   await proof("bulk-rerun-done");
 
@@ -203,34 +204,34 @@ await journey("jobs-admin", async ({ page, step, proof, cleanup, api, stamp }) =
   });
   await proof("schedule-cancelled");
 
-  await step("guard: every Failed job on this run is one this drive created", async () => {
-    const failed = (await api.get("/jobs?state=failed&limit=500")).jobs;
-    const strangers = failed.filter((j) => j.data?.verify !== stamp).map((j) => j.id);
-    expect(strangers, "Purge Failed would delete jobs this drive did not create").toEqual([]);
-    expect(failed.map((j) => j.id).sort()).toEqual([failedA, failedB, ...copies].sort());
+  await step("guard: every Cancelled job on this run is one this drive created", async () => {
+    const cancelled = (await api.get("/jobs?state=cancelled&limit=500")).jobs;
+    const strangers = cancelled.filter((j) => j.data?.verify !== stamp).map((j) => j.id);
+    expect(strangers, "Purge Cancelled would delete jobs this drive did not create").toEqual([]);
+    expect(cancelled.map((j) => j.id)).toEqual([jobC]);
     othersBeforePurge = (await api.get("/jobs?limit=500")).jobs
-      .filter((j) => j.state !== "failed")
+      .filter((j) => j.state !== "cancelled")
       .map((j) => j.id);
     expect(othersBeforePurge).toContain(parked);
+    expect(othersBeforePurge).toEqual(expect.arrayContaining([jobA, jobB, ...copies]));
   });
 
   await step(
-    "Purge Failed after confirming: the failed jobs go, every other job stays",
+    "Purge Cancelled after confirming: the cancelled job goes, every other job stays",
     async () => {
-      await page.goto("/jobs?state=failed");
-      await expect(jobRow(failedA)).toBeVisible();
-      await page.getByRole("button", { name: "Purge Failed" }).click();
+      await page.goto("/jobs?state=cancelled");
+      await expect(jobRow(jobC)).toBeVisible();
+      await page.getByRole("button", { name: "Purge Cancelled" }).click();
       const confirm = page.getByRole("alertdialog");
-      await expect(confirm).toContainText("Purge all Failed jobs?");
+      await expect(confirm).toContainText("Purge all Cancelled jobs?");
       await proof("purge-confirm");
-      const purged = responseTo("DELETE", /\/api\/v1\/jobs\/state\/failed$/);
+      const purged = responseTo("DELETE", /\/api\/v1\/jobs\/state\/cancelled$/);
       await confirm.getByRole("button", { name: "Purge" }).click();
-      expect((await (await purged).json()).data.count).toBe(4);
-      await expect(page.getByText("Purged 4 Failed jobs")).toBeVisible();
-      await expect(page.getByText("No failed jobs")).toBeVisible();
-      expect((await api.get("/jobs?state=failed&limit=500")).jobs).toHaveLength(0);
-      for (const id of [failedA, failedB, ...copies])
-        expect((await page.request.get(`/api/v1/jobs/${id}`)).status()).toBe(404);
+      expect((await (await purged).json()).data.count).toBe(1);
+      await expect(page.getByText("Purged 1 Cancelled jobs")).toBeVisible();
+      await expect(page.getByText("No cancelled jobs")).toBeVisible();
+      expect((await api.get("/jobs?state=cancelled&limit=500")).jobs).toHaveLength(0);
+      expect((await page.request.get(`/api/v1/jobs/${jobC}`)).status()).toBe(404);
       const left = new Set((await api.get("/jobs?limit=500")).jobs.map((j) => j.id));
       expect(
         othersBeforePurge.filter((id) => !left.has(id)),

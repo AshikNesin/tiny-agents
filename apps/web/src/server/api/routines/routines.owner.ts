@@ -9,8 +9,9 @@ export async function routineConversationOwner(
     where: eq(routineRuns.conversationId, conversation),
     columns: { routineId: true },
   });
+  if (!run) return undefined;
   const routine = await db.query.routines.findFirst({
-    where: run ? eq(routines.id, run.routineId) : eq(routines.conversationId, conversation),
+    where: eq(routines.id, run.routineId),
     columns: { id: true },
     with: { bot: ownerBot },
   });

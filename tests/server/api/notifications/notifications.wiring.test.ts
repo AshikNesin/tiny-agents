@@ -9,7 +9,6 @@ import type { ChatMessage, FinishedReply, WaitEvent } from "@tiny-agents/agent";
 import { secretRedactor } from "../../../../packages/agent/src/redact";
 import { watchBot } from "../../../../apps/web/src/server/api/bots/bots.viewers";
 import { conversationOwner } from "../../../../apps/web/src/server/api/bots/bots.owner";
-import { db, routineRuns, routines } from "../../../../apps/web/src/server/db";
 import {
   notifyRoutineRun,
   notifyVaultAlert,
@@ -18,7 +17,7 @@ import {
   type Notifier,
   type NotificationsWiring,
 } from "../../../../apps/web/src/server/api/notifications/notifications.wiring";
-import { createFakeRuntime, resetAppTables, seedBot, until } from "../../fixtures";
+import { createFakeRuntime, resetAppTables, seedBot, seedRoutineRun, until } from "../../fixtures";
 
 const CONVERSATION = 4242;
 
@@ -362,22 +361,10 @@ describe("run notifications", () => {
     const notifier = fakeNotifier();
     wiring = startNotifications(runtime, notifier);
     const routineConversation = CONVERSATION + 1;
-    const [routine] = await db
-      .insert(routines)
-      .values({
-        botId,
-        name: "Digest",
-        prompt: "Summarize",
-        schedule: "{}",
-        conversationId: String(routineConversation),
-      })
-      .returning();
-    await db.insert(routineRuns).values({
-      routineId: routine!.id,
-      scheduledFor: new Date(),
-      status: "awaiting",
-      requestId: "routine:test",
-    });
+    await seedRoutineRun(
+      { botId, name: "Digest", prompt: "Summarize", schedule: "{}" },
+      routineConversation,
+    );
     runtime.activity(true, routineConversation);
     runtime.setReplies([{ text: "", createdAt: Date.now() + 1, error: "boom" }]);
     runtime.activity(false, routineConversation);
@@ -517,72 +504,65 @@ describe("vault alerts", () => {
 describe("routine notifications", () => {
   const run = { runId: "run-1", routineName: "Morning digest", bot: { id: "b1", name: "Ops bot" } };
 
-  it("push a succeeded run only when it messaged the owner (#396)", () => {
+  it("push a delivered run as the bot's message, opening its chat", () => {
     const notifier = fakeNotifier();
-    notifyRoutineRun(run, { status: "succeeded", output: "Nothing new since 08:00." }, notifier);
-    expect(notifier.sent).toHaveLength(0);
     notifyRoutineRun(
       run,
-      {
-        status: "succeeded",
-        output: "Checked GitHub: 3 new issues, 1 PR merged.",
-        sent: ["3 new issues, 1 PR merged."],
-      },
+      { status: "delivered", text: "Checked GitHub: 3 new issues, 1 PR merged." },
       notifier,
     );
     expect(notifier.sent).toHaveLength(1);
     expect(notifier.sent[0]).toMatchObject({
       event: "routine.succeeded",
-      title: "✅ Morning digest",
-      message: "Ops bot: 3 new issues, 1 PR merged.",
+      title: "Morning digest",
+      message: "Ops bot: Checked GitHub: 3 new issues, 1 PR merged.",
+      path: "/chats/b1",
+      urlTitle: "Open chat",
       priority: -1,
       ttlSeconds: 86_400,
-      dedupeKey: "routine:run-1:succeeded",
+      dedupeKey: "routine:run-1:delivered",
     });
   });
 
-  it("push what a run sent even when it then failed", () => {
+  it("push only the first run of a trouble streak, with its reason", () => {
     const notifier = fakeNotifier();
     notifyRoutineRun(
       run,
-      { status: "failed", error: "model error", sent: ["Found 2 new invoices."] },
+      { status: "failed", reason: "model error", first: true, pausedReason: null },
       notifier,
     );
-    expect(notifier.sent.map((n) => [n.event, n.message])).toEqual([
-      ["routine.succeeded", "Ops bot: Found 2 new invoices."],
-      ["routine.failed", expect.any(String)],
-    ]);
-  });
-
-  it("render failures, misses and pauses with the reason", () => {
-    const notifier = fakeNotifier();
-    notifyRoutineRun(run, { status: "failed", error: "model error" }, notifier);
-    notifyRoutineRun(run, { status: "missed" }, notifier);
-    notifyRoutineRun(run, { status: "paused", error: "Submit failed: no model" }, notifier);
+    notifyRoutineRun(
+      run,
+      { status: "failed", reason: "model error", first: false, pausedReason: null },
+      notifier,
+    );
+    notifyRoutineRun(
+      run,
+      { status: "needs_you", reason: "Needs a Gmail vault login", first: true, pausedReason: null },
+      notifier,
+    );
     expect(notifier.sent.map((n) => [n.title, n.message, n.path, n.priority])).toEqual([
       ["❌ Morning digest failed", "model error", "/routines", 0],
-      ["⏭️ Morning digest missed", "The run was too late to start.", "/routines", 0],
-      ["⏸️ Morning digest paused", "Submit failed: no model", "/chats/b1", 0],
+      ["✋ Morning digest needs you", "Needs a Gmail vault login", "/routines", 0],
     ]);
   });
 
-  it("stay quiet for a blocked run and push once when blocked runs pause it (#87)", () => {
+  it("push the pause, not the run, when trouble pauses the routine", () => {
     const notifier = fakeNotifier();
-    notifyRoutineRun(run, { status: "blocked", error: "Needs a Gmail vault login" }, notifier);
-    expect(notifier.sent).toHaveLength(0);
     notifyRoutineRun(
       run,
       {
-        status: "blocked",
-        error: "Needs a Gmail vault login",
-        pausedReason: "Paused after 3 blocked runs: Needs a Gmail vault login",
+        status: "needs_you",
+        reason: "Needs a Gmail vault login",
+        first: false,
+        pausedReason: "Paused after 3 runs in a row went wrong. Last: Needs a Gmail vault login",
       },
       notifier,
     );
     expect(notifier.sent).toHaveLength(1);
     expect(notifier.sent[0]).toMatchObject({
       title: "⏸️ Morning digest paused",
-      message: "Paused after 3 blocked runs: Needs a Gmail vault login",
+      message: "Paused after 3 runs in a row went wrong. Last: Needs a Gmail vault login",
       path: "/routines",
     });
   });

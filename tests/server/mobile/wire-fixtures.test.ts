@@ -22,7 +22,7 @@ import { bareRepo, localExec, sh } from "../code/projects/local-exec";
 import { fakeGitHub } from "../code/projects/fake-github";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
 import { ensureThread } from "../../../apps/web/src/server/api/code/code.threads";
-import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.jobs";
+import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.tick";
 import { NOTIFICATION_EVENTS } from "../../../apps/web/src/server/api/notifications/notifications.events";
 import {
   authToken,
@@ -183,7 +183,7 @@ async function record(): Promise<{ steps: TraceStep[]; home: string }> {
       `/routines/${routine.id}/runs`,
       "GET",
     );
-    return runs[0] && runs[0].status !== "awaiting";
+    return runs[0] && runs[0].status !== "running";
   }, "the routine run settled");
   await send("/tasks", "POST", {
     title: "Book flights",

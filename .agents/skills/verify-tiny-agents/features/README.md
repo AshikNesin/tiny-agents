@@ -69,9 +69,9 @@ Chats
 Work
 
 - [Tasks](./tasks.md): quick add, edit, complete, reopen, delete.
-- [Routines](./routines.md): schedule preview, paused routine, Run now, the quiet chat line.
-- [Scheduled routines](./routine-schedule.md): a routine fires on its own clock; edit, pause/resume, delete.
-- [End-to-end workflow](./workflow-e2e.md): bot + skill + vault-backed MCP connection + scheduled routine, the result in chat, wiring after reload.
+- [Routines](./routines.md): preview in the routine's zone, interval floor, Run now, ask and say messages in the chat, a failed run's card.
+- [Scheduled routines](./routine-schedule.md): the one-minute tick fires a routine on its own; its message in the chat; edit (zone too), pause/resume, delete.
+- [End-to-end workflow](./workflow-e2e.md): bot + skill + vault-backed MCP connection + scheduled routine, its message in chat and the unread mark, wiring after reload.
 - [Skills](./skills.md): create, edit, attach to bots, import, delete.
 - [Connections (MCP)](./connections.md): against a real local MCP server the journey starts.
 - [Vault](./vault.md): every item kind, step-up, masking, reveal, policy, delete.

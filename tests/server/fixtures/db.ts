@@ -113,3 +113,20 @@ export async function whileTableIsMissing<T>(table: string, work: () => Promise<
     db.run(sql.raw(`ALTER TABLE ${table}_missing RENAME TO ${table}`));
   }
 }
+
+export async function seedRoutineRun(
+  routine: typeof routines.$inferInsert,
+  conversationId: string | number,
+  status: typeof routineRuns.$inferInsert.status = "running",
+) {
+  const [row] = await db.insert(routines).values(routine).returning();
+  const scheduledFor = new Date("2026-10-21T03:30:00.000Z");
+  await db.insert(routineRuns).values({
+    routineId: row!.id,
+    scheduledFor,
+    status,
+    requestId: `routine:${row!.id}:${scheduledFor.toISOString()}`,
+    conversationId: String(conversationId),
+  });
+  return row!;
+}

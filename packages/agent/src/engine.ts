@@ -38,12 +38,19 @@ export interface EngineSubmission {
   whenBusy?: "steer" | "followUp";
 }
 
+export interface EnginePost {
+  requestId: string;
+  text: string;
+  context: string;
+}
+
 export interface AgentEngine {
   readonly kind: AgentEngineKind;
   start(): Promise<void>;
   configure(ref: ConversationRef, compiled: CompiledConversation): Promise<void>;
   runs(ref: ConversationRef): boolean;
   submit(ref: ConversationRef, input: EngineSubmission): Promise<"accepted" | "unavailable">;
+  post?(ref: ConversationRef, input: EnginePost): Promise<void>;
   abort(ref: ConversationRef): Promise<void>;
   withdraw(ref: ConversationRef, requestId: string): Promise<WithdrawOutcome>;
   read(ref: ConversationRef): Promise<ChatState>;

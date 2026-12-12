@@ -2,14 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { users } from "@groot/core/database/schema";
 import { api, createTestApp, type TestApp } from "../helpers";
-import {
-  botGuests,
-  botMessages,
-  bots,
-  db,
-  guests,
-  routines,
-} from "../../../apps/web/src/server/db";
+import { botGuests, botMessages, bots, db, guests } from "../../../apps/web/src/server/db";
 import { FIXED_NOW } from "../../test-clock";
 import { createDeliveries } from "../../../apps/web/src/server/api/bots/bots.delivery";
 import { createBotMessagingStore } from "../../../apps/web/src/server/api/bots/bots.messaging";
@@ -28,6 +21,7 @@ import {
   until,
   type FakeRuntime,
   type SpiedRuntime,
+  seedRoutineRun,
 } from "../fixtures";
 
 const token = await authToken("relay-test@example.com");
@@ -335,13 +329,15 @@ describe("messaging store (issues #13, #15, #16)", () => {
   it("delivers from a routine run as its bot, with no answer relayed into the chat (issue #63)", async () => {
     const sender = await seedBot("Sender", "1");
     const target = await seedBot("Target", "2");
-    await db.insert(routines).values({
-      botId: sender.id,
-      name: "digest",
-      prompt: "Ask Target.",
-      schedule: { kind: "interval", minutes: 60 },
-      conversationId: "10",
-    });
+    await seedRoutineRun(
+      {
+        botId: sender.id,
+        name: "digest",
+        prompt: "Ask Target.",
+        schedule: { kind: "interval", minutes: 60 },
+      },
+      "10",
+    );
     const store = createBotMessagingStore(runtime);
     expect((await store.roster(10)).map((bot) => bot.name)).toEqual(["Target"]);
     const result = await store.deliver({
@@ -533,13 +529,15 @@ describe("messaging store in a chat shared with guests", () => {
   it("keeps a routine run's reach unchanged, as its bot is not a shared chat", async () => {
     const bot = await seedBot("Runner", String(SENDER_CHAT));
     await share(bot.id, GUEST_ID);
-    await db.insert(routines).values({
-      botId: bot.id,
-      name: "digest",
-      prompt: "Ask Target.",
-      schedule: { kind: "interval", minutes: 60 },
-      conversationId: "10720",
-    });
+    await seedRoutineRun(
+      {
+        botId: bot.id,
+        name: "digest",
+        prompt: "Ask Target.",
+        schedule: { kind: "interval", minutes: 60 },
+      },
+      "10720",
+    );
     await seedBot("Target", "10702");
     const store = createBotMessagingStore(runtime);
 

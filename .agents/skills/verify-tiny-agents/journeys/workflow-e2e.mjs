@@ -1,10 +1,11 @@
 // Feature: workflow-e2e (features/workflow-e2e.md). One owner sets up an agent end to end through
 // the UI: a bot, a skill attached to it, a local vault API key, a connection to a real local MCP
 // server (started here, the app's own MCP SDK) whose header value comes from that vault item, the
-// connection linked to the bot, and a routine for the bot that fires on its own schedule. Then:
-// the result lands in the bot's chat as a quiet line, the attention signals (sidebar, tab title,
-// favicon) stay quiet for it and still work for a question, and after a reload every piece is
-// still wired. Everything is removed afterwards.
+// connection linked to the bot, and a routine for the bot that fires on its own schedule (the
+// one-minute routines-tick job picks it up). Then: the bot's reply lands in its chat as the bot's
+// message, which marks the bot unread but raises no waiting signal (tab title, favicon); the
+// waiting signal still works for a question, and after a reload every piece is still wired.
+// Everything is removed afterwards.
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -87,6 +88,8 @@ async function startMcp(key) {
   };
 }
 
+// The routine's own time zone, typed into the editor.
+const ROUTINE_ZONE = "Asia/Kolkata";
 const IST_MS = 330 * 60_000; // IST is UTC+05:30 all year (no DST)
 /** `YYYY-MM-DDTHH:mm` IST wall clock, the routine editor's datetime-local value. */
 const istInput = (ms) => new Date(ms + IST_MS).toISOString().slice(0, 16);
@@ -120,10 +123,11 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await page.getByRole("button", { name: "Account and navigation" }).click();
     await page.getByRole("menuitem", { name: item }).click();
   };
-  const routineJobs = async () =>
-    (await api.get("/jobs?name=routine-fire&limit=500")).jobs.filter(
-      (j) => j.data?.routineId === routineId,
-    );
+  const messages = () => page.getByRole("region", { name: "Messages" });
+  const routineTitle = () =>
+    messages()
+      .getByRole("paragraph")
+      .filter({ hasText: new RegExp(`^${routineName}$`) });
   /** Purge the vault item: deleting needs a fresh step-up. */
   const purgeVault = async () => {
     const up = await page.request.post("/api/v1/vault/step-up", {
@@ -152,18 +156,13 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     return res;
   };
 
-  // The scheduled fire pushes `routine.succeeded` when Pushover is configured.
+  // The delivered run pushes to the owner's phone when Pushover is configured.
   await step("guard: Pushover is not configured on this instance", async () => {
     expect((await api.get("/notifications/status")).state).toBe("not_configured");
   });
   await step("test fixture: a local MCP server that accepts only the vault key", async () => {
     mcp = await startMcp(vaultSecret);
     cleanup(() => mcp.close());
-    // Runs after the routine is deleted: its routine-fire job rows (a fired job stays).
-    cleanup(async () => {
-      if (!routineId) return;
-      for (const j of await routineJobs()) await api.delete(`/jobs/${j.id}`);
-    });
   });
 
   await step("1. create the bot from New bot", async () => {
@@ -325,9 +324,10 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await page.getByRole("option", { name: botName }).click();
     await dialog.getByLabel("Prompt").fill(prompt);
     await dialog.getByLabel(/^Name/).fill(routineName);
+    await dialog.getByLabel("Time zone").fill(ROUTINE_ZONE);
     await dialog.getByRole("tab", { name: "Once" }).click();
     fireAt = Math.floor((Date.now() + 120_000) / 60_000) * 60_000;
-    await dialog.getByLabel("Run at (IST)").fill(istInput(fireAt));
+    await dialog.getByLabel("Run at").fill(istInput(fireAt));
     await expect(
       dialog.getByText(new RegExp(`^Once, .*${istInput(fireAt).slice(11)} IST$`)),
     ).toBeVisible();
@@ -340,9 +340,15 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       if (!res.ok() && res.status() !== 404) throw new Error(`delete routine ${res.status()}`);
     });
     const row = await api.get(`/routines/${routineId}`);
-    expect(row).toMatchObject({ botId, enabled: true });
+    expect(row).toMatchObject({
+      botId,
+      enabled: true,
+      action: "ask",
+      tz: ROUTINE_ZONE,
+      timeZone: ROUTINE_ZONE,
+    });
     expect(new Date(row.nextRunAt).getTime()).toBe(fireAt);
-    expect((await routineJobs()).map((j) => j.state)).toEqual(["created"]);
+    expect((await api.get(`/routines/${routineId}/runs`)).runs).toEqual([]);
   });
   await proof("routine-armed");
 
@@ -353,52 +359,72 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     expect(await favicon()).toBe("/favicon.svg");
   });
 
-  // Up to 120 s until the slot, the queue's 5 s poll, the faux reply at 6 tokens/s, margin.
-  await step("7. the routine fires by itself; its run succeeds (API)", async () => {
+  // Up to 120 s until the slot, the next minute's tick, the faux reply at 6 tokens/s, margin.
+  await step("7. the routine fires by itself; its run is delivered (API)", async () => {
     await expect
       .poll(
         async () =>
           (await api.get(`/routines/${routineId}/runs`)).runs.map(
             (r) => `${r.trigger}:${r.status}`,
           ),
-        { timeout: Math.max(0, fireAt - Date.now()) + 120_000, intervals: [2_000] },
+        { timeout: Math.max(0, fireAt - Date.now()) + 150_000, intervals: [2_000] },
       )
-      .toEqual(["schedule:succeeded"]);
+      .toEqual(["schedule:delivered"]);
     const [run] = (await api.get(`/routines/${routineId}/runs`)).runs;
     expect(new Date(run.scheduledFor).getTime()).toBe(fireAt);
     expect(run.output).toMatch(/^Echo: /);
     expect(run.output).toContain(prompt);
-    expect((await routineJobs()).map((j) => j.state)).toEqual(["completed"]);
   });
 
-  // features/notifications.md: the count, label and badge mean a bot waits on an approval or
-  // a question. A routine result waits on nobody (and is not the bot's chat), so all stay quiet.
+  // features/notifications.md: the count, title and favicon badge mean a bot waits on an
+  // approval or a question. A delivered routine message waits on nobody: it marks the bot unread
+  // (a new message in its chat), and the waiting signals stay quiet.
   await step(
-    "a finished routine run raises no attention signal (title, sidebar, favicon)",
+    "a delivered routine message makes the bot unread (API), with no waiting signal",
     async () => {
-      await page.waitForTimeout(3_000); // let the bot list refetch after the run settles
-      await expect(page).toHaveTitle("Tasks · tiny-agents");
-      await expect(botLink()).toHaveAccessibleName(botName); // not "…, unread" / "…, 1 question…"
-      await expect(page.getByLabel("Unread", { exact: true })).toHaveCount(0);
-      expect(await favicon()).toBe("/favicon.svg");
+      await expect
+        .poll(async () => (await api.get("/bots")).find((b) => b.id === botId)?.unread)
+        .toBe(true);
       const bot = (await api.get("/bots")).find((b) => b.id === botId);
-      expect(bot).toMatchObject({ unread: false, approvals: 0, questions: 0, replying: false });
+      expect(bot).toMatchObject({ approvals: 0, questions: 0, replying: false });
+      expect(bot.lastMessagePreview).toContain(routineName);
+      await expect(page).toHaveTitle("Tasks · tiny-agents");
+      expect(await favicon()).toBe("/favicon.svg");
     },
   );
-  await proof("quiet-after-run");
+  // The page is still open on Tasks: the sidebar should learn of the new message by itself,
+  // as it does when a bot replies in a chat the owner is not looking at.
+  await step("the open page's sidebar marks the bot unread without a reload", async () => {
+    await expect(botLink()).toHaveAccessibleName(`${botName}, unread`, { timeout: 20_000 });
+    await expect(page.getByLabel("Unread", { exact: true })).toBeVisible();
+  });
+  await step(
+    "after a reload the sidebar marks the bot unread; title and favicon stay quiet",
+    async () => {
+      await page.reload();
+      await expect(botLink()).toHaveAccessibleName(`${botName}, unread`);
+      await expect(page.getByLabel("Unread", { exact: true })).toBeVisible();
+      await expect(page).toHaveTitle("Tasks · tiny-agents");
+      expect(await favicon()).toBe("/favicon.svg");
+    },
+  );
+  await proof("unread-after-run");
 
-  await step("8. the result lands in the bot's chat as one quiet line", async () => {
+  await step("8. the reply lands in the bot's chat as the bot's message", async () => {
     await botLink().click();
     await expect(page).toHaveTitle(`${botName} · tiny-agents`);
-    const line = page.getByTestId("routine-runs").filter({ hasText: routineName });
-    await expect(line).toBeVisible({ timeout: 30_000 });
-    await expect(line.getByRole("button")).toContainText("succeeded");
-    await line.getByRole("button").click();
-    const detail = line.getByTestId("routine-run");
-    await expect(detail).toHaveAttribute("data-status", "succeeded");
-    await expect(detail).toContainText(prompt);
-    await expect(detail).not.toContainText("run now");
-    await expect(page.getByText(`Echo: **Routine`)).toHaveCount(0);
+    await expect(routineTitle()).toBeVisible({ timeout: 30_000 });
+    const reply = messages().getByText(/^Echo: \[Routine "/);
+    await expect(reply).toContainText(prompt);
+    await expect(reply).toContainText(`(${ROUTINE_ZONE})`);
+    // Rendered markdown, and a delivered run has no run card.
+    await expect(messages().getByText(`**${routineName}**`)).toHaveCount(0);
+    await expect(page.getByTestId("routine-runs")).toHaveCount(0);
+    // Opening the chat reads it.
+    await expect
+      .poll(async () => (await api.get("/bots")).find((b) => b.id === botId)?.unread)
+      .toBe(false);
+    await expect(botLink()).toHaveAccessibleName(botName);
   });
   await proof("chat-line");
 
@@ -426,9 +452,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
 
   await step("9. after a reload everything is still wired (API)", async () => {
     await page.reload();
-    await expect(page.getByTestId("routine-runs").filter({ hasText: routineName })).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(routineTitle()).toBeVisible({ timeout: 30_000 });
     const bot = await api.get(`/bots/${botId}`);
     expect(bot.skillIds).toContain(skillId);
     expect(bot.connectionIds).toContain(connId);
@@ -468,7 +492,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     );
     await nav("Routines");
     const run = page.getByRole("listitem").filter({ hasText: routineName }).filter({
-      hasText: "succeeded",
+      hasText: "sent you a message",
     });
     await expect(run).toContainText("schedule");
   });

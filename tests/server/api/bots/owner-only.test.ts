@@ -17,8 +17,8 @@ import {
   closeAgentRuntime,
   openAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
-import { botGuests, db, routines, tasks } from "../../../../apps/web/src/server/db";
-import { resetAppTables, seedBot, until } from "../../fixtures";
+import { botGuests, db, tasks } from "../../../../apps/web/src/server/db";
+import { resetAppTables, seedBot, seedRoutineRun, until } from "../../fixtures";
 
 const refused = (tool: string) =>
   `${tool} did not run: only the owner can use it, in their own turn, not in a chat shared ` +
@@ -101,13 +101,15 @@ describe("an owner-only tool runs only in the owner's own turn", () => {
   it("is refused in a routine run", async () => {
     const { runtime, ref } = await tasksChat();
     const bot = await seedBot();
-    await db.insert(routines).values({
-      botId: bot.id,
-      name: "Morning brief",
-      prompt: "List my tasks.",
-      schedule: { kind: "interval", minutes: 60 },
-      conversationId: String(ref),
-    });
+    await seedRoutineRun(
+      {
+        botId: bot.id,
+        name: "Morning brief",
+        prompt: "List my tasks.",
+        schedule: { kind: "interval", minutes: 60 },
+      },
+      String(ref),
+    );
 
     const call = await lastToolCall(runtime, ref);
 
@@ -132,13 +134,15 @@ describe("an owner-only tool runs only in the owner's own turn", () => {
         capabilities: { enabled: ["routines"], permissions: { list_routines: "allow" } },
       });
       const bot = await seedBot();
-      await db.insert(routines).values({
-        botId: bot.id,
-        name: "Morning brief",
-        prompt: "Add another routine.",
-        schedule: { kind: "interval", minutes: 60 },
-        conversationId: String(ref),
-      });
+      await seedRoutineRun(
+        {
+          botId: bot.id,
+          name: "Morning brief",
+          prompt: "Add another routine.",
+          schedule: { kind: "interval", minutes: 60 },
+        },
+        String(ref),
+      );
 
       const call = await lastToolCall(runtime, ref);
 

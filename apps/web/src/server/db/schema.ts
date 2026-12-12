@@ -16,7 +16,7 @@ import type { MemoryStatus } from "../../shared/machines/memory";
 import type { PushSubscriptionStatus } from "../../shared/machines/push-subscription";
 import type { RoutineRunStatus } from "../../shared/machines/routine-run";
 import type { TaskStatus } from "../../shared/machines/task";
-import type { RoutineTrigger } from "../../shared/api/routines";
+import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
 import { codeProjects } from "./schema.code";
@@ -355,12 +355,19 @@ export const routines = sqliteTable(
       .references(() => bots.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     prompt: text("prompt").notNull(),
+    action: text("action").$type<RoutineAction>().notNull().default("ask"),
+    request: text("request"),
     schedule: text("schedule", { mode: "json" }).$type<unknown>().notNull(),
+    tz: text("tz"),
+    ends: text("ends", { mode: "json" }).$type<unknown>(),
+    runCount: integer("run_count").notNull().default(0),
+    check: text("check", { mode: "json" }).$type<unknown>(),
+    checkState: text("check_state", { mode: "json" }).$type<unknown>(),
+    tools: text("tools", { mode: "json" }).$type<string[]>(),
+    model: text("model"),
     enabled: bool("enabled").notNull().default(true),
     nextRunAt: ms("next_run_at"),
-    pendingJobId: text("pending_job_id").unique(),
     sourceKey: text("source_key").unique(),
-    conversationId: text("conversation_id").unique(),
     blockedStreak: integer("blocked_streak").notNull().default(0),
     pausedReason: text("paused_reason"),
     hookTokenHash: text("hook_token_hash").unique(),
@@ -460,14 +467,13 @@ export const routineRuns = sqliteTable(
     status: text("status").$type<RoutineRunStatus>().notNull(),
     trigger: text("trigger").$type<RoutineTrigger>().notNull().default("schedule"),
     requestId: text("request_id").notNull().unique(),
-    submittedAt: ms("submitted_at"),
     startedAt: ms("started_at"),
     finishedAt: ms("finished_at"),
     output: text("output"),
     error: text("error"),
     conversationId: text("conversation_id"),
     tokens: integer("tokens"),
-    messages: integer("messages"),
+    checkState: text("check_state", { mode: "json" }).$type<unknown>(),
   },
   (t) => [
     unique("routine_runs_routine_id_scheduled_for_unique").on(t.routineId, t.scheduledFor),

@@ -1,6 +1,6 @@
 {
   "chat": {
-    "id": "<id4>",
+    "id": "<id5>",
     "title": "first",
     "startedAt": "2026-11-06T06:30:00.000Z",
     "endedAt": "2026-11-06T06:30:00.000Z",
@@ -10,7 +10,7 @@
   "state": {
     "messages": [
       {
-        "id": "<e3>",
+        "id": "<e4>",
         "role": "user",
         "text": "first",
         "requestId": "wire-turn-0001",
@@ -18,7 +18,7 @@
         "createdAt": 1793946600000
       },
       {
-        "id": "<e4>",
+        "id": "<e5>",
         "role": "assistant",
         "text": "Echo: first",
         "status": "done",
@@ -29,7 +29,7 @@
     "busy": false,
     "queued": [],
     "hasMore": false,
-    "cursor": "<e3>"
+    "cursor": "<e4>"
   },
   "runs": []
 }

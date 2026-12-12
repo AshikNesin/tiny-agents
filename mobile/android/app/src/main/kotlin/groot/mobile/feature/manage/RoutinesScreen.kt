@@ -158,7 +158,7 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
                     "paused" -> "Paused"
                     "done" -> "Done"
                     "auto_paused" -> routine.pausedReason
-                    "struggling" -> "Last run was blocked"
+                    "struggling" -> "Last run went wrong"
                     else -> routine.nextRunAt?.let { "Next ${dateTime(it)}" }
                 },
             ).joinToString(" · "),
@@ -181,7 +181,7 @@ private fun RoutineSheet(
     val runs = rememberResource("routine-runs:${routine.id}") { container.api.routineRuns(routine.id) }
     Sheet(onDismiss = onDismiss, title = routine.name) {
         Text(routine.prompt, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis)
-        Text("${routine.scheduleDescription} (IST) · ${routine.botName}", style = MaterialTheme.typography.labelMedium)
+        Text("${routine.scheduleDescription} · ${routine.botName}", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             PrimaryButton("Run now", icon = AppIcons.Play, onClick = { onAction("Could not run the routine.") { container.api.runRoutine(routine.id) } })
             if (routine.enabled) {
@@ -229,7 +229,7 @@ private fun RoutineForm(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             for (bot in bots) Chip(bot.name, selected = bot.id == botId, onClick = { botId = bot.id })
         }
-        SectionLabel("Schedule (IST)")
+        SectionLabel("Schedule (your time zone)")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
             for (kind in ScheduleForm.Kind.entries) Chip(kind.label, selected = form.kind == kind, onClick = { form = form.copy(kind = kind) })
         }

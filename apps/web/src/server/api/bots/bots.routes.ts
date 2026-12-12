@@ -1,6 +1,7 @@
 import type { AppContext } from "@groot/core/types";
 import type { ToolImage } from "@tiny-agents/agent";
 import { onModelsChanged } from "../models/models.config";
+import { onChatPosted } from "./bots.events";
 import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
@@ -93,6 +94,11 @@ router.on(S.events, (c) => {
       }),
     );
     sse.onClose(onModelsChanged(() => sse.write({ type: "models.changed" })));
+    sse.onClose(
+      onChatPosted((conversation) => {
+        if (follows(conversation)) sse.write({ type: "chat.posted", conversation });
+      }),
+    );
     if (!seesConnections(viewer)) return;
     sse.onClose(
       getConnectionManager().onChange((id, state) => {

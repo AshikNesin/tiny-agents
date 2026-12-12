@@ -3,10 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { db, routines } from "../../../../apps/web/src/server/db";
 import * as service from "../../../../apps/web/src/server/api/routines/routines.service";
 import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
-import {
-  composeRoutineLabel,
-  formatLateness,
-} from "../../../../apps/web/src/server/api/routines/routines.schedule";
+import { formatLateness } from "../../../../apps/web/src/server/api/routines/routines.schedule";
+import { composeRunPrompt } from "../../../../apps/web/src/server/api/routines/routines.prompt";
 
 const HOUR = 60 * 60_000;
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
@@ -41,8 +39,10 @@ describe("one-time routines", () => {
         botId: bot.id,
         name: "past",
         prompt: "hi",
+        action: "ask",
         schedule: { kind: "once", at: "2020-01-01T09:00:00+05:30" },
         enabled: true,
+        test: false,
       }),
     ).rejects.toMatchObject({ message: "Pick a time in the future for a one-time routine" });
     expect(await db.$count(routines)).toBe(0);
@@ -80,11 +80,13 @@ describe("one-time routines", () => {
       botId: bot.id,
       name: "soon",
       prompt: "hi",
+      action: "ask",
       schedule: { kind: "once", at },
       enabled: true,
+      test: false,
     });
     expect(routine).toMatchObject({ enabled: true, done: false });
-    expect(service.previewFireTimes({ kind: "once", at }, new Date())).toHaveLength(1);
+    expect(service.previewFireTimes(routine, new Date())).toHaveLength(1);
   });
 });
 
@@ -94,8 +96,17 @@ describe("lateness wording", () => {
     expect(formatLateness(60)).toBe("1h");
     expect(formatLateness(192)).toBe("3h 12m");
     expect(formatLateness(3_591_548)).toBe("2494 days");
-    expect(composeRoutineLabel("digest", new Date("2026-10-21T03:30:00Z"), 1440)).toContain(
-      "(late by 1 day)",
-    );
+    expect(
+      composeRunPrompt({
+        name: "digest",
+        prompt: "Do it.",
+        scheduledFor: new Date("2026-10-21T03:30:00Z"),
+        now: new Date("2026-10-22T03:30:00Z"),
+        timeZone: "Asia/Kolkata",
+        trigger: "schedule",
+        progress: null,
+        recent: [],
+      }),
+    ).toContain("It started 1 day late.");
   });
 });

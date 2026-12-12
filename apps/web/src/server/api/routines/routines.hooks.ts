@@ -4,7 +4,6 @@ import { reply, routes } from "../routes";
 import { Boom } from "@groot/core/errors";
 import { env } from "@groot/core/env";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
-import { addJob } from "@groot/jobs/server/queue";
 import { db, routineEvents, routineRuns, routines } from "../../db";
 import { fillPath } from "../../../shared/api/endpoint";
 import { routineHook, type RoutineHook } from "../../../shared/api/routines";
@@ -15,9 +14,9 @@ import {
   SecretLockedError,
   type SecretBinding,
 } from "../../crypto/secret-box";
-import { ROUTINE_FIRE_JOB, type RoutineFirePayload } from "./routines.arming";
-import { formatIst, safeParseSchedule } from "./routines.schedule";
+import { formatIn } from "./routines.schedule";
 import { newSigningSecret, signatureProblem } from "./routines.signature";
+import { kickHook } from "./routines.tick";
 
 const HOOK_BODY_LIMIT_BYTES = 256 * 1024;
 const HOOK_PAYLOAD_CHARS = 8_000;
@@ -67,12 +66,9 @@ function openSecret(routineId: string, stored: string): string {
 export async function rotateHook(id: string, signed: boolean): Promise<RoutineHook> {
   const row = await db.query.routines.findFirst({
     where: eq(routines.id, id),
-    columns: { schedule: true },
+    columns: { id: true },
   });
   if (!row) throw Boom.notFound("Routine not found");
-  if (safeParseSchedule(row.schedule)?.kind !== "webhook") {
-    throw Boom.badRequest("Only a routine that runs on its webhook has a webhook URL");
-  }
   const token = randomBytes(24).toString("base64url");
   const secret = signed ? newSigningSecret() : null;
   await db
@@ -108,31 +104,6 @@ function deliveryIdOf(headers: (name: string) => string | undefined, body: strin
 
 function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}\n[…${text.length - max} more chars cut]` : text;
-}
-
-export function queueHookFire(routineId: string, at: Date, now: Date): Promise<string> {
-  const payload: RoutineFirePayload = {
-    routineId,
-    scheduledFor: at.toISOString(),
-    trigger: "webhook",
-  };
-  const delaySeconds = Math.max(0, Math.ceil((at.getTime() - now.getTime()) / 1000));
-  return addJob(ROUTINE_FIRE_JOB, payload, {
-    delaySeconds,
-    ...(delaySeconds > 0 ? { singletonKey: `routine-hook-wait:${routineId}` } : {}),
-  });
-}
-
-export async function hasPendingEvents(routineId: string): Promise<boolean> {
-  const row = await db.query.routineEvents.findFirst({
-    where: and(eq(routineEvents.routineId, routineId), isNull(routineEvents.runId)),
-    columns: { id: true },
-  });
-  return row !== undefined;
-}
-
-export async function kickPendingEvents(routineId: string, now: Date = new Date()): Promise<void> {
-  if (await hasPendingEvents(routineId)) await queueHookFire(routineId, now, now);
 }
 
 export async function hookCapFreesAt(routineId: string, now: Date): Promise<Date | undefined> {
@@ -185,12 +156,13 @@ export async function bindEvents(
 
 export function composeEventsSection(
   events: readonly { receivedAt: Date; payload: string }[],
+  timeZone: string,
 ): string {
   if (events.length === 0) return "";
   const each = Math.floor(HOOK_EVENTS_PROMPT_CHARS / events.length);
   const blocks = events.map(
     (event, index) =>
-      `Delivery ${index + 1}, received ${formatIst(event.receivedAt)}:\n\`\`\`\n${clip(event.payload, each)}\n\`\`\``,
+      `Delivery ${index + 1}, received ${formatIn(event.receivedAt, timeZone)}:\n\`\`\`\n${clip(event.payload, each)}\n\`\`\``,
   );
   return (
     `\n\nThis run was started by ${events.length === 1 ? "a webhook delivery" : `${events.length} webhook deliveries`} ` +
@@ -226,9 +198,9 @@ hookRouter.on(
     const token = c.req.param("token");
     const routine = await db.query.routines.findFirst({
       where: eq(routines.hookTokenHash, sha256(token)),
-      columns: { id: true, enabled: true, schedule: true, hookSecretEnc: true },
+      columns: { id: true, enabled: true, hookSecretEnc: true },
     });
-    if (!routine || safeParseSchedule(routine.schedule)?.kind !== "webhook") {
+    if (!routine) {
       throw Boom.notFound("No routine has this webhook URL");
     }
     const raw = new Uint8Array(await c.req.arrayBuffer());
@@ -253,7 +225,7 @@ hookRouter.on(
       .onConflictDoNothing()
       .returning({ id: routineEvents.id });
     if (fresh.length === 0) return reply(c, { duplicate: true });
-    await queueHookFire(routine.id, now, now);
+    kickHook(routine.id, now);
     return reply(c, { duplicate: false }, 202);
   },
 );

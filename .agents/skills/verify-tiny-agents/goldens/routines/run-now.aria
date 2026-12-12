@@ -6,6 +6,8 @@
     - button "Search"
     - link "Tasks":
       - /url: /tasks
+    - link "Code":
+      - /url: /code
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -31,7 +33,7 @@
   - heading "Schedules" [level=2]
   - text: 1 total · 0 enabled
   - paragraph: verify-routine-fixed
-  - paragraph: Routine Bot fixed · Every 15 minutes
+  - paragraph: Routine Bot fixed · Every hour
   - paragraph: Paused
   - switch "Resume verify-routine-fixed"
   - button "Run now"
@@ -40,10 +42,6 @@
   - heading "Recent runs" [level=2]
   - list:
     - listitem:
-      - text: awaiting verify-routine-fixed manual
-      - paragraph: Fri, 06 Nov 2026, 12:00 IST
-- region "Notifications alt+T":
-  - list:
-    - listitem:
-      - text: Run started Routine Bot fixed replies in its chat.
-      - button "Open chat"
+      - text: sent you a message verify-routine-fixed manual
+      - paragraph: "Fri, 06 Nov 2026, 01:30 EST · took <duration> · 5.4K tokens · Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] say the thing"
+- region "Notifications alt+T"

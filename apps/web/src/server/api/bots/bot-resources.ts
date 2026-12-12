@@ -21,6 +21,7 @@ import {
   memoryPages,
   notificationLog,
   promptRevisions,
+  routineRuns,
   routines,
   skillRevisions,
   uploads,
@@ -29,7 +30,6 @@ import {
   assistants,
 } from "../../db";
 import { revokeLiveAccess } from "../people/live-access";
-import { cancelFireJob } from "../routines/routines.arming";
 import { forgetBotInVault } from "../vault/vault.admin.service";
 import { findBotRow, type BotRow } from "./bots.conversation";
 import { getBrowserSessions } from "./browser.sessions";
@@ -128,19 +128,17 @@ export const BOT_RESOURCES = {
   routines: released({
     columns: [routines.botId],
     capture: {
-      shape: z.array(
-        z.object({ pendingJobId: z.string().nullable(), conversationId: z.string().nullable() }),
-      ),
+      shape: z.array(z.object({ conversationId: z.string().nullable() })),
       read: (bot) =>
         db
-          .select({ pendingJobId: routines.pendingJobId, conversationId: routines.conversationId })
-          .from(routines)
-          .where(eq(routines.botId, bot.id)),
+          .select({ conversationId: routineRuns.conversationId })
+          .from(routineRuns)
+          .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+          .where(and(eq(routines.botId, bot.id), eq(routineRuns.status, "running"))),
     },
     release: async (_botId, owned, { rt }) => {
       await Promise.all(
-        owned.map(async ({ pendingJobId, conversationId }) => {
-          await cancelFireJob(pendingJobId);
+        owned.map(async ({ conversationId }) => {
           if (conversationId) await retireConversation(rt, conversationId);
         }),
       );
