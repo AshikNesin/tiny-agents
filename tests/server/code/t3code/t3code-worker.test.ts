@@ -1,0 +1,566 @@
+import { describe, expect, it } from "vite-plus/test";
+import { workerProblems, type WorkerStart } from "@tiny-agents/code/contracts";
+import { createT3CodeWorker } from "../../../../packages/t3code/src/index";
+
+const THREAD = "mcp:launch:d4e608c13a420c8abd96b907945001aa1bd4a8197c390e8de41b819cb377caa0";
+const RUN = "run:thread:mcp%3Alaunch%3Ad4e6:ordinal:2";
+const LINK =
+  "https://app.t3.codes/threads/9ed47e88-af89-4260-a71b-bc0aa0c5456e/mcp%3Alaunch%3Ad4e6";
+const PROJECT = "c8bece40-da18-4c2a-b34f-fce5a5735b04";
+
+interface Sent {
+  url: string;
+  headers: Record<string, string>;
+  body: { id?: number; method: string; params?: { name: string; arguments: unknown } };
+}
+
+type Reply = Record<string, unknown> | ((args: unknown) => Record<string, unknown>);
+
+function ok(structuredContent: unknown): Record<string, unknown> {
+  return {
+    content: [{ type: "text", text: JSON.stringify(structuredContent) }],
+    structuredContent,
+    isError: false,
+  };
+}
+
+function refused(code: string, message: string): Record<string, unknown> {
+  return {
+    _meta: { "website.effect/toolError": { kind: "failure", tag: "OrchestratorMcpFailure" } },
+    content: [
+      { type: "text", text: JSON.stringify({ _tag: "OrchestratorMcpFailure", code, message }) },
+    ],
+    isError: true,
+  };
+}
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
+
+function fakeServer(tools: Record<string, Reply>, session = "e360b83b-5a80") {
+  const sent: Sent[] = [];
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as Sent["body"];
+    sent.push({ url: String(input), headers: init?.headers as Record<string, string>, body });
+    if (body.method === "initialize") {
+      return json(
+        {
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            protocolVersion: "2025-06-18",
+            capabilities: { logging: {}, tools: { listChanged: true }, completions: {} },
+            serverInfo: { name: "T3 Code", version: "0.1.16" },
+          },
+        },
+        200,
+        { "mcp-session-id": session, "mcp-protocol-version": "2025-06-18" },
+      );
+    }
+    if (body.method === "notifications/initialized") return new Response("", { status: 202 });
+    const reply = tools[body.params!.name]!;
+    const result = typeof reply === "function" ? reply(body.params!.arguments) : reply;
+    return json({ jsonrpc: "2.0", id: body.id, result });
+  }) as typeof globalThis.fetch;
+  const calls = () =>
+    sent.filter((one) => one.body.method === "tools/call").map((one) => one.body.params);
+  return { fetch, sent, calls };
+}
+
+function workerFor(fetch: typeof globalThis.fetch) {
+  return createT3CodeWorker({
+    url: () => "https://t3.example.com/",
+    token: () => "secret-token",
+    fetch,
+  });
+}
+
+function threadRead(thread: Record<string, unknown> = {}, items: unknown[] = []) {
+  return ok({
+    thread: {
+      threadId: THREAD,
+      projectId: PROJECT,
+      title: "Add a hello file",
+      link: LINK,
+      createdBy: "agent",
+      creationSource: "mcp",
+      status: "completed",
+      latestRunId: RUN,
+      activeRunId: null,
+      providerInstanceId: "claudeAgent",
+      model: "claude-sonnet-5-5",
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      linkedPullRequest: null,
+      titleRegeneration: null,
+      branch: "tiny/hello-1",
+      worktreePath: "/home/t3/worktrees/demo-repo/tiny-hello-1-7820626d08b96cb3",
+      parentThreadId: null,
+      relationshipToParent: null,
+      runCount: 2,
+      itemCount: 5,
+      pendingRequestCount: 0,
+      archived: false,
+      settled: false,
+      settledAt: null,
+      snoozed: false,
+      snoozedUntil: null,
+      createdAt: "2026-12-12T12:32:52.830Z",
+      updatedAt: "2026-12-12T12:32:57.579Z",
+      ...thread,
+    },
+    recentRuns: [],
+    items,
+    nextPosition: 3,
+    hasMore: false,
+  });
+}
+
+function item(position: number, type: string, text: string | null, runId: string | null = RUN) {
+  return {
+    position,
+    visibility: "local",
+    sourceThreadId: THREAD,
+    itemId: `turn-item:${position}`,
+    runId,
+    messageId: null,
+    createdBy: "agent",
+    creationSource: "provider",
+    type,
+    status: "completed",
+    title: null,
+    text,
+    textTruncated: false,
+    updatedAt: "2026-12-12T12:32:57.416Z",
+  };
+}
+
+const START: WorkerStart = {
+  key: "0f3c9a",
+  binding: PROJECT,
+  repo: "acme/shop",
+  branch: "tiny/fix-cart",
+  baseRef: "main",
+  title: "Fix the cart total",
+  brief: "The cart total ignores discounts. Fix it.",
+};
+
+const LAUNCHED = ok({
+  threadId: THREAD,
+  link: LINK,
+  projectId: PROJECT,
+  modelSelection: { instanceId: "claudeAgent", model: "claude-sonnet-5-5" },
+  runId: "run:thread:mcp%3Alaunch%3Ad4e6:ordinal:1",
+  status: "preparing",
+});
+
+describe("T3 Code worker", () => {
+  it("fits the worker contract", () => {
+    const worker = workerFor(fakeServer({}).fetch);
+    expect(workerProblems(worker)).toEqual([]);
+    expect(worker.id).toBe("t3code");
+    expect(worker.label).toBe("T3 Code");
+    expect(worker.capabilities).toEqual({ cancel: true, steer: true, idempotentStart: true });
+    expect(worker.binding.label).toBe("T3 Code project");
+  });
+
+  it("says which setting is missing", () => {
+    const { fetch } = fakeServer({});
+    const settings: { url?: string; token?: string } = {};
+    const worker = createT3CodeWorker({
+      url: () => settings.url,
+      token: () => settings.token,
+      fetch,
+    });
+    expect(worker.problem()).toBe(
+      "T3 Code needs the server URL and a token. Add them in Settings, Code.",
+    );
+    settings.url = "https://t3.example.com";
+    expect(worker.problem()).toBe("T3 Code needs a token. Add it in Settings, Code.");
+    settings.url = " ";
+    settings.token = "secret-token";
+    expect(worker.problem()).toBe("T3 Code needs the server URL. Add it in Settings, Code.");
+    settings.url = "https://t3.example.com";
+    expect(worker.problem()).toBeUndefined();
+  });
+
+  it("launches a thread on a new worktree and branch, keyed for a safe retry", async () => {
+    const server = fakeServer({ t3_thread_launch: LAUNCHED });
+    const started = await workerFor(server.fetch).start(START);
+
+    expect(started).toEqual({ ref: THREAD, url: LINK });
+    expect(server.calls()).toEqual([
+      {
+        name: "t3_thread_launch",
+        arguments: {
+          projectId: PROJECT,
+          title: "Fix the cart total",
+          workspaceStrategy: {
+            type: "worktree",
+            baseRef: "main",
+            branch: "tiny/fix-cart",
+            startFromOrigin: true,
+          },
+          message: [
+            "You are working on the repository acme/shop for an orchestrator that reads your final message.",
+            "- Work on the branch tiny/fix-cart, which was created from main. This checkout is already on it.",
+            "- Commit your work on tiny/fix-cart and push that branch to the repository's remote.",
+            "- Do not open a pull request. The orchestrator opens it.",
+            "- End with a short summary of what changed and how you verified it.",
+            "",
+            "The cart total ignores discounts. Fix it.",
+          ].join("\n"),
+          clientRequestId: "0f3c9a",
+        },
+      },
+    ]);
+  });
+
+  it("opens one MCP session with the bearer token and reuses it", async () => {
+    const server = fakeServer({ t3_thread_launch: LAUNCHED, t3_thread_read: threadRead() });
+    const worker = workerFor(server.fetch);
+    await worker.start(START);
+    await worker.status(THREAD);
+
+    expect(server.sent.map((one) => one.body.method)).toEqual([
+      "initialize",
+      "notifications/initialized",
+      "tools/call",
+      "tools/call",
+    ]);
+    expect(new Set(server.sent.map((one) => one.url))).toEqual(
+      new Set(["https://t3.example.com/mcp"]),
+    );
+    expect(server.sent[0]!.headers.authorization).toBe("Bearer secret-token");
+    expect(server.sent[0]!.headers["mcp-session-id"]).toBeUndefined();
+    expect(server.sent[3]!.headers).toEqual({
+      authorization: "Bearer secret-token",
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-session-id": "e360b83b-5a80",
+      "mcp-protocol-version": "2025-06-18",
+    });
+  });
+
+  it("accepts the MCP URL as T3 Code's settings page copies it", async () => {
+    const server = fakeServer({ t3_thread_read: threadRead() });
+    const worker = createT3CodeWorker({
+      url: () => "https://t3.example.com/mcp",
+      token: () => "secret-token",
+      fetch: server.fetch,
+    });
+    await worker.status(THREAD);
+    expect(server.sent[0]!.url).toBe("https://t3.example.com/mcp");
+  });
+
+  it("passes a chosen model as T3 Code's provider and model", async () => {
+    const server = fakeServer({ t3_thread_launch: LAUNCHED });
+    const worker = workerFor(server.fetch);
+    await worker.start({ ...START, model: "opencode/anthropic/claude-sonnet-5-5" });
+
+    expect(server.calls()[0]!.arguments).toMatchObject({
+      modelSelection: { instanceId: "opencode", model: "anthropic/claude-sonnet-5-5" },
+    });
+    await expect(worker.start({ ...START, model: "sonnet" })).rejects.toThrow(
+      'T3 Code needs a model written as provider/model, but got "sonnet". Pick one from the model list, or leave it empty to use the T3 Code project\'s default model.',
+    );
+  });
+
+  it("lists the models of every provider and marks the ones that can run", async () => {
+    const server = fakeServer({
+      orchestrator_capabilities: ok({
+        parentThreadId: null,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        providers: [
+          {
+            providerInstanceId: "claudeAgent",
+            driverKind: "claudeAgent",
+            displayName: "Claude",
+            models: [{ id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", options: [] }],
+            omittedModels: 10,
+            canRunChildTask: true,
+            canRunCrossProviderChildTask: true,
+            constraints: [],
+          },
+          {
+            providerInstanceId: "pi",
+            driverKind: "pi",
+            displayName: null,
+            models: [{ id: "default" }],
+            canRunChildTask: false,
+            canRunCrossProviderChildTask: false,
+            constraints: ["Provider instance is disabled."],
+          },
+        ],
+      }),
+    });
+
+    expect(await workerFor(server.fetch).models!()).toEqual([
+      { id: "claudeAgent/claude-sonnet-5-5", label: "Claude: Claude Sonnet 5.5", ready: true },
+      { id: "pi/default", label: "pi: default", ready: false },
+    ]);
+  });
+
+  it("queues a follow-up, or steers the running turn", async () => {
+    const server = fakeServer({
+      t3_thread_send: ok({
+        threadId: THREAD,
+        link: LINK,
+        messageId: "message:mcp:client%3Ab980:thread-send:t1-1",
+        runId: RUN,
+        status: "queued",
+        delivery: "queued",
+      }),
+    });
+    const worker = workerFor(server.fetch);
+    await worker.send(THREAD, "Also update the docs.", { key: "t1-1", steer: false });
+    await worker.send(THREAD, "Stop, use the other file.", { key: "t1-2", steer: true });
+
+    expect(server.calls()).toEqual([
+      {
+        name: "t3_thread_send",
+        arguments: {
+          threadId: THREAD,
+          message: "Also update the docs.",
+          mode: "queue",
+          clientRequestId: "t1-1",
+        },
+      },
+      {
+        name: "t3_thread_send",
+        arguments: {
+          threadId: THREAD,
+          message: "Stop, use the other file.",
+          mode: "auto",
+          clientRequestId: "t1-2",
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ["idle", "idle"],
+    ["preparing", "queued"],
+    ["queued", "queued"],
+    ["starting", "running"],
+    ["running", "running"],
+    ["waiting", "running"],
+    ["completed", "idle"],
+    ["interrupted", "cancelled"],
+    ["cancelled", "cancelled"],
+    ["rolled_back", "cancelled"],
+  ])("reads T3 status %s as %s with one short read", async (status, state) => {
+    const server = fakeServer({ t3_thread_read: threadRead({ status }) });
+    expect(await workerFor(server.fetch).status(THREAD)).toEqual({ state });
+    expect(server.calls()).toEqual([
+      { name: "t3_thread_read", arguments: { threadId: THREAD, limit: 1 } },
+    ]);
+  });
+
+  it("reports a pending approval or question as needing input", async () => {
+    const server = fakeServer({
+      t3_thread_read: threadRead({ status: "running", pendingRequestCount: 1 }),
+    });
+    expect(await workerFor(server.fetch).status(THREAD)).toEqual({
+      state: "needs_input",
+      note: `T3 Code is waiting for an approval or an answer. Reply in T3 Code: ${LINK}`,
+    });
+  });
+
+  it("does not ask for input once the run has ended", async () => {
+    const server = fakeServer({
+      t3_thread_read: threadRead({ status: "completed", pendingRequestCount: 1 }),
+    });
+    expect(await workerFor(server.fetch).status(THREAD)).toEqual({ state: "idle" });
+  });
+
+  it("reports a failed run with the error T3 Code recorded", async () => {
+    const server = fakeServer({
+      t3_thread_read: (args) =>
+        (args as { view?: string }).view === "activity"
+          ? threadRead({ status: "failed" }, [
+              item(4, "command_execution", "$ pnpm test"),
+              item(5, "error", "Claude usage limit reached. Resets at 6pm."),
+              item(6, "checkpoint", "[]"),
+            ])
+          : threadRead({ status: "failed" }),
+    });
+    expect(await workerFor(server.fetch).status(THREAD)).toEqual({
+      state: "failed",
+      note: "Claude usage limit reached. Resets at 6pm.",
+    });
+    expect(server.calls()[1]).toEqual({
+      name: "t3_thread_read",
+      arguments: { threadId: THREAD, view: "activity", limit: 20, maxCharsPerItem: 2000 },
+    });
+  });
+
+  it("returns the last reply of the latest run with its branch and pull request", async () => {
+    const pullRequest = {
+      projectId: PROJECT,
+      repository: "acme/shop",
+      number: 12,
+      url: "https://github.com/acme/shop/pull/12",
+    };
+    const server = fakeServer({
+      t3_thread_read: threadRead({ linkedPullRequest: pullRequest }, [
+        item(4, "assistant_message", "DONE-ONE", "run:thread:mcp%3Alaunch%3Ad4e6:ordinal:1"),
+        item(13, "user_message", "Now reply with DONE-TWO only."),
+        item(14, "assistant_message", "Looking at the cart code first."),
+        item(17, "assistant_message", "Fixed the total and ran the cart tests."),
+        item(18, "checkpoint", null),
+      ]),
+    });
+
+    expect(await workerFor(server.fetch).result(THREAD)).toEqual({
+      summary: "Fixed the total and ran the cart tests.",
+      branch: "tiny/hello-1",
+      pullRequestUrl: "https://github.com/acme/shop/pull/12",
+    });
+    expect(server.calls()).toEqual([
+      {
+        name: "t3_thread_read",
+        arguments: { threadId: THREAD, limit: 10, maxCharsPerItem: 20000 },
+      },
+    ]);
+  });
+
+  it("falls back to the watched pull request and to a plain summary", async () => {
+    const watched = fakeServer({
+      t3_thread_read: threadRead(
+        {
+          branch: null,
+          pullRequests: [
+            {
+              projectId: PROJECT,
+              repository: "acme/shop",
+              number: 15,
+              url: "https://github.com/acme/shop/pull/15",
+              source: "agent",
+              state: "open",
+              watching: true,
+              watchStartedAt: null,
+            },
+          ],
+        },
+        [item(0, "user_message", "Fix it.")],
+      ),
+    });
+    expect(await workerFor(watched.fetch).result(THREAD)).toEqual({
+      summary: "T3 Code finished without a final message.",
+      pullRequestUrl: "https://github.com/acme/shop/pull/15",
+    });
+  });
+
+  it("stops the thread the way T3 Code's Stop button does", async () => {
+    const server = fakeServer({
+      t3_thread_interrupt: ok({ threadId: THREAD, runId: RUN, status: "interrupt_requested" }),
+    });
+    await workerFor(server.fetch).cancel!(THREAD);
+    expect(server.calls()).toEqual([
+      { name: "t3_thread_interrupt", arguments: { threadId: THREAD, stop: true } },
+    ]);
+  });
+
+  it("tells the owner how to get a new token when T3 Code answers 401", async () => {
+    const fetch = (async () =>
+      json(
+        { error: "invalid_mcp_credential", message: "A valid T3 Code MCP credential is required." },
+        401,
+        { "www-authenticate": 'Bearer error="invalid_token"' },
+      )) as typeof globalThis.fetch;
+
+    await expect(workerFor(fetch).status(THREAD)).rejects.toThrow(
+      "T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. On the T3 Code machine run `t3 auth pairing create`, sign in at /mcp with that code, and save the new token in Settings, Code.",
+    );
+  });
+
+  it("passes on the reason when T3 Code refuses a tool call", async () => {
+    const server = fakeServer({
+      t3_thread_launch: refused(
+        "invalid_request",
+        "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models.",
+      ),
+    });
+    await expect(workerFor(server.fetch).start(START)).rejects.toThrow(
+      "T3 Code could not run t3_thread_launch: Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models. Fix that in T3 Code or in the project's Code settings, then try again.",
+    );
+  });
+
+  it("rejects a result that is not the shape T3 Code documents", async () => {
+    const server = fakeServer({ t3_thread_read: ok({ thread: { status: "paused" }, items: [] }) });
+    await expect(workerFor(server.fetch).status(THREAD)).rejects.toThrow(
+      "T3 Code sent an unexpected t3_thread_read result. Update T3 Code or @tiny-agents/t3code so they match.",
+    );
+  });
+
+  it("names the server when it cannot be reached", async () => {
+    const fetch = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof globalThis.fetch;
+    await expect(workerFor(fetch).status(THREAD)).rejects.toThrow(
+      "Could not reach T3 Code at https://t3.example.com/mcp (TypeError: fetch failed). Check that the server is running and the URL in Settings, Code is right.",
+    );
+  });
+
+  it("starts a new session when T3 Code has forgotten the old one", async () => {
+    const server = fakeServer({ t3_thread_read: threadRead({ status: "running" }) });
+    let restarted = false;
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string>;
+      if (restarted && headers["mcp-session-id"] === "e360b83b-5a80") {
+        restarted = false;
+        return json(
+          {
+            jsonrpc: "2.0",
+            id: 9,
+            error: {
+              code: -32600,
+              message:
+                "Unknown or expired MCP-Session-Id; send initialize without an MCP-Session-Id header to start a new session",
+            },
+          },
+          404,
+        );
+      }
+      return server.fetch(input, init);
+    }) as typeof globalThis.fetch;
+    const worker = workerFor(fetch);
+    await worker.status(THREAD);
+    restarted = true;
+
+    expect(await worker.status(THREAD)).toEqual({ state: "running" });
+    expect(server.sent.map((one) => one.body.method)).toEqual([
+      "initialize",
+      "notifications/initialized",
+      "tools/call",
+      "initialize",
+      "notifications/initialized",
+      "tools/call",
+    ]);
+  });
+
+  it("reads a reply sent as an event stream", async () => {
+    const fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { id?: number; method: string };
+      if (body.method === "notifications/initialized") return new Response("", { status: 202 });
+      const result =
+        body.method === "initialize"
+          ? { protocolVersion: "2025-06-18", capabilities: {} }
+          : threadRead({ status: "queued" });
+      const notice = { jsonrpc: "2.0", method: "notifications/message", params: { level: "info" } };
+      const reply = { jsonrpc: "2.0", id: body.id, result };
+      return new Response(
+        `event: message\ndata: ${JSON.stringify(notice)}\n\nevent: message\ndata: ${JSON.stringify(reply)}\n\n`,
+        { status: 200, headers: { "content-type": "text/event-stream" } },
+      );
+    }) as typeof globalThis.fetch;
+
+    expect(await workerFor(fetch).status(THREAD)).toEqual({ state: "queued" });
+  });
+});
