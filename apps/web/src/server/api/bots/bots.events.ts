@@ -29,3 +29,19 @@ export function publishBotChatEvent(botId: string, event: BotChatEvent): void {
     }
   }
 }
+
+export function onChatPosted(listener: (conversation: string) => void): () => void {
+  const listeners = app().chatPostListeners;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function announceChatPosted(conversation: string): void {
+  for (const listener of Array.from(app().chatPostListeners)) {
+    try {
+      listener(conversation);
+    } catch (error) {
+      logger.warn({ error, conversation }, "A chat post listener failed");
+    }
+  }
+}

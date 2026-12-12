@@ -186,6 +186,12 @@ export const useBotsStore = create<BotsState>((set, get) => {
             for (const listener of connectionListeners) listener(typed);
             return;
           }
+          if (typed.type === "chat.posted") {
+            if (get().bots.some((bot) => bot.conversationId === typed.conversation)) {
+              scheduleRefresh();
+            }
+            return;
+          }
           if (typed.type !== "activity") return;
           if (!("conversation" in typed)) {
             const busy = new Set(typed.busy);

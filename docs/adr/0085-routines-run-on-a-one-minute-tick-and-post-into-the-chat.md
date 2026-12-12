@@ -88,5 +88,9 @@ general: routines are their first caller, not their only one.
 - The `webhook` schedule is now `manual`. A webhook can be added to any
   routine; a manual routine has no clock and runs only by hand or by its
   webhook.
+- A post sends `chat.posted` on the events feed (`bots.routes.ts`) to viewers
+  who follow that chat, so an open sidebar shows the bot unread without a
+  reload. A post starts no turn, so it sends no `activity` event, and faking
+  one would run the turn-end steps on a chat that took no turn.
 - The Android app shows the new statuses; its wire fixtures were
   regenerated.

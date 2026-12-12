@@ -42,5 +42,6 @@ export type EventsFeedEvent =
     }
   | { type: "connection"; id: string; status: string; error?: string }
   | { type: "models.changed" }
+  | { type: "chat.posted"; conversation: string }
   | PingEvent
   | StreamErrorEvent;

@@ -181,6 +181,25 @@ describe("bots store — activity feed", () => {
     }
   });
 
+  it("shows a message posted into a chat as unread without a reload", async () => {
+    vi.useFakeTimers();
+    try {
+      const onEvent = feed();
+      onEvent({ type: "chat.posted", conversation: "42" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(listRequests()).toHaveLength(0);
+      nextListAnswers([
+        listEntry("b1", "7", { unread: true, lastMessagePreview: "**Digest** New items." }),
+      ]);
+      onEvent({ type: "chat.posted", conversation: "7" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(listRequests()).toHaveLength(1);
+      expect(useBotsStore.getState().bots[0]).toMatchObject({ unread: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("marks who is replying from the feed's opening snapshot", () => {
     useBotsStore.setState({ bots: [listEntry("b1", "7"), listEntry("b2", "8")] });
     const onEvent = feed();

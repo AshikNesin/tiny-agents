@@ -91,7 +91,7 @@ export function Routines() {
   return (
     <PageLayout
       title="Routines"
-      description="Run any bot on a schedule (once, daily, weekly, on an interval) or when a webhook is called. Times are in IST."
+      description="Run any bot on a schedule (once, daily, weekly, on an interval) or when a webhook is called, in each routine's own time zone."
       maxWidth="4xl"
       actions={
         <Button

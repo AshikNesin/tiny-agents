@@ -9,6 +9,7 @@ import {
 } from "./bots.conversation";
 import { previewText } from "./bots.list";
 import { updateBotRow } from "./bots.service";
+import { announceChatPosted } from "./bots.events";
 
 export function botChannel(rt: BotConversationRuntime & Pick<AgentRuntime, "post">): Channel {
   return {
@@ -29,6 +30,7 @@ export function botChannel(rt: BotConversationRuntime & Pick<AgentRuntime, "post
         lastActivityAt: new Date(),
         lastMessagePreview: previewText(text),
       });
+      announceChatPosted(String(conversationId));
       return { conversationId };
     },
 

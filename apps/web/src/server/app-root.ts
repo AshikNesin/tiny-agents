@@ -71,6 +71,7 @@ export interface App {
   turnBudgets: WeakMap<object, TurnBudget>;
   botViewers: Map<string, number>;
   botChatListeners: Map<string, Set<(event: BotChatEvent) => void>>;
+  chatPostListeners: Set<(conversation: string) => void>;
   openSseStreams: Set<SseStream<never>>;
   backgroundBotReleases: Set<Promise<void>>;
   liveAccess: Set<HeldLiveAccess>;
@@ -122,6 +123,7 @@ function emptyApp(): App {
     turnBudgets: new WeakMap(),
     botViewers: new Map(),
     botChatListeners: new Map(),
+    chatPostListeners: new Set(),
     openSseStreams: new Set(),
     backgroundBotReleases: new Set(),
     liveAccess: new Set(),
