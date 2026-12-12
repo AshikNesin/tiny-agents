@@ -4,7 +4,12 @@ import type { AppContext } from "@groot/core/types";
 import { Boom } from "@groot/core/errors";
 import { reply, routes } from "../routes";
 import { artifactEndpoints as E, artifactFrame } from "../../../shared/api/artifacts";
-import { artifactDetail, artifactVersion, restoreArtifact } from "./artifacts.service";
+import {
+  artifactDetail,
+  artifactLibrary,
+  artifactVersion,
+  restoreArtifact,
+} from "./artifacts.service";
 import { artifactFrameResponse } from "./artifacts.frame";
 
 const router = routes();
@@ -23,6 +28,8 @@ function parseSeq(raw: string | undefined): number {
   if (!Number.isInteger(seq) || seq < 1) throw Boom.badRequest("Invalid version");
   return seq;
 }
+
+router.on(E.list, (c) => reply(c, artifactLibrary()));
 
 router.on(E.detail, (c) => {
   const { botId, artifactId } = params(c);

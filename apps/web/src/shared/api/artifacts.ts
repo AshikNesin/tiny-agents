@@ -13,11 +13,25 @@ interface ArtifactVersionSummary {
   createdAt: string;
 }
 
+export interface ArtifactListItem {
+  id: string;
+  botId: string;
+  botName: string;
+  slug: string;
+  title: string;
+  name: string;
+  kind: ArtifactKind;
+  headSeq: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ArtifactDetail {
   id: string;
   botId: string;
   slug: string;
   title: string;
+  name: string;
   kind: ArtifactKind;
   language: string | null;
   headSeq: number;
@@ -41,6 +55,7 @@ export interface ArtifactRestoreBody {
 const artifact = "/bots/:id/artifacts/:artifactId";
 
 export const artifactEndpoints = {
+  list: endpoint<ArtifactListItem[]>()("get", "/artifacts"),
   detail: endpoint<ArtifactDetail>()("get", artifact),
   version: endpoint<ArtifactVersion>()("get", `${artifact}/versions/:seq`),
   restore: endpoint<ArtifactDetail, ArtifactRestoreBody>()("post", `${artifact}/restore`),

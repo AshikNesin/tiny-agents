@@ -8,6 +8,7 @@ A bot writes a document, diagram or page into a panel next to the chat. Artifact
 - `artifact-follow` a new version opens the panel (`data-testid="artifact-panel"`) on it.
 - `artifact-frame` HTML runs in `data-testid="artifact-frame"` (`sandbox="allow-scripts"`); its scripts work, `localStorage` throws `SecurityError`.
 - `artifact-source` the `Source` tab shows the content as text.
+- `artifact-library` the `Artifacts` page (`/artifacts`, in the sidebar) lists every bot's artifacts (`data-testid="artifact-library"`), newest change first, with file name, bot and version; search and a bot filter narrow it; a row opens the same panel beside the list. Owner only.
 - `artifact-restore` combobox `Version` → an old version shows `Viewing version N of M.` and `Restore as latest`, which writes a new version `restored by you`.
 
 ## How to get to it (user POV)

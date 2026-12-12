@@ -27,6 +27,7 @@ function detail(kind: ArtifactKind, headSeq: number): ArtifactDetail {
     botId: "b1",
     slug: "landing",
     title: "Landing page",
+    name: "landing.html",
     kind,
     language: null,
     headSeq,

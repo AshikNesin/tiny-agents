@@ -180,6 +180,50 @@ describe("artifacts", () => {
     );
   });
 
+  it("lists every bot's artifacts for the owner's Artifacts page, newest change first", async () => {
+    const { bot, ref } = await seedArtifact();
+    const other = await seedBot({ name: "Writer" });
+    const page = await artifactStore.create(other.conversationId!, {
+      idempotencyKey: "key-page",
+      title: "Counter",
+      name: "counter.html",
+      content: "<p>0</p>",
+    });
+    await db
+      .update(artifacts)
+      .set({ updatedAt: new Date(Date.now() - 60_000) })
+      .where(eq(artifacts.id, page.id));
+    await artifactStore.commit(bot.conversationId!, {
+      idempotencyKey: "key-bump",
+      slug: ref.slug,
+      baseSeq: 1,
+      op: "edit",
+      content: "# Plan\n",
+    });
+
+    const listed = await asOwner("/api/v1/artifacts");
+    expect(listed.status).toBe(200);
+    expect(
+      listed.body.data.map((a: Data) => [a.slug, a.title, a.name, a.kind, a.headSeq, a.botName]),
+    ).toEqual([
+      [ref.slug, "Trip plan", "trip-plan.md", "markdown", 2, bot.name],
+      [page.slug, "Counter", "counter.html", "html", 1, "Writer"],
+    ]);
+  });
+
+  it("does not show the Artifacts page's list to a guest", async () => {
+    await seedArtifact();
+    const email = `artifacts-list-guest-${Date.now()}@example.com`;
+    const created = await asOwner("/api/v1/people", {
+      method: "POST",
+      json: { name: "Sam", email, password: "secret-pass" },
+    });
+    made.push(created.body.data.id);
+    const guestToken = await authToken(email, created.body.data.id);
+    const listed = await api(app, "/api/v1/artifacts", { token: guestToken });
+    expect(listed.status).toBe(403);
+  });
+
   it("does not serve an artifact under another bot", async () => {
     const { ref } = await seedArtifact();
     const other = await seedBot();

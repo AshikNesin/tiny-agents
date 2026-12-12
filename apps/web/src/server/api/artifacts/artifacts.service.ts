@@ -7,9 +7,10 @@ import {
   type ArtifactRef,
   type ArtifactSnapshot,
 } from "@tiny-agents/agent";
-import { artifacts, artifactSeen, artifactVersions, db } from "../../db";
+import { artifacts, artifactSeen, artifactVersions, bots, db } from "../../db";
 import type {
   ArtifactDetail,
+  ArtifactListItem,
   ArtifactVersion,
   ArtifactVersionOp,
 } from "../../../shared/api/artifacts";
@@ -246,6 +247,30 @@ export function listArtifacts(botId: string, conversationId: string): ArtifactRe
     .map((row) => refOf(row, row.headSeq, conversationId));
 }
 
+const LIBRARY_LIMIT = 500;
+
+export function artifactLibrary(): ArtifactListItem[] {
+  return db
+    .select({ artifact: artifacts, botName: bots.name })
+    .from(artifacts)
+    .innerJoin(bots, eq(bots.id, artifacts.botId))
+    .orderBy(desc(artifacts.updatedAt))
+    .limit(LIBRARY_LIMIT)
+    .all()
+    .map(({ artifact: row, botName }) => ({
+      id: row.id,
+      botId: row.botId,
+      botName,
+      slug: row.slug,
+      title: row.title,
+      name: nameOf(row),
+      kind: row.kind,
+      headSeq: row.headSeq,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+}
+
 function ownedRow(botId: string, artifactId: string): ArtifactRow {
   const row = db
     .select()
@@ -275,6 +300,7 @@ export function artifactDetail(botId: string, artifactId: string): ArtifactDetai
     botId: row.botId,
     slug: row.slug,
     title: row.title,
+    name: nameOf(row),
     kind: row.kind,
     language: row.language,
     headSeq: row.headSeq,

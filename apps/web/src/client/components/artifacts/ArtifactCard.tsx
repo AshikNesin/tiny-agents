@@ -4,7 +4,7 @@ import { cn } from "@groot/ui/lib/utils";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { useArtifactPanel } from "../../store/artifacts";
 
-const ICONS: Record<string, typeof FileText> = {
+export const ARTIFACT_ICONS: Record<string, typeof FileText> = {
   markdown: FileText,
   code: FileCode2,
   html: Globe,
@@ -19,7 +19,7 @@ export function ArtifactCard({
 }) {
   const { artifact } = call;
   const show = useArtifactPanel((s) => s.show);
-  const Icon = ICONS[artifact.kind] ?? FileText;
+  const Icon = ARTIFACT_ICONS[artifact.kind] ?? FileText;
   return (
     <div
       className="border-border flex max-w-md min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5"

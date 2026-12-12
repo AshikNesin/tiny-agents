@@ -10,6 +10,7 @@ function detail(botId: string, id: string): ArtifactDetail {
     botId,
     slug: "notes",
     title: "Notes",
+    name: "notes.md",
     kind: "markdown",
     language: null,
     headSeq: 2,
