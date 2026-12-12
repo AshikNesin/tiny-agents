@@ -18,11 +18,13 @@ import {
 } from "@earendil-works/pi-durable/codemode";
 import type { Capability, CapabilityInfo } from "./capabilities";
 import { errorText } from "./tool-text";
+import { CALL_TOOL_NAME } from "./wire";
+
+export { CALL_TOOL_NAME };
 
 export const TOOLS_CAPABILITY = "tools";
 export const CODEMODE_NAME = CODEMODE_TOOL_NAME;
 export const FIND_TOOLS_NAME = "find_tools";
-export const CALL_TOOL_NAME = "call_tool";
 
 export const PI_ONLY_TOOL_NAMES = new Set<string>([CODEMODE_NAME, FIND_TOOLS_NAME, CALL_TOOL_NAME]);
 

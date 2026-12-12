@@ -61,7 +61,10 @@ That design had four structural costs:
    Both `codemode` and `call_tool` are `allowByDefault: true` (and `find_tools`
    is `readOnly: true`) because they perform no side effects themselves; every
    nested tool call enforces the target tool's own `ToolGate` policy,
-   owner-only check, approval card, hooks, and secret redaction.
+   owner-only check, approval card, hooks, and secret redaction. The card for
+   a `call_tool` call names the target tool, and its "Always allow" grants the
+   target tool, which is the name the gate checks (`gatedCall` in
+   `packages/agent/src/wire.ts`).
 
 3. **Direct vs. cataloged (`callers: ["tools"]`) split with namespaces:**
    - `defineToolkit` always attaches `Extension.namespace` (`{ name: id,
