@@ -59,6 +59,7 @@ import type {
   AgentEngine,
   CompiledConversation,
   EngineHost,
+  EnginePost,
   EngineSubmission,
   HarnessEngine,
   HarnessPlugin,
@@ -654,6 +655,14 @@ export class AgentRuntime {
     const engine = this.#engineFor(ref);
     if ((await engine.submit(ref, fitted)) === "accepted") return;
     await this.#pi.submit(ref, fitted);
+  }
+
+  async post(ref: ConversationRef, input: EnginePost): Promise<void> {
+    const engine = this.#engineFor(ref);
+    if (!engine.post) {
+      throw new Error(`Conversation ${ref} runs on a harness that cannot take posted messages.`);
+    }
+    await engine.post(ref, input);
   }
 
   async #fitImages(input: EngineSubmission): Promise<EngineSubmission> {

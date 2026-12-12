@@ -10,7 +10,9 @@ function blockedReasonOf(calls: ChatToolCall[] | undefined): string | undefined 
 }
 
 export function finishedReplyOf(message: ChatMessage): FinishedReply | undefined {
-  if (message.role !== "assistant" || message.status === "streaming") return undefined;
+  if (message.role !== "assistant" || message.status === "streaming" || message.posted) {
+    return undefined;
+  }
   const error = message.status === "error" ? message.error : undefined;
   const refused = message.toolCalls
     ?.filter((call) => call.approval === "refused")
@@ -70,7 +72,7 @@ export function finishedReplyTo(
       closed = true;
       break;
     }
-    if (message.role !== "assistant") continue;
+    if (message.role !== "assistant" || message.posted) continue;
     last = message;
     const reply = finishedReplyOf(message);
     if (!reply) continue;

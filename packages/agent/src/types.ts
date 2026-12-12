@@ -136,6 +136,7 @@ export interface ChatMessage {
   marker?: "compaction";
   quiet?: true;
   sent?: string[];
+  posted?: true;
 }
 
 export interface QueuedMessage {
