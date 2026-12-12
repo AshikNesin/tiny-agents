@@ -70,19 +70,36 @@ function reduce(events: ChatEvent[]): ChatState | undefined {
   return state;
 }
 
-async function chat(store: ArtifactStore, replies: ReturnType<typeof fauxAssistantMessage>[]) {
+async function chat(
+  store: ArtifactStore,
+  replies: ReturnType<typeof fauxAssistantMessage>[],
+  options: { cataloged?: boolean } = {},
+) {
   const queue = replies.map((message) =>
     message.content.some((b) => b.type === "toolCall")
       ? { ...message, stopReason: "toolUse" as const }
       : message,
   );
   const events: ChatEvent[] = [];
-  const runtime = await openTestRuntime({
-    storePath: ":memory:",
-    extensions: [createArtifactsToolkit(store).extension],
-    respondWith: () => (queue.length > 1 ? queue.shift()! : queue[0]!),
+  const respondWith = () => (queue.length > 1 ? queue.shift()! : queue[0]!);
+  const runtime = options.cataloged
+    ? await openTestRuntime({
+        storePath: ":memory:",
+        capabilities: [createArtifactsToolkit(store)],
+        respondWith,
+      })
+    : await openTestRuntime({
+        storePath: ":memory:",
+        extensions: [createArtifactsToolkit(store).extension],
+        respondWith,
+      });
+  const ref = await runtime.createConversation({
+    modelId: TEST_MODEL,
+    systemPrompt: "",
+    ...(options.cataloged
+      ? { capabilities: { enabled: ["artifacts", "tools"], permissions: {} } }
+      : {}),
   });
-  const ref = await runtime.createConversation({ modelId: TEST_MODEL, systemPrompt: "" });
   const sub = await runtime.watchChat(ref, (batch) => {
     events.push(...batch);
   });
@@ -136,6 +153,31 @@ describe("artifact tools", () => {
         "edit_artifact",
         "done",
         { id: "art-1", slug: "trip-plan", title: "Trip plan", kind: "markdown", seq: 2 },
+      ],
+    ]);
+  }, 15_000);
+
+  it("shows the artifact card when the model reaches the tool through call_tool", async () => {
+    const store = memoryStore();
+    const { calls } = await chat(
+      store,
+      [
+        fauxAssistantMessage([
+          fauxToolCall("call_tool", {
+            name: "create_artifact",
+            arguments: { slug: "trip-plan", title: "Trip plan", kind: "markdown", content: PLAN },
+          }),
+        ]),
+        fauxAssistantMessage([fauxText("Done.")]),
+      ],
+      { cataloged: true },
+    );
+
+    expect(calls.map((call) => [call.name, call.status, call.artifact])).toEqual([
+      [
+        "call_tool",
+        "done",
+        { id: "art-1", slug: "trip-plan", title: "Trip plan", kind: "markdown", seq: 1 },
       ],
     ]);
   }, 15_000);

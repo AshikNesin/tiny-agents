@@ -92,7 +92,8 @@
                   },
                   "status": "done",
                   "output": "Created task [<id3>] Buy milk · medium · todo",
-                  "durationMs": "<ms>"
+                  "durationMs": "<ms>",
+                  "approval": "yolo"
                 }
               ],
               "status": "done",

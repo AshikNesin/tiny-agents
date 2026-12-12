@@ -144,9 +144,10 @@
                       "title": "Sell the car"
                     }
                   },
-                  "status": "error",
+                  "status": "denied",
                   "output": "The owner denied this create_task call. Do not retry it unless asked.",
-                  "durationMs": "<ms>"
+                  "durationMs": "<ms>",
+                  "approval": "denied"
                 }
               ],
               "status": "done",
