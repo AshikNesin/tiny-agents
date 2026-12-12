@@ -1,5 +1,12 @@
 # @tiny-agents/claude-code
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [[`f667d36`](https://github.com/AshikNesin/tiny-agents/commit/f667d36d256f2be81a0b51a6637d60ef1663f654)]:
+  - @tiny-agents/agent@1.5.0
+
 ## 0.1.2
 
 ### Patch Changes
