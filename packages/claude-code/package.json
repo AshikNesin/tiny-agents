@@ -1,6 +1,6 @@
 {
   "name": "@tiny-agents/claude-code",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "The Claude Code harness, packaged the way a third-party plugin would be: it runs a bot's turns on a Claude subscription through the Claude worker, and reaches tiny-agents only through @tiny-agents/agent's public harness host (journal, state, tools). It never imports pi-durable or the agent's internals.",
   "type": "module",

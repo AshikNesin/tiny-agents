@@ -1,5 +1,34 @@
 # @tiny-agents/sandbox
 
+## 0.4.0
+
+### Minor Changes
+
+- [#764](https://github.com/AshikNesin/tiny-agents/pull/764) [`353ef5c`](https://github.com/AshikNesin/tiny-agents/commit/353ef5c5339c944b4556a79ea2a4760ab723a543) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Collapse the browser toolkit to code-mode `browser_run`, human-in-the-loop `browser_handoff`, and origin-bound vault tools (`browser_fill_secret`, `browser_enter_code`, `browser_save_secret`, `request_credentials`), retiring the 11 single-action browser tools. Upgrade `browser_run` with `readText`, `scroll`, `waitFor`, tabs, inline screenshots, guarded raw `cdp()`, and a per-chat scratch `store`; add `interactive` and topmost-modal snapshot scoping, OS-wide local browser discovery, stale lock cleanup, and blind browser-to-vault secret capture.
+
+- [#769](https://github.com/AshikNesin/tiny-agents/pull/769) [`ad5f8a7`](https://github.com/AshikNesin/tiny-agents/commit/ad5f8a7fd8e9db66b1df9d56a964343f20b2a721) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Rebuild the sandbox toolkit around `exec` (session snapshots, `yield_ms` auto-backgrounding, middle-out truncation, benign/signal exit notes, untrusted output fencing), `process` (`from_offset` cursor reads, wait/list/kill), `read_file` (line-ranged), `edit_file`, atomic `write_file`, and QuickJS `codemode`, sharing read/edit helpers with `coding.ts`. Add a transport-neutral `SandboxRuntime` (`localRuntime` / `sshRuntime`), a local OS-isolated runtime (`bwrap` on Linux / Seatbelt on macOS) wired as the `local` sandbox place plugin, and a fail-closed host-side HTTP/CONNECT egress and credential proxy.
+
+- [#776](https://github.com/AshikNesin/tiny-agents/pull/776) [`abb77e4`](https://github.com/AshikNesin/tiny-agents/commit/abb77e46a9b6e7a1685f4f7d7097ab97c548aeec) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Complete Vault v2 proxy custody, tool consolidation, and master-key storage (ADR 0079):
+  
+  - Add pure-Node X.509 local CA (`generateLocalCa`) and `tlsIntercept: true` HTTPS `CONNECT` credential substitution to `startEgressProxy`, plus host-mediated read-only SSH signing via `startSshAgentProxy` (`SSH_AUTH_SOCK`).
+  - Wire TLS CA trust and `SSH_AUTH_SOCK` into `sandbox` `exec`, and add `vault.ref(handle)` (`⟦vault:handle⟧`) exit substitution to `codemode` `sandbox.fetch`.
+  - Add the consolidated deferred `vault` tool (`search`, `bind`, `fill`, `request`, `capture`) to `createVaultToolkit`.
+  - Add the OS Keychain (macOS) / Secret Service (Linux) / DPAPI (Windows) master-key storage cascade for `SECRETS_KEY` with automatic fallback to `0600` `secrets.json` (`SECRETS_DISABLE_OS_KEYCHAIN=1` to opt out).
+
+### Patch Changes
+
+- [#780](https://github.com/AshikNesin/tiny-agents/pull/780) [`86f2814`](https://github.com/AshikNesin/tiny-agents/commit/86f2814e575763ae6dafb1c1048486beb3f8d4e8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The computer is driven by what is on screen, not by pictures of it (ADR 0082). The fifteen single-action `computer_*` tools are replaced by two: `computer_ax` reads the desktop's accessibility tree as text, with a ref per element, and runs a batch of clicks, fills, keys and window actions in one call, answering with only the lines that changed; `computer_gui` is the screenshot fallback, and its clicks carry the id of the frame their coordinates came from, so nothing is clicked once a window has moved. `computer_fill_secret` and `computer_request_takeover` are unchanged. Reading never asks for approval; closing a window, a closing shortcut and reading the clipboard always ask (`packages/agent/src/toolkits/computer.ts`). An owner who takes over stops a batch that is still running.
+  
+  A small helper script on the VM does the work (`packages/computer-sdk/src/helper-script.ts`); the desktop stack is now `COMPUTER_STACK_VERSION` v2, so a VM installs the accessibility packages listed in `COMPUTER_PACKAGES` (`packages/computer-sdk/src/vm-setup.ts`) on its next start, and the prebuilt sandbox image must be rebuilt. `@tiny-agents/computer-sdk` gains `computer.ax.observe`, `computer.ax.act`, `computer.capture` and `computer.gui`.
+  
+  Screenshots small enough for a many-image request are no longer dropped three at a time: a request keeps them until the ceiling in `packages/agent/src/context-trim.ts`, then retires a batch at once, so a desktop run stops rewriting the cached prompt.
+  
+  The desktop's Chrome now publishes its toolbar and page text, so a page open on the desktop reads as text too. A part of the screen with nothing to read (an icon grid, a canvas) is listed as `pixels only` with the region to zoom into. `computer_ax act` with `recipe: true` returns a confirmed batch aimed by name, ready to run again or to keep with `save_skill`. Fixed: an app started from the desktop tools was given relative config folders, with which Chromium did not open.
+- Updated dependencies [[`353ef5c`](https://github.com/AshikNesin/tiny-agents/commit/353ef5c5339c944b4556a79ea2a4760ab723a543), [`86f2814`](https://github.com/AshikNesin/tiny-agents/commit/86f2814e575763ae6dafb1c1048486beb3f8d4e8), [`0ee7278`](https://github.com/AshikNesin/tiny-agents/commit/0ee727872f229a280a04dfe8ecc67a2554010480), [`ad5f8a7`](https://github.com/AshikNesin/tiny-agents/commit/ad5f8a7fd8e9db66b1df9d56a964343f20b2a721), [`5acfd96`](https://github.com/AshikNesin/tiny-agents/commit/5acfd963a59cefb2e239a7fddb711a213ef8fafc), [`abb77e4`](https://github.com/AshikNesin/tiny-agents/commit/abb77e46a9b6e7a1685f4f7d7097ab97c548aeec)]:
+  - @tiny-agents/browser-sdk@0.2.0
+  - @tiny-agents/computer-sdk@0.2.0
+  - @tiny-agents/sandbox-sdk@0.2.0
+
 ## 0.3.2
 
 ### Patch Changes
