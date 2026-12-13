@@ -219,6 +219,42 @@ describe("Tasks page", () => {
     expect(screen.queryByText("task page t9")).toBeNull();
   });
 
+  it("asks a bot's question on Home and points to the task for a reply instead", async () => {
+    tasksAre([handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } })]);
+    api.get("/tasks/:id/thread", () => ({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["ask_owner"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "ask_owner",
+              args: {},
+              status: "awaiting_answer",
+              taskId: 5,
+              questions: [{ question: "Window or aisle?", options: [{ label: "Window" }] }],
+            },
+          ],
+        },
+      ],
+      waits: [{ kind: "question", taskId: 5 }],
+      busy: true,
+    }));
+    mount();
+
+    const card = await screen.findByRole("group", { name: "Questions from Travel" });
+    expect(within(card).getByText("Window or aisle?")).toBeInTheDocument();
+    expect(
+      within(card).getByText("Or open the task and reply to skip these questions."),
+    ).toBeInTheDocument();
+  });
+
   it("says what code is waiting on when a task's code run needs you", async () => {
     tasksAre([
       handed({
@@ -238,6 +274,16 @@ describe("Tasks page", () => {
 
     const needs = await section("Needs you");
     expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
+  });
+
+  it("lists a task that went wrong as one row when no card waits under it", async () => {
+    tasksAre([handed({ state: "needs_you", trouble: "The check URL could not be fetched" })]);
+    api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+    mount();
+
+    const needs = await section("Needs you");
+    await waitFor(() => expect(api.sent("GET", "/tasks/t9/thread")).toHaveLength(1));
+    expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("counts live schedules and lists paused ones on the Scheduled tab", async () => {
@@ -459,7 +505,7 @@ describe("Tasks page", () => {
     mount();
 
     expect(await screen.findByLabelText("Brief")).toHaveTextContent(
-      "1 need you · 1 ready for review · 1 waiting on someone else",
+      "1 needs you · 1 ready for review · 1 waiting on someone else",
     );
   });
 

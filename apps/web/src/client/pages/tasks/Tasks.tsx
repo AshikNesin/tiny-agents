@@ -463,9 +463,7 @@ function InboxItem({
     return (
       <>
         <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />
-        <li className="list-none">
-          <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
-        </li>
+        <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
       </>
     );
   }

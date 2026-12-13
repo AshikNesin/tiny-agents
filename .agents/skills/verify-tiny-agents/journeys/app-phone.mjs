@@ -1,9 +1,10 @@
 // Feature: account-shell (features/account-shell.md), on a phone: each page has one menu button,
-// and a Settings link opened straight from the address bar lands on its own section.
+// a Settings link opened straight from the address bar lands on its own section, and a
+// watch's page keeps its title readable beside all of its header controls.
 import { devices } from "@playwright/test";
 import { journey, expect, login } from "../scripts/lib.mjs";
 
-await journey("app-phone", async ({ page: desktop, step, cleanup }) => {
+await journey("app-phone", async ({ page: desktop, step, cleanup, api, stamp }) => {
   const context = await desktop
     .context()
     .browser()
@@ -31,4 +32,30 @@ await journey("app-phone", async ({ page: desktop, step, cleanup }) => {
     await expect(page).toHaveURL(/\/settings\/notifications$/);
   });
   await page.screenshot({ path: `${dir}/settings-link.png` });
+
+  await step("setup: a bot and a watch it keeps, via the API", async () => {
+    const { defaultModelId } = await api.get("/models");
+    const bot = await api.post("/bots", { name: `Watcher ${stamp}`, modelId: defaultModelId });
+    cleanup(() => api.delete(`/bots/${bot.id}`));
+    await api
+      .post("/bots", { name: `Other ${stamp}`, modelId: defaultModelId })
+      .then((other) => cleanup(() => api.delete(`/bots/${other.id}`)));
+    const { task } = await api.post("/tasks/hand-over", {
+      text: `Flight prices to Tokyo in March ${stamp}`,
+      botId: bot.id,
+      watch: true,
+    });
+    cleanup(() => api.delete(`/tasks/${task.id}`));
+    await page.goto(`/tasks/${task.id}`);
+  });
+
+  await step("a watch's title keeps most of the header's width beside its controls", async () => {
+    const title = page.getByRole("heading", { level: 1, name: /^Flight prices to Tokyo/ });
+    await expect(title).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Make a webhook URL" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
+    const box = await title.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(180);
+  });
+  await page.screenshot({ path: `${dir}/watch-header.png` });
 });

@@ -11,6 +11,7 @@ import {
 } from "@groot/ui/dialog";
 import { errorMessage } from "../../lib/errors";
 import { tasksApi } from "../../lib/tasks-api";
+import { CopyButton } from "../../components/CopyButton";
 
 export function WatchHook({ taskId }: { taskId: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export function WatchHook({ taskId }: { taskId: string }) {
         size="sm"
         disabled={busy}
         aria-label="Make a webhook URL"
+        title="Make a webhook URL"
         onClick={() => void make()}
       >
         <Webhook className="size-4" />
@@ -43,16 +45,19 @@ export function WatchHook({ taskId }: { taskId: string }) {
           <DialogHeader>
             <DialogTitle>Webhook URL</DialogTitle>
             <DialogDescription>
-              Anything that POSTs to this URL makes the bot look again at once, at most once a
-              minute. Making a new URL stops the old one.
+              Copy it now: it is shown only once. Anything that POSTs to this URL makes the bot look
+              again at once, at most once a minute. Making a new URL stops the old one.
             </DialogDescription>
           </DialogHeader>
-          <Input
-            readOnly
-            value={url ?? ""}
-            aria-label="Webhook URL"
-            onFocus={(e) => e.target.select()}
-          />
+          <div className="flex gap-2">
+            <Input
+              readOnly
+              value={url ?? ""}
+              aria-label="Webhook URL"
+              onFocus={(e) => e.target.select()}
+            />
+            <CopyButton text={url ?? ""} label="Copy webhook URL" />
+          </div>
         </DialogContent>
       </Dialog>
     </>

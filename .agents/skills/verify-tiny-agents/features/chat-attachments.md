@@ -4,7 +4,7 @@ A user attaches images and files to a chat message from the composer's `+` menu 
 
 ## Sub-features
 
-- `attach-stage` stages an image through `Add files or mention a bot` → `Add files or images` (the OS file chooser): thumbnail `data-testid=staged-image` in `data-testid=staged-strip`.
+- `attach-stage` stages an image through `Add files` (`Add files or mention a bot` when another bot can be mentioned) → `Add files or images` (the OS file chooser): thumbnail `data-testid=staged-image` in `data-testid=staged-strip`.
 - `attach-send` sends image + text: the bubble carries button `Enlarge <name>` and the bot replies.
 - `attach-reload` re-renders the image from the server after a reload (the image really loads, `naturalWidth > 0`).
 - `attach-image-only` sends an image with no text; the bot list preview reads `[Image] <name>` until the reply lands; two image-only sends don't swallow each other.
@@ -16,7 +16,7 @@ A user attaches images and files to a chat message from the composer's `+` menu 
 
 ## How to get to it (user POV)
 
-- Open a bot's chat (`/chats/<botId>`), press the `+` button (`Add files or mention a bot`) → `Add files or images`. Paste into the composer and drag-and-drop onto the chat (overlay `Drop files to attach`) stage files too.
+- Open a bot's chat (`/chats/<botId>`), press the `+` button (`Add files`, or `Add files or mention a bot` when there is another bot) → `Add files or images`. Paste into the composer and drag-and-drop onto the chat (overlay `Drop files to attach`) stage files too.
 
 ## Driving it with ta-verify
 
@@ -24,7 +24,7 @@ Preconditions:
 
 - Baseline run, doctor OK, signed in. A bot of the journey's own (`setup:` via `POST /api/v1/bots` with the default model from `GET /api/v1/models`).
 
-- **Stage.** `page.waitForEvent("filechooser")`, click `Add files or mention a bot` → menuitem `Add files or images`, `setFiles(...)`. Wait for `Send message` to be enabled (upload settled).
+- **Stage.** `page.waitForEvent("filechooser")`, click the `+` button (name starts `Add files`) → menuitem `Add files or images`, `setFiles(...)`. Wait for `Send message` to be enabled (upload settled).
 - **Send image + text.** Fill composer `Message <bot>`, click `Send message`. The strip disappears; `Enlarge <name>` shows; `Echo: …` arrives.
 - **Reload.** `page.reload()`; the `img` inside `Enlarge <name>` is visible with `naturalWidth > 0`.
 - **Image-only.** Stage, click `Send message` with no text. Poll `GET /api/v1/bots` (100 ms) for `lastMessagePreview === "[Image] <name>"`. Reload; still rendered.

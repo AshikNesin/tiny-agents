@@ -252,6 +252,19 @@ describe("a task's page", () => {
     );
   });
 
+  it("offers files, not a mention, from the reply box's + button", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Money")] });
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Add files" }));
+
+    expect(await screen.findByRole("menuitem", { name: /Add files or images/ })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: /Mention a bot/ })).toBeNull();
+  });
+
   it("sends a file with the reply", async () => {
     api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
     threadIs({ messages: [], waits: [], busy: false });
@@ -388,6 +401,10 @@ describe("a task's page", () => {
     mount();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full.");
+    expect(screen.getByRole("link", { name: "Started by a schedule" })).toHaveAttribute(
+      "href",
+      "/tasks?tab=scheduled",
+    );
     const box = await screen.findByPlaceholderText("Tell Travel what to do about it");
     await user.type(box, "Clear old snapshots{Enter}");
 
@@ -412,6 +429,14 @@ describe("a task's page", () => {
       "https://app.test/api/v1/watches/hooks/abc",
     );
     expect(api.sent("POST", "/tasks/t9/hook")).toHaveLength(1);
+    expect(within(dialog).getByText(/shown only once/)).toBeInTheDocument();
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    try {
+      await user.click(within(dialog).getByRole("button", { name: "Copy webhook URL" }));
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+    }
+    expect(await navigator.clipboard.readText()).toBe("https://app.test/api/v1/watches/hooks/abc");
   });
 
   it("offers no webhook on a task that is not a watch", async () => {

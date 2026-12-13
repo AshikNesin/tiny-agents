@@ -43,7 +43,11 @@ export function TaskWaitsInPlace({
     },
     [refresh, onChanged],
   );
-  const actions = useTaskOwnerActions(task, changed);
+  const taskActions = useTaskOwnerActions(task, changed);
+  const actions = useMemo(
+    () => ({ ...taskActions, skipHint: "Or open the task and reply to skip these questions." }),
+    [taskActions],
+  );
   const labels = useToolLabels();
   const open = (thread.latest?.messages ?? []).flatMap((message) =>
     (message.toolCalls ?? []).filter((call) => WAITING.has(call.status)),
@@ -52,11 +56,11 @@ export function TaskWaitsInPlace({
   const botName = task.bot?.name ?? "The bot";
   return (
     <OwnerActionsProvider actions={actions}>
-      <div className="flex flex-col gap-2 px-4 pb-3 pl-12">
+      <li className="flex list-none flex-col gap-2 px-4 pb-3 pl-12">
         {open.map((call) => (
           <ToolRow key={call.id} call={call} labels={labels} botName={botName} />
         ))}
-      </div>
+      </li>
     </OwnerActionsProvider>
   );
 }
