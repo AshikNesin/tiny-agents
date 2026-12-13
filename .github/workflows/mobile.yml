@@ -62,6 +62,13 @@ jobs:
       - uses: ./.github/actions/android-sdk
       # Gradle (-Xmx4g), Kotlin and the test JVMs outgrow a 4 GB runner.
       - uses: ./.github/actions/swap
+      # Robolectric downloads its android-all jar at test time, and repo1.maven.org answers
+      # the shared runner IPs with HTTP 429. The kit's TestConventionPlugin reads this
+      # machine-level override; Google's Maven Central mirror serves the same artifacts.
+      - name: Point Robolectric at Google's Maven Central mirror
+        run: |
+          mkdir -p "$GRADLE_USER_HOME"
+          echo "robolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2" >> "$GRADLE_USER_HOME/gradle.properties"
       - name: Lint and unit tests (JUnit, Robolectric, Compose UI)
         working-directory: mobile/android
         run: ./gradlew lintDebug testDebugUnitTest --console=plain

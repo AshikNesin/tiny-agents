@@ -34,8 +34,6 @@ import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.NotificationSettingsView
 import groot.mobile.data.api.OwnerTask
-import groot.mobile.data.api.PastChat
-import groot.mobile.data.api.PastChatView
 import groot.mobile.data.api.PullConversation
 import groot.mobile.data.api.PullThread
 import groot.mobile.data.api.PushoverStatus
@@ -176,18 +174,6 @@ class WireFixturesTest {
         val page = parsed<ChatPage>("get-bots-id-messages")
         assertEquals(listOf("hello"), page.messages.map { it.text })
         assertEquals(snapshot.state.messages[0].id, page.messages[0].id)
-    }
-
-    @Test
-    fun `past chats parse`() {
-        val chats = parsed<List<PastChat>>("get-bots-id-chats")
-        assertEquals(listOf("first"), chats.map { it.title })
-        assertEquals(2, chats[0].messageCount)
-        assertEquals(now, chats[0].endedAt)
-
-        val view = parsed<PastChatView>("get-bots-id-chats-chatid")
-        assertEquals(chats[0].id, view.chat.id)
-        assertEquals(listOf("first", "Echo: first"), view.state.messages.map { it.text })
     }
 
     @Test
@@ -462,6 +448,8 @@ class WireFixturesTest {
 
         fun list(parse: (JSONObject) -> Any?): (Any) -> Any? = { (it as JSONArray).mapObjects(parse) }
 
+        val NOT_READ_BY_THE_APP: (Any) -> Any? = { null }
+
         val PARSERS: Map<String, (Any) -> Any?> = mapOf(
             "endpoints" to list { it.string("method") to it.string("path") },
             "get-auth-me" to obj(SessionUser::from),
@@ -470,8 +458,8 @@ class WireFixturesTest {
             "get-bots-id-artifacts-artifactid-versions-seq" to obj(ArtifactVersion::from),
             "get-bots" to list(BotListEntry::from),
             "get-bots-id" to obj(Bot::from),
-            "get-bots-id-chats" to obj { it.arr("chats").mapObjects(PastChat::from) },
-            "get-bots-id-chats-chatid" to obj(PastChatView::from),
+            "get-bots-id-chats" to NOT_READ_BY_THE_APP,
+            "get-bots-id-chats-chatid" to NOT_READ_BY_THE_APP,
             "get-memory-pages" to obj(MemoryPages::from),
             "get-bots-id-messages" to obj(ChatPage::from),
             "get-bots-id-stream" to obj(BotStreamEvent::from),
@@ -528,9 +516,9 @@ class WireFixturesTest {
             "get-bots-id" to setOf(
                 "$.home", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
                 "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.projectId", "$.updatedAt",
+                "$.autoReview", "$.yoloByDefault", "$.toolPermissions",
             ),
             "get-bots-id-browser" to setOf("$.profile"),
-            "get-bots-id-chats-chatid" to setOf("$.state.cursor"),
             "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-stream" to setOf("$.state.cursor"),
             "get-browser" to setOf("$.browsers[].bots[].id"),

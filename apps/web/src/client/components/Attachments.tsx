@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, FileText, Loader2, X } from "lucide-react";
+import { Download, FileText, X } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import type { AttachmentRef } from "../lib/chat-types";
 import { uploadUrl } from "../lib/uploads-api";
 import { humanSize, type StagedUpload } from "../lib/staged-uploads";
 import { FilePreviewDialog, statusLabel, useUploadStatus } from "./FilePreview";
+import { Spinner } from "./ui/spinner";
 
 const NO_FILE: AttachmentRef = { uploadId: "", kind: "image", name: "", mimeType: "", size: 0 };
 
@@ -51,7 +52,7 @@ export function StagedAttachment({
       )}
       {uploading && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-          <Loader2 className="size-5 animate-spin" />
+          <Spinner className="size-5" aria-label={`Uploading ${attachment.name}`} />
         </div>
       )}
       {failed && (

@@ -14,8 +14,8 @@ A user schedules a bot to run once, daily, weekly, on an interval, on a cron, or
 
 ## How to get to it (user POV)
 
-- Sidebar button `Account and navigation` → menuitem `Routines` (`/routines`); also the ⌘K palette (`Search`). Header button `New routine`.
-- From a bot's chat: a failed run's card links to `/routines`.
+- Home (`/tasks`) → tab `Scheduled` (`/tasks?tab=scheduled`; `/routines` redirects there). Button `New schedule`.
+- From a bot's chat: a failed run's card links to the Scheduled tab.
 
 ## Driving it with ta-verify
 
@@ -25,7 +25,7 @@ Preconditions:
 - Setup (API, not under test): a bot `Routine Bot <stamp>` with the default faux model.
 - The journey pins the browser's zone to `America/New_York`, so the editor's prefilled zone is known and differs from the routines' `Asia/Kolkata`.
 
-- **Editor.** `New routine` → dialog `New routine`; combobox `Bot` → option with the bot name (the listbox is portalled to page level); combobox `Each run` reads `Ask the bot, post its reply`; fill `Name`, `Prompt`; `Time zone` has `America/New_York`; tabs include `Manual`, no `Webhook`. Tab `Interval`, `Interval minutes` `15` → the floor message and `Create` disabled; `Only when this changes` = a URL → `Every 15 minutes`; cleared again.
+- **Editor.** `New schedule` → dialog `New routine`; combobox `Bot` → option with the bot name (the listbox is portalled to page level); combobox `Each run` reads `Ask the bot, post its reply`; fill `Name`, `Prompt`; `Time zone` has `America/New_York`; tabs include `Manual`, no `Webhook`. Tab `Interval`, `Interval minutes` `15` → the floor message and `Create` disabled; `Only when this changes` = a URL → `Every 15 minutes`; cleared again.
 - **Preview.** `Interval minutes` `90`, `Time zone` `Asia/Kolkata` → `Every 90 minutes` and three list items `<Ddd>, <DD> <Mon> <YYYY>, HH:MM IST`; `Create` enabled. `Cancel` closes the dialog.
 - **Paused card.** Setup: `POST /api/v1/routines` (`interval` 60, `tz: "Asia/Kolkata"`, `enabled: false`); the response has `action: "ask"`. Reload. The card (anchored on switch `Resume <name>`) shows `Routine Bot <stamp> · Every hour` and `Paused`, and no `Messaged you …` line.
 - **Run now.** The card's `Run now` → toast `Run started`. `GET /api/v1/routines/<id>/runs` polls to exactly `[manual:delivered]`; its output is the faux echo of the labelled run prompt: `Echo: [Routine "<name>", … (Asia/Kolkata). The owner started it by hand.] say the thing`. Under `Recent runs` the item shows `sent you a message`, `manual` and the output.

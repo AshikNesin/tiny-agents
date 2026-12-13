@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -41,9 +40,7 @@ import groot.mobile.AppContainer
 import groot.mobile.data.BotsState
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.BotListEntry
-import groot.mobile.data.chat.ChatSession
 import groot.mobile.feature.chat.ChatPane
-import groot.mobile.feature.chat.ChatViewModel
 import groot.mobile.navigation.Routes
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -63,16 +60,12 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
     val bots by viewModel.bots.collectAsStateWithLifecycle()
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val session by container.session.state.collectAsStateWithLifecycle()
-    val sessions by container.chats.sessions.collectAsStateWithLifecycle()
     val bot = HomeViewModel.current(bots, selected)
     val threads by viewModel.threads.collectAsStateWithLifecycle()
 
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
-    val chat: ChatViewModel? = bot?.let { current ->
-        viewModel(key = "chat:${current.id}", factory = viewModelFactory { initializer { ChatViewModel(container, current.id) } })
-    }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     LaunchedEffect(drawer.isOpen) { if (drawer.isOpen) viewModel.loadThreads() }
     LifecycleStartEffect(Unit) {
@@ -110,7 +103,6 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
                 bots = bots,
                 onMenu = { scope.launch { drawer.open() } },
                 onTitle = { if (bot != null) menu = true },
-                onNewChat = { chat?.newChat() },
             )
             when {
                 bot != null -> ChatPane(
@@ -143,8 +135,6 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
         BotMenuSheet(
             bot = bot,
             bots = bots,
-            session = sessions[bot.id],
-            container = container,
             onDismiss = { menu = false },
             onNavigate = {
                 menu = false
@@ -159,7 +149,7 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
 }
 
 @Composable
-internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit, onTitle: () -> Unit, onNewChat: () -> Unit) {
+internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit, onTitle: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(Dims.composerMinHeight).padding(horizontal = S.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +186,6 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
             }
             if (bot != null) AppIcon(AppIcons.ChevronDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
         }
-        if (bot != null && bots.role == ViewerRole.Owner) IconBtn(AppIcons.Compose, "New chat", onNewChat)
     }
 }
 
@@ -204,8 +193,6 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
 private fun BotMenuSheet(
     bot: BotListEntry,
     bots: BotsState,
-    session: ChatSession?,
-    container: AppContainer,
     onDismiss: () -> Unit,
     onNavigate: (String) -> Unit,
     onTogglePin: () -> Unit,
@@ -230,20 +217,11 @@ private fun BotMenuSheet(
             ActionTile(AppIcons.Globe, "Browser", { onNavigate(Routes.liveBot("browser", bot.id)) }, tile)
             ActionTile(AppIcons.Monitor, "Computer", { onNavigate(Routes.liveBot("computer", bot.id)) }, tile)
             if (!guest) {
-                ActionTile(AppIcons.History, "Past chats", { onNavigate(Routes.history(bot.id)) }, tile)
                 ActionTile(AppIcons.Layers, "Memory", { onNavigate(Routes.memory(bot.id)) }, tile)
             }
         }
         if (!guest) {
             Column(verticalArrangement = Arrangement.spacedBy(S.xxs)) {
-                val yolo = session?.yolo == true
-                MenuRow(
-                    AppIcons.Zap,
-                    "YOLO mode",
-                    summary = "Run tools without asking (vault uses still ask)",
-                    onClick = { container.chats.setYolo(bot.id, !yolo) },
-                    trailing = { Switch(checked = yolo, onCheckedChange = { container.chats.setYolo(bot.id, it) }) },
-                )
                 MenuRow(AppIcons.Pin, if (bot.pinnedAt != null) "Unpin" else "Pin to the top", onClick = onTogglePin)
                 MenuRow(AppIcons.Pencil, "Edit bot", onClick = { onNavigate(Routes.botEdit(bot.id)) })
             }

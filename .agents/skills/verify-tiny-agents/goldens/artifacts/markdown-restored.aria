@@ -29,8 +29,6 @@
   - heading "Artifact Bot fixed menu" [level=1]:
     - button "Artifact Bot fixed menu": Artifact Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

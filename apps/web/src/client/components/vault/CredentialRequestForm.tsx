@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
+import { Alert, AlertDescription } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
 import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
@@ -83,13 +84,13 @@ export function CredentialRequestForm({
   return (
     <div className="space-y-4">
       {moved && (
-        <div className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-          <span>
+        <Alert variant="destructive">
+          <ShieldAlert />
+          <AlertDescription>
             The bot's page is now on <span className={monoClass}>{request.liveOrigin}</span>.
             Nothing will be filled there.
-          </span>
-        </div>
+          </AlertDescription>
+        </Alert>
       )}
 
       <form

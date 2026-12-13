@@ -35,7 +35,6 @@ class ChatStore(
     val sessions: StateFlow<Map<String, ChatSession>> = _sessions.asStateFlow()
 
     private val streams = HashMap<String, Job>()
-    private val pastChats = HashMap<String, Pair<String, String>>()
 
     private fun dispatch(key: String, action: ChatAction) {
         _sessions.update { sessions ->
@@ -67,29 +66,7 @@ class ChatStore(
     fun clear() {
         streams.values.forEach { it.cancel() }
         streams.clear()
-        pastChats.clear()
         _sessions.value = emptyMap()
-    }
-
-    fun openPast(botId: String, chatId: String) {
-        val key = pastChatKey(botId, chatId)
-        pastChats[key] = botId to chatId
-        _sessions.update { it + (key to ChatSession()) }
-        scope.launch {
-            try {
-                val view = api.pastChat(botId, chatId)
-                dispatch(key, ChatAction.PastChatRead(view))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                notices.showError(e, "Could not open the past chat.")
-            }
-        }
-    }
-
-    fun dropPast(key: String) {
-        pastChats.remove(key)
-        _sessions.update { it - key }
     }
 
     suspend fun send(botId: String, submission: OwnerSubmission): Boolean {
@@ -141,8 +118,7 @@ class ChatStore(
         dispatch(key, ChatAction.OlderLoading)
         scope.launch {
             try {
-                val past = pastChats[key]
-                val page = if (past != null) api.pastChatHistory(past.first, past.second, before) else api.history(key, before)
+                val page = api.history(key, before)
                 dispatch(key, ChatAction.OlderPage(before, page))
             } catch (e: CancellationException) {
                 throw e
@@ -165,7 +141,5 @@ class ChatStore(
     companion object {
         private const val FIRST_RETRY_MS = 2_000L
         private const val MAX_RETRY_MS = 15_000L
-
-        fun pastChatKey(botId: String, chatId: String): String = "$botId/history/$chatId"
     }
 }

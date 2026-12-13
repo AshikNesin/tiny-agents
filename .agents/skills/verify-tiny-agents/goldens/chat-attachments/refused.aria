@@ -34,8 +34,6 @@
   - heading "Attach Bot fixed menu" [level=1]:
     - button "Attach Bot fixed menu": Attach Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

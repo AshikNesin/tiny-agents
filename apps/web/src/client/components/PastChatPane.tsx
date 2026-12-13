@@ -17,7 +17,6 @@ import { useBotsStore } from "../store/bots";
 import { usePastChat } from "../store/use-chat";
 import { useUiStore } from "../store/ui";
 import { BotAvatar } from "./BotAvatar";
-import { ChatHistoryMenu } from "./ChatHistoryMenu";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { messageCountLabel, pastChatRange, pastChatTitle } from "../lib/past-chats";
 import { Spinner } from "./ui/spinner";
@@ -58,7 +57,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
     try {
       adoptBot(await botsApi.continuePastChat({ params: { id: bot.id, chatId } }));
       navigate(`/chats/${bot.id}`, { replace: true });
-      toast.success("Chat continued. The one you left is in Chat history.");
+      toast.success("Chat continued. Find the one you left with ⌘K.");
     } catch (error) {
       toast.error(errorMessage(error, "Failed to continue the chat"));
       setBusy(false);
@@ -122,11 +121,6 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
         </h1>
         <span className="min-w-2 flex-1" />
         <div className="flex shrink-0 items-center gap-0.5">
-          <ChatHistoryMenu
-            botId={bot.id}
-            conversationId={bot.conversationId}
-            activeChatId={chatId}
-          />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={

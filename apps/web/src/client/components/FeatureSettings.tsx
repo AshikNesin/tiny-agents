@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
+import { Skeleton, SkeletonCard } from "@groot/ui/loading-skeleton";
 import { Switch } from "@groot/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
 import type { FeatureSwitchView } from "../../shared/api/options";
@@ -21,7 +22,14 @@ export function FeatureSettings() {
     return <p className="text-muted-foreground text-sm">{features.loadError}</p>;
   }
   if (features.status === "loading") {
-    return <p className="text-muted-foreground text-sm">Loading…</p>;
+    return (
+      <div role="status" aria-label="Loading features" className="space-y-6">
+        <Skeleton className="h-4 w-3/4" />
+        <SkeletonCard titleWidth="w-32" description lines={1} />
+        <SkeletonCard titleWidth="w-40" description lines={1} />
+        <SkeletonCard titleWidth="w-28" description lines={1} />
+      </div>
+    );
   }
   const on = features.data.features;
   const switches = features.data.switches;

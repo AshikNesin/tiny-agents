@@ -15,8 +15,6 @@ import { endpoint, page, stream } from "./endpoint";
 import type { BrowserProfile } from "./live";
 import type { ModelsResponse } from "./models";
 
-export type { ToolPermission };
-
 export type BotListEntry = Jsonified<BotListEntryData>;
 
 export interface BotData {

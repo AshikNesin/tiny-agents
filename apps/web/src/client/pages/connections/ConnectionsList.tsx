@@ -3,8 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { Plug, Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
-import { EmptyState } from "@groot/ui/empty-state";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { listRowClass } from "@groot/ui/list-row";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
@@ -85,11 +86,9 @@ export function ConnectionsList() {
       }
     >
       {resource.status === "failed" ? (
-        <EmptyState
-          icon={Plug}
+        <ErrorState
           title="Couldn't load connections"
           description={resource.loadError}
-          variant="destructive"
           action={
             <Button variant="outline" onClick={() => void refresh()}>
               Retry
@@ -97,7 +96,7 @@ export function ConnectionsList() {
           }
         />
       ) : resource.status === "loading" ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        <SkeletonList rows={4} secondaryLine />
       ) : resource.data.length === 0 ? (
         <EmptyState
           icon={Plug}

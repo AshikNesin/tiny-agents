@@ -144,7 +144,8 @@ describe("chat keys", () => {
     expect(keys).toHaveTextContent("Next bot");
     expect(keys).toHaveTextContent("Next bot that needs you");
     expect(keys).toHaveTextContent("Write to the bot");
-    expect(keys).toHaveTextContent("Past chats");
+    expect(keys).not.toHaveTextContent("Past chats");
+    expect(keys).not.toHaveTextContent("New chat");
   });
 
   it("c puts the cursor in the composer, and a letter typed there is text", async () => {
@@ -167,11 +168,17 @@ describe("chat keys", () => {
     expect(where()).toBe("/chats/asks");
   });
 
-  it("h opens the bot's past chats", async () => {
+  it("n, h and the old new-chat chord leave the conversation alone", async () => {
+    api.post("/bots/host/reset", () => ({ ...HOST, conversationId: "c2" }));
     const composer = await renderPane();
     composer.blur();
+    press("n");
     press("h");
-    expect(await screen.findByText("Chat history")).toBeInTheDocument();
+    press("o", { shiftKey: true, ctrlKey: true });
+    press("o", { shiftKey: true, metaKey: true });
+    await act(async () => {});
+    expect(api.sent("POST", "/bots/host/reset")).toHaveLength(0);
+    expect(screen.queryByText("Chat history")).toBeNull();
   });
 
   it("Escape outside the composer stops a reply", async () => {
@@ -185,14 +192,6 @@ describe("chat keys", () => {
     composer.blur();
     press("Escape");
     await waitFor(() => expect(api.sent("POST", "/bots/host/abort")).toHaveLength(1));
-  });
-});
-
-describe("past chats", () => {
-  it("opens from the header in one click", async () => {
-    await renderPane();
-    fireEvent.click(screen.getByRole("button", { name: "Past chats" }));
-    expect(await screen.findByText("Chat history")).toBeInTheDocument();
   });
 });
 

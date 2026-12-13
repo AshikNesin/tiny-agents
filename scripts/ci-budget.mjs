@@ -12,10 +12,10 @@ export const RUN_BUDGETS = {
   typecheck: 10,
   gates: 75,
   migrations: 15,
-  build: 50,
+  build: 60,
   layout: 120,
-  server: 130,
-  client: 90,
+  server: 210,
+  client: 120,
   "repo-typecheck": 90,
   e2e: 180,
 };

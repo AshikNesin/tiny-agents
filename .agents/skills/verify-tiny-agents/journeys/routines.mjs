@@ -52,10 +52,10 @@ await journey(
     });
 
     await step("editor: time zone prefilled with the viewer's, interval floor 60", async () => {
-      await page.goto("/routines");
-      await expect(page.getByRole("heading", { name: "Routines" })).toBeVisible();
+      await page.goto("/tasks?tab=scheduled");
+      await expect(page.getByRole("tab", { name: /^Scheduled/, selected: true })).toBeVisible();
       await page
-        .getByRole("button", { name: /new routine/i })
+        .getByRole("button", { name: /new schedule/i })
         .first()
         .click();
       const dialog = page.getByRole("dialog", { name: "New routine" });
@@ -171,7 +171,7 @@ await journey(
       });
       sayId = routine.id;
       cleanup(removeRoutine(sayId));
-      await page.goto("/routines");
+      await page.goto("/tasks?tab=scheduled");
       await expect(card(sayName)).toContainText(
         `${botName} · Only when run by hand or by its webhook`,
       );
@@ -211,7 +211,7 @@ await journey(
       });
       checkId = routine.id;
       cleanup(removeRoutine(checkId));
-      await page.goto("/routines");
+      await page.goto("/tasks?tab=scheduled");
       await card(checkName).getByRole("button", { name: "Run now" }).click();
       await expect(
         page.getByText(/^Not started: The check URL could not be fetched/),

@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, History, Settings2 } from "lucide-react";
+import { ChevronDown, Settings2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,9 +8,8 @@ import {
 } from "@groot/ui/dropdown-menu";
 import type { Bot } from "../../shared/api/bots";
 import { BotAvatar } from "./BotAvatar";
-import { PastChatItems, usePastChats } from "./ChatHistoryMenu";
 
-export type BotMenuView = "main" | "history" | null;
+export type BotMenuView = "main" | null;
 
 interface BotMenuProps {
   bot: Bot;
@@ -21,22 +19,6 @@ interface BotMenuProps {
 }
 
 export function BotMenu({ bot, view, onViewChange, onEditBot }: BotMenuProps) {
-  const chats = usePastChats(bot.id, bot.conversationId, view);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!view) return;
-    const frame = requestAnimationFrame(() =>
-      contentRef.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus(),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [view]);
-
-  const goTo = (next: BotMenuView) => (event: { preventDefault(): void }) => {
-    event.preventDefault();
-    onViewChange(next);
-  };
-
   return (
     <DropdownMenu open={view !== null} onOpenChange={(open) => onViewChange(open ? "main" : null)}>
       <DropdownMenuTrigger
@@ -54,45 +36,21 @@ export function BotMenu({ bot, view, onViewChange, onEditBot }: BotMenuProps) {
         <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        ref={contentRef}
         align="start"
         className="max-h-[min(28rem,70vh)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto"
       >
-        {view === "history" ? (
+        {bot.description && (
           <>
-            <DropdownMenuItem onSelect={goTo("main")} className="text-muted-foreground">
-              <ChevronLeft />
-              Chat history
-            </DropdownMenuItem>
+            <p className="text-muted-foreground line-clamp-3 px-2 py-1.5 text-xs">
+              {bot.description}
+            </p>
             <DropdownMenuSeparator />
-            {chats && chats.length === 0 && (
-              <p className="text-muted-foreground px-2 py-1.5 text-sm">
-                No past chats yet. Starting a new chat keeps this one here.
-              </p>
-            )}
-            {chats && <PastChatItems botId={bot.id} chats={chats} />}
-          </>
-        ) : (
-          <>
-            {bot.description && (
-              <>
-                <p className="text-muted-foreground line-clamp-3 px-2 py-1.5 text-xs">
-                  {bot.description}
-                </p>
-                <DropdownMenuSeparator />
-              </>
-            )}
-            <DropdownMenuItem onSelect={onEditBot}>
-              <Settings2 />
-              Bot settings
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={goTo("history")}>
-              <History />
-              Chat history
-              <ChevronRight className="text-muted-foreground ml-auto" />
-            </DropdownMenuItem>
           </>
         )}
+        <DropdownMenuItem onSelect={onEditBot}>
+          <Settings2 />
+          Bot settings
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -132,7 +132,7 @@ describe("ChatPane — routine runs", () => {
       run("a", 20),
       run("b", 25, {
         status: "failed",
-        output: "**Drafted** the email.",
+        output: "**Drafted** the [email](https://mail.test/drafts/1).",
         error:
           "Needs approval for `send_email`; set it to Allow for this bot to use it in routines.",
       }),
@@ -159,7 +159,15 @@ describe("ChatPane — routine runs", () => {
       "failed",
       "needs_you",
     ]);
-    expect(within(details[1]).getByText("Drafted the email.")).toBeInTheDocument();
+    expect(await within(details[1]).findByText("Drafted")).toHaveAttribute(
+      "data-streamdown",
+      "strong",
+    );
+    expect(within(details[1]).getByRole("link", { name: "email" })).toHaveAttribute(
+      "href",
+      "https://mail.test/drafts/1",
+    );
+    expect(within(details[1]).queryByText(/\*\*/)).toBeNull();
     expect(within(details[1]).getByText(/Needs approval for `send_email`/)).toBeInTheDocument();
     expect(within(line).getByRole("link", { name: "Open routines" })).toHaveAttribute(
       "href",

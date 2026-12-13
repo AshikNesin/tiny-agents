@@ -1,3 +1,4 @@
+import { PaneTabs } from "../../components/PaneTabs";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -62,29 +63,19 @@ export function ProjectPanel({
   return (
     <>
       <div className="border-border flex h-13 shrink-0 items-center gap-1 border-b px-2">
-        <div role="tablist" aria-label="Project panel" className="flex flex-1 items-center gap-1">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={showing === id}
-              onClick={() => {
-                setTab(id);
-                if (threadId) onThread(null);
-              }}
-              className={cn(
-                "flex h-7 items-center gap-1.5 rounded-lg px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                showing === id
-                  ? "bg-muted text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5" aria-hidden />
-              {label}
-            </button>
-          ))}
-        </div>
+        <PaneTabs
+          label="Project panel"
+          value={showing}
+          onChange={(id) => {
+            setTab(id);
+            if (threadId) onThread(null);
+          }}
+          tabs={TABS.map(({ id, label, icon: Icon }) => ({
+            key: id,
+            label,
+            lead: <Icon className="size-3.5" aria-hidden />,
+          }))}
+        />
         <button
           type="button"
           onClick={onClose}

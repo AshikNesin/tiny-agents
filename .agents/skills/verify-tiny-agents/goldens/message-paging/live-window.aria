@@ -29,8 +29,6 @@
   - heading "Paging Bot fixed menu" [level=1]:
     - button "Paging Bot fixed menu": Paging Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Earlier messages Today

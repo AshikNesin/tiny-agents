@@ -320,7 +320,7 @@ function ArtifactPreview({
         ? fenced("mermaid", version.content)
         : fenced(artifact.language ?? "text", version.content);
   return (
-    <div className="prose-chat p-4 text-sm" data-testid="artifact-preview">
+    <div className="chat-md min-w-0 p-4 text-sm" data-testid="artifact-preview">
       <Markdown>{markdown}</Markdown>
     </div>
   );

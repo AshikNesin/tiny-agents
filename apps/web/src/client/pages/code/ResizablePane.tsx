@@ -22,12 +22,6 @@ interface PanelLimits {
   keep: number;
 }
 
-const REVIEW_PANEL: PanelLimits = {
-  key: "code:review-width",
-  side: "right",
-  min: 320,
-  keep: 360,
-};
 const FILE_LIST: PanelLimits = {
   key: "code:files-width",
   side: "left",
@@ -41,14 +35,6 @@ const PROJECT_PANEL: PanelLimits = {
   side: "right",
   min: 340,
   keep: 420,
-};
-
-const ASSISTANT: PanelLimits = {
-  key: "code:assistant-width",
-  side: "left",
-  min: 300,
-  max: 720,
-  keep: 560,
 };
 
 function readWidth(key: string): number | null {
@@ -70,52 +56,6 @@ function useStoredWidth(key: string) {
     [key],
   );
   return [width, change] as const;
-}
-
-export function ResizablePane({
-  children,
-  className,
-  wide = false,
-}: {
-  children: ReactNode;
-  className?: string;
-  wide?: boolean;
-}) {
-  const [width, setWidth] = useStoredWidth(REVIEW_PANEL.key);
-  const panelRef = useRef<HTMLElement>(null);
-  return (
-    <>
-      <PanelResizer
-        limits={REVIEW_PANEL}
-        label="Resize review panel"
-        controls="code-review-panel"
-        className={wide ? "" : "lg:block"}
-        panelRef={panelRef}
-        width={width}
-        onWidth={setWidth}
-      />
-      <section
-        ref={panelRef}
-        id="code-review-panel"
-        aria-label="Review panel"
-        data-wide={wide || undefined}
-        className={cn(
-          "flex w-full min-w-0 flex-col",
-          wide
-            ? "flex-1"
-            : width === null
-              ? "lg:w-[48%] lg:max-w-3xl"
-              : "lg:w-(--review-width) lg:min-w-80",
-          className,
-        )}
-        style={
-          wide || width === null ? undefined : ({ "--review-width": `${width}px` } as CSSProperties)
-        }
-      >
-        {children}
-      </section>
-    </>
-  );
 }
 
 export function ProjectSidePane({
@@ -180,47 +120,6 @@ export function FileListPane({ children, className }: { children: ReactNode; cla
         label="Resize file list"
         controls="code-review-files"
         className="md:block"
-        panelRef={panelRef}
-        width={width}
-        onWidth={setWidth}
-      />
-    </>
-  );
-}
-
-export function AssistantPane({
-  children,
-  className,
-  resizable = true,
-}: {
-  children: ReactNode;
-  className?: string;
-  resizable?: boolean;
-}) {
-  const [width, setWidth] = useStoredWidth(ASSISTANT.key);
-  const panelRef = useRef<HTMLElement>(null);
-  return (
-    <>
-      <section
-        ref={panelRef}
-        id="code-review-assistant"
-        aria-label="Assistant"
-        className={cn(
-          "flex w-full min-w-0 shrink-0 flex-col",
-          width === null ? "lg:w-96" : "lg:w-(--assistant-width)",
-          className,
-        )}
-        style={
-          width === null ? undefined : ({ "--assistant-width": `${width}px` } as CSSProperties)
-        }
-      >
-        {children}
-      </section>
-      <PanelResizer
-        limits={ASSISTANT}
-        label="Resize assistant"
-        controls="code-review-assistant"
-        className={resizable ? "lg:block" : ""}
         panelRef={panelRef}
         width={width}
         onWidth={setWidth}

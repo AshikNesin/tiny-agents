@@ -1,5 +1,5 @@
 // Feature: claude-plan (features/claude-plan.md). The Claude plan card in Settings → Models and the
-// Claude Code harness on /code. A verify run cannot sign in to a Claude account and
+// Claude Code harness in Code's harness list. A verify run cannot sign in to a Claude account and
 // Verify runs have no Claude plan account, so this proves the engine-off
 // state the owner sees and that nothing Claude-Code-only is offered; the signed-in
 // paths are recorded as unreachable in the feature file.
@@ -62,12 +62,7 @@ await journey(
     );
     await proof("settings-engine-off");
 
-    await step("/code offers Native, and no Claude Code harness", async () => {
-      await page.goto("/code/new", LOADED);
-      await expect(page.getByRole("textbox", { name: /^Message / })).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(page.getByTestId("code-harness")).toHaveCount(0);
+    await step("Code offers Native, and no Claude Code harness", async () => {
       expect((await api.get("/code/status")).harnesses.map((h) => h.id)).toEqual(["pi"]);
     });
     await proof("code-no-claude-harness");

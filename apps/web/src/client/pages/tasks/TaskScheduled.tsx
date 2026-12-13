@@ -1,47 +1,179 @@
-import { Link } from "react-router-dom";
-import { CalendarClock } from "lucide-react";
-import { Card } from "@groot/ui/card";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { CalendarClock, Plus } from "lucide-react";
+import { Button } from "@groot/ui/button";
 import { EmptyState } from "@groot/ui/empty-state";
-import { formatRelativeTime } from "@groot/shell/lib/date.utils";
-import type { Routine } from "../../../shared/api/routines";
+import { useConfirm } from "@groot/ui/primitives";
+import type { Routine, RoutineHook, RoutineRun } from "../../../shared/api/routines";
+import { errorMessage } from "../../lib/errors";
+import { useRoutineMutations, useRoutines } from "../../queries/routines";
+import { HookUrlDialog } from "./schedule/HookUrlDialog";
+import { RoutineCard } from "./schedule/RoutineCard";
+import { RoutineEditor } from "./schedule/RoutineEditor";
+import { RecentRuns } from "./schedule/RoutineRunLists";
 
-export function scheduledFor(routines: Routine[] | undefined, botId: string | null): Routine[] {
+function scheduledFor(routines: Routine[] | undefined, botId: string | null): Routine[] {
   return (routines ?? []).filter(
     (routine) => routine.enabled && !routine.done && (botId === null || routine.botId === botId),
   );
 }
 
-export function TaskScheduled({ routines }: { routines: Routine[] }) {
-  if (routines.length === 0) {
-    return (
-      <EmptyState
-        icon={CalendarClock}
-        title="Nothing is scheduled"
-        description="Work a bot does on a schedule shows here."
-      />
-    );
-  }
+export function useScheduled(botId: string | null) {
+  const resource = useRoutines();
+  const routines = useMemo(
+    () =>
+      (resource.latest?.routines ?? []).filter(
+        (routine) => botId === null || routine.botId === botId,
+      ),
+    [resource.latest, botId],
+  );
+  const runs = useMemo(() => {
+    const ids = new Set(routines.map((routine) => routine.id));
+    return (resource.latest?.runs ?? []).filter((run) => ids.has(run.routineId));
+  }, [resource.latest, routines]);
+  return {
+    routines,
+    runs,
+    count: scheduledFor(resource.latest?.routines, botId).length,
+    refresh: resource.refresh,
+  };
+}
+
+export function TaskScheduled({
+  routines,
+  runs,
+  refresh,
+}: {
+  routines: Routine[];
+  runs: RoutineRun[];
+  refresh: () => Promise<unknown>;
+}) {
+  const mutations = useRoutineMutations();
+  const confirm = useConfirm();
+  const navigate = useNavigate();
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<Routine | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [hookFor, setHookFor] = useState<Routine | null>(null);
+
+  const act = async (id: string, action: () => Promise<unknown>) => {
+    setBusyId(id);
+    try {
+      await action();
+      await refresh();
+      return true;
+    } catch (error) {
+      toast.error(errorMessage(error, "Routine action failed"));
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (routine: Routine) => {
+    const confirmed = await confirm({
+      title: `Delete "${routine.name}"?`,
+      description: "The schedule and its run history are permanently deleted.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    if (await act(routine.id, () => mutations.remove.mutateAsync(routine.id))) {
+      toast.success("Routine deleted");
+    }
+  };
+
+  const makeHook = async (routine: Routine, signed: boolean) => {
+    let hook: RoutineHook | undefined;
+    await act(routine.id, async () => {
+      hook = await mutations.rotateHook.mutateAsync({ id: routine.id, signed });
+    });
+    return hook;
+  };
+
+  const runNow = async (routine: Routine) => {
+    if (!(await act(routine.id, () => mutations.runNow.mutateAsync(routine.id)))) return;
+    toast.success("Run started", {
+      description: `${routine.botName} replies in its chat.`,
+      action: { label: "Open chat", onClick: () => navigate(`/chats/${routine.botId}`) },
+    });
+  };
+
+  const openEditor = (routine: Routine | null) => {
+    setEditing(routine);
+    setEditorOpen(true);
+  };
+
   return (
-    <Card className="overflow-hidden p-0">
-      <ul role="list" aria-label="Scheduled work" className="divide-y">
-        {routines.map((routine) => (
-          <li key={routine.id}>
-            <Link to="/routines" className="hover:bg-muted/40 flex items-start gap-3 px-4 py-3">
-              <CalendarClock className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">
-                  {routine.name}
-                </span>
-                <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
-                  <span>{routine.scheduleDescription}</span>
-                  {routine.nextRunAt && <span>Next {formatRelativeTime(routine.nextRunAt)}</span>}
-                </span>
-              </span>
-              <span className="text-muted-foreground mt-1 shrink-0 text-xs">{routine.botName}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button size="sm" onClick={() => openEditor(null)}>
+          <Plus className="size-4" />
+          New schedule
+        </Button>
+      </div>
+
+      {routines.length === 0 ? (
+        <EmptyState
+          icon={CalendarClock}
+          title="Nothing is scheduled"
+          description="Work a bot does on a schedule, or when a webhook is called, shows here."
+        />
+      ) : (
+        <ul
+          role="list"
+          aria-label="Scheduled work"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        >
+          {routines.map((routine) => (
+            <li key={routine.id} className="min-w-0 list-none">
+              <RoutineCard
+                routine={routine}
+                busy={busyId === routine.id}
+                onEdit={() => openEditor(routine)}
+                onDelete={() => void remove(routine)}
+                onHook={() => setHookFor(routine)}
+                onRunNow={() => void runNow(routine)}
+                onResume={() =>
+                  void act(routine.id, () => mutations.resume.mutateAsync(routine.id))
+                }
+                onToggle={(enabled) =>
+                  void act(routine.id, () =>
+                    mutations.update.mutateAsync({ id: routine.id, input: { enabled } }),
+                  )
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {runs.length > 0 && <RecentRuns runs={runs} />}
+
+      <HookUrlDialog
+        key={hookFor?.id ?? "none"}
+        routine={hookFor}
+        busy={hookFor !== null && busyId === hookFor.id}
+        onMake={(signed) => makeHook(hookFor!, signed)}
+        onOpenChange={(open) => {
+          if (!open) setHookFor(null);
+        }}
+      />
+
+      <RoutineEditor
+        open={editorOpen}
+        routine={editing}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+          setEditorOpen(open);
+        }}
+        onSaved={async () => {
+          setEditorOpen(false);
+          setEditing(null);
+          await refresh();
+        }}
+      />
+    </div>
   );
 }

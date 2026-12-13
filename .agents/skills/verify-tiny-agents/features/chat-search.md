@@ -20,7 +20,7 @@ Preconditions:
 
 - Baseline run, doctor OK, signed in. A bot of the journey's own (`setup:` via the API).
 
-- **Say and leave.** Send `the staging port is 6543 heron<stamp>`, wait for the echo, `Start a new chat`.
+- **Say and leave.** Send `the staging port is 6543 heron<stamp>`, wait for the echo, then `POST /api/v1/bots/<id>/reset` (the web has no New chat; Android starts one this way), then reload.
 - **Found.** Send `/recall heron<stamp>`: the reply starts `Echo: Found 1 match in earlier chats` and quotes `<past_chat title="<first message>" …>` with `owner: <first message> you: Echo: <first message>`.
 - **Deleted.** Delete the past chat through the API, send `/recall 6543`: one match, titled `This chat`; no second block under the deleted chat's title.
 - **Off.** `PATCH /bots/<id>` `{ memoryEnabled: false }`, send `/recall heron<stamp>`: the reply is the memory-off sentence.

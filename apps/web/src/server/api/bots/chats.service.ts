@@ -6,6 +6,7 @@ import { logger } from "@groot/core/logger";
 import {
   authoredText,
   type AgentRuntime,
+  type ChatToolCall,
   type OwnerAnswer,
   type ToolImage,
 } from "@tiny-agents/agent";
@@ -27,7 +28,7 @@ import { previewText } from "./bots.list";
 import { requireApprovalAnswer, type Viewer } from "../people/access";
 import { authorOf } from "../people/people.service";
 import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
-import type { YoloState } from "../../../shared/api/bots";
+import type { Bot, YoloState } from "../../../shared/api/bots";
 import { withToolPicks } from "../../../shared/tool-picks";
 import type { ToolChoice } from "@tiny-agents/code/contracts";
 import { getConnectionManager } from "../connections/connections.manager";
@@ -47,7 +48,7 @@ export async function botToolChoices(id: string): Promise<ToolChoice[]> {
   );
 }
 
-async function withPickedTools(id: string, text: string, picks: string[] | undefined) {
+export async function withPickedTools(id: string, text: string, picks: string[] | undefined) {
   if (!picks || picks.length === 0) return text;
   return withToolPicks(text, checkToolPicks(await botToolChoices(id), picks));
 }
@@ -220,6 +221,41 @@ export async function continuePastChat(
   return reconcileBotConversation(id, rt);
 }
 
+export interface ApprovalChoice {
+  decision: "approved" | "denied";
+  alwaysAllow?: string;
+  everyBot?: boolean;
+}
+
+export async function rememberApproval(
+  bot: Pick<Bot, "id" | "toolPermissions">,
+  input: ApprovalChoice,
+  waitingCall: () => Promise<ChatToolCall | undefined>,
+  rt: BotAgentRuntime = runtime(),
+): Promise<void> {
+  const waiting =
+    input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
+  const call = waiting && { ...waiting, name: gatedCall(waiting).name };
+  if (!call) return;
+  if (call.name !== input.alwaysAllow) {
+    throw Boom.badRequest(
+      `"Always allow" must name the tool being approved (${call.name})`,
+      undefined,
+      "ALWAYS_ALLOW_MISMATCH",
+    );
+  }
+  if (call.vault) throw Boom.badRequest("Vault uses can't be always allowed");
+  if (input.everyBot) {
+    await setOwnerToolPermissions({ ...(await ownerToolPermissions()), [call.name]: "allow" });
+    const { [call.name]: _own, ...toolPermissions } = bot.toolPermissions;
+    await updateBotRow(bot.id, { toolPermissions: JSON.stringify(toolPermissions) });
+  } else {
+    const toolPermissions = { ...bot.toolPermissions, [call.name]: "allow" as const };
+    await updateBotRow(bot.id, { toolPermissions: JSON.stringify(toolPermissions) });
+  }
+  await reconcileBotConversation(bot.id, rt);
+}
+
 export async function decideApproval(
   id: string,
   input: {
@@ -239,27 +275,7 @@ export async function decideApproval(
       .flatMap((message) => message.toolCalls ?? [])
       .find((toolCall) => toolCall.taskId === input.taskId);
   await requireApprovalAnswer(viewer, input, waitingCall);
-  const waiting =
-    input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
-  const call = waiting && { ...waiting, name: gatedCall(waiting).name };
-  if (call && call.name !== input.alwaysAllow) {
-    throw Boom.badRequest(
-      `"Always allow" must name the tool being approved (${call.name})`,
-      undefined,
-      "ALWAYS_ALLOW_MISMATCH",
-    );
-  }
-  if (call?.vault) throw Boom.badRequest("Vault uses can't be always allowed");
-  if (call && input.everyBot) {
-    await setOwnerToolPermissions({ ...(await ownerToolPermissions()), [call.name]: "allow" });
-    const { [call.name]: _own, ...toolPermissions } = bot.toolPermissions;
-    await updateBotRow(id, { toolPermissions: JSON.stringify(toolPermissions) });
-    await reconcileBotConversation(id, rt);
-  } else if (call) {
-    const toolPermissions = { ...bot.toolPermissions, [call.name]: "allow" as const };
-    await updateBotRow(id, { toolPermissions: JSON.stringify(toolPermissions) });
-    await reconcileBotConversation(id, rt);
-  }
+  await rememberApproval(bot, input, waitingCall, rt);
   await chat.decideApproval(input.taskId, input.decision, { grant: input.grant });
 }
 

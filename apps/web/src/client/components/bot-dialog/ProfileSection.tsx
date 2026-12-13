@@ -3,9 +3,7 @@ import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
 import type { Bot } from "../../../shared/api/bots";
-import type { CatalogModel } from "../../../shared/api/models";
 import { SYSTEM_PROMPT_MAX, type BotDraft } from "../../lib/bot-draft";
-import { ModelSelector } from "../ai-elements/ModelSelector";
 import { BotAvatar } from "../BotAvatar";
 
 export function ProfileSection({
@@ -14,8 +12,6 @@ export function ProfileSection({
   edit,
   nameError,
   onNameEdited,
-  models,
-  modelMissing,
   saving,
   onDelete,
 }: {
@@ -24,12 +20,10 @@ export function ProfileSection({
   edit: <K extends keyof BotDraft>(key: K, value: BotDraft[K]) => void;
   nameError: string | null;
   onNameEdited: () => void;
-  models: CatalogModel[];
-  modelMissing: boolean;
   saving: boolean;
   onDelete: () => void;
 }) {
-  const { name, description, systemPrompt, modelId } = draft;
+  const { name, description, systemPrompt } = draft;
   return (
     <>
       <div className="grid gap-1.5">
@@ -69,17 +63,7 @@ export function ProfileSection({
       </div>
 
       <div className="grid gap-1.5">
-        <Label>Model</Label>
-        <ModelSelector
-          models={models}
-          value={modelId}
-          onChange={(next) => edit("modelId", next)}
-          unknownValue={modelMissing ? (bot?.modelId ?? undefined) : undefined}
-        />
-      </div>
-
-      <div className="grid gap-1.5">
-        <Label htmlFor="bot-prompt">System prompt</Label>
+        <Label htmlFor="bot-prompt">Instructions</Label>
         <Textarea
           id="bot-prompt"
           value={systemPrompt}

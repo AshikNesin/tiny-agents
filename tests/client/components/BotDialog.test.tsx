@@ -4,11 +4,7 @@ import { AppQueryProvider } from "../query-provider";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { BotDialog } from "@/components/BotDialog";
-import type {
-  Bot,
-  CapabilityList,
-  ToolPermissionsData,
-} from "../../../apps/web/src/shared/api/bots";
+import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { Connection } from "../../../apps/web/src/shared/api/connections";
 import type { GuestList } from "../../../apps/web/src/shared/api/people";
 import type { Skill } from "../../../apps/web/src/shared/api/skills";
@@ -21,8 +17,6 @@ let api: ReturnType<typeof fakeApi>;
 
 beforeEach(() => {
   api = fakeApi();
-  api.get("/capabilities", (): CapabilityList => ({ capabilities: [] }));
-  api.get("/tool-permissions", (): ToolPermissionsData => ({ permissions: {} }));
   api.get("/skills", (): Skill[] => []);
   api.get("/connections", (): Connection[] => []);
   api.get("/people", (): GuestList => ({ guests: [] }));
@@ -47,7 +41,108 @@ const models: CatalogModel[] = [
   },
 ];
 
+const editing = {
+  id: "b1",
+  name: "Ada",
+  description: "",
+  systemPrompt: "",
+  modelId: "test-model",
+  toolPermissions: { "tasks.add": "allow" },
+  skillIds: [],
+  connectionIds: [],
+  autonomy: "prepare",
+  yoloByDefault: true,
+  autoReview: true,
+  guestIds: [],
+} as unknown as Bot;
+
 describe("BotDialog", () => {
+  it("is one form with the autonomy dial and no tabs, model, reasoning, YOLO or tool permissions", async () => {
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={editing}
+        onSaved={() => {}}
+      />,
+    );
+    expect(screen.getByText("Works on its own")).toBeTruthy();
+    expect(screen.getAllByRole("radio").map((level) => level.textContent)).toEqual([
+      "Only when asked",
+      "Suggest",
+      "Do the safe part",
+      "Do it, tell me",
+    ]);
+    expect(screen.getByLabelText("Instructions")).toBeTruthy();
+    expect(screen.getByText("What it can reach")).toBeTruthy();
+    expect(screen.getByText("Sharing")).toBeTruthy();
+    expect(document.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/model|reasoning|yolo|auto-review|search tools/i);
+    expect(screen.queryByRole("button", { name: "Test Model (faux)" })).toBeNull();
+  });
+
+  it("creates a bot with the catalog's default model and the dial's level", async () => {
+    api.post("/bots", (request) => ({ ...editing, ...(request.body as object), id: "b2" }));
+    const onSaved = vi.fn();
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={null}
+        onSaved={onSaved}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Name"));
+    await user.paste(" Scout ");
+    await user.click(screen.getByLabelText("Instructions"));
+    await user.paste("Watch the repo.");
+    await user.click(screen.getByRole("radio", { name: "Do it, tell me" }));
+    await user.click(screen.getByRole("button", { name: /create bot/i }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(api.sent("POST", "/bots").map((request) => request.body)).toEqual([
+      {
+        name: "Scout",
+        description: "",
+        systemPrompt: "Watch the repo.",
+        modelId: "test-model",
+        skillIds: [],
+        connectionIds: [],
+        autonomy: "act",
+        guestIds: [],
+      },
+    ]);
+  });
+
+  it("leaves tool permissions, YOLO and auto-review as stored when an edit is saved", async () => {
+    api.patch("/bots/b1", (request) => ({ ...editing, ...(request.body as object) }));
+    const onSaved = vi.fn();
+    render(
+      <BotDialog
+        open
+        onOpenChange={() => {}}
+        models={models}
+        defaultModelId="test-model"
+        bot={editing}
+        onSaved={onSaved}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    const [body] = api.sent("PATCH", "/bots/b1").map((request) => request.body);
+    expect(body).not.toHaveProperty("toolPermissions");
+    expect(body).not.toHaveProperty("yoloByDefault");
+    expect(body).not.toHaveProperty("autoReview");
+    expect(body).toMatchObject({ name: "Ada", modelId: "test-model", autonomy: "prepare" });
+  });
+
   it("deletes an edited bot after an inline confirmation", async () => {
     const bot = {
       id: "b1",
@@ -104,10 +199,7 @@ describe("BotDialog", () => {
       />,
     );
     expect(screen.getByLabelText("Name")).toHaveValue("Ada");
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Test Model (faux)" })).toBeTruthy(),
-    );
-    expect(screen.getByRole("button", { name: /create bot/i })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: /create bot/i })).toBeEnabled());
   });
 
   it("starts the form over only when it opens again", async () => {

@@ -29,8 +29,6 @@
   - heading "Builder Bot fixed menu" [level=1]:
     - button "Builder Bot fixed menu": Builder Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

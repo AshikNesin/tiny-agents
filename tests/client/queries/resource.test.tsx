@@ -212,13 +212,14 @@ describe("ResourceView", () => {
       </AppQueryProvider>,
     );
 
-    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(screen.queryByText("Loading…")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 
     await act(async () => first.reject(new Error("boom")));
     expect(await screen.findByText("Couldn't load tasks")).toBeTruthy();
     expect(screen.getByText("boom")).toBeTruthy();
-    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));

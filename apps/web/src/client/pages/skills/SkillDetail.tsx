@@ -5,17 +5,18 @@ import { Trash2 } from "lucide-react";
 import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Button } from "@groot/ui/button";
 import { ErrorState } from "@groot/ui/empty-state";
+import { useConfirm } from "@groot/ui/primitives";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
 import { useBotChoices } from "../../queries/bot-choices";
 import { useSetSkill, useSkill, useSkillMutations } from "../../queries/skills";
 import { SkillFileList } from "../../components/skills/SkillFileList";
-import { DeleteSkillDialog } from "./detail/DeleteSkillDialog";
-import { SkillBotsSection } from "./detail/SkillBotsSection";
 import { SkillDetailsCard } from "./detail/SkillDetailsCard";
 import { SkillHistory } from "./detail/SkillHistory";
 import { SkillInstructions } from "./detail/SkillInstructions";
 import { LeaveGuard } from "../../components/LeaveGuard";
+import { BotsUsingSection } from "../../components/BotsUsingSection";
 import { errorMessage } from "../../lib/errors";
 import type { Skill } from "../../../shared/api/skills";
 
@@ -34,7 +35,7 @@ export function SkillDetail({ id }: { id: string }) {
   }
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirm = useConfirm();
 
   if (resource.status === "failed") {
     return (
@@ -58,7 +59,7 @@ export function SkillDetail({ id }: { id: string }) {
   if (!skill) {
     return (
       <PageLayout title="Skill" maxWidth="4xl" backTo="/skills">
-        <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>
+        <SkeletonList />
       </PageLayout>
     );
   }
@@ -112,7 +113,19 @@ export function SkillDetail({ id }: { id: string }) {
     }
   };
 
+  const usedBy = skill.botIds.length;
+
   const remove = async () => {
+    const confirmed = await confirm({
+      title: "Delete skill?",
+      description:
+        usedBy > 0
+          ? `${usedBy} ${usedBy === 1 ? "bot uses" : "bots use"} "${skill.name}" and will lose access. This can't be undone.`
+          : `"${skill.name}" will be permanently deleted.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
     setDeleting(true);
     try {
       await mutations.remove.mutateAsync(id);
@@ -123,8 +136,6 @@ export function SkillDetail({ id }: { id: string }) {
       setDeleting(false);
     }
   };
-
-  const usedBy = skill.botIds.length;
 
   const breadcrumb = (
     <Breadcrumbs page={skill.name}>
@@ -143,7 +154,8 @@ export function SkillDetail({ id }: { id: string }) {
           <Button
             variant="ghost"
             className="text-destructive"
-            onClick={() => setConfirmDelete(true)}
+            disabled={deleting}
+            onClick={() => void remove()}
           >
             <Trash2 className="size-4" />
             Delete
@@ -157,12 +169,15 @@ export function SkillDetail({ id }: { id: string }) {
       <LeaveGuard when={dirty && !deleting} />
       <SkillDetailsCard skill={skill} form={form} setForm={setForm} />
 
-      <SkillBotsSection
-        skill={skill}
+      <BotsUsingSection
+        idPrefix={`skill-bot-${skill.id}`}
         bots={bots}
-        usedBy={usedBy}
-        toggleBot={toggleBot}
-        setAllBots={setAllBots}
+        botIds={skill.botIds}
+        allBots={skill.allBots}
+        onToggleBot={(botId) => void toggleBot(botId)}
+        onSetAllBots={(on) => void setAllBots(on)}
+        checkboxLabel={(bot) => `Use ${skill.name} with ${bot.name}`}
+        emptyDescription="Create a bot to assign this skill to it."
       />
 
       <SkillInstructions form={form} setForm={setForm} />
@@ -172,15 +187,6 @@ export function SkillDetail({ id }: { id: string }) {
       </Section>
 
       <SkillHistory skill={skill} onRestored={restored} />
-
-      <DeleteSkillDialog
-        skill={skill}
-        usedBy={usedBy}
-        confirmDelete={confirmDelete}
-        setConfirmDelete={setConfirmDelete}
-        deleting={deleting}
-        remove={remove}
-      />
     </PageLayout>
   );
 }

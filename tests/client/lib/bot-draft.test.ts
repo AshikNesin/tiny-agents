@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   canSaveDraft,
   draftFrom,
+  draftModelId,
   draftPayload,
   draftProblem,
   fallbackModelId,
@@ -35,39 +36,41 @@ describe("bot draft", () => {
       description: "",
       systemPrompt: "",
       modelId: "m-1",
-      toolPermissions: {},
       skillIds: [],
       connectionIds: [],
-      browserProfile: "shared",
-      autoReview: false,
       autonomy: "prepare",
-      yoloByDefault: false,
       guestIds: [],
     });
     expect(draftFrom(null, undefined).modelId).toBe("");
   });
 
-  it("starts an edit from the bot's own fields, never the default model", () => {
-    expect(draftFrom(bot, "m-default")).toEqual({
+  it("starts an edit from the fields the dialog shows, leaving tool permissions and YOLO out", () => {
+    expect(draftFrom(bot, undefined)).toEqual({
       name: "Ada",
       description: "Maths",
       systemPrompt: "Be brief.",
       modelId: "m-2",
-      toolPermissions: { "tasks.add": "allow" },
       skillIds: ["s1"],
       connectionIds: ["c1"],
-      browserProfile: "own",
-      autoReview: true,
       autonomy: "look",
-      yoloByDefault: true,
       guestIds: [7],
     });
   });
 
+  it("keeps a bot's own model while the catalog has it, else moves it to the default", () => {
+    expect(draftModelId(bot, [{ id: "m-1" }, { id: "m-2" }], "m-1")).toBe("m-2");
+    expect(draftModelId(bot, [{ id: "m-1" }], "m-1")).toBe("m-1");
+    expect(draftModelId(bot, [], "m-1")).toBe("m-2");
+    expect(draftModelId(null, [{ id: "m-1" }], "m-1")).toBe("m-1");
+    expect(draftModelId(null, [], undefined)).toBe("");
+  });
+
   it("needs a name and a model before it can be saved", () => {
-    expect(draftProblem(draftFrom(null, "m-1"))).toBe("Name and model are required");
+    expect(draftProblem(draftFrom(null, "m-1"))).toBe("A name is required");
     expect(draftProblem({ ...draftFrom(null, "m-1"), name: "  " })).toBeDefined();
-    expect(draftProblem({ ...draftFrom(null, undefined), name: "Ada" })).toBeDefined();
+    expect(draftProblem({ ...draftFrom(null, undefined), name: "Ada" })).toBe(
+      "Add a model in Settings → Models first",
+    );
     expect(canSaveDraft({ ...draftFrom(null, "m-1"), name: "Ada" })).toBe(true);
   });
 
@@ -79,7 +82,9 @@ describe("bot draft", () => {
     });
     expect(payload.name).toBe("Ada");
     expect(payload.description).toBe("x");
-    expect(payload.toolPermissions).toEqual({ "tasks.add": "allow" });
+    expect(payload).not.toHaveProperty("toolPermissions");
+    expect(payload).not.toHaveProperty("yoloByDefault");
+    expect(payload.autonomy).toBe("look");
   });
 
   it("toggles an id in and out of a selection without duplicates", () => {

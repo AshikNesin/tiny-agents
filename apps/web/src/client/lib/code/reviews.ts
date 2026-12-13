@@ -10,18 +10,6 @@ import type { FindingView, PullReviewView, ReviewInboxSettings } from "../../../
 
 const REVIEWING_POLL_MS = 3000;
 
-export function useOpenReviews() {
-  return useResource(codeKeys.reviews(), () => reviewsApi.list(), "Could not load your reviews.");
-}
-
-export function useReviewInbox() {
-  return useResource(
-    codeKeys.reviewInbox(),
-    () => reviewsApi.inbox(),
-    "Could not read your review requests.",
-  );
-}
-
 export function useReviewInboxSettings() {
   return useResource(
     codeKeys.reviewInboxSettings(),

@@ -10,7 +10,6 @@ import {
   Minus,
   Plus,
   SquareTerminal,
-  X,
 } from "lucide-react";
 import { Button, EmptyState, ErrorState, LoadingState, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
@@ -30,6 +29,7 @@ import { FeaturesSettingsLink } from "../../components/FeaturesSettingsLink";
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../lib/xterm";
 import { isMac } from "../../lib/platform";
 import { useFullScreen } from "../../lib/live-view";
+import { LiveTab, LiveTabDot, LiveTabList } from "../../components/live/LivePageTabs";
 import { readStored, writeStored } from "../../lib/browser-storage";
 
 const MOD = isMac() ? "⌘" : "Ctrl";
@@ -252,71 +252,52 @@ export function TerminalPage() {
         )}
         data-testid="terminal-region"
       >
-        <div
-          role="tablist"
-          aria-label="Terminal tabs"
-          className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b border-border bg-muted/40 px-1 pt-1"
-        >
-          {sessions.map((session) => {
-            const isActive = session.name === active;
-            const state = tabStatus[session.name] ?? "connecting";
-            const connecting = CONNECTING.has(state);
-            const command = session.process;
-            return (
-              <div
-                key={session.name}
-                className={cn(
-                  "group flex shrink-0 items-center gap-1 rounded-t-lg py-1.5 pr-1 pl-2.5 text-sm",
-                  isActive
-                    ? "bg-background text-foreground ring-1 ring-border [clip-path:inset(-1px_-1px_0_-1px)]"
-                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                )}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActive(session.name)}
-                  className="flex items-center gap-1.5"
-                  data-testid={`terminal-tab-${session.name}`}
-                >
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      connecting
-                        ? "animate-pulse bg-warning"
-                        : state === "live"
-                          ? "bg-success"
-                          : "bg-muted-foreground/50",
-                    )}
-                    title={connecting ? "Connecting" : state === "live" ? "Connected" : "Ended"}
-                    data-testid={`terminal-tab-status-${session.name}`}
-                    data-state={state}
-                  />
-                  <span className="font-medium">{tabLabel(session.name)}</span>
-                  {command && <span className="text-xs opacity-60">{command}</span>}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void removeTab(session.name)}
-                  aria-label={`Close tab ${tabLabel(session.name)}`}
-                  className="rounded p-0.5 text-muted-foreground opacity-60 group-hover:opacity-100 hover:bg-muted hover:text-foreground"
-                  data-testid={`terminal-close-${session.name}`}
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
-            );
-          })}
+        <div className="flex min-h-11 shrink-0 items-center gap-x-2 border-b px-1.5 py-1">
+          <LiveTabList label="Terminal tabs" className="flex-initial">
+            {sessions.map((session) => {
+              const state = tabStatus[session.name] ?? "connecting";
+              const connecting = CONNECTING.has(state);
+              return (
+                <LiveTab
+                  key={session.name}
+                  selected={session.name === active}
+                  onSelect={() => setActive(session.name)}
+                  testId={`terminal-tab-${session.name}`}
+                  dot={
+                    <LiveTabDot
+                      className={
+                        connecting
+                          ? "animate-pulse bg-warning"
+                          : state === "live"
+                            ? "bg-success"
+                            : "bg-muted-foreground/40"
+                      }
+                      title={connecting ? "Connecting" : state === "live" ? "Connected" : "Ended"}
+                      data-testid={`terminal-tab-status-${session.name}`}
+                      data-state={state}
+                    />
+                  }
+                  label={tabLabel(session.name)}
+                  meta={session.process || undefined}
+                  close={{
+                    label: `Close tab ${tabLabel(session.name)}`,
+                    onClose: () => void removeTab(session.name),
+                    testId: `terminal-close-${session.name}`,
+                  }}
+                />
+              );
+            })}
+          </LiveTabList>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon-sm"
             onClick={() => void create()}
             aria-label="New tab"
-            className="my-1 shrink-0 self-center"
+            title="New tab"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
             data-testid="terminal-new-tab"
           >
-            <Plus />
+            <Plus className="size-4" />
           </Button>
           {fullscreen && (
             <Button
@@ -325,7 +306,7 @@ export function TerminalPage() {
               onClick={toggleFullscreen}
               aria-label="Exit full screen"
               title="Exit full screen"
-              className="my-1 ml-auto shrink-0 self-center text-muted-foreground hover:text-foreground"
+              className="ml-auto shrink-0 text-muted-foreground hover:text-foreground"
               data-testid="terminal-exit-fullscreen"
             >
               <Minimize2 className="size-4" />

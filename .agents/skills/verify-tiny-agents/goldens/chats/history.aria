@@ -27,7 +27,6 @@
 - main:
   - button "Back to current chat"
   - heading "Verify Bot fixed hello fixed" [level=1]
-  - button "Chat history"
   - button "Past chat actions"
   - region "Messages":
     - log:

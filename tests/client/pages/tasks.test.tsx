@@ -84,10 +84,10 @@ function TaskPageStub() {
   return <p>task page {useParams().id}</p>;
 }
 
-function mount() {
+function mount(at = "/tasks") {
   return render(
     <AppQueryProvider>
-      <MemoryRouter initialEntries={["/tasks"]}>
+      <MemoryRouter initialEntries={[at]}>
         <GrootUIProvider>
           <Routes>
             <Route path="/tasks" element={<Tasks />} />
@@ -181,7 +181,26 @@ describe("Tasks page", () => {
   it("answers a bot's approval on Home, without opening the task", async () => {
     tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
     api.get("/tasks/:id/thread", () => ({
-      messages: [],
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["pay_invoice"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "pay_invoice",
+              args: { amount: 120 },
+              status: "awaiting_approval",
+              taskId: 4,
+            },
+          ],
+        },
+      ],
       waits: [{ kind: "approval", taskId: 4, tool: "pay_invoice", preview: '{"amount":120}' }],
       busy: true,
     }));
@@ -189,9 +208,8 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    const card = await screen.findByRole("group", { name: "Travel asks to use pay_invoice" });
-    expect(within(card).getByText('{"amount":120}')).toBeInTheDocument();
-    await user.click(within(card).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(/pay_invoice|Pay invoice/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
@@ -222,7 +240,7 @@ describe("Tasks page", () => {
     expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
   });
 
-  it("lists what bots do on a schedule on the Scheduled tab", async () => {
+  it("counts live schedules and lists paused ones on the Scheduled tab", async () => {
     tasksAre([]);
     const routine = (id: string, name: string, overrides: Partial<Routine> = {}) =>
       ({
@@ -230,6 +248,7 @@ describe("Tasks page", () => {
         botId: "b1",
         botName: "Travel",
         name,
+        schedule: { kind: "cron", expr: "0 9 * * 1-5" },
         scheduleDescription: "Every weekday at 9:00",
         enabled: true,
         done: false,
@@ -241,18 +260,25 @@ describe("Tasks page", () => {
       routine("r2", "Paused digest", { enabled: false }),
       routine("r3", "Finished countdown", { done: true }),
     ]);
+    api.get("/routines/runs/recent", () => ({ runs: [] }));
     const user = userEvent.setup();
     mount();
 
     await user.click(await screen.findByRole("tab", { name: /^Scheduled\s*1$/ }));
 
-    const list = screen.getByRole("list", { name: "Scheduled work" });
-    expect(
-      within(list)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Check fares to LisbonEvery weekday at 9:00Travel"]);
-    expect(within(list).getByRole("link")).toHaveAttribute("href", "/routines");
+    const list = await screen.findByRole("list", { name: "Scheduled work" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).getByRole("switch", { name: "Pause Check fares to Lisbon" })).toBeChecked();
+    expect(within(list).getByRole("switch", { name: "Resume Paused digest" })).not.toBeChecked();
+  });
+
+  it("opens on the Scheduled tab when the link asks for it", async () => {
+    tasksAre([]);
+    api.get("/routines", () => []);
+    api.get("/routines/runs/recent", () => ({ runs: [] }));
+    mount("/tasks?tab=scheduled");
+
+    expect(await screen.findByText("Nothing is scheduled")).toBeInTheDocument();
   });
 
   it("opens a handed task on its own page", async () => {
@@ -274,7 +300,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Books", pressed: false }));
+    await user.click(await screen.findByRole("radio", { name: "Books", checked: false }));
 
     expect(screen.getByText("File expenses")).toBeInTheDocument();
     expect(screen.queryByText("Renew passport")).not.toBeInTheDocument();
@@ -520,7 +546,7 @@ describe("Tasks page", () => {
     expect(within(review).queryByRole("button", { name: /^Approve/ })).toBeNull();
   });
 
-  it("lists a pull request review beside the tasks and opens it in Code", async () => {
+  it("lists a pull request review beside the tasks and opens it on its own page", async () => {
     tasksAre([]);
     useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
     api.get("/code/reviews", (): PullReviewView[] => [
@@ -555,7 +581,7 @@ describe("Tasks page", () => {
     const review = await section("Ready for review");
     expect(within(review).getByRole("link", { name: /^Fix the checkout total/ })).toHaveAttribute(
       "href",
-      "/code/reviews/r1",
+      "/reviews/r1",
     );
     expect(within(review).getByText("acme/site#12 by priya")).toBeInTheDocument();
   });

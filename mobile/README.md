@@ -7,20 +7,19 @@ groot-mobile-app boilerplate.
 ## What you can do
 
 - **Chat with bots.** Replies stream in. Attach photos and files, steer a running reply or queue a message for
-  after it, take back a queued message, stop a reply, start a new chat and scroll back through older messages.
+  after it, take back a queued message, stop a reply and scroll back through older messages.
 - **Share to a bot.** Share files, photos, links or text from any app: pick the bot (your top bots show in
   Android's share sheet), add a note and send.
-- **Answer bots.** Approve or deny a tool call, answer a bot's questions, fill a credential request, and turn on
-  YOLO mode for a chat.
-- **Manage bots.** Create, edit, pin and delete bots: model, behaviour, tools, skills, connections and the guests
-  a bot is shared with. Read, continue or delete past chats.
+- **Answer bots.** Approve or deny a tool call, answer a bot's questions, and fill a credential request.
+- **Manage bots.** Create, edit, pin and delete bots: name, behaviour, memory, skills, connections and the guests
+  a bot is shared with.
 - **Watch and drive.** The live Browser and Computer views stream a bot's Chrome or desktop. Take control, hand it
   back, reset it, or open an app on the desktop.
-- **Code.** Your coding agents (Shelley, Claude Code): watch threads live, steer or queue, stop, approve, change
-  the model and permissions, start new threads, review changes and run a project's pull request (publish,
-  Auto-fix, merge). A bot's hand-off card opens the thread in the app.
+- **Code.** A task's code work, or a bot's hand-off card, opens its thread: watch it live, steer or queue, stop,
+  approve, change the model and permissions, review changes and run a project's pull request (publish, Auto-fix,
+  merge). A pull request review link opens the review, its findings and Approve or Request changes.
 - **Terminal.** Tabs on the sandbox VM, with a full xterm screen.
-- **The rest of the workspace.** Tasks, Routines, Skills, Memory, Connections (MCP servers), Vault and People.
+- **The rest of the workspace.** Tasks (with routines under Scheduled), Skills, Memory, Connections (MCP servers), Vault and People.
 - **Guests.** A guest account sees only the bots shared with it, without the management screens.
 
 ## Build and install

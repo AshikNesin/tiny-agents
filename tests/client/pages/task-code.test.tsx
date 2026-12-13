@@ -1,5 +1,6 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
@@ -69,5 +70,20 @@ describe("a task's code", () => {
 
     expect(await screen.findByText("Runs in T3 Code")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open in T3 Code" })).toBeNull();
+  });
+
+  it("opens the thread's worktree in an editor from its toolbar", async () => {
+    useCodeStore.setState({
+      harnesses: [t3code],
+      statuses: {},
+      threads: [thread({ cwd: "/home/dev/worktrees/billing" })],
+    });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Open in editor" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("radio", { name: "Cursor" })).toBeInTheDocument();
   });
 });

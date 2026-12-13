@@ -1,6 +1,6 @@
 # YOLO mode
 
-In a bot's chat the owner can switch on YOLO mode: tool calls that would show an approval card run straight away instead, including Ask (always) tools. It asks for confirmation first, shows the composer's `YOLO` chip pressed while on, applies to that chat only, survives a reload, approves cards already waiting when it is switched on, and switches off with the chip or a New chat.
+In a bot's chat the owner can switch on YOLO mode: tool calls that would show an approval card run straight away instead, including Ask (always) tools. It asks for confirmation first, shows the composer's `YOLO` chip pressed while on, applies to that chat only, survives a reload, approves cards already waiting when it is switched on, and switches off with the chip or when a new chat starts.
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ In a bot's chat the owner can switch on YOLO mode: tool calls that would show an
 - `yolo-run` an Ask (always) call runs without a card; its row reads `auto-approved (YOLO)`.
 - `yolo-waiting` switching on approves a card that is already waiting.
 - `yolo-off` the chip, pressed again, brings cards back.
-- `yolo-new-chat` New chat starts with YOLO off.
+- `yolo-new-chat` a new chat (started through the API; the web has no New chat) starts with YOLO off.
 
 ## How to get to it (user POV)
 
@@ -27,7 +27,7 @@ Preconditions:
 - **Run unasked.** Send `/improve`: no `<bot> wants to update own instructions` card, a row with `auto-approved (YOLO)`; `GET /bots/:id` `systemPrompt` contains the line once.
 - **Off.** Banner `Turn off` → banner gone; `/improve` shows the card; prompt unchanged while it waits.
 - **Approve waiting.** With that card up, switch YOLO on: the card goes, a second `Updated own instructions` row appears, the prompt now has the line twice.
-- **New chat.** `Start a new chat` (no confirm): toggle `aria-pressed=false`, no banner, also after reload.
+- **New chat.** `POST /api/v1/bots/<id>/reset` (the web has no New chat; Android starts one this way), then reload: toggle `aria-pressed=false`, no banner, also after reload.
 - **Proof.** `ta-verify drive $S/journeys/yolo.mjs` → `on`, `auto-approved`, `card-again`, `waiting-approved`, `new-chat-off`.
 
 ## Gotchas

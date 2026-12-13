@@ -1,22 +1,16 @@
 import { Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Card, CardContent } from "@groot/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@groot/ui/dialog";
 import { Section } from "@groot/shell/components/layout/Section";
 import type { Connection } from "../../../../shared/api/connections";
 
 export function ConnectionDangerZone({
   connection,
+  removing,
   onRemove,
 }: {
   connection: Connection;
+  removing: boolean;
   onRemove: () => void;
 }) {
   return (
@@ -33,7 +27,7 @@ export function ConnectionDangerZone({
                   : `${connection.botIds.length} bots will lose these tools.`}
             </p>
           </div>
-          <Button variant="destructive" onClick={onRemove}>
+          <Button variant="destructive" onClick={onRemove} disabled={removing}>
             <Trash2 className="size-4" />
             Remove
           </Button>
@@ -43,41 +37,13 @@ export function ConnectionDangerZone({
   );
 }
 
-export function RemoveConnectionDialog({
-  connection,
-  open,
-  onOpenChange,
-  removing,
-  onRemove,
-}: {
-  connection: Connection;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  removing: boolean;
-  onRemove: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Remove connection?</DialogTitle>
-          <DialogDescription>
-            {connection.botIds.length === 0
-              ? `"${connection.name}" will be permanently removed.`
-              : connection.botIds.length === 1
-                ? `1 bot will lose these tools. "${connection.name}" will be permanently removed.`
-                : `${connection.botIds.length} bots will lose these tools. "${connection.name}" will be permanently removed.`}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={removing}>
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={onRemove} disabled={removing}>
-            Remove
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+export function removeConnectionWarning(connection: Connection): string {
+  const count = connection.botIds.length;
+  const lose =
+    count === 0
+      ? ""
+      : count === 1
+        ? "1 bot will lose these tools. "
+        : `${count} bots will lose these tools. `;
+  return `${lose}"${connection.name}" will be permanently removed.`;
 }

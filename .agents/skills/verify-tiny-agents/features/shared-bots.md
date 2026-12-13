@@ -8,7 +8,7 @@ The owner adds guests (accounts they hand a password to) and shares individual b
 - `share-toggle` `Edit <bot>` → tab `Sharing` → switch `Share with <guest name>` → `Save changes`; the header shows `Shared`.
 - `share-guest-view` guest sidebar lists only shared bots, no `New bot`, no row actions, no Tasks/Terminal/Computer/Browser; chat header has the bot name as plain text (no `<bot> menu`, so no settings, history or YOLO), no New chat.
 - `share-live-chat` the guest sees the existing history; each side sees the other's messages labeled with the sender's name, live, and the bot's replies.
-- `share-guards` owner pages (`/tasks`, `/memory`, `/routines`) redirect a guest to `/chats`; guest Settings has only the Appearance and Security sections; the API answers 403 for owner routes and 404 for unshared bots.
+- `share-guards` owner pages (`/tasks`, `/memory`) redirect a guest to `/chats`; guest Settings has only the Appearance and Security sections; the API answers 403 for owner routes and 404 for unshared bots.
 - `share-unshare` switching sharing off removes the bot from the guest (`Nothing shared with you yet.`).
 - `share-remove-guest` `Remove <guest>` → alert dialog `Remove <guest>?` → `Remove`: row gone, the guest can no longer sign in, and their open session is signed out.
 
@@ -38,5 +38,5 @@ Preconditions:
 - Create guests through `People` (or `POST /people`). An account from `POST /api/v1/auth/users` has no `guests` row, so it is a second **owner**, not a guest, and never appears in the Sharing tab.
 - The FeedbackBee embed adds an `Email (optional)` field: use `getByRole("textbox", { name: "Email", exact: true })`. The embed loads from a third-party host and can hold the `load` event for 30 s+; navigate the guest with `waitUntil: "domcontentloaded"`.
 - The bot reads shared-chat messages as `Name: message`, so the faux echo is `Echo: <Name>: <message>`. Anchor echo regexes (`^Echo: …$`): unanchored, they match the whole transcript before the reply exists.
-- `Code` is the guest's one page but is hidden without a coding agent (a sandbox or the Claude plan), so it is not in a plain verify run's sidebar.
+- The guest's sidebar has none of the owner's tool pages.
 - Not reachable on the faux model: `[skip]` replies hidden in shared chats, vault approvals only the owner can give, memory being off while shared (capture is disabled in faux mode anyway).

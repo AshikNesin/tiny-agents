@@ -77,14 +77,16 @@ class TaskInboxTest {
             JSONObject(
                 """
                 {"messages":[{"id":"m1","role":"user","text":"Book my flight","createdAt":1,"failed":false,"tools":[]},
-                             {"id":"m2","role":"assistant","text":"I found a fare.","createdAt":2,"failed":false,"tools":["web_search"]}],
+                             {"id":"m2","role":"assistant","text":"I found a fare.","createdAt":2,"failed":false,"tools":["web_search"]},
+                             {"id":"m3","role":"assistant","text":"","status":"error","error":"Rate limited","createdAt":3,"failed":true,"tools":[]}],
                  "waits":[{"kind":"approval","taskId":4,"tool":"pay_invoice","preview":"{\"amount\":120}"},
                           {"kind":"question","taskId":5,"questions":[{"question":"Which seat?","options":[{"label":"Aisle"},{"label":"Window"}]}]}],
                  "busy":true}
                 """.trimIndent(),
             ),
         )
-        assertEquals(listOf(true, false), thread.messages.map { it.fromOwner })
+        assertEquals(listOf(true, false, false), thread.messages.map { it.fromOwner })
+        assertEquals("Rate limited", thread.messages[2].text)
         assertEquals(listOf("web_search"), thread.messages[1].tools)
         assertEquals(TaskWait.Approval(4, "pay_invoice", "{\"amount\":120}"), thread.waits[0])
         val question = thread.waits[1] as TaskWait.Question

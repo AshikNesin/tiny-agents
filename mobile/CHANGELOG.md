@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.31.0
+
+### Minor Changes
+
+- Routines now live under a Scheduled tab in Tasks, review links open the review, and the Code list, past chats, New chat and the bot's tool, model and YOLO settings are gone.
+
+## 0.30.1
+
+### Patch Changes
+
+- A failed reply on a task's thread shows the model's error
+
 ## 0.30.0
 
 ### Minor Changes

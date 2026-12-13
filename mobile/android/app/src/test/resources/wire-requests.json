@@ -29,7 +29,6 @@
   },
   {
     "body": {
-      "autoReview": false,
       "browserProfile": "own",
       "connectionIds": [
         "c1"
@@ -44,11 +43,7 @@
       "skillIds": [
         "s1"
       ],
-      "systemPrompt": "s",
-      "toolPermissions": {
-        "run_command": "ask"
-      },
-      "yoloByDefault": false
+      "systemPrompt": "s"
     },
     "call": "createBot",
     "method": "POST",
@@ -57,7 +52,6 @@
   },
   {
     "body": {
-      "autoReview": false,
       "browserProfile": "own",
       "connectionIds": [
         "c1"
@@ -72,11 +66,7 @@
       "skillIds": [
         "s1"
       ],
-      "systemPrompt": "s",
-      "toolPermissions": {
-        "run_command": "ask"
-      },
-      "yoloByDefault": false
+      "systemPrompt": "s"
     },
     "call": "updateBot",
     "method": "PATCH",
@@ -122,13 +112,6 @@
     "method": "POST",
     "path": "/api/v1/bots/id1/abort",
     "route": "/api/v1/bots/:id/abort"
-  },
-  {
-    "body": {},
-    "call": "resetChat",
-    "method": "POST",
-    "path": "/api/v1/bots/id1/reset",
-    "route": "/api/v1/bots/:id/reset"
   },
   {
     "body": {
@@ -251,13 +234,6 @@
     "method": "PUT",
     "path": "/api/v1/bots/id1/yolo",
     "route": "/api/v1/bots/:id/yolo"
-  },
-  {
-    "body": {},
-    "call": "continuePastChat",
-    "method": "POST",
-    "path": "/api/v1/bots/id1/chats/c1/continue",
-    "route": "/api/v1/bots/:id/chats/:chatId/continue"
   },
   {
     "body": {},
@@ -1026,20 +1002,6 @@
     "method": "POST",
     "path": "/api/v1/people",
     "route": "/api/v1/people"
-  },
-  {
-    "body": {
-      "effort": "high",
-      "instanceId": "fake",
-      "message": "hi",
-      "model": "m",
-      "permissionMode": "default",
-      "projectId": "p1"
-    },
-    "call": "code.create",
-    "method": "POST",
-    "path": "/api/v1/code/threads",
-    "route": "/api/v1/code/threads"
   },
   {
     "body": {

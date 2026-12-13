@@ -1,7 +1,7 @@
-// Feature: past-chats (features/past-chats.md). Titles + counts in Chat history,
-// the empty history page of the bot menu, opening from the sidebar row menu, Continue (footer and
-// actions menu), Back to current chat, and Delete chat with its confirmation.
-// New chat itself and the read-only view are proven by chats.mjs.
+// Feature: past-chats (features/past-chats.md). Titles + counts, finding a past chat in the
+// command palette by its title or last message, Continue (footer and actions menu), Back to
+// current chat, and Delete chat with its confirmation. The web has no New chat: the journey
+// starts one through the API, as the Android app does.
 import { journey, expect } from "../scripts/lib.mjs";
 
 await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) => {
@@ -11,7 +11,8 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
   const second = `and the hotels ${stamp}`;
   const third = `pack the bags ${stamp}`;
   const echo = (text) => page.getByText(`Echo: ${text}`).first();
-  const items = page.getByTestId("past-chat-item");
+  const palette = page.getByRole("dialog", { name: "Command menu" });
+  const found = palette.getByRole("group", { name: "Past chats" }).getByRole("option");
   const pastChats = async () => (await api.get(`/bots/${botId}/chats`)).chats;
   let botId;
 
@@ -25,8 +26,19 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
     });
   };
   const newChat = async () => {
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expect(page.getByRole("dialog", { name: "Start a new chat?" })).toHaveCount(0);
+    await api.post(`/bots/${botId}/reset`);
+    await page.reload();
+    await expect(composer).toBeVisible({ timeout: 15_000 });
+  };
+  const search = async (words) => {
+    await page.keyboard.press("Control+k");
+    await expect(palette).toBeVisible();
+    await palette.getByRole("combobox").fill(words);
+  };
+  const openPast = async (words, title) => {
+    await search(words);
+    await found.filter({ hasText: title }).click();
+    await expect(page).toHaveURL(/\/history\//);
   };
 
   await step("setup: a bot of its own via the API", async () => {
@@ -40,40 +52,22 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
     await expect(composer).toBeVisible({ timeout: 15_000 });
   });
 
-  await step(
-    "no past chats yet: the bot menu's history page says so, from the row menu too",
-    async () => {
-      await page.getByRole("button", { name: `${name} menu` }).click();
-      await page.getByRole("menuitem", { name: "Chat history" }).click();
-      await expect(
-        page.getByText("No past chats yet. Starting a new chat keeps this one here."),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      const row = page
-        .getByRole("region", { name: "Bots" })
-        .locator("li")
-        .filter({ hasText: name });
-      await row.hover();
-      await page.getByRole("button", { name: `${name} actions` }).click();
-      await page.getByRole("menuitem", { name: "Chat history" }).click();
-      await expect(
-        page.getByText("No past chats yet. Starting a new chat keeps this one here."),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("menu")).toHaveCount(0);
-    },
-  );
+  await step("no past chats yet: the palette finds nothing by the words to come", async () => {
+    await search(first);
+    await expect(found).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(palette).toHaveCount(0);
+  });
 
   await step("chat, then New chat: the old chat is listed under its first message", async () => {
     await say(first);
     await newChat();
     await expect(page.getByText(`Echo: ${first}`)).toHaveCount(0);
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    const item = items.filter({ hasText: first });
+    await search(`Echo: ${first}`);
+    const item = found.filter({ hasText: first });
     await expect(item).toHaveCount(1);
     // Faux mode makes no title side-call: the title is the first owner message.
-    await expect(item).toContainText("2 messages");
+    await expect(item).toContainText(name);
     const [row] = await pastChats();
     expect(row?.title).toBe(first);
     expect(row?.messageCount).toBe(2);
@@ -81,7 +75,7 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
   await proof("history-list");
 
   await step("open it: read-only view with title, Back to current chat returns", async () => {
-    await items.filter({ hasText: first }).click();
+    await found.filter({ hasText: first }).click();
     await expect(page).toHaveURL(/\/history\//);
     await expect(page.getByRole("heading", { name: new RegExp(first) })).toBeVisible();
     await expect(echo(first)).toBeVisible({ timeout: 15_000 });
@@ -93,9 +87,7 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
   });
 
   await step("Continue this chat (footer): live again on the old conversation", async () => {
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    await items.filter({ hasText: first }).click();
+    await openPast(first, first);
     await expect(page.getByTestId("past-chat-footer")).toBeVisible();
     await page
       .getByTestId("past-chat-footer")
@@ -119,14 +111,10 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
     expect(chats.find((c) => c.title === first)?.messageCount).toBe(4);
   });
 
-  await step("open from the sidebar row menu, Continue via Past chat actions", async () => {
-    const row = page.getByRole("region", { name: "Bots" }).locator("li").filter({ hasText: name });
-    await row.hover();
-    await page.getByRole("button", { name: `${name} actions` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    // The bot menu opens itself on its history page.
-    await expect(items).toHaveCount(2);
-    await items.filter({ hasText: third }).click();
+  await step("search by stamp lists both; Continue the newest via Past chat actions", async () => {
+    await search(stamp);
+    await expect(found).toHaveCount(2);
+    await found.filter({ hasText: third }).click();
     await expect(echo(third)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Past chat actions" }).click();
     await page.getByRole("menuitem", { name: "Continue this chat" }).click();
@@ -137,9 +125,7 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
   });
 
   await step("delete a past chat through the confirmation", async () => {
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    await items.filter({ hasText: first }).click();
+    await openPast(`Echo: ${second}`, first);
     await expect(echo(second)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Past chat actions" }).click();
     await page.getByRole("menuitem", { name: "Delete chat" }).click();
@@ -153,11 +139,10 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
     await expect(page.getByText("Chat deleted")).toBeVisible();
     await expect(page).not.toHaveURL(/\/history\//);
     expect(await pastChats()).toHaveLength(0);
-    // Nothing left to list: the bot menu's history page is empty again.
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    await expect(page.getByText(/^No past chats yet/)).toBeVisible();
-    await expect(items).toHaveCount(0);
+    // Nothing left to find: the palette has no past chat for the stamp.
+    await search(stamp);
+    await expect(found).toHaveCount(0);
+    await page.keyboard.press("Escape");
   });
   await proof("deleted");
 });

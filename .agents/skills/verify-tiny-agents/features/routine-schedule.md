@@ -15,7 +15,7 @@ A routine saved in the editor runs by itself when its time comes: nobody presses
 
 ## How to get to it (user POV)
 
-- Open the sidebar menu `Account and navigation` → menuitem `Routines` (`/routines`) → `New routine`, or `Edit` / `Delete` / the switch on a card.
+- Open Home (`/tasks`) → tab `Scheduled` → `New schedule`, or `Edit` / `Delete` / the switch on a card.
 - The result appears in the bot's chat (`/chats/<botId>`) on its own, with no action needed.
 
 ## Driving it with ta-verify
@@ -31,7 +31,7 @@ Preconditions:
 - **Edit.** Setup through the API: a second routine `verify-edit-<stamp>`, enabled, every 60 minutes. `Edit`: the dialog shows `before the edit`, tab `Interval` selected, `60`. Set `Name` to `verify-edited-<stamp>`, a new prompt, `Time zone` `Asia/Kolkata`, tab `Daily` → combobox `Time` → `07:45` (preview `At 07:45 (Asia/Kolkata)` and three `07:45 IST`), then `Save`. The captured PATCH body has `{ botId, name, prompt, tz: "Asia/Kolkata", schedule: { kind: "cron", expr: "45 7 * * *" } }`. After a reload the card shows `<bot> · At 07:45 (Asia/Kolkata)` and `Next run … 07:45 IST`, and the API shows the new values with `nextRunAt` at `02:15Z`. Reopening `Edit` shows the saved values (`Asia/Kolkata`, `Daily`, `07:45`).
 - **Pause / resume.** Switch `Pause <name>` → the PATCH body is exactly `{ enabled: false }`; `Resume <name>` is unchecked, the card shows `Paused` (also after a reload), the API shows `enabled: false, nextRunAt: null`. Switch `Resume <name>` → it is checked, `Next run … 07:45 IST` is shown, `nextRunAt` is at `02:15Z` again. Then, through the API only: `POST /routines/<id>/pause` and `/resume`, with the card read back after each reload.
 - **Delete.** `Delete` → alertdialog → `Delete` → toast. The card is gone and the API returns 404.
-- **Scheduled fire.** Open `/chats/<botId>` before the slot (the routine's name is absent), then wait for the paragraph with the routine's name, for up to (time left until the slot) + 150 s. The `Echo: [Routine "…` reply contains `(America/New_York)` and the prompt, not `started it by hand`; there is no `routine-runs` card. `GET /routines/<id>/runs` returns exactly `[schedule:delivered]` at the slot, the routine is `done` with `runCount: 1`. Reload: the message is still there, rendered (no literal `**`). `/routines`: the `Recent runs` item has `sent you a message` + `schedule` and no `manual`; the card shows `Done · edit to pick a new time` and its switch `Resume <name>` is disabled.
+- **Scheduled fire.** Open `/chats/<botId>` before the slot (the routine's name is absent), then wait for the paragraph with the routine's name, for up to (time left until the slot) + 150 s. The `Echo: [Routine "…` reply contains `(America/New_York)` and the prompt, not `started it by hand`; there is no `routine-runs` card. `GET /routines/<id>/runs` returns exactly `[schedule:delivered]` at the slot, the routine is `done` with `runCount: 1`. Reload: the message is still there, rendered (no literal `**`). `/tasks?tab=scheduled`: the `Recent runs` item has `sent you a message` + `schedule` and no `manual`; the card shows `Done · edit to pick a new time` and its switch `Resume <name>` is disabled.
 - **Proof.** `ta-verify drive $S/journeys/routine-schedule.mjs` → `routine-schedule/once-editor`, `once-armed`, `edit-dialog`, `edited`, `paused`, `deleted`, `chat-message-live`, `chat-message`, `recent-runs`.
 
 ## Gotchas

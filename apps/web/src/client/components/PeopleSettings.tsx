@@ -5,6 +5,7 @@ import { Button } from "@groot/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { useConfirm } from "@groot/ui/primitives";
 import type { Guest } from "../../shared/api/people";
 import { useBotsStore } from "../store/bots";
@@ -129,7 +130,7 @@ export function PeopleSettings() {
           <CardDescription>Share a bot with a guest from its settings → Sharing.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-          {!guests && <p className="text-muted-foreground text-sm">Loading…</p>}
+          {!guests && <SkeletonList label="Loading guests" rows={2} leading="none" secondaryLine />}
           {guests?.length === 0 && <p className="text-muted-foreground text-sm">No guests yet.</p>}
           {guests?.map((guest) => {
             const shared = guest.botIds.map(botName).filter(Boolean);

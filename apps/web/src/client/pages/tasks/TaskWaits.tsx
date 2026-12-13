@@ -1,26 +1,18 @@
 import { useMemo } from "react";
-import { ShieldQuestion } from "lucide-react";
-import { Button } from "@groot/ui/button";
-import type { Task, TaskWait } from "../../../shared/api/tasks";
-import { QuestionCard } from "../../components/QuestionCard";
-import { type OwnerActions, useOwnerDecision } from "../../lib/owner-actions";
+import type { Task } from "../../../shared/api/tasks";
+import { ToolRow } from "../../components/chat-message/ToolRow";
+import { OwnerActionsProvider, type OwnerActions } from "../../lib/owner-actions";
+import { useToolLabels } from "../../lib/use-tool-labels";
 import { useTaskMutations, useTaskThread } from "../../queries/tasks";
 
-export function TaskWaits({
-  task,
-  waits,
-  onChanged,
-}: {
-  task: Task;
-  waits: TaskWait[];
-  onChanged: () => Promise<void>;
-}) {
+export function useTaskOwnerActions(task: Task, onChanged: () => Promise<void>): OwnerActions {
   const mutations = useTaskMutations();
-  const botName = task.bot?.name ?? "The bot";
-  const actions = useMemo<OwnerActions>(
+  return useMemo<OwnerActions>(
     () => ({
-      decideApproval: (taskId, decision) =>
-        mutations.decide.mutateAsync({ id: task.id, taskId, decision }),
+      decideApproval: async (taskId, decision, options = {}) => {
+        await mutations.decide.mutateAsync({ id: task.id, taskId, decision, ...options });
+        await onChanged();
+      },
       answerQuestions: async (taskId, answers) => {
         await mutations.answer.mutateAsync({
           id: task.id,
@@ -32,32 +24,9 @@ export function TaskWaits({
     }),
     [mutations.decide, mutations.answer, task.id, onChanged],
   );
-  return waits.map((wait) =>
-    wait.kind === "approval" ? (
-      <ApprovalCard
-        key={wait.taskId}
-        wait={wait}
-        botName={botName}
-        actions={actions}
-        onDecided={onChanged}
-      />
-    ) : (
-      <QuestionCard
-        key={wait.taskId}
-        botName={botName}
-        actions={actions}
-        call={{
-          id: `wait-${wait.taskId}`,
-          name: "ask_user",
-          args: {},
-          status: "awaiting_answer",
-          taskId: wait.taskId,
-          questions: wait.questions,
-        }}
-      />
-    ),
-  );
 }
+
+const WAITING = new Set(["awaiting_approval", "awaiting_answer"]);
 
 export function TaskWaitsInPlace({
   task,
@@ -68,57 +37,26 @@ export function TaskWaitsInPlace({
 }) {
   const thread = useTaskThread(task.id);
   const { refresh } = thread;
-  const waits = thread.latest?.waits ?? [];
-  const changed = async () => {
-    await Promise.all([refresh(), onChanged()]);
-  };
-  if (waits.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-2 px-4 pb-3 pl-12">
-      <TaskWaits task={task} waits={waits} onChanged={changed} />
-    </div>
+  const changed = useMemo(
+    () => async () => {
+      await Promise.all([refresh(), onChanged()]);
+    },
+    [refresh, onChanged],
   );
-}
-
-function ApprovalCard({
-  wait,
-  botName,
-  actions,
-  onDecided,
-}: {
-  wait: Extract<TaskWait, { kind: "approval" }>;
-  botName: string;
-  actions: OwnerActions;
-  onDecided: () => Promise<void>;
-}) {
-  const { busy, run } = useOwnerDecision("Failed to send your decision", { settle: false });
-  const decide = (decision: "approved" | "denied") =>
-    run(async () => {
-      await actions.decideApproval(wait.taskId, decision);
-      await onDecided();
-    }, decision);
+  const actions = useTaskOwnerActions(task, changed);
+  const labels = useToolLabels();
+  const open = (thread.latest?.messages ?? []).flatMap((message) =>
+    (message.toolCalls ?? []).filter((call) => WAITING.has(call.status)),
+  );
+  if (open.length === 0) return null;
+  const botName = task.bot?.name ?? "The bot";
   return (
-    <div
-      role="group"
-      aria-label={`${botName} asks to use ${wait.tool}`}
-      aria-busy={busy || undefined}
-      className="bg-warning/10 flex flex-col gap-2 rounded-xl border p-3"
-    >
-      <p className="flex items-center gap-1.5 text-sm font-medium">
-        <ShieldQuestion className="size-4 shrink-0" aria-hidden />
-        {botName} asks to use {wait.tool}
-      </p>
-      <pre className="text-muted-foreground max-h-32 overflow-auto text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {wait.preview}
-      </pre>
-      <div className="flex gap-2">
-        <Button size="sm" disabled={busy} onClick={() => void decide("approved")}>
-          Approve
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide("denied")}>
-          Deny
-        </Button>
+    <OwnerActionsProvider actions={actions}>
+      <div className="flex flex-col gap-2 px-4 pb-3 pl-12">
+        {open.map((call) => (
+          <ToolRow key={call.id} call={call} labels={labels} botName={botName} />
+        ))}
       </div>
-    </div>
+    </OwnerActionsProvider>
   );
 }

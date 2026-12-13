@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Plus, Search, Sparkles } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Card } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
 import { listRowClass } from "@groot/ui/list-row";
-import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { Skill } from "../../../shared/api/skills";
@@ -94,11 +93,7 @@ function SkillsList() {
               <ul role="list">
                 {filtered.map((skill) => (
                   <li key={skill.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/skills/${skill.id}`)}
-                      className={cn(listRowClass, "w-full text-left")}
-                    >
+                    <Link to={`/skills/${skill.id}`} className={listRowClass}>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{skill.name}</p>
                         <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
@@ -115,7 +110,7 @@ function SkillsList() {
                           <span>updated {formatRelativeTime(skill.updatedAt)}</span>
                         </p>
                       </div>
-                    </button>
+                    </Link>
                   </li>
                 ))}
               </ul>

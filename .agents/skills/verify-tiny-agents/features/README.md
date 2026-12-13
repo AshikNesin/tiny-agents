@@ -46,8 +46,8 @@ Accounts and shell
 
 Chats
 
-- [Chats with bots](./chats.md): create a bot, streamed reply, reload, New chat, Chat history.
-- [Past chats](./past-chats.md): titles, read-only view, continue, delete.
+- [Chats with bots](./chats.md): create a bot, streamed reply, reload, no New chat, past chats in the palette.
+- [Past chats](./past-chats.md): titles, palette search, read-only view, continue, delete.
 - [Chat search](./chat-search.md): a bot finds a message from an earlier chat, not from a deleted one, not with memory off.
 - [Message paging](./message-paging.md): older messages load on scroll-back in live and past chats, in order, no duplicates.
 - [Chat attachments](./chat-attachments.md): images and text files, image-only sends, refused uploads.
@@ -56,7 +56,7 @@ Chats
 - [Assistants](./assistants.md): an outside MCP client borrows a bot's tools; pick its bot and approve in Settings → MCP.
 - [Bot settings](./bot-settings.md): edit dialog, unique names, pin, delete.
 - [Tool permissions](./tool-permissions.md): Allow/Ask/Off, approval cards, always allow.
-- [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on New chat.
+- [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on a new chat.
 - [Artifacts](./artifacts.md): a bot's document or page in the side panel, the sandboxed frame, versions and restore.
 - [Self-improvement](./self-improve.md): `/improve` approval, Read more, the prompt really changes.
 - [Bot builder](./bot-builder.md): `/newbot` approval card with the whole new bot, deny creates nothing, approve creates the bot.
@@ -64,7 +64,6 @@ Chats
 - [Bot-to-bot](./bot-to-bot.md): `@` mentions and relayed peer replies.
 - [Shared bots and guests](./shared-bots.md): guests, sharing, what a guest can and can't reach.
 - [Memory](./memory.md): `/memory` add, edit, search, learning switch, delete.
-- [Traces](./traces.md): `/traces` sessions with model, tokens and cost; a session's calls; side-calls.
 
 Work
 
@@ -87,7 +86,7 @@ Sandbox and code
 - [Dictation](./dictation.md) [`TA_VERIFY_SPEECH_WAV`]: voice input in the composer, live words, stop.
 - [Computer](./computer.md) [`--sandbox`]: desktop, VNC live view, control, Apps menu, reset.
 - [Browser](./browser.md) [`--sandbox`]: `/browser` page and the chat panel from `/browse N`, desktop and phone.
-- [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: the Code workspace: status-grouped list, moving by key, a streamed turn, steer, queue, stop, the Changes and Pull request panes, the key list.
+- [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: a coding thread's own page (a streamed turn, steer, queue, stop, the Changes and Pull request views) and a pull request's review page (findings, Approve and Request changes).
 - [A bot's own browser and computer](./bot-profiles.md) [`--sandbox`]: own profile, start, stream, reset, release on delete.
 - [Claude plan](./claude-plan.md): the engine-off state, and the plan hidden while the claude-code plugin is off.
 

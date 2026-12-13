@@ -234,6 +234,23 @@ describe("Terminal page", () => {
     );
   });
 
+  it("opens a new tab from the tab strip and switches to it", async () => {
+    sessionsAre(ready([session(1)]));
+    api.post("/terminal/sessions", () => {
+      sessionsAre(ready([session(1), session(2)]));
+      return session(2);
+    });
+    mount();
+    const tabs = await screen.findByRole("tablist", { name: "Terminal tabs" });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(within(tabs.parentElement!).getByRole("button", { name: "New tab" }));
+    await waitFor(() =>
+      expect(within(tabs).getByRole("tab", { name: "2" })).toHaveAttribute("aria-selected", "true"),
+    );
+    expect(within(tabs).getByRole("tab", { name: "1" })).toHaveAttribute("aria-selected", "false");
+    expect(within(tabs).getByRole("button", { name: "Close tab 2" })).toBeTruthy();
+  });
+
   it("closes a tab on × without a dialog", async () => {
     sessionsAre(ready([session(1)]));
     mount();

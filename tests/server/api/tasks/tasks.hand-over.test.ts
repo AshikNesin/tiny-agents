@@ -191,7 +191,11 @@ describe("handing a task over", () => {
     const asking = await inState(id, "needs_you");
     expect(asking.waits).toEqual({ approvals: 0, questions: 1 });
     const asked = await thread(id);
-    expect(asked.messages.at(-1)).toMatchObject({ role: "assistant", tools: ["ask_owner"] });
+    expect(asked.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      tools: ["ask_owner"],
+      toolCalls: [{ name: "ask_owner", status: "awaiting_answer" }],
+    });
     const [wait] = asked.waits;
     expect(wait).toMatchObject({
       kind: "question",

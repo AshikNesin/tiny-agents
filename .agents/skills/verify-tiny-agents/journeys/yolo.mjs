@@ -94,9 +94,8 @@ await journey("yolo", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await proof("waiting-approved");
 
-  await step("New chat turns YOLO off", async () => {
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expectYolo(false);
+  await step("a new chat turns YOLO off", async () => {
+    await api.post(`/bots/${botId}/reset`);
     await page.reload();
     await expect(composer).toBeVisible({ timeout: 15_000 });
     await expectYolo(false);

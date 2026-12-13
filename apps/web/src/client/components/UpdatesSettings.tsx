@@ -2,6 +2,7 @@ import { Download, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
+import { SkeletonCard } from "@groot/ui/loading-skeleton";
 import { StatusBadge } from "@groot/ui/status-badge";
 import type {
   UpdateCommit,
@@ -23,7 +24,13 @@ const MAX_COMMITS = 50;
 
 export function UpdatesSettings() {
   const { view, status, busy, updatingFrom, check, apply } = useUpdates();
-  if (view === null) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (view === null) {
+    return (
+      <div role="status" aria-label="Loading updates">
+        <SkeletonCard titleWidth="w-40" description lines={2} />
+      </div>
+    );
+  }
   if (!view.supervised || !status) return <NotSupervisedCard />;
 
   const available = status.latest !== null && status.latest.sha !== status.current.sha;

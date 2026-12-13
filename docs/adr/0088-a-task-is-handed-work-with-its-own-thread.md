@@ -1,6 +1,6 @@
 # ADR 0088: A task is handed work with its own thread
 
-- Status: **accepted**
+- Status: **accepted** (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task)
 - Date: 2026-12-13
 
 ## Context
