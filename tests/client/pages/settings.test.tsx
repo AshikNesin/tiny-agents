@@ -71,6 +71,12 @@ describe("Settings page", () => {
     expect(screen.getAllByText("demo@example.com").length).toBeGreaterThan(0);
   });
 
+  it("does not show the user's ID on the Account section", () => {
+    renderAt("/settings/account");
+    expect(screen.queryByText("User ID")).not.toBeInTheDocument();
+    expect(screen.queryByText("7")).not.toBeInTheDocument();
+  });
+
   it("redirects an unknown section to the first one", () => {
     renderAt("/settings/nope");
     expect(pathname()).toBe("/settings/account");
