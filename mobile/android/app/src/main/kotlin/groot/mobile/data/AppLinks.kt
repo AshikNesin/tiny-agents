@@ -42,16 +42,15 @@ fun parseAppLink(url: String, serverUrl: String?): AppLink? {
         segments.size == 3 && segments[0] == "vault" && segments[1] == "requests" -> segments[2].toIntOrNull()?.let { AppLink.CredentialRequest(it) }
         segments == listOf("vault") -> AppLink.Screen(Routes.VAULT)
         segments.size == 3 && segments[0] == "vault" && segments[1] == "items" -> AppLink.Screen(Routes.vaultItem(segments[2]))
-        segments == listOf("routines") -> AppLink.Screen(Routes.ROUTINES)
+        segments == listOf("routines") -> AppLink.Screen(Routes.TASKS)
         segments == listOf("tasks") -> AppLink.Screen(Routes.TASKS)
         segments.size == 2 && segments[0] == "tasks" -> AppLink.Screen(Routes.task(segments[1]))
         segments == listOf("artifacts") -> AppLink.Screen(Routes.ARTIFACTS)
         segments.size == 3 && segments[0] == "artifacts" ->
             AppLink.Screen(Routes.artifact(segments[1], segments[2], query["v"]?.toIntOrNull()))
-        segments == listOf("code") -> AppLink.Screen(Routes.CODE)
-        segments == listOf("code", "new") -> AppLink.Screen(Routes.CODE_NEW)
-        segments == listOf("code", "reviews") -> AppLink.Screen(Routes.CODE_REVIEWS)
-        segments.size == 3 && segments[0] == "code" && segments[1] == "reviews" -> AppLink.Screen(Routes.codeReview(segments[2]))
+        segments == listOf("code") || segments == listOf("code", "new") || segments == listOf("code", "reviews") -> AppLink.Screen(Routes.TASKS)
+        segments.size == 2 && segments[0] == "reviews" -> AppLink.Screen(Routes.review(segments[1]))
+        segments.size == 3 && segments[0] == "code" && segments[1] == "reviews" -> AppLink.Screen(Routes.review(segments[2]))
         segments.size == 3 && segments[0] == "code" && segments[1] == "t" -> AppLink.Screen(Routes.codeThread(segments[2]))
         else -> null
     }

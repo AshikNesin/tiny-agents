@@ -8,8 +8,6 @@ import groot.mobile.data.api.ChatPage
 import groot.mobile.data.api.ChatState
 import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.MessageStatus
-import groot.mobile.data.api.PastChat
-import groot.mobile.data.api.PastChatView
 import groot.mobile.data.api.QueuedMessage
 import groot.mobile.data.api.RoutineRunCard
 
@@ -34,7 +32,6 @@ data class ChatSession(
     val loaded: Boolean = false,
     val unreadFrom: Long? = null,
     val dividerId: String? = DIVIDER_UNSET,
-    val past: PastChat? = null,
 ) {
     companion object {
         const val DIVIDER_UNSET = "\u0000unset"
@@ -57,7 +54,6 @@ sealed interface ChatAction {
     data object OlderLoading : ChatAction
     data class OlderPage(val before: String, val page: ChatPage) : ChatAction
     data object OlderFailed : ChatAction
-    data class PastChatRead(val view: PastChatView) : ChatAction
 }
 
 private val ENTRY_ID = Regex("^e(\\d+)$")
@@ -119,8 +115,6 @@ fun reduceChat(state: ChatSession, action: ChatAction): ChatSession = when (acti
             state.copy(loadingOlder = false)
         }
     ChatAction.OlderFailed -> state.copy(loadingOlder = false)
-    is ChatAction.PastChatRead ->
-        reduceStream(state, BotStreamEvent.Snapshot(action.view.state)).copy(routineRuns = action.view.runs, past = action.view.chat)
 }
 
 private fun reduceStream(state: ChatSession, event: BotStreamEvent): ChatSession = when (event) {
@@ -278,10 +272,9 @@ data class ChatView(
     val loadingOlder: Boolean,
     val unreadDividerId: String?,
     val yolo: Boolean,
-    val past: PastChat?,
 ) {
     companion object {
-        val Empty = ChatView(emptyList(), emptyList(), emptyList(), false, false, ChatHealth.Loading, false, false, null, false, null)
+        val Empty = ChatView(emptyList(), emptyList(), emptyList(), false, false, ChatHealth.Loading, false, false, null, false)
     }
 }
 
@@ -325,6 +318,5 @@ fun chatView(session: ChatSession, zoneOffsetMs: Long = 0L): ChatView {
         loadingOlder = session.loadingOlder,
         unreadDividerId = session.dividerId?.takeIf { it != ChatSession.DIVIDER_UNSET && session.unreadFrom != null },
         yolo = session.yolo == true,
-        past = session.past,
     )
 }

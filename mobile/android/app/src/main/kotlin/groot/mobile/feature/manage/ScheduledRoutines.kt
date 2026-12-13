@@ -36,11 +36,10 @@ import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
-import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
+import groot.mobile.ui.components.ResourceViewModel
 import groot.mobile.ui.components.PrimaryButton
-import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
@@ -48,91 +47,79 @@ import groot.mobile.ui.components.StatusDot
 import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.rememberResource
 
-@Composable
-fun RoutinesRoute(container: AppContainer, onBack: () -> Unit) {
-    val resource = rememberResource("routines") { container.api.routines() }
-    val bots by container.bots.state.collectAsStateWithLifecycle()
-    var open by remember { mutableStateOf<Routine?>(null) }
-    var editing by remember { mutableStateOf<Routine?>(null) }
-    var creating by remember { mutableStateOf(false) }
-    val state by resource.state.collectAsStateWithLifecycle()
-    RoutinesScreen(
-        state = state,
-        canCreate = bots.bots.isNotEmpty(),
-        onCreate = { creating = true },
-        onOpen = { open = it },
-        onRetry = resource::refresh,
-        onBack = onBack,
-    )
+data class RoutineListActions(
+    val canCreate: Boolean,
+    val onCreate: () -> Unit,
+    val onOpen: (Routine) -> Unit,
+    val onRetry: () -> Unit,
+)
 
-    open?.let { routine ->
-        RoutineSheet(
-            container = container,
-            routine = routine,
-            onDismiss = { open = null },
-            onEdit = {
-                open = null
-                editing = routine
-            },
-            onAction = { failure, block ->
-                open = null
-                resource.act(failure, block = block)
-            },
-        )
-    }
-    if (creating || editing != null) {
-        val routine = editing
-        RoutineForm(
-            routine = routine,
-            bots = bots.sorted,
-            onDismiss = {
-                creating = false
-                editing = null
-            },
-            onSave = { botId, name, prompt, form ->
-                val schedule = form.toSchedule() ?: return@RoutineForm
-                creating = false
-                editing = null
-                resource.act("Could not save the routine.") {
-                    if (routine == null) {
-                        container.api.createRoutine(botId, name, prompt, schedule)
-                    } else {
-                        container.api.updateRoutine(routine.id, botId, name, prompt, schedule)
-                    }
+sealed interface RoutineSheetState {
+    data class Open(val routine: Routine) : RoutineSheetState
+
+    data class Form(val routine: Routine?) : RoutineSheetState
+}
+
+@Composable
+internal fun ScheduledList(state: Loadable<List<Routine>>, actions: RoutineListActions) {
+    LoadableContent(state, actions.onRetry) { routines ->
+        if (routines.isEmpty()) {
+            EmptyState(
+                "Nothing scheduled",
+                icon = AppIcons.Clock,
+                body = "A routine sends a bot the same prompt on a schedule, like a morning summary.",
+                actionLabel = if (actions.canCreate) "New routine" else null,
+                onAction = actions.onCreate,
+            )
+        } else {
+            LazyColumn(contentPadding = PaddingValues(S.lg), verticalArrangement = Arrangement.spacedBy(S.sm), modifier = Modifier.fillMaxSize()) {
+                item(key = "new-routine") {
+                    SecondaryButton("New routine", icon = AppIcons.Plus, onClick = actions.onCreate, enabled = actions.canCreate)
                 }
-            },
-        )
+                items(routines, key = { it.id }) { routine -> RoutineCard(routine, onClick = { actions.onOpen(routine) }) }
+            }
+        }
     }
 }
 
 @Composable
-fun RoutinesScreen(
-    state: Loadable<List<Routine>>,
-    canCreate: Boolean,
-    onCreate: () -> Unit,
-    onOpen: (Routine) -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
+internal fun RoutineSheets(
+    container: AppContainer,
+    resource: ResourceViewModel<List<Routine>>,
+    bots: List<BotListEntry>,
+    sheet: RoutineSheetState?,
+    onSheet: (RoutineSheetState?) -> Unit,
 ) {
-    ScreenScaffold(
-        title = "Routines",
-        onBack = onBack,
-        actions = { IconBtn(AppIcons.Plus, "New routine", onClick = onCreate, enabled = canCreate) },
-    ) {
-        LoadableContent(state, onRetry) { routines ->
-            if (routines.isEmpty()) {
-                EmptyState(
-                    "No routines yet",
-                    icon = AppIcons.Clock,
-                    body = "A routine sends a bot the same prompt on a schedule, like a morning summary.",
-                    actionLabel = if (canCreate) "New routine" else null,
-                    onAction = onCreate,
-                )
-            } else {
-                LazyColumn(contentPadding = PaddingValues(S.lg), verticalArrangement = Arrangement.spacedBy(S.sm), modifier = Modifier.fillMaxSize()) {
-                    items(routines, key = { it.id }) { routine -> RoutineCard(routine, onClick = { onOpen(routine) }) }
-                }
-            }
+    when (sheet) {
+        null -> Unit
+        is RoutineSheetState.Open -> RoutineSheet(
+            container = container,
+            routine = sheet.routine,
+            onDismiss = { onSheet(null) },
+            onEdit = { onSheet(RoutineSheetState.Form(sheet.routine)) },
+            onAction = { failure, block ->
+                onSheet(null)
+                resource.act(failure, block = block)
+            },
+        )
+        is RoutineSheetState.Form -> {
+            val routine = sheet.routine
+            RoutineForm(
+                routine = routine,
+                bots = bots,
+                onDismiss = { onSheet(null) },
+                onSave = { botId, name, prompt, form ->
+                    val schedule = form.toSchedule() ?: return@RoutineForm
+                    onSheet(null)
+                    resource.act("Could not save the routine.") {
+                        if (routine == null) {
+                            container.api.createRoutine(botId, name, prompt, schedule)
+                        } else {
+                            container.api.updateRoutine(routine.id, botId, name, prompt, schedule)
+                        }
+                    }
+                },
+            )
         }
     }
 }

@@ -100,7 +100,6 @@ class ApiPathsTest {
         call("withdrawMessage") { api.withdrawMessage(id, "r1") }
         call("history") { api.history(id, "e1") }
         call("abort") { api.abort(id) }
-        call("resetChat") { api.resetChat(id) }
         call("decideApproval") { api.decideApproval(id, 1, true) }
         call("decideApproval") { api.decideApproval(id, 1, true, alwaysAllow = "run_command") }
         call("decideApproval") { api.decideApproval(id, 1, true, grant = true, everyBot = true) }
@@ -116,11 +115,6 @@ class ApiPathsTest {
         call("answerQuestions") { api.answerQuestions(id, 1, listOf(OwnerAnswer(listOf("yes"), "because"))) }
         call("answerQuestions") { api.answerQuestions(id, 1, null) }
         call("setYolo") { api.setYolo(id, true) }
-        call("pastChats") { api.pastChats(id) }
-        call("pastChat") { api.pastChat(id, "c1") }
-        call("pastChatHistory") { api.pastChatHistory(id, "c1", "e1") }
-        call("continuePastChat") { api.continuePastChat(id, "c1") }
-        call("deletePastChat") { api.deletePastChat(id, "c1") }
         call("upload") { api.upload("a.txt", "text/plain", 1) { ByteArrayInputStream(byteArrayOf(1)) } }
         call("uploadContent") { api.uploadContent(id).close() }
         call("toolImage") { api.toolImage(id, "call1", null).close() }
@@ -213,12 +207,8 @@ class ApiPathsTest {
         call("removeGuest") { api.removeGuest(2) }
 
         call("code.harnesses") { code.harnesses() }
-        call("code.events") { code.events().toList() }
         call("code.threads") { code.threads() }
-        call("code.archived") { code.archived() }
         call("code.models") { code.models("fake") }
-        call("code.projects") { code.projects() }
-        call("code.create") { code.create("p1", "fake", "hi", "m", "high", "default") }
         call("code.snapshot") { code.snapshot(thread) }
         call("code.threadEvents") { code.threadEvents(thread).toList() }
         call("code.markSeen") { code.markSeen(thread, 1) }
@@ -258,8 +248,6 @@ class ApiPathsTest {
         call("code.runWorkflow") { code.runWorkflow(thread, "ship") }
         call("code.rewind") { code.rewind(thread, RewindPoint("u1", 1, 1, "hi")) }
         call("code.merge") { code.merge(thread, "squash") }
-        call("code.reviews") { code.reviews() }
-        call("code.reviewInbox") { code.reviewInbox() }
         call("code.openReview") { code.openReview("acme/web#1") }
         call("code.review") { code.review("r1") }
         call("code.agentReview") { code.agentReview("r1") }
@@ -400,13 +388,10 @@ class ApiPathsTest {
             description = "d",
             systemPrompt = "s",
             modelId = "m",
-            toolPermissions = mapOf("run_command" to "ask"),
             skillIds = listOf("s1"),
             connectionIds = listOf("c1"),
             guestIds = listOf(2),
             memoryEnabled = true,
-            autoReview = false,
-            yoloByDefault = false,
             browserProfile = "own",
         )
     }

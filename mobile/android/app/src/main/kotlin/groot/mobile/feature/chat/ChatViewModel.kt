@@ -19,7 +19,6 @@ import groot.mobile.data.PickedFile
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.OwnerAnswer
-import groot.mobile.data.chat.ChatHealth
 import groot.mobile.data.chat.ChatView
 import groot.mobile.data.chat.OwnerSubmission
 import groot.mobile.data.chat.chatView
@@ -37,15 +36,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.TimeZone
 import java.util.UUID
-
-internal enum class NewChatCommand { Send, Wait, Clear, Reset }
-
-internal fun newChatCommand(text: String, attachments: Int, role: ViewerRole?, health: ChatHealth, empty: Boolean): NewChatCommand = when {
-    attachments > 0 || text.trim() != "/new" || role == ViewerRole.Guest -> NewChatCommand.Send
-    role == null || health == ChatHealth.Loading -> NewChatCommand.Wait
-    empty -> NewChatCommand.Clear
-    else -> NewChatCommand.Reset
-}
 
 data class StagedUpload(val id: String, val file: PickedFile, val ref: AttachmentRef? = null, val error: String? = null) {
     val uploading: Boolean get() = ref == null && error == null
@@ -154,28 +144,6 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
         }
         val attachments = staged.mapNotNull { it.ref }
         if (text.isEmpty() && attachments.isEmpty()) return
-        val bots = container.bots.state.value
-        val current = view.value
-        val command = newChatCommand(
-            text,
-            staged.size,
-            role = bots.role,
-            health = current.health,
-            empty = current.timeline.isEmpty() && current.held.isEmpty(),
-        )
-        when (command) {
-            NewChatCommand.Send -> Unit
-            NewChatCommand.Wait -> return
-            NewChatCommand.Clear -> {
-                _draft.value = ""
-                return
-            }
-            NewChatCommand.Reset -> {
-                _draft.value = ""
-                newChat()
-                return
-            }
-        }
         val mentions = resolveMentions(_draft.value, mentionCandidates, botId, picked)
         if (mentions.ambiguous.isNotEmpty()) {
             container.notices.show(ambiguousMentionHint(mentions.ambiguous))
@@ -216,11 +184,6 @@ class ChatViewModel(private val container: AppContainer, val botId: String) : Vi
 
     fun setYolo(on: Boolean) {
         container.chats.setYolo(botId, on)
-    }
-
-    fun newChat() = act("Could not start a new chat.") {
-        container.api.resetChat(botId)
-        container.bots.refresh()
     }
 
     fun submitCredentials(taskId: Int, values: Map<String, String>, save: Boolean, done: () -> Unit) {

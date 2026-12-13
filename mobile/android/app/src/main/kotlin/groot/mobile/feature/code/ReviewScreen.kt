@@ -525,3 +525,8 @@ private fun AgentReview(review: CodeReview, busy: Boolean, onRun: () -> Unit, on
 }
 
 private const val REVIEW_POLL_MS = 3_000L
+
+@Composable
+internal fun Hint(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}

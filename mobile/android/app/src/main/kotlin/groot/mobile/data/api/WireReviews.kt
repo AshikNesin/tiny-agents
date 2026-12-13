@@ -152,20 +152,6 @@ data class ReviewDraft(
     }
 }
 
-val INBOX_SECTIONS: List<Pair<String, String>> = listOf(
-    "needs" to "Needs your review",
-    "updated" to "Updated since your review",
-    "waiting" to "Waiting on author",
-    "mine" to "Your pull requests",
-)
-
-fun inboxBadge(pull: InboxPull): String? = when {
-    pull.draft -> "Draft"
-    pull.decision == "approved" -> "Approved"
-    pull.decision == "changes_requested" -> "Changes requested"
-    else -> null
-}
-
 enum class ReviewVerdict(val wire: String, val label: String) {
     Comment("COMMENT", "Comment"),
     Approve("APPROVE", "Approve"),

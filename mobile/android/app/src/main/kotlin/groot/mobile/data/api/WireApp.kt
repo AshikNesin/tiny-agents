@@ -53,12 +53,9 @@ data class Bot(
     val conversationId: String,
     val lastReadAt: Long?,
     val memoryEnabled: Boolean,
-    val autoReview: Boolean,
-    val yoloByDefault: Boolean,
     val autonomy: String,
     val pinnedAt: Long?,
     val browserProfile: String,
-    val toolPermissions: Map<String, String>,
     val skillIds: List<String>,
     val connectionIds: List<String>,
     val guestIds: List<Int>,
@@ -73,12 +70,9 @@ data class Bot(
             conversationId = json.string("conversationId"),
             lastReadAt = json.instantOrNull("lastReadAt"),
             memoryEnabled = json.bool("memoryEnabled", true),
-            autoReview = json.bool("autoReview"),
-            yoloByDefault = json.bool("yoloByDefault"),
             autonomy = json.string("autonomy", "prepare"),
             pinnedAt = json.instantOrNull("pinnedAt"),
             browserProfile = json.string("browserProfile", "shared"),
-            toolPermissions = json.stringMap("toolPermissions"),
             skillIds = json.arr("skillIds").strings(),
             connectionIds = json.arr("connectionIds").strings(),
             guestIds = json.arr("guestIds").ints(),
@@ -91,52 +85,18 @@ data class BotDraft(
     val description: String? = null,
     val systemPrompt: String? = null,
     val modelId: String? = null,
-    val toolPermissions: Map<String, String>? = null,
     val skillIds: List<String>? = null,
     val connectionIds: List<String>? = null,
     val guestIds: List<Int>? = null,
     val memoryEnabled: Boolean? = null,
-    val autoReview: Boolean? = null,
-    val yoloByDefault: Boolean? = null,
     val browserProfile: String? = null,
     val autonomy: String? = null,
 ) {
     fun toJson(): JSONObject = jsonOfNotNull(
         "name" to name, "description" to description, "systemPrompt" to systemPrompt, "modelId" to modelId,
-        "toolPermissions" to toolPermissions, "skillIds" to skillIds, "connectionIds" to connectionIds,
-        "guestIds" to guestIds, "memoryEnabled" to memoryEnabled, "autoReview" to autoReview,
-        "yoloByDefault" to yoloByDefault, "browserProfile" to browserProfile, "autonomy" to autonomy,
+        "skillIds" to skillIds, "connectionIds" to connectionIds, "guestIds" to guestIds,
+        "memoryEnabled" to memoryEnabled, "browserProfile" to browserProfile, "autonomy" to autonomy,
     )
-}
-
-data class PastChat(
-    val id: String,
-    val title: String?,
-    val startedAt: Long,
-    val endedAt: Long,
-    val lastMessagePreview: String?,
-    val messageCount: Int,
-) {
-    companion object {
-        fun from(json: JSONObject) = PastChat(
-            id = json.string("id"),
-            title = json.stringOrNull("title"),
-            startedAt = json.instant("startedAt"),
-            endedAt = json.instant("endedAt"),
-            lastMessagePreview = json.stringOrNull("lastMessagePreview"),
-            messageCount = json.int("messageCount"),
-        )
-    }
-}
-
-data class PastChatView(val chat: PastChat, val state: ChatState, val runs: List<RoutineRunCard>) {
-    companion object {
-        fun from(json: JSONObject) = PastChatView(
-            chat = PastChat.from(json.objOrNull("chat") ?: JSONObject()),
-            state = ChatState.from(json.objOrNull("state") ?: JSONObject()),
-            runs = json.arr("runs").mapObjects(RoutineRunCard::from),
-        )
-    }
 }
 
 data class CatalogModel(

@@ -5,11 +5,8 @@ import groot.mobile.data.api.CodeHarness
 import groot.mobile.data.api.CodeModel
 import groot.mobile.data.api.CodeThreadEvent
 import groot.mobile.data.api.CodeThreadSnapshot
-import groot.mobile.data.api.CodeThreadSummary
 import groot.mobile.data.code.CodeThreadState
 import groot.mobile.data.code.reduceCodeThread
-import groot.mobile.feature.code.CodeListScreen
-import groot.mobile.feature.code.CodeListState
 import groot.mobile.feature.code.CodeRowActions
 import groot.mobile.feature.code.CodeThreadScreen
 import org.json.JSONObject
@@ -48,7 +45,8 @@ import groot.mobile.feature.live.LIVE_KEYS
 import groot.mobile.feature.live.LiveBody
 import groot.mobile.feature.live.LiveLink
 import groot.mobile.feature.live.linkLabel
-import groot.mobile.feature.manage.RoutinesScreen
+import groot.mobile.feature.manage.RoutineListActions
+import groot.mobile.feature.manage.TasksTab
 import groot.mobile.data.api.TaskCodeRun
 import groot.mobile.data.api.TaskMessage
 import groot.mobile.data.api.TaskThread
@@ -130,10 +128,6 @@ class ScreenshotTest {
 
     @Test fun chatApprovalsLight() = capture("chat_approvals_light", ThemeMode.Light) {
         Chat(sampleBots[2], sampleChatView(sampleApprovalMessages, busy = false))
-    }
-
-    @Test fun codeListDark() = capture("code_list_dark", ThemeMode.Dark) {
-        CodeListScreen(sampleCodeList(), onOpen = {}, onNew = {}, onFilter = {}, onShowArchived = {}, onRetry = {}, onBack = {}, now = { FIXED_NOW })
     }
 
     @Test fun codeThreadDark() = capture("code_thread_dark", ThemeMode.Dark) { CodeThread() }
@@ -218,11 +212,11 @@ class ScreenshotTest {
 
     @Test fun tasksEmptyDark() = capture("tasks_empty_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(emptyList())) }
 
-    @Test fun routinesDark() = capture("routines_dark", ThemeMode.Dark) { Routines(Loadable.Ready(sampleRoutines)) }
+    @Test fun tasksScheduledDark() = capture("tasks_scheduled_dark", ThemeMode.Dark) { Scheduled(Loadable.Ready(sampleRoutines)) }
 
-    @Test fun routinesLight() = capture("routines_light", ThemeMode.Light) { Routines(Loadable.Ready(sampleRoutines)) }
+    @Test fun tasksScheduledLight() = capture("tasks_scheduled_light", ThemeMode.Light) { Scheduled(Loadable.Ready(sampleRoutines)) }
 
-    @Test fun routinesFailedDark() = capture("routines_failed_dark", ThemeMode.Dark) { Routines(Loadable.Failed("Could not reach the server.")) }
+    @Test fun tasksScheduledFailedDark() = capture("tasks_scheduled_failed_dark", ThemeMode.Dark) { Scheduled(Loadable.Failed("Could not reach the server.")) }
 
     @Test fun liveClosedDark() = capture("live_closed_dark", ThemeMode.Dark) { Live("Travel Planner's browser", liveStatus(), isBrowser = true) }
 
@@ -309,7 +303,7 @@ class ScreenshotTest {
     @Composable
     private fun Chat(bot: BotListEntry, view: ChatView, draft: String = "") {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            HomeTopBar(bot = bot, bots = sampleBotsState, onMenu = {}, onTitle = {}, onNewChat = {})
+            HomeTopBar(bot = bot, bots = sampleBotsState, onMenu = {}, onTitle = {})
             ChatContent(
                 bot = bot,
                 view = view,
@@ -348,10 +342,15 @@ class ScreenshotTest {
     )
 
     @Composable
-    private fun Tasks(state: Loadable<List<groot.mobile.data.api.OwnerTask>>, title: String = "") = TasksScreen(
+    private fun Tasks(
+        state: Loadable<List<groot.mobile.data.api.OwnerTask>>,
+        title: String = "",
+        tab: TasksTab = TasksTab.Open,
+        routines: Loadable<List<groot.mobile.data.api.Routine>> = Loadable.Loading,
+    ) = TasksScreen(
         state = state,
-        showDone = false,
-        onShowDoneChange = {},
+        tab = tab,
+        onTabChange = {},
         draft = TaskDraft(text = title),
         botName = null,
         waits = mapOf("t4" to listOf(TaskWait.Approval(4, "pay_invoice", "{\"amount\":120}"))),
@@ -370,11 +369,13 @@ class ScreenshotTest {
             onRetry = {},
             onBack = {},
         ),
+        routines = routines,
+        routineActions = RoutineListActions(canCreate = true, onCreate = {}, onOpen = {}, onRetry = {}),
     )
 
     @Composable
-    private fun Routines(state: Loadable<List<groot.mobile.data.api.Routine>>) =
-        RoutinesScreen(state = state, canCreate = true, onCreate = {}, onOpen = {}, onRetry = {}, onBack = {})
+    private fun Scheduled(routines: Loadable<List<groot.mobile.data.api.Routine>>) =
+        Tasks(Loadable.Ready(sampleTasks), tab = TasksTab.Scheduled, routines = routines)
 
     @Composable
     private fun Live(title: String, status: LiveStatus, isBrowser: Boolean) {
@@ -448,16 +449,6 @@ private fun codeThreadJson(id: String, title: String, minutesAgo: Int, working: 
        "status":{"group":"$group","reason":${reason?.let { "\"$it\"" } ?: "null"}},
        "updatedAt":"${java.time.Instant.ofEpochMilli(FIXED_NOW - minutesAgo * 60_000L)}","working":$working,"archived":false,"cursor":9,
        "unread":$unread,"projectId":"p1","pr":$pr}"""
-
-private fun sampleCodeList(): CodeListState {
-    val threads = listOf(
-        codeThreadJson("t1", "Android: Code screens", 2, working = true, group = "working", reason = "Fix CI", pr = """{"number":306,"loop":"fixing"}"""),
-        codeThreadJson("t2", "Fix flaky routine test", 45, group = "needs-you", reason = "finished", unread = true),
-        codeThreadJson("t3", "Sandbox: bump Chrome", 300, group = "review", reason = "checks pass", pr = """{"number":301,"loop":"green"}"""),
-        codeThreadJson("t4", "Explore the web Code page", 900),
-    ).map { CodeThreadSummary.from(JSONObject(it)) }
-    return CodeListState(loading = false, harnesses = listOf(sampleHarness), states = mapOf("claude-code" to "connected"), threads = threads, connected = true)
-}
 
 private fun sampleCodeThread(): CodeThreadState {
     val snapshot = JSONObject(
