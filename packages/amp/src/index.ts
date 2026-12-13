@@ -43,6 +43,17 @@ const Failure = z
   .union([z.object({ error: z.string() }), z.object({ message: z.string() })])
   .transform((body) => ("error" in body ? body.error : body.message));
 
+class AmpRefusal extends Error {
+  constructor(
+    readonly status: number,
+    readonly said: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AmpRefusal";
+  }
+}
+
 export function ampMessageId(key: string): string {
   const digest = createHash("sha256").update(key).digest();
   let id = "M-";
@@ -114,7 +125,9 @@ export function createAmpWorker(options: AmpWorkerOptions): CodeWorker {
         response.status === 401 || response.status === 403
           ? ` The Amp access token may be wrong or lack a scope (${SCOPES}).`
           : "";
-      throw new Error(
+      throw new AmpRefusal(
+        response.status,
+        said,
         `Amp answered ${response.status}${said ? `: ${said}` : ""} (${method} ${path}).${scope}`,
       );
     }
@@ -183,7 +196,15 @@ export function createAmpWorker(options: AmpWorkerOptions): CodeWorker {
           ...(input.model ? { model: input.model } : {}),
         },
         Created,
-      );
+      ).catch((error: unknown) => {
+        if (error instanceof AmpRefusal && error.status === 404 && /project/i.test(error.said)) {
+          throw new Error(
+            `Amp has no project "${project}" that this token can use. In the project's settings, set Amp project to an Amp project's namespace/name or id as ampcode.com shows it, which is not always the GitHub owner/repo.`,
+            { cause: error },
+          );
+        }
+        throw error;
+      });
       const { id, url } = created.thread;
       return { ref: id, ...(url ? { url } : {}) };
     },
