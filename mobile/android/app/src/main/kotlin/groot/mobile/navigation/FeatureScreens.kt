@@ -8,13 +8,9 @@ import groot.mobile.AppContainer
 import groot.mobile.feature.artifacts.ArtifactRoute
 import groot.mobile.feature.artifacts.ArtifactsRoute
 import groot.mobile.feature.bots.BotEditorRoute
-import groot.mobile.feature.bots.PastChatRoute
-import groot.mobile.feature.bots.PastChatsRoute
 import groot.mobile.feature.code.CodeChangesRoute
-import groot.mobile.feature.code.CodeListRoute
 import groot.mobile.feature.code.CodePullRoute
 import groot.mobile.feature.code.CodeThreadRoute
-import groot.mobile.feature.code.NewCodeThreadRoute
 import groot.mobile.feature.live.LivePageRoute
 import groot.mobile.feature.live.LiveRoute
 import groot.mobile.feature.live.LiveTarget
@@ -22,9 +18,7 @@ import groot.mobile.feature.manage.ConnectionsRoute
 import groot.mobile.feature.manage.MemoryRoute
 import groot.mobile.feature.manage.PeopleRoute
 import groot.mobile.feature.code.ReviewRoute
-import groot.mobile.feature.code.ReviewsRoute
 import groot.mobile.feature.settings.NotificationPrefsRoute
-import groot.mobile.feature.manage.RoutinesRoute
 import groot.mobile.feature.manage.SkillsRoute
 import groot.mobile.feature.manage.TaskRoute
 import groot.mobile.feature.manage.TasksRoute
@@ -38,15 +32,6 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
     composable(Routes.BOT_NEW) { ScreenContainer { BotEditorRoute(container, botId = null, onBack = back) } }
     composable(Routes.BOT_EDIT) { entry ->
         ScreenContainer { BotEditorRoute(container, botId = entry.arguments?.getString("botId"), onBack = back) }
-    }
-    composable(Routes.HISTORY) { entry ->
-        val botId = entry.arguments?.getString("botId").orEmpty()
-        ScreenContainer { PastChatsRoute(container, botId, onOpen = { navigate(Routes.pastChat(botId, it)) }, onBack = back) }
-    }
-    composable(Routes.PAST_CHAT) { entry ->
-        val botId = entry.arguments?.getString("botId").orEmpty()
-        val chatId = entry.arguments?.getString("chatId").orEmpty()
-        ScreenContainer { PastChatRoute(container, botId, chatId, onContinued = { navigate(Routes.HOME) }, onBack = back) }
     }
     composable(Routes.LIVE_BOT) { entry ->
         val surface = entry.arguments?.getString("surface").orEmpty()
@@ -87,7 +72,6 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
             TaskRoute(container, entry.arguments?.getString("taskId").orEmpty(), onOpenCode = { navigate(Routes.codeThread(it)) }, onBack = back)
         }
     }
-    composable(Routes.ROUTINES) { ScreenContainer { RoutinesRoute(container, back) } }
     composable(Routes.SKILLS) { ScreenContainer { SkillsRoute(container, back) } }
     composable(
         Routes.MEMORY,
@@ -121,17 +105,6 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
 }
 
 private fun NavGraphBuilder.codeScreens(container: AppContainer, navigate: (String) -> Unit, back: () -> Unit) {
-    composable(Routes.CODE) {
-        ScreenContainer { CodeListRoute(container, onOpen = { navigate(Routes.codeThread(it)) }, onNew = { navigate(Routes.CODE_NEW) }, onReviews = { navigate(Routes.CODE_REVIEWS) }, onBack = back) }
-    }
-    composable(Routes.CODE_NEW) {
-        ScreenContainer {
-            NewCodeThreadRoute(container, onStarted = { id ->
-                back()
-                navigate(Routes.codeThread(id))
-            }, onBack = back)
-        }
-    }
     composable(Routes.CODE_THREAD) { entry ->
         val threadId = entry.arguments?.getString("threadId").orEmpty()
         ScreenContainer {
@@ -148,10 +121,7 @@ private fun NavGraphBuilder.codeScreens(container: AppContainer, navigate: (Stri
     composable(Routes.CODE_CHANGES) { entry ->
         ScreenContainer { CodeChangesRoute(container, entry.arguments?.getString("threadId").orEmpty(), onBack = back) }
     }
-    composable(Routes.CODE_REVIEWS) {
-        ScreenContainer { ReviewsRoute(container, onOpen = { navigate(Routes.codeReview(it)) }, onBack = back) }
-    }
-    composable(Routes.CODE_REVIEW) { entry ->
+    composable(Routes.REVIEW) { entry ->
         ScreenContainer { ReviewRoute(container, entry.arguments?.getString("reviewId").orEmpty(), onBack = back) }
     }
     composable(Routes.CODE_PR) { entry ->

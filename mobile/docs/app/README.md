@@ -80,48 +80,42 @@ paths are under `/api/v1`. `{surface}` is `browser` or `computer`.
 | Screen | Route | Server routes |
 |---|---|---|
 | Sign in | (no session) | `GET /auth/setup`, `POST /auth/login`, `POST /auth/setup` |
-| Home: drawer and chat | `home` | `GET /bots`, `GET /models`, `GET /capabilities`, `GET /people/me`, `GET /events`; `GET /bots/:id/stream`, `GET /bots/:id/messages`, `POST /bots/:id/messages`, `DELETE /bots/:id/messages/:requestId`, `POST /bots/:id/abort`, `POST /bots/:id/reset`, `POST /bots/:id/read`, `POST /bots/:id/pin`, `PUT /bots/:id/yolo`, `POST /bots/:id/approvals/:taskId`, `POST /bots/:id/questions/:taskId`, `POST /vault/requests/:taskId/submit`, `POST /vault/requests/:taskId/cancel`, `POST /uploads`, `GET /uploads/:id/content`, `DELETE /uploads/:id` |
+| Home: drawer and chat | `home` | `GET /bots`, `GET /models`, `GET /capabilities`, `GET /people/me`, `GET /events`; `GET /bots/:id/stream`, `GET /bots/:id/messages`, `POST /bots/:id/messages`, `DELETE /bots/:id/messages/:requestId`, `POST /bots/:id/abort`, `POST /bots/:id/read`, `POST /bots/:id/pin`, `PUT /bots/:id/yolo`, `POST /bots/:id/approvals/:taskId`, `POST /bots/:id/questions/:taskId`, `POST /vault/requests/:taskId/submit`, `POST /vault/requests/:taskId/cancel`, `POST /uploads`, `GET /uploads/:id/content`, `DELETE /uploads/:id` |
 | New bot | `bot/new` | `GET /skills`, `GET /connections`, `GET /people`, `POST /bots` |
 | Edit bot | `bot/{botId}/edit` | `GET /bots/:id`, `GET /skills`, `GET /connections`, `GET /people`, `PATCH /bots/:id`, `DELETE /bots/:id` |
-| Past chats | `bot/{botId}/history` | `GET /bots/:id/chats` |
-| Past chat | `bot/{botId}/history/{chatId}` | `GET /bots/:id/chats/:chatId`, `GET /bots/:id/chats/:chatId/messages`, `POST /bots/:id/chats/:chatId/continue`, `DELETE /bots/:id/chats/:chatId` |
 | A bot's Browser or Computer | `live/{surface}/bot/{botId}` | `GET /bots/:id/{surface}`, `POST /bots/:id/{surface}/start`, `POST /bots/:id/{surface}/vnc-ticket`, `POST /bots/:id/{surface}/driver`, `POST /bots/:id/browser/resize`, `DELETE /bots/:id/{surface}/profile`, `GET /computer/:profile/apps`, `POST /computer/:profile/apps` |
 | Browser or Computer page | `live/{surface}` | `GET /{surface}` |
 | A profile's live view | `live/{surface}/profile/{profile}` | `GET /{surface}`, `POST /{surface}/:profile/start`, `POST /{surface}/:profile/vnc-ticket`, `POST /{surface}/:profile/driver`, `POST /browser/:profile/resize`, `DELETE /{surface}/:profile`, `GET /computer/:profile/apps`, `POST /computer/:profile/apps` |
 | Terminal | `terminal` | `GET /terminal/sessions`, `POST /terminal/sessions`, `DELETE /terminal/sessions/:name`, `POST /terminal/sessions/:name/ticket` |
-| Tasks | `tasks` | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id` |
-| Routines | `routines` | `GET /routines`, `POST /routines`, `PATCH /routines/:id`, `DELETE /routines/:id`, `POST /routines/:id/run`, `POST /routines/:id/pause`, `POST /routines/:id/resume`, `GET /routines/:id/runs` |
+| Tasks, with the Scheduled tab | `tasks` | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id`; `GET /routines`, `POST /routines`, `PATCH /routines/:id`, `DELETE /routines/:id`, `POST /routines/:id/run`, `POST /routines/:id/pause`, `POST /routines/:id/resume`, `GET /routines/:id/runs` |
 | Skills | `skills` | `GET /skills`, `POST /skills`, `PATCH /skills/:id`, `DELETE /skills/:id` |
 | Memory | `memory?botId={botId}` | `GET /memory/pages`, `PUT /memory/pages`, `DELETE /memory/pages/:id`, `GET /memory/pages/:id/revisions`, `POST /memory/pages/:id/undo`, `POST /memory/bots/:id/dream` |
 | Connections | `connections` | `GET /connections`, `POST /connections` (step-up), `PATCH /connections/:id`, `DELETE /connections/:id` (step-up), `POST /connections/:id/reconnect`, `POST /connections/:id/authorize`, `PATCH /connections/:id/tools/:server` |
 | Vault | `vault` | `GET /vault`, `GET /vault/items/:handle`, `POST /vault/step-up`, `POST /vault/items/:handle/reveal`, `PUT /vault/items/:handle`, `DELETE /vault/items/:handle` (the last three with step-up) |
-| Code | `code` | `GET /code/status`, `GET /code/events`, `GET /code/threads?view=archived` |
-| New Code thread | `code/new` | `GET /code/status`, `GET /code/projects`, `GET /code/threads`, `GET /code/harnesses/:instance/models`, `GET /code/harnesses/:instance/validate-cwd`, `POST /code/threads` |
 | Code thread | `code/thread/{threadId}` | `GET /code/status`, `GET /code/threads/:id/events`, `POST /code/threads/:id/seen`, `POST /code/threads/:id/messages`, `POST /code/threads/:id/interrupt`, `POST /code/threads/:id/requests/:rid`, `POST /code/threads/:id/recover`, `POST /code/threads/:id/queued/:qid/:action`, `POST /code/threads/:id/settings`, `POST /code/threads/:id/rename`, `POST /code/threads/:id/archive`, `DELETE /code/threads/:id` |
 | Code changes | `code/thread/{threadId}/changes` | `GET /code/threads/:id`, `GET /code/harnesses/:instance/diffs`, `GET /code/harnesses/:instance/diffs/:diff/files`, `GET /code/harnesses/:instance/diffs/:diff/file`, `GET /code/threads/:id/review/files`, `GET /code/threads/:id/review/file`, `POST /code/threads/:id/review/viewed`, `GET` and `POST /code/threads/:id/review/drafts`, `POST /code/threads/:id/review/send` |
 | Code pull request | `code/thread/{threadId}/pr` | `GET /code/threads/:id/pr`, `POST /code/threads/:id/publish`, `POST /code/threads/:id/pr/link`, `POST /code/threads/:id/pr/unlink`, `POST /code/threads/:id/pr/autofix`, `POST /code/threads/:id/pr/automerge`, `POST /code/threads/:id/pr/fix`, `POST /code/threads/:id/pr/merge` |
-| Code reviews | `code/reviews` | `GET /code/reviews`, `GET /code/reviews/inbox`, `POST /code/reviews`, `POST /code/reviews/:id/archive` |
-| Code review | `code/reviews/{reviewId}` | `GET /code/reviews/:id`, `POST /code/reviews` (update), `GET /code/threads/:key/review/files`, `GET /code/threads/:key/review/file`, `POST /code/threads/:key/review/viewed`, `GET`, `POST` and `DELETE /code/threads/:key/review/drafts?target=github`, `GET /code/reviews/:id/threads`, `POST /code/reviews/:id/threads/:thread/reply`, `POST /code/reviews/:id/threads/:thread/resolve`, `POST /code/reviews/:id/submit`, `POST /code/reviews/:id/archive` |
+| Review | `reviews/{reviewId}` | `GET /code/reviews/:id`, `POST /code/reviews` (update), `GET /code/threads/:key/review/files`, `GET /code/threads/:key/review/file`, `POST /code/threads/:key/review/viewed`, `GET`, `POST` and `DELETE /code/threads/:key/review/drafts?target=github`, `GET /code/reviews/:id/threads`, `POST /code/reviews/:id/threads/:thread/reply`, `POST /code/reviews/:id/threads/:thread/resolve`, `POST /code/reviews/:id/submit`, `POST /code/reviews/:id/archive` |
 | People | `people` | `GET /people`, `POST /people`, `DELETE /people/:id` |
 | Settings | `settings` | `POST /auth/logout` |
 | Notification preferences | `settings/notifications` | `GET` and `PUT /notifications/settings`, `GET /notifications/status`, `POST /notifications/validate`, `POST /notifications/test` |
 | About | `about` | none |
 
-The drawer lists the bots, then a three-wide grid of tiles for Tasks, Code, Terminal, Computer, Browser, Routines,
+The drawer lists the bots, then a three-wide grid of tiles for Tasks, Artifacts, Terminal, Computer, Browser,
 Skills, Memory, Connections and Vault, and the account row that opens Settings. The Home top bar holds only the
-menu, the open bot (its avatar and name) and New chat. Tapping the bot opens its menu: tiles for that bot's
-Browser, Computer, Past chats and Memory, then the YOLO switch, Pin and Edit bot. People opens from Settings. A guest sees the bots shared with them and their live
+menu and the open bot (its avatar and name). Tapping the bot opens its menu: tiles for that bot's
+Browser, Computer and Memory, then Pin and Edit bot. People opens from Settings. A guest sees the bots shared with them and their live
 views, not the management screens.
 
 ## Code
 
-`feature/code/` is the web Code page on a phone; `data/api/WireCode.kt` mirrors the harness contracts
+`feature/code/` is a code thread and a pull request review on a phone. A thread opens from its task, a bot's
+hand-off card, the drawer's active list or a `/code/t/<id>` link; there is no thread list or new-thread screen.
+`data/api/WireCode.kt` mirrors the harness contracts
 (`packages/code/src/contracts`) and `apps/web/src/shared/api/code.ts`, and `data/code/` ports the web client's
 `lib/code/use-thread.ts` (the thread reducer), `transcript.ts` (folding finished tool calls) and `list.ts` (working
 now, recent, subagents nested). Change both clients together.
 
-- **List.** Live from `/code/events` while on screen: working threads first, subagents under their parent, unread
-  dots, the PR and its Auto-fix state, a harness filter and Archived. A harness that is not connected says why.
 - **Thread.** Live from the thread's stream (a snapshot, then rows upserted by id). Streaming text and thinking,
   tool calls (bash output, edit diffs, plans, subagents with Open), runs of finished calls folded into one line,
   "Worked for 12s · $0.04". Allow or Deny an approval and answer questions; Retry or Resume after an error.
@@ -137,8 +131,7 @@ now, recent, subagents nested). Change both clients together.
 - **Pull request.** For a project thread: Publish draft PR (or push new commits), link or unlink one, checks,
   reviews and unresolved comments, Fix now, the Auto-fix and Auto-merge switches with the loop's state, and Merge.
 
-- **Reviews.** The Reviews screen lists GitHub's review requests by section and your open reviews, and opens any
-  PR by link. A review shows the files (whole PR or since your review), Viewed marks, line comments kept as drafts
+- **Reviews.** A `/reviews/<id>` or `/code/reviews/<id>` link opens the review. It shows the files (whole PR or since your review), Viewed marks, line comments kept as drafts
   for GitHub, the PR's comment threads (Reply, Resolve) and Submit review (Comment, Approve, Request changes). The
   review assistant, editing and pushing from a review stay in the web app.
 
@@ -278,7 +271,7 @@ tests under `android/vnc/src/test/` and `android/terminal/src/test/`:
    A normal test run checks they render; `pnpm screenshots` writes the PNGs to
    android/app/build/outputs/roborazzi/ for review. They are not a golden-image gate.
 3. **Live-server tests.** `LiveServerTest.kt` runs the data layer against a real tiny-agents server: sign-in, a
-   streamed chat, steering, approvals, questions, uploads, past chats and the management routes. It creates and
+   streamed chat, steering, approvals, questions, uploads and the management routes. It creates and
    deletes its own rows. `SandboxLiveTest.kt` also opens a terminal tab and streams a bot's browser and computer
    over the VNC bridge. Both are skipped unless the environment variables below are set.
 

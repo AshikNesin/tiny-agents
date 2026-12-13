@@ -101,10 +101,6 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.post("/bots/${enc(botId)}/abort")
     }
 
-    suspend fun resetChat(botId: String) {
-        client.post("/bots/${enc(botId)}/reset")
-    }
-
     suspend fun decideApproval(botId: String, taskId: Int, approved: Boolean, alwaysAllow: String? = null, grant: Boolean = false, everyBot: Boolean = false) {
         client.post(
             "/bots/${enc(botId)}/approvals/$taskId",
@@ -153,25 +149,6 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun setYolo(botId: String, on: Boolean) {
         client.put("/bots/${enc(botId)}/yolo", jsonOf("on" to on))
-    }
-
-    suspend fun pastChats(botId: String): List<PastChat> =
-        client.getObject("/bots/${enc(botId)}/chats").arr("chats").mapObjects(PastChat::from)
-
-    suspend fun pastChat(botId: String, chatId: String): PastChatView =
-        PastChatView.from(client.getObject("/bots/${enc(botId)}/chats/${enc(chatId)}"))
-
-    suspend fun pastChatHistory(botId: String, chatId: String, before: String, limit: Int = 50): ChatPage =
-        ChatPage.from(
-            client.getObject("/bots/${enc(botId)}/chats/${enc(chatId)}/messages", mapOf("before" to before, "limit" to limit.toString())),
-        )
-
-    suspend fun continuePastChat(botId: String, chatId: String) {
-        client.post("/bots/${enc(botId)}/chats/${enc(chatId)}/continue")
-    }
-
-    suspend fun deletePastChat(botId: String, chatId: String) {
-        client.delete("/bots/${enc(botId)}/chats/${enc(chatId)}")
     }
 
     suspend fun upload(fileName: String, mimeType: String, length: Long, open: () -> InputStream): AttachmentRef {

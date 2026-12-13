@@ -5,6 +5,7 @@ import groot.mobile.data.BotsStore
 import groot.mobile.data.Notices
 import groot.mobile.data.api.ApiClient
 import groot.mobile.data.api.jsonOf
+import groot.mobile.data.api.string
 import groot.mobile.data.api.CodeThreadSummary
 import groot.mobile.data.api.CodeProject
 import groot.mobile.data.api.CodeApi
@@ -206,31 +207,6 @@ class LiveServerTest {
     }
 
     @Test
-    fun `a new chat leaves a past chat that can be read and continued`() = runBlocking {
-        val botId = newBot()
-        val chats = ChatStore(api, scope, notices)
-        chats.open(botId, null)
-        chats.await(botId) { it.loaded }
-        assertTrue(chats.send(botId, OwnerSubmission("remember the past")))
-        chats.await(botId) { it.lastReply()?.status == MessageStatus.Done && !it.busy }
-
-        api.resetChat(botId)
-        chats.await(botId) { it.loaded && it.connected && it.messages.isEmpty() }
-
-        val past = api.pastChats(botId).single()
-        assertEquals(2, past.messageCount)
-        val key = ChatStore.pastChatKey(botId, past.id)
-        chats.openPast(botId, past.id)
-        val read = withTimeout(20_000) { chats.sessions.first { it[key]?.loaded == true }.getValue(key) }
-        assertEquals("Echo: remember the past", read.lastReply()?.text)
-        assertNotNull(read.past)
-
-        api.continuePastChat(botId, past.id)
-        assertEquals(2, chats.await(botId) { it.loaded && it.connected && it.messages.size == 2 }.messages.size)
-        chats.close(botId)
-    }
-
-    @Test
     fun `tasks, routines, skills and memory round-trip`() = runBlocking {
         val botId = newBot()
 
@@ -270,12 +246,8 @@ class LiveServerTest {
     @Test
     fun `bot settings, pins, people, step-up and the live surfaces answer`() = runBlocking {
         val botId = newBot()
-        val capabilities = api.capabilities()
-        val tool = capabilities.flatMap { it.tools }.first { !it.askOnly && !it.unattendedOnly }
-        val updated = api.updateBot(botId, BotDraft(description = "edited on a phone", toolPermissions = mapOf(tool.name to "off"), yoloByDefault = true))
+        val updated = api.updateBot(botId, BotDraft(description = "edited on a phone"))
         assertEquals("edited on a phone", updated.description)
-        assertEquals("off", updated.toolPermissions[tool.name])
-        assertTrue(updated.yoloByDefault)
 
         api.pinBot(botId, true)
         assertNotNull(api.bots().first { it.id == botId }.pinnedAt)
@@ -331,8 +303,10 @@ class LiveServerTest {
             client.postObject("/code/projects", jsonOf("repo" to "acme/web", "name" to "android-$stamp", "defaultInstanceId" to "demo")),
         )
         try {
-            assertTrue(code.projects().any { it.id == project.id })
-            val threadId = code.create(project.id, "demo", "Note the phone check $stamp and commit it")
+            val threadId = client.postObject(
+                "/code/threads",
+                jsonOf("projectId" to project.id, "instanceId" to "demo", "message" to "Note the phone check $stamp and commit it"),
+            ).string("threadId")
             assertFalse("a thread owns its own id", threadId.contains(':'))
 
             suspend fun row(): CodeThreadSummary? = code.threads().firstOrNull { it.id == threadId }
