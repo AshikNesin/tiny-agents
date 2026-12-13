@@ -123,7 +123,7 @@ export function AppSidebar() {
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
       if (event.key.toLowerCase() !== "b") return;
       event.preventDefault();
-      useUiStore.getState().toggleSidebar("chat");
+      useUiStore.getState().toggleSidebar();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -131,11 +131,11 @@ export function AppSidebar() {
   const isActive = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
   const codeAvailable = useCodeAvailable();
   const menuNav = [
-    ...toolNav.map((item) => ({ ...item, root: item.to })),
-    ...secondaryNav.map((item) => ({ ...item, root: item.to })),
-    { label: "Settings", icon: SettingsIcon, to: "/settings", root: "/settings" },
+    ...toolNav,
+    ...secondaryNav,
+    { label: "Settings", icon: SettingsIcon, to: "/settings" },
   ];
-  const inMenuPage = menuNav.some((item) => isActive(item.root));
+  const inMenuPage = menuNav.some((item) => isActive(item.to));
   const activeBotId = matchPath("/chats/:botId", pathname)?.params.botId ?? null;
   const rail = collapsed;
   const closeDrawer = () => setMobileOpen(false);
@@ -267,13 +267,13 @@ export function AppSidebar() {
               <DropdownMenuSeparator />
               {menuNav.map((item) => (
                 <DropdownMenuItem
-                  key={item.root}
+                  key={item.to}
                   onSelect={() => {
                     closeDrawer();
                     navigate(item.to);
                   }}
-                  aria-current={isActive(item.root) ? "page" : undefined}
-                  className={cn(isActive(item.root) && "bg-accent")}
+                  aria-current={isActive(item.to) ? "page" : undefined}
+                  className={cn(isActive(item.to) && "bg-accent")}
                 >
                   <item.icon className="size-4" /> {item.label}
                 </DropdownMenuItem>

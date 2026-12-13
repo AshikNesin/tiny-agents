@@ -21,8 +21,8 @@ class ImageStore(private val api: TinyAgentsApi) {
     suspend fun load(uploadId: String, maxSidePx: Int = MAX_SIDE_PX): Bitmap? =
         loadFrom(uploadId, maxSidePx) { api.uploadContent(uploadId) }
 
-    suspend fun toolImage(botId: String, callId: String, chatId: String?): Bitmap? =
-        loadFrom(toolImageKey(botId, callId, chatId), THUMB_SIDE_PX) { api.toolImage(botId, callId, chatId) }
+    suspend fun toolImage(botId: String, callId: String): Bitmap? =
+        loadFrom(toolImageKey(botId, callId), THUMB_SIDE_PX) { api.toolImage(botId, callId) }
 
     suspend fun artifact(botId: String, artifactId: String, seq: Int): Bitmap? =
         loadFrom("artifact:$botId:$artifactId:$seq", MAX_SIDE_PX) { api.artifactRaw(botId, artifactId, seq) }
@@ -52,6 +52,6 @@ class ImageStore(private val api: TinyAgentsApi) {
         private const val MAX_SIDE_PX = 1600
         private const val THUMB_SIDE_PX = 320
 
-        fun toolImageKey(botId: String, callId: String, chatId: String?) = "tool:$botId:${chatId.orEmpty()}:$callId"
+        fun toolImageKey(botId: String, callId: String) = "tool:$botId:$callId"
     }
 }

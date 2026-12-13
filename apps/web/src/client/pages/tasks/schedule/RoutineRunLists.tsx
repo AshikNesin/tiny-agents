@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { Clock, Zap } from "lucide-react";
 import { Card } from "@groot/ui/card";
 import { Badge } from "@groot/ui/badge";
@@ -45,17 +44,6 @@ export function RecentRuns({ runs }: { runs: RoutineRun[] }) {
                 {durationMs(run) !== null &&
                   ` · took ${formatDuration(durationMs(run)!, { precision: "seconds" })}`}
                 {run.tokens != null && run.tokens > 0 && ` · ${formatTokens(run.tokens)} tokens`}
-                {run.conversationId && (
-                  <>
-                    {" · "}
-                    <Link
-                      to={`/traces/${run.conversationId}`}
-                      className="underline-offset-2 hover:text-foreground hover:underline"
-                    >
-                      View trace
-                    </Link>
-                  </>
-                )}
                 {run.error && (
                   <>
                     {" · "}

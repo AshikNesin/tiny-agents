@@ -13,7 +13,6 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { AppSidebar } from "@/components/shell/AppSidebar";
 import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
-import { useUiStore } from "@/store/ui";
 import type { Features, FeaturesData } from "../../../../apps/web/src/shared/api/options";
 import { fakeApi } from "../../fakes/api";
 import { AppQueryProvider } from "../../query-provider";
@@ -68,7 +67,6 @@ function renderSidebar() {
 beforeEach(() => {
   useCodeStore.setState({ harnesses: [], statuses: {}, threads: null });
   useBotsStore.setState({ bots: [] });
-  useUiStore.setState({ lastPath: { chat: "/chats", code: "/code" } });
 });
 afterEach(() => window.localStorage.clear());
 
