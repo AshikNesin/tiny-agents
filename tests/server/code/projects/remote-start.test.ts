@@ -29,6 +29,7 @@ const REPO = { owner: "acme", name: "web" };
 
 let choices: BindingChoice[] | undefined;
 let refusal: string | undefined;
+let startFailure: Error | undefined;
 
 function fakeWorker() {
   const starts: WorkerStart[] = [];
@@ -49,6 +50,7 @@ function fakeWorker() {
       return refusal;
     },
     async start(input) {
+      if (startFailure) throw startFailure;
       starts.push(input);
       return { ref: "R-1", url: "https://fake.test/threads/R-1" };
     },
@@ -74,6 +76,7 @@ beforeEach(async () => {
   await resetAppTables();
   choices = [];
   refusal = undefined;
+  startFailure = undefined;
   const fake = fakeWorker();
   starts = fake.starts;
   remote = createWorkerHarness({
@@ -372,5 +375,33 @@ describe("the changes of a thread an outside worker does", () => {
     expect(terminal.body.error?.message).toBe(
       "Fake Cloud works on this thread on its own machine, so it has no worktree or terminal here.",
     );
+  });
+});
+
+describe("a worker that refuses to start", () => {
+  it("answers 502 with the worker's own reason instead of an unexplained 500, and keeps no thread", async () => {
+    const app = createTestApp();
+    const token = await authToken("remote-refused@example.com");
+    await updateProject(fixture.project.id, {
+      settings: { workers: { "fake-cloud": "proj-123" } },
+    });
+    startFailure = new Error("Fake Cloud answered 404: Project not found (POST /threads).");
+
+    const res = await api(app, "/api/v1/code/threads", {
+      method: "POST",
+      token,
+      json: {
+        projectId: fixture.project.id,
+        instanceId: "fake-cloud",
+        message: "Fix the null check",
+      },
+    });
+
+    expect(res.status).toBe(502);
+    expect(res.body.error?.message).toBe(
+      "Fake Cloud answered 404: Project not found (POST /threads).",
+    );
+    expect(await db.$count(codeThreads)).toBe(0);
+    expect(await hub.instance("fake-cloud")!.listThreads("active")).toEqual([]);
   });
 });

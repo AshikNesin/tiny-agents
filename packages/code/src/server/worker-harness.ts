@@ -16,7 +16,7 @@ import {
   type WorkerStatus,
 } from "../contracts";
 import { ThreadBook, type Booked } from "./book";
-import { badGateway, badRequest, capabilityMissing, unavailable } from "./errors";
+import { HarnessError, badGateway, badRequest, capabilityMissing, unavailable } from "./errors";
 import { excerpt } from "./items";
 import { turnOutcome } from "./outcome";
 
@@ -365,12 +365,14 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
           permissionMode: "default",
         },
         async () => {
-          const started = await worker.start({
-            key: nativeId,
-            ...work,
-            brief: input.message,
-            ...(input.model ? { model: input.model } : {}),
-          });
+          const started = await answered(
+            worker.start({
+              key: nativeId,
+              ...work,
+              brief: input.message,
+              ...(input.model ? { model: input.model } : {}),
+            }),
+          );
           if (!started.ref) throw badGateway(`${worker.label} started nothing.`);
           const data: WorkData = {
             ref: started.ref,
@@ -392,10 +394,12 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
       const data = dataOf(live.row);
       if (!data.ref) throw badRequest(`This thread never started at ${worker.label}.`);
       const steer = worker.capabilities.steer && data.working && !input.queue;
-      await worker.send(data.ref, input.message, {
-        key: `${nativeId}-${data.log.length}`,
-        steer,
-      });
+      await answered(
+        worker.send(data.ref, input.message, {
+          key: `${nativeId}-${data.log.length}`,
+          steer,
+        }),
+      );
       await book.save(live, (row) => {
         const now = dataOf(row);
         return {
@@ -445,11 +449,20 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
       }
       const { ref } = dataOf(live.row);
       if (!ref) throw badRequest(`This thread never started at ${worker.label}.`);
-      await worker.configure!(ref, { model });
+      await answered(worker.configure!(ref, { model }));
       await book.save(live, () => ({ model }));
       show(live);
     }
     return { model: live.row.model, effort: null, permissionMode: null };
+  }
+}
+
+async function answered<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    if (error instanceof HarnessError) throw error;
+    throw badGateway(error instanceof Error ? error.message : String(error));
   }
 }
 

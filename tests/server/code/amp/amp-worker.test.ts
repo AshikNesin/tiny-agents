@@ -146,6 +146,23 @@ describe("amp worker", () => {
     expect(Object.keys(sent[0]!.body as object)).toEqual(["message", "title", "labels"]);
   });
 
+  it("says the Amp project is unknown, and what to set, when Amp answers Project not found", async () => {
+    const { worker } = setup([{ status: 404, body: { error: "Project not found" } }]);
+    await expect(
+      worker.start({
+        key: "k1",
+        binding: "AshikNesin/tiny-agents",
+        repo: "AshikNesin/tiny-agents",
+        branch: "b",
+        baseRef: "main",
+        title: "T",
+        brief: "Do it.",
+      }),
+    ).rejects.toThrow(
+      "Amp has no project \"AshikNesin/tiny-agents\" that this token can use. In the project's settings, set Amp project to an Amp project's namespace/name or id as ampcode.com shows it, which is not always the GitHub owner/repo.",
+    );
+  });
+
   it("keeps the key label within Amp's 32 characters for the app's 32-character task keys", async () => {
     const { worker, sent } = setup([{ status: 201, body: { thread: { id: "T-3" } } }]);
 
