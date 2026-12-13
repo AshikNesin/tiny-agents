@@ -1,260 +1,222 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
+  ArrowUp,
   CalendarDays,
   CheckCircle2,
   Circle,
-  CircleDot,
+  Code2,
   Flag,
   ListTodo,
-  Plus,
-  Trash2,
+  MessageSquare,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@groot/ui/dialog";
 import { Button } from "@groot/ui/button";
-import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
-import { Label } from "@groot/ui/label";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Card } from "@groot/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
-import type { Task, TaskUpdateBody } from "../../../shared/api/tasks";
-import { taskLabels, taskMachine } from "../../../shared/machines/task";
-import { useSetTask, useTaskMutations, useTasks } from "../../queries/tasks";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
+import type { Task, TaskHandOver } from "../../../shared/api/tasks";
+import { taskStateLabels } from "../../../shared/task-state";
+import { statusTextClass } from "../../components/MachineStatusBadge";
+import { threadPath } from "../../lib/code/api";
+import { statusLine } from "../../lib/code/list";
 import { errorMessage } from "../../lib/errors";
+import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { parseQuickTask } from "../../lib/task-quick-add";
+import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
+import { chatBots, useBotsStore } from "../../store/bots";
+import { TaskDetail } from "./TaskDetail";
+import { TaskEditor } from "./TaskEditor";
+import { formatDue } from "./task-dates";
 
-type Tab = "today" | "upcoming" | "completed";
+type Tab = "inbox" | "done";
 
-const TAB_LABELS: Record<Tab, string> = {
-  today: "Today",
-  upcoming: "Upcoming",
-  completed: "Completed",
+const ANY_BOT = "any";
+
+const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string) => string> = {
+  chosen: (bot) => `Handed to ${bot}`,
+  matched: (bot) => `Handed to ${bot}, the closest match`,
+  fallback: (bot) => `No bot matched, so ${bot} took it`,
 };
 
-function isToday(task: Task, todayEnd: number): boolean {
-  if (task.status === "done") return false;
-  if (task.dueAt) return new Date(task.dueAt).getTime() <= todayEnd;
-  return task.status === "in_progress";
-}
-
-function endOfLocalDay(): number {
-  const d = new Date();
-  d.setHours(23, 59, 59, 999);
-  return d.getTime();
-}
-
-const PRIORITY_CLASSES: Record<Task["priority"], string> = {
-  low: "",
-  medium: "",
-  high: "font-medium",
-  urgent: "text-destructive",
-};
-
-function startOfLocalDay(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-function formatDue(iso: string): string {
-  const d = new Date(iso);
-  const now = new Date();
-  const allDay =
-    (d.getHours() === 23 && d.getMinutes() === 59) || (!d.getHours() && !d.getMinutes());
-  const days = Math.round((startOfLocalDay(d) - startOfLocalDay(now)) / 86_400_000);
-  const day =
-    days === 0
-      ? "Today"
-      : days === 1
-        ? "Tomorrow"
-        : days === -1
-          ? "Yesterday"
-          : d.toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-              ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-            });
-  if (allDay) return day;
-  return `${day}, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-}
-
-function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+const ROW = "hover:bg-muted/40 flex items-start gap-3 px-4 py-3";
 
 export function Tasks() {
-  const resource = useTasks();
+  const { resource, sections } = useTaskInbox();
   const { refresh } = resource;
-  const tasks = resource.latest ?? null;
-  const setTask = useSetTask();
   const mutations = useTaskMutations();
-  const [tab, setTab] = useState<Tab>("today");
-  const [editing, setEditing] = useState<Task | null>(null);
-  const [quick, setQuick] = useState("");
+  const allBots = useBotsStore((s) => s.bots);
+  const bots = useMemo(() => chatBots(allBots, true), [allBots]);
+  const [tab, setTab] = useState<Tab>("inbox");
+  const [text, setText] = useState("");
+  const [botId, setBotId] = useState(ANY_BOT);
+  const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
-  const todayEnd = useMemo(() => endOfLocalDay(), []);
-
-  const sections = useMemo(() => {
-    const open = (tasks ?? []).filter((t) => t.status !== "done");
-    return {
-      today: open.filter((t) => isToday(t, todayEnd)),
-      upcoming: open
-        .filter((t) => !isToday(t, todayEnd))
-        .sort((a, b) => {
-          if (!a.dueAt || !b.dueAt) return a.dueAt ? -1 : b.dueAt ? 1 : 0;
-          return a.dueAt.localeCompare(b.dueAt);
-        }),
-      completed: (tasks ?? [])
-        .filter((t) => t.status === "done")
+  const tasks = resource.latest;
+  const done = useMemo(
+    () =>
+      (tasks ?? [])
+        .filter((task) => task.state === "done")
         .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")),
-    };
-  }, [tasks, todayEnd]);
+    [tasks],
+  );
+  const open = tasks?.find((task) => task.id === openId) ?? null;
+  const openDelegated = open && (open.bot || open.conversationId) ? open : null;
+  const openOwn = open && !openDelegated ? open : null;
+  const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
-  const quickPreview = useMemo(() => {
-    const parsed = parseQuickTask(quick);
-    if (!quick.trim() || (!parsed.due && !parsed.priority)) return "";
-    return [
-      `"${parsed.title}"`,
-      parsed.due ? `due ${formatDue(parsed.due.toISOString())}` : "",
-      parsed.priority ? `${parsed.priority} priority` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }, [quick]);
+  const handOver = async () => {
+    const request = text.trim();
+    if (!request || busy) return;
+    setBusy(true);
+    try {
+      const { task, routed } = await mutations.handOver.mutateAsync({
+        text: request,
+        ...(botId === ANY_BOT ? {} : { botId }),
+      });
+      setText("");
+      await refresh();
+      toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
+        description: task.title,
+        action: { label: "Open", onClick: () => setOpenId(task.id) },
+      });
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to hand this over"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const create = async (text: string, dueToday: boolean) => {
-    const parsed = parseQuickTask(text);
-    const due = parsed.due ?? new Date(dueToday ? todayEnd : todayEnd + 86_400_000);
+  const addOwn = async () => {
+    const parsed = parseQuickTask(text.trim());
+    if (!parsed.title || busy) return;
+    setBusy(true);
     try {
       await mutations.create.mutateAsync({
         title: parsed.title,
         ...(parsed.priority ? { priority: parsed.priority } : {}),
-        dueAt: due.toISOString(),
+        ...(parsed.due ? { dueAt: parsed.due.toISOString() } : {}),
       });
-      setQuick("");
+      setText("");
       await refresh();
-      const landed: Tab = due.getTime() <= todayEnd ? "today" : "upcoming";
-      if (landed !== tab) {
-        toast.success(`Added to ${TAB_LABELS[landed]}`, {
-          description: `"${parsed.title}" · ${formatDue(due.toISOString())}`,
-          action: { label: "Show", onClick: () => setTab(landed) },
-        });
-      }
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to add task"));
+      toast.error(errorMessage(error, "Failed to add the to-do"));
+    } finally {
+      setBusy(false);
     }
   };
 
   const toggle = async (task: Task) => {
     const status = task.status === "done" ? "todo" : "done";
-    setTask(task.id, { status });
     try {
       await mutations.update.mutateAsync({ id: task.id, input: { status } });
       await refresh();
-      if (status === "done") {
-        toast.success("Task completed", {
-          description: task.title,
-          action: {
-            label: "Undo",
-            onClick: () =>
-              void mutations.update
-                .mutateAsync({ id: task.id, input: { status: task.status } })
-                .then(refresh)
-                .catch((error: unknown) => toast.error(errorMessage(error, "Couldn't undo"))),
-          },
-        });
-      }
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to update task"));
-      await refresh();
+      toast.error(errorMessage(error, "Failed to update the task"));
     }
   };
 
   const remove = async (id: string) => {
     try {
       await mutations.remove.mutateAsync(id);
-      toast.success("Task deleted");
       await refresh();
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to delete task"));
+      toast.error(errorMessage(error, "Failed to delete the task"));
     }
   };
-
-  const list = sections[tab];
-  const now = Date.now();
 
   return (
     <PageLayout
       title="Tasks"
-      description="Your to-dos. Bots can manage these from chat too."
+      description="Hand work to your bots and see what needs you."
       maxWidth="4xl"
     >
-      <div role="tablist" aria-label="Task filters" className="flex gap-1 rounded-lg bg-muted p-1">
-        {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
+      <Card className="p-3">
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handOver();
+          }}
+        >
+          <Textarea
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void handOver();
+              }
+            }}
+            rows={2}
+            maxLength={8000}
+            placeholder="What do you want done?"
+            aria-label="What do you want done?"
+            className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={botId} onValueChange={setBotId}>
+              <SelectTrigger aria-label="Who takes it" className="h-8 w-auto max-w-56 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="max-h-72">
+                <SelectItem value={ANY_BOT}>Pick a bot for me</SelectItem>
+                {bots.map((bot) => (
+                  <SelectItem key={bot.id} value={bot.id}>
+                    {bot.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              disabled={!text.trim() || busy}
+              onClick={() => void addOwn()}
+            >
+              Add as my own to-do
+            </Button>
+            <Button type="submit" size="sm" disabled={!text.trim() || busy}>
+              <ArrowUp className="size-4" /> Hand over
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <div role="tablist" aria-label="Task filters" className="bg-muted flex gap-1 rounded-lg p-1">
+        {(
+          [
+            ["inbox", "Inbox", inboxCount],
+            ["done", "Done", done.length],
+          ] as const
+        ).map(([key, label, count]) => (
           <button
-            key={t}
+            key={key}
             type="button"
             role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
             className={cn(
               "flex-1 rounded-md px-3 py-1.5 text-sm font-medium",
-              tab === t
+              tab === key
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {TAB_LABELS[t]}
-            <span className="text-muted-foreground ml-1.5 text-xs">{sections[t].length}</span>
+            {label}
+            <span className="text-muted-foreground ml-1.5 text-xs">{count}</span>
           </button>
         ))}
       </div>
 
-      {tab !== "completed" && (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const title = quick.trim();
-            if (title) void create(title, tab === "today");
-          }}
-        >
-          <Input
-            value={quick}
-            onChange={(e) => setQuick(e.target.value)}
-            placeholder={
-              tab === "today"
-                ? "Add a task for today (try “tomorrow 5pm !high”)"
-                : "Add a task for tomorrow (try “fri 9am”)"
-            }
-            maxLength={300}
-            aria-label="New task title"
-          />
-          <Button type="submit" size="lg" disabled={!quick.trim()} aria-label="Add task">
-            <Plus className="size-4" />
-            <span className="hidden sm:inline">Add</span>
-          </Button>
-        </form>
-      )}
-      {tab !== "completed" && quickPreview && (
-        <p className="text-muted-foreground -mt-2 px-1 text-xs" aria-live="polite">
-          {quickPreview}
-        </p>
-      )}
-
-      {resource.status === "failed" ? (
+      {resource.status === "failed" && !tasks ? (
         <EmptyState
           icon={ListTodo}
           title="Couldn't load tasks"
@@ -268,111 +230,40 @@ export function Tasks() {
         />
       ) : resource.status === "loading" ? (
         <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>
-      ) : list.length === 0 ? (
+      ) : tab === "done" ? (
+        done.length === 0 ? (
+          <EmptyState
+            icon={CheckCircle2}
+            title="Nothing done yet"
+            description="Finished tasks land here."
+          />
+        ) : (
+          <Card className="overflow-hidden p-0">
+            <ul role="list" className="divide-y">
+              {done.map((task) => (
+                <TaskRow key={task.id} task={task} onOpen={setOpenId} onToggle={toggle} />
+              ))}
+            </ul>
+          </Card>
+        )
+      ) : sections.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
-          title={tab === "completed" ? "Nothing completed yet" : "All clear"}
-          description={
-            tab === "today"
-              ? "Nothing due today. Enjoy the calm, or plan ahead."
-              : tab === "upcoming"
-                ? "No upcoming tasks."
-                : "Completed tasks will appear here."
-          }
+          title="All clear"
+          description="Nothing needs you and nothing is running. Hand something over above."
         />
       ) : (
-        <Card className="divide-y overflow-hidden p-0">
-          <ul role="list">
-            {list.map((task, index) => {
-              const firstUndated =
-                tab === "upcoming" && !task.dueAt && (index === 0 || !!list[index - 1].dueAt);
-              const overdue =
-                task.status !== "done" && task.dueAt && new Date(task.dueAt).getTime() < now;
-              return (
-                <Fragment key={task.id}>
-                  {firstUndated && (
-                    <li className="bg-muted/30 text-muted-foreground px-4 py-1.5 text-xs font-medium">
-                      No date
-                    </li>
-                  )}
-                  <li className="hover:bg-muted/40 flex items-start gap-3 px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => void toggle(task)}
-                      className="text-muted-foreground hover:text-primary mt-0.5"
-                      aria-label={
-                        task.status === "done"
-                          ? `Mark "${task.title}" as not done`
-                          : `Complete "${task.title}"`
-                      }
-                    >
-                      {task.status === "done" ? (
-                        <CheckCircle2 className="text-primary size-5" />
-                      ) : task.status === "in_progress" ? (
-                        <CircleDot className="size-5" />
-                      ) : (
-                        <Circle className="size-5" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditing(task)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p
-                        className={cn(
-                          "text-[15px] leading-6 [overflow-wrap:anywhere]",
-                          task.status === "done" && "text-muted-foreground line-through",
-                        )}
-                      >
-                        {task.title}
-                      </p>
-                      <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        {task.dueAt && (
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1",
-                              overdue && "font-medium text-destructive",
-                            )}
-                          >
-                            <CalendarDays className="size-3" />
-                            {overdue ? "Overdue · " : ""}
-                            {formatDue(task.dueAt)}
-                          </span>
-                        )}
-                        {task.description && (
-                          <span className="max-w-[16rem] truncate">{task.description}</span>
-                        )}
-                        {task.status === "done" && task.completedAt && (
-                          <span>Done {formatRelativeTime(task.completedAt)}</span>
-                        )}
-                      </div>
-                    </button>
-                    {(task.priority === "high" || task.priority === "urgent") &&
-                      task.status !== "done" && (
-                        <span
-                          className={cn(
-                            "mt-1 inline-flex items-center gap-1 text-xs font-medium capitalize",
-                            PRIORITY_CLASSES[task.priority],
-                          )}
-                        >
-                          <Flag className="size-3" />
-                          {task.priority}
-                        </span>
-                      )}
-                  </li>
-                </Fragment>
-              );
-            })}
-          </ul>
-        </Card>
+        sections.map((section) => (
+          <InboxGroup key={section.state} section={section} onOpen={setOpenId} onToggle={toggle} />
+        ))
       )}
 
+      <TaskDetail task={openDelegated} onClose={() => setOpenId(null)} onChanged={refresh} />
       <TaskEditor
-        task={editing}
-        onClose={() => setEditing(null)}
+        task={openOwn}
+        onClose={() => setOpenId(null)}
         onSaved={async () => {
-          setEditing(null);
+          setOpenId(null);
           await refresh();
         }}
         onDelete={remove}
@@ -381,184 +272,141 @@ export function Tasks() {
   );
 }
 
-const PRIORITY_OPTIONS: { value: Task["priority"]; label: string }[] = (
-  ["low", "medium", "high", "urgent"] as const
-).map((p) => ({ value: p, label: p[0].toUpperCase() + p.slice(1) }));
-
-function TaskEditor({
-  task,
-  onClose,
-  onSaved,
-  onDelete,
+function InboxGroup({
+  section,
+  onOpen,
+  onToggle,
 }: {
-  task: Task | null;
-  onClose: () => void;
-  onSaved: () => void | Promise<void>;
-  onDelete: (id: string) => void | Promise<void>;
+  section: InboxSection;
+  onOpen: (id: string) => void;
+  onToggle: (task: Task) => Promise<void>;
 }) {
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-    status: "todo" as Task["status"],
-    priority: "medium" as Task["priority"],
-    due: "",
-  });
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [loadedId, setLoadedId] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const { update } = useTaskMutations();
-
-  if (task && task.id !== loadedId) {
-    setLoadedId(task.id);
-    setForm({
-      title: task.title,
-      description: task.description,
-      status: task.status,
-      priority: task.priority,
-      due: toLocalInput(task.dueAt),
-    });
-  }
-  if (!task && loadedId !== null) setLoadedId(null);
-
-  const save = async () => {
-    if (!task || !form.title.trim()) return;
-    setSaving(true);
-    const input: TaskUpdateBody = {
-      title: form.title.trim(),
-      description: form.description.trim(),
-      status: form.status,
-      priority: form.priority,
-      dueAt: form.due ? new Date(form.due).toISOString() : null,
-    };
-    try {
-      await update.mutateAsync({ id: task.id, input });
-      toast.success("Task saved");
-      await onSaved();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to save task"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  const headingId = `tasks-${section.state}`;
   return (
-    <>
-      <Dialog open={!!task && !confirmDelete} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit task</DialogTitle>
-            <DialogDescription>Update the details, then save.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="task-title">Title</Label>
-              <Input
-                id="task-title"
-                value={form.title}
-                maxLength={300}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="task-desc">Notes</Label>
-              <Textarea
-                id="task-desc"
-                rows={3}
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Status</Label>
-                <Select
-                  value={form.status}
-                  onValueChange={(v) => setForm({ ...form, status: v as Task["status"] })}
-                >
-                  <SelectTrigger aria-label="Task status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" className="max-h-72">
-                    {taskMachine.states.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {taskLabels[status].label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Priority</Label>
-                <Select
-                  value={form.priority}
-                  onValueChange={(v) => setForm({ ...form, priority: v as Task["priority"] })}
-                >
-                  <SelectTrigger aria-label="Task priority">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" className="max-h-72">
-                    {PRIORITY_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="task-due">Due</Label>
-              <Input
-                id="task-due"
-                type="datetime-local"
-                value={form.due}
-                onChange={(e) => setForm({ ...form, due: e.target.value })}
-              />
-            </div>
-          </div>
-          <DialogFooter className="sm:justify-between">
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 className="size-4" /> Delete
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button onClick={() => void save()} disabled={!form.title.trim() || saving}>
-                Save
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+    <section aria-labelledby={headingId} className="flex flex-col gap-1.5">
+      <h2
+        id={headingId}
+        className={cn(
+          "px-1 text-xs font-medium",
+          statusTextClass(taskStateLabels[section.state].tone),
+        )}
+      >
+        {section.label}
+        <span className="text-muted-foreground ml-1.5">{section.rows.length}</span>
+      </h2>
+      <Card className="overflow-hidden p-0">
+        <ul role="list" className="divide-y">
+          {section.rows.map((row) => (
+            <InboxItem key={row.key} row={row} onOpen={onOpen} onToggle={onToggle} />
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
 
-      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Delete task?</DialogTitle>
-            <DialogDescription>"{task?.title}" will be permanently deleted.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (task) void onDelete(task.id);
-                setConfirmDelete(false);
-                onClose();
-              }}
+function InboxItem({
+  row,
+  onOpen,
+  onToggle,
+}: {
+  row: InboxRow;
+  onOpen: (id: string) => void;
+  onToggle: (task: Task) => Promise<void>;
+}) {
+  if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
+  const link =
+    row.kind === "bot"
+      ? {
+          to: `/chats/${row.bot.id}`,
+          icon: MessageSquare,
+          title: row.bot.name,
+          line: botLine(row.bot),
+          where: "Chat",
+        }
+      : {
+          to: threadPath(row.thread.id),
+          icon: Code2,
+          title: row.thread.title,
+          line: statusLine(row.thread),
+          where: "Code",
+        };
+  return (
+    <li>
+      <Link to={link.to} className={ROW}>
+        <link.icon className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">{link.title}</span>
+          <span className="text-muted-foreground block truncate text-xs">{link.line}</span>
+        </span>
+        <span className="text-muted-foreground mt-1 shrink-0 text-xs">{link.where}</span>
+      </Link>
+    </li>
+  );
+}
+
+function TaskRow({
+  task,
+  onOpen,
+  onToggle,
+}: {
+  task: Task;
+  onOpen: (id: string) => void;
+  onToggle: (task: Task) => Promise<void>;
+}) {
+  const isDone = task.status === "done";
+  const overdue = !isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
+  const line = taskLine(task);
+  return (
+    <li className={ROW}>
+      <button
+        type="button"
+        onClick={() => void onToggle(task)}
+        className="text-muted-foreground hover:text-primary mt-0.5 shrink-0"
+        aria-label={isDone ? `Mark "${task.title}" as not done` : `Complete "${task.title}"`}
+      >
+        {isDone ? <CheckCircle2 className="text-primary size-5" /> : <Circle className="size-5" />}
+      </button>
+      <button type="button" onClick={() => onOpen(task.id)} className="min-w-0 flex-1 text-left">
+        <span
+          className={cn(
+            "block text-[15px] leading-6 [overflow-wrap:anywhere]",
+            isDone && "text-muted-foreground line-through",
+          )}
+        >
+          {task.title}
+        </span>
+        <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          {line && <span className="max-w-full truncate">{line}</span>}
+          {task.dueAt && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1",
+                overdue && "text-destructive font-medium",
+              )}
             >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+              <CalendarDays className="size-3" />
+              {overdue ? "Overdue · " : ""}
+              {formatDue(task.dueAt)}
+            </span>
+          )}
+          {isDone && task.completedAt && <span>Done {formatRelativeTime(task.completedAt)}</span>}
+        </span>
+      </button>
+      <span className="text-muted-foreground mt-1 flex shrink-0 items-center gap-2 text-xs">
+        {(task.priority === "high" || task.priority === "urgent") && !isDone && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 font-medium capitalize",
+              task.priority === "urgent" && "text-destructive",
+            )}
+          >
+            <Flag className="size-3" />
+            {task.priority}
+          </span>
+        )}
+        {task.bot?.name}
+      </span>
+    </li>
   );
 }

@@ -1,28 +1,89 @@
-import { reply, routes } from "../routes";
+import { Boom } from "@groot/core/errors";
 import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
+import { reply, routes } from "../routes";
+import { answerQuestionsSchema } from "../bots/bots.schema";
+import { getAgentRuntime } from "../bots/bots.runtime";
 import * as taskService from "./tasks.service";
-import { createTaskSchema, updateTaskSchema } from "./tasks.schema";
+import {
+  createTaskSchema,
+  handOverSchema,
+  replySchema,
+  taskApprovalSchema,
+  updateTaskSchema,
+} from "./tasks.schema";
+import { viewTask, viewTasks } from "./tasks.view";
+import {
+  answerTaskQuestions,
+  decideTaskApproval,
+  handOver,
+  readTaskThread,
+  replyToTask,
+  tasksHost,
+} from "./tasks.work";
 import { taskEndpoints as E } from "../../../shared/api/tasks";
 
 const router = routes();
 
-router.on(E.list, async (c) => reply(c, await taskService.list()));
+function parseWaitId(value: string | undefined): number {
+  const taskId = Number(parseStringParam(value, "taskId"));
+  if (!Number.isInteger(taskId) || taskId <= 0) throw Boom.badRequest("Invalid taskId");
+  return taskId;
+}
+
+router.on(E.list, async (c) =>
+  reply(c, await viewTasks(await taskService.listTasks(), getAgentRuntime())),
+);
+
+router.on(E.handOver, "signedIn", async (c) => {
+  const payload = await parseBody(c, handOverSchema);
+  return reply(c, await handOver(tasksHost(), payload), 201);
+});
 
 router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createTaskSchema);
-  return reply(c, await taskService.create(payload));
+  return reply(c, await viewTask(await taskService.create(payload), getAgentRuntime()));
 });
 
 router.on(E.update, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateTaskSchema);
-  return reply(c, await taskService.update(id, payload));
+  return reply(c, await viewTask(await taskService.update(id, payload), getAgentRuntime()));
 });
 
 router.on(E.remove, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   await taskService.remove(id);
   return reply(c, { deleted: true as const });
+});
+
+router.on(E.thread, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await readTaskThread(tasksHost(), id));
+});
+
+router.on(E.reply, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const { text } = await parseBody(c, replySchema);
+  return reply(c, await replyToTask(tasksHost(), id, text));
+});
+
+router.on(E.decide, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const { decision } = await parseBody(c, taskApprovalSchema);
+  await decideTaskApproval(tasksHost(), id, parseWaitId(c.req.param("taskId")), decision);
+  return reply(c, { decided: decision });
+});
+
+router.on(E.answer, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const payload = await parseBody(c, answerQuestionsSchema);
+  await answerTaskQuestions(
+    tasksHost(),
+    id,
+    parseWaitId(c.req.param("taskId")),
+    payload.answers ?? null,
+  );
+  return reply(c, payload.answers ? { answered: true as const } : { dismissed: true as const });
 });
 
 export default router.hono;

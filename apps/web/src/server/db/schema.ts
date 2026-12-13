@@ -17,6 +17,7 @@ import type { PushSubscriptionStatus } from "../../shared/machines/push-subscrip
 import type { RoutineRunStatus } from "../../shared/machines/routine-run";
 import type { TaskStatus } from "../../shared/machines/task";
 import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
+import type { TaskOrigin } from "../../shared/task-state";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
 import { codeProjects } from "./schema.code";
@@ -37,6 +38,12 @@ export const tasks = sqliteTable(
     dueAt: ms("due_at"),
     completedAt: ms("completed_at"),
     sourceKey: text("source_key").unique(),
+    botId: text("bot_id").references((): AnySQLiteColumn => bots.id, { onDelete: "set null" }),
+    conversationId: text("conversation_id").unique(),
+    origin: text("origin").$type<TaskOrigin>().notNull().default("you"),
+    result: text("result"),
+    trouble: text("trouble"),
+    waitingFor: text("waiting_for"),
     ...timestamps,
   },
   (t) => [index("tasks_status_due_at_idx").on(t.status, t.dueAt)],
@@ -573,6 +580,10 @@ export const llmCalls = sqliteTable(
 );
 
 export * from "@groot/core/notification/notification.schema";
+
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  bot: one(bots, { fields: [tasks.botId], references: [bots.id] }),
+}));
 
 export const botsRelations = relations(bots, ({ many }) => ({
   skills: many(botSkills),

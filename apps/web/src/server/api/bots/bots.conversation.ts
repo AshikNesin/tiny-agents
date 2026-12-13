@@ -290,10 +290,9 @@ function refusedByPlugin(error: unknown): never {
   throw error;
 }
 
-export interface SubmitTarget {
-  unattendedConversationId: string;
-  unattended?: "bot-message";
-}
+export type SubmitTarget =
+  | { unattendedConversationId: string; unattended?: "bot-message" }
+  | { ownConversationId: string };
 
 export async function submitToBot(
   id: string,
@@ -304,10 +303,14 @@ export async function submitToBot(
   const row = await findBotRow(id);
   const resolved = await resolveAttachments(submission, modelSeesImages(rt.catalog, row.modelId));
   await sentInBot(submission.attachments ?? [], row.id);
-  const conversation = conversationRef(target?.unattendedConversationId ?? row.conversationId);
-  const keepsItsRun = target !== undefined && target.unattended === undefined;
+  const own = target !== undefined && "ownConversationId" in target ? target : undefined;
+  const run = target !== undefined && "unattendedConversationId" in target ? target : undefined;
+  const conversation = conversationRef(
+    own?.ownConversationId ?? run?.unattendedConversationId ?? row.conversationId,
+  );
+  const keepsItsRun = run !== undefined && run.unattended === undefined;
   if (!keepsItsRun) {
-    await rt.configure(conversation, await rowConfig(row, rt, target?.unattended ?? false));
+    await rt.configure(conversation, await rowConfig(row, rt, run?.unattended ?? false));
   }
   await rt
     .submit(conversation, {

@@ -33,6 +33,7 @@ import type { ExtractionState } from "./api/uploads/uploads.extraction";
 import type { Server } from "node:http";
 import type { DerivedKey } from "./crypto/secret-box";
 import type { RoutinesHost } from "./api/routines/routines.fire";
+import type { TasksHost } from "./api/tasks/tasks.work";
 import type { ImageProcessor } from "@tiny-agents/agent";
 import type { PinnedFetch } from "@tiny-agents/agent/node";
 import type { ErrorReporter } from "@groot/core/errors";
@@ -59,6 +60,8 @@ export interface App {
   worktreeLenders: Set<WorktreeLender>;
   pullChangeListeners: Set<(pullId: string) => Promise<unknown>>;
   routinesHost?: RoutinesHost;
+  tasksHost?: TasksHost;
+  taskListeners: Set<() => void>;
   workerSignIns: Map<string, WorkerSignInAttempt>;
   workerViews: Map<string, Promise<string>>;
   sandboxConnections: Map<string, SandboxConnection>;
@@ -119,6 +122,7 @@ function emptyApp(): App {
     reviewCheckouts: new Map(),
     worktreeLenders: new Set(),
     pullChangeListeners: new Set(),
+    taskListeners: new Set(),
     workerSignIns: new Map(),
     workerViews: new Map(),
     sandboxConnections: new Map(),

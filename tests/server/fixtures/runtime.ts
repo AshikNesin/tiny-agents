@@ -22,6 +22,7 @@ import {
   plugins,
   startPlugins,
 } from "../../../apps/web/src/server/plugins";
+import type { SideCaller } from "../../../apps/web/src/server/api/bots/side-call";
 import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 
 const STORE_PLUGINS = new Set(["skills", "memory", "tasks", "routines", "artifacts"]);
@@ -29,6 +30,7 @@ import { app, installAppForTests } from "../../../apps/web/src/server/app-root";
 import { currentRuntimeSlot, setCurrentRuntimeSlot } from "./runtime-slot";
 
 export { TEST_MODEL } from "../../../packages/agent/src/testing";
+export type { TestRuntimeOptions } from "../../../packages/agent/src/testing";
 
 type Current = { kind: "real"; runtime: AgentRuntime } | { kind: "fake"; fake: FakeRuntime };
 
@@ -58,10 +60,14 @@ export async function openAppRuntime(
   return runtime;
 }
 
-export function startTestSettled(runtime: AgentRuntime): () => Promise<void> {
+export function startTestSettled(
+  runtime: AgentRuntime,
+  options: { plugins?: readonly string[]; sideCaller?: SideCaller } = {},
+): () => Promise<void> {
+  const ids = options.plugins ?? ["routines"];
   const started = startPlugins(
-    { runtime, sideCaller: undefined },
-    plugins().filter((plugin) => plugin.id === "routines"),
+    { runtime, sideCaller: options.sideCaller },
+    plugins().filter((plugin) => ids.includes(plugin.id)),
   );
   const stop = turnLifecycle().start(runtime, { listeners: started.listeners });
   return async () => {

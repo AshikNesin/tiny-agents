@@ -1,18 +1,49 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Task, TaskCreateBody, TaskUpdateBody } from "../../shared/api/tasks";
+import { useEffect, useMemo } from "react";
+import { useMutation } from "@tanstack/react-query";
+import type {
+  TaskAnswerBody,
+  TaskApprovalBody,
+  TaskCreateBody,
+  TaskHandOverBody,
+  TaskUpdateBody,
+} from "../../shared/api/tasks";
 import { tasksApi } from "../lib/tasks-api";
+import { inboxSections, needsYouCount } from "../lib/task-inbox";
+import type { ThreadSummary } from "../lib/code/api";
+import { onTasksChanged, useBotsStore } from "../store/bots";
+import { useCodeStore } from "../store/code";
 import { RESOURCE_MUTATION, useResource } from "./resource";
 
 const TASKS_KEY = ["tasks", "list"] as const;
+const NO_THREADS: readonly ThreadSummary[] = [];
 
-export const useTasks = () => useResource(TASKS_KEY, () => tasksApi.list(), "Failed to load tasks");
+function useTasks(enabled = true) {
+  const resource = useResource(TASKS_KEY, () => tasksApi.list(), "Failed to load tasks", {
+    enabled,
+  });
+  const { refresh } = resource;
+  useEffect(() => onTasksChanged(() => void refresh()), [refresh]);
+  return resource;
+}
 
-export function useSetTask() {
-  const client = useQueryClient();
-  return (id: string, patch: Partial<Task>) =>
-    client.setQueryData<Task[]>(TASKS_KEY, (tasks) =>
-      tasks?.map((task) => (task.id === id ? { ...task, ...patch } : task)),
-    );
+export function useTaskInbox(enabled = true) {
+  const resource = useTasks(enabled);
+  const bots = useBotsStore((s) => s.bots);
+  const threads = useCodeStore((s) => s.threads) ?? NO_THREADS;
+  const tasks = resource.latest;
+  const sections = useMemo(() => inboxSections(tasks ?? [], bots, threads), [tasks, bots, threads]);
+  return { resource, sections, needsYou: needsYouCount(sections) };
+}
+
+export function useTaskThread(id: string) {
+  const resource = useResource(
+    ["tasks", "thread", id],
+    () => tasksApi.thread({ params: { id } }),
+    "Failed to load the task's thread",
+  );
+  const { refresh } = resource;
+  useEffect(() => onTasksChanged(() => void refresh()), [refresh]);
+  return resource;
 }
 
 export function useTaskMutations() {
@@ -29,5 +60,27 @@ export function useTaskMutations() {
     mutationFn: (id: string) => tasksApi.remove({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
-  return { create, update, remove };
+  const handOver = useMutation({
+    mutationFn: (input: TaskHandOverBody) => tasksApi.handOver({ body: input }),
+    ...RESOURCE_MUTATION,
+  });
+  const reply = useMutation({
+    mutationFn: ({ id, text }: { id: string; text: string }) =>
+      tasksApi.reply({ params: { id }, body: { text } }),
+    ...RESOURCE_MUTATION,
+  });
+  const decide = useMutation({
+    mutationFn: (input: { id: string; taskId: number } & TaskApprovalBody) =>
+      tasksApi.decide({
+        params: { id: input.id, taskId: input.taskId },
+        body: { decision: input.decision },
+      }),
+    ...RESOURCE_MUTATION,
+  });
+  const answer = useMutation({
+    mutationFn: ({ id, taskId, ...body }: { id: string; taskId: number } & TaskAnswerBody) =>
+      tasksApi.answer({ params: { id, taskId }, body }),
+    ...RESOURCE_MUTATION,
+  });
+  return { create, update, remove, handOver, reply, decide, answer };
 }

@@ -2,10 +2,27 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { db, tasks } from "../../db";
 import type { TaskStatus } from "../../../shared/machines/task";
-import type { TaskData, TaskPriority } from "../../../shared/api/tasks";
+import type { TaskPriority } from "../../../shared/api/tasks";
+import type { TaskOrigin } from "../../../shared/task-state";
 import type { CreateTaskDTO, UpdateTaskDTO } from "./tasks.schema";
 
-export type TaskRow = TaskData;
+export interface TaskRow {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueAt: Date | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  botId: string | null;
+  conversationId: string | null;
+  origin: TaskOrigin;
+  result: string | null;
+  trouble: string | null;
+  waitingFor: string | null;
+}
 
 export interface NewTask {
   title: string;
@@ -14,6 +31,8 @@ export interface NewTask {
   priority?: TaskPriority;
   dueAt?: Date | null;
   sourceKey?: string;
+  botId?: string;
+  origin?: TaskOrigin;
 }
 
 export type TaskPatch = Partial<
@@ -33,6 +52,12 @@ function toRow(row: DbTask): TaskRow {
     completedAt: row.completedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    botId: row.botId,
+    conversationId: row.conversationId,
+    origin: row.origin,
+    result: row.result,
+    trouble: row.trouble,
+    waitingFor: row.waitingFor,
   };
 }
 
@@ -43,6 +68,22 @@ export async function listTasks(filter: { status?: TaskStatus } = {}): Promise<T
     .where(filter.status ? eq(tasks.status, filter.status) : undefined)
     .orderBy(asc(tasks.dueAt), desc(tasks.createdAt));
   return rows.map(toRow);
+}
+
+export interface TaskWork {
+  conversationId?: string;
+  result?: string | null;
+  trouble?: string | null;
+  waitingFor?: string | null;
+}
+
+export async function recordTaskWork(id: string, work: TaskWork): Promise<void> {
+  await db.update(tasks).set(work).where(eq(tasks.id, id));
+}
+
+export async function findTaskByConversation(conversation: string): Promise<TaskRow | undefined> {
+  const row = await db.query.tasks.findFirst({ where: eq(tasks.conversationId, conversation) });
+  return row ? toRow(row) : undefined;
 }
 
 export async function findTask(id: string): Promise<TaskRow | undefined> {
@@ -61,6 +102,8 @@ export async function createTask(input: NewTask): Promise<TaskRow> {
       priority: input.priority ?? "medium",
       dueAt: input.dueAt ?? null,
       completedAt: status === "done" ? new Date() : null,
+      ...(input.botId ? { botId: input.botId } : {}),
+      ...(input.origin ? { origin: input.origin } : {}),
       ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
     })
     .onConflictDoNothing(input.sourceKey ? { target: tasks.sourceKey } : undefined)
@@ -100,8 +143,12 @@ export async function removeTask(id: string): Promise<boolean> {
   return deleted.length > 0;
 }
 
-export { listTasks as list };
 export const create = (input: CreateTaskDTO) => createTask(input);
+export async function requireTask(id: string): Promise<TaskRow> {
+  const row = await findTask(id);
+  if (!row) throw Boom.notFound("Task not found");
+  return row;
+}
 export async function update(id: string, input: UpdateTaskDTO): Promise<TaskRow> {
   const row = await updateTask(id, input);
   if (!row) throw Boom.notFound("Task not found");

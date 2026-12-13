@@ -37,6 +37,7 @@ import {
   toolPermissionsSchema,
 } from "./bots.schema";
 import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
+import { onTasksChanged } from "../tasks/tasks.work";
 
 const router = routes();
 
@@ -99,6 +100,9 @@ router.on(S.events, (c) => {
         if (follows(conversation)) sse.write({ type: "chat.posted", conversation });
       }),
     );
+    if (viewer.kind === "owner") {
+      sse.onClose(onTasksChanged(() => sse.write({ type: "tasks.changed" })));
+    }
     if (!seesConnections(viewer)) return;
     sse.onClose(
       getConnectionManager().onChange((id, state) => {

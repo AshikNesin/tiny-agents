@@ -20,7 +20,7 @@ import {
 } from "../../db";
 import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, type DeliveryRuntime } from "../bots/bots.delivery";
-import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
+import { conversationOwner, ownerAttends, type ConversationBot } from "../bots/bots.owner";
 import { codeHub, type SendLock } from "./code.hub";
 import { createProject, listProjects, projectSettings } from "./code.projects";
 import { archiveCodeThread } from "./code.lifecycle";
@@ -34,6 +34,7 @@ import {
 } from "./code.handoffs";
 
 const DEFAULT_HANDOFF_HARNESS = "pi";
+const COMPLEX_WORK_HARNESS = "t3code";
 
 const SHARED_MSG =
   "Coding agents are the owner's: they can't be started, steered or read from a chat shared " +
@@ -43,6 +44,10 @@ const codePath = (threadId: string) => `/code/t/${encodeURIComponent(threadId)}`
 
 function instances(): HarnessInstance[] {
   return codeHub()?.instances() ?? [];
+}
+
+export function complexWorker(): string | undefined {
+  return instances().find((i) => i.id === COMPLEX_WORK_HARNESS && usable(i))?.id;
 }
 
 function labelOf(threadId: string): string {
@@ -98,8 +103,11 @@ async function turnOf(
 ): Promise<{ bot: ConversationBot; shared: boolean; mayAdopt: boolean }> {
   const owner = await conversationOwner(conversationId);
   if (!owner) throw Boom.notFound("No bot owns this conversation");
-  const chat = owner.kind === "chat";
-  return { bot: owner.bot, shared: chat && owner.bot.shared, mayAdopt: chat };
+  return {
+    bot: owner.bot,
+    shared: owner.kind === "chat" && owner.bot.shared,
+    mayAdopt: ownerAttends(owner),
+  };
 }
 
 async function ownedThread(bot: ConversationBot, threadId: string): Promise<boolean> {
@@ -486,6 +494,10 @@ export async function deliverHandoffFinish(
   const owner = conversationId ? await conversationOwner(conversationId) : undefined;
   if (conversationId && owner?.kind === "routine" && owner.bot.id === finish.botId) {
     await submitToBot(finish.botId, submission, rt, { unattendedConversationId: conversationId });
+    return;
+  }
+  if (conversationId && owner?.kind === "task" && owner.bot.id === finish.botId) {
+    await submitToBot(finish.botId, submission, rt, { ownConversationId: conversationId });
     return;
   }
   if (conversationId && owner?.kind === "delivery" && owner.bot.id === finish.botId) {

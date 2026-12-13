@@ -28,5 +28,16 @@ export const updateTaskSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: "No fields to update" });
 
+export const handOverSchema = z.object({
+  text: z.string().trim().min(1, "Say what you want done").max(8000),
+  botId: z.string().min(1).max(64).optional(),
+});
+
+export const replySchema = z.object({
+  text: z.string().trim().min(1, "A reply needs some text").max(8000),
+});
+
+export const taskApprovalSchema = z.object({ decision: z.enum(["approved", "denied"]) });
+
 export type CreateTaskDTO = z.infer<typeof createTaskSchema>;
 export type UpdateTaskDTO = z.infer<typeof updateTaskSchema>;

@@ -103,6 +103,7 @@ that the code alone cannot show.
 | 0085 | [A custom endpoint is connected by its URL and key](0085-a-custom-endpoint-is-connected-by-url-and-key.md)                                                  | accepted (amends 0016)                                         |
 | 0086 | [Routines run on a one-minute tick, in their own time zone, and post into the bot's chat](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md) | accepted (supersedes part of 0031)                             |
 | 0087 | [A thread may work in the project's checkout instead of a worktree](0087-a-thread-may-work-in-the-project-checkout.md)                                      | accepted (amends 0021, 0039)                                   |
+| 0088 | [A task is handed work with its own thread](0088-a-task-is-handed-work-with-its-own-thread.md)                                                              | accepted                                                       |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                    |
 
