@@ -15,7 +15,7 @@ const fetchSpy = vi.spyOn(globalThis, "fetch");
 
 interface SettingsBody {
   settings: Record<string, unknown> & { quietHours: Record<string, unknown> };
-  events: { event: string }[];
+  events: { event: string; defaultEnabled: boolean }[];
 }
 
 beforeAll(async () => {
@@ -68,6 +68,32 @@ describe("notifications routes", () => {
     expect(res.body.data!.events.map((e) => e.event)).toEqual(
       expect.arrayContaining(["system.started", "approval.requested", "routine.failed"]),
     );
+  });
+
+  it("push only what needs you or went wrong until the owner asks for more", async () => {
+    const res = await api<SettingsBody>(app, "/api/v1/notifications/settings", { token });
+    const events = res.body.data!.events;
+    const names = (on: boolean) =>
+      events.filter((e) => e.defaultEnabled === on).map((e) => e.event);
+
+    expect(names(false)).toEqual([
+      "bot.message",
+      "routine.succeeded",
+      "run.long_done",
+      "shelley.update",
+      "code.pr",
+    ]);
+    expect(names(true)).toEqual([
+      "system.started",
+      "approval.requested",
+      "question.asked",
+      "credential.requested",
+      "input.reminder",
+      "routine.failed",
+      "run.failed",
+      "code.autofix",
+      "vault.alert",
+    ]);
   });
 
   it("save valid settings and reject invalid ones", async () => {

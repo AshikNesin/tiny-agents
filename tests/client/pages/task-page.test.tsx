@@ -7,6 +7,7 @@ import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
+import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Task, TaskThread } from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -34,6 +35,25 @@ function handed(overrides: Partial<Task> = {}): Task {
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
+  };
+}
+
+function bot(id: string, name: string): BotListEntry {
+  return {
+    id,
+    conversationId: id,
+    name,
+    description: "",
+    modelId: "m",
+    lastMessagePreview: null,
+    lastActivityAt: "2026-10-01T00:00:00.000Z",
+    lastReadAt: null,
+    unread: false,
+    replying: false,
+    approvals: 0,
+    questions: 0,
+    pinnedAt: null,
+    projectId: null,
   };
 }
 
@@ -117,7 +137,9 @@ describe("a task's page", () => {
 
   it("gives each code run the task started its own tab beside the thread", async () => {
     api.get("/tasks", () => [
-      handed({ code: [{ threadId: "t3code:42", title: "Rework billing", running: true }] }),
+      handed({
+        code: [{ threadId: "t3code:42", title: "Rework billing", running: true, attention: null }],
+      }),
     ]);
     threadIs({ messages: [], waits: [], busy: false });
     mount();
@@ -131,6 +153,51 @@ describe("a task's page", () => {
       ["Thread", "true"],
       ["Rework billingRunning", "false"],
     ]);
+  });
+
+  it("says where the task came from and marks a code run that waits on you", async () => {
+    api.get("/tasks", () => [
+      handed({
+        origin: "suggestion",
+        state: "needs_you",
+        code: [
+          {
+            threadId: "t3code:42",
+            title: "Rework billing",
+            running: true,
+            attention: "Approve running the migration?",
+          },
+        ],
+      }),
+    ]);
+    threadIs({ messages: [], waits: [], busy: false });
+    mount();
+
+    expect(await screen.findByText("Suggested by Travel")).toBeInTheDocument();
+    const parts = screen.getByRole("tablist", { name: "Parts of this task" });
+    expect(within(parts).getAllByRole("tab")[1]).toHaveTextContent("Rework billingNeeds you");
+  });
+
+  it("moves the task to another bot", async () => {
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.post("/tasks/:id/move", () => handed({ bot: { id: "b2", name: "Money" } }));
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Money")] });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("combobox", { name: "Move to another bot" }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Money",
+    ]);
+    await user.click(await screen.findByRole("option", { name: "Money" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/move").map((request) => request.body)).toEqual([
+        { botId: "b2" },
+      ]),
+    );
+    expect(await screen.findByText("Moved to Money")).toBeInTheDocument();
   });
 
   it("marks the task done and goes back to Home", async () => {

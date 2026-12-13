@@ -63,6 +63,17 @@ export function TaskCode({ threadId }: { threadId: string }) {
             </button>
           ))}
         </div>
+        <span className="text-muted-foreground text-xs">Runs in {harness.label}</span>
+        {row.externalUrl && (
+          <a
+            href={row.externalUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
+          >
+            Open in {harness.label} <ExternalLink className="size-3" aria-hidden />
+          </a>
+        )}
         <Link
           to={threadPath(threadId)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"

@@ -10,6 +10,7 @@ import { useCodeStore } from "@/store/code";
 import type { HarnessInfo } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
+import type { Routine } from "../../../apps/web/src/shared/api/routines";
 import type {
   Task,
   TaskCreateBody,
@@ -169,6 +170,83 @@ describe("Tasks page", () => {
     ).toBeInTheDocument();
     expect(within(await section("To do")).getByText("Water the plants")).toBeInTheDocument();
     expect(screen.queryByText("Old errand")).not.toBeInTheDocument();
+  });
+
+  it("answers a bot's approval on Home, without opening the task", async () => {
+    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
+    api.get("/tasks/:id/thread", () => ({
+      messages: [],
+      waits: [{ kind: "approval", taskId: 4, tool: "pay_invoice", preview: '{"amount":120}' }],
+      busy: true,
+    }));
+    api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "approved" }));
+    const user = userEvent.setup();
+    mount();
+
+    const card = await screen.findByRole("group", { name: "Travel asks to use pay_invoice" });
+    expect(within(card).getByText('{"amount":120}')).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
+        { decision: "approved" },
+      ]),
+    );
+    expect(screen.queryByText("task page t9")).toBeNull();
+  });
+
+  it("says what code is waiting on when a task's code run needs you", async () => {
+    tasksAre([
+      handed({
+        state: "needs_you",
+        code: [
+          {
+            threadId: "t3code:42",
+            title: "Rework billing",
+            running: true,
+            attention: "Approve running the migration?",
+          },
+        ],
+      }),
+    ]);
+    api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+    mount();
+
+    const needs = await section("Needs you");
+    expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
+  });
+
+  it("lists what bots do on a schedule on the Scheduled tab", async () => {
+    tasksAre([]);
+    const routine = (id: string, name: string, overrides: Partial<Routine> = {}) =>
+      ({
+        id,
+        botId: "b1",
+        botName: "Travel",
+        name,
+        scheduleDescription: "Every weekday at 9:00",
+        enabled: true,
+        done: false,
+        nextRunAt: null,
+        ...overrides,
+      }) as Routine;
+    api.get("/routines", () => [
+      routine("r1", "Check fares to Lisbon"),
+      routine("r2", "Paused digest", { enabled: false }),
+      routine("r3", "Finished countdown", { done: true }),
+    ]);
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("tab", { name: /^Scheduled\s*1$/ }));
+
+    const list = screen.getByRole("list", { name: "Scheduled work" });
+    expect(
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Check fares to LisbonEvery weekday at 9:00Travel"]);
+    expect(within(list).getByRole("link")).toHaveAttribute("href", "/routines");
   });
 
   it("opens a handed task on its own page", async () => {

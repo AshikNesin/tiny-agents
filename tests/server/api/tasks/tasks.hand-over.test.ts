@@ -8,7 +8,7 @@ import {
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { eq } from "drizzle-orm";
-import { codeHandoffs, db } from "../../../../apps/web/src/server/db";
+import { bots, codeHandoffs, codeThreads, db } from "../../../../apps/web/src/server/db";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -48,10 +48,11 @@ const call = <T>(path: string, init: { method?: string; json?: unknown } = {}) =
 async function bot(
   name: string,
   description = "",
+  autonomy?: "ask" | "look" | "prepare" | "act",
 ): Promise<{ id: string; conversationId: string }> {
   const made = await call<{ id: string; conversationId: string }>("/bots", {
     method: "POST",
-    json: { name, description, modelId: TEST_MODEL },
+    json: { name, description, modelId: TEST_MODEL, ...(autonomy ? { autonomy } : {}) },
   });
   expect(made.status).toBe(201);
   return made.body.data!;
@@ -266,6 +267,105 @@ describe("handing a task over", () => {
       state: "review",
       code: [{ threadId: "t3code:42", title: "Rework billing", running: false }],
     });
+  });
+
+  it("needs the owner while code the task started waits on them", async () => {
+    await open({ reply: () => "I started the change." });
+    const web = await bot("Website");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Rework billing", botId: web.id },
+    });
+    const id = handed.body.data!.task.id;
+    const reported = await inState(id, "review");
+    await db.insert(codeThreads).values({ id: "t3code:43", instanceId: "t3code", nativeId: "43" });
+    await db.insert(codeHandoffs).values({
+      botId: web.id,
+      conversationId: reported.conversationId,
+      threadId: "t3code:43",
+      title: "Rework billing",
+      task: "Rework billing",
+      idempotencyKey: "k-billing-waits",
+      status: "running",
+    });
+    expect((await task(id)).state).toBe("working");
+
+    await db
+      .update(codeThreads)
+      .set({ attention: "Approve running the migration?" })
+      .where(eq(codeThreads.id, "t3code:43"));
+
+    expect(await task(id)).toMatchObject({
+      state: "needs_you",
+      code: [{ threadId: "t3code:43", attention: "Approve running the migration?" }],
+    });
+  });
+
+  it("lets a bot set to do it and tell the owner work without asking first", async () => {
+    await open({ reply: () => "Done." });
+    const careful = await bot("Careful", "", "prepare");
+    const trusted = await bot("Trusted", "", "act");
+    const handOverTo = async (botId: string) => {
+      const handed = await call<TaskHandOver>("/tasks/hand-over", {
+        method: "POST",
+        json: { text: "Renew the domain", botId },
+      });
+      return (await inState(handed.body.data!.task.id, "review")).conversationId!;
+    };
+
+    expect(await runtime.yolo(Number(await handOverTo(careful.id)))).toBe(false);
+    expect(await runtime.yolo(Number(await handOverTo(trusted.id)))).toBe(true);
+  });
+
+  it("moves a task to another bot, which starts over knowing what was done", async () => {
+    await open({ reply: (text) => `Did: ${text}` });
+    const travel = await bot("Travel");
+    const money = await bot("Money");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Pay the hotel", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    const first = await inState(id, "review");
+
+    const moved = await call<Task>(`/tasks/${id}/move`, {
+      method: "POST",
+      json: { botId: money.id },
+    });
+
+    expect(moved.status).toBe(200);
+    expect(moved.body.data!.bot).toEqual({ id: money.id, name: "Money" });
+    const second = await until(async () => {
+      const row = await task(id);
+      return row.result !== null && row.state === "review" ? row : undefined;
+    }, "the second bot to report");
+    expect(second.result).toBe(
+      "Did: Pay the hotel\n\nAnother bot worked on this before you and reported:\n\nDid: Pay the hotel",
+    );
+    expect(second.conversationId).not.toBe(first.conversationId);
+    expect(
+      (await call(`/tasks/${id}/move`, { method: "POST", json: { botId: money.id } })).status,
+    ).toBe(409);
+    expect(
+      (await call(`/tasks/${id}/move`, { method: "POST", json: { botId: "missing" } })).status,
+    ).toBe(404);
+  });
+
+  it("keeps the fallback bot apart from a bot the owner happens to call Home", async () => {
+    await open({ reply: () => "On it." }, "0");
+    const mine = await bot("Home", "Looks after the house");
+
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "File my taxes" },
+    });
+
+    expect(handed.status).toBe(201);
+    const fallback = handed.body.data!.task.bot!;
+    expect(fallback).toEqual({ id: fallback.id, name: "Home 2" });
+    expect(fallback.id).not.toBe(mine.id);
+    const flagged = await db.select({ id: bots.id }).from(bots).where(eq(bots.home, true));
+    expect(flagged).toEqual([{ id: fallback.id }]);
   });
 
   it("refuses a reply on a to-do no bot holds", async () => {

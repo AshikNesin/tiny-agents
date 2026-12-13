@@ -4,6 +4,7 @@ import {
   briefOf,
   inboxSections,
   needsYouCount,
+  originLine,
   reviewLine,
   taskLine,
 } from "@/lib/task-inbox";
@@ -190,8 +191,8 @@ describe("taskLine", () => {
       taskLine(
         task("t", {
           code: [
-            { threadId: "pi:1", title: "Earlier fix", running: false },
-            { threadId: "t3code:2", title: "Rework billing", running: true },
+            { threadId: "pi:1", title: "Earlier fix", running: false, attention: null },
+            { threadId: "t3code:2", title: "Rework billing", running: true, attention: null },
           ],
         }),
       ),
@@ -201,6 +202,18 @@ describe("taskLine", () => {
   it("names the bot at work and who the task waits on", () => {
     expect(taskLine(task("t"))).toBe("Travel is working on it");
     expect(taskLine(task("t", { state: "waiting", waitingFor: "Priya" }))).toBe("Waiting on Priya");
+  });
+});
+
+describe("originLine", () => {
+  it("says who or what started the task", () => {
+    const from = (origin: Task["origin"]) =>
+      originLine(task("t1", { origin, bot: { id: "b1", name: "Travel" } }));
+    expect(from("you")).toBe("Started by you");
+    expect(from("suggestion")).toBe("Suggested by Travel");
+    expect(from("watch")).toBe("A watch you set");
+    expect(from("bot")).toBe("Found by a watch");
+    expect(from("schedule")).toBe("Started by a schedule");
   });
 });
 

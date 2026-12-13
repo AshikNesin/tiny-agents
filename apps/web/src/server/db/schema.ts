@@ -75,6 +75,7 @@ export const bots = sqliteTable("bots", {
   autoReview: bool("auto_review").notNull().default(false),
   yoloByDefault: bool("yolo_by_default").notNull().default(false),
   autonomy: text("autonomy").$type<Autonomy>().notNull().default("prepare"),
+  home: bool("home").notNull().default(false),
   memoryCapturedThrough: ms("memory_captured_through"),
   memoryTidiedAt: ms("memory_tidied_at"),
   pinnedAt: ms("pinned_at"),
@@ -102,6 +103,7 @@ export const botCheckins = sqliteTable("bot_checkins", {
     .references(() => bots.id, { onDelete: "cascade" }),
   digest: text("digest").notNull(),
   outcome: text("outcome").$type<CheckinOutcome>().notNull(),
+  quiet: integer("quiet").notNull().default(0),
   checkedAt: ms("checked_at").notNull(),
 });
 

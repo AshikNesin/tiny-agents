@@ -146,6 +146,21 @@ describe("a watch", () => {
     expect(await listed()).toHaveLength(2);
   });
 
+  it("keeps a long one-line finding whole under its shortened title", async () => {
+    await open();
+    const id = await watch(await bot("Books"));
+    look = `The Acme invoice arrived ${"and it is larger than the last one ".repeat(6)}so check it.`;
+
+    await tickWatches(tasksHost(), NOON, "UTC");
+    const found = await until(async () => {
+      const rows = await listed();
+      return rows.length === 2 ? rows.find((row) => row.id !== id) : undefined;
+    }, "the finding to show");
+
+    expect(found.title.endsWith("…")).toBe(true);
+    expect(found.description).toBe(look);
+  });
+
   it("stops looking once the owner marks it done", async () => {
     await open();
     const id = await watch(await bot("Books"));

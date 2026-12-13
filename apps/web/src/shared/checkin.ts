@@ -4,12 +4,14 @@ export type CheckinOutcome =
   | "suggested"
   | "repeat"
   | "over_budget"
-  | "no_model";
+  | "no_model"
+  | "backed_off";
 
 const CHECKIN_HOURS = [8, 11, 14, 17, 20] as const;
 export const SUGGESTIONS_PER_DAY = 3;
 export const FOLLOW_UP_AFTER_MS = 20 * 60 * 60 * 1000;
 export const FOLLOW_UPS_PER_CHECKIN = 2;
+export const QUIET_AFTER = 3;
 const SELF_STARTS_PER_DAY = 20;
 const SELF_STARTS_MAX = 500;
 

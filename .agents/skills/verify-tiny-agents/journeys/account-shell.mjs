@@ -203,17 +203,19 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(sidebar).not.toBeInViewport();
     await page.getByRole("button", { name: "Open menu" }).click();
     await expect(sidebar).toBeInViewport();
-    // The drawer matches the desktop sidebar (#234): primary pages and bots;
-    // Routines, Skills, ... stay in the account menu.
-    for (const name of ["Tasks", "Terminal", "Computer", "Browser"]) {
+    // The drawer matches the desktop sidebar: Home, Artifacts and bots.
+    // Terminal, Computer, Browser, Routines, ... are in the account menu.
+    for (const name of ["Home", "Artifacts"]) {
       await expect(sidebar.getByRole("link", { name })).toBeVisible();
     }
-    await expect(sidebar.getByRole("link", { name: "Routines" })).toHaveCount(0);
+    for (const name of ["Terminal", "Routines"]) {
+      await expect(sidebar.getByRole("link", { name })).toHaveCount(0);
+    }
   });
   await proof("phone-drawer");
   await step("phone: a drawer link navigates and closes the drawer", async () => {
-    await sidebar.getByRole("link", { name: "Terminal" }).click();
-    await expect(page).toHaveURL(/\/terminal$/);
+    await sidebar.getByRole("link", { name: "Artifacts" }).click();
+    await expect(page).toHaveURL(/\/artifacts$/);
     await expect(sidebar).not.toBeInViewport();
   });
   await step("phone: the drawer's account menu opens the secondary pages", async () => {

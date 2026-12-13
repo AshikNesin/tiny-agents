@@ -1181,6 +1181,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/tasks/:id/move"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks/:id/questions/:taskId"
   },
   {
