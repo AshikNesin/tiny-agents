@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { botsApi } from "./bots-api";
 import type { OwnerAnswer } from "./chat-types";
@@ -60,19 +60,25 @@ export function useOwnerActions(): OwnerActions | undefined {
 }
 
 export function useOwnerDecision(failure: string, { settle = true }: { settle?: boolean } = {}) {
-  const [busy, setBusy] = useState(false);
-  const run = async (decide: () => Promise<unknown>) => {
-    if (busy) return;
-    setBusy(true);
+  const [pending, setPending] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const run = async (decide: () => Promise<unknown>, key = "default") => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(key);
     try {
       await decide();
-      if (settle) setBusy(false);
+      if (settle) {
+        inFlight.current = false;
+        setPending(null);
+      }
     } catch (error) {
       toast.error(errorMessage(error, failure));
-      setBusy(false);
+      inFlight.current = false;
+      setPending(null);
     }
   };
-  return { busy, run };
+  return { busy: pending !== null, pending, run };
 }
 
 export function useHttpOwnerActions(botId: string): OwnerActions {

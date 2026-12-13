@@ -191,16 +191,14 @@ describe("approval cards act through the owner actions", () => {
     decideApproval.mockResolvedValue(undefined);
   });
 
-  it("approves, denies and always-allows a tool call", async () => {
+  it.each([
+    ["Approve", [7, "approved", { alwaysAllow: undefined }]],
+    ["Deny", [7, "denied", { alwaysAllow: undefined }]],
+    ["Always allow", [7, "approved", { alwaysAllow: "delete_task" }]],
+  ])("%s sends its decision", async (button, call) => {
     card("delete_task");
-    await user.click(screen.getByRole("button", { name: "Approve" }));
-    await user.click(screen.getByRole("button", { name: "Deny" }));
-    await user.click(screen.getByRole("button", { name: "Always allow" }));
-    expect(decideApproval.mock.calls).toEqual([
-      [7, "approved", { alwaysAllow: undefined }],
-      [7, "denied", { alwaysAllow: undefined }],
-      [7, "approved", { alwaysAllow: "delete_task" }],
-    ]);
+    await user.click(screen.getByRole("button", { name: button }));
+    expect(decideApproval.mock.calls).toEqual([call]);
   });
 
   it("allows a tool for every bot from the card", async () => {
@@ -230,5 +228,45 @@ describe("approval cards act through the owner actions", () => {
     );
     await user.click(screen.getByRole("button", { name: "For this chat" }));
     expect(decideApproval).toHaveBeenCalledWith(7, "approved", { grant: true });
+  });
+});
+
+describe("approval cards lock while the answer is on its way", () => {
+  const user = userEvent.setup();
+  const buttons = () =>
+    ["Deny", "Approve", "Always allow", "Allow for every bot"].map((name) =>
+      screen.getByRole("button", { name }),
+    );
+
+  it("spins the clicked button, ignores a second click, and stays locked after the POST until the stream answers", async () => {
+    let finish!: () => void;
+    decideApproval.mockReset();
+    decideApproval.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    card("delete_task");
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Deny" })).not.toHaveAttribute("aria-busy");
+    for (const button of buttons()) expect(button).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(decideApproval).toHaveBeenCalledTimes(1);
+
+    finish();
+    await vi.waitFor(() => expect(decideApproval).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    for (const button of buttons()) expect(button).toBeDisabled();
+  });
+
+  it("unlocks again when the answer fails to send", async () => {
+    decideApproval.mockReset();
+    decideApproval.mockRejectedValue(new Error("offline"));
+    card("delete_task");
+
+    await user.click(screen.getByRole("button", { name: "Deny" }));
+    await vi.waitFor(() => {
+      for (const button of buttons()) expect(button).toBeEnabled();
+    });
+    expect(screen.getByRole("button", { name: "Deny" })).not.toHaveAttribute("aria-busy");
   });
 });
