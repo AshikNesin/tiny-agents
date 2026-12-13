@@ -3,14 +3,12 @@ import { Globe, Menu, MonitorPlay, Users } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import type { Bot } from "../../../shared/api/bots";
 import { BotAvatar } from "../BotAvatar";
-import { BotMenu, type BotMenuView } from "../BotMenu";
+import { BotMenu } from "../BotMenu";
 import type { LiveViews } from "./live-views";
 
 export function ChatPaneHeader({
   bot,
   guest,
-  menuView,
-  onMenuViewChange,
   onEditBot,
   live,
   onOpenMenu,
@@ -18,8 +16,6 @@ export function ChatPaneHeader({
 }: {
   bot: Bot;
   guest: boolean;
-  menuView: BotMenuView;
-  onMenuViewChange: (view: BotMenuView) => void;
   onEditBot: () => void;
   live: Pick<
     LiveViews,
@@ -50,12 +46,7 @@ export function ChatPaneHeader({
             <span className="truncate">{bot.name}</span>
           </span>
         ) : (
-          <BotMenu
-            bot={bot}
-            view={menuView}
-            onViewChange={onMenuViewChange}
-            onEditBot={onEditBot}
-          />
+          <BotMenu bot={bot} onEditBot={onEditBot} />
         )}
         {(bot.guestIds?.length ?? 0) > 0 && (
           <span

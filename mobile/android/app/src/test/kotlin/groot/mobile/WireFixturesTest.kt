@@ -190,16 +190,17 @@ class WireFixturesTest {
     fun `models and capabilities parse`() {
         val models = parsed<ModelsResponse>("get-models")
         assertEquals(listOf("test-model", "test-model-2"), models.models.map { it.id })
-        assertEquals("Faux", models.models[0].providerName)
-        assertTrue(models.models[0].reasoning)
+        assertEquals("Test Model", models.models[0].name)
         assertEquals("test-model", models.defaultModelId)
-        assertEquals(2, models.providers.single().modelCount)
+        assertTrue(models.canAnswer)
 
         val capabilities = parsed<List<Capability>>("get-capabilities")
         val questions = capabilities.first { it.id == "questions" }
-        assertEquals("toolkit", questions.kind)
-        assertTrue(questions.tools.first { it.name == "ask_owner" }.readOnly)
-        assertTrue(capabilities.first { it.id == "tools" }.auto)
+        assertEquals("Questions", questions.name)
+        val askOwner = questions.tools.first { it.name == "ask_owner" }
+        assertEquals("Asked you questions", askOwner.label)
+        assertEquals("ask you questions", askOwner.askLabel)
+        assertTrue(capabilities.first { it.id == "tasks" }.tools.first { it.name == "delete_task" }.askOnly)
     }
 
     @Test
@@ -522,7 +523,11 @@ class WireFixturesTest {
             "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-stream" to setOf("$.state.cursor"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
-            "get-capabilities" to setOf("$.capabilities[].cataloged", "$.capabilities[].tools[].chatOnly", "$.capabilities[].tools[].prepare"),
+            "get-capabilities" to setOf(
+                "$.capabilities[].auto", "$.capabilities[].cataloged", "$.capabilities[].description", "$.capabilities[].kind",
+                "$.capabilities[].tools[].allowByDefault", "$.capabilities[].tools[].chatOnly", "$.capabilities[].tools[].description",
+                "$.capabilities[].tools[].prepare", "$.capabilities[].tools[].readOnly", "$.capabilities[].tools[].unattendedOnly",
+            ),
             "get-code-events" to setOf("$[].threads[].followed", "$[].threads[].nativeId", "$[].threads[].offline", "$[].threads[].role"),
             "get-code-projects" to setOf(
                 "$[].chatBotId", "$[].checkoutPath", "$[].createdAt", "$[].defaultModel", "$[].settings", "$[].transport",
@@ -566,8 +571,9 @@ class WireFixturesTest {
             "get-connections" to setOf("$[].createdAt", "$[].hasSecret", "$[].headerName", "$[].secretRef", "$[].slug", "$[].transport"),
             "get-connections-id" to setOf("$.createdAt", "$.hasSecret", "$.headerName", "$.secretRef", "$.slug", "$.transport"),
             "get-models" to setOf(
-                "$.models[].contextWindow", "$.models[].engine", "$.models[].maxOutputTokens",
-                "$.models[].providerId", "$.models[].providerKind", "$.models[].type",
+                "$.models[].available", "$.models[].contextWindow", "$.models[].enabled", "$.models[].engine", "$.models[].maxOutputTokens",
+                "$.models[].providerId", "$.models[].providerKind", "$.models[].providerName", "$.models[].reasoning", "$.models[].type",
+                "$.models[].upstreamId", "$.models[].vision", "$.providers",
             ),
             "get-notifications-settings" to setOf("$.settings.throttle"),
             "get-notifications-status" to setOf("$.channel"),

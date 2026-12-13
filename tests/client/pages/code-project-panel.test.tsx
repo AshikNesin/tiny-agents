@@ -6,7 +6,6 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import { ProjectChat } from "@/pages/code/ProjectChat";
 import { useCodeStore } from "@/store/code";
-import { useUiStore } from "@/store/ui";
 import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
 import type { Bot, BotListEntry, CapabilityList } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
@@ -238,7 +237,6 @@ beforeEach(() => {
   api.post("/code/projects/p1/chat", () => projectBot);
   api.post("/code/threads/:id/messages", () => ({ status: "accepted" }));
   phone(false);
-  useUiStore.setState({ codeSidebarOpen: true, codePane: null, lastCodePane: "changes" });
   useCodeStore.setState({
     harnesses: [agent],
     statuses: {},

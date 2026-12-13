@@ -17,7 +17,7 @@ import { useAuthStore } from "@groot/shell/store/auth";
 import { useTheme } from "@groot/shell/lib/theme";
 import { toast } from "sonner";
 import { chatBots, useBotsStore } from "../../store/bots";
-import { modeOf, useUiStore } from "../../store/ui";
+import { useUiStore } from "../../store/ui";
 import { useCodeStore } from "../../store/code";
 import { useKeyCommands } from "../keys";
 import type { Bot as BotRow } from "../../../shared/api/bots";
@@ -35,7 +35,7 @@ import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
 
 export function AppShell() {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const loadBots = useBotsStore((s) => s.loadBots);
   const loadModels = useBotsStore((s) => s.loadModels);
@@ -90,8 +90,6 @@ export function AppShell() {
   }, [waiting]);
 
   useEffect(() => setMobileOpen(false), [pathname, setMobileOpen]);
-  const rememberPath = useUiStore((s) => s.rememberPath);
-  useEffect(() => rememberPath(pathname, search), [pathname, search, rememberPath]);
 
   const commandGroups = useMemo<CommandGroupEntry[]>(() => {
     const listed = chatBots(bots, !restricted);
@@ -132,7 +130,7 @@ export function AppShell() {
       {
         heading: "Actions",
         items: [
-          sidebarCommand(modeOf(pathname)),
+          sidebarCommand(),
           ...(restricted ? [] : [{ label: "New bot", icon: Plus, onSelect: openCreateBot }]),
         ],
       },
