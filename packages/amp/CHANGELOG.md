@@ -1,5 +1,13 @@
 # @tiny-agents/amp
 
+## 0.2.1
+
+### Patch Changes
+
+- [#794](https://github.com/AshikNesin/tiny-agents/pull/794) [`5ffac48`](https://github.com/AshikNesin/tiny-agents/commit/5ffac48c8f9243e2911c51e2443c39aeec34a955) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Starting an Amp or T3 Code task no longer fails with an unexplained 500. When the worker refuses, the app now answers 502 with the worker's own reason. Amp's "Project not found" says that the Amp project setting must be the project as ampcode.com names it, which is not always the GitHub owner/repo.
+- Updated dependencies [[`a41a575`](https://github.com/AshikNesin/tiny-agents/commit/a41a57574cd7301eb28510e372138cddb3f8b850), [`5ffac48`](https://github.com/AshikNesin/tiny-agents/commit/5ffac48c8f9243e2911c51e2443c39aeec34a955)]:
+  - @tiny-agents/code@0.5.1
+
 ## 0.2.0
 
 ### Minor Changes

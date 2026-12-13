@@ -1,5 +1,12 @@
 # @tiny-agents/t3code
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`a41a575`](https://github.com/AshikNesin/tiny-agents/commit/a41a57574cd7301eb28510e372138cddb3f8b850), [`5ffac48`](https://github.com/AshikNesin/tiny-agents/commit/5ffac48c8f9243e2911c51e2443c39aeec34a955)]:
+  - @tiny-agents/code@0.5.1
+
 ## 0.2.0
 
 ### Minor Changes
