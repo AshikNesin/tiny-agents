@@ -43,6 +43,7 @@ export interface LoggerSettings {
   pretty: boolean;
   base: LogData;
   write: (level: LogLevel, line: string, record: LogRecord) => void;
+  forward?: RecordSink;
 }
 
 export interface LogRecord extends LogData {
@@ -120,7 +121,7 @@ function emit(
   sink?: RecordSink,
 ): void {
   const toConsole = isLevelEnabled(level);
-  if (!toConsole && !sink) return;
+  if (!toConsole && !sink && !settings.forward) return;
 
   let data: LogData = {};
   let msg: string;
@@ -143,6 +144,7 @@ function emit(
     msg: scrubText(msg),
   };
   if (sink) sink(record);
+  if (settings.forward) settings.forward(record);
   if (toConsole) {
     settings.write(level, settings.pretty ? formatPretty(record) : JSON.stringify(record), record);
   }

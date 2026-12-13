@@ -59,6 +59,22 @@ describe("logger", () => {
     expect(lines).toHaveLength(1);
   });
 
+  it("forwards every record through the global forward hook, even below the console level", () => {
+    const forwarded: LogRecord[] = [];
+    const lines: string[] = [];
+    configureLogger({
+      level: "info",
+      write: (_level, line) => lines.push(line),
+      forward: (record) => forwarded.push(record),
+    });
+    logger.warn({ code: 1 }, "kept");
+    logger.child({ component: "jobs" }).debug("below level, still forwarded");
+    expect(forwarded.map((r) => r.msg)).toEqual(["kept", "below level, still forwarded"]);
+    expect(forwarded[0]).toMatchObject({ level: "warn", code: 1 });
+    expect(forwarded[1]).toMatchObject({ component: "jobs" });
+    expect(lines).toHaveLength(1);
+  });
+
   it("scrubs messages, fields and secret-named values", () => {
     setScrubber((text) => text.replaceAll("hunter2", "***"));
     const records = capture();

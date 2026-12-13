@@ -8,7 +8,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { bootstrap } from "@groot/core/bootstrap";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
-import { logger, scrubValue } from "@groot/core/logger";
+import { configureLogger, logger, scrubValue } from "@groot/core/logger";
 import { redactSecretPath } from "@groot/core/utils/redact-path";
 import { markShuttingDown } from "@groot/core/app";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
@@ -77,6 +77,24 @@ if (config.sentry.dsn) {
     beforeBreadcrumb: (breadcrumb) => scrubValue(breadcrumb),
   });
   appRoot().errorReporter = (error, extra) => Sentry.captureException(error, { extra });
+  configureLogger({
+    forward: (record) => {
+      const { level, time, msg, ...data } = record;
+      const extra = { ...data, time, level };
+      if (level === "error" || level === "fatal") {
+        if (data.err instanceof Error) Sentry.captureException(data.err, { extra });
+        else Sentry.captureMessage(msg, { level: "error", extra });
+        return;
+      }
+      Sentry.addBreadcrumb({
+        category: "log",
+        level:
+          level === "warn" ? "warning" : level === "debug" || level === "trace" ? "debug" : "info",
+        message: msg,
+        data,
+      });
+    },
+  });
 }
 
 seedFeatures(appEnv());
