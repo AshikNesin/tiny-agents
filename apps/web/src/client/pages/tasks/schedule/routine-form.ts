@@ -1,4 +1,4 @@
-import type { Routine, RoutineAction, Schedule } from "../../../shared/api/routines";
+import type { Routine, RoutineAction, Schedule } from "../../../../shared/api/routines";
 import {
   DEFAULT_TIME_ZONE,
   MAX_INTERVAL_MINUTES,
@@ -8,7 +8,7 @@ import {
   isTimeZone,
   isValidCron,
   localInputFromAt,
-} from "../../../shared/routines-schedule";
+} from "../../../../shared/routines-schedule";
 
 export type ScheduleKind = "once" | "daily" | "weekly" | "interval" | "cron" | "manual";
 

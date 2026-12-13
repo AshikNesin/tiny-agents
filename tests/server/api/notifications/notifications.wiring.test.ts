@@ -568,8 +568,8 @@ describe("routine notifications", () => {
       notifier,
     );
     expect(notifier.sent.map((n) => [n.title, n.message, n.path, n.priority])).toEqual([
-      ["❌ Morning digest failed", "model error", "/routines", 0],
-      ["✋ Morning digest needs you", "Needs a Gmail vault login", "/routines", 0],
+      ["❌ Morning digest failed", "model error", "/tasks?tab=scheduled", 0],
+      ["✋ Morning digest needs you", "Needs a Gmail vault login", "/tasks?tab=scheduled", 0],
     ]);
   });
 
@@ -589,7 +589,7 @@ describe("routine notifications", () => {
     expect(notifier.sent[0]).toMatchObject({
       title: "⏸️ Morning digest paused",
       message: "Paused after 3 runs in a row went wrong. Last: Needs a Gmail vault login",
-      path: "/routines",
+      path: "/tasks?tab=scheduled",
     });
   });
 });

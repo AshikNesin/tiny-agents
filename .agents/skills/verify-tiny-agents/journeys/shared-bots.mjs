@@ -159,7 +159,7 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
   await guestProof("guest-chat");
 
   await step("owner pages redirect a guest to chats; Settings is theirs only", async () => {
-    for (const path of ["/tasks", "/memory", "/routines"]) {
+    for (const path of ["/tasks", "/memory"]) {
       await guestPage.goto(path);
       await expect(guestPage).toHaveURL(/\/chats(\/[^/]+)?$/, { timeout: 15_000 });
     }

@@ -13,7 +13,7 @@
       "apps/web/src/client/lib/push-api.ts"
     ],
     "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"],
-    "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"],
+    "traces": ["apps/web/src/server/api/traces/**"],
     "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
     "skills": ["apps/web/src/server/api/skills/**", "apps/web/src/client/lib/skills-api.ts"],
     "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"],

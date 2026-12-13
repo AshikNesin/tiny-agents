@@ -2,8 +2,6 @@ import type { ConversationTrace, ConversationUsage } from "@tiny-agents/agent";
 
 import { endpoint } from "./endpoint";
 
-export type { TraceEvent, TraceTurn } from "@tiny-agents/agent";
-
 export type TraceSessionKind = "chat" | "past_chat" | "routine" | "delivery";
 
 export type TraceSessionFilter = "chats" | "routine" | "delivery";
@@ -30,7 +28,7 @@ export interface TraceSessionDetail {
   trace: ConversationTrace;
 }
 
-export interface SideCall {
+interface SideCall {
   id: string;
   purpose: string;
   bot: { id: string; name: string } | null;

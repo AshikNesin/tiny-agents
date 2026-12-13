@@ -14,7 +14,7 @@ await journey("app-phone", async ({ page: desktop, step, cleanup }) => {
   const dir = `${process.env.TA_VERIFY_EVIDENCE}/app-phone`;
   await login(page);
 
-  for (const path of ["/vault", "/memory", "/routines", "/skills"]) {
+  for (const path of ["/vault", "/memory", "/skills"]) {
     await step(`${path} shows one menu button`, async () => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });

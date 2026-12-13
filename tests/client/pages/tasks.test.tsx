@@ -84,10 +84,10 @@ function TaskPageStub() {
   return <p>task page {useParams().id}</p>;
 }
 
-function mount() {
+function mount(at = "/tasks") {
   return render(
     <AppQueryProvider>
-      <MemoryRouter initialEntries={["/tasks"]}>
+      <MemoryRouter initialEntries={[at]}>
         <GrootUIProvider>
           <Routes>
             <Route path="/tasks" element={<Tasks />} />
@@ -240,7 +240,7 @@ describe("Tasks page", () => {
     expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
   });
 
-  it("lists what bots do on a schedule on the Scheduled tab", async () => {
+  it("counts live schedules and lists paused ones on the Scheduled tab", async () => {
     tasksAre([]);
     const routine = (id: string, name: string, overrides: Partial<Routine> = {}) =>
       ({
@@ -248,6 +248,7 @@ describe("Tasks page", () => {
         botId: "b1",
         botName: "Travel",
         name,
+        schedule: { kind: "cron", expr: "0 9 * * 1-5" },
         scheduleDescription: "Every weekday at 9:00",
         enabled: true,
         done: false,
@@ -259,18 +260,25 @@ describe("Tasks page", () => {
       routine("r2", "Paused digest", { enabled: false }),
       routine("r3", "Finished countdown", { done: true }),
     ]);
+    api.get("/routines/runs/recent", () => ({ runs: [] }));
     const user = userEvent.setup();
     mount();
 
     await user.click(await screen.findByRole("tab", { name: /^Scheduled\s*1$/ }));
 
-    const list = screen.getByRole("list", { name: "Scheduled work" });
-    expect(
-      within(list)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Check fares to LisbonEvery weekday at 9:00Travel"]);
-    expect(within(list).getByRole("link")).toHaveAttribute("href", "/routines");
+    const list = await screen.findByRole("list", { name: "Scheduled work" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).getByRole("switch", { name: "Pause Check fares to Lisbon" })).toBeChecked();
+    expect(within(list).getByRole("switch", { name: "Resume Paused digest" })).not.toBeChecked();
+  });
+
+  it("opens on the Scheduled tab when the link asks for it", async () => {
+    tasksAre([]);
+    api.get("/routines", () => []);
+    api.get("/routines/runs/recent", () => ({ runs: [] }));
+    mount("/tasks?tab=scheduled");
+
+    expect(await screen.findByText("Nothing is scheduled")).toBeInTheDocument();
   });
 
   it("opens a handed task on its own page", async () => {

@@ -15,7 +15,7 @@ This is the way an owner builds a working agent: create a bot, give it a skill, 
 
 ## How to get to it (user POV)
 
-- Bot: `New bot` on `/chats`. Skills, Vault, Connections, Routines: sidebar `Account and navigation` → the matching menuitem.
+- Bot: `New bot` on `/chats`. Skills, Vault, Connections: sidebar `Account and navigation` → the matching menuitem. Routines: Home's `Scheduled` tab (`/tasks?tab=scheduled`).
 - The bot's settings: `<bot> actions` → `Edit bot` → tabs `Skills` and `Tools` (the `Connections` block).
 
 ## Driving it with ta-verify
@@ -31,7 +31,7 @@ Preconditions:
 - **Vault.** `Vault` → `New item` → `API key`. Set `Name` to `WF key <stamp>`; `Handle` becomes `wf-key-<stamp>`. Fill `Key` and press `Save`: no step-up. You land on `/vault/items/<handle>`, where Activity shows only `created · vault_ui`.
 - **Connection.** `Connections` → `Add connection`: Name `WF MCP <stamp>`, the URL, `API key or header`, `Secret` set to a typed key → `Test connection` → `Test failed` (the console logs a 400 for this) → `Save` → toast `Connection added`, and the status polls to `error`. API only: `PATCH /connections/<id> { secretRef: <handle> }`. Then reload → `Reconnect` → toast `Reconnect started`; the status polls to `connected`, the server saw the vault value, the API row shows `hasSecret` and `secretRef`, the links `echo` and `reset` appear, and no read contains the key.
 - **Link.** Check `Use <connection> tools in <bot>`. The connection's `botIds`, the bot's `connectionIds` and the capability `mcp:<slug>` (both tools) all update. The vault item's Activity shows `used · mcp … mcp:<slug>`.
-- **Routine.** `Routines` → `New routine`: the bot, prompt `workflow check <stamp>`, name `wf-routine-<stamp>`, `Time zone` `Asia/Kolkata`, tab `Once`, `Run at` = the next-but-one minute boundary in IST → `Create`. The API shows `action: "ask"`, the zone, `nextRunAt` = the slot and no runs.
+- **Routine.** Scheduled tab → `New schedule`: the bot, prompt `workflow check <stamp>`, name `wf-routine-<stamp>`, `Time zone` `Asia/Kolkata`, tab `Once`, `Run at` = the next-but-one minute boundary in IST → `Create`. The API shows `action: "ask"`, the zone, `nextRunAt` = the slot and no runs.
 - **Before the slot.** Click `Tasks`: title `Tasks · tiny-agents`, sidebar link named exactly the bot's name, favicon `/favicon.svg`.
 - **Delivered.** Poll `GET /routines/<id>/runs` until it returns `[schedule:delivered]`, for up to (time left until the slot) + 150 s; output `Echo: …` with the prompt. The bot list then shows `unread: true, approvals: 0, questions: 0, replying: false` and a preview with the routine's name; the title stays `Tasks · tiny-agents` and the favicon `/favicon.svg`.
 - **Unread, live.** Still on `Tasks`, without a reload, the sidebar link becomes `<bot>, unread` with an `Unread` dot (within 20 s).

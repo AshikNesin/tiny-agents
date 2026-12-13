@@ -1,3 +1,4 @@
+import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import type {
   Notification,
   NotificationActions,
@@ -317,7 +318,7 @@ export function routineTrouble(
     category: "notify",
     title,
     message: scrubText(reason) ?? fallback,
-    path: "/routines",
+    path: SCHEDULED_PATH,
     urlTitle: "Open routines",
     priority: 0,
     dedupeKey: `routine:${run.runId}:${trouble}`,

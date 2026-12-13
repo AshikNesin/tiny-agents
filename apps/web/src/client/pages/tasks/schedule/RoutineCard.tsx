@@ -3,15 +3,15 @@ import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { Switch } from "@groot/ui/switch";
-import type { Routine } from "../../../shared/api/routines";
-import { formatIn } from "../../../shared/routines-schedule";
+import type { Routine } from "../../../../shared/api/routines";
+import { formatIn } from "../../../../shared/routines-schedule";
 import {
   ROUTINE_NEEDS_ATTENTION,
   routineState,
   type RoutineState,
-} from "../../../shared/machines/routine";
-import type { StatusLabels } from "../../../shared/machines/status-label";
-import { MachineStatusBadge } from "../../components/MachineStatusBadge";
+} from "../../../../shared/machines/routine";
+import type { StatusLabels } from "../../../../shared/machines/status-label";
+import { MachineStatusBadge } from "../../../components/MachineStatusBadge";
 
 const routineStateLabels: StatusLabels<RoutineState> = {
   scheduled: { label: "Scheduled", tone: "neutral" },

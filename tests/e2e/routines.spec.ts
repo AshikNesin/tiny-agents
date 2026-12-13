@@ -42,10 +42,11 @@ test.describe("Routines", () => {
     }
 
     await page.goto("/routines");
-    await expect(page.getByRole("heading", { name: "Routines" })).toBeVisible();
+    await expect(page).toHaveURL(/\/tasks\?tab=scheduled$/);
+    await expect(page.getByRole("tab", { name: /^Scheduled/, selected: true })).toBeVisible();
 
     await page
-      .getByRole("button", { name: /new routine/i })
+      .getByRole("button", { name: /new schedule/i })
       .first()
       .click();
     const dialog = page.getByRole("dialog");
@@ -99,7 +100,7 @@ test.describe("Routines", () => {
     await page.reload();
     await expect(page.getByRole("textbox")).toBeVisible();
     await expect(page.getByTestId("routine-runs").filter({ hasText: ROUTINE_NAME })).toHaveCount(0);
-    await page.goto("/routines");
+    await page.goto("/tasks?tab=scheduled");
 
     await page.getByRole("switch", { name: new RegExp(`resume ${ROUTINE_NAME}`, "i") }).click();
     await expect(page.getByText(ROUTINE_NAME).first()).toBeVisible();
