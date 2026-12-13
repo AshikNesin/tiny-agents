@@ -6,7 +6,7 @@ test.describe("Logout (authenticated)", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await page.waitForURL(/\/(chats|todos|dashboard)/);
+    await page.waitForURL(/\/(chats|tasks)/);
   });
 
   async function openUserMenu(page: import("@playwright/test").Page) {
