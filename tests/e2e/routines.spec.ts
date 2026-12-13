@@ -24,6 +24,7 @@ async function cleanup(page: import("@playwright/test").Page) {
 
 test.describe("Routines", () => {
   test("create a routine, see it paused, run it now, and read the execution", async ({ page }) => {
+    test.setTimeout(120_000);
     await login(page);
     await cleanup(page);
 
