@@ -58,7 +58,7 @@ function WorkFoldRow({
     <Trace data-testid="code-work">
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
-          <TraceLine className="text-xs">
+          <TraceLine className="text-2xs">
             <TraceTitle>{label}</TraceTitle>
             {failed > 0 && (
               <TraceDescription className="text-destructive">· {failed} failed</TraceDescription>
