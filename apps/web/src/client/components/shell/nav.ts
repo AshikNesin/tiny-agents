@@ -3,7 +3,6 @@ import {
   Activity,
   Brain,
   CalendarClock,
-  Code2,
   Globe,
   KeyRound,
   Layers,
@@ -22,8 +21,6 @@ export interface AppNavItem {
   to: string;
   feature?: FeatureName;
 }
-
-const CODE_NAV: AppNavItem = { label: "Code", icon: Code2, to: "/code" };
 
 export const PRIMARY_NAV: AppNavItem[] = [
   { label: "Home", icon: House, to: "/tasks" },
@@ -45,7 +42,7 @@ export const SECONDARY_NAV: AppNavItem[] = [
   { label: "Vault", icon: KeyRound, to: "/vault" },
 ];
 
-export const APP_NAV: AppNavItem[] = [CODE_NAV, ...PRIMARY_NAV, ...TOOL_NAV, ...SECONDARY_NAV];
+export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...SECONDARY_NAV];
 
 export function featureNav(
   items: readonly AppNavItem[],

@@ -1,7 +1,7 @@
 // Feature: code (features/code.md). How threads are found from anywhere: the chat
-// sidebar lists the threads that need you or still work, a row opens the thread, Code in
-// the sidebar opens the list, and on a phone the drawer shows them and the project chat's menu
-// button leads back to the list (`ta-verify up --demo-agent --fake-github`).
+// Home lists the threads that need you, a row opens the thread on its own page, the account
+// menu has no Code, and on a phone the drawer opens and the project chat's menu button
+// leads to the chat drawer (`ta-verify up --demo-agent --fake-github`).
 import { devices } from "@playwright/test";
 import { journey, expect, login } from "../scripts/lib.mjs";
 
@@ -73,23 +73,27 @@ await journey(
     await proof("desktop-chat");
     await shot(page, "desktop-chat");
 
-    await step("desktop: a thread there opens in Code", async () => {
-      await onHome(page, threads[1]).click();
-      await expect(page).toHaveURL(new RegExp(`/code/t/${threads[1]}$`));
-      await expect(page.getByLabel("Branch")).toBeVisible({ timeout: 20_000 });
-    });
+    await step(
+      "desktop: a thread there opens on its own page, with a way back to Home",
+      async () => {
+        await onHome(page, threads[1]).click();
+        await expect(page).toHaveURL(new RegExp(`/code/t/${threads[1]}$`));
+        await expect(page.getByLabel("Branch")).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("navigation", { name: "Threads" })).toHaveCount(0);
+        await page.getByRole("link", { name: "Back to Home" }).click();
+        await expect(page).toHaveURL(/\/tasks$/);
+      },
+    );
     await proof("desktop-thread");
     await shot(page, "desktop-thread");
 
-    await step("desktop: Code in the account menu opens the Code list", async () => {
+    await step("desktop: the account menu has no Code", async () => {
       await page.goto("/chats", LOADED);
       await page.getByRole("button", { name: "Account and navigation" }).click();
-      await page.getByRole("menuitem", { name: "Code" }).click();
-      await expect(page).toHaveURL(/\/code(\/new)?$/);
-      await expect(page.locator(`[data-thread="${threads[2]}"]`)).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Code" })).toHaveCount(0);
+      await page.keyboard.press("Escape");
     });
-    await proof("desktop-home");
-    await shot(page, "desktop-home");
 
     const context = await page
       .context()

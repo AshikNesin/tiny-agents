@@ -1,13 +1,12 @@
 import { Suspense, lazy, useState } from "react";
-import { Link } from "react-router-dom";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, SquareArrowOutUpRight } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import { LoadingSpinner } from "@groot/ui/loading-spinner";
-import { threadPath } from "../../lib/code/api";
 import { useProjects } from "../../lib/code/projects";
 import { useThreadRow } from "../../lib/code/use-thread";
 import { PullPanel } from "../code/PullPanel";
 import { ThreadView } from "../code/ThreadView";
+import { OpenInEditor } from "../code/OpenInEditor";
 
 const ReviewPanel = lazy(() =>
   import("../code/ReviewPanel").then((module) => ({ default: module.ReviewPanel })),
@@ -26,6 +25,7 @@ export function TaskCode({ threadId }: { threadId: string }) {
   const { projects } = useProjects();
   const [pane, setPane] = useState<Pane>("work");
   const [insert, setInsert] = useState<{ text: string; nonce: number } | null>(null);
+  const [editorOpen, setEditorOpen] = useState(0);
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const panes = PANES.filter((item) => item.key === "work" || project);
   const shown = panes.some((item) => item.key === pane) ? pane : "work";
@@ -64,6 +64,17 @@ export function TaskCode({ threadId }: { threadId: string }) {
           ))}
         </div>
         <span className="text-muted-foreground text-xs">Runs in {harness.label}</span>
+        {row.cwd && (
+          <button
+            type="button"
+            aria-label="Open in editor"
+            title="Open in editor"
+            onClick={() => setEditorOpen(Date.now())}
+            className="text-muted-foreground hover:text-foreground hidden items-center md:inline-flex"
+          >
+            <SquareArrowOutUpRight className="size-3.5" aria-hidden />
+          </button>
+        )}
         {row.externalUrl && (
           <a
             href={row.externalUrl}
@@ -74,13 +85,16 @@ export function TaskCode({ threadId }: { threadId: string }) {
             Open in {harness.label} <ExternalLink className="size-3" aria-hidden />
           </a>
         )}
-        <Link
-          to={threadPath(threadId)}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
-        >
-          Files and terminal <ExternalLink className="size-3" aria-hidden />
-        </Link>
       </div>
+      {row.cwd && editorOpen > 0 && (
+        <OpenInEditor
+          key={editorOpen}
+          open
+          onOpenChange={(open) => !open && setEditorOpen(0)}
+          harness={harness}
+          path={row.cwd}
+        />
+      )}
       <div className="min-h-0 flex-1">
         <Suspense fallback={<LoadingSpinner />}>
           {shown === "changes" && project ? (

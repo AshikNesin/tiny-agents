@@ -106,10 +106,10 @@ for (const kind of ["callback", "installed"] as const) {
         const id = z.coerce.number().int().positive().parse(c.req.query("installation_id"));
         await completeInstall(state, binding, id);
       }
-      return c.redirect(`/code?github=${kind === "callback" ? "created" : "installed"}`);
+      return c.redirect(`/settings/github?github=${kind === "callback" ? "created" : "installed"}`);
     } catch (error) {
       logger.warn({ error }, `Code: GitHub App ${kind} failed`);
-      return c.redirect("/code?github=error");
+      return c.redirect("/settings/github?github=error");
     }
   });
 }

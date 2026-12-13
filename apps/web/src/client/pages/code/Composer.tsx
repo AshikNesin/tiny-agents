@@ -79,7 +79,7 @@ function noFileSuggestionsWhenSearchFails(error: unknown): never[] {
   return [];
 }
 
-export const COMPOSER_SURFACE = cn(
+const COMPOSER_SURFACE = cn(
   "bg-composer flex flex-col gap-1 rounded-3xl p-2",
   "shadow-[0_0_0_1px_var(--border),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
   "hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_18%,transparent),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",

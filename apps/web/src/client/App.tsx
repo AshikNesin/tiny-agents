@@ -45,9 +45,11 @@ const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
 const ComputerPage = page(() => import("./pages/computer"), "ComputerPage");
 const BrowserPage = page(() => import("./pages/browser"), "BrowserPage");
-const CodeWorkspace = page(() => import("./pages/code"), "CodeWorkspace");
 const OpenProjectChat = page(() => import("./pages/code"), "OpenProjectChat");
-const OpenReviewLink = page(() => import("./pages/code"), "OpenReviewLink");
+const OpenReviewLink = page(() => import("./pages/tasks/OpenReviewLink"), "OpenReviewLink");
+const ReviewRedirect = page(() => import("./pages/tasks/OpenReviewLink"), "ReviewRedirect");
+const CodeThreadPage = page(() => import("./pages/tasks/CodeThreadPage"), "CodeThreadPage");
+const ReviewTask = page(() => import("./pages/tasks/ReviewTask"), "ReviewTask");
 
 const SHELL_CONFIG: ShellConfig = {
   brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
@@ -164,11 +166,12 @@ export const appRoutes: RouteObject[] = [
                   { path: "/terminal", element: <TerminalPage /> },
                   { path: "/computer", element: <ComputerPage /> },
                   { path: "/browser", element: <BrowserPage /> },
-                  { path: "/code", element: <CodeWorkspace /> },
-                  { path: "/code/new", element: <CodeWorkspace /> },
-                  { path: "/code/t/:threadId", element: <CodeWorkspace /> },
+                  { path: "/code", element: <Navigate to="/tasks" replace /> },
+                  { path: "/code/new", element: <Navigate to="/tasks" replace /> },
+                  { path: "/code/t/:threadId", element: <CodeThreadPage /> },
                   { path: "/code/p/:projectId", element: <OpenProjectChat /> },
-                  { path: "/code/reviews/:reviewId", element: <CodeWorkspace /> },
+                  { path: "/code/reviews/:reviewId", element: <ReviewRedirect /> },
+                  { path: "/reviews/:reviewId", element: <ReviewTask /> },
                   { path: "/code/review", element: <OpenReviewLink /> },
                   { path: "/code/review/:owner/:repo/:number", element: <OpenReviewLink /> },
                   { path: "/code/review/:owner/:repo/pull/:number/*", element: <OpenReviewLink /> },

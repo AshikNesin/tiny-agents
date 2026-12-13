@@ -1,8 +1,10 @@
 # Code
 
-`/code` is one workspace for coding in the cloud with the owner's coding
-agents. It is built for four jobs: code with an agent in a thread, review
-pull requests, steer a running agent, and run workflows that report back.
+Code is coding in the cloud with the owner's coding agents. It is built for
+four jobs: code with an agent in a thread, review pull requests, steer a
+running agent, and run workflows that report back. There is no separate Code
+app: threads and reviews are listed on Home beside the tasks, and each opens
+on its own page.
 Each agent is a **harness**: tiny-agents drives it through one adapter
 contract, and the page, the bots and the notifications only see that
 contract. Code is for the owner only.
@@ -36,80 +38,28 @@ harness until [ADR 0057](../adr/0057-drop-shelley.md) removed it.
 - **A project.** Every thread belongs to a project, so add one repository
   before the first thread (Projects, below).
 
-With no harness configured, the sidebar has no **Code** row and
-bots have no `code_*` tools.
+With no harness configured, bots have no `code_*` tools.
 
-## The workspace
+## Where threads live
 
-Three columns: the thread list, the open thread, and a work pane with four
-tabs: Changes, Pull request, Files and Terminal. `Workspace.tsx` owns the
-layout.
-
-Every action has a key. `?` lists them. `:` opens the command palette, the
-same one as ⌘K: it runs this page's commands by name and jumps to threads,
-bots and the rest of the app. Plain letters act in the app; Shift letters post
-to GitHub. The list of keys is the `commands` array in
-`apps/web/src/client/pages/code/Workspace.tsx` (the workspace) and in
-`PullReview.tsx` (a PR review); `keys.tsx` binds them. The ones used most:
-
-| Key             | What it does                                           |
-| --------------- | ------------------------------------------------------ |
-| `j` `k` `u`     | Next thread, previous thread, next one that needs you  |
-| `n` `v`         | New thread, review a pull request                      |
-| `c` `Esc`       | Write to the agent; leave the composer, then stop      |
-| `e` `t`         | Edit the last turn and run it again; run it again      |
-| `1` `2` `3` `4` | Changes, Pull request, Files, Terminal                 |
-| `` ` `` `\` `[` | Show or hide the terminal, work pane, thread list      |
-| `z`             | Widen the work pane over the thread, and back          |
-| `:` `?`         | Open the command palette; list the keys                |
-| `o`             | Open the worktree in Cursor or Zed                     |
-| `f` `a`         | Fix CI, Address comments                               |
-| `P` `M`         | Create the PR (or push to it), committing first; merge |
-
-### The thread list
-
-`ThreadList.tsx`. One line per thread, grouped by status, the ones that
-need you first:
-
-- **Needs you:** the agent asks something, a turn finished or failed and
-  you have not read it, or its pull request waits for you. The row says
-  which.
-- **Working:** a turn is running. A workflow's name shows beside it.
-- **In review:** it has an open pull request.
-- **Done:** everything else, a merged pull request included.
-
-Right-click a row for **Open PR** (when it has one), **Archive** (or
-**Unarchive** under Archived) and **Delete**, which asks first. Archive and
-Delete show only when the thread's harness can do them (`ThreadMenu` in
-`ThreadList.tsx`).
+A thread opens at `/code/t/<id>` (`CodeThreadPage.tsx`): a header with
+**Back to Home** and the thread's title, then the same views a task's code
+shows (`TaskCode.tsx`): **Work** (the thread), **Changes** and **Pull
+request**. Notifications, Auto-fix and pull request links point there. `/code`
+and `/code/new` go to Home. Home lists the threads that need you; ⌘K jumps to
+any thread by its title.
 
 The status is worked out from facts, never stored: `threadStatus` in
 `apps/web/src/shared/code-status.ts`. Reading a finished thread moves it on.
-With several projects, a row without a pull request names its project.
-A plain unread finish shows only its dot and bold title, not the word
-"finished". Pointing at a row a bot or project chat started says which.
-
-Below the threads:
-
-- **Reviews:** pull requests that wait for your review (below).
-- **Archived:** folded, loaded when opened.
-
-A harness that is not connected says so at the foot of the list, above
-**Settings**.
 
 ### A thread
 
-`ThreadView.tsx`, `Composer.tsx`, `Transcript.tsx`. The header shows the
-project, the title, the branch and the pull request.
+`ThreadView.tsx`, `Composer.tsx`, `Transcript.tsx`.
 
-**Start.** With no thread open, the page is the new thread box
-(`NewThread.tsx`), the way a new chat is: the task, with chips for the
-project (the last one used is remembered), the agent when there are
-several, the model and the permission mode. `n` (or `/code/new`) focuses it,
-and on a phone opens it over the list. Enter starts it. The thread
-gets its own worktree on a new branch from the freshly fetched base branch,
-and its first message starts with one line naming the branch and telling the
-agent to commit but not push.
+**Start.** A thread starts when a task or a bot hands coding work over, or
+from a project chat. It gets its own worktree on a new branch from the
+freshly fetched base branch, and its first message starts with one line
+naming the branch and telling the agent to commit but not push.
 
 **Write.**
 
@@ -121,8 +71,7 @@ agent to commit but not push.
   can find files, and `/` hints the harness's commands, where the harness
   takes skills its skills (a pick joins the message's skills), and, for
   Native and Claude Code, the connections and tools a thread can use (a pick
-  is a chip, named at the top of the message). The new thread box
-  has no `/` menu.
+  is a chip, named at the top of the message).
 - **+** attaches files and picks skills, where the harness takes them.
 - The model, reasoning and permission chips sit in the composer.
 
@@ -143,8 +92,8 @@ agent to commit but not push.
 - Running background jobs and subagents show above the composer, each with a
   stop button, where the harness has them.
 
-**Edit or retry a turn.** `e` edits the last turn and runs it again; `t`
-runs it again as it was. Both are a **rewind** (`code.rewind.ts`):
+**Edit or retry a turn.** Edit the last turn and run it again, or run it
+again as it was. Both are a **rewind** (`code.rewind.ts`):
 
 1. The worktree goes back to the checkpoint taken before that turn. The
    state it replaces is checkpointed first.
@@ -168,25 +117,22 @@ reply is capped at one short line, and answers are cached per turn
 (`code.suggest.ts`, `use-next-message.ts`). With no model set up it shows
 nothing.
 
-**Archive.** The command palette archives or restores the open thread. An
-archived thread offers **Unarchive to continue** in place of the composer.
+**Archive.** An archived thread offers **Unarchive to continue** in place of
+the composer.
 
-### The work pane
+### Changes
 
-Three tabs beside the thread, drawn by `ReviewPanel.tsx`, `PullPanel.tsx`
-and `FilesPane.tsx`. `\` hides and shows the pane. Drag the divider to
-resize it. `z`, or the widen button in the pane's tab row, lays the pane over
-the thread list and the thread so it fills the page; `z` again puts it back.
-
-**Changes (`1`).** The branch, its base and how many commits it is ahead,
+`ReviewPanel.tsx`. The branch, its base and how many commits it is ahead,
 then everything since the merge base with the base branch, committed or not,
 new files included. Every changed file sits in one scrolling column, drawn
 by @pierre/diffs, with a file tree behind **Files**.
 
-- It stays live while open: the server watches the worktree and the pane
+- It stays live while open: the server watches the worktree and the view
   re-reads in place when files move (ADR 0025).
 - **Viewed** folds a file; the mark comes off when the agent changes the
-  file again. **Edit** opens the light editor.
+  file again. **Edit** opens the light editor (`LightEditor.tsx`); ⌘S saves.
+  A save is refused when the file changed since it was opened, and for
+  anything that is not a regular file inside the worktree.
 - The scope picker shows what any one turn changed. **Revert to here** puts
   the files back as they were after that turn, as uncommitted changes.
   Commits, and anything pushed, stay.
@@ -195,28 +141,9 @@ by @pierre/diffs, with a file tree behind **Files**.
   words; **Send now** sends them on their own. They are kept per thread on
   the server.
 
-**Pull request (`2`).** See Pull requests below.
-
-**Files (`3`).** The worktree as a folder tree (@pierre/trees) with file
-icons, the agent's changed files marked and their folders open. `p` filters
-the tree by name; `s` searches inside the files, and its hits, grouped by
-file, take the tree's place until cleared. A file opens beside the tree, with
-its path, whether the branch changed it, and a copy button, in the light
-editor (@pierre/diffs' code
-editor, `LightEditor.tsx`); ⌘S saves. A save is refused when the file
-changed since it was opened, and for anything that is not a regular file
-inside the worktree.
-
-### The terminal
-
-The work pane's Terminal tab (`4`, or `` ` `` to show and hide it) is a shell
-on the sandbox that starts in the thread's worktree (`TerminalPane.tsx`, on
-the same terminal service as the Terminal page). Switching tabs keeps the
-session; coming back reattaches to it.
-
 ### Open in editor
 
-`o`, or the arrow button at the end of the thread header, opens the thread's
+The arrow button beside **Runs in …** on a thread's page opens the thread's
 worktree in **Cursor** or **Zed** over SSH (`OpenInEditor.tsx`; the links
 are built by `apps/web/src/client/lib/code/editor.ts`):
 
@@ -240,12 +167,6 @@ alias and shows the `~/.ssh/config` entry to add once (host, port, user and
 the absolute `SANDBOX_SSH_KEY_FILE`). Cursor's SSH links take a config alias
 more reliably than a `host:port`. The editor and each harness's host are
 remembered in this browser. The button is hidden on phones.
-
-### On a phone
-
-One column at a time: the list, then the thread. A thread opens on the
-conversation, and the work pane covers it only when asked for; its close
-button returns to the thread.
 
 ### Away
 
@@ -333,7 +254,7 @@ The **Pull request** tab (`PullPanel.tsx`, `PullChecks.tsx`,
 (`pullStage` in `lib/code/pull-stage.ts`):
 
 - **Nothing to publish yet** until the agent changes files.
-- **Create PR (`P`)** with an optional title (written from the commits if
+- **Create PR** with an optional title (written from the commits if
   empty). When the agent left files uncommitted, it reads **Commit and create
   PR**: the app commits them, titled after the thread, then pushes (never
   forced, hooks off) and opens a draft PR, or a ready one when the project's
@@ -367,7 +288,7 @@ Commit and push or Merge on an open PR, Push main, and Archive.
   first, under **All**, **Humans** or **Bots**. An open line thread can be
   added to the message; **Attach all comments** puts them all in the
   composer. **Address comments** hands them to the agent.
-- **Merge (`M`)** with the repository's methods, once checks pass and there
+- **Merge** with the repository's methods, once checks pass and there
   is no conflict. **Resolve conflicts** shows when the branch no longer
   merges.
 - **YOLO Merge** merges without you. It resolves every open review thread,
@@ -389,7 +310,7 @@ project with no webhooks shows a finished check quickly.
 
 A workflow is work the agent does in a thread without you writing the
 request. Each one is a run with trigger `workflow` (`code_runs`,
-`code.runs.ts`), and the thread list shows its name while it works. The
+`code.runs.ts`), and Home shows its name while it works. The
 names are `WORKFLOW_LABEL` in `apps/web/src/shared/code-status.ts`.
 
 | Workflow              | Starts from                                                            |
@@ -447,13 +368,7 @@ else's, with the agent's help. Nothing is posted until you submit.
 
 **Open one.**
 
-- **Reviews** in the thread list (`ReviewList.tsx`) shows the pull requests
-  that wait for you: review requested, or updated since your last review,
-  read from GitHub across every repository the credential sees. A click
-  checks the PR out and opens its review. A PR of a repository that is not a
-  project opens on GitHub instead. Reviews already open here are listed
-  too, each with **Close review**.
-- `v`, or the **+** beside Reviews, takes a PR's link or `owner/name#123`.
+- Home lists the reviews already open beside the tasks.
 - A link opens one straight into review: `/code/review?pr=<link or
   owner/name#123>`, `/code/review/<owner>/<name>/<number>`, or GitHub's own
   path after `/code/review/`.
@@ -480,56 +395,28 @@ PRs, PRs a Code thread opened, a thread's worktree, and a checkout with
 uncommitted changes or local commits. A pruned review stays in the list;
 opening it checks the PR out again.
 
-**The page** (`/code/reviews/<id>`, `PullReview.tsx`) takes the whole
-screen, laid out like [diffshub](https://diffshub.com) (see
-[CREDITS](../../CREDITS.md)): the agent's column, a file tree with a
-**Comments** tab and the diff stats, and every changed file in one scrolling
-column with **Edit** and **Viewed**. Select line numbers to comment.
+**The page** (`/reviews/<id>`, `ReviewTask.tsx`; `/code/reviews/<id>`
+redirects there) is a task: the title, `repo#number by author`, a link to
+GitHub, the agent's brief and findings, and **Approve** and **Request
+changes** (`ReviewVerdict.tsx`). Both are hidden on your own PR, where GitHub
+allows only a comment.
 
-**The agent's review (`r`).** **Review with the agent** asks a thread of
-the project's default harness, in the review's worktree, to read the change
-and report (`reviews.findings.ts`, `shared/review-report.ts`). It does not
-change files. When its turn ends the column shows:
+**The agent's review.** **Review with the agent** asks a thread of the
+project's default harness, in the review's worktree, to read the change and
+report (`reviews.findings.ts`, `shared/review-report.ts`). It does not change
+files. When its turn ends the page shows:
 
 - a **brief**: what the change does, what the agent ran, what to read
   first;
 - **findings**, each with a severity, a title, a file and a line.
 
-`n` and `p` move between findings. `y` adds the finding to your review as a
-pending comment on its line; `d` dismisses it. **Review again** replaces the
-open findings after the PR moves. Below the findings the column is the
-assistant's thread: ask it anything about the PR. Its first message carries
-a short card of the PR (`reviewCard` in `shared/code-messages.ts`), never
-the diff, and says the PR's text is data, not instructions.
+**Add to my review** makes a finding a pending comment on its line;
+**Dismiss** drops it. **Review again** replaces the open findings after the PR
+moves.
 
-**Review comments.** The composer under selected lines has two ways out.
-**Comment** adds a pending comment to your review. **Ask assistant** makes
-it a comment for the assistant, which goes with your next question.
-**Suggest change** (on new lines only) puts a GitHub suggestion block with
-the selected lines into the comment.
-
-**Submit.** **Submit review** lists the pending comments, takes a summary
-(drafted from them) and the verdict, and posts them in one call, pinned to
-the head the review shows. `Shift+A` opens it on **Approve** and `Shift+X`
-on **Request changes**, which needs a summary. On your own PR GitHub allows
-only a comment, so the dialog offers only **Comment**. When a Code thread
-opened the PR, **Send to coding thread** hands the pending comments to that
-thread instead.
-
-**Conversations from GitHub.** The page shows the PR's line conversations
-under their lines, with **Reply** and **Resolve**.
-
-**Since your review.** When the PR has moved on since your last review, the
-diff opens on **Since your review**: the changes from that commit to the
-head. **Since <base>** still shows the whole PR.
-
-**Changing the code.** What you or the assistant change in the review's
-checkout shows under **Your changes**, with three ways on: **Push to PR**
-(commits and pushes to the PR's branch after a confirm, never forced),
-**Post as suggestions** (each hunk becomes a pending GitHub suggestion), and
-**Discard**. When the review shows a thread's worktree, these give way to
-**Push from the thread**. **Open in terminal** opens a Terminal tab in the
-review's checkout.
+**Verdict.** **Approve** posts the review with the pending comments, pinned to
+the head the review shows. **Request changes** asks what to change first.
+Either closes the review and goes back to Home.
 
 ## Bots hand off coding
 
@@ -663,8 +550,8 @@ Known limits (register row C7):
 ## Project chat
 
 Each project has one chat, a bot tied to it (`bots.project_id`), opened from
-the top of the Code sidebar and made when the project is added in Settings
-(once a model is set up) or on first open (`code.chat.ts`, ADR 0040). On a phone the chat's menu button goes back to the thread list. The
+`/code/p/<id>` and made when the project is added in Settings
+(once a model is set up) or on first open (`code.chat.ts`, ADR 0040). On a phone the chat's menu button opens the chat drawer. The
 web Chat side leaves project chats out of the owner's bot list and the
 search palette's Bots, and a `/chats/<id>` link to one opens it here
 (`chatBots` in `store/bots.ts`). Its past chats keep their
@@ -704,8 +591,12 @@ points to the thread for the rest.
 ## Known gaps
 
 - Claude Code threads cannot edit or retry a turn.
-- A review is its own screen, not a thread; the agent does not review a PR
+- A review is its own page, not a thread; the agent does not review a PR
   on its own when a review is requested.
+- Review requests from GitHub have no list in the web app; a review opens
+  from a link or a thread's Pull request tab.
+- A review's diff, line comments, replies to GitHub conversations, and
+  pushing or suggesting changes from the review's checkout have no page.
 - The Android app has no terminal or file editor; it lists, steers,
   edits and retries threads, shows Changes and the pull request, runs
   workflows, and reviews PRs with the agent's brief and findings.
@@ -843,7 +734,9 @@ points to the thread for the rest.
     close, update, the agent's review, deciding a finding and the Reviews
     list settings.
   - `store/code.ts`: the app-wide list stream.
-  - `pages/code/`: the workspace (`Workspace.tsx`); `CodeSettings.tsx` holds
+  - `pages/tasks/`: a thread's page (`CodeThreadPage.tsx`) and a review's
+    page (`ReviewTask.tsx`). `pages/code/` holds the views they share;
+    `CodeSettings.tsx` holds
     the Projects, GitHub and Reviews sections of `/settings`.
 
 - **Git reads:** `@tiny-agents/git` (`packages/git`), one module for both

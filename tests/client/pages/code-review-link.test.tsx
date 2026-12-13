@@ -7,7 +7,7 @@
  */
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { MemoryRouter, Route, Routes, matchRoutes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, matchRoutes, useParams } from "react-router-dom";
 import { appRoutes } from "../../../apps/web/src/client/App";
 import { AppQueryProvider } from "../query-provider";
 
@@ -23,6 +23,10 @@ function stubFetch() {
   return fetch;
 }
 
+function ReviewAt() {
+  return <p>Review page {useParams().id}</p>;
+}
+
 function visit(url: string) {
   const leaf = matchRoutes(appRoutes, url)?.at(-1)?.route;
   if (!leaf?.path) throw new Error(`no route for ${url}`);
@@ -31,7 +35,7 @@ function visit(url: string) {
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path={leaf.path} element={leaf.element} />
-          <Route path="/code/reviews/:id" element={<p>Review page</p>} />
+          <Route path="/reviews/:id" element={<ReviewAt />} />
         </Routes>
       </MemoryRouter>
     </AppQueryProvider>,
@@ -50,7 +54,7 @@ describe("a link that opens a PR's review", () => {
     const fetch = stubFetch();
     visit(`/code/review?pr=${encodeURIComponent("https://github.com/acme/web/pull/12/files")}`);
 
-    expect(await screen.findByText("Review page")).toBeInTheDocument();
+    expect(await screen.findByText("Review page rv9")).toBeInTheDocument();
     expect(opened(fetch)).toEqual([{ pr: "https://github.com/acme/web/pull/12/files" }]);
   });
 
@@ -58,7 +62,15 @@ describe("a link that opens a PR's review", () => {
     const fetch = stubFetch();
     visit("/code/review/acme/web/pull/12/files");
 
-    expect(await screen.findByText("Review page")).toBeInTheDocument();
+    expect(await screen.findByText("Review page rv9")).toBeInTheDocument();
     expect(opened(fetch)).toEqual([{ pr: "acme/web#12" }]);
+  });
+
+  it("sends the old /code/reviews/:id page to the review's task page", async () => {
+    const fetch = stubFetch();
+    visit("/code/reviews/rv7");
+
+    expect(await screen.findByText("Review page rv7")).toBeInTheDocument();
+    expect(opened(fetch)).toEqual([]);
   });
 });

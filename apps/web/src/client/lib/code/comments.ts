@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect } from "react";
 import { create } from "zustand";
 import { toast } from "sonner";
 import { errorMessage } from "../errors";
-import { useViewer, viewerRole } from "../../queries/viewer";
 import type { ReviewDraft, ReviewDraftBody } from "../../../shared/api/code";
 import { projectsApi } from "./projects";
 
@@ -60,7 +59,7 @@ export const useCommentStore = create<CommentsState>((set, get) => ({
   },
 }));
 
-export function sayCommentsDidNotLoad(error: unknown): void {
+function sayCommentsDidNotLoad(error: unknown): void {
   toast.error(errorMessage(error, "Could not load your review comments."));
 }
 
@@ -74,14 +73,6 @@ export function useThreadComments(threadId: string | undefined, enabled = true):
     load(threadId).catch(sayCommentsDidNotLoad);
   }, [threadId, enabled, load]);
   return enabled ? (comments ?? NONE) : NONE;
-}
-
-function commentText(draft: ReviewDraftBody): string {
-  const lines =
-    draft.startLine === draft.endLine
-      ? `${draft.startLine}`
-      : `${draft.startLine}-${draft.endLine}`;
-  return `\`${draft.path}:${lines}\`${draft.side === "old" ? " (old side)" : ""} ${draft.body}`;
 }
 
 export interface ThreadCommenting {
@@ -159,40 +150,4 @@ export function parseReviewMessage(
     });
   }
   return { comments, message: parts.slice(count).join("\n\n---\n\n") };
-}
-
-export function useThreadCommenting(
-  threadId: string | undefined,
-  onGuestText: (text: string) => void,
-): ThreadCommenting | undefined {
-  const role = viewerRole(useViewer());
-  const comments = useThreadComments(threadId, role === "owner");
-  const add = useCommentStore((s) => s.add);
-  const remove = useCommentStore((s) => s.remove);
-  const guestText = useRef(onGuestText);
-  useEffect(() => {
-    guestText.current = onGuestText;
-  });
-  return useMemo(() => {
-    if (!threadId || role === "loading" || role === "unknown") return undefined;
-    return {
-      comments,
-      add: async (body: ReviewDraftBody) => {
-        if (role === "guest") {
-          guestText.current(commentText(body));
-          return;
-        }
-        try {
-          await add(threadId, body);
-        } catch (error) {
-          toast.error(errorMessage(error, "Could not save the comment."));
-          throw error;
-        }
-      },
-      remove: (draftId: string) =>
-        void remove(threadId, draftId).catch((error: unknown) =>
-          toast.error(errorMessage(error, "Could not remove it.")),
-        ),
-    };
-  }, [threadId, comments, role, add, remove]);
 }

@@ -520,7 +520,7 @@ describe("Tasks page", () => {
     expect(within(review).queryByRole("button", { name: /^Approve/ })).toBeNull();
   });
 
-  it("lists a pull request review beside the tasks and opens it in Code", async () => {
+  it("lists a pull request review beside the tasks and opens it on its own page", async () => {
     tasksAre([]);
     useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
     api.get("/code/reviews", (): PullReviewView[] => [
@@ -555,7 +555,7 @@ describe("Tasks page", () => {
     const review = await section("Ready for review");
     expect(within(review).getByRole("link", { name: /^Fix the checkout total/ })).toHaveAttribute(
       "href",
-      "/code/reviews/r1",
+      "/reviews/r1",
     );
     expect(within(review).getByText("acme/site#12 by priya")).toBeInTheDocument();
   });

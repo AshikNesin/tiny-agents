@@ -3,7 +3,6 @@ import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import type { FindingView, PullReviewView } from "../../../shared/api/reviews";
-import { Kbd } from "../../components/keys";
 
 const SEVERITY: Record<FindingView["severity"], string> = {
   bug: "text-destructive",
@@ -14,7 +13,7 @@ const SEVERITY: Record<FindingView["severity"], string> = {
 
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
-export function openFindings(review: PullReviewView): FindingView[] {
+function openFindings(review: PullReviewView): FindingView[] {
   return review.findings.filter((finding) => finding.state === "open");
 }
 
@@ -38,11 +37,7 @@ export function ReviewFindings({
   const open = openFindings(review);
   const settled = review.findings.filter((finding) => finding.state !== "open");
   return (
-    <section
-      aria-label="Agent review"
-      className="border-border max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b px-3 py-2 text-sm"
-      data-testid="code-findings"
-    >
+    <section aria-label="Agent review" className="space-y-2 text-sm" data-testid="code-findings">
       {review.reviewing ? (
         <p className="text-muted-foreground flex items-center gap-2" role="status">
           <Spinner className="size-3.5" />
@@ -58,7 +53,6 @@ export function ReviewFindings({
         >
           <Sparkles />
           {review.brief === null ? "Review with the agent" : "Review again"}
-          <Kbd keys="r" />
         </Button>
       )}
       {review.brief && (
@@ -102,7 +96,6 @@ export function ReviewFindings({
                     <Button size="xs" onClick={() => onAdd(finding)} disabled={busy}>
                       <Check />
                       Add to my review
-                      <Kbd keys="y" />
                     </Button>
                     <Button
                       size="xs"
@@ -112,7 +105,6 @@ export function ReviewFindings({
                     >
                       <X />
                       Dismiss
-                      <Kbd keys="d" />
                     </Button>
                   </div>
                 </div>
@@ -133,11 +125,8 @@ export function ReviewFindings({
         ))}
       </ul>
       {open.length > 0 && (
-        <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-          <span className="pointer-coarse:hidden">
-            <Kbd keys="n" /> <Kbd keys="p" /> next, previous
-          </span>
-          <span>Nothing is posted until you submit.</span>
+        <p className="text-muted-foreground text-[11px]">
+          Findings you add go out with your Approve or Request changes.
         </p>
       )}
     </section>

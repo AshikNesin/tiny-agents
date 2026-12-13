@@ -30,7 +30,7 @@ await journey(
       cleanup(() => api.delete(`/code/threads/${encodeURIComponent(id)}`));
     });
 
-    await step("the header's Open in editor button opens the dialog on Cursor", async () => {
+    await step("the thread page's Open in editor button opens the dialog on Cursor", async () => {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.goto(`/code/t/${encodeURIComponent(id)}`, LOADED);
       await page.getByRole("button", { name: "Open in editor" }).click();
@@ -46,10 +46,10 @@ await journey(
     });
     await proof("sandbox-config");
 
-    await step("Escape closes it; o opens it again", async () => {
+    await step("Escape closes it; the button opens it again", async () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await page.keyboard.press("o");
+      await page.getByRole("button", { name: "Open in editor" }).click();
       await expect(dialog).toBeVisible();
     });
 

@@ -118,24 +118,13 @@ export function AppShell() {
             },
           ]
         : [];
-    const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features).filter(
-      (item) => item.to !== "/code" || codeConfigured,
-    );
+    const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features);
     return [
       {
         heading: "Actions",
         items: [
           sidebarCommand(modeOf(pathname)),
           ...(restricted ? [] : [{ label: "New bot", icon: Plus, onSelect: openCreateBot }]),
-          ...(codeConfigured
-            ? [
-                {
-                  label: "New coding thread",
-                  icon: Code2,
-                  onSelect: () => navigate("/code"),
-                },
-              ]
-            : []),
         ],
       },
       ...codeActions,
@@ -221,11 +210,10 @@ export function AppShell() {
     matchPath("/tasks/:id", pathname) !== null ||
     pathname === "/chats" ||
     pathname.startsWith("/chats/") ||
-    pathname === "/code" ||
-    pathname.startsWith("/code/");
+    pathname.startsWith("/code/") ||
+    pathname.startsWith("/reviews/");
   const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
-  const inCode = pathname === "/code" || pathname.startsWith("/code/");
-  const fullPage = inSettings || inCode;
+  const fullPage = inSettings;
 
   return (
     <div className="bg-background flex h-dvh overflow-hidden">
