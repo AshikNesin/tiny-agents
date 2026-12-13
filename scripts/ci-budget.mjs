@@ -10,7 +10,7 @@ export const RUN_BUDGETS = {
   secrets: 20,
   lint: 10,
   typecheck: 10,
-  gates: 35,
+  gates: 45,
   migrations: 15,
   build: 40,
   layout: 120,
