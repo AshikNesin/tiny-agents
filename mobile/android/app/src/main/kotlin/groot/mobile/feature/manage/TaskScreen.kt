@@ -1,5 +1,7 @@
 package groot.mobile.feature.manage
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
@@ -85,6 +88,8 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var choosingEngine by remember { mutableStateOf(false) }
+    var hookUrl by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val page = (state as? Loadable.Ready)?.value
     val busy = page?.thread?.busy == true || page?.task?.state == "working"
     LaunchedEffect(busy) {
@@ -119,6 +124,11 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
         TaskMenuSheet(
             canMove = bots.bots.any { it.id != task.botId },
             engine = task.codeEngine.takeIf { task.botId != null },
+            isWatch = task.origin == "watch",
+            onHook = {
+                menu = false
+                resource.act("Could not make a webhook URL.") { hookUrl = container.api.watchHook(taskId) }
+            },
             onMove = {
                 menu = false
                 moving = true
@@ -133,6 +143,21 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
             },
             onDismiss = { menu = false },
         )
+    }
+    hookUrl?.let { url ->
+        Sheet(onDismiss = { hookUrl = null }, title = "Webhook URL") {
+            Text(
+                "Anything that POSTs to this URL makes the bot look again at once, at most once a minute. Making a new URL stops the old one.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = S.lg),
+            )
+            MenuRow(AppIcons.Copy, "Copy the URL", onClick = {
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tiny Agents", url))
+                hookUrl = null
+                container.notices.show("Copied the webhook URL")
+            }, summary = url)
+        }
     }
     if (choosingEngine && task != null) {
         EngineSheet(
@@ -163,14 +188,17 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
 private fun TaskMenuSheet(
     canMove: Boolean,
     engine: String?,
+    isWatch: Boolean,
     onMove: () -> Unit,
     onEngine: () -> Unit,
+    onHook: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Sheet(onDismiss = onDismiss, title = "Task") {
         if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, summary = "It starts over, knowing what was done")
         if (engine != null) MenuRow(AppIcons.Code, "Where code runs", onClick = onEngine, summary = codeEngineLabel(engine))
+        if (isWatch) MenuRow(AppIcons.Share, "Webhook URL", onClick = onHook, summary = "Make it look at once when something happens")
         MenuRow(AppIcons.Trash, "Delete task", onClick = onDelete, destructive = true)
     }
 }

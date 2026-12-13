@@ -110,6 +110,16 @@ export interface TaskUpdateBody {
 
 export type TaskCreateBody = Omit<TaskUpdateBody, "codeEngine"> & { title: string };
 
+export interface TaskHookData {
+  url: string;
+}
+
+export interface WatchHookAccepted {
+  fired: boolean;
+}
+
+export const watchHook = endpoint<WatchHookAccepted>()("post", "/watches/hooks/:token");
+
 export const taskEndpoints = {
   list: endpoint<Task[]>()("get", "/tasks"),
   create: endpoint<Task, TaskCreateBody>()("post", "/tasks"),
@@ -129,4 +139,5 @@ export const taskEndpoints = {
     "post",
     "/tasks/:id/questions/:taskId",
   ),
+  hook: endpoint<TaskHookData>()("post", "/tasks/:id/hook"),
 };

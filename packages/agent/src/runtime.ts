@@ -37,6 +37,7 @@ import {
   type Capability,
   type CapabilityInfo,
   type CapabilitySelection,
+  type TrustedClass,
 } from "./capabilities";
 import { createToolsCapability } from "./tools-primitive";
 import { withContextCeiling } from "./context-ceiling";
@@ -347,7 +348,7 @@ export class AgentRuntime {
       let pi: AgentEngine | undefined;
       const userMessages = async (id: number) => (pi ? pi.userMessages(id) : []);
       for (const capability of capabilities) {
-        registry.install(gateExtension(capability.extension, gate, userMessages));
+        registry.install(gateExtension(capability, gate, userMessages));
       }
       harness = await Harness.open(
         storage,
@@ -489,11 +490,13 @@ export class AgentRuntime {
     ref: ConversationRef,
     on: boolean,
     by?: number,
+    upTo?: TrustedClass,
   ): Promise<{ on: boolean; approved: number[] }> {
-    await this.#store.setYolo(ref, on, by);
-    const approved = on
-      ? await this.#gate.approveWaiting(ref, by, () => this.#engineFor(ref).userMessages(ref))
-      : [];
+    await this.#store.setYolo(ref, on, by, upTo);
+    const approved =
+      on && upTo === undefined
+        ? await this.#gate.approveWaiting(ref, by, () => this.#engineFor(ref).userMessages(ref))
+        : [];
     return { on, approved };
   }
 
@@ -576,7 +579,7 @@ export class AgentRuntime {
   installCapability(capability: Capability): void {
     this.#capabilities.set(capability.id, capability);
     this.#registry.install(
-      gateExtension(capability.extension, this.#gate, (id) => this.#pi.userMessages(id)),
+      gateExtension(capability, this.#gate, (id) => this.#pi.userMessages(id)),
     );
   }
 

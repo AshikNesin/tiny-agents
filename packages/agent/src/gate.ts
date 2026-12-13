@@ -27,6 +27,7 @@ import {
   type GateUserMessage,
 } from "./policy";
 import { secretRedactor } from "./redact";
+import { actionClassOf, withinTrust, type ActionClass, type ToolInfo } from "./capabilities";
 import { toolHooksAfter, toolHooksBefore, type ToolHooks } from "./tool-hooks";
 import { ownerMessages, type Reviewer, type ReviewVerdict } from "./reviewer";
 import {
@@ -40,6 +41,7 @@ import {
 export interface GateCall {
   readonly name: string;
   readonly args: unknown;
+  readonly actionClass: ActionClass;
   readonly replaySafe: boolean;
   readonly ownerOnly: boolean;
   readonly hooks: GateHooks<unknown> | undefined;
@@ -84,6 +86,16 @@ type OwnerOnlyRegistration = ToolRegistration & { readonly ownerOnly?: true };
 
 export function ownerOnlyOf(tool: ToolRegistration): boolean {
   return (tool as OwnerOnlyRegistration).ownerOnly === true;
+}
+
+type ClassedRegistration = ToolRegistration & { readonly actionClass?: ActionClass };
+
+export function actionClassOfRegistration(tool: ToolRegistration): ActionClass {
+  return (tool as ClassedRegistration).actionClass ?? "commit";
+}
+
+export function classified(tool: ToolRegistration, info: ToolInfo | undefined): ToolRegistration {
+  return Object.assign({ ...tool }, { actionClass: info ? actionClassOf(info) : "commit" });
 }
 
 function ownerOnlyRefusal(name: string): string {
@@ -490,7 +502,10 @@ async function yoloOnce(call: GateCall): Promise<boolean> {
   const stored = await api.memo<boolean>("gate:yolo", context);
   if (stored !== undefined) return stored;
   const state = await yoloOf(api, context);
-  const decided = state.on && ownerTurn(await call.userMessages(), state.by);
+  const decided =
+    state.on &&
+    (state.upTo === undefined || withinTrust(call.actionClass, state.upTo)) &&
+    ownerTurn(await call.userMessages(), state.by);
   return api.memo("gate:yolo", decided, context);
 }
 

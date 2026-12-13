@@ -546,6 +546,13 @@
     "route": "/api/v1/tasks/:id/dismiss"
   },
   {
+    "body": {},
+    "call": "watchHook",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/hook",
+    "route": "/api/v1/tasks/:id/hook"
+  },
+  {
     "body": {
       "botId": "b2"
     },

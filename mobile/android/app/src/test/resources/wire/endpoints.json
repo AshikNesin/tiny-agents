@@ -1181,6 +1181,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/tasks/:id/hook"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks/:id/move"
   },
   {
@@ -1242,6 +1246,10 @@
   {
     "method": "POST",
     "path": "/api/v1/vault/step-up/options"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/watches/hooks/:token"
   },
   {
     "method": "PUT",

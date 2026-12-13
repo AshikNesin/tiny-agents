@@ -40,7 +40,15 @@ export type {
   TraceTurn,
   TraceUsage,
 } from "./trace";
-export { type Capability, type CapabilitySelection, type ToolPermission } from "./capabilities";
+export {
+  ACTION_CLASSES,
+  actionClassOf,
+  type ActionClass,
+  type Capability,
+  type CapabilitySelection,
+  type ToolPermission,
+  type TrustedClass,
+} from "./capabilities";
 export {
   CALL_TOOL_NAME,
   CODEMODE_NAME,

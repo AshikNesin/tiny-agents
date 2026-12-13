@@ -159,7 +159,7 @@ function codeTools(options: CodeToolkitOptions) {
     label: "Started a coding task",
     askLabel: "start a coding task",
     summary: "Start a coding task on a coding worker",
-    policy: { allowByDefault: true },
+    policy: { allowByDefault: true, prepare: true },
     description:
       "Start a coding task: one branch of one project, worked by a coding worker. Returns at once with the task id and a link; the result arrives later in this chat.",
     parameters: Type.Object({
@@ -247,7 +247,7 @@ function codeTools(options: CodeToolkitOptions) {
     label: "Messaged a coding task",
     askLabel: "message a coding task",
     summary: "Steer or follow up a coding task",
-    policy: { allowByDefault: true },
+    policy: { allowByDefault: true, prepare: true },
     description:
       "Send a message to a coding task: steers it while it works (queue: true waits for its turn to end), or asks a follow-up when it is idle. The result arrives here as a reply.",
     parameters: Type.Object({
@@ -309,7 +309,7 @@ function codeTools(options: CodeToolkitOptions) {
     label: "Stopped a coding task",
     askLabel: "stop a coding task",
     summary: "Stop a coding task's turn, or archive the task",
-    policy: { allowByDefault: true },
+    policy: { allowByDefault: true, prepare: true },
     description:
       "Stop a coding task's running turn. With archive: true also put the task away (its branch and pull request stay; the owner can unarchive it).",
     parameters: Type.Object({

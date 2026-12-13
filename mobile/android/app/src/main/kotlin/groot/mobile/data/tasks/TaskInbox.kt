@@ -87,6 +87,14 @@ data class AutonomyLevel(val key: String, val label: String, val hint: String)
 val AUTONOMY_LEVELS = listOf(
     AutonomyLevel("ask", "Only when asked", "It never works without you asking."),
     AutonomyLevel("look", "Suggest", "It checks in a few times a day and suggests work. You press Start."),
-    AutonomyLevel("prepare", "Do the safe part", "It starts the work it suggests. Tools set to Ask still wait for you."),
-    AutonomyLevel("act", "Do it, tell me", "In its tasks it also runs tools set to Ask without asking, then reports. Tools set to Ask (always) and vault use still wait for you."),
+    AutonomyLevel(
+        "prepare",
+        "Do the safe part",
+        "It starts the work it suggests. In its tasks it reads, and makes changes that are easy to undo (files, drafts, branches) without asking. Anything others see or that is hard to undo waits for you.",
+    ),
+    AutonomyLevel(
+        "act",
+        "Do it, tell me",
+        "In its tasks it also does what others see or is hard to undo (sending, running commands, posting) without asking, then reports. Deleting, new credentials and vault use still wait for you.",
+    ),
 )

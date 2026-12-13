@@ -360,6 +360,8 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.post("/tasks/${enc(id)}/dismiss", jsonOfNotNull("reason" to reason))
     }
 
+    suspend fun watchHook(id: String): String = client.postObject("/tasks/${enc(id)}/hook", JSONObject()).string("url")
+
     suspend fun moveTask(id: String, botId: String) {
         client.post("/tasks/${enc(id)}/move", jsonOf("botId" to botId))
     }

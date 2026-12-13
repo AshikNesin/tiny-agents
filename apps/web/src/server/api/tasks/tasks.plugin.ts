@@ -3,6 +3,7 @@ import { createTasksToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import { registerCheckinJobs, scheduleCheckins } from "./tasks.checkin";
+import { watchHookRouter } from "./tasks.hooks";
 import tasksRoutes from "./tasks.routes";
 import { taskStore } from "./tasks.store";
 import {
@@ -24,6 +25,7 @@ export const tasksPlugin: AppPlugin = definePlugin({
   context: ({ conversationId }) => taskContext(conversationId),
   surface: {
     routes: tasksRoutes,
+    open: watchHookRouter.hono,
     jobs: registerCheckinJobs,
     ownsConversation: taskConversationOwner,
   },

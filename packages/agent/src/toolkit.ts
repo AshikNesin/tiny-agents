@@ -12,6 +12,7 @@ interface ToolPolicy {
   readOnly?: boolean;
   allowByDefault?: boolean;
   askOnly?: boolean;
+  prepare?: boolean;
   unattendedOnly?: boolean;
   chatOnly?: boolean;
 }
@@ -20,6 +21,7 @@ const POLICY_KEYS = [
   "readOnly",
   "allowByDefault",
   "askOnly",
+  "prepare",
   "unattendedOnly",
   "chatOnly",
 ] as const;

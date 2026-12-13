@@ -414,6 +414,13 @@
       "when": 1797187421382,
       "tag": "0058_code_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1797190852250,
+      "tag": "0059_watch_hooks",
+      "breakpoints": true
     }
   ]
 }

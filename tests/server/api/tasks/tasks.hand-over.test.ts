@@ -304,7 +304,7 @@ describe("handing a task over", () => {
 
   it("lets a bot set to do it and tell the owner work without asking first", async () => {
     await open({ reply: () => "Done." });
-    const careful = await bot("Careful", "", "prepare");
+    const careful = await bot("Careful", "", "look");
     const trusted = await bot("Trusted", "", "act");
     const handOverTo = async (botId: string) => {
       const handed = await call<TaskHandOver>("/tasks/hand-over", {
@@ -316,6 +316,42 @@ describe("handing a task over", () => {
 
     expect(await runtime.yolo(Number(await handOverTo(careful.id)))).toBe(false);
     expect(await runtime.yolo(Number(await handOverTo(trusted.id)))).toBe(true);
+  });
+
+  it("lets a bot doing the safe part make easy-to-undo changes, and a suggesting bot ask", async () => {
+    await open({
+      respondWith: (context: PiContext) => {
+        const ran = context.messages.some((message) => message.role === "toolResult");
+        if (ran) return fauxAssistantMessage([fauxText("Added it.")]);
+        return {
+          ...fauxAssistantMessage([
+            fauxToolCall("call_tool", {
+              tool: "create_task",
+              arguments: { title: "Buy stamps" },
+            }),
+          ]),
+          stopReason: "toolUse" as const,
+        };
+      },
+    });
+    const safe = await bot("Safe", "", "prepare");
+    const careful = await bot("Careful", "", "look");
+    const handOverTo = async (botId: string) =>
+      (
+        await call<TaskHandOver>("/tasks/hand-over", {
+          method: "POST",
+          json: { text: "Remind me to buy stamps", botId },
+        })
+      ).body.data!.task.id;
+
+    const done = await inState(await handOverTo(safe.id), "review");
+    expect(done.result).toBe("Added it.");
+    expect((await call<Task[]>("/tasks")).body.data!.map((row) => row.title)).toContain(
+      "Buy stamps",
+    );
+
+    const asked = await inState(await handOverTo(careful.id), "needs_you");
+    expect(asked.waits).toEqual({ approvals: 1, questions: 0 });
   });
 
   it("moves a task to another bot, which starts over knowing what was done", async () => {

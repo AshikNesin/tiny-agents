@@ -253,6 +253,31 @@ describe("a task's page", () => {
     );
   });
 
+  it("gives a watch a webhook URL that makes it look at once", async () => {
+    api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.post("/tasks/:id/hook", () => ({ url: "https://app.test/api/v1/watches/hooks/abc" }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Make a webhook URL" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("textbox", { name: "Webhook URL" })).toHaveValue(
+      "https://app.test/api/v1/watches/hooks/abc",
+    );
+    expect(api.sent("POST", "/tasks/t9/hook")).toHaveLength(1);
+  });
+
+  it("offers no webhook on a task that is not a watch", async () => {
+    api.get("/tasks", () => [handed()]);
+    threadIs({ messages: [], waits: [], busy: false });
+    mount();
+
+    await screen.findByRole("combobox", { name: "Where code runs" });
+    expect(screen.queryByRole("button", { name: "Make a webhook URL" })).toBeNull();
+  });
+
   it("marks the task done and goes back to Home", async () => {
     api.get("/tasks", () => [handed({ state: "review", result: "Booked" })]);
     threadIs({ messages: [], waits: [], busy: false });

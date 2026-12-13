@@ -19,6 +19,7 @@ import { chatBots, useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { TaskCode } from "./TaskCode";
 import { TaskWaits } from "./TaskWaits";
+import { WatchHook } from "./WatchHook";
 
 const THREAD = "thread";
 
@@ -155,6 +156,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
             </SelectContent>
           </Select>
         )}
+        {task.origin === "watch" && <WatchHook taskId={task.id} />}
         <Button
           variant="ghost"
           size="sm"
