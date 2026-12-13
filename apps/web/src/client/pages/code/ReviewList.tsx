@@ -21,6 +21,31 @@ const rowClass =
 
 const asksForYou = (pull: InboxPullView) => pull.section === "needs" || pull.section === "updated";
 
+const SETUP_STEPS = "Settings → Features";
+
+function LoadHint({ message }: { message: string }) {
+  const at = message.indexOf(SETUP_STEPS);
+  return (
+    <p
+      role="status"
+      data-testid="code-reviews-hint"
+      className="text-muted-foreground px-2 pt-1.5 pb-2 text-sm leading-6"
+    >
+      {at === -1 ? (
+        message
+      ) : (
+        <>
+          {message.slice(0, at)}
+          <Link to="/settings/features" className="text-foreground underline underline-offset-2">
+            {SETUP_STEPS}
+          </Link>
+          {message.slice(at + SETUP_STEPS.length)}
+        </>
+      )}
+    </p>
+  );
+}
+
 function Label({ number, title, meta }: { number: number; title: string; meta?: string }) {
   return (
     <>
@@ -205,11 +230,7 @@ export function ReviewList({
           </div>
         ))}
       </div>
-      {inbox.status === "failed" && (
-        <p role="status" className="text-muted-foreground px-2 py-1 text-xs">
-          {inbox.loadError}
-        </p>
-      )}
+      {inbox.status === "failed" && <LoadHint message={inbox.loadError} />}
       {inbox.status === "ready" && openReviews && asked.length + others.length === 0 && (
         <p className="text-muted-foreground px-2 py-1 text-xs">Nothing waits for your review.</p>
       )}
