@@ -19,6 +19,10 @@ import { useCodeStore } from "../../store/code";
 import { z } from "zod";
 import { readStored, writeStored } from "../../lib/browser-storage";
 import { useDraft } from "../../lib/use-draft";
+import { relativeTime } from "../../lib/bot-groups";
+import { STATUS_DOT, groupOf, projectThreads } from "../../lib/code/list";
+import { cn } from "@groot/ui/lib/utils";
+import { COMPOSER_SURFACE } from "./Composer";
 
 const PROJECT_KEY = "tiny-agents:code-project";
 const WORKSPACE_KEY = "tiny-agents:code-workspace";
@@ -251,6 +255,9 @@ export function NewThread({
       </header>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-[12vh]">
         <div className="w-full max-w-2xl">
+          <h1 className="mb-5 px-1 text-center text-2xl font-medium text-balance">
+            {project ? `What should we build in ${project.name}?` : "What should we build?"}
+          </h1>
           {projects && projects.length === 0 ? (
             <p className="px-1 text-sm">
               A thread needs a project.{" "}
@@ -261,7 +268,7 @@ export function NewThread({
             </p>
           ) : (
             <form
-              className="bg-composer flex flex-col gap-1 rounded-3xl p-2"
+              className={COMPOSER_SURFACE}
               onSubmit={(event) => {
                 event.preventDefault();
                 void start();
@@ -340,8 +347,43 @@ export function NewThread({
               </div>
             </form>
           )}
+          {project && <Recent projectId={project.id} />}
         </div>
       </div>
     </div>
+  );
+}
+
+const RECENT_THREADS = 3;
+
+function Recent({ projectId }: { projectId: string }) {
+  const threads = useCodeStore((s) => s.threads);
+  const rows = projectThreads(threads ?? [], projectId, "")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, RECENT_THREADS);
+  if (rows.length === 0) return null;
+  return (
+    <section aria-label="Recent threads" className="mt-6 px-1">
+      <h2 className="text-muted-foreground px-2 pb-1 text-xs font-medium">Recent</h2>
+      <ul className="space-y-px">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Link
+              to={threadPath(row.id)}
+              className="hover:bg-hover flex h-8 items-center gap-2 rounded-lg px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <span
+                className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[groupOf(row)])}
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 truncate">{row.title || "Untitled"}</span>
+              <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
+                {relativeTime(row.updatedAt)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

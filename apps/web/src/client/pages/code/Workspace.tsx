@@ -11,7 +11,7 @@ import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { Spinner } from "../../components/ui/spinner";
 import { threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
-import { listOrder, statusSections } from "../../lib/code/list";
+import { listOrder, sidebarSections, statusSections } from "../../lib/code/list";
 import { reviewPath, useProjects } from "../../lib/code/projects";
 import { useReviewActions } from "../../lib/code/reviews";
 import { usePullActions } from "../../lib/code/use-thread-pulls";
@@ -155,7 +155,7 @@ export function CodeWorkspace() {
   const paneWide = useUiStore((s) => s.codePaneWide);
   const toggleWide = useUiStore((s) => s.toggleCodePaneWide);
   const setHelp = useKeyCommands((s) => s.setHelp);
-  const { projects, reload: reloadProjects } = useProjects();
+  const { projects, failed: projectsFailed, reload: reloadProjects } = useProjects();
   const [insert, setInsert] = useState<{ text: string; nonce: number } | null>(null);
   const [epoch, setEpoch] = useState(0);
   const [addingReview, setAddingReview] = useState(false);
@@ -245,7 +245,10 @@ export function CodeWorkspace() {
     if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
   });
 
-  const order = useMemo(() => listOrder(statusSections(listed ?? [])), [listed]);
+  const order = useMemo(
+    () => listOrder(sidebarSections(listed ?? [], projects ?? [])),
+    [listed, projects],
+  );
   const move = useCallback(
     (step: 1 | -1) => {
       if (order.length === 0) return;
@@ -489,7 +492,7 @@ export function CodeWorkspace() {
         <ThreadList
           threads={listed}
           harnesses={harnesses}
-          projects={projects}
+          projects={projects ?? (projectsFailed ? [] : null)}
           activeId={threadId}
           onNew={() => navigate("/code/new")}
           addingReview={addingReview}
@@ -518,19 +521,22 @@ export function CodeWorkspace() {
             onShowChanges={openPane === "changes" ? undefined : () => showPane("changes")}
             commands
             nextSteps={
-              project ? (
-                <NextSteps
-                  threadId={threadId}
-                  onStep={(step) => {
-                    if (step === "create-pr" || step === "push") publish();
-                    else if (step === "merge") merge();
-                    else if (step === "archive") archive();
-                    else if (step === "push-main") pushBase();
-                    else if (step === "review") showPane("changes");
-                    else showPane("pr");
-                  }}
-                />
-              ) : undefined
+              project
+                ? (place) => (
+                    <NextSteps
+                      threadId={threadId}
+                      place={place}
+                      onStep={(step) => {
+                        if (step === "create-pr" || step === "push") publish();
+                        else if (step === "merge") merge();
+                        else if (step === "archive") archive();
+                        else if (step === "push-main") pushBase();
+                        else if (step === "review") showPane("changes");
+                        else showPane("pr");
+                      }}
+                    />
+                  )
+                : undefined
             }
           />
         ) : threadId && (unlistedError || (row && !harness)) ? (

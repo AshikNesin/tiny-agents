@@ -1,5 +1,6 @@
 import React from "react";
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { NextSteps } from "@/pages/code/NextSteps";
 import type { ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
@@ -13,7 +14,7 @@ const project = {
   settings: {},
 } as unknown as ThreadPullsView["project"];
 
-function show(next: Partial<ThreadPullsView>) {
+function show(next: Partial<ThreadPullsView>, place: "bar" | "header" = "bar") {
   const view: ThreadPullsView = {
     project,
     branch: "ta/fix",
@@ -28,7 +29,7 @@ function show(next: Partial<ThreadPullsView>) {
   const onStep = vi.fn();
   render(
     <AppQueryProvider>
-      <NextSteps threadId="t1" onStep={onStep} />
+      <NextSteps threadId="t1" onStep={onStep} place={place} />
     </AppQueryProvider>,
   );
   return onStep;
@@ -51,5 +52,24 @@ describe("next steps after a finished turn", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
     act(() => archive.click());
     expect(onStep).toHaveBeenCalledWith("archive");
+  });
+
+  it("in the header, leads with the main step and tucks the rest into a menu", async () => {
+    const onStep = show({ uncommitted: 2 }, "header");
+    const create = await screen.findByRole("button", { name: "Commit and create PR" });
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    act(() => create.click());
+    expect(onStep).toHaveBeenLastCalledWith("create-pr");
+    await userEvent.click(screen.getByRole("button", { name: "More next steps" }));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Review changes", "Archive"]);
+    await userEvent.click(items[0]!);
+    expect(onStep).toHaveBeenLastCalledWith("review");
+  });
+
+  it("in the header, shows a lone step as one button with no menu", async () => {
+    show({ earlier: [{ number: 9, url: "u", title: "Fix", state: "merged" }] }, "header");
+    await screen.findByRole("button", { name: "Archive" });
+    expect(screen.queryByRole("button", { name: "More next steps" })).toBeNull();
   });
 });

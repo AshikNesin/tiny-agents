@@ -53,6 +53,8 @@ import {
 import { StreamingTail, TranscriptRow } from "./Transcript";
 import type { TranscriptActions, TranscriptContext } from "./transcript-context";
 import { formatCost } from "../../lib/format";
+import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
+import type { NextStepsPlace } from "./NextSteps";
 
 function Header({
   row,
@@ -62,6 +64,7 @@ function Header({
   costUsd,
   onResume,
   onOpenEditor,
+  actions,
 }: {
   row: ThreadSummary | undefined;
   projectName?: string;
@@ -70,6 +73,7 @@ function Header({
   costUsd: number;
   onResume?: () => void;
   onOpenEditor?: () => void;
+  actions?: ReactNode;
 }) {
   const place = projectName ?? row?.cwd?.split("/").findLast(Boolean);
   return (
@@ -99,6 +103,7 @@ function Header({
           Resume
         </Button>
       )}
+      {actions}
       {costUsd > 0 && (
         <span
           className="text-muted-foreground hidden text-xs tabular-nums md:inline"
@@ -285,7 +290,7 @@ export function ThreadView({
   onShowChanges?: () => void;
   commands?: boolean;
   onReplaced?: () => void;
-  nextSteps?: ReactNode;
+  nextSteps?: (place: NextStepsPlace) => ReactNode;
   composerTop?: ReactNode;
 }) {
   const state = useCodeThread(id, harness, onReplaced);
@@ -299,6 +304,8 @@ export function ThreadView({
   const lastTurn = useMemo(() => lastTurnText(items), [items]);
 
   const [editing, setEditing] = useState<string | null>(null);
+  const wide = useMediaQuery(DESKTOP_QUERY);
+  const showSteps = !working && !editing && items.length > 0;
   const [local, setLocal] = useState<{ text: string; nonce: number } | null>(null);
   const canRewind = caps.threads.rewind && owner && !working;
 
@@ -461,6 +468,7 @@ export function ThreadView({
           costUsd={state.costUsd}
           onResume={canResume}
           onOpenEditor={folder ? openEditor : undefined}
+          actions={showSteps && wide ? nextSteps?.("header") : undefined}
         />
       )}
       {folder && editorOpen > 0 && (
@@ -549,7 +557,7 @@ export function ThreadView({
                   </Button>
                 </p>
               )}
-              {!working && !editing && items.length > 0 && nextSteps}
+              {showSteps && !wide && nextSteps?.("bar")}
               <PendingComments threadId={id} enabled={owner} onShow={onShowChanges} />
               <Composer
                 draftKey={id}

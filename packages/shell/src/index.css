@@ -44,7 +44,7 @@
   --input: oklch(0.922 0.0029 84.6);
   --ring: oklch(0.115 0 0 / 30%);
 
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -60,8 +60,6 @@
   --sidebar-accent-foreground: oklch(0.115 0 0);
   --sidebar-border: oklch(0.16 0.007 78.1 / 8%);
   --sidebar-ring: oklch(0.115 0 0 / 30%);
-  --sidebar-glow-top: oklch(0.88 0.06 210 / 65%);
-  --sidebar-glow-bottom: oklch(0.92 0.05 80 / 70%);
 }
 
 @theme inline {
@@ -121,6 +119,11 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-3xs: 0.625rem;
+  --text-3xs--line-height: 0.875rem;
 }
 
 .dark {
@@ -156,8 +159,6 @@
   --sidebar-accent-foreground: oklch(0.991 0 0);
   --sidebar-border: oklch(0.991 0 0 / 8%);
   --sidebar-ring: oklch(0.991 0 0 / 30%);
-  --sidebar-glow-top: oklch(0.42 0.06 230 / 30%);
-  --sidebar-glow-bottom: oklch(0.4 0.04 70 / 22%);
 }
 
 :root {
@@ -495,9 +496,6 @@
 
 @utility sidebar-surface {
   background-color: var(--sidebar);
-  background-image:
-    radial-gradient(130% 65% at 0% 0%, var(--sidebar-glow-top), transparent 70%),
-    radial-gradient(120% 60% at 100% 100%, var(--sidebar-glow-bottom), transparent 70%);
 }
 
 @layer base {
