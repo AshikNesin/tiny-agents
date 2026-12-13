@@ -15,6 +15,7 @@ import { useCodeStore } from "../store/code";
 import { RESOURCE_MUTATION, useResource } from "./resource";
 
 const TASKS_KEY = ["tasks", "list"] as const;
+const BUSY_POLL_MS = 3_000;
 const NO_THREADS: readonly ThreadSummary[] = [];
 
 function useTasks(enabled = true) {
@@ -40,6 +41,7 @@ export function useTaskThread(id: string) {
     ["tasks", "thread", id],
     () => tasksApi.thread({ params: { id } }),
     "Failed to load the task's thread",
+    { refetchInterval: (query) => (query.state.data?.busy ? BUSY_POLL_MS : false) },
   );
   const { refresh } = resource;
   useEffect(() => onTasksChanged(() => void refresh()), [refresh]);

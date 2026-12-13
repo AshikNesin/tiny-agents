@@ -29,6 +29,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 }
 
 const Tasks = page(() => import("./pages/tasks/Tasks"), "Tasks");
+const TaskPage = page(() => import("./pages/tasks/TaskPage"), "TaskPage");
 const Routines = page(() => import("./pages/routines/Routines"), "Routines");
 const ArtifactsPage = page(() => import("./pages/artifacts/Artifacts"), "ArtifactsPage");
 const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storage");
@@ -49,7 +50,7 @@ const OpenProjectChat = page(() => import("./pages/code"), "OpenProjectChat");
 const OpenReviewLink = page(() => import("./pages/code"), "OpenReviewLink");
 
 const SHELL_CONFIG: ShellConfig = {
-  brand: { label: "tiny-agents", icon: BrandMark, to: "/chats" },
+  brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
   openNav: () => useUiStore.getState().setMobileOpen(true),
   nav: [
     ...APP_NAV,
@@ -154,11 +155,12 @@ export const appRoutes: RouteObject[] = [
               {
                 element: <AppShell />,
                 children: [
-                  { path: "/", element: <Navigate to="/chats" replace /> },
+                  { path: "/", element: <Navigate to="/tasks" replace /> },
                   { path: "/chats", element: <ChatWorkspace /> },
                   { path: "/chats/:botId", element: <ChatWorkspace /> },
                   { path: "/chats/:botId/history/:chatId", element: <ChatWorkspace /> },
                   { path: "/tasks", element: <Tasks /> },
+                  { path: "/tasks/:id", element: <TaskPage /> },
                   { path: "/terminal", element: <TerminalPage /> },
                   { path: "/computer", element: <ComputerPage /> },
                   { path: "/browser", element: <BrowserPage /> },

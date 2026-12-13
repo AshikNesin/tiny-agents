@@ -7,7 +7,7 @@ import {
   Globe,
   KeyRound,
   Layers,
-  ListTodo,
+  House,
   Monitor,
   Plug,
   Sparkles,
@@ -26,7 +26,7 @@ export interface AppNavItem {
 const CODE_NAV: AppNavItem = { label: "Code", icon: Code2, to: "/code" };
 
 export const PRIMARY_NAV: AppNavItem[] = [
-  { label: "Tasks", icon: ListTodo, to: "/tasks" },
+  { label: "Home", icon: House, to: "/tasks" },
   { label: "Terminal", icon: SquareTerminal, to: "/terminal", feature: "sandbox" },
   { label: "Computer", icon: Monitor, to: "/computer", feature: "computer" },
   { label: "Browser", icon: Globe, to: "/browser", feature: "browser" },

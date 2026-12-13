@@ -59,6 +59,7 @@ interface TaskThreadMessage {
   text: string;
   createdAt: number;
   failed: boolean;
+  tools: string[];
 }
 
 export type TaskWait =

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowUp,
@@ -29,7 +29,6 @@ import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/t
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
-import { TaskDetail } from "./TaskDetail";
 import { TaskEditor } from "./TaskEditor";
 import { formatDue } from "./task-dates";
 
@@ -43,10 +42,27 @@ const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string) => string> = {
   fallback: (bot) => `No bot matched, so ${bot} took it`,
 };
 
+function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[] {
+  if (!botId) return sections;
+  return sections.flatMap((section) => {
+    const rows = section.rows.filter((row) =>
+      row.kind === "task"
+        ? row.task.bot?.id === botId
+        : row.kind === "bot"
+          ? row.bot.id === botId
+          : false,
+    );
+    return rows.length > 0 ? [{ ...section, rows }] : [];
+  });
+}
+
 const ROW = "hover:bg-muted/40 flex items-start gap-3 px-4 py-3";
 
 export function Tasks() {
-  const { resource, sections } = useTaskInbox();
+  const [params, setParams] = useSearchParams();
+  const only = params.get("bot");
+  const navigate = useNavigate();
+  const { resource, sections: allSections } = useTaskInbox();
   const { refresh } = resource;
   const mutations = useTaskMutations();
   const allBots = useBotsStore((s) => s.bots);
@@ -58,16 +74,20 @@ export function Tasks() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const tasks = resource.latest;
+  const sections = useMemo(() => onlyBot(allSections, only), [allSections, only]);
   const done = useMemo(
     () =>
       (tasks ?? [])
-        .filter((task) => task.state === "done")
+        .filter((task) => task.state === "done" && (!only || task.bot?.id === only))
         .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")),
-    [tasks],
+    [tasks, only],
   );
   const open = tasks?.find((task) => task.id === openId) ?? null;
-  const openDelegated = open && (open.bot || open.conversationId) ? open : null;
-  const openOwn = open && !openDelegated ? open : null;
+  const show = (id: string) => {
+    const task = tasks?.find((row) => row.id === id);
+    if (task && (task.bot || task.conversationId)) navigate(`/tasks/${id}`);
+    else setOpenId(id);
+  };
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   const handOver = async () => {
@@ -77,13 +97,13 @@ export function Tasks() {
     try {
       const { task, routed } = await mutations.handOver.mutateAsync({
         text: request,
-        ...(botId === ANY_BOT ? {} : { botId }),
+        ...(only ? { botId: only } : botId === ANY_BOT ? {} : { botId }),
       });
       setText("");
       await refresh();
       toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
         description: task.title,
-        action: { label: "Open", onClick: () => setOpenId(task.id) },
+        action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
       });
     } catch (error) {
       toast.error(errorMessage(error, "Failed to hand this over"));
@@ -132,7 +152,7 @@ export function Tasks() {
 
   return (
     <PageLayout
-      title="Tasks"
+      title="Home"
       description="Hand work to your bots and see what needs you."
       maxWidth="4xl"
     >
@@ -160,7 +180,7 @@ export function Tasks() {
             className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={botId} onValueChange={setBotId}>
+            <Select value={only ?? botId} onValueChange={setBotId} disabled={only !== null}>
               <SelectTrigger aria-label="Who takes it" className="h-8 w-auto max-w-56 text-sm">
                 <SelectValue />
               </SelectTrigger>
@@ -189,6 +209,27 @@ export function Tasks() {
           </div>
         </form>
       </Card>
+
+      {bots.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show one bot">
+          {[{ id: null as string | null, name: "All bots" }, ...bots].map((bot) => (
+            <button
+              key={bot.id ?? "all"}
+              type="button"
+              aria-pressed={only === bot.id}
+              onClick={() => setParams(bot.id ? { bot: bot.id } : {}, { replace: true })}
+              className={cn(
+                "rounded-full border px-2.5 py-0.5 text-xs",
+                only === bot.id
+                  ? "bg-foreground text-background border-transparent"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {bot.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div role="tablist" aria-label="Task filters" className="bg-muted flex gap-1 rounded-lg p-1">
         {(
@@ -241,7 +282,7 @@ export function Tasks() {
           <Card className="overflow-hidden p-0">
             <ul role="list" className="divide-y">
               {done.map((task) => (
-                <TaskRow key={task.id} task={task} onOpen={setOpenId} onToggle={toggle} />
+                <TaskRow key={task.id} task={task} onOpen={show} onToggle={toggle} />
               ))}
             </ul>
           </Card>
@@ -254,13 +295,12 @@ export function Tasks() {
         />
       ) : (
         sections.map((section) => (
-          <InboxGroup key={section.state} section={section} onOpen={setOpenId} onToggle={toggle} />
+          <InboxGroup key={section.state} section={section} onOpen={show} onToggle={toggle} />
         ))
       )}
 
-      <TaskDetail task={openDelegated} onClose={() => setOpenId(null)} onChanged={refresh} />
       <TaskEditor
-        task={openOwn}
+        task={open}
         onClose={() => setOpenId(null)}
         onSaved={async () => {
           setOpenId(null);

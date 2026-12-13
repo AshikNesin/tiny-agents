@@ -237,10 +237,11 @@ export async function readTaskThread(host: TasksHost, id: string): Promise<TaskT
                 message.status === "error" ? message.error || "The model failed." : message.text,
               createdAt: message.createdAt,
               failed: message.status === "error",
+              tools: (message.toolCalls ?? []).map((call) => gatedCall(call).name),
             },
           ],
     )
-    .filter((message) => message.text.trim() !== "")
+    .filter((message) => message.text.trim() !== "" || message.tools.length > 0)
     .slice(-THREAD_MESSAGES)
     .map((message) =>
       message.role === "assistant" && !message.failed
