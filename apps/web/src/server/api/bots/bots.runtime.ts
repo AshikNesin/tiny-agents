@@ -17,7 +17,7 @@ import {
 } from "@tiny-agents/agent";
 import type { ModelConfig } from "@tiny-agents/models";
 import { logger, setScrubber } from "@groot/core/logger";
-import { startLlmCall } from "../traces/traces.calls";
+import { startLlmCall } from "./llm-calls";
 import { createBotMessagingStore } from "./bots.messaging";
 import { createScriptedModels } from "./bots.scripted-model";
 import { createAttachmentStore, createVisionStore } from "../uploads/uploads.store";

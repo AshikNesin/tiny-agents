@@ -569,26 +569,6 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/tool-permissions"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/sessions"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/sessions/:id"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/side-calls"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/summary"
-  },
-  {
-    "method": "GET",
     "path": "/api/v1/uploads/:id"
   },
   {
@@ -1302,10 +1282,6 @@
   {
     "method": "PUT",
     "path": "/api/v1/storage/files/rename"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/tool-permissions"
   },
   {
     "method": "PUT",

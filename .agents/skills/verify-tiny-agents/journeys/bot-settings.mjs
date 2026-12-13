@@ -1,5 +1,5 @@
 // Feature: bot-settings (features/bot-settings.md). Edit a bot's profile (name,
-// description, system prompt) from the chat header's bot menu, the taken-name error, the
+// description, instructions) from the chat header's bot menu, the taken-name error, the
 // sidebar row's actions menu (Pin/Unpin, Edit bot), and deleting the bot.
 import { journey, expect } from "../scripts/lib.mjs";
 
@@ -34,17 +34,14 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
     await expect(page.getByPlaceholder(`Message ${original}`)).toBeVisible({ timeout: 15_000 });
   });
 
-  await step("the chat header's name opens Edit <bot> on the Profile tab", async () => {
+  await step("the chat header's name opens Edit <bot> as one form", async () => {
     await page.getByRole("button", { name: `${original} menu` }).click();
     await page.getByRole("menuitem", { name: "Bot settings" }).click();
     const dialog = page.getByRole("dialog", { name: `Edit ${original}` });
     await expect(dialog).toBeVisible();
-    for (const tab of ["Profile", "Tools", "Skills", "Sharing"])
-      await expect(dialog.getByRole("tab", { name: tab })).toBeVisible();
-    await expect(dialog.getByRole("tab", { name: "Profile" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(dialog.getByRole("tab")).toHaveCount(0);
+    for (const part of ["What it can reach", "Sharing"])
+      await expect(dialog.getByRole("region", { name: part })).toBeVisible();
     await expect(dialog.getByLabel("Name")).toHaveValue(original);
   });
   await proof("edit-open");
@@ -59,12 +56,12 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
     expect((await read(botId))?.name).toBe(original);
   });
 
-  await step("save name, description and system prompt", async () => {
+  await step("save name, description and instructions", async () => {
     const dialog = page.getByRole("dialog", { name: `Edit ${original}` });
     await dialog.getByLabel("Name").fill(renamed);
     await expect(dialog.getByLabel("Name")).toHaveAttribute("aria-invalid", "false");
     await dialog.getByLabel("Description").fill(description);
-    await dialog.getByLabel("System prompt").fill(prompt);
+    await dialog.getByLabel("Instructions").fill(prompt);
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Bot updated")).toBeVisible();
     await expect(dialog).toHaveCount(0);
@@ -89,7 +86,7 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
     const dialog = page.getByRole("dialog", { name: `Edit ${renamed}` });
     await expect(dialog.getByLabel("Name")).toHaveValue(renamed);
     await expect(dialog.getByLabel("Description")).toHaveValue(description);
-    await expect(dialog.getByLabel("System prompt")).toHaveValue(prompt);
+    await expect(dialog.getByLabel("Instructions")).toHaveValue(prompt);
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
   });

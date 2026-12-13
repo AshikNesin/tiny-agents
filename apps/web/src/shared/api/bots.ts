@@ -143,10 +143,6 @@ export interface PastChatViewData {
 
 export type PastChatView = Jsonified<PastChatViewData>;
 
-export interface ToolPermissionsData {
-  permissions: Record<string, ToolPermission>;
-}
-
 export interface HistoryQuery {
   before: string;
   limit?: number;
@@ -172,11 +168,6 @@ export const botStreams = {
 export const botEndpoints = {
   models: endpoint<ModelsResponse>()("get", "/models"),
   capabilities: endpoint<CapabilityList>()("get", "/capabilities"),
-  toolPermissions: endpoint<ToolPermissionsData>()("get", "/tool-permissions"),
-  setToolPermissions: endpoint<ToolPermissionsData, ToolPermissionsData>()(
-    "put",
-    "/tool-permissions",
-  ),
   create: endpoint<Bot, BotCreateBody>()("post", "/bots"),
   list: endpoint<BotListEntry[]>()("get", "/bots"),
   get: endpoint<Bot>()("get", "/bots/:id"),

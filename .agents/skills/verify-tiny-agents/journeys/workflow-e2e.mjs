@@ -474,9 +474,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await page.getByRole("button", { name: `${botName} actions` }).click();
     await page.getByRole("menuitem", { name: "Edit bot" }).click();
     const dialog = page.getByRole("dialog", { name: `Edit ${botName}` });
-    await dialog.getByRole("tab", { name: "Skills" }).click();
     await expect(dialog.getByRole("switch", { name: `Assign ${skillName}` })).toBeChecked();
-    await dialog.getByRole("tab", { name: "Tools" }).click();
     const sw = dialog.getByRole("switch", { name: `Enable ${connName}` });
     await sw.scrollIntoViewIfNeeded();
     await expect(sw).toBeChecked();

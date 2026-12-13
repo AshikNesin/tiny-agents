@@ -36,18 +36,6 @@ await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp })
     await expect(composer).toBeVisible({ timeout: 15_000 });
   });
 
-  await step("Tools tab: Update own instructions offers only Ask (always) and Off", async () => {
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Bot settings" }).click();
-    await dialog.getByRole("tab", { name: "Tools" }).click();
-    const group = dialog.getByRole("radiogroup", { name: "Update own instructions permission" });
-    await expect(group).toBeVisible({ timeout: 15_000 });
-    await expect(group.getByRole("radio", { name: "Ask (always)" })).toBeChecked();
-    await expect(group.getByRole("radio", { name: "Allow" })).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).not.toBeVisible();
-  });
-
   await step("/improve shows the approval card with the proposed line", async () => {
     await send(`/improve`);
     await expect(card).toBeVisible({ timeout: 30_000 });
@@ -83,11 +71,11 @@ await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp })
     await expect.poll(prompt).toContain(line);
     expect(await prompt()).toContain(base);
   });
-  await step("second view: Edit bot → System prompt shows the new instructions", async () => {
+  await step("second view: Edit bot → Instructions shows the new instructions", async () => {
     await page.reload();
     await page.getByRole("button", { name: `${name} menu` }).click({ timeout: 15_000 });
     await page.getByRole("menuitem", { name: "Bot settings" }).click();
-    const field = dialog.getByLabel("System prompt");
+    const field = dialog.getByLabel("Instructions");
     await expect(field).toHaveValue(new RegExp(`${base}[\\s\\S]*${line}`));
   });
   await proof("approved-editor");

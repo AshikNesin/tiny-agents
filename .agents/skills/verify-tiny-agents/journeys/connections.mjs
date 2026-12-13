@@ -255,7 +255,6 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
         await page.getByRole("button", { name: `${botName} actions` }).click();
         await page.getByRole("menuitem", { name: "Edit bot" }).click();
         const dialog = page.getByRole("dialog", { name: `Edit ${botName}` });
-        await dialog.getByRole("tab", { name: "Tools" }).click();
         const sw = dialog.getByRole("switch", { name: `Enable ${name}` });
         await sw.scrollIntoViewIfNeeded();
         await expect(sw).toBeChecked({ checked: !want });
