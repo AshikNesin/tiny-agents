@@ -498,6 +498,7 @@
   },
   {
     "body": {
+      "codeEngine": "t3",
       "description": "d",
       "priority": "low",
       "status": "done",
@@ -507,6 +508,82 @@
     "method": "PATCH",
     "path": "/api/v1/tasks/id1",
     "route": "/api/v1/tasks/:id"
+  },
+  {
+    "body": {
+      "botId": "id1",
+      "text": "Book a flight",
+      "watch": true
+    },
+    "call": "handOverTask",
+    "method": "POST",
+    "path": "/api/v1/tasks/hand-over",
+    "route": "/api/v1/tasks/hand-over"
+  },
+  {
+    "body": {
+      "text": "ok"
+    },
+    "call": "replyToTask",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/reply",
+    "route": "/api/v1/tasks/:id/reply"
+  },
+  {
+    "body": {},
+    "call": "startTask",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/start",
+    "route": "/api/v1/tasks/:id/start"
+  },
+  {
+    "body": {
+      "reason": "Not now"
+    },
+    "call": "dismissTask",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/dismiss",
+    "route": "/api/v1/tasks/:id/dismiss"
+  },
+  {
+    "body": {},
+    "call": "watchHook",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/hook",
+    "route": "/api/v1/tasks/:id/hook"
+  },
+  {
+    "body": {
+      "botId": "b2"
+    },
+    "call": "moveTask",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/move",
+    "route": "/api/v1/tasks/:id/move"
+  },
+  {
+    "body": {
+      "decision": "approved"
+    },
+    "call": "decideTaskApproval",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/approvals/4",
+    "route": "/api/v1/tasks/:id/approvals/:taskId"
+  },
+  {
+    "body": {
+      "answers": [
+        {
+          "selected": [
+            "Aisle"
+          ]
+        }
+      ]
+    },
+    "call": "answerTaskQuestions",
+    "method": "POST",
+    "path": "/api/v1/tasks/id1/questions/4",
+    "route": "/api/v1/tasks/:id/questions/:taskId"
   },
   {
     "body": {

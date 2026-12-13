@@ -27,13 +27,16 @@ const CODE_NAV: AppNavItem = { label: "Code", icon: Code2, to: "/code" };
 
 export const PRIMARY_NAV: AppNavItem[] = [
   { label: "Home", icon: House, to: "/tasks" },
+  { label: "Artifacts", icon: Layers, to: "/artifacts" },
+];
+
+export const TOOL_NAV: AppNavItem[] = [
   { label: "Terminal", icon: SquareTerminal, to: "/terminal", feature: "sandbox" },
   { label: "Computer", icon: Monitor, to: "/computer", feature: "computer" },
   { label: "Browser", icon: Globe, to: "/browser", feature: "browser" },
 ];
 
 export const SECONDARY_NAV: AppNavItem[] = [
-  { label: "Artifacts", icon: Layers, to: "/artifacts" },
   { label: "Routines", icon: CalendarClock, to: "/routines" },
   { label: "Skills", icon: Sparkles, to: "/skills" },
   { label: "Memory", icon: Brain, to: "/memory" },
@@ -42,7 +45,7 @@ export const SECONDARY_NAV: AppNavItem[] = [
   { label: "Vault", icon: KeyRound, to: "/vault" },
 ];
 
-export const APP_NAV: AppNavItem[] = [CODE_NAV, ...PRIMARY_NAV, ...SECONDARY_NAV];
+export const APP_NAV: AppNavItem[] = [CODE_NAV, ...PRIMARY_NAV, ...TOOL_NAV, ...SECONDARY_NAV];
 
 export function featureNav(
   items: readonly AppNavItem[],

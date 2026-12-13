@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render as renderBare, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
@@ -36,10 +36,21 @@ const shelley: HarnessInfo = {
   ssh: { host: null, user: null, port: null, keyFile: null },
 };
 
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+async function openMenu() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Account and navigation" }));
+  return user;
+}
+
 function renderAt(path: string) {
   return render(
     <ConfirmProvider>
       <MemoryRouter initialEntries={[path]}>
+        <Where />
         <Routes>
           <Route path="/chats/*" element={<AppSidebar />} />
           <Route path="/tasks" element={<AppSidebar />} />
@@ -73,12 +84,34 @@ beforeEach(() => {
 afterEach(() => window.localStorage.clear());
 
 describe("moving between chats and Code", () => {
-  it("keeps Code one small link away, below the list and out of the main rows", async () => {
+  it("keeps Code in the account menu, out of the main rows", async () => {
     renderAt("/chats");
     const sidebar = within(screen.getByRole("complementary", { name: "Sidebar" }));
-    expect(await sidebar.findByRole("link", { name: "Code" })).toHaveAttribute("href", "/code");
-    expect(primary().queryByRole("link", { name: "Code" })).toBeNull();
+    await primary().findByRole("link", { name: "Artifacts" });
+    expect(
+      primary()
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label")),
+    ).toEqual(["Home", "Artifacts"]);
+    expect(sidebar.queryByRole("link", { name: "Code" })).toBeNull();
     expect(screen.queryByText("Active")).toBeNull();
+
+    await openMenu();
+
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim()),
+    ).toEqual([
+      "Log out",
+      "Code",
+      "Routines",
+      "Skills",
+      "Memory",
+      "Traces",
+      "Connections",
+      "Vault",
+      "Settings",
+      "Send feedback",
+    ]);
   });
 
   it("leads back from Code with one link that counts what waits on you in chats", () => {
@@ -118,17 +151,17 @@ describe("moving between chats and Code", () => {
     );
     unmount();
     renderAt("/tasks");
-    expect(await screen.findByRole("link", { name: "Code" })).toHaveAttribute(
-      "href",
-      "/code/shelley%3Aabc",
-    );
+    const user = await openMenu();
+    await user.click(await screen.findByRole("menuitem", { name: "Code" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/code/shelley%3Aabc");
   });
 
-  it("has no Code link when no coding agent is connected", () => {
+  it("has no Code entry when no coding agent is connected", async () => {
     useCodeStore.setState({ harnesses: [], statuses: {}, threads: null });
     renderAt("/chats");
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Code" })).toBeNull();
+    await openMenu();
+    expect(await screen.findByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Code" })).toBeNull();
   });
 
   it("lists Search as a chat nav row that opens the command palette", async () => {

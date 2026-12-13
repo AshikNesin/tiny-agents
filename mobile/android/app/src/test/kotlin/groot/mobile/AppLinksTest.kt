@@ -52,6 +52,7 @@ class AppLinksTest {
         assertEquals(AppLink.Screen("vault/items/github-work"), parseAppLink("$server/vault/items/github-work", server))
         assertEquals(AppLink.Screen(Routes.ROUTINES), parseAppLink("$server/routines", server))
         assertEquals(AppLink.Screen(Routes.TASKS), parseAppLink("$server/tasks", server))
+        assertEquals(AppLink.Screen("tasks/t%209"), parseAppLink("$server/tasks/t%209", server))
         assertEquals(AppLink.Screen(Routes.HOME), parseAppLink("$server/", server))
     }
 

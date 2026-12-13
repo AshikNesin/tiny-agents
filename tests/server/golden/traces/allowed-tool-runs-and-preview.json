@@ -24,6 +24,7 @@
         "autoReview": false,
         "yoloByDefault": false,
         "autonomy": "prepare",
+        "home": false,
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,
@@ -100,6 +101,8 @@
           "result": null,
           "trouble": null,
           "waitingFor": null,
+          "closeProposed": false,
+          "codeEngine": "auto",
           "bot": null,
           "waits": {
             "approvals": 0,

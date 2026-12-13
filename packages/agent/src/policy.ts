@@ -7,6 +7,7 @@ import {
   hiddenWhere,
   type Capability,
   type CapabilitySelection,
+  type TrustedClass,
 } from "./capabilities";
 import {
   CALL_TOOL_NAME,
@@ -36,7 +37,12 @@ export const PermissionsDoc = defineDoc<{
   checkpointWhen: () => false,
 });
 
-export const YoloDoc = defineDoc<{ on: boolean; since?: number; by?: number }>({
+export const YoloDoc = defineDoc<{
+  on: boolean;
+  since?: number;
+  by?: number;
+  upTo?: TrustedClass;
+}>({
   kind: "tiny.yolo",
   version: 1,
   scope: "conversation",
@@ -197,10 +203,14 @@ export async function mustAsk(
 export async function yoloOf(
   api: ToolExecutionApi,
   context: Context,
-): Promise<{ on: boolean; by?: number }> {
+): Promise<{ on: boolean; by?: number; upTo?: TrustedClass }> {
   const yolo = await api.snapshot(YoloDoc, api.conversationId, context);
   return yolo?.on === true
-    ? { on: true, ...(yolo.by !== undefined ? { by: yolo.by } : {}) }
+    ? {
+        on: true,
+        ...(yolo.by !== undefined ? { by: yolo.by } : {}),
+        ...(yolo.upTo !== undefined ? { upTo: yolo.upTo } : {}),
+      }
     : { on: false };
 }
 

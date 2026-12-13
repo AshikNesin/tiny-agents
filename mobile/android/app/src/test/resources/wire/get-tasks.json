@@ -14,6 +14,8 @@
     "result": null,
     "trouble": null,
     "waitingFor": null,
+    "closeProposed": false,
+    "codeEngine": "auto",
     "bot": null,
     "waits": {
       "approvals": 0,

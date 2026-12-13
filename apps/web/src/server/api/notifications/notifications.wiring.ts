@@ -13,6 +13,7 @@ import { ownerOrNone } from "../bots/bots.owner";
 import type { SettledStep } from "../bots/bots.settled";
 import {
   approvalActions,
+  morningBrief,
   approvalRequested,
   credentialRequested,
   inputReminder,
@@ -193,6 +194,14 @@ export type RoutineOutcome =
       first: boolean;
       pausedReason: string | null;
     };
+
+export function notifyMorningBrief(
+  text: string,
+  day: string,
+  notifier: Pick<Notifier, "notify"> = notificationService,
+): void {
+  notifier.notify(morningBrief(text, day));
+}
 
 export function notifyVaultAlert(
   kind: EventVaultAlertKind,

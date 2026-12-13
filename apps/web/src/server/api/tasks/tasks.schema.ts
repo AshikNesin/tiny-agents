@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { taskMachine } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
+import { DISMISS_REASONS } from "../../../shared/checkin";
+import { CODE_ENGINES } from "../../../shared/task-state";
 
 const TASK_STATUSES = taskMachine.states;
 const TASK_PRIORITIES = [
@@ -25,6 +27,7 @@ export const updateTaskSchema = z
     status: z.enum(TASK_STATUSES).optional(),
     priority: z.enum(TASK_PRIORITIES).optional(),
     dueAt: z.coerce.date().nullish(),
+    codeEngine: z.enum(CODE_ENGINES).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "No fields to update" });
 
@@ -33,6 +36,10 @@ export const handOverSchema = z.object({
   botId: z.string().min(1).max(64).optional(),
   watch: z.boolean().optional(),
 });
+
+export const dismissSchema = z.object({ reason: z.enum(DISMISS_REASONS).optional() });
+
+export const moveSchema = z.object({ botId: z.string().min(1).max(64) });
 
 export const replySchema = z.object({
   text: z.string().trim().min(1, "A reply needs some text").max(8000),

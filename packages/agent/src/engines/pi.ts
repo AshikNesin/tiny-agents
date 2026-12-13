@@ -16,7 +16,8 @@ import { gateHooksOf } from "../approvals";
 import { loadHistory, type ConversationStore } from "../conversation-store";
 import type { AgentEngine, EnginePost, EngineSubmission } from "../engine";
 import { toJson } from "../durable-json";
-import { ownerOnlyOf, type ToolGate } from "../gate";
+import { actionClassOfRegistration, classified, ownerOnlyOf, type ToolGate } from "../gate";
+import type { Capability } from "../capabilities";
 import type { GateUserMessage } from "../policy";
 import { ChatProjection, unansweredOf, type ProjectionSnapshot } from "../projection";
 import { REVIEW_ENTRY_LOOKBACK } from "../reviewer";
@@ -295,13 +296,17 @@ function docKey(view: ConversationView, kind: string): string {
 }
 
 export function gateExtension(
-  extension: Extension,
+  capability: Pick<Capability, "extension" | "tools">,
   gate: ToolGate,
   userMessages: (conversation: number) => Promise<readonly GateUserMessage[]>,
 ): Extension {
+  const { extension } = capability;
+  const info = new Map(capability.tools.map((tool) => [tool.name, tool]));
   return {
     ...extension,
-    tools: extension.tools?.map((tool) => gateTool(tool, gate, userMessages)),
+    tools: extension.tools?.map((tool) =>
+      gateTool(classified(tool, info.get(tool.name)), gate, userMessages),
+    ),
   };
 }
 
@@ -319,6 +324,7 @@ function gateTool(
         {
           name: tool.name,
           args,
+          actionClass: actionClassOfRegistration(tool),
           replaySafe: tool.replay === "safe",
           ownerOnly: ownerOnlyOf(tool),
           hooks,

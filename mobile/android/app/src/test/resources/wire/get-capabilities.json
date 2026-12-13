@@ -117,7 +117,8 @@
           "label": "Updated memory",
           "askLabel": "update memory",
           "description": "Write or update a Markdown memory page",
-          "allowByDefault": true
+          "allowByDefault": true,
+          "prepare": true
         },
         {
           "name": "memory_search",
@@ -130,7 +131,8 @@
           "name": "memory_delete",
           "label": "Deleted memory",
           "askLabel": "delete a memory page",
-          "description": "Delete a memory page"
+          "description": "Delete a memory page",
+          "askOnly": true
         }
       ]
     },
@@ -145,7 +147,8 @@
           "name": "create_task",
           "label": "Added task",
           "askLabel": "add a task",
-          "description": "Create a task"
+          "description": "Create a task",
+          "prepare": true
         },
         {
           "name": "list_tasks",
@@ -158,19 +161,22 @@
           "name": "update_task",
           "label": "Updated task",
           "askLabel": "update a task",
-          "description": "Update a task"
+          "description": "Update a task",
+          "prepare": true
         },
         {
           "name": "complete_task",
           "label": "Completed task",
           "askLabel": "complete a task",
-          "description": "Mark a task done"
+          "description": "Mark a task done",
+          "prepare": true
         },
         {
           "name": "delete_task",
           "label": "Deleted task",
           "askLabel": "delete a task",
-          "description": "Delete a task"
+          "description": "Delete a task",
+          "askOnly": true
         }
       ]
     },
@@ -204,7 +210,8 @@
           "name": "delete_routine",
           "label": "Deleted routine",
           "askLabel": "delete a routine",
-          "description": "Delete a routine"
+          "description": "Delete a routine",
+          "askOnly": true
         },
         {
           "name": "run_routine_now",
@@ -242,14 +249,16 @@
           "label": "Saved artifact",
           "askLabel": "save an artifact",
           "description": "Create an artifact, or replace one whole",
-          "allowByDefault": true
+          "allowByDefault": true,
+          "prepare": true
         },
         {
           "name": "artifact_edit",
           "label": "Edited artifact",
           "askLabel": "edit an artifact",
           "description": "Change part of an artifact",
-          "allowByDefault": true
+          "allowByDefault": true,
+          "prepare": true
         },
         {
           "name": "artifact_read",

@@ -108,6 +108,10 @@ that the code alone cannot show.
 | 0090 | [A bot checks in on its own and suggests work](0090-bots-check-in-and-suggest-work.md)                                                                      | accepted (builds on 0088)                                      |
 | 0091 | [Home is the one list of open work](0091-home-is-the-one-list-of-open-work.md)                                                                              | accepted (builds on 0089)                                      |
 | 0092 | [A watch is a task that keeps looking, and self-started turns have a daily limit](0092-a-watch-is-a-task-that-keeps-looking.md)                             | accepted (builds on 0090)                                      |
+| 0093 | [Answer on Home, a fourth level, and the tool pages move into the menu](0093-answer-on-home-and-the-fourth-level.md)                                        | accepted (builds on 0090, 0091, 0092)                          |
+| 0094 | [Close in one tap, held suggestions, and the morning brief](0094-close-in-one-tap-held-suggestions-and-the-brief.md)                                        | accepted (builds on 0090, 0093)                                |
+| 0095 | [One unit of work: routine trouble, review verdicts, and where code runs](0095-one-unit-of-work.md)                                                         | accepted (builds on 0093, 0094)                                |
+| 0096 | [Action classes, watch webhooks, and check-ins that read the repository](0096-action-classes-watch-hooks-and-repository-check-ins.md)                       | accepted (builds on 0090, 0092, 0093)                          |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                    |
 

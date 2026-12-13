@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `code_engine` text DEFAULT 'auto' NOT NULL;

@@ -7,16 +7,20 @@ import * as taskService from "./tasks.service";
 import {
   createTaskSchema,
   handOverSchema,
+  dismissSchema,
+  moveSchema,
   replySchema,
   taskApprovalSchema,
   updateTaskSchema,
 } from "./tasks.schema";
+import { watchHookUrl } from "./tasks.hooks";
 import { viewTask, viewTasks } from "./tasks.view";
 import {
   answerTaskQuestions,
   decideTaskApproval,
   dismissSuggestion,
   handOver,
+  moveTask,
   readTaskThread,
   replyToTask,
   startSuggested,
@@ -74,9 +78,21 @@ router.on(E.start, "signedIn", async (c) => {
   return reply(c, await startSuggested(tasksHost(), id));
 });
 
+router.on(E.hook, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, { url: await watchHookUrl(id) });
+});
+
+router.on(E.move, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const { botId } = await parseBody(c, moveSchema);
+  return reply(c, await moveTask(tasksHost(), id, botId));
+});
+
 router.on(E.dismiss, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  await dismissSuggestion(id);
+  const { reason } = await parseBody(c, dismissSchema);
+  await dismissSuggestion(id, reason ?? null);
   return reply(c, { deleted: true as const });
 });
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.30.0
+
+### Minor Changes
+
+- A watch's menu makes a webhook URL that makes its bot look at once, and the dial's levels say what each one lets a bot do.
+
+## 0.29.0
+
+### Minor Changes
+
+- Choose where a task's code runs, and reply on a task that went wrong to start the bot on it.
+
+## 0.28.0
+
+### Minor Changes
+
+- Close a finished task in one tap, dismiss with a reason, and move a task to the other bot that fits
+
+## 0.27.0
+
+### Minor Changes
+
+- Tasks screen works like Home: hand over, answer in place, task threads, and the Works on its own setting
+
+## 0.26.6
+
+### Patch Changes
+
+- Bots can be set to do it and tell you, and tasks can move between bots
+
 ## 0.26.5
 
 ### Patch Changes

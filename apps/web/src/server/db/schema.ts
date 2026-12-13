@@ -19,7 +19,7 @@ import type { TaskStatus } from "../../shared/machines/task";
 import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
 import type { Autonomy } from "../../shared/autonomy";
 import type { CheckinOutcome, SelfStartKind } from "../../shared/checkin";
-import type { TaskOrigin } from "../../shared/task-state";
+import type { CodeEngine, TaskOrigin } from "../../shared/task-state";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
 import { codeProjects } from "./schema.code";
@@ -47,7 +47,13 @@ export const tasks = sqliteTable(
     trouble: text("trouble"),
     waitingFor: text("waiting_for"),
     dismissedAt: ms("dismissed_at"),
+    dismissReason: text("dismiss_reason"),
     followedUpAt: ms("followed_up_at"),
+    closeProposed: bool("close_proposed").notNull().default(false),
+    held: bool("held").notNull().default(false),
+    rank: integer("rank").notNull().default(0),
+    codeEngine: text("code_engine").$type<CodeEngine>().notNull().default("auto"),
+    hookTokenHash: text("hook_token_hash").unique(),
     ...timestamps,
   },
   (t) => [index("tasks_status_due_at_idx").on(t.status, t.dueAt)],
@@ -75,6 +81,7 @@ export const bots = sqliteTable("bots", {
   autoReview: bool("auto_review").notNull().default(false),
   yoloByDefault: bool("yolo_by_default").notNull().default(false),
   autonomy: text("autonomy").$type<Autonomy>().notNull().default("prepare"),
+  home: bool("home").notNull().default(false),
   memoryCapturedThrough: ms("memory_captured_through"),
   memoryTidiedAt: ms("memory_tidied_at"),
   pinnedAt: ms("pinned_at"),
@@ -102,6 +109,7 @@ export const botCheckins = sqliteTable("bot_checkins", {
     .references(() => bots.id, { onDelete: "cascade" }),
   digest: text("digest").notNull(),
   outcome: text("outcome").$type<CheckinOutcome>().notNull(),
+  quiet: integer("quiet").notNull().default(0),
   checkedAt: ms("checked_at").notNull(),
 });
 

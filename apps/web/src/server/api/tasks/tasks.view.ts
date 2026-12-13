@@ -1,6 +1,6 @@
-import { and, asc, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { AgentRuntime } from "@tiny-agents/agent";
-import { bots, codeHandoffs, db } from "../../db";
+import { bots, codeHandoffs, codeThreads, db } from "../../db";
 import type { TaskBotRef, TaskCodeRun, TaskData } from "../../../shared/api/tasks";
 import { taskState } from "../../../shared/task-state";
 import type { TaskRow } from "./tasks.service";
@@ -29,8 +29,10 @@ async function codeRuns(conversations: string[]): Promise<Map<string, TaskCodeRu
       title: codeHandoffs.title,
       task: codeHandoffs.task,
       status: codeHandoffs.status,
+      attention: codeThreads.attention,
     })
     .from(codeHandoffs)
+    .leftJoin(codeThreads, eq(codeThreads.id, codeHandoffs.threadId))
     .where(
       and(inArray(codeHandoffs.conversationId, conversations), isNotNull(codeHandoffs.threadId)),
     )
@@ -42,6 +44,7 @@ async function codeRuns(conversations: string[]): Promise<Map<string, TaskCodeRu
       threadId: row.threadId,
       title: row.title ?? row.task,
       running: row.status !== "finished",
+      attention: row.attention,
     });
     runs.set(row.conversationId, list);
   }
@@ -59,7 +62,7 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
       ref === undefined
         ? { approvals: 0, questions: 0 }
         : { approvals: rt.pendingApprovals(ref), questions: rt.pendingQuestions(ref) };
-    const { botId, followedUpAt: _followedUpAt, ...rest } = row;
+    const { botId, followedUpAt: _followedUpAt, rank: _rank, ...rest } = row;
     return {
       ...rest,
       bot: botId ? (refs.get(botId) ?? null) : null,
@@ -72,7 +75,8 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
         busy:
           (row.conversationId !== null && busy.has(row.conversationId)) ||
           code.some((run) => run.running),
-        waits: waits.approvals + waits.questions,
+        waits:
+          waits.approvals + waits.questions + code.filter((run) => run.attention !== null).length,
         trouble: row.trouble,
         waitingFor: row.waitingFor,
         result: row.result,

@@ -4,13 +4,41 @@ export type CheckinOutcome =
   | "suggested"
   | "repeat"
   | "over_budget"
-  | "no_model";
+  | "held"
+  | "no_model"
+  | "backed_off";
 
 const CHECKIN_HOURS = [8, 11, 14, 17, 20] as const;
 export const SUGGESTIONS_PER_DAY = 3;
 export const FOLLOW_UP_AFTER_MS = 20 * 60 * 60 * 1000;
 export const FOLLOW_UPS_PER_CHECKIN = 2;
-export const SELF_STARTS_PER_DAY = 20;
+export const QUIET_AFTER = 3;
+export const HELD_MAX = 6;
+export const DISMISS_REASONS = ["Not relevant", "Already done", "Not now"] as const;
+export type DismissReason = (typeof DISMISS_REASONS)[number];
+const NOT_NOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function offerAgain(reason: string | null, dismissedAt: Date | null, now: Date): boolean {
+  return (
+    reason === "Not now" &&
+    dismissedAt !== null &&
+    now.getTime() - dismissedAt.getTime() >= NOT_NOW_MS
+  );
+}
+const SELF_STARTS_PER_DAY = 20;
+const SELF_STARTS_MAX = 500;
+
+export function selfStartsProblem(value: string): string | undefined {
+  return /^\d+$/.test(value) && Number(value) <= SELF_STARTS_MAX
+    ? undefined
+    : `Give a whole number from 0 to ${SELF_STARTS_MAX}. 0 stops bots starting anything on their own.`;
+}
+
+export function selfStartLimit(setting: string | undefined): number {
+  return setting !== undefined && selfStartsProblem(setting) === undefined
+    ? Number(setting)
+    : SELF_STARTS_PER_DAY;
+}
 export const NOTHING_NEW = "NOTHING NEW";
 export const NEXT_LOOK = "its next look";
 
@@ -53,7 +81,11 @@ export function startOfLocalDay(now: Date, timeZone: string): Date {
   return new Date(now.getTime() - hour * 3_600_000 - intoHourMs);
 }
 
-export type Verdict = { kind: "nothing" } | { kind: "suggest"; title: string; why: string };
+export type Verdict =
+  | { kind: "nothing" }
+  | { kind: "suggest"; title: string; why: string; rank: number };
+
+const RANKS: Record<string, number> = { low: 0, normal: 1, high: 2 };
 
 const TITLE_CHARS = 120;
 const WHY_CHARS = 300;
@@ -66,7 +98,13 @@ export function parseVerdict(reply: string): Verdict {
   const title = /^SUGGEST:\s*(.+)$/i.exec(lines[0] ?? "")?.[1]?.trim();
   if (!title) return { kind: "nothing" };
   const why = /^WHY:\s*(.+)$/i.exec(lines[1] ?? "")?.[1]?.trim() ?? "";
-  return { kind: "suggest", title: title.slice(0, TITLE_CHARS), why: why.slice(0, WHY_CHARS) };
+  const urgency = /^URGENCY:\s*(\w+)/i.exec(lines[2] ?? "")?.[1]?.toLowerCase() ?? "normal";
+  return {
+    kind: "suggest",
+    title: title.slice(0, TITLE_CHARS),
+    why: why.slice(0, WHY_CHARS),
+    rank: RANKS[urgency] ?? 1,
+  };
 }
 
 export function sameTitle(a: string, b: string): boolean {

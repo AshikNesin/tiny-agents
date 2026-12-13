@@ -400,7 +400,7 @@ export function createAttachmentsToolkit(
       label: "Copied an attachment to the sandbox",
       askLabel: "copy an attachment to the sandbox",
       summary: "Copy an attached file to the sandbox VM",
-      policy: { readOnly: false },
+      policy: { prepare: true },
       description:
         "Copy an attached file's original bytes to the sandbox so you can work on it with real tools (pandas, unzip, pdftotext, ffprobe, …) via exec. " +
         "Default destination: attachments/<id>/<name> under the sandbox user's home. Returns the path and SHA-256.",

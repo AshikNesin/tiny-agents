@@ -30,21 +30,15 @@ test.describe("Terminal auth + navigation", () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test("the sidebar lists Terminal and the ⌘K palette navigates to it", async ({ page }) => {
+  test("the account menu lists Terminal and the ⌘K palette navigates to it", async ({ page }) => {
     await page.route("**/api/v1/terminal/sessions", (route) =>
       json(route, 200, { success: true, data: { status: { kind: "ready" }, sessions: [] } }),
     );
     await login(page);
 
-    const sandbox = await page.request.put("/api/v1/features/sandbox", {
-      data: { on: true },
-    });
-    expect(sandbox.ok()).toBeTruthy();
-    await page.reload();
-
-    await expect(
-      page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: "Terminal" }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Account and navigation" }).click();
+    await expect(page.getByRole("menuitem", { name: "Terminal" })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog");

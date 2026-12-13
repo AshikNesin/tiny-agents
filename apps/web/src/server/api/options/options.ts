@@ -23,6 +23,7 @@ import {
   type OptionView,
   type PlaceSocket,
 } from "../../../shared/api/options";
+import { selfStartsProblem } from "../../../shared/checkin";
 import { isTimeZone } from "../../../shared/routines-schedule";
 
 export type EnvName = {
@@ -166,6 +167,14 @@ const OPTIONS: Record<OptionKey, CoreOptionDef> = {
     label: "Time zone",
     hint: "The time zone bots use for today's date, and routines without their own. Empty uses the server's.",
     placeholder: "Asia/Kolkata",
+  },
+  selfStartsPerDay: {
+    problem: selfStartsProblem,
+    feature: "clock",
+    restarts: [],
+    label: "Turns bots may start on their own each day",
+    hint: "Counts a watch's looks, follow-ups and suggestions a bot starts itself, across all bots. Past it they wait for you until tomorrow. Empty uses 20.",
+    placeholder: "20",
   },
 };
 

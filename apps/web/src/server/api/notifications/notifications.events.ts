@@ -39,12 +39,20 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     label: "Bot messages",
     description: "A bot messaged you while you were away, after work you didn't start yourself.",
     category: "notify",
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
   {
     event: "routine.succeeded",
     label: "Routine messages",
     description: "A quiet push with what a routine sent you. Runs with nothing new send none.",
+    category: "notify",
+    defaultEnabled: false,
+  },
+  {
+    event: "brief.morning",
+    label: "Morning brief",
+    description:
+      "One quiet push each morning with what needs you, what finished and what is suggested.",
     category: "notify",
     defaultEnabled: true,
   },
@@ -67,7 +75,7 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     label: "Long reply finished",
     description: "A long-running reply finished while you were away.",
     category: "notify",
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
   {
     event: "shelley.update",
@@ -75,7 +83,7 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     description:
       "A coding agent's conversation you follow (Native, Claude Code) finished, failed or asked for you while you were away.",
     category: "notify",
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
   {
     event: "code.autofix",
@@ -91,7 +99,7 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     description:
       "A Code pull request's checks went green or failed (with Auto-fix off), or it merged.",
     category: "notify",
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
   {
     event: "vault.alert",
@@ -268,6 +276,20 @@ export function routineMessage(run: RoutineRunRef, text?: string | null): Notifi
     ttlSeconds: 24 * 60 * 60,
     dedupeKey: `routine:${run.runId}:delivered`,
     botId: run.bot.id,
+  };
+}
+
+export function morningBrief(text: string, day: string): Notification {
+  return {
+    event: "brief.morning",
+    category: "notify",
+    title: "Morning brief",
+    message: text,
+    path: "/tasks",
+    urlTitle: "Open Home",
+    priority: -1,
+    ttlSeconds: 12 * 60 * 60,
+    dedupeKey: `brief:${day}`,
   };
 }
 

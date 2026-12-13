@@ -1,7 +1,8 @@
 import type { OwnerAnswer, OwnerQuestion } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
-import type { TaskOrigin, TaskState } from "../task-state";
+import type { DismissReason } from "../checkin";
+import type { CodeEngine, TaskOrigin, TaskState } from "../task-state";
 import type { Deleted } from "./common";
 import { endpoint } from "./endpoint";
 
@@ -24,6 +25,8 @@ export interface TaskData {
   result: string | null;
   trouble: string | null;
   waitingFor: string | null;
+  closeProposed: boolean;
+  codeEngine: CodeEngine;
   waits: { approvals: number; questions: number };
   code: TaskCodeRun[];
 }
@@ -32,6 +35,11 @@ export interface TaskCodeRun {
   threadId: string;
   title: string;
   running: boolean;
+  attention: string | null;
+}
+
+export interface TaskMoveBody {
+  botId: string;
 }
 
 export interface TaskBotRef {
@@ -50,6 +58,11 @@ export interface TaskHandOverBody {
 export interface TaskHandOverData {
   task: TaskData;
   routed: "chosen" | "matched" | "fallback";
+  alternative: TaskBotRef | null;
+}
+
+export interface TaskDismissBody {
+  reason?: DismissReason;
 }
 
 export type TaskHandOver = Jsonified<TaskHandOverData>;
@@ -92,9 +105,20 @@ export interface TaskUpdateBody {
   status?: TaskStatus;
   priority?: TaskPriority;
   dueAt?: string | null;
+  codeEngine?: CodeEngine;
 }
 
-export type TaskCreateBody = TaskUpdateBody & { title: string };
+export type TaskCreateBody = Omit<TaskUpdateBody, "codeEngine"> & { title: string };
+
+export interface TaskHookData {
+  url: string;
+}
+
+export interface WatchHookAccepted {
+  fired: boolean;
+}
+
+export const watchHook = endpoint<WatchHookAccepted>()("post", "/watches/hooks/:token");
 
 export const taskEndpoints = {
   list: endpoint<Task[]>()("get", "/tasks"),
@@ -105,7 +129,8 @@ export const taskEndpoints = {
   thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
   start: endpoint<Task>()("post", "/tasks/:id/start"),
-  dismiss: endpoint<Deleted>()("post", "/tasks/:id/dismiss"),
+  dismiss: endpoint<Deleted, TaskDismissBody>()("post", "/tasks/:id/dismiss"),
+  move: endpoint<Task, TaskMoveBody>()("post", "/tasks/:id/move"),
   decide: endpoint<{ decided: TaskApprovalBody["decision"] }, TaskApprovalBody>()(
     "post",
     "/tasks/:id/approvals/:taskId",
@@ -114,4 +139,5 @@ export const taskEndpoints = {
     "post",
     "/tasks/:id/questions/:taskId",
   ),
+  hook: endpoint<TaskHookData>()("post", "/tasks/:id/hook"),
 };

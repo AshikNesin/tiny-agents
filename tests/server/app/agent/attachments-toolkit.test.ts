@@ -1,3 +1,5 @@
+import { defaultPermission } from "../../../../packages/agent/src/wire";
+import { actionClassOf } from "../../../../packages/agent/src/capabilities";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vite-plus/test";
@@ -248,9 +250,9 @@ describe("copy_attachment_to_sandbox", () => {
       "copy_attachment_to_sandbox",
     );
     const withSandbox = createAttachmentsToolkit(store(), { sandbox: fakeSandboxConnection() });
-    expect(withSandbox.tools.find((t) => t.name === "copy_attachment_to_sandbox")).toMatchObject({
-      readOnly: false,
-    });
+    const copy = withSandbox.tools.find((t) => t.name === "copy_attachment_to_sandbox")!;
+    expect(defaultPermission(copy)).toBe("ask");
+    expect(actionClassOf(copy)).toBe("prepare");
   });
 
   it("writes the original bytes under attachments/<id>/ and reports the hash", async () => {

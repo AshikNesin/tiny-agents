@@ -102,6 +102,13 @@ data class OwnerQuestion(
     val multiple: Boolean,
 )
 
+internal fun ownerQuestion(json: JSONObject) = OwnerQuestion(
+    question = json.string("question"),
+    description = json.stringOrNull("description"),
+    options = json.arr("options").mapObjects { o -> QuestionOption(o.string("label"), o.stringOrNull("description")) },
+    multiple = json.bool("multiple"),
+)
+
 data class OwnerAnswer(val selected: List<String>, val text: String? = null) {
     fun toJson(): JSONObject = jsonOfNotNull("selected" to selected, "text" to text?.takeIf { it.isNotBlank() })
 }
@@ -175,14 +182,7 @@ data class ToolCall(
             code = json.objOrNull("code")?.let {
                 CodeThread(it.string("threadId"), it.string("harness"), it.stringOrNull("title"), it.stringOrNull("cwd"), it.string("url"))
             },
-            questions = json.arrOrNull("questions")?.mapObjects { q ->
-                OwnerQuestion(
-                    question = q.string("question"),
-                    description = q.stringOrNull("description"),
-                    options = q.arr("options").mapObjects { o -> QuestionOption(o.string("label"), o.stringOrNull("description")) },
-                    multiple = q.bool("multiple"),
-                )
-            },
+            questions = json.arrOrNull("questions")?.mapObjects(::ownerQuestion),
             answers = json.arrOrNull("answers")?.mapObjects { a -> OwnerAnswer(a.arr("selected").strings(), a.stringOrNull("text")) },
         )
     }

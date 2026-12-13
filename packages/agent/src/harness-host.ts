@@ -24,7 +24,13 @@ import {
 } from "./capabilities";
 import { loadHistory } from "./conversation-store";
 import { toJson } from "./durable-json";
-import { ownerOnlyOf, ranToResult, type ToolGate } from "./gate";
+import {
+  actionClassOfRegistration,
+  classified,
+  ownerOnlyOf,
+  ranToResult,
+  type ToolGate,
+} from "./gate";
 import { PI_ONLY_TOOL_NAMES } from "./tools-primitive";
 import type { GateUserMessage } from "./policy";
 import { secretRedactor } from "./redact";
@@ -212,7 +218,7 @@ function toolSurface(
         ownerOnly: ownerOnlyOf(registration),
         chatOnly: info.chatOnly === true,
       });
-      runners.set(info.name, registration);
+      runners.set(info.name, classified(registration, info));
     }
   }
   return { tools, permissions, runners };
@@ -251,6 +257,7 @@ async function runTool(
         {
           name: call.name,
           args: call.args,
+          actionClass: runner ? actionClassOfRegistration(runner) : "commit",
           replaySafe: runner?.replay === "safe",
           ownerOnly: runner ? ownerOnlyOf(runner) : false,
           hooks: runner ? gateHooksOf(runner) : undefined,

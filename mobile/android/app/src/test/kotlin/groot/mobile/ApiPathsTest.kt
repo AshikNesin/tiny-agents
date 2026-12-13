@@ -161,8 +161,17 @@ class ApiPathsTest {
         call("routineRuns") { api.routineRuns(id) }
         call("tasks") { api.tasks() }
         call("createTask") { api.createTask("T", "d", "high") }
-        call("updateTask") { api.updateTask(id, "T", "d", "done", "low") }
+        call("updateTask") { api.updateTask(id, "T", "d", "done", "low", codeEngine = "t3") }
         call("deleteTask") { api.deleteTask(id) }
+        call("handOverTask") { api.handOverTask("Book a flight", id, watch = true) }
+        call("taskThread") { api.taskThread(id) }
+        call("replyToTask") { api.replyToTask(id, "ok") }
+        call("startTask") { api.startTask(id) }
+        call("dismissTask") { api.dismissTask(id, "Not now") }
+        call("watchHook") { api.watchHook(id) }
+        call("moveTask") { api.moveTask(id, "b2") }
+        call("decideTaskApproval") { api.decideTaskApproval(id, 4, true) }
+        call("answerTaskQuestions") { api.answerTaskQuestions(id, 4, listOf(OwnerAnswer(listOf("Aisle")))) }
         call("skills") { api.skills() }
         call("createSkill") { api.createSkill("s", "d", "b") }
         call("updateSkill") { api.updateSkill(id, "s", "d", "b", listOf("b1"), false, 1) }

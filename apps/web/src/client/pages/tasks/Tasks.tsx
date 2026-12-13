@@ -5,11 +5,11 @@ import {
   ArrowUp,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Circle,
   Code2,
   Eye,
   Flag,
-  GitPullRequest,
   Lightbulb,
   ListTodo,
   MessageSquare,
@@ -18,6 +18,12 @@ import { Button } from "@groot/ui/button";
 import { Textarea } from "@groot/ui/textarea";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Card } from "@groot/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@groot/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
@@ -27,23 +33,21 @@ import { taskStateLabels } from "../../../shared/task-state";
 import { statusTextClass } from "../../components/MachineStatusBadge";
 import { threadPath } from "../../lib/code/api";
 import { statusLine } from "../../lib/code/list";
-import { reviewPath } from "../../lib/code/projects";
 import { errorMessage } from "../../lib/errors";
-import {
-  botLine,
-  briefOf,
-  reviewLine,
-  taskLine,
-  type InboxRow,
-  type InboxSection,
-} from "../../lib/task-inbox";
+import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { parseQuickTask } from "../../lib/task-quick-add";
+import { briefOf } from "../../../shared/brief";
+import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
+import { useRoutineList } from "../../queries/routines";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { TaskEditor } from "./TaskEditor";
+import { TaskReviewRow } from "./TaskReviewRow";
+import { TaskScheduled, scheduledFor } from "./TaskScheduled";
+import { TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
 
-type Tab = "inbox" | "done";
+type Tab = "inbox" | "scheduled" | "done";
 
 const ANY_BOT = "any";
 
@@ -100,6 +104,7 @@ export function Tasks() {
     if (task && (task.bot || task.conversationId)) navigate(`/tasks/${id}`);
     else setOpenId(id);
   };
+  const scheduled = scheduledFor(useRoutineList().latest, only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   const handOver = async () => {
@@ -107,7 +112,7 @@ export function Tasks() {
     if (!request || busy) return;
     setBusy(true);
     try {
-      const { task, routed } = await mutations.handOver.mutateAsync({
+      const { task, routed, alternative } = await mutations.handOver.mutateAsync({
         text: request,
         ...(only ? { botId: only } : botId === ANY_BOT ? {} : { botId }),
         ...(watching ? { watch: true } : {}),
@@ -118,11 +123,29 @@ export function Tasks() {
       toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
         description: task.title,
         action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
+        ...(alternative
+          ? {
+              cancel: {
+                label: `Move to ${alternative.name}`,
+                onClick: () => void moveTo(task.id, alternative.id, alternative.name),
+              },
+            }
+          : {}),
       });
     } catch (error) {
       toast.error(errorMessage(error, "Failed to hand this over"));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const moveTo = async (id: string, botId: string, name: string) => {
+    try {
+      await mutations.move.mutateAsync({ id, botId });
+      await refresh();
+      toast.success(`Moved to ${name}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to move the task"));
     }
   };
 
@@ -164,9 +187,9 @@ export function Tasks() {
     }
   };
 
-  const dismiss = async (task: Task) => {
+  const dismiss = async (task: Task, reason?: DismissReason) => {
     try {
-      await mutations.dismiss.mutateAsync(task.id);
+      await mutations.dismiss.mutateAsync({ id: task.id, ...(reason ? { reason } : {}) });
       await refresh();
     } catch (error) {
       toast.error(errorMessage(error, "Failed to dismiss it"));
@@ -293,6 +316,7 @@ export function Tasks() {
         {(
           [
             ["inbox", "Inbox", inboxCount],
+            ["scheduled", "Scheduled", scheduled.length],
             ["done", "Done", done.length],
           ] as const
         ).map(([key, label, count]) => (
@@ -329,6 +353,8 @@ export function Tasks() {
         />
       ) : resource.status === "loading" ? (
         <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>
+      ) : tab === "scheduled" ? (
+        <TaskScheduled routines={scheduled} />
       ) : tab === "done" ? (
         done.length === 0 ? (
           <EmptyState
@@ -358,6 +384,9 @@ export function Tasks() {
             section={section}
             onOpen={show}
             onToggle={toggle}
+            onChanged={async () => {
+              await refresh();
+            }}
             suggestions={suggestions}
           />
         ))
@@ -378,18 +407,20 @@ export function Tasks() {
 
 interface SuggestionActions {
   onStart: (task: Task) => Promise<void>;
-  onDismiss: (task: Task) => Promise<void>;
+  onDismiss: (task: Task, reason?: DismissReason) => Promise<void>;
 }
 
 function InboxGroup({
   section,
   onOpen,
   onToggle,
+  onChanged,
   suggestions,
 }: {
   section: InboxSection;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
 }) {
   const headingId = `tasks-${section.state}`;
@@ -413,6 +444,7 @@ function InboxGroup({
               row={row}
               onOpen={onOpen}
               onToggle={onToggle}
+              onChanged={onChanged}
               suggestions={suggestions}
             />
           ))}
@@ -426,17 +458,30 @@ function InboxItem({
   row,
   onOpen,
   onToggle,
+  onChanged,
   suggestions,
 }: {
   row: InboxRow;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
 }) {
   if (row.kind === "task" && row.task.state === "suggested") {
     return <SuggestionRow task={row.task} {...suggestions} />;
   }
+  if (row.kind === "task" && row.task.state === "needs_you") {
+    return (
+      <>
+        <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />
+        <li className="list-none">
+          <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
+        </li>
+      </>
+    );
+  }
   if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
+  if (row.kind === "review") return <TaskReviewRow review={row.review} />;
   const link =
     row.kind === "bot"
       ? {
@@ -446,21 +491,13 @@ function InboxItem({
           line: botLine(row.bot),
           where: "Chat",
         }
-      : row.kind === "review"
-        ? {
-            to: reviewPath(row.review.id),
-            icon: GitPullRequest,
-            title: row.review.title,
-            line: reviewLine(row.review),
-            where: "Review",
-          }
-        : {
-            to: threadPath(row.thread.id),
-            icon: Code2,
-            title: row.thread.title,
-            line: statusLine(row.thread),
-            where: "Code",
-          };
+      : {
+          to: threadPath(row.thread.id),
+          icon: Code2,
+          title: row.thread.title,
+          line: statusLine(row.thread),
+          where: "Code",
+        };
   return (
     <li>
       <Link to={link.to} className={ROW}>
@@ -477,9 +514,9 @@ function InboxItem({
 
 function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & SuggestionActions) {
   const [busy, setBusy] = useState(false);
-  const run = async (action: (task: Task) => Promise<void>) => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
-    await action(task);
+    await action();
     setBusy(false);
   };
   return (
@@ -498,15 +535,39 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
           variant="ghost"
           disabled={busy}
           aria-label={`Dismiss "${task.title}"`}
-          onClick={() => void run(onDismiss)}
+          onClick={() => void run(() => onDismiss(task))}
         >
           Dismiss
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                aria-label={`Dismiss "${task.title}" with a reason`}
+              />
+            }
+          >
+            <ChevronDown className="size-4" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {DISMISS_REASONS.map((reason) => (
+              <DropdownMenuItem
+                key={reason}
+                onSelect={() => void run(() => onDismiss(task, reason))}
+              >
+                {reason}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           size="sm"
           disabled={busy}
           aria-label={`Start "${task.title}"`}
-          onClick={() => void run(onStart)}
+          onClick={() => void run(() => onStart(task))}
         >
           Start
         </Button>
@@ -576,6 +637,16 @@ function TaskRow({
           </span>
         )}
         {task.bot?.name}
+        {task.state === "review" && task.closeProposed && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`Close "${task.title}"`}
+            onClick={() => void onToggle(task)}
+          >
+            Close
+          </Button>
+        )}
       </span>
     </li>
   );

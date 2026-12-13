@@ -1,3 +1,4 @@
+import type { DismissReason } from "../../shared/checkin";
 import { useEffect, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type {
@@ -101,8 +102,14 @@ export function useTaskMutations() {
     ...RESOURCE_MUTATION,
   });
   const dismiss = useMutation({
-    mutationFn: (id: string) => tasksApi.dismiss({ params: { id } }),
+    mutationFn: ({ id, reason }: { id: string; reason?: DismissReason }) =>
+      tasksApi.dismiss({ params: { id }, body: reason ? { reason } : {} }),
     ...RESOURCE_MUTATION,
   });
-  return { create, update, remove, handOver, reply, decide, answer, start, dismiss };
+  const move = useMutation({
+    mutationFn: ({ id, botId }: { id: string; botId: string }) =>
+      tasksApi.move({ params: { id }, body: { botId } }),
+    ...RESOURCE_MUTATION,
+  });
+  return { create, update, remove, handOver, reply, decide, answer, start, dismiss, move };
 }

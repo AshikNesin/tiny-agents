@@ -11,9 +11,28 @@ export interface ToolInfo {
   readOnly?: boolean;
   allowByDefault?: boolean;
   askOnly?: boolean;
+  prepare?: boolean;
   unattendedOnly?: boolean;
   chatOnly?: boolean;
   vault?: boolean;
+}
+
+export const ACTION_CLASSES = ["look", "prepare", "commit", "always"] as const;
+export type ActionClass = (typeof ACTION_CLASSES)[number];
+export type TrustedClass = Exclude<ActionClass, "look" | "always">;
+
+export function actionClassOf(
+  tool: Pick<ToolInfo, "readOnly" | "askOnly" | "prepare" | "vault">,
+): ActionClass {
+  if (tool.askOnly || tool.vault) return "always";
+  if (tool.readOnly) return "look";
+  if (tool.prepare) return "prepare";
+  return "commit";
+}
+
+export function withinTrust(actionClass: ActionClass, upTo: TrustedClass): boolean {
+  if (actionClass === "always") return false;
+  return ACTION_CLASSES.indexOf(actionClass) <= ACTION_CLASSES.indexOf(upTo);
 }
 
 type CapabilityKind = "toolkit" | "skills" | "connection";

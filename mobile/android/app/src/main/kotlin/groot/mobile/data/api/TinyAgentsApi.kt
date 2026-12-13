@@ -323,14 +323,56 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun createTask(title: String, description: String = "", priority: String = "medium"): OwnerTask =
         OwnerTask.from(client.postObject("/tasks", jsonOf("title" to title, "description" to description, "priority" to priority)))
 
-    suspend fun updateTask(id: String, title: String? = null, description: String? = null, status: String? = null, priority: String? = null): OwnerTask =
+    suspend fun updateTask(
+        id: String,
+        title: String? = null,
+        description: String? = null,
+        status: String? = null,
+        priority: String? = null,
+        codeEngine: String? = null,
+    ): OwnerTask =
         OwnerTask.from(
-            client.patch("/tasks/${enc(id)}", jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority))
+            client.patch(
+                "/tasks/${enc(id)}",
+                jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority, "codeEngine" to codeEngine),
+            )
                 as? JSONObject ?: JSONObject(),
         )
 
     suspend fun deleteTask(id: String) {
         client.delete("/tasks/${enc(id)}")
+    }
+
+    suspend fun handOverTask(text: String, botId: String? = null, watch: Boolean = false): TaskHandOver =
+        TaskHandOver.from(client.postObject("/tasks/hand-over", jsonOfNotNull("text" to text, "botId" to botId, "watch" to watch.takeIf { it })))
+
+    suspend fun taskThread(id: String): TaskThread = TaskThread.from(client.getObject("/tasks/${enc(id)}/thread"))
+
+    suspend fun replyToTask(id: String, text: String) {
+        client.post("/tasks/${enc(id)}/reply", jsonOf("text" to text))
+    }
+
+    suspend fun startTask(id: String) {
+        client.post("/tasks/${enc(id)}/start")
+    }
+
+    suspend fun dismissTask(id: String, reason: String? = null) {
+        client.post("/tasks/${enc(id)}/dismiss", jsonOfNotNull("reason" to reason))
+    }
+
+    suspend fun watchHook(id: String): String = client.postObject("/tasks/${enc(id)}/hook", JSONObject()).string("url")
+
+    suspend fun moveTask(id: String, botId: String) {
+        client.post("/tasks/${enc(id)}/move", jsonOf("botId" to botId))
+    }
+
+    suspend fun decideTaskApproval(id: String, taskId: Int, approved: Boolean) {
+        client.post("/tasks/${enc(id)}/approvals/$taskId", jsonOf("decision" to if (approved) "approved" else "denied"))
+    }
+
+    suspend fun answerTaskQuestions(id: String, taskId: Int, answers: List<OwnerAnswer>?) {
+        val body = if (answers == null) jsonOf("dismissed" to true) else jsonOf("answers" to answers.map { it.toJson() })
+        client.post("/tasks/${enc(id)}/questions/$taskId", body)
     }
 
     suspend fun skills(): List<Skill> = list(client.get("/skills")).mapObjects(Skill::from)

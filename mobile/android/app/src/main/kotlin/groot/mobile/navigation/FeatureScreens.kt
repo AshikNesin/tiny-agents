@@ -26,6 +26,7 @@ import groot.mobile.feature.code.ReviewsRoute
 import groot.mobile.feature.settings.NotificationPrefsRoute
 import groot.mobile.feature.manage.RoutinesRoute
 import groot.mobile.feature.manage.SkillsRoute
+import groot.mobile.feature.manage.TaskRoute
 import groot.mobile.feature.manage.TasksRoute
 import groot.mobile.feature.manage.VaultItemRoute
 import groot.mobile.feature.manage.VaultNewItemRoute
@@ -80,7 +81,12 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
         ScreenContainer { ArtifactRoute(container, botId, artifactId, seq, onBack = back) }
     }
     composable(Routes.TERMINAL) { ScreenContainer { TerminalRoute(container, back) } }
-    composable(Routes.TASKS) { ScreenContainer { TasksRoute(container, back) } }
+    composable(Routes.TASKS) { ScreenContainer { TasksRoute(container, onOpenTask = { navigate(Routes.task(it)) }, onBack = back) } }
+    composable(Routes.TASK) { entry ->
+        ScreenContainer {
+            TaskRoute(container, entry.arguments?.getString("taskId").orEmpty(), onOpenCode = { navigate(Routes.codeThread(it)) }, onBack = back)
+        }
+    }
     composable(Routes.ROUTINES) { ScreenContainer { RoutinesRoute(container, back) } }
     composable(Routes.SKILLS) { ScreenContainer { SkillsRoute(container, back) } }
     composable(

@@ -3,7 +3,6 @@ package groot.mobile.feature.manage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,14 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,12 +35,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.api.BotListEntry
+import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.TaskBotRef
+import groot.mobile.data.api.TaskWait
+import groot.mobile.data.tasks.DISMISS_REASONS
+import groot.mobile.data.tasks.handedLine
+import groot.mobile.data.tasks.taskLine
+import groot.mobile.data.tasks.taskSections
+import groot.mobile.feature.chat.OwnerApprovalCard
+import groot.mobile.feature.chat.OwnerQuestionsCard
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppIcon
@@ -50,45 +59,131 @@ import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
+import groot.mobile.ui.components.MenuRow
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
+import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.rememberResource
 
 private val PRIORITIES = listOf("low", "medium", "high", "urgent")
 
+data class TaskDraft(val text: String = "", val botId: String? = null, val watch: Boolean = false)
+
+data class TaskListActions(
+    val onDraftChange: (TaskDraft) -> Unit,
+    val onPickBot: () -> Unit,
+    val onHandOver: () -> Unit,
+    val onAddOwn: () -> Unit,
+    val onToggle: (OwnerTask) -> Unit,
+    val onOpen: (OwnerTask) -> Unit,
+    val onStart: (OwnerTask) -> Unit,
+    val onDismissWithReason: (OwnerTask) -> Unit,
+    val onDismiss: (OwnerTask, String?) -> Unit,
+    val onDecide: (OwnerTask, Int, Boolean) -> Unit,
+    val onAnswer: (OwnerTask, Int, List<OwnerAnswer>?) -> Unit,
+    val onRetry: () -> Unit,
+    val onBack: () -> Unit,
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksRoute(container: AppContainer, onBack: () -> Unit) {
+fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
     val resource = rememberResource("tasks") { container.api.tasks() }
+    val bots by container.bots.state.collectAsStateWithLifecycle()
     var showDone by rememberSaveable { mutableStateOf(false) }
-    var title by rememberSaveable { mutableStateOf("") }
+    var draft by remember { mutableStateOf(TaskDraft()) }
+    var pickingBot by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<OwnerTask?>(null) }
-    val add = {
-        val text = title.trim()
-        if (text.isNotEmpty()) {
-            title = ""
-            resource.act("Could not add the task.") { container.api.createTask(text) }
-        }
-    }
+    var alternative by remember { mutableStateOf<Pair<OwnerTask, TaskBotRef>?>(null) }
+    var dismissing by remember { mutableStateOf<OwnerTask?>(null) }
     val state by resource.state.collectAsStateWithLifecycle()
-    TasksScreen(
-        state = state,
-        showDone = showDone,
-        onShowDoneChange = { showDone = it },
-        title = title,
-        onTitleChange = { title = it },
-        onAdd = add,
+    val waiting = (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "needs_you" && it.approvals + it.questions > 0 }
+    val waits by produceState(emptyMap<String, List<TaskWait>>(), waiting.map { Triple(it.id, it.approvals, it.questions) }) {
+        value = waiting.associate { task -> task.id to runCatching { container.api.taskThread(task.id).waits }.getOrDefault(emptyList()) }
+    }
+    val actions = TaskListActions(
+        onDraftChange = { draft = it },
+        onPickBot = { pickingBot = true },
+        onHandOver = {
+            val sent = draft.copy(text = draft.text.trim())
+            if (sent.text.isNotEmpty()) {
+                draft = TaskDraft(botId = sent.botId)
+                resource.act("Could not hand that over.") {
+                    val handed = container.api.handOverTask(sent.text, sent.botId, sent.watch)
+                    container.notices.show(handedLine(handed.task.botName, handed.routed))
+                    alternative = handed.alternative?.let { handed.task to it }
+                }
+            }
+        },
+        onAddOwn = {
+            val text = draft.text.trim()
+            if (text.isNotEmpty()) {
+                draft = draft.copy(text = "")
+                resource.act("Could not add the task.") { container.api.createTask(text) }
+            }
+        },
         onToggle = { task ->
             resource.act("Could not update the task.") {
                 container.api.updateTask(task.id, status = if (task.status == "done") "todo" else "done")
             }
         },
-        onOpen = { editing = it },
+        onOpen = { task -> if (task.botId != null && task.state != "suggested") onOpenTask(task.id) else editing = task },
+        onStart = { task -> resource.act("Could not start that.") { container.api.startTask(task.id) } },
+        onDismissWithReason = { dismissing = it },
+        onDismiss = { task, reason -> resource.act("Could not dismiss that.") { container.api.dismissTask(task.id, reason) } },
+        onDecide = { task, waitId, approved ->
+            resource.act("Could not send your decision.") { container.api.decideTaskApproval(task.id, waitId, approved) }
+        },
+        onAnswer = { task, waitId, answers ->
+            resource.act("Could not send your answer.") { container.api.answerTaskQuestions(task.id, waitId, answers) }
+        },
         onRetry = resource::refresh,
         onBack = onBack,
     )
+    TasksScreen(
+        state = state,
+        showDone = showDone,
+        onShowDoneChange = { showDone = it },
+        draft = draft,
+        botName = bots.bot(draft.botId)?.name,
+        waits = waits,
+        actions = actions,
+    )
+    if (pickingBot) {
+        BotPickerSheet(
+            title = "Hand over to",
+            bots = bots.bots,
+            auto = "Pick a bot for me",
+            onPick = { id ->
+                pickingBot = false
+                draft = draft.copy(botId = id)
+            },
+            onDismiss = { pickingBot = false },
+        )
+    }
+    alternative?.let { (task, other) ->
+        Sheet(onDismiss = { alternative = null }, title = "Sent to ${task.botName ?: "a bot"}") {
+            MenuRow(AppIcons.Share, "Move to ${other.name}", summary = "It also fits", onClick = {
+                alternative = null
+                resource.act("Could not move the task.") {
+                    container.api.moveTask(task.id, other.id)
+                    container.notices.show("Moved to ${other.name}")
+                }
+            })
+        }
+    }
+    dismissing?.let { task ->
+        Sheet(onDismiss = { dismissing = null }, title = "Why dismiss it?") {
+            for (reason in DISMISS_REASONS) {
+                MenuRow(AppIcons.Close, reason, onClick = {
+                    dismissing = null
+                    actions.onDismiss(task, reason)
+                })
+            }
+        }
+    }
     editing?.let { task ->
         var editTitle by remember(task.id) { mutableStateOf(task.title) }
         var description by remember(task.id) { mutableStateOf(task.description) }
@@ -114,53 +209,68 @@ fun TasksRoute(container: AppContainer, onBack: () -> Unit) {
 }
 
 @Composable
+internal fun BotPickerSheet(title: String, bots: List<BotListEntry>, auto: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+    Sheet(onDismiss = onDismiss, title = title) {
+        if (auto != null) MenuRow(AppIcons.Sparkle, auto, onClick = { onPick(null) })
+        for (bot in bots) MenuRow(AppIcons.User, bot.name, onClick = { onPick(bot.id) })
+    }
+}
+
+@Composable
 fun TasksScreen(
     state: Loadable<List<OwnerTask>>,
     showDone: Boolean,
     onShowDoneChange: (Boolean) -> Unit,
-    title: String,
-    onTitleChange: (String) -> Unit,
-    onAdd: () -> Unit,
-    onToggle: (OwnerTask) -> Unit,
-    onOpen: (OwnerTask) -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
+    draft: TaskDraft,
+    botName: String?,
+    waits: Map<String, List<TaskWait>>,
+    actions: TaskListActions,
 ) {
-    ScreenScaffold(title = "Tasks", onBack = onBack) {
+    ScreenScaffold(title = "Tasks", onBack = actions.onBack) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(horizontal = S.lg, vertical = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
                 Chip("Open", selected = !showDone, onClick = { onShowDoneChange(false) })
                 Chip("Done", selected = showDone, onClick = { onShowDoneChange(true) })
             }
             Box(Modifier.weight(1f)) {
-                LoadableContent(state, onRetry) { tasks ->
-                    val shown = tasks.filter { (it.status == "done") == showDone }
-                    if (shown.isEmpty()) {
-                        EmptyState(if (showDone) "Nothing done yet" else "Nothing to do", icon = AppIcons.Tasks, body = if (showDone) null else "Add a task below, or ask a bot to.")
-                    } else {
-                        LazyColumn(contentPadding = PaddingValues(horizontal = S.lg), modifier = Modifier.fillMaxSize()) {
-                            items(shown, key = { it.id }) { task ->
-                                TaskRow(task = task, onToggle = { onToggle(task) }, onOpen = { onOpen(task) })
-                            }
-                        }
-                    }
+                LoadableContent(state, actions.onRetry) { tasks ->
+                    if (showDone) DoneList(tasks.filter { it.state == "done" }, actions) else OpenList(tasks, waits, actions)
                 }
             }
-            if (!showDone) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = S.lg, vertical = S.sm).navigationBarsPadding(),
-                    horizontalArrangement = Arrangement.spacedBy(S.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Field(
-                        value = title,
-                        onValueChange = onTitleChange,
-                        placeholder = "Add a task",
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { onAdd() }),
-                    )
-                    PrimaryButton("Add", onClick = onAdd, enabled = title.isNotBlank())
+            if (!showDone) HandOverBox(draft, botName, actions)
+        }
+    }
+}
+
+@Composable
+private fun DoneList(done: List<OwnerTask>, actions: TaskListActions) {
+    if (done.isEmpty()) {
+        EmptyState("Nothing done yet", icon = AppIcons.Tasks)
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(horizontal = S.lg), modifier = Modifier.fillMaxSize()) {
+        items(done, key = { it.id }) { task -> TaskRow(task, actions) }
+    }
+}
+
+@Composable
+private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>, actions: TaskListActions) {
+    val sections = taskSections(tasks)
+    if (sections.isEmpty()) {
+        EmptyState("All clear", icon = AppIcons.Tasks, body = "Nothing needs you and nothing is running. Hand something over below.")
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(horizontal = S.lg), modifier = Modifier.fillMaxSize()) {
+        for (section in sections) {
+            item(key = "section-${section.state}") { SectionLabel("${section.label} · ${section.tasks.size}", Modifier.padding(top = S.md)) }
+            items(section.tasks, key = { it.id }) { task ->
+                Column {
+                    TaskRow(task, actions)
+                    if (task.state == "suggested") SuggestionButtons(task, actions)
+                    if (task.state == "review" && task.closeProposed) {
+                        PrimaryButton("Close", onClick = { actions.onToggle(task) }, modifier = Modifier.padding(bottom = S.sm))
+                    }
+                    for (wait in waits[task.id].orEmpty()) WaitCard(task, wait, actions)
                 }
             }
         }
@@ -168,10 +278,52 @@ fun TasksScreen(
 }
 
 @Composable
-private fun TaskRow(task: OwnerTask, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun SuggestionButtons(task: OwnerTask, actions: TaskListActions) {
+    Row(Modifier.padding(bottom = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+        PrimaryButton("Start", onClick = { actions.onStart(task) })
+        SecondaryButton("Dismiss", onClick = { actions.onDismiss(task, null) })
+        SecondaryButton("Why…", onClick = { actions.onDismissWithReason(task) })
+    }
+}
+
+@Composable
+private fun WaitCard(task: OwnerTask, wait: TaskWait, actions: TaskListActions) {
+    val bot = task.botName ?: "The bot"
+    when (wait) {
+        is TaskWait.Approval -> OwnerApprovalCard(bot, wait.tool, wait.preview) { actions.onDecide(task, wait.taskId, it) }
+        is TaskWait.Question -> OwnerQuestionsCard(bot, wait.taskId, wait.questions) { actions.onAnswer(task, wait.taskId, it) }
+    }
+}
+
+@Composable
+private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListActions) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = S.lg, vertical = S.sm).navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(S.sm),
+    ) {
+        Field(
+            value = draft.text,
+            onValueChange = { actions.onDraftChange(draft.copy(text = it)) },
+            placeholder = "What do you want done?",
+            singleLine = false,
+            maxLines = 4,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalAlignment = Alignment.CenterVertically) {
+            Chip(botName ?: "Pick a bot for me", onClick = actions.onPickBot, selected = botName != null)
+            Chip("Keep watching", onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) }, selected = draft.watch)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+            PrimaryButton(if (draft.watch) "Watch" else "Hand over", onClick = actions.onHandOver, enabled = draft.text.isNotBlank())
+            SecondaryButton("Add as my own to-do", onClick = actions.onAddOwn, enabled = draft.text.isNotBlank() && !draft.watch)
+        }
+    }
+}
+
+@Composable
+private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
     val done = task.status == "done"
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(vertical = S.md),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { actions.onOpen(task) }).padding(vertical = S.md),
         horizontalArrangement = Arrangement.spacedBy(S.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -181,7 +333,7 @@ private fun TaskRow(task: OwnerTask, onToggle: () -> Unit, onOpen: () -> Unit) {
                 .clip(CircleShape)
                 .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
                 .border(Dims.stroke, if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })
+                .toggleable(value = done, role = Role.Checkbox, onValueChange = { actions.onToggle(task) })
                 .semantics { contentDescription = "Done" },
             contentAlignment = Alignment.Center,
         ) {
@@ -195,13 +347,15 @@ private fun TaskRow(task: OwnerTask, onToggle: () -> Unit, onOpen: () -> Unit) {
                 color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
             val details = listOfNotNull(
-                task.priority.takeIf { it == "high" || it == "urgent" }?.replaceFirstChar { it.uppercase() },
-                task.status.takeIf { it == "in_progress" }?.let { "In progress" },
-                task.description.takeIf { it.isNotBlank() },
+                task.priority.takeIf { !done && (it == "high" || it == "urgent") }?.replaceFirstChar { it.uppercase() },
+                taskLine(task).takeIf { it.isNotBlank() },
             )
             if (details.isNotEmpty()) {
-                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (task.botName != null) {
+            Text(task.botName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

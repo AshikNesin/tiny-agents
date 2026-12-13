@@ -24,8 +24,14 @@ function caller(reply: string | undefined) {
 
 describe("parseRoute", () => {
   it("reads the picked number as a list position", () => {
-    expect(parseRoute("2", 3)).toBe(1);
-    expect(parseRoute("Bot 3.", 3)).toBe(2);
+    expect(parseRoute("2", 3)).toEqual({ best: 1 });
+    expect(parseRoute("Bot 3.", 3)).toEqual({ best: 2 });
+  });
+
+  it("reads a second number as the other bot that fits", () => {
+    expect(parseRoute("2,3", 3)).toEqual({ best: 1, second: 2 });
+    expect(parseRoute("2, 2", 3)).toEqual({ best: 1 });
+    expect(parseRoute("2,9", 3)).toEqual({ best: 1 });
   });
 
   it("takes 0, a number past the list and no number as no match", () => {
@@ -38,12 +44,29 @@ describe("parseRoute", () => {
 describe("routeRequest", () => {
   it("hands the request to the bot the model picked, and shows it every bot's area", async () => {
     const { sideCaller, prompts } = caller("2");
-    expect(await routeRequest("Fix the footer link", BOTS, sideCaller)).toBe("bot-web");
+    expect(await routeRequest("Fix the footer link", BOTS, sideCaller)).toEqual({
+      botId: "bot-web",
+    });
     expect(prompts).toEqual([
       "Bots:\n1. Travel: Books trips and hotels.\n" +
         "2. Website: Maintains the site. Works in the repository acme/site.\n\n" +
         "Request:\nFix the footer link",
     ]);
+  });
+
+  it("names the second bot and shows the model where recent tasks went", async () => {
+    const { sideCaller, prompts } = caller("1,2");
+    const routed = await routeRequest("Plan the offsite", BOTS, sideCaller, [
+      { title: "Book the Lisbon hotel", bot: "Travel" },
+    ]);
+
+    expect(routed).toEqual({ botId: "bot-travel", alternativeId: "bot-web" });
+    expect(prompts[0]).toBe(
+      "Bots:\n1. Travel: Books trips and hotels.\n" +
+        "2. Website: Maintains the site. Works in the repository acme/site.\n\n" +
+        "Recent tasks:\n- Book the Lisbon hotel → Travel\n\n" +
+        "Request:\nPlan the offsite",
+    );
   });
 
   it("matches nothing when the model says no bot fits or does not answer", async () => {
