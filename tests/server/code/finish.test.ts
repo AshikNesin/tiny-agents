@@ -218,7 +218,10 @@ describe("finishTurn, for a thread in a project's worktree", () => {
   it("commits, pushes and opens a draft pull request on GitHub with the pulls publisher", async () => {
     stopPublishing();
     stopPublishing = offerPublisher(publishFinished);
-    const { threadId, branch, worktree } = await startThread({ scripts: { check: PASSING } });
+    const { threadId, branch, worktree } = await startThread({
+      scripts: { check: PASSING },
+      draftPulls: true,
+    });
     expect(await finishTurn(hub, threadId, { failed: false })).toEqual({
       bounced: false,
       lines: [
@@ -242,5 +245,22 @@ describe("finishTurn, for a thread in a project's worktree", () => {
     expect(
       await sh(fixture.local, `git -C ${fixture.bare} diff --name-only main...${branch}`),
     ).toBe("src/b.ts");
+  });
+
+  it("commits, pushes and opens a ready-for-review pull request by default", async () => {
+    stopPublishing();
+    stopPublishing = offerPublisher(publishFinished);
+    const { threadId, branch, worktree } = await startThread({ scripts: { check: PASSING } });
+    await sh(fixture.local, `printf 'export const b = 3;\\n' > ${worktree}/src/b.ts`);
+    expect(await finishTurn(hub, threadId, { failed: false })).toEqual({
+      bounced: false,
+      lines: [
+        "Check `test -f README.md` passed.",
+        "Pull request: https://github.com/acme/web/pull/1",
+      ],
+    });
+    expect(fixture.github.pulls).toMatchObject([
+      { number: 1, head: branch, base: "main", draft: false },
+    ]);
   });
 });

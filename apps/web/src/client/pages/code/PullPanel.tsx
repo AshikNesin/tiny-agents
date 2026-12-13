@@ -69,7 +69,7 @@ export function PullPanel({
   const stage = view ? pullStage(view) : null;
   const merged = stage?.kind === "merged" ? stage : null;
   const earlier = merged ? (view?.earlier.slice(1) ?? []) : (view?.earlier ?? []);
-  const draftLabel = view?.project?.settings.draftPulls === false ? "PR" : "draft PR";
+  const draftLabel = view?.project?.settings.draftPulls === true ? "draft PR" : "PR";
   const linkForm = (
     <form
       className="flex items-center gap-2"

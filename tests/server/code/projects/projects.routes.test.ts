@@ -439,7 +439,7 @@ describe("publish and the PR tab", () => {
   it("pushes the branch, opens a draft PR and links it; a later PR follows a merge", async () => {
     const project = await newProject();
     await call("PATCH", `/projects/${project.id}`, {
-      settings: { archiveOnMerge: false },
+      settings: { archiveOnMerge: false, draftPulls: true },
     });
     const thread = await newThread(project.id);
     const enc = encodeURIComponent(thread.id);
@@ -684,6 +684,7 @@ describe("publish and the PR tab", () => {
 
   it("flips the pull request between draft and ready for review, either way", async () => {
     const project = await newProject();
+    await call("PATCH", `/projects/${project.id}`, { settings: { draftPulls: true } });
     const thread = await newThread(project.id);
     const enc = encodeURIComponent(thread.id);
     await commit(thread.worktree, "src/login.ts");
@@ -709,6 +710,14 @@ describe("publish and the PR tab", () => {
       settings: { draftPulls: false },
     });
     expect(patched.body.data?.settings.draftPulls).toBe(false);
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "src/login.ts");
+    await call("POST", `/threads/${encodeURIComponent(thread.id)}/publish`, {});
+    expect(github.pulls[0]).toMatchObject({ number: 1, draft: false });
+  });
+
+  it("opens the PR ready for review by default, before the setting is ever set", async () => {
+    const project = await newProject();
     const thread = await newThread(project.id);
     await commit(thread.worktree, "src/login.ts");
     await call("POST", `/threads/${encodeURIComponent(thread.id)}/publish`, {});

@@ -61,7 +61,7 @@ export const DEFAULT_AUTOFIX: AutofixSettings = {
 const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   scripts: {},
   archiveOnMerge: true,
-  draftPulls: true,
+  draftPulls: false,
   autoPublish: true,
   workers: {},
   branchPrefix: DEFAULT_BRANCH_PREFIX,
