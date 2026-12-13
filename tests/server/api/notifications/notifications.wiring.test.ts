@@ -17,6 +17,7 @@ import {
   type Notifier,
   type NotificationsWiring,
 } from "../../../../apps/web/src/server/api/notifications/notifications.wiring";
+import { db, tasks } from "../../../../apps/web/src/server/db";
 import { createFakeRuntime, resetAppTables, seedBot, seedRoutineRun, until } from "../../fixtures";
 
 const CONVERSATION = 4242;
@@ -97,6 +98,31 @@ afterEach(async () => {
 });
 
 describe("needs-input notifications", () => {
+  it("push a task's question with a link to the task, and no buttons on its approvals", async () => {
+    const [task] = await db
+      .insert(tasks)
+      .values({ title: "Book my flight", botId, conversationId: "5151" })
+      .returning();
+    const runtime = fakeRuntime();
+    const notifier = fakeNotifier();
+    wiring = startNotifications(runtime, notifier);
+
+    runtime.wait({ kind: "question", change: "added", conversation: 5151, task: 3 });
+    runtime.wait({
+      kind: "approval",
+      change: "added",
+      conversation: 5151,
+      task: 4,
+      tool: "run_command",
+    });
+
+    await until(() => notifier.sent.length === 2, "both task notifications");
+    expect(notifier.sent.map((n) => [n.event, n.title, n.path, n.actions])).toEqual([
+      ["question.asked", "❓ Ops bot has a question", `/tasks/${task!.id}`, undefined],
+      ["approval.requested", "✋ Ops bot needs approval", `/tasks/${task!.id}`, undefined],
+    ]);
+  });
+
   it("push an approval with the bot and tool, and cancel it once answered", async () => {
     const runtime = fakeRuntime();
     const notifier = fakeNotifier();

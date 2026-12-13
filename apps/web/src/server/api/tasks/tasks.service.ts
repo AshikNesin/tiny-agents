@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { db, tasks } from "../../db";
 import type { TaskStatus } from "../../../shared/machines/task";
@@ -22,6 +22,7 @@ export interface TaskRow {
   result: string | null;
   trouble: string | null;
   waitingFor: string | null;
+  followedUpAt: Date | null;
 }
 
 export interface NewTask {
@@ -41,6 +42,8 @@ export type TaskPatch = Partial<
 
 type DbTask = typeof tasks.$inferSelect;
 
+const DISMISSED_KEPT = 30;
+
 function toRow(row: DbTask): TaskRow {
   return {
     id: row.id,
@@ -58,6 +61,7 @@ function toRow(row: DbTask): TaskRow {
     result: row.result,
     trouble: row.trouble,
     waitingFor: row.waitingFor,
+    followedUpAt: row.followedUpAt,
   };
 }
 
@@ -65,13 +69,39 @@ export async function listTasks(filter: { status?: TaskStatus } = {}): Promise<T
   const rows = await db
     .select()
     .from(tasks)
-    .where(filter.status ? eq(tasks.status, filter.status) : undefined)
+    .where(
+      and(isNull(tasks.dismissedAt), filter.status ? eq(tasks.status, filter.status) : undefined),
+    )
     .orderBy(asc(tasks.dueAt), desc(tasks.createdAt));
   return rows.map(toRow);
 }
 
+export async function dismissedTitles(botId: string): Promise<string[]> {
+  const rows = await db
+    .select({ title: tasks.title })
+    .from(tasks)
+    .where(and(eq(tasks.botId, botId), isNotNull(tasks.dismissedAt)))
+    .orderBy(desc(tasks.dismissedAt))
+    .limit(DISMISSED_KEPT);
+  return rows.map((row) => row.title);
+}
+
+export async function suggestionsSince(since: Date): Promise<number> {
+  return db.$count(tasks, and(eq(tasks.origin, "suggestion"), gte(tasks.createdAt, since)));
+}
+
+export async function dismissTask(id: string): Promise<boolean> {
+  const dismissed = await db
+    .update(tasks)
+    .set({ dismissedAt: new Date() })
+    .where(and(eq(tasks.id, id), isNull(tasks.conversationId), isNotNull(tasks.botId)))
+    .returning({ id: tasks.id });
+  return dismissed.length > 0;
+}
+
 export interface TaskWork {
   conversationId?: string;
+  followedUpAt?: Date;
   result?: string | null;
   trouble?: string | null;
   waitingFor?: string | null;

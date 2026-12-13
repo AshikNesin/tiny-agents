@@ -21,6 +21,7 @@
         "memoryEnabled": true,
         "autoReview": false,
         "yoloByDefault": false,
+        "autonomy": "prepare",
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,
@@ -238,6 +239,8 @@
           "result": null,
           "trouble": null,
           "waitingFor": null,
+          "dismissedAt": null,
+          "followedUpAt": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

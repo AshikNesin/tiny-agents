@@ -55,6 +55,7 @@ const HOST: Bot = {
   connectionIds: [],
   memoryEnabled: true,
   autoReview: false,
+  autonomy: "prepare",
   yoloByDefault: false,
   browserProfile: "shared",
   projectId: null,

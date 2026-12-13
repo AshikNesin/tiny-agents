@@ -1,3 +1,4 @@
+import { DEFAULT_AUTONOMY, type Autonomy } from "../../shared/autonomy";
 import type { Bot, ToolPermission } from "../../shared/api/bots";
 import type { BrowserProfile } from "../../shared/api/live";
 import type { CatalogModel } from "../../shared/api/models";
@@ -14,6 +15,7 @@ export interface BotDraft {
   connectionIds: string[];
   browserProfile: BrowserProfile;
   autoReview: boolean;
+  autonomy: Autonomy;
   yoloByDefault: boolean;
   guestIds: number[];
 }
@@ -38,6 +40,7 @@ export function draftFrom(bot: Bot | null | undefined, modelId: string | undefin
     connectionIds: bot?.connectionIds ?? [],
     browserProfile: bot?.browserProfile ?? "shared",
     autoReview: bot?.autoReview ?? false,
+    autonomy: bot?.autonomy ?? DEFAULT_AUTONOMY,
     yoloByDefault: bot?.yoloByDefault ?? false,
     guestIds: bot?.guestIds ?? [],
   };

@@ -59,7 +59,7 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
       ref === undefined
         ? { approvals: 0, questions: 0 }
         : { approvals: rt.pendingApprovals(ref), questions: rt.pendingQuestions(ref) };
-    const { botId, ...rest } = row;
+    const { botId, followedUpAt: _followedUpAt, ...rest } = row;
     return {
       ...rest,
       bot: botId ? (refs.get(botId) ?? null) : null,

@@ -8,6 +8,7 @@ import {
   Circle,
   Code2,
   Flag,
+  Lightbulb,
   ListTodo,
   MessageSquare,
 } from "lucide-react";
@@ -25,7 +26,7 @@ import { statusTextClass } from "../../components/MachineStatusBadge";
 import { threadPath } from "../../lib/code/api";
 import { statusLine } from "../../lib/code/list";
 import { errorMessage } from "../../lib/errors";
-import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
+import { botLine, briefOf, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
@@ -141,6 +142,27 @@ export function Tasks() {
     }
   };
 
+  const startSuggested = async (task: Task) => {
+    try {
+      await mutations.start.mutateAsync(task.id);
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to start it"));
+    }
+  };
+
+  const dismiss = async (task: Task) => {
+    try {
+      await mutations.dismiss.mutateAsync(task.id);
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to dismiss it"));
+    }
+  };
+
+  const brief = useMemo(() => briefOf(tasks ?? [], Date.now()), [tasks]);
+  const suggestions = { onStart: startSuggested, onDismiss: dismiss };
+
   const remove = async (id: string) => {
     try {
       await mutations.remove.mutateAsync(id);
@@ -209,6 +231,12 @@ export function Tasks() {
           </div>
         </form>
       </Card>
+
+      {brief && !only && (
+        <p aria-label="Brief" className="text-muted-foreground px-1 text-sm">
+          {brief}
+        </p>
+      )}
 
       {bots.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show one bot">
@@ -295,7 +323,13 @@ export function Tasks() {
         />
       ) : (
         sections.map((section) => (
-          <InboxGroup key={section.state} section={section} onOpen={show} onToggle={toggle} />
+          <InboxGroup
+            key={section.state}
+            section={section}
+            onOpen={show}
+            onToggle={toggle}
+            suggestions={suggestions}
+          />
         ))
       )}
 
@@ -312,14 +346,21 @@ export function Tasks() {
   );
 }
 
+interface SuggestionActions {
+  onStart: (task: Task) => Promise<void>;
+  onDismiss: (task: Task) => Promise<void>;
+}
+
 function InboxGroup({
   section,
   onOpen,
   onToggle,
+  suggestions,
 }: {
   section: InboxSection;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  suggestions: SuggestionActions;
 }) {
   const headingId = `tasks-${section.state}`;
   return (
@@ -337,7 +378,13 @@ function InboxGroup({
       <Card className="overflow-hidden p-0">
         <ul role="list" className="divide-y">
           {section.rows.map((row) => (
-            <InboxItem key={row.key} row={row} onOpen={onOpen} onToggle={onToggle} />
+            <InboxItem
+              key={row.key}
+              row={row}
+              onOpen={onOpen}
+              onToggle={onToggle}
+              suggestions={suggestions}
+            />
           ))}
         </ul>
       </Card>
@@ -349,11 +396,16 @@ function InboxItem({
   row,
   onOpen,
   onToggle,
+  suggestions,
 }: {
   row: InboxRow;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  suggestions: SuggestionActions;
 }) {
+  if (row.kind === "task" && row.task.state === "suggested") {
+    return <SuggestionRow task={row.task} {...suggestions} />;
+  }
   if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
   const link =
     row.kind === "bot"
@@ -381,6 +433,46 @@ function InboxItem({
         </span>
         <span className="text-muted-foreground mt-1 shrink-0 text-xs">{link.where}</span>
       </Link>
+    </li>
+  );
+}
+
+function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & SuggestionActions) {
+  const [busy, setBusy] = useState(false);
+  const run = async (action: (task: Task) => Promise<void>) => {
+    setBusy(true);
+    await action(task);
+    setBusy(false);
+  };
+  return (
+    <li className={ROW}>
+      <Lightbulb className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">{task.title}</span>
+        <span className="text-muted-foreground block text-xs [overflow-wrap:anywhere]">
+          {taskLine(task)}
+          {task.bot ? ` · ${task.bot.name}` : ""}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          aria-label={`Dismiss "${task.title}"`}
+          onClick={() => void run(onDismiss)}
+        >
+          Dismiss
+        </Button>
+        <Button
+          size="sm"
+          disabled={busy}
+          aria-label={`Start "${task.title}"`}
+          onClick={() => void run(onStart)}
+        >
+          Start
+        </Button>
+      </span>
     </li>
   );
 }

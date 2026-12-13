@@ -23,6 +23,7 @@
         "memoryEnabled": true,
         "autoReview": false,
         "yoloByDefault": false,
+        "autonomy": "prepare",
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,

@@ -33,6 +33,7 @@ function stored(id: string, pinnedAt: string | null): Bot {
     lastMessagePreview: null,
     memoryEnabled: true,
     autoReview: false,
+    autonomy: "prepare",
     yoloByDefault: false,
     memoryCapturedThrough: null,
     pinnedAt,

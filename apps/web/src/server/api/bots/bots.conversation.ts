@@ -1,3 +1,4 @@
+import type { Autonomy } from "../../../shared/autonomy";
 import { parseJson } from "@tiny-agents/std";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
@@ -36,6 +37,7 @@ export interface BotRow {
   toolPermissions: string;
   memoryEnabled: boolean;
   autoReview: boolean;
+  autonomy: Autonomy;
   yoloByDefault: boolean;
   memoryCapturedThrough: Date | null;
   pinnedAt: Date | null;

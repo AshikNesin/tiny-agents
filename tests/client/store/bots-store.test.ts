@@ -48,6 +48,7 @@ function bot(conversationId: string, overrides: Partial<Bot> = {}): Bot {
     lastMessagePreview: null,
     memoryEnabled: true,
     autoReview: false,
+    autonomy: "prepare",
     yoloByDefault: false,
     memoryCapturedThrough: null,
     pinnedAt: null,

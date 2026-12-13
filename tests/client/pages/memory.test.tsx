@@ -58,6 +58,7 @@ function bot(id: string, name: string): Bot {
     lastMessagePreview: null,
     memoryEnabled: true,
     autoReview: false,
+    autonomy: "prepare",
     yoloByDefault: false,
     memoryCapturedThrough: null,
     pinnedAt: null,

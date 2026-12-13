@@ -1177,11 +1177,19 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/tasks/:id/dismiss"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks/:id/questions/:taskId"
   },
   {
     "method": "POST",
     "path": "/api/v1/tasks/:id/reply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/:id/start"
   },
   {
     "method": "POST",

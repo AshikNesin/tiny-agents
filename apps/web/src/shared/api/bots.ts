@@ -8,6 +8,7 @@ import type {
 import type { ToolChoice } from "@tiny-agents/code/contracts";
 import type { BotListEntry as BotListEntryData } from "../bot-list";
 import type { BotStreamEvent, EventsFeedEvent, RoutineRunCard } from "../bot-stream";
+import type { Autonomy } from "../autonomy";
 import type { Jsonified } from "../json";
 import type { Deleted } from "./common";
 import { endpoint, page, stream } from "./endpoint";
@@ -31,6 +32,7 @@ export interface BotData {
   lastMessagePreview: string | null;
   memoryEnabled: boolean;
   autoReview: boolean;
+  autonomy: Autonomy;
   yoloByDefault: boolean;
   memoryCapturedThrough: Date | null;
   pinnedAt: Date | null;
@@ -58,6 +60,7 @@ export interface BotCreateBody {
   guestIds?: number[];
   memoryEnabled?: boolean;
   autoReview?: boolean;
+  autonomy?: Autonomy;
   yoloByDefault?: boolean;
   browserProfile?: BrowserProfile;
 }
