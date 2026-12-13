@@ -8,6 +8,7 @@ import type { Channel } from "@tiny-agents/plugin";
 import { app } from "../../app-root";
 import { bots, codeProjects, db } from "../../db";
 import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../../../shared/api/tasks";
+import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared/checkin";
 import { WAITING_MARK, splitWaitingLine } from "../../../shared/task-state";
 import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
@@ -19,7 +20,9 @@ import { routeRequest, type RouteCandidate } from "./tasks.router";
 import {
   createTask,
   dismissTask,
+  dismissedTitles,
   findTaskByConversation,
+  listTasks,
   recordTaskWork,
   requireTask,
   updateTask,
@@ -147,7 +150,7 @@ async function start(host: TasksHost, row: TaskRow, botId: string, text: string)
 
 export async function handOver(
   host: TasksHost,
-  input: { text: string; botId?: string },
+  input: { text: string; botId?: string; watch?: boolean | undefined },
 ): Promise<TaskHandOverData> {
   const text = input.text.trim();
   let routed: TaskHandOverData["routed"] = "chosen";
@@ -169,9 +172,9 @@ export async function handOver(
     description: text === title ? "" : text.slice(0, DESCRIPTION_CHARS),
     status: "in_progress",
     botId,
-    origin: "you",
+    origin: input.watch ? "watch" : "you",
   });
-  await start(host, row, botId, text);
+  await start(host, row, botId, input.watch ? `${FIRST_LOOK_TEXT}\n\n${text}` : text);
   announceTasksChanged();
   return { task: await viewTask(await requireTask(row.id), host.runtime), routed };
 }
@@ -213,6 +216,59 @@ export async function dismissSuggestion(id: string): Promise<void> {
   await requireTask(id);
   if (!(await dismissTask(id))) {
     throw Boom.conflict("Only a suggestion that has not started can be dismissed");
+  }
+  announceTasksChanged();
+}
+
+const FIRST_LOOK_TEXT =
+  "Take a first look now and say in a line or two what you see. Later looks report only what " +
+  "is new since this one.";
+
+const LOOK_TEXT =
+  `Check-in: look again at what this watch is for. If nothing is new since your last look in ` +
+  `this thread, reply with exactly ${NOTHING_NEW}. Otherwise put what is new in the first ` +
+  `line, then any detail the owner needs.`;
+
+export async function lookAgain(host: TasksHost, id: string, now: Date): Promise<void> {
+  const row = await delegated(id);
+  await recordTaskWork(id, { followedUpAt: now });
+  await submitToBot(
+    row.botId,
+    { requestId: `task:${id}:look:${now.getTime()}`, text: LOOK_TEXT },
+    host.runtime,
+    { ownConversationId: row.conversationId },
+  );
+  announceTasksChanged();
+}
+
+async function reportFinding(watch: TaskRow & { botId: string }, finding: string): Promise<void> {
+  const title = taskTitle(finding);
+  const known = [
+    ...(await listTasks()).filter((row) => row.botId === watch.botId).map((row) => row.title),
+    ...(await dismissedTitles(watch.botId)),
+  ];
+  if (known.some((other) => sameTitle(other, title))) return;
+  const rest = finding.trim().slice(title.length).trim();
+  await createTask({
+    title,
+    description: (rest || `Found by the watch "${watch.title}"`).slice(0, DESCRIPTION_CHARS),
+    status: "todo",
+    botId: watch.botId,
+    origin: "bot",
+  });
+}
+
+async function settleWatch(watch: TaskRow & { botId: string }, reply: string): Promise<void> {
+  const first = watch.result === null;
+  if (isNothingNew(reply)) {
+    await recordTaskWork(watch.id, {
+      ...(first ? { result: "Nothing to report yet." } : {}),
+      trouble: null,
+      waitingFor: NEXT_LOOK,
+    });
+  } else {
+    await recordTaskWork(watch.id, { result: reply, trouble: null, waitingFor: NEXT_LOOK });
+    if (!first) await reportFinding(watch, reply);
   }
   announceTasksChanged();
 }
@@ -351,6 +407,14 @@ export async function settleTask(
     announceTasksChanged();
     return;
   }
+  if (task.origin === "watch" && task.botId !== null) {
+    const waits =
+      host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
+    if (waits === 0 && last.text.trim()) {
+      await settleWatch({ ...task, botId: task.botId }, last.text.trim());
+    }
+    return;
+  }
   const { text, waitingFor } = splitWaitingLine(last.text);
   await recordTaskWork(task.id, { result: text || null, trouble: null, waitingFor });
   announceTasksChanged();
@@ -404,6 +468,14 @@ function codeGuidance(): string {
 export async function taskContext(conversationId: number): Promise<string | undefined> {
   const task = await findTaskByConversation(String(conversationId));
   if (!task) return undefined;
+  if (task.origin === "watch") {
+    return (
+      `This conversation is a watch the owner set: "${task.title}". It has its own thread, ` +
+      `apart from your chat with the owner. Each time you are asked to look, use your tools ` +
+      `to check. Report only what you found; do not act on it, the owner decides what to do. ` +
+      `When nothing is new since your last look, reply with exactly ${NOTHING_NEW}.`
+    );
+  }
   return (
     `This conversation is one task the owner handed to you: "${task.title}". It has its own ` +
     `thread, apart from your chat with the owner. Work on it until it is done or you need the ` +

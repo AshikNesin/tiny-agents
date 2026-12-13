@@ -10,6 +10,15 @@ const CHECKIN_HOURS = [8, 11, 14, 17, 20] as const;
 export const SUGGESTIONS_PER_DAY = 3;
 export const FOLLOW_UP_AFTER_MS = 20 * 60 * 60 * 1000;
 export const FOLLOW_UPS_PER_CHECKIN = 2;
+export const SELF_STARTS_PER_DAY = 20;
+export const NOTHING_NEW = "NOTHING NEW";
+export const NEXT_LOOK = "its next look";
+
+export type SelfStartKind = "suggestion" | "follow_up" | "look";
+
+export function isNothingNew(reply: string): boolean {
+  return /^\W*nothing new\W*$/i.test(reply.trim());
+}
 
 function localClock(now: Date, timeZone: string): { hour: number; intoHourMs: number } {
   const parts = new Intl.DateTimeFormat("en-US", {

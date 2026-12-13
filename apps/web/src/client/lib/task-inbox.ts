@@ -138,6 +138,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function briefOf(tasks: readonly Task[], now: number): string {
   const count = (state: Task["state"]) => tasks.filter((task) => task.state === state).length;
+  const watches = tasks.filter((task) => task.origin === "watch" && task.state !== "done").length;
+  const parked = tasks.filter((task) => task.state === "waiting" && task.origin !== "watch").length;
   const finished = tasks.filter(
     (task) =>
       task.state === "done" &&
@@ -150,7 +152,8 @@ export function briefOf(tasks: readonly Task[], now: number): string {
     count("needs_you") > 0 ? `${count("needs_you")} need you` : "",
     count("review") > 0 ? `${count("review")} ready for review` : "",
     count("suggested") > 0 ? `${count("suggested")} suggested` : "",
-    count("waiting") > 0 ? `${count("waiting")} waiting on someone else` : "",
+    parked > 0 ? `${parked} waiting on someone else` : "",
+    watches === 1 ? "1 watch" : watches > 1 ? `${watches} watches` : "",
   ].filter(Boolean);
   return parts.join(" · ");
 }

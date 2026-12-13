@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Circle,
   Code2,
+  Eye,
   Flag,
   GitPullRequest,
   Lightbulb,
@@ -81,6 +82,7 @@ export function Tasks() {
   const [text, setText] = useState("");
   const [botId, setBotId] = useState(ANY_BOT);
   const [busy, setBusy] = useState(false);
+  const [watching, setWatching] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const tasks = resource.latest;
@@ -108,8 +110,10 @@ export function Tasks() {
       const { task, routed } = await mutations.handOver.mutateAsync({
         text: request,
         ...(only ? { botId: only } : botId === ANY_BOT ? {} : { botId }),
+        ...(watching ? { watch: true } : {}),
       });
       setText("");
+      setWatching(false);
       await refresh();
       toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
         description: task.title,
@@ -206,7 +210,7 @@ export function Tasks() {
             }}
             rows={2}
             maxLength={8000}
-            placeholder="What do you want done?"
+            placeholder={watching ? "What should a bot keep an eye on?" : "What do you want done?"}
             aria-label="What do you want done?"
             className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
           />
@@ -226,16 +230,33 @@ export function Tasks() {
             </Select>
             <Button
               type="button"
-              variant="ghost"
+              variant={watching ? "secondary" : "ghost"}
               size="sm"
-              className="ml-auto"
-              disabled={!text.trim() || busy}
-              onClick={() => void addOwn()}
+              aria-pressed={watching}
+              title="The bot looks a few times a day and tells you only what is new"
+              onClick={() => setWatching((on) => !on)}
             >
-              Add as my own to-do
+              <Eye className="size-4" /> Keep watching
             </Button>
-            <Button type="submit" size="sm" disabled={!text.trim() || busy}>
-              <ArrowUp className="size-4" /> Hand over
+            {!watching && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ml-auto"
+                disabled={!text.trim() || busy}
+                onClick={() => void addOwn()}
+              >
+                Add as my own to-do
+              </Button>
+            )}
+            <Button
+              type="submit"
+              size="sm"
+              className={cn(watching && "ml-auto")}
+              disabled={!text.trim() || busy}
+            >
+              <ArrowUp className="size-4" /> {watching ? "Start watching" : "Hand over"}
             </Button>
           </div>
         </form>

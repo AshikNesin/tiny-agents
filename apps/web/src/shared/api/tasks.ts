@@ -44,6 +44,7 @@ export type Task = Jsonified<TaskData>;
 export interface TaskHandOverBody {
   text: string;
   botId?: string;
+  watch?: boolean;
 }
 
 export interface TaskHandOverData {

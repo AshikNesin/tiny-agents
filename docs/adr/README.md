@@ -107,6 +107,7 @@ that the code alone cannot show.
 | 0089 | [Home is the landing page, and a task has a page with its code inline](0089-home-is-the-landing-page-and-a-task-has-a-page.md)                              | accepted (builds on 0088)                                      |
 | 0090 | [A bot checks in on its own and suggests work](0090-bots-check-in-and-suggest-work.md)                                                                      | accepted (builds on 0088)                                      |
 | 0091 | [Home is the one list of open work](0091-home-is-the-one-list-of-open-work.md)                                                                              | accepted (builds on 0089)                                      |
+| 0092 | [A watch is a task that keeps looking, and self-started turns have a daily limit](0092-a-watch-is-a-task-that-keeps-looking.md)                             | accepted (builds on 0090)                                      |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                    |
 
