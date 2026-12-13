@@ -27,7 +27,6 @@ export interface ChatSession {
   busy: boolean;
   queued: readonly QueuedMessage[];
   routineRuns: RoutineRunCard[];
-  yolo: boolean | undefined;
   echoes: Echo[];
   connected: boolean;
   loaded: boolean;
@@ -59,7 +58,6 @@ export function newChatSession(unreadFrom: number | null = null): ChatSession {
     busy: false,
     queued: [],
     routineRuns: [],
-    yolo: undefined,
     echoes: [],
     connected: false,
     loaded: false,
@@ -166,7 +164,6 @@ export function reduceChat(state: ChatSession, action: ChatAction): ChatSession 
         ? state
         : { ...state, routineRuns: [...state.routineRuns, action.run] };
     case "yolo":
-      return state.yolo === action.on ? state : { ...state, yolo: action.on };
     case "ping":
       return state;
     case "error":
@@ -242,7 +239,6 @@ export interface ChatView {
   loadingOlder: boolean;
   unreadDividerId: string | null;
   isRead: (index: number) => boolean;
-  yolo: boolean;
 }
 
 export function chatView(session: ChatSession): ChatView {
@@ -281,6 +277,5 @@ export function chatView(session: ChatSession): ChatView {
     loadingOlder: session.loadingOlder,
     unreadDividerId: session.dividerId ?? null,
     isRead: (index) => firstUnread === -1 || index < firstUnread,
-    yolo: session.yolo === true,
   };
 }

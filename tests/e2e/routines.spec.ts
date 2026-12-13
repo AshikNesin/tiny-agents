@@ -33,10 +33,10 @@ test.describe("Routines", () => {
         .first()
         .click();
       await expect(page.getByRole("dialog")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+      await page.getByLabel("Name").fill("Routine Bot");
+      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
         timeout: 15_000,
       });
-      await page.getByLabel("Name").fill("Routine Bot");
       await page.getByRole("button", { name: /create bot/i }).click();
       await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
     }

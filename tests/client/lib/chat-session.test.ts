@@ -207,7 +207,7 @@ describe("chat session: stream", () => {
     expect(left.messages).toHaveLength(1);
   });
 
-  it("keeps routine cards and YOLO mode across transcript snapshots, each run once", () => {
+  it("keeps routine cards across transcript snapshots, each run once", () => {
     const session = play(
       snapshot([]),
       { type: "routine-runs", runs: [card("a")] },
@@ -218,7 +218,7 @@ describe("chat session: stream", () => {
     );
     expect(session.routineRuns.map((run) => run.id)).toEqual(["a", "b"]);
     expect(session.messages).toEqual([]);
-    expect(chatView(session).yolo).toBe(true);
+    expect(chatView(session)).not.toHaveProperty("yolo");
   });
 
   it("streams a reply's text and reasoning in by deltas", () => {

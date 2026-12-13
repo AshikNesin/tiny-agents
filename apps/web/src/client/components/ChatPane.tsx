@@ -6,6 +6,7 @@ import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
 import { botsApi } from "../lib/bots-api";
 import { useBotsStore } from "../store/bots";
+import { fallbackModelId } from "../lib/bot-draft";
 import type { OwnerSubmission } from "../store/chats";
 import { useChat } from "../store/use-chat";
 import { useUiStore } from "../store/ui";
@@ -23,7 +24,6 @@ import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ChatPaneHeader } from "./chat-pane/ChatPaneHeader";
 import { ModelWarning } from "./chat-pane/ChatPaneNotices";
-import { YoloConfirmDialog } from "./chat-pane/ChatPaneConfirmations";
 import { DropOverlay, useFileDrop } from "./chat-pane/file-drop";
 import { useLiveViews } from "./chat-pane/live-views";
 import { QueuedMessages } from "./chat-pane/QueuedMessages";
@@ -64,9 +64,8 @@ function ChatPaneBody({
   const providers = useBotsStore((s) => s.providers);
   const adoptBot = useBotsStore((s) => s.adoptBot);
   const chat = useChat(bot.id);
-  const { messages, busy, yolo } = chat;
+  const { messages, busy } = chat;
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
-  const [confirmYolo, setConfirmYolo] = useState(false);
   const role = viewerRole(useViewer());
   const owner = role === "owner";
   const [menuView, setMenuView] = useHistoryMenu();
@@ -74,10 +73,6 @@ function ChatPaneBody({
   const scroller = useMessageScroller();
 
   const held = chat.outbox.filter((entry) => !isEcho(entry));
-  const setYolo = async (on: boolean) => {
-    setConfirmYolo(false);
-    await chat.setYolo(on);
-  };
   const canReset = owner && (messages.length > 0 || chat.outbox.length > 0);
   const newChat = async () => {
     try {
@@ -259,6 +254,7 @@ function ChatPaneBody({
   const defaultModel = useBotsStore((s) => s.defaultModel);
   const model = models.find((m) => m.id === (bot.modelId ?? defaultModel));
   const composerEnabled = canAnswer && model !== undefined;
+  const fallbackModel = fallbackModelId(defaultModel, models);
 
   const { dragging, dropHandlers } = useFileDrop(composerEnabled, composerRef);
 
@@ -313,20 +309,18 @@ function ChatPaneBody({
 
         <ChatComposer
           ref={composerRef}
-          models={models}
-          onModelChange={owner ? changeModel : undefined}
           bot={bot}
           model={model}
           canAnswer={canAnswer}
           busy={busy}
           onSend={send}
           onStop={chat.stop}
-          onEditBot={onEditBot}
-          onNewChat={role === "guest" ? undefined : newChatFromComposer}
-          yolo={yolo}
-          onYoloChange={
-            owner ? (on) => (on ? setConfirmYolo(true) : void setYolo(false)) : undefined
+          onUseDefaultModel={
+            owner && fallbackModel && fallbackModel !== bot.modelId
+              ? () => void changeModel(fallbackModel)
+              : undefined
           }
+          onNewChat={role === "guest" ? undefined : newChatFromComposer}
         />
       </div>
       {artifactOpen && !live.showBrowser && !live.showComputer && (
@@ -350,13 +344,6 @@ function ChatPaneBody({
           onLayout={live.setLayout}
         />
       )}
-
-      <YoloConfirmDialog
-        botName={bot.name}
-        open={confirmYolo}
-        onOpenChange={setConfirmYolo}
-        onTurnOn={() => void setYolo(true)}
-      />
     </div>
   );
 }

@@ -14,7 +14,6 @@ import {
   ToggleRight,
   UserRound,
   Users,
-  Wrench,
 } from "lucide-react";
 
 export type SettingsSectionInfo = Omit<SettingsSection, "element" | "items">;
@@ -105,14 +104,6 @@ const OWNER_SECTIONS = defineSections([
       "time zone",
       "opt in",
     ],
-  },
-  {
-    id: "tools",
-    label: "Tools",
-    group: "App",
-    icon: Wrench,
-    description: "Allow, Ask or Off for each tool.",
-    keywords: ["permissions", "allow", "ask", "approval", "bots", "always allow"],
   },
   {
     id: "notifications",
