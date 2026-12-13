@@ -9,8 +9,8 @@ export class HarnessError extends Error {
   }
 }
 
-export function badGateway(message: string): HarnessError {
-  return new HarnessError(502, message);
+export function upstreamFailed(message: string): HarnessError {
+  return new HarnessError(424, message);
 }
 
 export function unavailable(message: string): HarnessError {

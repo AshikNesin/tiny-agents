@@ -59,7 +59,7 @@ export const reviewPath = (project: CodeProjectRow, number: number) =>
   `${project.checkoutPath.replace(/\/checkout$/, "")}/reviews/pr-${number}`;
 
 function viewerUnknown(error: unknown): never {
-  throw Boom.badGateway(
+  throw Boom.upstreamFailed(
     `GitHub did not say who you are: ${error instanceof Error ? error.message : String(error)}`,
   );
 }

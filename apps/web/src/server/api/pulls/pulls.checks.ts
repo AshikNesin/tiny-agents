@@ -68,14 +68,14 @@ export async function checkLog(threadId: string, jobId: number): Promise<CheckLo
   if (check.state === "pending") {
     const job = await github.job(repo, jobId).catch((error: unknown) => {
       logger.warn({ error, jobId }, "Code: GitHub did not report a check's progress");
-      throw Boom.badGateway("GitHub did not say how the check is going.");
+      throw Boom.upstreamFailed("GitHub did not say how the check is going.");
     });
     if (!job.completed) {
       return { ...view, summary: null, lines: [], highlight: [], running: job.steps };
     }
   }
   const raw = await github.jobLogTail(repo, jobId, LOG_CHARS).catch((error: unknown) => {
-    throw Boom.badGateway(
+    throw Boom.upstreamFailed(
       error instanceof GitHubError && error.status === 404
         ? "GitHub no longer has this log. It may have expired."
         : "GitHub did not send the log.",

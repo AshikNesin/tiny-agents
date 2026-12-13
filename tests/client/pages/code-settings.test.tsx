@@ -481,7 +481,7 @@ describe("Code settings", () => {
   it("falls back to typing T3 Code's project id when the list cannot be read", async () => {
     useCodeStore.setState({ harnesses: [shelley, t3Worker], statuses: {}, threads: [] });
     api.get("/code/projects/:project/workers/:worker/choices", () => {
-      throw new ApiFailure(502, "T3 Code refused the token (HTTP 401).");
+      throw new ApiFailure(424, "T3 Code refused the token (HTTP 401).");
     });
     renderAt("/settings/projects?project=p1");
     const field = await screen.findByRole("textbox", { name: "T3 Code project" });

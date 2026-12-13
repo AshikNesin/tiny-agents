@@ -123,7 +123,7 @@ export const Boom = {
 
   tooManyRequests: createFactory(429),
 
-  badGateway: createFactory(502),
+  upstreamFailed: createFactory(424),
 
   unavailable: createFactory(503),
 

@@ -71,7 +71,7 @@ export async function checkpointRange(threadId: string, checkpointId: string) {
 
 function noTurnWhenTheHarnessForgotTheThread(error: unknown): undefined {
   if (error instanceof HarnessError && error.status === 404) return undefined;
-  throw Boom.badGateway(
+  throw Boom.upstreamFailed(
     `The harness did not say whether the agent is working, so nothing was reverted: ${error instanceof Error ? error.message : String(error)}`,
   );
 }

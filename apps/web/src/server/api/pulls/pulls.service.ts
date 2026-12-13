@@ -89,7 +89,7 @@ export async function publish(
       .viewer()
       .then((viewer) => viewer.login)
       .catch((error: unknown) => {
-        throw Boom.badGateway(
+        throw Boom.upstreamFailed(
           `GitHub did not say who you are, so nothing was committed: ${githubMessage(error)}`,
         );
       });

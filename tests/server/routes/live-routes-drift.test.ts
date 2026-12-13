@@ -358,10 +358,10 @@ describe("browser, by bot", () => {
       }),
     );
     await sessions.start({ profile: "shared", tab: id });
-    expect((await post(path, size)).body).toEqual(refused("BAD_GATEWAY", "xrandr said no"));
+    expect((await post(path, size)).body).toEqual(refused("FAILED_DEPENDENCY", "xrandr said no"));
     failure = "a string";
     expect((await post(path, size)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not resize the browser."),
+      refused("FAILED_DEPENDENCY", "Could not resize the browser."),
     );
     failure = undefined;
     const live = sessions.get({ profile: "shared", tab: id })!;
@@ -395,12 +395,12 @@ describe("browser, by bot", () => {
     });
     const close = vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("disk full"));
     expect((await del(`/api/v1/bots/${id}/browser/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "disk full"),
+      refused("FAILED_DEPENDENCY", "disk full"),
     );
     expect(close).toHaveBeenCalledWith({ profile: "shared", tab: id }, { wipeProfile: true });
     close.mockRejectedValueOnce("nope");
     expect((await del(`/api/v1/bots/${id}/browser/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the browser."),
+      refused("FAILED_DEPENDENCY", "Could not reset the browser."),
     );
   });
 });
@@ -552,11 +552,11 @@ describe("computer, by bot", () => {
   it("says why a reset failed", async () => {
     vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("vm gone"));
     expect((await del(`/api/v1/bots/${id}/computer/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "vm gone"),
+      refused("FAILED_DEPENDENCY", "vm gone"),
     );
     vi.spyOn(sessions, "close").mockRejectedValueOnce(42);
     expect((await del(`/api/v1/bots/${id}/computer/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the computer."),
+      refused("FAILED_DEPENDENCY", "Could not reset the computer."),
     );
     exact((await del(`/api/v1/bots/${id}/computer/profile`)).body, {
       success: true,
@@ -694,11 +694,11 @@ describe("browser, by profile", () => {
     );
     await sessions.start({ profile: "shared", tab: alpha });
     expect((await post("/api/v1/browser/shared/resize", size)).body).toEqual(
-      refused("BAD_GATEWAY", "xrandr said no"),
+      refused("FAILED_DEPENDENCY", "xrandr said no"),
     );
     failure = 7;
     expect((await post("/api/v1/browser/shared/resize", size)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not resize the browser."),
+      refused("FAILED_DEPENDENCY", "Could not resize the browser."),
     );
     failure = undefined;
     const live = sessions.get({ profile: "shared", tab: "owner" })!;
@@ -722,11 +722,13 @@ describe("browser, by profile", () => {
       data: { reset: true },
     });
     const close = vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("disk full"));
-    expect((await del("/api/v1/browser/shared")).body).toEqual(refused("BAD_GATEWAY", "disk full"));
+    expect((await del("/api/v1/browser/shared")).body).toEqual(
+      refused("FAILED_DEPENDENCY", "disk full"),
+    );
     expect(close).toHaveBeenCalledWith({ profile: "shared", tab: "owner" }, { wipeProfile: true });
     close.mockRejectedValueOnce(null);
     expect((await del("/api/v1/browser/shared")).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the browser."),
+      refused("FAILED_DEPENDENCY", "Could not reset the browser."),
     );
   });
 
@@ -895,29 +897,31 @@ describe("computer, by profile", () => {
     await sessions.setDriver("shared", "human");
     vi.spyOn(live.desktop, "listApps").mockRejectedValueOnce(new Error("no menu"));
     expect((await call("/api/v1/computer/shared/apps")).body).toEqual(
-      refused("BAD_GATEWAY", "no menu"),
+      refused("FAILED_DEPENDENCY", "no menu"),
     );
     vi.spyOn(live.desktop, "listApps").mockRejectedValueOnce("x");
     expect((await call("/api/v1/computer/shared/apps")).body).toEqual(
-      refused("BAD_GATEWAY", "Could not list the apps."),
+      refused("FAILED_DEPENDENCY", "Could not list the apps."),
     );
     vi.spyOn(live.desktop, "openApp").mockRejectedValueOnce(new Error("no such app"));
     expect((await post("/api/v1/computer/shared/apps", { id: "x" })).body).toEqual(
-      refused("BAD_GATEWAY", "no such app"),
+      refused("FAILED_DEPENDENCY", "no such app"),
     );
     vi.spyOn(live.desktop, "openApp").mockRejectedValueOnce(undefined);
     expect((await post("/api/v1/computer/shared/apps", { id: "x" })).body).toEqual(
-      refused("BAD_GATEWAY", "Could not open the app."),
+      refused("FAILED_DEPENDENCY", "Could not open the app."),
     );
   });
 
   it("says why a reset failed", async () => {
     const close = vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("vm gone"));
-    expect((await del("/api/v1/computer/shared")).body).toEqual(refused("BAD_GATEWAY", "vm gone"));
+    expect((await del("/api/v1/computer/shared")).body).toEqual(
+      refused("FAILED_DEPENDENCY", "vm gone"),
+    );
     expect(close).toHaveBeenCalledWith("shared", { wipe: true });
     close.mockRejectedValueOnce("x");
     expect((await del("/api/v1/computer/shared")).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the computer."),
+      refused("FAILED_DEPENDENCY", "Could not reset the computer."),
     );
   });
 });

@@ -180,7 +180,7 @@ router.on(P.workerChoices, async (c) => {
   const choices = await remote.binding
     .suggest(repoSlug(repoOf(project)))
     .catch((error: unknown) => {
-      throw Boom.badGateway(error instanceof Error ? error.message : String(error));
+      throw Boom.upstreamFailed(error instanceof Error ? error.message : String(error));
     });
   return reply(c, choices);
 });

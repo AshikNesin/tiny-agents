@@ -515,7 +515,7 @@ describe("publish and the PR tab", () => {
 
     const published = await call("POST", `/threads/${enc}/publish`, { commit: true });
 
-    expect(published.status).toBe(502);
+    expect(published.status).toBe(424);
     expect(published.body.error?.message).toContain("GitHub is down");
     expect(await sh(local, `git -C ${thread.worktree} rev-parse HEAD`)).toBe(head);
     expect(github.pulls).toEqual([]);
