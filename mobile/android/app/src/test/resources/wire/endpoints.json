@@ -1129,6 +1129,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/tasks/:id/stop"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks/hand-over"
   },
   {
