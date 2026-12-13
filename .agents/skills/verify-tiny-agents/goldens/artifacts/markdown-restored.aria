@@ -1,30 +1,25 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
-        - link "Artifact Bot fixed":
+        - link "Artifact Bot fixed, replying":
           - /url: /chats/<id1>
-          - text: "Artifact Bot fixed Echo: Rewrote artifact \"demo-markdown\" (markdown) \"Trip plan\", version 2. The owner sees it in the side panel; don't rep now"
+          - text: Artifact Bot fixed /artifact markdown v1 now
+          - status "Replying"
         - button "Artifact Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Artifact Bot fixed menu" [level=1]:
     - button "Artifact Bot fixed menu": Artifact Bot fixed
@@ -38,7 +33,7 @@
       - paragraph: Counter page
       - paragraph: html · v1 created
       - button "Open"
-      - paragraph: "Echo: Created artifact \"demo-html\" (html) \"Counter page\", version 1. The owner sees it in the side panel; don't repeat its content."
+      - paragraph: "Echo: Saved art_dzd3h6 v1 \"Counter page\" (counter.html, 365 B, 1 line). The owner sees it; don't repeat its content."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /artifact markdown
@@ -47,27 +42,22 @@
       - paragraph: Trip plan
       - paragraph: markdown · v1 created
       - button "Open"
-      - paragraph: "Echo: Created artifact \"demo-markdown\" (markdown) \"Trip plan\", version 1. The owner sees it in the side panel; don't repeat its content."
+      - paragraph: "Echo: Saved art_odv1cg v1 \"Trip plan\" (trip-plan.md, 26 B, 4 lines). The owner sees it; don't repeat its content."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /artifact markdown v1
       - button "Copy message"
-      - button "Edit this message"
-      - button "Run this again"
       - time: 06:30 AM
       - paragraph: Trip plan
       - paragraph: markdown · v2 updated
       - button "Open"
-      - paragraph: "Echo: Rewrote artifact \"demo-markdown\" (markdown) \"Trip plan\", version 2. The owner sees it in the side panel; don't repeat its content."
-      - button "Copy message"
-      - time: 06:30 AM
+      - paragraph: "Echo: Saved art_"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Artifact Bot fixed"
-  - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
+  - button "Add files"
   - button "Voice input"
-  - button "Send message" [disabled]
+  - button "Stop generating"
+  - paragraph: Enter steers · Alt+Enter queues · Esc stops
   - heading "Trip plan" [level=3]
   - combobox "Version": v3 · restored by you
   - tablist:
@@ -83,3 +73,7 @@
 - region "Notifications alt+T":
   - list:
     - listitem: Restored version 1 as version 3
+- listbox:
+  - option "v3 · restored by you" [selected]
+  - option "v2 · rewritten"
+  - option "v1 · created"

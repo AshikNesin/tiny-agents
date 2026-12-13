@@ -1,11 +1,13 @@
 # http://localhost:<port>/chats/<id1>/history/<id2>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -16,14 +18,6 @@
           - /url: /chats/<id1>
         - button "Paging Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - button "Back to current chat"
   - heading "Paging Bot fixed msg 001 fixed" [level=1]

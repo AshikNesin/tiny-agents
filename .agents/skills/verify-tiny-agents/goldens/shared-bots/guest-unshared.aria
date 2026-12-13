@@ -1,7 +1,7 @@
 # http://localhost:<port>/chats
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
   - region "Bots":
@@ -9,10 +9,8 @@
       - button "Bots" [expanded]
     - paragraph: Nothing shared with you yet.
   - button "Account and navigation": G Guest fixed
-  - link "Settings":
-    - /url: /settings
 - main:
-  - heading "Create your first bot" [level=2]
+  - paragraph: No bots yet
   - paragraph: Every contact here is an AI agent you chat with. Pick a persona and a model, and it remembers the whole conversation.
   - button "Create your first bot"
 - region "Notifications alt+T"

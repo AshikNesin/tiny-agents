@@ -15,7 +15,7 @@ A user keeps a library of skills on `/skills`: reusable markdown instructions a 
 ## How to get to it (user POV)
 
 - Sidebar button `Account and navigation` → menuitem `Skills` (`/skills`); also the ⌘K palette.
-- A skill: its row button in the list (`/skills/<id>`).
+- A skill: its row link in the list (`/skills/<id>`).
 - From a bot: its sidebar row's `<bot> actions` → `Edit bot` → `What it can reach`.
 
 ## Driving it with ta-verify
@@ -29,14 +29,14 @@ Preconditions:
 - **Edit.** Fill `Description` and `Skill instructions (markdown)` (`# Edited heading <stamp>`), tab `Preview` shows that heading, `Save changes` → `Skill saved`. Reload: values return; `GET /api/v1/skills/<id>` agrees.
 - **Attach (skill side).** Check `Use <skill> with <bot>`. `botIds` on the skill and `skillIds` on `GET /api/v1/bots/<id>` both contain the other.
 - **Attach (bot side).** `/chats/<botId>` → `<bot> actions` → `Edit bot` → `What it can reach`: switch `Assign <skill>` is on. Turn it off, `Save changes` → link gone in both APIs; turn it on again, save → back.
-- **List + search.** Row button starting with the name contains `used by N bot(s)` (N from the skill's `botIds`) and `manual`; searching nonsense shows `No matching skills`.
+- **List + search.** Row link starting with the name contains `used by N bot(s)` (N from the skill's `botIds`) and `manual`; searching nonsense shows `No matching skills`.
 - **Import.** `Import` (exact) → `SKILL.md content` → `Preview` → name and rendered body heading → `Install` → toast `Skill installed`, opens the new skill. Importing the same name again: `Install` disabled.
 - **Delete.** On the skill, `Delete` → dialog `Delete skill?` says how many bots use it → `Delete` (exact). Toast `Skill deleted`, back on `/skills`, row gone, not in the API, bot's `skillIds` no longer has it.
 - **Proof.** `ta-verify drive $S/journeys/skills.mjs` → `skills/created`, `edited-preview`, `attached`, `bot-dialog-skills`, `list`, `import-preview`, `deleted`.
 
 ## Gotchas
 
-- `Import` collides with an imported skill's row button (`verify-import-…`); use `exact: true`.
+- Skill rows are links (`/skills/<id>`), not buttons; `Import` still takes `exact: true` beside them.
 - Search only appears once at least one skill exists.
 - A bot _using_ a skill (loading it mid-task) needs a real model: the faux model only echoes, so the proof stops at the bot↔skill link stored on both sides.
 - `GitHub URL` import fetches from github.com; it needs network access the verify run does not promise and is not driven.

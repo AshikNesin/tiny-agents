@@ -72,9 +72,10 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
       .click();
     await expect(page.getByLabel("Pushover device (optional)")).toBeVisible();
   });
-  await step("change preferences: an event off, quiet hours on, timing, device; Save", async () => {
-    await page.getByRole("checkbox", { name: "Long reply finished" }).click();
+  await step("change preferences: an event on, quiet hours on, timing, device; Save", async () => {
     await expect(page.getByRole("checkbox", { name: "Long reply finished" })).not.toBeChecked();
+    await page.getByRole("checkbox", { name: "Long reply finished" }).click();
+    await expect(page.getByRole("checkbox", { name: "Long reply finished" })).toBeChecked();
     await page.getByRole("checkbox", { name: "Hold updates during quiet hours" }).click();
     await page.getByLabel("From").fill("22:30");
     await page.getByLabel("Until").fill("07:15");
@@ -85,7 +86,7 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
   });
   await step("reload: the saved preferences come back (UI and API)", async () => {
     await page.reload();
-    await expect(page.getByRole("checkbox", { name: "Long reply finished" })).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Long reply finished" })).toBeChecked();
     await expect(
       page.getByRole("checkbox", { name: "Hold updates during quiet hours" }),
     ).toBeChecked();
@@ -94,7 +95,7 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page.getByLabel("Long reply (minutes)")).toHaveValue("12");
     await expect(page.getByLabel("Pushover device (optional)")).toHaveValue(device);
     const { settings } = await api.get("/notifications/settings");
-    expect(settings.events["run.long_done"]).toBe(false);
+    expect(settings.events["run.long_done"]).toBe(true);
     expect(settings.quietHours).toMatchObject({ enabled: true, start: "22:30", end: "07:15" });
     expect(settings.longRunMinutes).toBe(12);
     expect(settings.device).toBe(device);
@@ -121,8 +122,12 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
   await step("tab title counts it and the favicon is badged, on any page", async () => {
     await expect(page).toHaveTitle(`(1) ${botName} · tiny-agents`);
     expect(await favicon()).not.toBe("/favicon.svg");
-    await page.getByRole("link", { name: "Tasks" }).click();
-    await expect(page).toHaveTitle("(1) Tasks · tiny-agents");
+    await page
+      .getByRole("link", { name: /^Home\b/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(page).toHaveTitle("(1) Home · tiny-agents");
   });
   await proof("attention-waiting");
   await step("Pushover off: the waiting question logged no notification", async () => {
@@ -141,6 +146,9 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     await expect(page).toHaveTitle(`${botName} · tiny-agents`, { timeout: 15_000 });
     await expect(page.getByLabel("1 question for you", { exact: true })).toHaveCount(0);
     expect(await favicon()).toBe("/favicon.svg");
+    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible({
+      timeout: 30_000,
+    });
   });
   await proof("attention-cleared");
 });

@@ -8,7 +8,7 @@ The ⌘K / Ctrl+K search palette jumps anywhere from anywhere. It opens from the
 - `palette-close` Escape, Ctrl+K again, and a pointer click outside the dialog close it.
 - `palette-filter` typing filters the options; nothing matching shows `No results found.`
 - `palette-bot` picking a bot (Enter on the highlighted option) opens `/chats/<botId>`.
-- `palette-page` picking a page (`Memory`, `Settings`, `Tasks`, …) navigates there.
+- `palette-page` picking a page (`Memory`, `Settings`, `Home`, …) navigates there.
 - `palette-new-bot` Actions → `New bot` opens the `New bot` dialog.
 - `palette-unique` each group and command is listed once, and destinations that aren't configured (Code without Claude Code) are left out.
 

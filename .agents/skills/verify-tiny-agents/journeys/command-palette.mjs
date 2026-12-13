@@ -23,7 +23,9 @@ await journey("command-palette", async ({ page, step, proof, cleanup, api, stamp
       expect((await api.get("/bots")).some((b) => b.id === botId)).toBe(false);
     });
     await page.goto("/tasks");
-    await expect(page.getByLabel("New task title")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("textbox", { name: "What do you want done?" })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   await step("open from the sidebar Search button: groups listed", async () => {

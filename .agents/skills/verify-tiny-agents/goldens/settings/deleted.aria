@@ -1,7 +1,7 @@
 # http://localhost:<port>/settings/configuration
 - main:
   - link "Back to tiny-agents":
-    - /url: /chats
+    - /url: /
   - button "Search (⌘K)"
   - complementary:
     - combobox "Search settings"
@@ -17,6 +17,9 @@
         - listitem:
           - link "Security":
             - /url: /settings/security
+        - listitem:
+          - link "MCP":
+            - /url: /settings/mcp
       - text: App
       - list:
         - listitem:
@@ -25,9 +28,6 @@
         - listitem:
           - link "Features":
             - /url: /settings/features
-        - listitem:
-          - link "Tools":
-            - /url: /settings/tools
         - listitem:
           - link "Notifications":
             - /url: /settings/notifications
@@ -43,6 +43,14 @@
         - listitem:
           - link "Updates":
             - /url: /settings/updates
+      - text: Code
+      - list:
+        - listitem:
+          - link "Projects":
+            - /url: /settings/projects
+        - listitem:
+          - link "GitHub":
+            - /url: /settings/github
   - main:
     - heading "Configuration" [level=1]
     - text: App-wide settings, shared by every user. Application configuration stored as JSON.

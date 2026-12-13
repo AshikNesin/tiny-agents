@@ -129,7 +129,7 @@ await journey(
           data: owner,
         });
         expect(res.status(), await res.text()).toBe(201);
-        await signInForm(page, owner);
+        await signInForm(page, owner, /\/tasks$/);
         expect(await me()).toBe(owner.email);
         expect(await api.get("/passkey/list")).toEqual([]);
       },

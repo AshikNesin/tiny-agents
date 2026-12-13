@@ -1,25 +1,19 @@
 # http://localhost:<port>/vault/items/verify-key-fixed
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Verify key fixed" [level=1]
   - text: Local API key · verify-key-fixed
@@ -68,7 +62,7 @@
   - text: Every bot Tools
   - textbox "Tools":
     - /placeholder: http_request, mcp
-  - paragraph: "Empty: http_request, mcp. Add run_command to pass it to sandbox commands as an env var (every use asks; the command can reach only the hosts above)."
+  - paragraph: "Empty: http_request, mcp. Add exec to pass it to sandbox commands (every use asks; the command can reach only the hosts above)."
   - text: When to use
   - textbox "When to use"
   - paragraph: A hint for the bot, e.g. “for the work GitHub account”.

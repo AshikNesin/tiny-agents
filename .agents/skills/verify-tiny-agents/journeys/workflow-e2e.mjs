@@ -170,15 +170,16 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       .getByRole("button", { name: /new bot|create your first bot/i })
       .first()
       .click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
-      timeout: 15_000,
-    });
+    const dialog = page.getByRole("dialog", { name: "New bot" });
     await dialog.getByLabel("Name").fill(botName);
     await dialog.getByRole("button", { name: /create bot/i }).click();
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-    botId = (await api.get("/bots")).find((b) => b.name === botName)?.id;
+    const made = (await api.get("/bots")).find((b) => b.name === botName);
+    botId = made?.id;
     expect(botId, "bot row in GET /bots").toBeTruthy();
+    expect(made.modelId, "a bot from the one-form dialog takes the default model").toBe(
+      (await api.get("/models")).defaultModelId,
+    );
     cleanup(async () => {
       const res = await page.request.delete(`/api/v1/bots/${botId}`);
       if (!res.ok() && res.status() !== 404) throw new Error(`delete bot ${res.status()}`);
@@ -319,7 +320,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       .getByRole("button", { name: /new schedule/i })
       .first()
       .click();
-    const dialog = page.getByRole("dialog", { name: "New routine" });
+    const dialog = page.getByRole("dialog", { name: "New schedule" });
     await dialog.getByRole("combobox", { name: "Bot" }).click();
     await page.getByRole("option", { name: botName }).click();
     await dialog.getByLabel("Prompt").fill(prompt);
@@ -332,7 +333,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       dialog.getByText(new RegExp(`^Once, .*${istInput(fireAt).slice(11)} IST$`)),
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Create" }).click();
-    await expect(page.getByText("Routine created")).toBeVisible();
+    await expect(page.getByText("Schedule created")).toBeVisible();
     routineId = (await api.get("/routines")).find((r) => r.name === routineName)?.id;
     expect(routineId, "routine row in GET /routines").toBeTruthy();
     cleanup(async () => {
@@ -353,8 +354,11 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   await proof("routine-armed");
 
   await step("elsewhere in the app before the slot: no attention signal", async () => {
-    await page.getByRole("link", { name: "Tasks" }).click();
-    await expect(page).toHaveTitle("Tasks · tiny-agents");
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("link", { name: "Home", exact: true })
+      .click();
+    await expect(page).toHaveTitle("Home · tiny-agents");
     await expect(botLink()).toHaveAccessibleName(botName);
     expect(await favicon()).toBe("/favicon.svg");
   });
@@ -388,11 +392,11 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       const bot = (await api.get("/bots")).find((b) => b.id === botId);
       expect(bot).toMatchObject({ approvals: 0, questions: 0, replying: false });
       expect(bot.lastMessagePreview).toContain(routineName);
-      await expect(page).toHaveTitle("Tasks · tiny-agents");
+      await expect(page).toHaveTitle("Home · tiny-agents");
       expect(await favicon()).toBe("/favicon.svg");
     },
   );
-  // The page is still open on Tasks: the sidebar should learn of the new message by itself,
+  // The page is still open on Home: the sidebar should learn of the new message by itself,
   // as it does when a bot replies in a chat the owner is not looking at.
   await step("the open page's sidebar marks the bot unread without a reload", async () => {
     await expect(botLink()).toHaveAccessibleName(`${botName}, unread`, { timeout: 20_000 });
@@ -404,7 +408,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
       await page.reload();
       await expect(botLink()).toHaveAccessibleName(`${botName}, unread`);
       await expect(page.getByLabel("Unread", { exact: true })).toBeVisible();
-      await expect(page).toHaveTitle("Tasks · tiny-agents");
+      await expect(page).toHaveTitle("Home · tiny-agents");
       expect(await favicon()).toBe("/favicon.svg");
     },
   );
@@ -431,6 +435,7 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   await step(
     "the signal itself works for this bot: /ask raises (1), answering clears it",
     async () => {
+      await composer.click();
       await composer.fill("/ask set up the project");
       await composer.press("Enter");
       const card = page.getByTestId("question-card");

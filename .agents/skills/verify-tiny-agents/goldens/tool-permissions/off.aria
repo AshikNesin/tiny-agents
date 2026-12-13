@@ -1,11 +1,13 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -14,17 +16,9 @@
       - listitem:
         - link "Perm Bot fixed":
           - /url: /chats/<id1>
-          - text: Perm Bot fixed /browse 1 after fixed now
+          - text: "Perm Bot fixed Echo: Unknown tool \"browser_run\". Use find_tools to discover available tool names. now"
         - button "Perm Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Perm Bot fixed menu" [level=1]:
     - button "Perm Bot fixed menu": Perm Bot fixed
@@ -35,45 +29,40 @@
       - paragraph: /browse 1 deny fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Used Browser (2 actions) · 1 failed"
-      - paragraph: "Echo: The owner denied this browser_snapshot call. Do not retry it unless asked."
+      - button "Called tool “browser_run” · 1 failed"
+      - paragraph: "Echo: The owner denied this browser_run call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 approve fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Used Browser (2 actions) · 1 failed"
-      - paragraph: "Echo: Could not read the version of /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome, so the browser would announce itself as HeadlessChrome: spawn /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome ENOENT"
+      - button "Called tool “browser_run”"
+      - paragraph: "Echo: Script returned:"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 always fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Used Browser (2 actions) · 1 failed"
-      - paragraph: "Echo: Could not read the version of /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome, so the browser would announce itself as HeadlessChrome: spawn /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome ENOENT"
+      - button "Called tool “browser_run”"
+      - paragraph: "Echo: Script returned:"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 after fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Used Browser (2 actions) · 1 failed"
-      - paragraph: "Echo: Could not read the version of /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome, so the browser would announce itself as HeadlessChrome: spawn /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome ENOENT"
-      - button "Copy message"
-      - time: 06:30 AM
+      - button "Called tool “browser_run” · 1 failed"
       - paragraph: /browse 1 off fixed
       - button "Copy message"
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Used Browser (2 actions) · 1 failed"
-      - paragraph: "Echo: [error] Tool browser_snapshot is not available"
+      - button "Called tool “browser_run” · 1 failed"
+      - paragraph: "Echo: Unknown tool \"browser_run\". Use find_tools to discover available tool names."
       - button "Copy message"
       - time: 06:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Perm Bot fixed"
-  - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
+  - button "Add files"
   - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

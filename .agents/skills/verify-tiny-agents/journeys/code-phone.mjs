@@ -44,7 +44,7 @@ await journey(
     });
 
     await step(
-      "the thread's branch line stays on screen; next steps show no key hints",
+      "the thread's branch line stays on screen; the page shows no key hints",
       async () => {
         await page.goto(`/code/t/${encodeURIComponent(thread)}`, LOADED);
         const branch = page.getByLabel("Branch");
@@ -52,7 +52,15 @@ await journey(
         const box = await branch.boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
-        await expect(page.getByTestId("code-next-steps")).toBeVisible({ timeout: 20_000 });
+        await expect(
+          page
+            .getByTestId("code-transcript")
+            .getByText(/^Done\./)
+            .first(),
+        ).toBeVisible({
+          timeout: 20_000,
+        });
+        await expect(page.getByTestId("code-composer")).toBeVisible();
         await noKeyHints();
       },
     );

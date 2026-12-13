@@ -1,36 +1,32 @@
 # http://localhost:<port>/tasks
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - button "Open menu"
-  - heading "Tasks" [level=1]
-  - text: Your to-dos. Bots can manage these from chat too.
+  - heading "Home" [level=1]
+  - text: Hand work to your bots and see what needs you.
+  - textbox "What do you want done?"
+  - combobox "Who takes it": Pick a bot for me
+  - button "Keep watching"
+  - button "Add as my own to-do" [disabled]
+  - button "Hand over" [disabled]
   - tablist "Task filters":
-    - tab "Today0" [selected]
-    - tab "Upcoming0"
-    - tab "Completed0"
-  - textbox "New task title":
-    - /placeholder: Add a task for today (try “tomorrow 5pm !high”)
-  - button "Add task" [disabled]
+    - tab "Inbox 0" [selected]
+    - tab "Scheduled 0"
+    - tab "Done 0"
   - paragraph: All clear
-  - paragraph: Nothing due today. Enjoy the calm, or plan ahead.
+  - paragraph: Nothing needs you and nothing is running. Hand something over above.
 - region "Notifications alt+T"

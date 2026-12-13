@@ -67,9 +67,9 @@ await journey(
       });
     });
 
-    await step("open the Scheduled tab on Home", async () => {
-      await page.goto("/tasks");
-      await page.getByRole("tab", { name: /^Scheduled/ }).click();
+    await step("open the Scheduled tab on Home through the old /routines link", async () => {
+      await page.goto("/routines");
+      await expect(page).toHaveURL(/\/tasks\?tab=scheduled$/);
       await expect(page.getByRole("tab", { name: /^Scheduled/, selected: true })).toBeVisible();
     });
 
@@ -78,7 +78,7 @@ await journey(
         .getByRole("button", { name: /new schedule/i })
         .first()
         .click();
-      const dialog = page.getByRole("dialog", { name: "New routine" });
+      const dialog = page.getByRole("dialog", { name: "New schedule" });
       await dialog.getByRole("combobox", { name: "Bot" }).click();
       await page.getByRole("option", { name: botName }).click();
       await dialog.getByLabel("Prompt").fill(prompt);
@@ -99,7 +99,7 @@ await journey(
 
     await step("Create (enabled): the slot is the routine's next run, nothing else", async () => {
       await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
-      await expect(page.getByText("Routine created")).toBeVisible();
+      await expect(page.getByText("Schedule created")).toBeVisible();
       await expect(page.getByRole("dialog")).not.toBeVisible();
       onceId = (await api.get("/routines")).find((r) => r.name === onceName)?.id;
       expect(onceId, "routine row in GET /routines").toBeTruthy();
@@ -139,7 +139,7 @@ await journey(
 
     await step("Edit: name, prompt, Daily 07:45 in Asia/Kolkata; Save sends a PATCH", async () => {
       await card(editName).getByRole("button", { name: "Edit" }).click();
-      const dialog = page.getByRole("dialog", { name: "Edit routine" });
+      const dialog = page.getByRole("dialog", { name: "Edit schedule" });
       await expect(dialog.getByLabel("Prompt")).toHaveValue("before the edit");
       await expect(dialog.getByRole("tab", { name: "Interval" })).toHaveAttribute(
         "aria-selected",
@@ -167,7 +167,7 @@ await journey(
         tz: "Asia/Kolkata",
         schedule: { kind: "cron", expr: "45 7 * * *" },
       });
-      await expect(page.getByText("Routine saved")).toBeVisible();
+      await expect(page.getByText("Schedule saved")).toBeVisible();
       await expect(dialog).not.toBeVisible();
     });
 
@@ -186,7 +186,7 @@ await journey(
       });
       expect(new Date(row.nextRunAt).toISOString()).toMatch(/T02:15:00\.000Z$/); // 07:45 IST
       await card(edited).getByRole("button", { name: "Edit" }).click();
-      const dialog = page.getByRole("dialog", { name: "Edit routine" });
+      const dialog = page.getByRole("dialog", { name: "Edit schedule" });
       await expect(dialog.getByLabel(/^Name/)).toHaveValue(edited);
       await expect(dialog.getByLabel("Prompt")).toHaveValue(editedPrompt);
       await expect(dialog.getByLabel("Time zone")).toHaveValue("Asia/Kolkata");
@@ -249,7 +249,7 @@ await journey(
       const confirm = page.getByRole("alertdialog", { name: `Delete "${edited}"?` });
       await expect(confirm).toContainText("permanently deleted");
       await confirm.getByRole("button", { name: "Delete" }).click();
-      await expect(page.getByText("Routine deleted")).toBeVisible();
+      await expect(page.getByText("Schedule deleted")).toBeVisible();
       await expect(card(edited)).toHaveCount(0);
       const res = await page.request.get(`/api/v1/routines/${editId}`);
       expect(res.status()).toBe(404);

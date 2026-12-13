@@ -25,9 +25,9 @@ Preconditions:
 
 - **Off state.** `/settings/notifications`: heading `Notifications`, radio `Phone app` checked; pick `Pushover`: text `Not configured`, the two Pushover key fields; no `Send test` or `Re-check Pushover`. `GET /api/v1/notifications/status` → `state: "not_configured"`.
 - **Events.** Regions `Needs you`, `Updates`, `Security`; checkbox `Vault alerts` checked and disabled; `Nothing sent yet.`.
-- **Save.** Uncheck `Long reply finished`; check `Hold updates during quiet hours`; `From` 22:30, `Until` 07:15; `Long reply (minutes)` 12; `Pushover device (optional)` `verify-device-<stamp>`; `Save`. Toast `Notification settings saved`.
-- **Persist.** Reload: every value is back; `GET /api/v1/notifications/settings` has `events["run.long_done"] = false`, the quiet hours, `longRunMinutes: 12`, the device.
-- **Waiting.** Setup (API): a faux bot. `/chats/<bot>`: title `<bot> · tiny-agents`, favicon `/favicon.svg`. Send `/ask set up the project`: `question-card` test id, label `1 question for you`, title `(1) <bot> · tiny-agents`, favicon not `/favicon.svg`; after clicking `Tasks` the title is `(1) Tasks · tiny-agents`. `GET /api/v1/notifications/log` has no `question.asked` row.
+- **Save.** `Long reply finished` starts off (informational events are off by default, ADR 0093); check it; check `Hold updates during quiet hours`; `From` 22:30, `Until` 07:15; `Long reply (minutes)` 12; `Pushover device (optional)` `verify-device-<stamp>`; `Save`. Toast `Notification settings saved`.
+- **Persist.** Reload: every value is back; `GET /api/v1/notifications/settings` has `events["run.long_done"] = true`, the quiet hours, `longRunMinutes: 12`, the device.
+- **Waiting.** Setup (API): a faux bot. `/chats/<bot>`: title `<bot> · tiny-agents`, favicon `/favicon.svg`. Send `/ask set up the project`: `question-card` test id, label `1 question for you`, title `(1) <bot> · tiny-agents`, favicon not `/favicon.svg`; after clicking `Home` the title is `(1) Home · tiny-agents`. `GET /api/v1/notifications/log` has no `question.asked` row.
 - **Cleared.** Back in the chat, answer the card (radio `React`, checkbox `Auth`, `Next`, textbox `Anything else I should know?`, `Send answers`): card gone, title without count, label gone, favicon `/favicon.svg`.
 - **Proof.** `ta-verify drive $S/journeys/notifications.mjs` → `notifications/off-state`, `notifications/saved`, `notifications/attention-waiting`, `notifications/attention-cleared`.
 

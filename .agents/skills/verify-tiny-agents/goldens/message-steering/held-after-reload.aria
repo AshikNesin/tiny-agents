@@ -1,35 +1,25 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
-  - region "Active":
-    - heading "Active" [level=2]:
-      - button "Active" [expanded]
-    - paragraph: Working
-    - list "Working":
+    - link "Artifacts":
+      - /url: /artifacts
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
       - listitem:
         - link "Steer Bot fixed, replying":
           - /url: /chats/<id1>
           - text: Steer Bot fixed steer cancel fixed now
           - status "Replying"
         - button "Steer Bot fixed actions"
-  - region "Bots":
-    - heading "Bots" [level=2]:
-      - button "Bots" [expanded]
-    - button "New bot"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Steer Bot fixed menu" [level=1]:
     - button "Steer Bot fixed menu": Steer Bot fixed
@@ -41,16 +31,14 @@
       - button "Copy message"
       - time: 06:30 AM
       - text: New messages
-      - paragraph: "Echo: first-fixed w0 w1 w2 w3 w4"
+      - status "thinking…"
   - button "Jump to the latest message": Scroll to end
   - list "Waiting to send":
     - listitem:
       - text: Steering steer cancel fixed
       - button "Cancel this message"
   - textbox "Message Steer Bot fixed"
-  - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
+  - button "Add files"
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops

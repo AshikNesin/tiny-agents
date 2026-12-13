@@ -82,13 +82,14 @@ export async function login(page) {
  * Bring a chat's Browser or Computer live view on screen: the header's one
  * live view button opens the panel, and with a computer its tabs pick which.
  */
-// A reply's tool work is one quiet "Used … (N actions)" line. A turn that loads a deferred
-// tool with tool_search first has two steps, so it gets one. Waits for `count` such lines
-// and opens each, so the per-step rows ("… denied by you", "auto-approved (YOLO)") are on the page.
+// A reply's tool work is one quiet line: the step's own title for one call ("Called tool
+// “update_instructions” · 1 failed"), "Used … (N actions)" for several. Waits for `count`
+// such lines and opens each, so the per-step rows ("… denied by you") are on the page.
 export async function openToolGroups(page, count = 1) {
-  const lines = page.getByTestId("reply-work").getByRole("button", { name: /^Used / });
-  await expect(lines).toHaveCount(count, { timeout: 30_000 });
-  for (const line of await lines.all()) {
+  const groups = page.getByTestId("reply-work");
+  await expect(groups).toHaveCount(count, { timeout: 30_000 });
+  for (const group of await groups.all()) {
+    const line = group.getByRole("button").first();
     if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
   }
 }

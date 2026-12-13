@@ -8,14 +8,15 @@
     - tab "Add a single model"
   - tabpanel "Connect a provider":
     - text: Kind
-    - combobox "Kind" [expanded]: Anthropic
+    - combobox "Kind" [expanded]: Detect automatically
     - listbox:
-      - option "Anthropic" [selected]
+      - option "Detect automatically" [selected]
+      - option "Anthropic"
       - option "OpenAI Chat"
       - option "OpenAI Responses"
       - option "Gemini"
       - option "Cloudflare AI Gateway"
-    - text: Endpoint
+    - text: "For any LLM gateway or OpenAI- or Anthropic-compatible endpoint: the endpoint's model list shows how to talk to it. Endpoint"
     - combobox "Endpoint"
     - text: API key
     - textbox "API key"
@@ -23,5 +24,7 @@
     - text: Private or local endpoint (Ollama, LM Studio, a LAN host) Account name
     - textbox "Account name"
     - paragraph: How pickers name it.
-  - button "Check models"
+    - checkbox "Add every model it lists, and the ones it adds later" [checked]
+    - text: Add every model it lists, and the ones it adds later
+  - button "Connect"
   - button "Close"

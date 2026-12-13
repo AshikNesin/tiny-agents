@@ -50,7 +50,7 @@ await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp })
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     await openToolGroups(page, 1);
     await expect(
-      page.getByRole("button", { name: /^Updated own instructions .* denied by you/ }),
+      page.getByRole("button", { name: /^Called tool update_instructions denied by you/ }),
     ).toBeVisible({ timeout: 15_000 });
     await settled();
     expect(await prompt()).toBe(base);
@@ -64,7 +64,9 @@ await journey("self-improve", async ({ page, step, proof, cleanup, api, stamp })
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     // The denied row plus this one, which ran.
     await openToolGroups(page, 2);
-    await expect(page.getByRole("button", { name: /^Updated own instructions/ })).toHaveCount(2, {
+    await expect(
+      page.getByRole("button", { name: /^Called tool update_instructions\b/ }),
+    ).toHaveCount(2, {
       timeout: 15_000,
     });
     await settled();

@@ -59,6 +59,7 @@ await journey(
       const me = await page.request.get("/api/v1/auth/me");
       expect(me.status()).toBe(200);
       expect((await me.json()).data.email).toBe(email);
+      await expect(page.getByRole("tablist", { name: "Task filters" })).toBeVisible();
     });
     await proof("signed-in");
     await step("setup is closed: needsSetup false, a second POST is refused", async () => {

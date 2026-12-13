@@ -58,7 +58,9 @@ await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) 
     await page.getByRole("button", { name: "Deny", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     await openToolGroups(page, 1);
-    await expect(page.getByRole("button", { name: /^Created bot .* denied by you/ })).toBeVisible({
+    await expect(
+      page.getByRole("button", { name: /^Called tool create_bot denied by you/ }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await settled();
@@ -75,7 +77,7 @@ await journey("bot-builder", async ({ page, step, proof, cleanup, api, stamp }) 
     await expect.poll(childOf, { timeout: 15_000 }).toBeTruthy();
     await openToolGroups(page, 2);
     const ran = page
-      .getByRole("button", { name: new RegExp(`^Created bot ${child}`) })
+      .getByRole("button", { name: /^Called tool create_bot\b/ })
       .filter({ hasNotText: "denied" });
     await expect(ran).toHaveCount(1, { timeout: 15_000 });
     await ran.click();
