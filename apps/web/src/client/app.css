@@ -1,5 +1,5 @@
 :root {
-  --bubble: oklch(0.967 0.001 286.375);
+  --bubble: #f0efed;
   --bubble-user: color-mix(in oklab, var(--accent), var(--foreground) 4%);
   --bubble-user-foreground: var(--foreground);
   --composer: #ffffff;
@@ -10,10 +10,10 @@
 }
 
 .dark {
-  --bubble: oklch(0.225 0 0);
+  --bubble: #201f1d;
   --bubble-user: color-mix(in oklab, var(--accent), var(--foreground) 6%);
   --bubble-user-foreground: var(--foreground);
-  --composer: var(--card);
+  --composer: #201f1d;
   --fg-tertiary: #858585;
   --link: oklch(0.72 0.146 271.2);
   --inline-code-bg: rgb(253 186 116 / 10%);
