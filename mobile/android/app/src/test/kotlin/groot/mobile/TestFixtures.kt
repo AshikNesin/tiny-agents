@@ -227,9 +227,33 @@ fun task(id: String, title: String, status: String = "todo", priority: String = 
     createdAt = FIXED_NOW - daysAgo * 86_400_000,
 )
 
+fun handedTask(
+    id: String,
+    title: String,
+    state: String,
+    origin: String = "you",
+    description: String = "",
+    approvals: Int = 0,
+    waitingFor: String? = null,
+    result: String? = null,
+) = task(id, title, status = "in_progress", description = description).copy(
+    botId = "b1",
+    botName = "Travel",
+    origin = origin,
+    state = state,
+    approvals = approvals,
+    waitingFor = waitingFor,
+    result = result,
+)
+
 val sampleTasks = listOf(
     task("t1", "Renew the passport before the Singapore trip", priority = "urgent", description = "Appointment slots open on Mondays"),
     task("t2", "Send the Q3 invoice to Acme", status = "in_progress", priority = "high"),
+    handedTask("t4", "Pay the hotel", state = "needs_you", approvals = 1),
+    handedTask("t5", "Draft the launch post", state = "suggested", origin = "suggestion", description = "You asked for it last week."),
+    handedTask("t6", "Book the flight to Lisbon", state = "working"),
+    handedTask("t7", "Get the March invoice", state = "waiting", waitingFor = "Priya to send it"),
+    handedTask("t8", "Compare three laptops", state = "review", result = "The 14 inch one is the best fit."),
     task("t3", "Book a table for Saturday dinner"),
     task("t4", "Read the paper Researcher summarised", priority = "low"),
     task("t5", "Pay the electricity bill", status = "done"),
@@ -308,6 +332,7 @@ val sampleEditorBot = Bot(
     memoryEnabled = true,
     autoReview = false,
     yoloByDefault = false,
+    autonomy = "prepare",
     pinnedAt = FIXED_NOW,
     browserProfile = "own",
     toolPermissions = mapOf("browser_open" to "allow"),

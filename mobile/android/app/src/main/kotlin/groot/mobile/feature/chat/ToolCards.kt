@@ -436,15 +436,20 @@ private fun ArtifactToolCard(call: ToolCall, actions: ChatActions) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuestionCard(call: ToolCall, actions: ChatActions) {
     val taskId = call.taskId ?: return
     val questions = call.questions ?: return
+    OwnerQuestionsCard(actions.botName, taskId, questions) { actions.onAnswer(taskId, it) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun OwnerQuestionsCard(botName: String, taskId: Int, questions: List<OwnerQuestion>, onAnswer: (List<OwnerAnswer>?) -> Unit) {
     val selected = remember(taskId) { questions.map { mutableStateListOf<String>() } }
     val texts = remember(taskId) { mutableStateListOf<String>().apply { repeat(questions.size) { add("") } } }
     CardFrame {
-        Text("${actions.botName} asks", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("$botName asks", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         questions.forEachIndexed { index, question ->
             QuestionBlock(
                 question = question,
@@ -470,10 +475,24 @@ private fun QuestionCard(call: ToolCall, actions: ChatActions) {
                 "Send answers",
                 enabled = answered,
                 onClick = {
-                    actions.onAnswer(taskId, questions.indices.map { OwnerAnswer(selected[it].toList(), texts[it].trim().ifEmpty { null }) })
+                    onAnswer(questions.indices.map { OwnerAnswer(selected[it].toList(), texts[it].trim().ifEmpty { null }) })
                 },
             )
-            SecondaryButton("Dismiss", onClick = { actions.onAnswer(taskId, null) })
+            SecondaryButton("Dismiss", onClick = { onAnswer(null) })
+        }
+    }
+}
+
+@Composable
+internal fun OwnerApprovalCard(botName: String, tool: String, preview: String, onDecide: (Boolean) -> Unit) {
+    CardFrame {
+        CardTitle("$botName asks to use $tool")
+        if (preview.isNotBlank()) {
+            Text(preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 8, overflow = TextOverflow.Ellipsis)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+            PrimaryButton("Approve", onClick = { onDecide(true) })
+            SecondaryButton("Deny", onClick = { onDecide(false) })
         }
     }
 }

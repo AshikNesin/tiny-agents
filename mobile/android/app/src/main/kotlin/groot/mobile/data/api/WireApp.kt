@@ -55,6 +55,7 @@ data class Bot(
     val memoryEnabled: Boolean,
     val autoReview: Boolean,
     val yoloByDefault: Boolean,
+    val autonomy: String,
     val pinnedAt: Long?,
     val browserProfile: String,
     val toolPermissions: Map<String, String>,
@@ -74,6 +75,7 @@ data class Bot(
             memoryEnabled = json.bool("memoryEnabled", true),
             autoReview = json.bool("autoReview"),
             yoloByDefault = json.bool("yoloByDefault"),
+            autonomy = json.string("autonomy", "prepare"),
             pinnedAt = json.instantOrNull("pinnedAt"),
             browserProfile = json.string("browserProfile", "shared"),
             toolPermissions = json.stringMap("toolPermissions"),
@@ -97,12 +99,13 @@ data class BotDraft(
     val autoReview: Boolean? = null,
     val yoloByDefault: Boolean? = null,
     val browserProfile: String? = null,
+    val autonomy: String? = null,
 ) {
     fun toJson(): JSONObject = jsonOfNotNull(
         "name" to name, "description" to description, "systemPrompt" to systemPrompt, "modelId" to modelId,
         "toolPermissions" to toolPermissions, "skillIds" to skillIds, "connectionIds" to connectionIds,
         "guestIds" to guestIds, "memoryEnabled" to memoryEnabled, "autoReview" to autoReview,
-        "yoloByDefault" to yoloByDefault, "browserProfile" to browserProfile,
+        "yoloByDefault" to yoloByDefault, "browserProfile" to browserProfile, "autonomy" to autonomy,
     )
 }
 
@@ -440,30 +443,6 @@ data class RoutineRun(
             error = json.stringOrNull("error"),
             routineName = json.stringOrNull("routineName"),
             botName = json.stringOrNull("botName"),
-        )
-    }
-}
-
-data class OwnerTask(
-    val id: String,
-    val title: String,
-    val description: String,
-    val status: String,
-    val priority: String,
-    val dueAt: Long?,
-    val completedAt: Long?,
-    val createdAt: Long,
-) {
-    companion object {
-        fun from(json: JSONObject) = OwnerTask(
-            id = json.string("id"),
-            title = json.string("title"),
-            description = json.string("description"),
-            status = json.string("status", "todo"),
-            priority = json.string("priority", "medium"),
-            dueAt = json.instantOrNull("dueAt"),
-            completedAt = json.instantOrNull("completedAt"),
-            createdAt = json.instant("createdAt"),
         )
     }
 }

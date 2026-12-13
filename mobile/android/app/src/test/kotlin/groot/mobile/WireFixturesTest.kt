@@ -161,6 +161,7 @@ class WireFixturesTest {
         assertEquals("shared", bot.browserProfile)
         assertEquals(1, bot.skillIds.size)
         assertTrue(bot.memoryEnabled)
+        assertEquals("prepare", bot.autonomy)
     }
 
     @Test
@@ -255,6 +256,11 @@ class WireFixturesTest {
         assertEquals("Book flights", task.title)
         assertEquals("high", task.priority)
         assertEquals("todo", task.status)
+        assertEquals("todo", task.state)
+        assertEquals("you", task.origin)
+        assertEquals(null, task.botName)
+        assertEquals(0, task.approvals + task.questions)
+        assertEquals(emptyList<Any>(), task.code)
         assertEquals(now, task.createdAt)
 
         val skill = parsed<List<Skill>>("get-skills").single()
@@ -520,7 +526,7 @@ class WireFixturesTest {
             "get-auth-me" to setOf("$.createdAt", "$.isAdmin"),
             "get-bots" to setOf("$[].projectId"),
             "get-bots-id" to setOf(
-                "$.autonomy", "$.home", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
+                "$.home", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
                 "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.projectId", "$.updatedAt",
             ),
             "get-bots-id-browser" to setOf("$.profile"),
@@ -589,10 +595,7 @@ class WireFixturesTest {
                 "$.slug", "$.createdAt", "$.updatedAt", "$.versions[].title", "$.versions[].createdAt",
             ),
             "get-bots-id-artifacts-artifactid-versions-seq" to setOf("$.op", "$.createdAt"),
-            "get-tasks" to setOf(
-                "$[].bot", "$[].code", "$[].conversationId", "$[].origin", "$[].result", "$[].state", "$[].trouble",
-                "$[].updatedAt", "$[].waitingFor", "$[].waits",
-            ),
+            "get-tasks" to setOf("$[].conversationId", "$[].updatedAt"),
             "get-uploads-id-text" to setOf("$.format", "$.label"),
             "get-vault" to setOf(
                 "$.backends[].capabilities.delete", "$.backends[].capabilities.reveal", "$.backends[].capabilities.update",

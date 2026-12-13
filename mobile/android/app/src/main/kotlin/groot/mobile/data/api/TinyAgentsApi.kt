@@ -333,6 +333,36 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.delete("/tasks/${enc(id)}")
     }
 
+    suspend fun handOverTask(text: String, botId: String? = null, watch: Boolean = false): TaskHandOver =
+        TaskHandOver.from(client.postObject("/tasks/hand-over", jsonOfNotNull("text" to text, "botId" to botId, "watch" to watch.takeIf { it })))
+
+    suspend fun taskThread(id: String): TaskThread = TaskThread.from(client.getObject("/tasks/${enc(id)}/thread"))
+
+    suspend fun replyToTask(id: String, text: String) {
+        client.post("/tasks/${enc(id)}/reply", jsonOf("text" to text))
+    }
+
+    suspend fun startTask(id: String) {
+        client.post("/tasks/${enc(id)}/start")
+    }
+
+    suspend fun dismissTask(id: String) {
+        client.post("/tasks/${enc(id)}/dismiss")
+    }
+
+    suspend fun moveTask(id: String, botId: String) {
+        client.post("/tasks/${enc(id)}/move", jsonOf("botId" to botId))
+    }
+
+    suspend fun decideTaskApproval(id: String, taskId: Int, approved: Boolean) {
+        client.post("/tasks/${enc(id)}/approvals/$taskId", jsonOf("decision" to if (approved) "approved" else "denied"))
+    }
+
+    suspend fun answerTaskQuestions(id: String, taskId: Int, answers: List<OwnerAnswer>?) {
+        val body = if (answers == null) jsonOf("dismissed" to true) else jsonOf("answers" to answers.map { it.toJson() })
+        client.post("/tasks/${enc(id)}/questions/$taskId", body)
+    }
+
     suspend fun skills(): List<Skill> = list(client.get("/skills")).mapObjects(Skill::from)
 
     suspend fun createSkill(name: String, description: String, body: String): Skill =
