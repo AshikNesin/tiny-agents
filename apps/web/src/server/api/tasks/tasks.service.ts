@@ -204,14 +204,18 @@ export async function openRoutineTrouble(input: {
   return updated ? toRow(updated) : row;
 }
 
-export async function closeRoutineTrouble(routineId: string, now: Date): Promise<boolean> {
+export async function closeRoutineTrouble(
+  routineId: string,
+  now: Date,
+  result: string,
+): Promise<boolean> {
   const closed = await db
     .update(tasks)
     .set({
       status: "done",
       completedAt: now,
       trouble: null,
-      result: "The routine ran fine again.",
+      result,
     })
     .where(and(eq(tasks.sourceKey, routineTroubleKey(routineId)), ne(tasks.status, "done")))
     .returning({ id: tasks.id });

@@ -129,10 +129,10 @@ export function RoutineEditor({
           input: { ...base, progress: form.progress.trim() || null },
         });
       } else await create.mutateAsync(base);
-      toast.success(routine ? "Routine saved" : "Routine created");
+      toast.success(routine ? "Schedule saved" : "Schedule created");
       await onSaved();
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to save routine"));
+      toast.error(errorMessage(error, "Failed to save the schedule"));
     } finally {
       setSaving(false);
     }
@@ -142,7 +142,7 @@ export function RoutineEditor({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{routine ? "Edit routine" : "New routine"}</DialogTitle>
+          <DialogTitle>{routine ? "Edit schedule" : "New schedule"}</DialogTitle>
           <DialogDescription>
             The bot posts each run's message in its chat. The preview shows the next 3 runs.
           </DialogDescription>
@@ -244,8 +244,8 @@ export function RoutineEditor({
                   placeholder="Empty. A run can keep notes here for the next run."
                 />
                 <p className="text-xs text-muted-foreground">
-                  The routine's runs write this with save_routine_progress, and the next run reads
-                  it. Clear it to start over.
+                  Each run writes this with save_routine_progress, and the next run reads it. Clear
+                  it to start over.
                 </p>
               </div>
             )}

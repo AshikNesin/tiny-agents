@@ -662,7 +662,15 @@ export async function routineWentWrong(input: {
 }
 
 export async function routineRanFine(routineId: string, now: Date): Promise<void> {
-  if (await closeRoutineTrouble(routineId, now)) announceTasksChanged();
+  if (await closeRoutineTrouble(routineId, now, "The routine ran fine again.")) {
+    announceTasksChanged();
+  }
+}
+
+export async function routineDeleted(routineId: string, now: Date): Promise<void> {
+  if (await closeRoutineTrouble(routineId, now, "The schedule was deleted.")) {
+    announceTasksChanged();
+  }
 }
 
 export async function taskContext(conversationId: number): Promise<string | undefined> {

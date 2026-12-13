@@ -304,6 +304,30 @@ describe("runs that go wrong", () => {
       result: "The routine ran fine again.",
     });
   });
+
+  it("closes the Needs-you task when the owner deletes the routine", async () => {
+    const { routine } = await seedRoutine({
+      schedule: { kind: "interval", minutes: 60 },
+      model: "missing-model",
+    });
+    const row = (await routineOf(routine.id))!;
+    await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
+    await settled(routine.id);
+    expect((await viewTasks(await listTasks(), runtime))[0]).toMatchObject({
+      title: 'Routine "Digest" went wrong',
+      state: "needs_you",
+    });
+
+    await service.remove(routine.id);
+
+    const [closed] = await viewTasks(await listTasks(), runtime);
+    expect(closed).toMatchObject({
+      title: 'Routine "Digest" went wrong',
+      state: "done",
+      trouble: null,
+      result: "The schedule was deleted.",
+    });
+  });
 });
 
 describe("creating an ask routine with a test run", () => {

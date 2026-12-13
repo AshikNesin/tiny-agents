@@ -28,7 +28,7 @@ export function RecentRuns({ runs }: { runs: RoutineRun[] }) {
               <div className="flex w-full items-center gap-3">
                 <MachineStatusBadge status={run.status} labels={routineRunLabels} />
                 <span className="min-w-0 flex-1 truncate text-sm">
-                  {run.routineName ?? "Routine"}
+                  {run.routineName ?? "Schedule"}
                 </span>
                 <Badge variant="outline">
                   {run.trigger === "manual" ? (
