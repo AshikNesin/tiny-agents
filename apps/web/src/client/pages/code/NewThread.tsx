@@ -77,6 +77,17 @@ function useProjectOptions(projects: ProjectView[] | null): {
   return { options: ranked.options, latest: latest || undefined };
 }
 
+interface AgentChoice {
+  projectId: string;
+  instanceId: string;
+  model: string;
+}
+
+interface PermissionChoice {
+  instanceId: string;
+  mode: PermissionMode;
+}
+
 function modelFor(project: ProjectView | null, instanceId: string): string {
   return project && instanceId === project.defaultInstanceId
     ? (project.defaultModel ?? DEFAULT)
@@ -98,9 +109,8 @@ export function NewThread({
   );
   const navigate = useNavigate();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [instanceId, setInstanceId] = useState<string>("");
-  const [model, setModel] = useState(DEFAULT);
-  const [permission, setPermission] = useState<PermissionMode | null>(null);
+  const [choice, setChoice] = useState<AgentChoice | null>(null);
+  const [permissionChoice, setPermissionChoice] = useState<PermissionChoice | null>(null);
   const draft = useDraft(DRAFT_KEY, draftSchema, NO_DRAFT);
   const { text, projectId: chosenProject } = draft.value;
   const starting = draft.submitting;
@@ -121,28 +131,39 @@ export function NewThread({
     }));
   const setProjectId = (next: string) =>
     draft.update((current) => ({ ...current, projectId: next }));
+  const chosen =
+    choice &&
+    project &&
+    choice.projectId === project.id &&
+    harnesses.some((h) => h.id === choice.instanceId)
+      ? choice
+      : null;
+  const instanceId =
+    chosen?.instanceId ??
+    (harnesses.find((h) => h.id === project?.defaultInstanceId) ?? harnesses[0])?.id ??
+    "";
+  const model = chosen?.model ?? modelFor(project, instanceId);
   const harness = harnesses.find((h) => h.id === instanceId);
   const models = useHarnessModels(harness?.id);
+  const permission = harness
+    ? permissionChoice?.instanceId === harness.id
+      ? permissionChoice.mode
+      : composerPermission(harness.capabilities.settings)
+    : null;
 
   useEffect(() => {
     if (focused) box.current?.focus();
   }, [focused, projects]);
 
   const pickInstance = (id: string) => {
-    setInstanceId(id);
-    setModel(modelFor(project, id));
+    if (project) setChoice({ projectId: project.id, instanceId: id, model: modelFor(project, id) });
   };
-
-  useEffect(() => {
-    if (!project) return;
-    const preferred = harnesses.find((h) => h.id === project.defaultInstanceId) ?? harnesses[0];
-    setInstanceId(preferred?.id ?? "");
-    setModel(modelFor(project, preferred?.id ?? ""));
-  }, [project, harnesses]);
-
-  useEffect(() => {
-    setPermission(harness ? composerPermission(harness.capabilities.settings) : null);
-  }, [harness]);
+  const setModel = (next: string) => {
+    if (project) setChoice({ projectId: project.id, instanceId, model: next });
+  };
+  const setPermission = (mode: PermissionMode) => {
+    if (harness) setPermissionChoice({ instanceId: harness.id, mode });
+  };
 
   const start = async () => {
     const message = text.trim();
