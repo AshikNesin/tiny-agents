@@ -86,6 +86,7 @@ export interface Workspace {
   fetchBranch(checkout: string, branch: string, base: string): Promise<string>;
   pullWorktree(checkout: string, path: string, head: string): Promise<string>;
   branchTaken(checkout: string, branch: string): Promise<boolean>;
+  branchInPlace(path: string, branch: string): Promise<void>;
   removeWorktree(checkout: string, path: string): Promise<void>;
   headSha(path: string): Promise<string>;
   currentBranch(path: string): Promise<string | null>;
@@ -382,6 +383,9 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
         `-C ${q(checkout)} ls-remote --exit-code --heads origin ${q(`refs/heads/${branch}`)}`,
       );
       return listed.exitCode === 0;
+    },
+    async branchInPlace(path, branch) {
+      await must(`${git(path)} switch --quiet -c ${q(branch)}`, "Could not make the branch");
     },
     async addWorktreeForBranch(checkout, path, branch) {
       const local = await run(

@@ -217,6 +217,7 @@ const createSchema = z.object({
   instanceId: z.string().min(1).max(40).optional(),
   projectId: z.string().min(1).max(64),
   branch: z.string().trim().min(1).max(250).optional(),
+  workspace: z.enum(["worktree", "checkout"]).optional(),
   message,
   model: z.string().trim().max(200).optional(),
   effort: z.string().trim().max(20).optional(),

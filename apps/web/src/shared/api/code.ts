@@ -191,11 +191,14 @@ export interface BindingChoiceView {
   matchesRepo: boolean;
 }
 
+export type ThreadWorkspace = "worktree" | "checkout";
+
 export interface ThreadCreateBody {
   projectId: string;
   message: string;
   instanceId?: string;
   branch?: string;
+  workspace?: ThreadWorkspace;
   model?: string;
   effort?: string;
   permissionMode?: PermissionMode;
