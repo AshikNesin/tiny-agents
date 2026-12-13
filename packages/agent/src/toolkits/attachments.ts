@@ -5,6 +5,8 @@ import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { ambiguousAlternation } from "./attachments-regex";
 import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
+import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 export type AttachmentStatus = "none" | "pending" | "ready" | "failed" | "unsupported";
 
@@ -67,11 +69,6 @@ export interface AttachmentsToolkitOptions {
 const READ_CHARS = 64_000;
 const MAX_HITS = 50;
 const SNIPPET = 160;
-
-const fail = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  isError: true,
-});
 
 const attr = (value: string) => value.replace(/["<>&\r\n]/g, "_");
 
@@ -405,7 +402,7 @@ export function createAttachmentsToolkit(
       summary: "Copy an attached file to the sandbox VM",
       policy: { readOnly: false },
       description:
-        "Copy an attached file's original bytes to the sandbox VM so you can work on it with real tools (pandas, unzip, pdftotext, ffprobe, …) via run_command. " +
+        "Copy an attached file's original bytes to the sandbox so you can work on it with real tools (pandas, unzip, pdftotext, ffprobe, …) via exec. " +
         "Default destination: attachments/<id>/<name> under the sandbox user's home. Returns the path and SHA-256.",
       parameters: Type.Object({
         uploadId: Type.String({ minLength: 1, maxLength: 64 }),
@@ -426,9 +423,7 @@ export function createAttachmentsToolkit(
           if (dir) await sandbox.exec(`mkdir -p ${shQuote(dir)}`, { timeoutMs: 30_000 });
           await sandbox.writeFile(dest, original.bytes);
         } catch (error) {
-          return fail(
-            `Could not copy to the sandbox: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          return fail(`Could not copy to the sandbox: ${errorText(error)}`);
         }
         const sha256 = createHash("sha256").update(original.bytes).digest("hex");
         return {
@@ -445,7 +440,7 @@ export function createAttachmentsToolkit(
 
   return defineToolkit({
     id: "attachments",
-    deferred: true,
+    cataloged: true,
     name: "Attachments",
     description: "Read, search and copy the files you attach",
     tools: [listAttachments, readAttachment, searchAttachment, copy],

@@ -1,65 +1,83 @@
+import { app } from "../../../app-root";
 import { appEnv } from "../../../env";
-import { BUNDLED_CONNECT_HOST, bundledConnectWanted } from "../connect/bundled-connect";
-import { createConnectBackend } from "./onepassword-connect";
+import { createOnePasswordBackend, type OnePasswordConnector } from "./onepassword";
 import { createLocalBackend } from "./local";
 import type { BackendName, VaultBackend } from "./types";
 
-export interface ConnectConfig {
-  host: string;
+interface OnePasswordConfig {
   vaultId?: string;
-  bundled: boolean;
   readToken?: string;
   adminToken?: string;
 }
 
-const unquote = (value: string | undefined) =>
-  value
-    ?.trim()
-    .replace(/^(['"])([\s\S]*)\1$/, "$2")
-    .trim() || undefined;
-
-export function connectConfig(): ConnectConfig | undefined {
+function onePasswordConfig(): OnePasswordConfig | undefined {
   const env = appEnv();
-  const bundled = bundledConnectWanted();
-  const host = bundled ? BUNDLED_CONNECT_HOST : unquote(env.OP_CONNECT_HOST);
-  const readToken = unquote(env.OP_CONNECT_TOKEN);
-  const adminToken = unquote(env.OP_CONNECT_ADMIN_TOKEN);
-  if (!host || (!readToken && !adminToken)) return undefined;
-  const vaultId = unquote(env.OP_CONNECT_VAULT_ID);
+  const readToken = env.OP_SERVICE_ACCOUNT_TOKEN;
+  const adminToken = env.OP_SERVICE_ACCOUNT_ADMIN_TOKEN;
+  if (!readToken && !adminToken) return undefined;
+  const vaultId = env.OP_VAULT_ID;
   return {
-    host,
-    bundled,
     ...(vaultId ? { vaultId } : {}),
     ...(readToken ? { readToken } : {}),
     ...(adminToken ? { adminToken } : {}),
   };
 }
 
-let backends: Map<BackendName, VaultBackend> | undefined;
+function onePasswordBackend(
+  config: OnePasswordConfig,
+  token: string,
+  writable: boolean,
+): VaultBackend {
+  const connector = app().vault.onePasswordConnector;
+  return createOnePasswordBackend({
+    token,
+    writable,
+    ...(config.vaultId ? { vaultId: config.vaultId } : {}),
+    ...(connector ? { connect: connector } : {}),
+  });
+}
 
-export function readBackends(): Map<BackendName, VaultBackend> {
-  if (backends) return backends;
-  const map = new Map<BackendName, VaultBackend>([["local", createLocalBackend()]]);
-  const connect = connectConfig();
-  if (connect) {
-    map.set(
-      "onepassword-connect",
-      createConnectBackend({
-        host: connect.host,
-        vaultId: connect.vaultId,
-        token: connect.readToken ?? connect.adminToken ?? "",
-        writable: false,
-      }),
+function buildBackends() {
+  const local = createLocalBackend();
+  const read = new Map<BackendName, VaultBackend>([["local", local]]);
+  const write = new Map<BackendName, VaultBackend>([["local", local]]);
+  const onePassword = onePasswordConfig();
+  if (onePassword) {
+    const readToken = onePassword.readToken ?? onePassword.adminToken ?? "";
+    const writeToken = onePassword.adminToken ?? onePassword.readToken ?? "";
+    read.set("onepassword", onePasswordBackend(onePassword, readToken, false));
+    write.set(
+      "onepassword",
+      onePasswordBackend(onePassword, writeToken, Boolean(onePassword.adminToken)),
     );
   }
-  backends = map;
-  return map;
+  return { read, write };
+}
+
+function backends() {
+  const vault = app().vault;
+  vault.backends ??= buildBackends();
+  return vault.backends;
+}
+
+export function readBackends(): Map<BackendName, VaultBackend> {
+  return backends().read;
+}
+
+export function writeBackends(): Map<BackendName, VaultBackend> {
+  return backends().write;
 }
 
 export function primaryBackend(): BackendName {
-  return connectConfig()?.adminToken ? "onepassword-connect" : "local";
+  return onePasswordConfig()?.adminToken ? "onepassword" : "local";
 }
 
-export function setReadBackendsForTests(map: Map<BackendName, VaultBackend> | undefined): void {
-  backends = map;
+export function setVaultBackendsForTests(map: Map<BackendName, VaultBackend> | undefined): void {
+  const vault = app().vault;
+  vault.backends = map ? { read: map, write: map } : undefined;
+  vault.candidates = undefined;
+}
+
+export function setOnePasswordConnectorForTests(fake: OnePasswordConnector | undefined): void {
+  app().vault.onePasswordConnector = fake;
 }

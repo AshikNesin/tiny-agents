@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +28,7 @@ import { SharingSection } from "./bot-dialog/SharingSection";
 import { SkillsSection } from "./bot-dialog/SkillsSection";
 import { ToolsSection } from "./bot-dialog/ToolsSection";
 import { useBotDialogLists } from "./bot-dialog/use-bot-dialog-lists";
+import { useToolPermissions } from "../queries/tool-permissions";
 
 interface BotDialogProps {
   open: boolean;
@@ -65,17 +66,17 @@ export function BotDialog({
   const [toolQuery, setToolQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (open && !wasOpen.current) {
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
       setDraft(draftFrom(bot, fallbackModel));
       setNameError(null);
       setTab("profile");
       setToolQuery("");
       setExpanded({});
     }
-    wasOpen.current = open;
-  }, [open, bot, fallbackModel]);
+  }
 
   useEffect(() => {
     if (!open || fallbackModel === undefined) return;
@@ -83,6 +84,7 @@ export function BotDialog({
   }, [open, fallbackModel]);
 
   const { toolkitsList, allTools, connections, skills, guests } = useBotDialogLists(open);
+  const ownerPermissions = useToolPermissions(open);
 
   const save = async () => {
     const problem = draftProblem(draft);
@@ -93,7 +95,9 @@ export function BotDialog({
     setSaving(true);
     try {
       const payload = draftPayload(draft);
-      const saved = bot ? await botsApi.update(bot.id, payload) : await botsApi.create(payload);
+      const saved = bot
+        ? await botsApi.update({ params: { id: bot.id }, body: payload })
+        : await botsApi.create({ body: payload });
       onSaved(saved);
       onOpenChange(false);
       if (bot) toast.success("Bot updated");
@@ -114,7 +118,7 @@ export function BotDialog({
     if (!bot) return;
     setDeleting(true);
     try {
-      await botsApi.remove(bot.id);
+      await botsApi.remove({ params: { id: bot.id } });
       setConfirmingDelete(false);
       onOpenChange(false);
       onDeleted?.(bot);
@@ -191,6 +195,7 @@ export function BotDialog({
                   setToolQuery={setToolQuery}
                   expanded={expanded}
                   setExpanded={setExpanded}
+                  inherited={ownerPermissions.latest?.permissions}
                 />
               </TabsContent>
               <TabsContent value="skills">

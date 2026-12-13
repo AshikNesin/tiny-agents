@@ -1,29 +1,16 @@
-import { asc, eq } from "drizzle-orm";
 import { botSkills, db, skills } from "../../db";
+import { reachBot, reachedSkills } from "../bots/bot-reach";
 import type { SkillStore } from "@tiny-agents/agent";
 import { conversationOwner } from "../bots/bots.owner";
-import type { SkillFile } from "../../../shared/api/skills";
-
-function files(raw: string): SkillFile[] {
-  try {
-    const parsed = JSON.parse(raw) as SkillFile[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+import { skillFiles } from "./skills.parse";
+import { recordFirstRevision, reviseSkill } from "./skills.revisions";
 
 async function assigned(conversationId: number) {
   const owner = await conversationOwner(conversationId);
-  if (!owner) return { botId: undefined, skills: [] };
-  const bot = owner.bot;
-  const links = await db
-    .select({ skill: skills })
-    .from(botSkills)
-    .innerJoin(skills, eq(botSkills.skillId, skills.id))
-    .where(eq(botSkills.botId, bot.id))
-    .orderBy(asc(skills.name));
-  return { botId: bot.id, skills: links.map((link) => link.skill) };
+  if (!owner) return { botId: undefined, skills: await reachedSkills("code-thread") };
+  const bot = await reachBot(owner.bot.id);
+  if (!bot) return { botId: undefined, skills: [] };
+  return { botId: bot.id, skills: await reachedSkills(bot) };
 }
 
 export const skillStore: SkillStore = {
@@ -39,41 +26,55 @@ export const skillStore: SkillStore = {
       name: skill.name,
       description: skill.description,
       body: skill.body,
-      files: files(skill.files).map((file) => file.path),
+      files: skillFiles(skill.files).map((file) => file.path),
+      revision: skill.revision,
     };
   },
 
   async readFile(conversationId, name, path) {
     const skill = (await assigned(conversationId)).skills.find((s) => s.name === name);
-    return skill ? files(skill.files).find((file) => file.path === path)?.content : undefined;
+    return skill ? skillFiles(skill.files).find((file) => file.path === path)?.content : undefined;
   },
 
   async save(conversationId, input) {
     const { botId, skills: own } = await assigned(conversationId);
+    if (!botId) throw new Error("Only a bot can save skills.");
     const mine = own.find((skill) => skill.name === input.name);
+    const text = { description: input.description, body: input.body };
     if (mine) {
-      await db
-        .update(skills)
-        .set({ description: input.description, body: input.body })
-        .where(eq(skills.id, mine.id));
-      return { created: false };
+      if (input.revision === undefined) {
+        throw new Error(
+          `Skill "${input.name}" already exists. Call load_skill("${input.name}") first, then pass the revision it shows.`,
+        );
+      }
+      const result = reviseSkill(mine.id, input.revision, text, { source: "tool", botId });
+      if (result.status === "conflict") {
+        throw new Error(
+          `Skill "${input.name}" changed since you loaded it. Call load_skill("${input.name}") again and redo your change on top of the current text.`,
+        );
+      }
+      return { created: false, revision: result.skill.revision };
     }
-    const [skill] = await db
-      .insert(skills)
-      .values({ name: input.name, description: input.description, body: input.body, source: "bot" })
-      .onConflictDoNothing({ target: skills.name })
-      .returning({ id: skills.id });
-    if (!skill) {
+    const created = db.transaction((tx) => {
+      const skill = tx
+        .insert(skills)
+        .values({ name: input.name, ...text, source: "bot", allBots: false })
+        .onConflictDoNothing({ target: skills.name })
+        .returning({ id: skills.id })
+        .get();
+      if (!skill) return undefined;
+      recordFirstRevision(tx, skill.id, text, { source: "tool", botId });
+      tx.insert(botSkills)
+        .values({ botId, skillId: skill.id })
+        .onConflictDoNothing({ target: [botSkills.botId, botSkills.skillId] })
+        .run();
+      return skill;
+    });
+    if (!created) {
       throw new Error(
         `A skill named "${input.name}" already exists and is not assigned to you. Pick another name, or ask the owner to assign it.`,
       );
     }
-    if (botId) {
-      await db
-        .insert(botSkills)
-        .values({ botId, skillId: skill!.id })
-        .onConflictDoNothing({ target: [botSkills.botId, botSkills.skillId] });
-    }
-    return { created: true };
+    return { created: true, revision: 1 };
   },
 };

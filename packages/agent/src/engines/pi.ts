@@ -14,13 +14,13 @@ import {
 } from "@earendil-works/pi-durable";
 import { gateHooksOf } from "../approvals";
 import { loadHistory, type ConversationStore } from "../conversation-store";
-import type { AgentEngine, EngineSubmission } from "../engine";
+import type { AgentEngine, EnginePost, EngineSubmission } from "../engine";
 import { toJson } from "../durable-json";
-import type { ToolGate } from "../gate";
+import { ownerOnlyOf, type ToolGate } from "../gate";
 import type { GateUserMessage } from "../policy";
 import { ChatProjection, unansweredOf, type ProjectionSnapshot } from "../projection";
 import { REVIEW_ENTRY_LOOKBACK } from "../reviewer";
-import { CHAT_USER_ENTRY, queuedOf, userMessagesOf } from "../transcript";
+import { CHAT_POST_ENTRY, CHAT_USER_ENTRY, queuedOf, userMessagesOf } from "../transcript";
 import type {
   ChatEvent,
   ChatState,
@@ -102,6 +102,23 @@ export class PiEngine implements AgentEngine {
     return "accepted";
   }
 
+  async post(ref: ConversationRef, input: EnginePost): Promise<void> {
+    const conversation = await this.#conversation(ref);
+    const sentAt = Date.now();
+    await conversation.submit(
+      {
+        type: "write",
+        requestId: input.requestId,
+        entry: {
+          kind: CHAT_POST_ENTRY,
+          data: toJson({ requestId: input.requestId, text: input.text, sentAt }),
+          model: [{ role: "user", content: input.context, timestamp: sentAt }],
+        },
+      },
+      ctx,
+    );
+  }
+
   async abort(ref: ConversationRef): Promise<void> {
     const conversation = await this.#conversation(ref);
     await conversation.abort(ctx);
@@ -162,6 +179,7 @@ export class PiEngine implements AgentEngine {
         generation: first?.generation,
         run: first?.run,
         tools: first?.tools ?? [],
+        nestedTools: first?.nestedTools ?? [],
       }),
       options,
     );
@@ -217,6 +235,7 @@ export class PiEngine implements AgentEngine {
       run?: unknown;
       busy?: boolean;
       tools: ProjectionSnapshot["tools"];
+      nestedTools?: ProjectionSnapshot["nestedTools"];
     },
   ): Promise<ProjectionSnapshot> {
     const entries = new Map<number, EntryRecord>();
@@ -233,6 +252,7 @@ export class PiEngine implements AgentEngine {
       live: live.generation?.message,
       busy: live.busy ?? live.run !== undefined,
       tools: live.tools,
+      ...(live.nestedTools ? { nestedTools: live.nestedTools } : {}),
       queued:
         items.length === 0
           ? []
@@ -300,6 +320,7 @@ function gateTool(
           name: tool.name,
           args,
           replaySafe: tool.replay === "safe",
+          ownerOnly: ownerOnlyOf(tool),
           hooks,
           api,
           context,
@@ -312,7 +333,7 @@ function gateTool(
           },
           instructions: async () => (await api.agent(context)).instructions,
         },
-        (inner) => tool.execute(args, inner, context),
+        (inner, final) => tool.execute(final, inner, context),
       ),
     cancel: async (args, api, context) => {
       gate.release(api);

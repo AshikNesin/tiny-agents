@@ -4,9 +4,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
 import type { Capability } from "./capabilities";
+import { errorText } from "./tool-text";
 
 export { auth as mcpAuth } from "@modelcontextprotocol/sdk/client/auth.js";
 export type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
@@ -17,6 +18,8 @@ export type {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 
 export type McpTransportKind = "streamable-http" | "sse";
+
+export type McpFetch = FetchLike;
 
 export type McpToolInfo = {
   name: string;
@@ -43,15 +46,20 @@ export interface McpConnection {
   close(): Promise<void>;
 }
 
-export interface ConnectMcpOptions {
+interface ConnectMcpBase {
   url: string;
   transport: McpTransportKind;
   headers?: Record<string, string>;
   authProvider?: OAuthClientProvider;
   onToolsChanged?: (tools: McpToolInfo[]) => void;
   onClose?: () => void;
-  createTransport?: () => Transport;
 }
+
+export type ConnectMcpOptions = ConnectMcpBase &
+  (
+    | { fetch: McpFetch; createTransport?: undefined }
+    | { createTransport: () => Transport; fetch?: undefined }
+  );
 
 function toToolInfo(tool: McpTool): McpToolInfo {
   return {
@@ -84,6 +92,8 @@ async function listAllTools(client: Client): Promise<McpToolInfo[]> {
   return tools;
 }
 
+function connectErrorWins(): void {}
+
 export async function connectMcp(options: ConnectMcpOptions): Promise<McpConnection> {
   const attempt = async (kind: McpTransportKind): Promise<McpConnection> => {
     const client = new Client(
@@ -105,14 +115,22 @@ export async function connectMcp(options: ConnectMcpOptions): Promise<McpConnect
         ? new SSEClientTransport(new URL(options.url), {
             authProvider: options.authProvider,
             requestInit,
+            fetch: options.fetch,
           })
         : new StreamableHTTPClientTransport(new URL(options.url), {
             authProvider: options.authProvider,
             requestInit,
+            fetch: options.fetch,
           }));
-    await client.connect(transport);
+    let tools: McpToolInfo[];
+    try {
+      await client.connect(transport);
+      tools = await listAllTools(client);
+    } catch (error) {
+      await transport.close().catch(connectErrorWins);
+      throw error;
+    }
     client.onclose = () => options.onClose?.();
-    const tools = await listAllTools(client);
     return {
       transport: kind,
       tools,
@@ -143,9 +161,8 @@ export function isUnauthorized(error: unknown): boolean {
   );
 }
 
-export const MCP_DEFER_CHARS = 8_000;
-
 const MCP_DESCRIPTION_MAX = 2_048;
+const MCP_OUTPUT_MAX_CHARS = 30_000;
 
 function clipDescription(text: string): string {
   return text.length <= MCP_DESCRIPTION_MAX ? text : `${text.slice(0, MCP_DESCRIPTION_MAX - 1)}…`;
@@ -182,16 +199,30 @@ export interface McpCapabilityOptions {
     signal?: AbortSignal,
   ) => Promise<McpCallResult>;
   setupHint?: string;
+  shared?: boolean;
 }
 
-function resultOf(result: McpCallResult): ToolExecutionResult {
+function truncateMiddle(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  const omitted = text.length - maxChars;
+  const head = Math.floor(maxChars * 0.6);
+  const tail = maxChars - head;
+  return `${text.slice(0, head)}\n[… ${omitted} chars omitted …]\n${text.slice(-tail)}`;
+}
+
+function fenceMcpText(toolName: string, text: string): string {
+  const safe = truncateMiddle(text, MCP_OUTPUT_MAX_CHARS);
+  return `<untrusted_tool_output tool="${toolName}">\n${safe}\n</untrusted_tool_output>`;
+}
+
+function resultOf(toolName: string, result: McpCallResult): ToolExecutionResult {
   const output: NonNullable<ToolExecutionResult["output"]> = [];
   for (const block of result.content ?? []) {
     if (block.type === "text" && block.text !== undefined)
-      output.push({ type: "text", text: block.text });
+      output.push({ type: "text", text: fenceMcpText(toolName, block.text) });
     else if (block.type === "image" && block.data && block.mimeType) {
       output.push({ type: "image", data: block.data, mimeType: block.mimeType });
-    } else output.push({ type: "text", text: JSON.stringify(block) });
+    } else output.push({ type: "text", text: fenceMcpText(toolName, JSON.stringify(block)) });
   }
   return { output, ...(result.isError ? { isError: true } : {}) };
 }
@@ -207,29 +238,22 @@ export function createMcpCapability(options: McpCapabilityOptions): Capability {
         ? tool.inputSchema
         : { type: "object" },
   }));
-  const size = sent.reduce(
-    (sum, { name, description, schema }) =>
-      sum + name.length + description.length + JSON.stringify(schema).length,
-    0,
-  );
-  const defer = size > MCP_DEFER_CHARS;
   const tools = sent.map(({ tool, name, description, schema }) =>
     defineTool({
       name,
       description,
       parameters: Type.Unsafe<Record<string, unknown>>(schema),
-      ...(defer ? { deferred: true } : {}),
       replay: "unsafe",
       execute: async (args, _api, context) => {
         try {
-          return resultOf(await options.call(tool.name, args, context.abortSignal));
+          return resultOf(name, await options.call(tool.name, args, context.abortSignal));
         } catch (error) {
           if (context.abortSignal?.aborted) throw error;
           return {
             output: [
               {
                 type: "text",
-                text: `${options.name}: ${error instanceof Error ? error.message : String(error)}`,
+                text: `${options.name}: ${errorText(error)}`,
               },
             ],
             isError: true,
@@ -243,12 +267,19 @@ export function createMcpCapability(options: McpCapabilityOptions): Capability {
     kind: "connection",
     name: options.name,
     description: options.url,
-    extension: defineExtension({ name: id, tools }),
+    extension: defineExtension({
+      name: id,
+      namespace: { name: options.slug, description: `${options.name} (${options.url})` },
+      tools,
+    }),
     tools: options.tools.map((tool) => ({
       name: mcpToolName(options.slug, tool.name),
       label: tool.title ?? tool.name,
       description: tool.description ?? "",
+      ...(tool.readOnly && !tool.destructive ? { readOnly: true } : {}),
     })),
+    cataloged: true,
     ...(options.setupHint ? { setupHint: options.setupHint } : {}),
+    ...(options.shared ? { shared: true } : {}),
   };
 }

@@ -6,6 +6,7 @@ import {
   Code2,
   Globe,
   KeyRound,
+  Layers,
   ListTodo,
   Monitor,
   Plug,
@@ -30,6 +31,7 @@ export const PRIMARY_NAV: AppNavItem[] = [
 ];
 
 export const SECONDARY_NAV: AppNavItem[] = [
+  { label: "Artifacts", icon: Layers, to: "/artifacts" },
   { label: "Routines", icon: CalendarClock, to: "/routines" },
   { label: "Skills", icon: Sparkles, to: "/skills" },
   { label: "Memory", icon: Brain, to: "/memory" },

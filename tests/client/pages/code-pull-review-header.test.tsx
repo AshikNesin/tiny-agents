@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { PullReview } from "@/pages/code/PullReview";
-import type { PullReviewView } from "../../../apps/web/src/shared/api/code";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import { AppQueryProvider } from "../query-provider";
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
@@ -72,7 +72,7 @@ describe("a PR review's header", () => {
           <Routes>
             <Route
               path="/code/reviews/:id"
-              element={<PullReview reviewId="rv1" harnesses={[]} rows={[]} />}
+              element={<PullReview reviewId="rv1" harnesses={[]} />}
             />
             <Route path="/terminal" element={<p>Terminal page</p>} />
           </Routes>
@@ -82,12 +82,14 @@ describe("a PR review's header", () => {
 
     expect(await screen.findByText(/retry-webhooks → main/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More actions" }));
-    expect(screen.getByRole("menuitem", { name: "Open on GitHub" })).toHaveAttribute(
+    expect(await screen.findByRole("menuitem", { name: "Open on GitHub" })).toHaveAttribute(
       "href",
       "https://github.com/acme/api/pull/482",
     );
-    expect(screen.getByRole("menuitem", { name: "Update to the latest commit" })).toBeVisible();
-    await user.click(screen.getByRole("menuitem", { name: "Open in terminal" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Update to the latest commit" }),
+    ).toBeVisible();
+    await user.click(await screen.findByRole("menuitem", { name: "Open in terminal" }));
 
     expect(await screen.findByText("Terminal page")).toBeInTheDocument();
   });

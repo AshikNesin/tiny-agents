@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   closeAgentRuntime,
-  openFauxAgentRuntime,
+  getAgentRuntime,
+  openAgentRuntime,
 } from "../../../../apps/web/src/server/api/bots/bots.runtime";
-import { closeSandboxConnections } from "../../../../apps/web/src/server/api/bots/sandbox-host";
+import { closeSandboxConnections } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { TEST_MODEL } from "../../../../packages/agent/src/testing";
 import { codingSelection } from "../../../../packages/agent/src/toolkits/coding";
 import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
@@ -32,8 +33,10 @@ beforeAll(async () => {
 afterAll(() => server?.close());
 
 async function fauxOnSandbox() {
-  const runtime = await openFauxAgentRuntime(":memory:", {
+  const runtime = await openAgentRuntime({
+    storePath: ":memory:",
     env: { SANDBOX_HOST: "127.0.0.1", SANDBOX_PORT: String(server.port) },
+    models: "scripted",
   });
   cleanups.push(async () => {
     await closeAgentRuntime();
@@ -94,5 +97,16 @@ describe("the faux model's coding commands", () => {
       ["bash", "done"],
     ]);
     expect(calls.at(-1)?.args).toEqual({ command: "sleep 0" });
+  });
+
+  it("offers bots the Code hand-off when only a sandbox is connected, for the Native harness", async () => {
+    await fauxOnSandbox();
+
+    expect(getAgentRuntime().capabilityInfo("code")).not.toHaveProperty("setupHint");
+    expect(
+      getAgentRuntime()
+        .capabilityInfo("code")
+        ?.tools.map((t) => t.name),
+    ).toContain("code_start");
   });
 });

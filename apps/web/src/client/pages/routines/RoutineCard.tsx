@@ -3,9 +3,9 @@ import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
 import { StatusBadge } from "@groot/ui/status-badge";
 import { cn } from "@groot/ui/lib/utils";
-import { Switch } from "../../components/ui/switch";
-import type { MessageRate, Routine } from "../../../shared/api/routines";
-import { formatIst } from "../../../shared/routines-schedule";
+import { Switch } from "@groot/ui/switch";
+import type { Routine } from "../../../shared/api/routines";
+import { formatIn } from "../../../shared/routines-schedule";
 import { ROUTINE_NEEDS_ATTENTION, routineState } from "../../../shared/machines/routine";
 
 export function RoutineCard({
@@ -27,7 +27,7 @@ export function RoutineCard({
   onToggle: (enabled: boolean) => void;
   onHook: () => void;
 }) {
-  const webhook = routine.schedule.kind === "webhook";
+  const manual = routine.schedule.kind === "manual";
   const state = routineState(routine);
   const autoPaused = state === "auto_paused";
   const blocked = state === "struggling";
@@ -42,7 +42,7 @@ export function RoutineCard({
               <StatusBadge status="warning" label="Needs attention" className="shrink-0" />
             )}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {routine.botName} · {routine.scheduleDescription}
           </p>
           {autoPaused ? (
@@ -54,23 +54,30 @@ export function RoutineCard({
                 routine.enabled ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {routine.enabled && webhook
+              {routine.enabled && manual
                 ? routine.hasHook
-                  ? "Runs when its webhook URL is called"
-                  : "No webhook URL yet"
+                  ? "Runs when you start it or its webhook URL is called"
+                  : "Runs when you start it"
                 : routine.enabled && routine.nextRunAt
-                  ? `Next run ${formatIst(routine.nextRunAt)}`
+                  ? `Next run ${formatIn(routine.nextRunAt, routine.timeZone)}`
                   : routine.done
                     ? "Done · edit to pick a new time"
                     : "Paused"}
             </p>
           )}
-          {routine.messageRate && <MessageRateLine rate={routine.messageRate} />}
+          {routine.check && (
+            <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              Only when {routine.check.url} changes
+              {routine.lastCheckedAt
+                ? ` · checked ${formatIn(routine.lastCheckedAt, routine.timeZone)}`
+                : ""}
+            </p>
+          )}
           {blocked && (
             <p className="mt-1 text-xs text-warning">
               {routine.blockedStreak === 1
-                ? "The last run was blocked."
-                : `The last ${routine.blockedStreak} runs were blocked.`}{" "}
+                ? "The last run went wrong."
+                : `The last ${routine.blockedStreak} runs went wrong.`}{" "}
               It pauses after 3 in a row.
             </p>
           )}
@@ -93,7 +100,7 @@ export function RoutineCard({
           <Play className="size-3.5" />
           Run now
         </Button>
-        {webhook && (
+        {(manual || routine.hasHook) && (
           <Button variant="outline" size="sm" onClick={onHook} disabled={busy}>
             <Link2 className="size-3.5" />
             Webhook URL
@@ -115,23 +122,5 @@ export function RoutineCard({
         </Button>
       </div>
     </Card>
-  );
-}
-
-const NOISY_AFTER_RUNS = 5;
-
-function MessageRateLine({ rate }: { rate: MessageRate }) {
-  const noisy = rate.runs >= NOISY_AFTER_RUNS && rate.messaged === rate.runs;
-  const runs = rate.runs === 1 ? "the last run" : `${rate.messaged} of the last ${rate.runs} runs`;
-  return (
-    <p className={cn("mt-1 text-xs", noisy ? "text-warning" : "text-muted-foreground")}>
-      {rate.runs === 1
-        ? rate.messaged === 1
-          ? "Messaged you in the last run"
-          : "Stayed quiet in the last run"
-        : `Messaged you in ${runs}`}
-      {noisy &&
-        ". It messages you every run: tell it in the prompt to stay quiet when nothing is new."}
-    </p>
   );
 }

@@ -7,6 +7,7 @@ import type { ResizeBody } from "../../../shared/api/live";
 import { errorMessage } from "../../lib/errors";
 import { connectionOf, useLiveView } from "../../lib/live-view";
 import { VncView } from "../browser/VncView";
+import { FeaturesSettingsLink } from "../FeaturesSettingsLink";
 import {
   ConnectingOverlay,
   DrivingFrame,
@@ -108,6 +109,7 @@ export function LivePage<S extends PanelStatus, L, I extends PageItem>({
               {page.setupHint(list) ?? page.unavailable.hint}
             </span>
           }
+          action={<FeaturesSettingsLink />}
         />
       );
     }

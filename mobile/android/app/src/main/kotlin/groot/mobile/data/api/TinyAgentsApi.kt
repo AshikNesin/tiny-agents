@@ -105,13 +105,14 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.post("/bots/${enc(botId)}/reset")
     }
 
-    suspend fun decideApproval(botId: String, taskId: Int, approved: Boolean, alwaysAllow: String? = null, grant: Boolean = false) {
+    suspend fun decideApproval(botId: String, taskId: Int, approved: Boolean, alwaysAllow: String? = null, grant: Boolean = false, everyBot: Boolean = false) {
         client.post(
             "/bots/${enc(botId)}/approvals/$taskId",
             jsonOfNotNull(
                 "decision" to if (approved) "approved" else "denied",
                 "alwaysAllow" to alwaysAllow,
                 "grant" to true.takeIf { grant },
+                "everyBot" to true.takeIf { everyBot },
             ),
         )
     }
@@ -187,23 +188,37 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun uploadContent(uploadId: String): Response = client.download("/uploads/${enc(uploadId)}/content")
 
+    suspend fun toolImage(botId: String, callId: String, chatId: String?): Response = client.download(
+        if (chatId == null) {
+            "/bots/${enc(botId)}/tool-images/${enc(callId)}"
+        } else {
+            "/bots/${enc(botId)}/chats/${enc(chatId)}/tool-images/${enc(callId)}"
+        },
+    )
+
+    suspend fun artifacts(): List<ArtifactListItem> = list(client.get("/artifacts")).mapObjects(ArtifactListItem::from)
+
+    suspend fun artifact(botId: String, artifactId: String): ArtifactDetail =
+        ArtifactDetail.from(client.getObject("/bots/${enc(botId)}/artifacts/${enc(artifactId)}"))
+
+    suspend fun artifactVersion(botId: String, artifactId: String, seq: Int): ArtifactVersion =
+        ArtifactVersion.from(client.getObject("/bots/${enc(botId)}/artifacts/${enc(artifactId)}/versions/$seq"))
+
+    suspend fun artifactRaw(botId: String, artifactId: String, seq: Int): Response =
+        client.download(artifactRawPath(botId, artifactId, seq))
+
+    private fun artifactRawPath(botId: String, artifactId: String, seq: Int) =
+        "/bots/${enc(botId)}/artifacts/${enc(artifactId)}/versions/$seq/raw"
+
+    fun artifactRawRequest(botId: String, artifactId: String, seq: Int): Pair<String, Map<String, String>> =
+        client.absoluteUrl(artifactRawPath(botId, artifactId, seq)) to client.authHeaders()
+
     suspend fun deleteUpload(uploadId: String) {
         client.delete("/uploads/${enc(uploadId)}")
     }
 
-    suspend fun uploadText(uploadId: String, page: Int = 1): UploadText {
-        val json = client.getObject("/uploads/${enc(uploadId)}/text", mapOf("page" to page.toString()))
-        val rows = json.arr("rows")
-        return UploadText(
-            status = json.string("status"),
-            error = json.stringOrNull("error"),
-            page = json.int("page", 1),
-            pages = json.int("pages", 1),
-            text = json.stringOrNull("text"),
-            rows = (0 until rows.length()).map { rows.optJSONArray(it)?.strings() ?: emptyList() },
-            entries = json.arr("entries").mapObjects { it.string("path", it.string("name")) },
-        )
-    }
+    suspend fun uploadText(uploadId: String, page: Int = 1): UploadText =
+        UploadText.from(client.getObject("/uploads/${enc(uploadId)}/text", mapOf("page" to page.toString())))
 
     suspend fun botLiveStatus(botId: String, surface: String): LiveStatus =
         LiveStatus.from(client.getObject("/bots/${enc(botId)}/$surface"))
@@ -213,7 +228,7 @@ class TinyAgentsApi(private val client: ApiClient) {
     }
 
     suspend fun botLiveTicket(botId: String, surface: String): VncTicket =
-        ticket(client.postObject("/bots/${enc(botId)}/$surface/vnc-ticket"))
+        VncTicket.from(client.postObject("/bots/${enc(botId)}/$surface/vnc-ticket"))
 
     suspend fun botLiveDriver(botId: String, surface: String, human: Boolean) {
         client.post("/bots/${enc(botId)}/$surface/driver", jsonOf("driver" to if (human) "human" else "agent"))
@@ -234,7 +249,7 @@ class TinyAgentsApi(private val client: ApiClient) {
     }
 
     suspend fun profileTicket(surface: String, profile: String): VncTicket =
-        ticket(client.postObject("/$surface/${enc(profile)}/vnc-ticket"))
+        VncTicket.from(client.postObject("/$surface/${enc(profile)}/vnc-ticket"))
 
     suspend fun profileDriver(surface: String, profile: String, human: Boolean) {
         client.post("/$surface/${enc(profile)}/driver", jsonOf("driver" to if (human) "human" else "agent"))
@@ -255,8 +270,6 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.post("/computer/${enc(profile)}/apps", jsonOf("id" to appId))
     }
 
-    private fun ticket(json: JSONObject) = VncTicket(json.string("path"), json.doubleOrNull("scale") ?: 1.0)
-
     suspend fun terminalTabs(): TerminalList = TerminalList.from(client.getObject("/terminal/sessions"))
 
     suspend fun createTerminalTab(cols: Int, rows: Int): TerminalTab =
@@ -267,6 +280,11 @@ class TinyAgentsApi(private val client: ApiClient) {
     }
 
     suspend fun terminalTicket(name: String): String = client.postObject("/terminal/sessions/${enc(name)}/ticket").string("path")
+
+    suspend fun dictationTicket(): String = client.postObject("/dictation/ticket").string("path")
+
+    suspend fun featureOn(name: String): Boolean =
+        client.getObject("/features").optJSONObject("features")?.bool(name) ?: false
 
     suspend fun routines(): List<Routine> = list(client.get("/routines")).mapObjects(Routine::from)
 
@@ -320,9 +338,9 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun createSkill(name: String, description: String, body: String): Skill =
         Skill.from(client.postObject("/skills", jsonOf("name" to name, "description" to description, "body" to body)))
 
-    suspend fun updateSkill(id: String, name: String? = null, description: String? = null, body: String? = null, botIds: List<String>? = null): Skill =
+    suspend fun updateSkill(id: String, name: String? = null, description: String? = null, body: String? = null, botIds: List<String>? = null, allBots: Boolean? = null, revision: Int? = null): Skill =
         Skill.from(
-            client.patch("/skills/${enc(id)}", jsonOfNotNull("name" to name, "description" to description, "body" to body, "botIds" to botIds))
+            client.patch("/skills/${enc(id)}", jsonOfNotNull("name" to name, "description" to description, "body" to body, "botIds" to botIds, "allBots" to allBots, "revision" to revision))
                 as? JSONObject ?: JSONObject(),
         )
 
@@ -330,22 +348,46 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.delete("/skills/${enc(id)}")
     }
 
-    suspend fun memories(botId: String, includeArchived: Boolean = true): List<Memory> =
-        client.getObject("/bots/${enc(botId)}/memories", mapOf("includeArchived" to includeArchived.toString()))
-            .arr("memories").mapObjects(Memory::from)
+    suspend fun memoryPages(): MemoryPages =
+        MemoryPages.from(client.getObject("/memory/pages"))
 
-    suspend fun createMemory(botId: String, text: String, category: String): Memory =
-        Memory.from(client.postObject("/bots/${enc(botId)}/memories", jsonOf("text" to text, "category" to category)).objOrNull("memory") ?: JSONObject())
-
-    suspend fun updateMemory(id: String, text: String? = null, category: String? = null, restore: Boolean? = null): Memory =
-        Memory.from(
-            (client.patch("/memories/${enc(id)}", jsonOfNotNull("text" to text, "category" to category, "restore" to restore)) as? JSONObject)
-                ?.objOrNull("memory") ?: JSONObject(),
+    suspend fun saveMemoryPage(
+        scope: String,
+        path: String,
+        content: String,
+        botId: String? = null,
+        summary: String? = null,
+        expectedRevision: Int? = null,
+        reason: String? = null,
+    ): MemoryPageSaveResult =
+        MemoryPageSaveResult.from(
+            (client.put(
+                "/memory/pages",
+                jsonOfNotNull(
+                    "scope" to scope,
+                    "botId" to botId,
+                    "path" to path,
+                    "content" to content,
+                    "summary" to summary,
+                    "expectedRevision" to expectedRevision,
+                    "reason" to reason,
+                ),
+            ) as? JSONObject) ?: JSONObject(),
         )
 
-    suspend fun deleteMemory(id: String) {
-        client.delete("/memories/${enc(id)}")
+    suspend fun deleteMemoryPage(id: String) {
+        client.delete("/memory/pages/${enc(id)}")
     }
+
+    suspend fun memoryPageRevisions(id: String): List<MemoryRevision> =
+        client.getObject("/memory/pages/${enc(id)}/revisions")
+            .arr("revisions").mapObjects(MemoryRevision::from)
+
+    suspend fun undoMemoryPage(id: String): MemoryPageSaveResult =
+        MemoryPageSaveResult.from(client.postObject("/memory/pages/${enc(id)}/undo"))
+
+    suspend fun dreamBotMemory(botId: String): MemoryDreamResult =
+        MemoryDreamResult.from(client.postObject("/memory/bots/${enc(botId)}/dream"))
 
     suspend fun connections(): List<Connection> = list(client.get("/connections")).mapObjects(Connection::from)
 
@@ -369,6 +411,9 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun setConnectionBots(id: String, botIds: List<String>): Connection =
         Connection.from(client.patch("/connections/${enc(id)}", jsonOf("botIds" to botIds)) as? JSONObject ?: JSONObject())
 
+    suspend fun setConnectionAllBots(id: String, allBots: Boolean): Connection =
+        Connection.from(client.patch("/connections/${enc(id)}", jsonOf("allBots" to allBots)) as? JSONObject ?: JSONObject())
+
     suspend fun deleteConnection(id: String, stepUp: String) {
         client.delete("/connections/${enc(id)}", headers = stepUpHeader(stepUp))
     }
@@ -389,25 +434,23 @@ class TinyAgentsApi(private val client: ApiClient) {
 
     suspend fun vaultItem(handle: String): VaultItemDetail = VaultItemDetail.from(client.getObject("/vault/items/${enc(handle)}"))
 
-    suspend fun stepUp(password: String): StepUpToken {
-        val json = client.postObject("/vault/step-up", jsonOf("password" to password))
-        return StepUpToken(json.string("token"), json.long("expiresAt"))
-    }
+    suspend fun stepUp(password: String): StepUpToken =
+        StepUpToken.from(client.postObject("/vault/step-up", jsonOf("password" to password)))
 
     suspend fun revealVaultValue(handle: String, field: String, stepUp: String, purpose: String = "reveal"): String =
         client.postObject("/vault/items/${enc(handle)}/reveal", jsonOf("field" to field, "purpose" to purpose), stepUpHeader(stepUp)).string("value")
 
-    suspend fun createVaultItem(body: JSONObject, stepUp: String): VaultItem =
-        VaultItem.from(client.postObject("/vault/items", body, stepUpHeader(stepUp)))
+    suspend fun createVaultItem(body: JSONObject): VaultItem =
+        VaultItem.from(client.postObject("/vault/items", body))
 
     suspend fun linkVaultItem(backend: String, externalId: String, policy: JSONObject, stepUp: String): VaultItem =
         VaultItem.from(client.postObject("/vault/links", jsonOf("backend" to backend, "externalId" to externalId, "policy" to policy), stepUpHeader(stepUp)))
 
-    suspend fun moveVaultToOnePassword(stepUp: String): VaultMoveResult =
-        VaultMoveResult.from(client.postObject("/vault/move-to-1password", JSONObject(), stepUpHeader(stepUp)))
+    suspend fun moveVaultToOnePassword(): VaultMoveResult =
+        VaultMoveResult.from(client.postObject("/vault/move-to-1password", JSONObject()))
 
-    suspend fun updateVaultItem(handle: String, body: JSONObject, stepUp: String): VaultItem =
-        VaultItem.from(client.put("/vault/items/${enc(handle)}", body, stepUpHeader(stepUp)) as? JSONObject ?: JSONObject())
+    suspend fun updateVaultItem(handle: String, body: JSONObject, stepUp: String? = null): VaultItem =
+        VaultItem.from(client.put("/vault/items/${enc(handle)}", body, stepUp?.let { stepUpHeader(it) } ?: emptyMap()) as? JSONObject ?: JSONObject())
 
     suspend fun deleteVaultItem(handle: String, purge: Boolean, stepUp: String) {
         client.delete("/vault/items/${enc(handle)}", mapOf("purge" to purge.toString()), stepUpHeader(stepUp))
@@ -416,12 +459,8 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun credentialRequest(taskId: Int): CredentialRequestView =
         CredentialRequestView.from(client.getObject("/vault/requests/$taskId"))
 
-    suspend fun submitCredentials(taskId: Int, values: Map<String, String>, save: Boolean, stepUp: String?) {
-        client.post(
-            "/vault/requests/$taskId/submit",
-            jsonOf("values" to values, "save" to save),
-            stepUp?.let { stepUpHeader(it) } ?: emptyMap(),
-        )
+    suspend fun submitCredentials(taskId: Int, values: Map<String, String>, save: Boolean) {
+        client.post("/vault/requests/$taskId/submit", jsonOf("values" to values, "save" to save))
     }
 
     suspend fun cancelCredentialRequest(taskId: Int) {

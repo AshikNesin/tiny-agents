@@ -1,44 +1,42 @@
 import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, beforeEach, expect, it, vi } from "vite-plus/test";
+import { describe, beforeEach, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { Routines } from "@/pages/routines/Routines";
 import { GrootUIProvider } from "@groot/ui";
-import type { Routine, RoutineRun } from "../../../apps/web/src/shared/api/routines";
+import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { Deleted } from "../../../apps/web/src/shared/api/common";
+import type {
+  Routine,
+  RoutineHook,
+  RoutineRun,
+  RoutineRuns,
+  RoutineRunStarted,
+  RoutineWithPreview,
+} from "../../../apps/web/src/shared/api/routines";
+import { FIXED_NOW } from "../../test-clock";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
-vi.mock("@/lib/bots-api", () => ({
-  botsApi: {
-    list: vi.fn().mockResolvedValue([{ id: "b1", name: "Helper Bot" }]),
-  },
-}));
+let api: ReturnType<typeof fakeApi>;
 
-const listMock = vi.fn();
-const recentRunsMock = vi.fn();
-const createMock = vi.fn();
-const updateMock = vi.fn();
-const runNowMock = vi.fn();
-const removeMock = vi.fn();
-const rotateHookMock = vi.fn();
-
-vi.mock("@/lib/routines-api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/routines-api")>();
-  return {
-    ...original,
-    routinesApi: {
-      list: (...args: unknown[]) => listMock(...args),
-      recentRuns: (...args: unknown[]) => recentRunsMock(...args),
-      create: (...args: unknown[]) => createMock(...args),
-      update: (...args: unknown[]) => updateMock(...args),
-      runNow: (...args: unknown[]) => runNowMock(...args),
-      pause: vi.fn(),
-      resume: vi.fn(),
-      remove: (...args: unknown[]) => removeMock(...args),
-      rotateHook: (...args: unknown[]) => rotateHookMock(...args),
-    },
-  };
-});
+const helperBot: BotListEntry = {
+  id: "b1",
+  conversationId: "c1",
+  name: "Helper Bot",
+  description: "",
+  modelId: null,
+  lastMessagePreview: null,
+  lastActivityAt: FIXED_NOW,
+  lastReadAt: null,
+  unread: false,
+  replying: false,
+  approvals: 0,
+  questions: 0,
+  pinnedAt: null,
+  projectId: null,
+};
 
 const routine: Routine = {
   id: "r1",
@@ -46,8 +44,12 @@ const routine: Routine = {
   botName: "Helper Bot",
   name: "morning-digest",
   prompt: "Summarize HN.",
+  action: "ask",
+  request: null,
   schedule: { kind: "cron", expr: "0 9 * * 1-5" },
   scheduleDescription: "At 09:00, Monday through Friday",
+  tz: null,
+  timeZone: "Asia/Kolkata",
   enabled: true,
   nextRunAt: "2026-10-21T03:30:00.000Z",
   done: false,
@@ -55,7 +57,12 @@ const routine: Routine = {
   pausedReason: null,
   hasHook: false,
   progress: null,
-  messageRate: null,
+  check: null,
+  lastCheckedAt: null,
+  tools: null,
+  model: null,
+  ends: null,
+  runCount: 0,
   createdAt: "2026-10-01T00:00:00.000Z",
   updatedAt: "2026-10-01T00:00:00.000Z",
 };
@@ -66,27 +73,27 @@ const run: RoutineRun = {
   routineName: "morning-digest",
   botName: "Helper Bot",
   scheduledFor: "2026-10-21T03:30:00.000Z",
-  status: "succeeded",
+  status: "delivered",
   trigger: "manual",
   requestId: "routine:r1:2026-10-21T03:30:00.000Z",
-  submittedAt: "2026-10-21T03:30:00.000Z",
   startedAt: "2026-10-21T03:30:00.000Z",
   finishedAt: "2026-10-21T03:31:04.000Z",
   output: "Echo: done",
   error: null,
   conversationId: null,
   tokens: null,
-  messages: null,
 };
 
 function loadPage(routines: Routine[] = [routine], runs: RoutineRun[] = [run]) {
-  listMock.mockResolvedValue(routines);
-  recentRunsMock.mockResolvedValue({ runs });
-  createMock.mockResolvedValue({ ...routine, nextFireTimes: [] });
-  updateMock.mockResolvedValue({ ...routine, nextFireTimes: [] });
-  runNowMock.mockResolvedValue({ runId: "run2" });
-  removeMock.mockResolvedValue({ deleted: true });
+  api.get("/routines", () => routines);
+  api.get("/routines/runs/recent", (): RoutineRuns => ({ runs }));
+  api.post("/routines", (): RoutineWithPreview => ({ ...routine, nextFireTimes: [] }));
+  api.patch("/routines/:id", (): RoutineWithPreview => ({ ...routine, nextFireTimes: [] }));
+  api.post("/routines/:id/run", (): RoutineRunStarted => ({ runId: "run2" }));
+  api.delete("/routines/:id", (): Deleted => ({ deleted: true }));
 }
+
+const created = () => api.sent("POST", "/routines");
 
 function mount() {
   return render(
@@ -115,9 +122,16 @@ async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Prompt"), "say the thing");
 }
 
+async function setZone(user: ReturnType<typeof userEvent.setup>, zone: string) {
+  const field = screen.getByLabelText("Time zone");
+  await user.clear(field);
+  await user.type(field, zone);
+}
+
 describe("Routines page", { timeout: 15_000 }, () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    api = fakeApi();
+    api.get("/bots", () => [helperBot]);
   });
 
   it("renders upcoming runs, schedule cards, and recent executions in IST", async () => {
@@ -128,46 +142,80 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(screen.getAllByText("morning-digest").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday").length).toBe(4);
     expect(screen.getByText(/took 1m 4s/)).toBeTruthy();
-    expect(screen.getByText("succeeded")).toBeTruthy();
+    expect(screen.getByText("sent you a message")).toBeTruthy();
     expect(screen.getByText("manual")).toBeTruthy();
   });
 
-  it("a webhook routine shows its new URL once, after confirming a replacement", async () => {
-    const webhook: Routine = {
-      ...routine,
-      id: "r9",
-      name: "inbox",
-      schedule: { kind: "webhook" },
-      scheduleDescription: "When its webhook URL is called",
-      nextRunAt: null,
-      hasHook: true,
-    };
+  const webhook: Routine = {
+    ...routine,
+    id: "r9",
+    name: "inbox",
+    schedule: { kind: "manual" },
+    scheduleDescription: "Only when run by hand or by its webhook",
+    nextRunAt: null,
+    hasHook: true,
+  };
+
+  it("a webhook routine makes a signed URL by default and shows URL and secret once", async () => {
     loadPage([webhook], []);
-    rotateHookMock.mockResolvedValue({ url: "https://app.test/api/v1/routines/hooks/tok123" });
+    api.post("/routines/:id/hook", (): RoutineHook => ({
+      url: "https://app.test/api/v1/routines/hooks/tok123",
+      secret: "whsec_c2VjcmV0",
+    }));
     const user = userEvent.setup();
     mount();
 
-    expect(await screen.findByText("Runs when its webhook URL is called")).toBeTruthy();
+    expect(
+      await screen.findByText("Runs when you start it or its webhook URL is called"),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Webhook URL" }));
-    expect(rotateHookMock).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole("button", { name: "Make new URL" }));
+    expect(api.sent("POST", "/routines/r9/hook")).toEqual([]);
+    expect(screen.getByText("A new URL stops the old one from working.")).toBeTruthy();
+    expect(
+      screen.getByRole("switch", { name: "Sign deliveries" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Make new URL" }));
 
     const field = await screen.findByLabelText("Webhook URL");
     expect((field as HTMLInputElement).value).toBe("https://app.test/api/v1/routines/hooks/tok123");
-    expect(rotateHookMock).toHaveBeenCalledWith("r9");
+    const secret = screen.getByLabelText("Signing secret");
+    expect((secret as HTMLInputElement).value).toBe("whsec_c2VjcmV0");
+    expect(api.sent("POST", "/routines/r9/hook").map((call) => call.body)).toEqual([
+      { signed: true },
+    ]);
   });
 
-  it("creates a webhook routine from the Webhook schedule tab", async () => {
+  it("turning signing off makes an unsigned URL with no secret", async () => {
+    loadPage([webhook], []);
+    api.post("/routines/:id/hook", (): RoutineHook => ({
+      url: "https://app.test/api/v1/routines/hooks/tok456",
+      secret: null,
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Webhook URL" }));
+    await user.click(screen.getByRole("switch", { name: "Sign deliveries" }));
+    await user.click(screen.getByRole("button", { name: "Make new URL" }));
+
+    expect(await screen.findByLabelText("Webhook URL")).toBeTruthy();
+    expect(screen.queryByLabelText("Signing secret")).toBeNull();
+    expect(api.sent("POST", "/routines/r9/hook").map((call) => call.body)).toEqual([
+      { signed: false },
+    ]);
+  });
+
+  it("creates a manual routine from the Manual schedule tab", async () => {
     loadPage([], []);
     const user = userEvent.setup();
     mount();
     await user.click(await screen.findByRole("button", { name: /New routine/ }));
     await fillBasics(user);
-    await user.click(screen.getByRole("tab", { name: "Webhook" }));
-    expect(screen.getByText("When its webhook URL is called")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Manual" }));
+    expect(screen.getByText(/No clock: runs when you press Run now/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(createMock).toHaveBeenCalled());
-    expect(createMock.mock.calls[0]![0]).toMatchObject({ schedule: { kind: "webhook" } });
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toMatchObject({ schedule: { kind: "manual" } });
   });
 
   it("editing shows the routine's progress note, and clearing it saves null", async () => {
@@ -179,23 +227,25 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect((note as HTMLTextAreaElement).value).toBe("Done: links 1-5. Next: 6.");
     await user.clear(note);
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(updateMock).toHaveBeenCalled());
-    expect(updateMock.mock.calls[0]![1]).toMatchObject({ progress: null });
+    await waitFor(() => expect(api.sent("PATCH", "/routines/r1")).toHaveLength(1));
+    expect(api.sent("PATCH", "/routines/r1")[0]!.body).toMatchObject({ progress: null });
   });
 
-  it("says how often a routine messaged you, and flags one that messages every run", async () => {
+  it("says which page a checked routine watches and when it last looked", async () => {
     loadPage(
       [
-        { ...routine, messageRate: { runs: 10, messaged: 3 } },
-        { ...routine, id: "r2", name: "loud", messageRate: { runs: 6, messaged: 6 } },
+        {
+          ...routine,
+          check: { url: "https://example.com/feed" },
+          lastCheckedAt: "2026-10-21T03:30:00.000Z",
+        },
       ],
       [],
     );
     mount();
-    expect(await screen.findByText("Messaged you in 3 of the last 10 runs")).toBeTruthy();
     expect(
-      screen.getByText(
-        "Messaged you in 6 of the last 6 runs. It messages you every run: tell it in the prompt to stay quiet when nothing is new.",
+      await screen.findByText(
+        "Only when https://example.com/feed changes · checked Wed, 21 Oct 2026, 09:00 IST",
       ),
     ).toBeTruthy();
   });
@@ -203,7 +253,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
   it("shows what a run spent in tokens beside how long it took", async () => {
     loadPage([routine], [{ ...run, tokens: 42_300 }]);
     mount();
-    expect(await screen.findByText(/took 1m 4s · 42k tokens/)).toBeTruthy();
+    expect(await screen.findByText(/took 1m 4s · 42K tokens/)).toBeTruthy();
   });
 
   it("creates a routine with the compiled interval schedule", async () => {
@@ -213,22 +263,24 @@ describe("Routines page", { timeout: 15_000 }, () => {
     await user.click(await screen.findByRole("button", { name: /new routine/i }));
 
     await fillBasics(user);
+    await setZone(user, "Asia/Kolkata");
     await user.click(screen.getByRole("tab", { name: "Interval" }));
     const minutes = await screen.findByLabelText(/interval minutes/i);
     await user.clear(minutes);
-    await user.type(minutes, "15");
+    await user.type(minutes, "90");
 
-    expect(await screen.findByText("Every 15 minutes")).toBeTruthy();
+    expect(await screen.findByText("Every 90 minutes")).toBeTruthy();
     expect(screen.getAllByText(/IST$/).length).toBeGreaterThanOrEqual(3);
 
     await user.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    expect(createMock).toHaveBeenCalledWith(
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toEqual(
       expect.objectContaining({
         botId: "b1",
         name: "e2e-routine",
         prompt: "say the thing",
-        schedule: { kind: "interval", minutes: 15 },
+        schedule: { kind: "interval", minutes: 90 },
+        tz: "Asia/Kolkata",
       }),
     );
   });
@@ -241,19 +293,20 @@ describe("Routines page", { timeout: 15_000 }, () => {
 
     await user.click(screen.getByRole("tab", { name: "Daily" }));
     await fillBasics(user);
-    await user.click(screen.getByRole("combobox", { name: "Time (IST)" }));
+    await setZone(user, "Asia/Kolkata");
+    await user.click(screen.getByRole("combobox", { name: "Time" }));
     await user.click(await screen.findByRole("option", { name: "18:30" }));
 
-    expect(await screen.findByText("At 18:30")).toBeTruthy();
-    const dialog = screen.getByRole("dialog");
+    expect(await screen.findByText("At 18:30 (Asia/Kolkata)")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText(/\d{2}:\d{2} IST/).length).toBe(3);
 
     await user.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    expect(createMock.mock.calls[0][0].schedule).toEqual({ kind: "cron", expr: "30 18 * * *" });
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toMatchObject({ schedule: { kind: "cron", expr: "30 18 * * *" } });
   });
 
-  it("sends a once schedule with the +05:30 IST offset", async () => {
+  it("reads a once time in the routine's zone and sends the instant", async () => {
     const year = new Date().getUTCFullYear() + 1;
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
@@ -261,23 +314,24 @@ describe("Routines page", { timeout: 15_000 }, () => {
     await user.click(await screen.findByRole("button", { name: /new routine/i }));
 
     await user.click(await screen.findByRole("tab", { name: "Once" }));
-    const at = screen.getByLabelText(/run at \(ist\)/i);
+    await setZone(user, "Asia/Kolkata");
+    const at = screen.getByLabelText(/run at/i);
     await user.clear(at);
     await user.type(at, `${year}-11-01T09:00`);
 
     expect((await screen.findAllByText(`01 Nov ${year}, 09:00 IST`, { exact: false })).length).toBe(
       2,
     );
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText(`01 Nov ${year}, 09:00 IST`, { exact: false }).length).toBe(
       2,
     );
     await fillBasics(user);
     await user.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    expect(createMock.mock.calls[0][0].schedule).toEqual({
-      kind: "once",
-      at: `${year}-11-01T09:00:00+05:30`,
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toMatchObject({
+      schedule: { kind: "once", at: `${year}-11-01T03:30:00.000Z` },
+      tz: "Asia/Kolkata",
     });
   });
 
@@ -286,11 +340,13 @@ describe("Routines page", { timeout: 15_000 }, () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
-    listMock.mockImplementation(async () =>
-      updateMock.mock.calls.at(-1)?.[1]?.enabled === false
-        ? [{ ...routine, enabled: false, nextRunAt: null }]
-        : [routine],
-    );
+    const updates = () => api.sent("PATCH", "/routines/r1").map((request) => request.body);
+    let saved: Routine = routine;
+    api.get("/routines", () => [saved]);
+    api.patch("/routines/:id", (): RoutineWithPreview => {
+      saved = saved.enabled ? { ...routine, enabled: false, nextRunAt: null } : routine;
+      return { ...saved, nextFireTimes: [] };
+    });
 
     const toggle = await screen.findByRole("switch", { name: /pause morning-digest/i });
     await user.click(toggle);
@@ -299,7 +355,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     });
     await user.click(resumeToggle);
 
-    await waitFor(() => expect(updateMock).toHaveBeenNthCalledWith(2, "r1", { enabled: true }));
+    await waitFor(() => expect(updates()).toEqual([{ enabled: false }, { enabled: true }]));
   });
 
   it("runs now and records the action", async () => {
@@ -308,23 +364,27 @@ describe("Routines page", { timeout: 15_000 }, () => {
     mount();
 
     await user.click(await screen.findByRole("button", { name: /run now/i }));
-    await waitFor(() => expect(runNowMock).toHaveBeenCalledWith("r1"));
+    await waitFor(() => expect(api.sent("POST", "/routines/r1/run")).toHaveLength(1));
   });
 
   it("shows a started run's result without a reload", async () => {
-    const awaiting: RoutineRun = {
+    const running: RoutineRun = {
       ...run,
-      status: "awaiting",
+      status: "running",
       finishedAt: null,
       output: null,
     };
-    listMock.mockResolvedValue([routine]);
-    recentRunsMock.mockResolvedValueOnce({ runs: [awaiting] }).mockResolvedValue({ runs: [run] });
+    api.get("/routines", () => [routine]);
+    api.get("/routines/runs/recent", (): RoutineRuns => ({
+      runs: api.sent("GET", "/routines/runs/recent").length === 1 ? [running] : [run],
+    }));
     mount();
 
-    expect(await screen.findByText("awaiting")).toBeTruthy();
-    expect(await screen.findByText("succeeded", undefined, { timeout: 6_000 })).toBeTruthy();
-    expect(screen.queryByText("awaiting")).toBeNull();
+    expect(await screen.findByText("running")).toBeTruthy();
+    expect(
+      await screen.findByText("sent you a message", undefined, { timeout: 6_000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText("running")).toBeNull();
   });
 
   it("skips the Upcoming list when one routine's card already shows its next run", async () => {
@@ -334,6 +394,17 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(await screen.findAllByText("morning-digest")).not.toHaveLength(0);
     expect(screen.queryByText("Upcoming")).toBeNull();
     expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday")).toHaveLength(1);
+  });
+
+  it("clears an unsaved new routine when the editor is opened again", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.type(screen.getByLabelText("Prompt"), "leftover draft");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: /new routine/i }));
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe("");
   });
 
   it("starts a new routine daily on the only bot and names it from the prompt", async () => {
@@ -352,8 +423,8 @@ describe("Routines page", { timeout: 15_000 }, () => {
     );
     await user.click(screen.getByRole("button", { name: "Create" }));
 
-    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    expect(createMock.mock.calls[0][0]).toMatchObject({
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]!.body).toMatchObject({
       botId: "b1",
       name: "Summarize what changed in my repos…",
       schedule: { kind: "cron" },

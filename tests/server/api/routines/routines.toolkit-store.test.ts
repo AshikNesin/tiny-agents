@@ -1,13 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { addJob } from "@groot/jobs/server/queue";
-import { db, jobs, routineRuns, routines } from "../../../../apps/web/src/server/db";
-import { ROUTINE_FIRE_JOB } from "../../../../apps/web/src/server/api/routines/routines.arming";
+import { db, routineRuns, routines } from "../../../../apps/web/src/server/db";
+import { createRoutineStore } from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
 import {
-  createRoutineStore,
-  RECURSION_MSG,
-} from "../../../../apps/web/src/server/api/routines/routines.toolkit-store";
-import { resetAppTables, seedBot as seedBotRow } from "../../fixtures";
+  createFakeRuntime,
+  installFakeRuntime,
+  resetAppTables,
+  seedBot as seedBotRow,
+  type FakeRuntime,
+} from "../../fixtures";
 
 const CONVERSATION = 7;
 const ROUTINE_CONVERSATION = 70;
@@ -24,9 +25,17 @@ async function seedRoutine(botId: string, conversationId?: number) {
       prompt: "Do the thing.",
       schedule: { kind: "cron", expr: "0 9 * * 1-5" },
       enabled: true,
-      ...(conversationId !== undefined ? { conversationId: String(conversationId) } : {}),
     })
     .returning();
+  if (conversationId !== undefined) {
+    await db.insert(routineRuns).values({
+      routineId: routine!.id,
+      scheduledFor: new Date("2026-10-20T03:30:00.000Z"),
+      status: "delivered",
+      requestId: `routine:${routine!.id}:earlier`,
+      conversationId: String(conversationId),
+    });
+  }
   return routine!;
 }
 
@@ -37,10 +46,9 @@ async function seedAwaitingRun(routineId: string) {
     .values({
       routineId,
       scheduledFor: at,
-      status: "awaiting",
+      status: "running",
       trigger: "schedule",
       requestId: `routine:${routineId}:${at.toISOString()}`,
-      submittedAt: new Date(),
     })
     .returning();
   return run!;
@@ -54,9 +62,15 @@ const clearTables = resetAppTables;
 
 describe("routines toolkit store adapter", () => {
   let store: ReturnType<typeof createRoutineStore>;
+  let fake: FakeRuntime;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    fake = createFakeRuntime();
+    fake.readChat.mockImplementation((async () => ({
+      messages: [{ role: "user", text: "please" }],
+    })) as never);
+    installFakeRuntime(fake);
     store = createRoutineStore();
     await clearTables();
   });
@@ -66,12 +80,13 @@ describe("routines toolkit store adapter", () => {
   it("creates for the calling bot and renders sentence plus next 3 IST fires", async () => {
     const bot = await seedBot();
     const routine = await store.create(CONVERSATION, {
+      action: "say",
       idempotencyKey: "pi:sess:1",
       name: "weekday-digest",
       prompt: "Summarize HN.",
       schedule: { kind: "cron", expr: "0 9 * * 1-5" },
     });
-    expect(routine.sentence).toBe("At 09:00, Monday through Friday");
+    expect(routine.sentence).toBe("At 09:00, Monday through Friday (Asia/Kolkata)");
     expect(routine.nextFireTimes).toHaveLength(3);
     expect(routine.nextFireTimes[0]).toMatch(/, 09:00 IST$/);
     expect(routine.enabled).toBe(true);
@@ -87,12 +102,14 @@ describe("routines toolkit store adapter", () => {
   it("a create with the same idempotency key returns the same routine", async () => {
     await seedBot();
     const first = await store.create(CONVERSATION, {
+      action: "say",
       idempotencyKey: "pi:sess:7",
       name: "once",
       prompt: "Remind me.",
       schedule: { kind: "once", at: `${NEXT_YEAR}-11-01T09:00:00+05:30` },
     });
     const second = await store.create(CONVERSATION, {
+      action: "say",
       idempotencyKey: "pi:sess:7",
       name: "once (replayed)",
       prompt: "Different args on a replay.",
@@ -107,14 +124,25 @@ describe("routines toolkit store adapter", () => {
     await seedBot();
     await expect(
       store.create(CONVERSATION, {
+        action: "say",
         idempotencyKey: "k",
         name: "too fast",
         prompt: "no",
         schedule: { kind: "interval", minutes: 5 },
       }),
-    ).rejects.toThrow(/at least 15 minutes/);
+    ).rejects.toThrow(/at most once an hour/);
     await expect(
       store.create(CONVERSATION, {
+        action: "say",
+        idempotencyKey: "k1",
+        name: "far too fast",
+        prompt: "no",
+        schedule: { kind: "interval", minutes: 4 },
+      }),
+    ).rejects.toThrow(/at least 5 minutes/);
+    await expect(
+      store.create(CONVERSATION, {
+        action: "say",
         idempotencyKey: "k2",
         name: "bad cron",
         prompt: "no",
@@ -123,6 +151,7 @@ describe("routines toolkit store adapter", () => {
     ).rejects.toThrow(/Not a valid cron expression/);
     await expect(
       store.create(CONVERSATION, {
+        action: "say",
         idempotencyKey: "k3",
         name: "bare wall clock",
         prompt: "no",
@@ -132,48 +161,16 @@ describe("routines toolkit store adapter", () => {
     expect(await db.$count(routines)).toBe(0);
   });
 
-  it("rejects creates from a routine's own conversation (recursion guard)", async () => {
-    const bot = await seedBot();
-    await seedRoutine(bot.id, ROUTINE_CONVERSATION);
-    await expect(
-      store.create(ROUTINE_CONVERSATION, {
-        idempotencyKey: "k",
-        name: "loop",
-        prompt: "no",
-        schedule: { kind: "interval", minutes: 30 },
-      }),
-    ).rejects.toThrow(RECURSION_MSG);
-    expect(await db.$count(routines, eq(routines.name, "loop"))).toBe(0);
-  });
-
-  it("update, delete, and run now are guarded too; list stays open", async () => {
-    const bot = await seedBot();
-    const routine = await seedRoutine(bot.id, ROUTINE_CONVERSATION);
-
-    await expect(
-      store.update(ROUTINE_CONVERSATION, routine.id, { enabled: false }),
-    ).rejects.toThrow(RECURSION_MSG);
-    await expect(store.remove(ROUTINE_CONVERSATION, routine.id)).rejects.toThrow(RECURSION_MSG);
-    await expect(store.runNow(ROUTINE_CONVERSATION, routine.id)).rejects.toThrow(RECURSION_MSG);
-    expect(await routineRow(routine.id)).toMatchObject({ enabled: true });
-
-    const listed = await store.list(ROUTINE_CONVERSATION);
-    expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({
-      id: routine.id,
-      sentence: "At 09:00, Monday through Friday",
-    });
-  });
-
   it("the owner's chat manages routines while a run is working (issue #63)", async () => {
     const bot = await seedBot();
     const routine = await seedRoutine(bot.id, ROUTINE_CONVERSATION);
     await seedAwaitingRun(routine.id);
     const created = await store.create(CONVERSATION, {
+      action: "say",
       idempotencyKey: "k",
       name: "another",
       prompt: "ok",
-      schedule: { kind: "interval", minutes: 30 },
+      schedule: { kind: "interval", minutes: 60 },
     });
     expect(created.enabled).toBe(true);
     expect(await store.update(CONVERSATION, routine.id, { enabled: false })).toMatchObject({
@@ -187,10 +184,11 @@ describe("routines toolkit store adapter", () => {
     const routine = await seedRoutine(busy.id);
     await seedAwaitingRun(routine.id);
     const created = await store.create(2, {
+      action: "say",
       idempotencyKey: "k",
       name: "fine",
       prompt: "ok",
-      schedule: { kind: "interval", minutes: 30 },
+      schedule: { kind: "interval", minutes: 60 },
     });
     expect(created.enabled).toBe(true);
     expect(caller.id).toBeTruthy();
@@ -212,24 +210,30 @@ describe("routines toolkit store adapter", () => {
     await expect(store.remove(CONVERSATION, "nope")).resolves.toBe(false);
   });
 
-  it("remove deletes the routine and cancels its pending job", async () => {
+  it("remove deletes the routine and cancels its running run", async () => {
     const bot = await seedBot();
-    const pendingJobId = await addJob(ROUTINE_FIRE_JOB, {}, { delaySeconds: 1800 });
-    const [routine] = await db
-      .insert(routines)
-      .values({
-        botId: bot.id,
-        name: "doomed",
-        prompt: "bye",
-        schedule: { kind: "interval", minutes: 30 },
-        enabled: true,
-        pendingJobId,
-      })
-      .returning();
-    await expect(store.remove(CONVERSATION, routine!.id)).resolves.toBe(true);
-    expect(await routineRow(routine!.id)).toBeUndefined();
-    const [job] = await db.select().from(jobs).where(eq(jobs.id, pendingJobId));
-    expect(job?.state).toBe("cancelled");
+    const routine = await seedRoutine(bot.id);
+    const run = await seedAwaitingRun(routine.id);
+    await expect(store.remove(CONVERSATION, routine.id)).resolves.toBe(true);
+    expect(await routineRow(routine.id)).toBeUndefined();
+    expect(
+      await db.query.routineRuns.findFirst({ where: eq(routineRuns.id, run.id) }),
+    ).toBeUndefined();
+  });
+
+  it("reads an at time in the routine's own time zone", async () => {
+    await seedBot();
+    const routine = await store.create(CONVERSATION, {
+      action: "say",
+      idempotencyKey: "pi:sess:at",
+      name: "call mum",
+      prompt: "Call mum.",
+      tz: "Europe/London",
+      schedule: { kind: "at", local: `${NEXT_YEAR}-07-01 18:30` },
+    });
+    expect(routine.schedule).toEqual({ kind: "once", at: `${NEXT_YEAR}-07-01T17:30:00.000Z` });
+    expect(routine.timeZone).toBe("Europe/London");
+    expect(routine.nextFireTimes[0]).toMatch(/, 18:30 BST$/);
   });
 
   it("paused routines render no fire times and the paused marker rides along", async () => {

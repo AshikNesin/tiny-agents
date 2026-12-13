@@ -5,17 +5,18 @@ import {
   botGuests,
   botSkills,
   guests,
-  memories,
+  memoryPages,
+  memoryRevisions,
   routineRuns,
   routines,
   skills,
   tasks,
 } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
-import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.jobs";
+import { registerRoutineJobs } from "../../../apps/web/src/server/api/routines/routines.tick";
 import {
   authToken,
   closeAppRuntime,
+  startTestSettled,
   openAppRuntime,
   resetAppTables,
   TEST_MODEL,
@@ -27,18 +28,18 @@ import { useFreshTestDatabase } from "../fixtures/test-db";
 
 const app = createTestApp();
 let token = "";
-let stopSettled = () => {};
+let stopSettled: () => Promise<void> = async () => {};
 
 beforeEach(async () => {
   await useFreshTestDatabase();
   token = await authToken("golden-work@example.com");
   const runtime = await openAppRuntime();
-  stopSettled = startSettledPipeline(runtime);
+  stopSettled = startTestSettled(runtime);
   registerRoutineJobs();
   await resetAppTables();
 });
 afterEach(async () => {
-  stopSettled();
+  await stopSettled();
   await closeAppRuntime();
 });
 
@@ -47,7 +48,7 @@ const BOT = { description: "", systemPrompt: "Be brief.", modelId: TEST_MODEL };
 
 async function get(path: string, as = token) {
   const response = await app.request(path, { headers: { authorization: `Bearer ${as}` } });
-  // oxlint-disable-next-line typescript/no-explicit-any -- route data varies
+  // oxlint-disable-next-line typescript/no-explicit-any
   return ((await response.json()) as { data: any }).data;
 }
 
@@ -89,32 +90,30 @@ describe("golden: tasks, memory, skills, people, routines", () => {
       method: "POST",
       json: { ...BOT, name: "Rememberer" },
     });
-    const base = `/api/v1/bots/${bot.id}/memories`;
-    const one = await r.http("add", base, {
-      method: "POST",
-      json: { text: "Prefers window seats", category: "preference" },
+    await r.http("save shared USER.md", "/api/v1/memory/pages", {
+      method: "PUT",
+      json: { scope: "owner", path: "USER.md", content: "- Prefers window seats" },
     });
-    await r.http("add the same text", base, {
-      method: "POST",
-      json: { text: "prefers window seats", category: "preference" },
+    const topic = await r.http("save bot topic", "/api/v1/memory/pages", {
+      method: "PUT",
+      json: { scope: "bot", botId: bot.id, path: "topics/travel.md", content: "- In Tokyo" },
     });
-    await r.http("add expiring", base, {
-      method: "POST",
-      json: { text: "In Tokyo this week", category: "fact", until: "2026-11-01T00:00:00.000Z" },
+    await r.http("update bot topic", "/api/v1/memory/pages", {
+      method: "PUT",
+      json: {
+        scope: "bot",
+        botId: bot.id,
+        path: "topics/travel.md",
+        content: "- In Kyoto",
+        expectedRevision: 1,
+      },
     });
-    await r.http("list", base);
-    await r.http("list with archived", `${base}?includeArchived=true`);
-    await r.http("edit", `/api/v1/memories/${one.memory.id}`, {
-      method: "PATCH",
-      json: { text: "Prefers aisle seats" },
-    });
-    await r.http("delete", `/api/v1/memories/${one.memory.id}`, { method: "DELETE" });
-    await r.http("restore a deleted one", `/api/v1/memories/${one.memory.id}`, {
-      method: "PATCH",
-      json: { restore: true },
-    });
-    await r.http("list after", `${base}?includeArchived=true`);
-    await r.db("memories", [memories]);
+    await r.http("list pages", "/api/v1/memory/pages");
+    await r.http("list revisions", `/api/v1/memory/pages/${topic.page.id}/revisions`);
+    await r.http("undo topic", `/api/v1/memory/pages/${topic.page.id}/undo`, { method: "POST" });
+    await r.http("export markdown", "/api/v1/memory/export");
+    await r.http("delete topic", `/api/v1/memory/pages/${topic.page.id}`, { method: "DELETE" });
+    await r.db("memory pages", [memoryPages, memoryRevisions]);
   });
 
   goldenFlow("skills", setup, async (r) => {
@@ -146,7 +145,7 @@ describe("golden: tasks, memory, skills, people, routines", () => {
     await r.http("get", `/api/v1/skills/${skill.id}`);
     await r.http("edit", `/api/v1/skills/${skill.id}`, {
       method: "PATCH",
-      json: { description: "Haiku, always", botIds: [] },
+      json: { description: "Haiku, always", revision: 1, botIds: [] },
     });
     await r.http("bot after unassign", `/api/v1/bots/${bot.id}`);
     await r.db("skills", [skills, botSkills]);
@@ -228,7 +227,7 @@ describe("golden: tasks, memory, skills, people, routines", () => {
     r.note("tick after run now", await runTick());
     await until(async () => {
       const runs = await get(`/api/v1/routines/${every.id}/runs`);
-      return runs?.runs?.[0]?.status && runs.runs[0].status !== "awaiting";
+      return runs?.runs?.[0]?.status && runs.runs[0].status !== "running";
     }, "the manual run settled");
     await r.http("runs", `/api/v1/routines/${every.id}/runs`);
 
@@ -247,7 +246,7 @@ describe("golden: tasks, memory, skills, people, routines", () => {
       r.note("tick", await runTick());
       await until(async () => {
         const runs = await get(`/api/v1/routines/${once.id}/runs`);
-        return runs?.runs?.[0]?.status && runs.runs[0].status !== "awaiting";
+        return runs?.runs?.[0]?.status && runs.runs[0].status !== "running";
       }, "the scheduled run settled");
     } finally {
       vi.setSystemTime(FIXED_NOW);

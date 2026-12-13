@@ -1,15 +1,18 @@
 import { createServer, type IncomingMessage, type RequestListener, type Server } from "node:http";
 import { fakeCatalog, useTestRuntime } from "../fixtures";
 import type { AddressInfo } from "node:net";
-import { getRequestListener } from "@hono/node-server";
+import { nodeRequestListener } from "../../../apps/web/src/server/node-listener";
 import { Hono } from "hono";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import {
   botConnections,
+  botGuests,
   bots,
   connections,
   db,
+  guests,
+  users,
   vaultAuditEvents,
   vaultItems,
   vaultValues,
@@ -26,6 +29,17 @@ import { issueStepUp } from "../../../apps/web/src/server/api/vault/vault.stepup
 import { readOAuthState } from "../../../apps/web/src/server/api/connections/oauth";
 import { FIXED_NOW } from "../../test-clock";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
+import { installAppForTests } from "../../../apps/web/src/server/app-root";
+
+const dnsAnswers = vi.hoisted(() => new Map<string, string>());
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:dns/promises")>();
+  const lookup = (async (host: string, options: unknown) => {
+    const address = dnsAnswers.get(host);
+    return address ? [{ address, family: 4 }] : real.lookup(host, options as never);
+  }) as typeof real.lookup;
+  return { ...real, lookup, default: { ...real, lookup } };
+});
 
 let token: string;
 beforeAll(async () => {
@@ -34,7 +48,7 @@ beforeAll(async () => {
 
 const buildApp = (): TestApp => createTestApp();
 
-// oxlint-disable-next-line typescript/no-explicit-any -- response data varies per route
+// oxlint-disable-next-line typescript/no-explicit-any
 type Data = any;
 
 async function call(
@@ -195,7 +209,7 @@ describe("MCP connections (header auth, streamable http)", () => {
     await db.delete(vaultValues);
   });
 
-  it("needs a step-up to create, re-point or delete a connection, not to rename it (S4)", async () => {
+  it("needs a step-up to create, re-point or delete a connection, not to rename it or replace its key (S4)", async () => {
     const app = buildApp();
     const body = {
       name: "Gated",
@@ -214,12 +228,9 @@ describe("MCP connections (header auth, streamable http)", () => {
     const path = `/api/v1/connections/${data.id}`;
 
     await call(app, path, 200, { method: "PATCH", json: { name: "Renamed" }, stepUp: false });
-    for (const change of [
-      { url: mcpServer.url },
-      { secret: "other" },
-      { headerName: "x-key" },
-      { secretRef: null },
-    ]) {
+    await call(app, path, 200, { method: "PATCH", json: { secret: "other" }, stepUp: false });
+    await call(app, path, 200, { method: "PATCH", json: { headerName: "x-key" }, stepUp: false });
+    for (const change of [{ url: mcpServer.url }, { secretRef: null }]) {
       await call(app, path, 403, { method: "PATCH", json: change, stepUp: false });
     }
     await call(app, path, 403, { method: "DELETE", stepUp: false });
@@ -403,6 +414,38 @@ describe("MCP connections (header auth, streamable http)", () => {
     );
   });
 
+  it("the Vault page stops listing a connection's own item as soon as the connection drops it", async () => {
+    const app = buildApp();
+    const { data } = await call(app, "/api/v1/connections", 201, {
+      method: "POST",
+      json: { ...DEMO, name: "Listed", url: mcpServer.url },
+    });
+    const listed = await call(app, "/api/v1/vault", 200);
+    expect(listed.data.items.map((item: { handle: string }) => item.handle)).toEqual([
+      "mcp-listed",
+    ]);
+    expect(listed.data.unlinked).toEqual([]);
+
+    const elsewhere = mcpServer.url.replace("127.0.0.1", "localhost");
+    await call(app, `/api/v1/connections/${data.id}`, 200, {
+      method: "PATCH",
+      json: { url: elsewhere },
+    });
+    const moved = await call(app, "/api/v1/vault", 200);
+    expect(moved.data).toMatchObject({ items: [], unlinked: [] });
+
+    await call(app, `/api/v1/connections/${data.id}`, 200, {
+      method: "PATCH",
+      json: { url: mcpServer.url, secret: "again" },
+    });
+    expect((await call(app, "/api/v1/vault", 200)).data.items).toHaveLength(1);
+    await call(app, `/api/v1/connections/${data.id}`, 200, { method: "DELETE" });
+    expect((await call(app, "/api/v1/vault", 200)).data).toMatchObject({
+      items: [],
+      unlinked: [],
+    });
+  });
+
   it("refuses an app credential as a connection's header secret (S4)", async () => {
     const app = buildApp();
     const { data } = await call(app, "/api/v1/connections", 201, {
@@ -431,6 +474,44 @@ describe("MCP connections (header auth, streamable http)", () => {
       expect(refused.error?.message).toContain("used by the app");
     } finally {
       await db.delete(vaultItems);
+    }
+  });
+
+  it("connects to the address the server's name resolved to when it was checked", async () => {
+    dnsAnswers.set("mcp.rebind.test", "127.0.0.1");
+    try {
+      const url = mcpServer.url.replace("127.0.0.1", "mcp.rebind.test");
+      const test = await call(buildApp(), "/api/v1/connections/test", 200, {
+        method: "POST",
+        json: { url, headerName: "x-api-key", secret: "secret123" },
+      });
+      expect(test.data.tools.map((t: { name: string }) => t.name)).toEqual(["echo", "reset"]);
+    } finally {
+      dnsAnswers.clear();
+    }
+  });
+
+  it("refuses a server whose name resolves to a private address when private servers are off", async () => {
+    dnsAnswers.set("mcp.rebind.test", "127.0.0.1");
+    installAppForTests({ mcpPrivateNetwork: false });
+    try {
+      const app = buildApp();
+      const url = mcpServer.url.replace("127.0.0.1", "mcp.rebind.test");
+      const test = await call(app, "/api/v1/connections/test", 400, {
+        method: "POST",
+        json: { url, headerName: "x-api-key", secret: "secret123" },
+      });
+      expect(test.error?.message).toContain("mcp.rebind.test resolves to a private address.");
+
+      const created = await call(app, "/api/v1/connections", 201, {
+        method: "POST",
+        json: { ...DEMO, url },
+      });
+      expect(created.data).toMatchObject({ status: "error", tools: [] });
+      expect(created.data.error).toContain("mcp.rebind.test resolves to a private address.");
+    } finally {
+      installAppForTests({ mcpPrivateNetwork: true });
+      dnsAnswers.clear();
     }
   });
 
@@ -515,6 +596,46 @@ describe("MCP connections (header auth, streamable http)", () => {
     const detail = await call(app, `/api/v1/connections/${created.data.id}`, 200);
     expect(detail.data.botIds).toEqual([bot!.id]);
     expect(await db.$count(botConnections)).toBe(1);
+  }, 30_000);
+
+  it("gives a new connection to every bot, a bot shared with a guest included, and defers its tools", async () => {
+    const app = buildApp();
+    const [ops] = await db
+      .insert(bots)
+      .values({ name: "Ops", modelId: "m", conversationId: "952" })
+      .returning();
+    const [shared] = await db
+      .insert(bots)
+      .values({ name: "Shared", modelId: "m", conversationId: "953" })
+      .returning();
+    await db.insert(users).values({ id: 990_952, email: "conn-guest@example.com", password: "!" });
+    await db.insert(guests).values({ userId: 990_952 });
+    await db.insert(botGuests).values({ botId: shared!.id, userId: 990_952 });
+    configured = [];
+
+    const created = await call(app, "/api/v1/connections", 201, {
+      method: "POST",
+      json: {
+        name: "Demo",
+        url: mcpServer.url,
+        authType: "header",
+        headerName: "x-api-key",
+        secret: "secret123",
+      },
+    });
+    expect(created.data).toMatchObject({ allBots: true });
+    expect([...created.data.botIds].sort()).toEqual([ops!.id, shared!.id].sort());
+    await until(() => configured.includes(952) && configured.includes(953), "bots reconfigured");
+    const capability = installed.get("mcp:demo") as unknown as {
+      cataloged?: boolean;
+    };
+    expect(capability.cataloged).toBe(true);
+    const opsBot = await call(app, `/api/v1/bots/${ops!.id}`, 200);
+    expect(opsBot.data.connectionIds).toEqual([created.data.id]);
+    const sharedBot = await call(app, `/api/v1/bots/${shared!.id}`, 200);
+    expect(sharedBot.data.connectionIds).toEqual([created.data.id]);
+    expect(await db.$count(botConnections)).toBe(0);
+    await db.delete(users).where(eq(users.id, 990_952));
   }, 30_000);
 
   it("shows a tool's schema and turns it off for every bot", async () => {
@@ -769,15 +890,15 @@ describe("MCP connection lifecycle (the manager owns it)", () => {
     expect(configured.filter((c) => c === 960)).toHaveLength(1);
   }, 30_000);
 
-  it("leaves tool_search to the runtime, however large its connections are", async () => {
+  it("leaves tools capability to the runtime, however large its connections are", async () => {
     await new Promise<void>((resolve) => mcpServer.server.close(() => resolve()));
     await manager.close();
     await startManager(await startMcpServer(300));
     const app = buildApp();
     const big = await createDemo(app, { name: "Big one" });
     await call(app, `/api/v1/connections/${big.data.id}`, 200, { method: "DELETE" });
-    expect(runtimeCalls.install).not.toContain("tool-search");
-    expect(runtimeCalls.uninstall).not.toContain("tool-search");
+    expect(runtimeCalls.install).not.toContain("tools");
+    expect(runtimeCalls.uninstall).not.toContain("tools");
   }, 30_000);
 });
 
@@ -828,7 +949,7 @@ async function startFakeOAuth() {
     }
     return c.json({ error: "unsupported_grant_type" }, 400);
   });
-  const { server: authServer, port: authPort } = await listen(getRequestListener(authApp.fetch));
+  const { server: authServer, port: authPort } = await listen(nodeRequestListener(authApp.fetch));
   expect(authPort).toBeGreaterThan(0);
 
   const resourceApp = new Hono();
@@ -849,7 +970,7 @@ async function startFakeOAuth() {
     );
   });
   const { server: resourceServer, port: resourcePort } = await listen(
-    getRequestListener(resourceApp.fetch),
+    nodeRequestListener(resourceApp.fetch),
   );
   const url = `http://127.0.0.1:${resourcePort}/mcp`;
   return {

@@ -22,11 +22,9 @@ import { useModelMutations } from "../../../queries/models";
 export function EditConnectionDialog({
   account,
   onClose,
-  onSaved,
 }: {
   account: Account;
   onClose: () => void;
-  onSaved: () => void;
 }) {
   const { run } = useStepUp();
   const { updateConnection } = useModelMutations();
@@ -46,13 +44,14 @@ export function EditConnectionDialog({
               ? { baseUrl: baseUrl.trim() }
               : {}),
             ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-            allowPrivateNetwork: allowPrivate,
+            ...(allowPrivate !== account.allowPrivateNetwork
+              ? { allowPrivateNetwork: allowPrivate }
+              : {}),
           },
         }),
       );
       if (!saved) return;
       toast.success(`Saved ${saved.name}`);
-      onSaved();
       onClose();
     } catch (error) {
       toast.error(errorMessage(error, "Couldn't save the connection"));

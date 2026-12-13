@@ -1,0 +1,66 @@
+{
+  "item": {
+    "id": "<id11>",
+    "handle": "bank",
+    "kind": "login",
+    "backend": "local",
+    "audience": "bots",
+    "label": "Bank",
+    "username": "me@example.com",
+    "origins": [
+      "https://bank.example.com"
+    ],
+    "hosts": [],
+    "inject": null,
+    "tools": [],
+    "effectiveTools": [
+      "browser_fill_secret",
+      "browser_enter_code",
+      "computer_fill_secret"
+    ],
+    "bots": null,
+    "approval": "per_conversation",
+    "effectiveApproval": "per_conversation",
+    "allowUnattended": false,
+    "whenToUse": null,
+    "card": null,
+    "hasTotp": false,
+    "disabled": false,
+    "field": null,
+    "lastUsedAt": null,
+    "lastUsedBy": null,
+    "createdAt": "2026-11-06T06:30:00.000Z",
+    "updatedAt": "2026-11-06T06:30:00.000Z"
+  },
+  "title": "Bank",
+  "urls": [
+    "https://bank.example.com/login"
+  ],
+  "fields": [
+    "username",
+    "password"
+  ],
+  "stale": false,
+  "capabilities": {
+    "create": true,
+    "update": true,
+    "delete": true,
+    "reveal": true
+  },
+  "events": [
+    {
+      "id": "<id12>",
+      "at": "2026-11-06T06:30:00.000Z",
+      "itemId": "<id11>",
+      "handle": "bank",
+      "botId": null,
+      "conversationId": null,
+      "taskId": null,
+      "tool": "vault_ui",
+      "target": "local",
+      "outcome": "created",
+      "reason": null,
+      "unattended": false
+    }
+  ]
+}

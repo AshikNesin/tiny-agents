@@ -1,29 +1,17 @@
-import type { SecretFill } from "./browser-fill";
-import { parseExemptHosts } from "./browser-guard";
+import {
+  parseExemptHosts,
+  type BrowserSession,
+  type BrowserTransport,
+  type SecretFill,
+} from "@tiny-agents/browser-sdk";
+import { survived } from "@tiny-agents/sandbox-sdk/ssh";
 import {
   createLiveSessions,
   realClock,
   type LiveClock,
   type LiveEntry,
   type LiveOpenState,
-  type LivePhase,
 } from "./live-sessions";
-
-type BrowserPhase = LivePhase;
-
-export interface OpenBrowserOptions {
-  viewportWidth: number;
-  viewportHeight: number;
-  allowedPrivateHosts?: string;
-  scale?: number;
-  onPhase?: (phase: BrowserPhase) => void;
-}
-
-export interface BrowserVnc {
-  scale: number;
-  openStream(): Promise<import("node:stream").Duplex>;
-  resize(width: number, height: number): Promise<void>;
-}
 
 export interface BrowserTarget {
   profile: string;
@@ -32,38 +20,6 @@ export interface BrowserTarget {
 
 export function conversationBrowserTarget(conversationId: number): BrowserTarget {
   return { profile: String(conversationId), tab: String(conversationId) };
-}
-
-export interface BrowserSession {
-  vnc?: BrowserVnc;
-  adoptActiveTab?(): Promise<void>;
-  openTab?(): Promise<BrowserSession>;
-  release?(): void;
-  focus?(): Promise<void>;
-  onDisconnect?(listener: () => void): void;
-  url(): string;
-  navigate(url: string): Promise<{ url: string; status: number | null; title?: string }>;
-  back?(): Promise<{ url: string; title?: string } | null>;
-  snapshot(scope?: string): Promise<string>;
-  text?(scope?: string): Promise<string>;
-  waitFor?(wait: { text?: string; gone?: boolean; timeoutMs: number }): Promise<boolean>;
-  origin?(): Promise<string>;
-  refOrigin?(ref: string): Promise<string>;
-  fillSecret?(fill: SecretFill): Promise<{ filled: string[] }>;
-  click(ref: string): Promise<{ url: string; newTab?: boolean }>;
-  tabs?(): Promise<{ url: string; title?: string; current: boolean }[]>;
-  switchTab?(index: number): Promise<{ url: string; title?: string }>;
-  closeTabAt?(index: number): Promise<void>;
-  type(ref: string, text: string): Promise<{ url: string }>;
-  press(key: string): Promise<void>;
-  scroll(direction: "up" | "down", amount: number): Promise<void>;
-  screenshot(options?: { labels?: boolean }): Promise<{ data: string; labeled?: number }>;
-  close(): Promise<void>;
-}
-
-export interface BrowserTransport {
-  (profileDir: string, open: OpenBrowserOptions): Promise<BrowserSession>;
-  wipe?(profileDir: string): Promise<void>;
 }
 
 export type BrowserDriver = "agent" | "human";
@@ -75,6 +31,7 @@ interface LiveBrowserSession extends LiveEntry {
   tabs: Map<string, BrowserSession>;
   driver: BrowserDriver;
   front?: string;
+  takeover?: { reason: string; since: number };
 }
 
 export interface LiveBrowserTab {
@@ -111,6 +68,12 @@ export interface BrowserSessions {
   actionTurn(target: BrowserTarget): Promise<LiveBrowserTab>;
   setDriver(target: BrowserTarget, driver: BrowserDriver): Promise<void>;
   ownerInput(profile: string): void;
+  ownerTouch(profile: string): void;
+  requestTakeover(
+    target: BrowserTarget,
+    reason: string,
+    ms: number,
+  ): Promise<"released" | "timeout">;
   close(target: BrowserTarget, options?: { wipeProfile?: boolean }): Promise<void>;
   closeTab(target: BrowserTarget): Promise<void>;
   closeAll(): Promise<void>;
@@ -124,9 +87,9 @@ export function describeBrowserError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/Executable doesn't exist|playwright install|browserType\.launch/.test(message)) {
     return (
-      "No browser is installed on the server. Install one and redeploy: " +
-      'either add "chromium" to railpack.json aptPackages (self-hosted deploys), ' +
-      "or run `pnpm exec playwright install chromium --with-deps` in the build, " +
+      "No browser is installed on the server. Set up the sandbox in Settings → Features to " +
+      "browse on the sandbox VM, or install Chromium on this server and redeploy: " +
+      "set RAILPACK_DEPLOY_APT_PACKAGES=chromium in the build env (Railpack), " +
       "or set BROWSER_EXECUTABLE_PATH to an existing system binary."
     );
   }
@@ -149,7 +112,9 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
   }
 
   async function transport(): Promise<BrowserTransport> {
-    return options.transport ?? (await import("./browser-chromium")).createChromiumTransport();
+    return (
+      options.transport ?? (await import("@tiny-agents/browser-sdk")).createChromiumTransport()
+    );
   }
 
   const live = createLiveSessions<BrowserSession, LiveBrowserSession>({
@@ -188,6 +153,9 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
     closedWhileOpening: "The browser was closed while it was opening.",
     describeOpenError: describeBrowserError,
     ownerDriving: () => new Error(OWNER_DRIVING),
+    onRelease: (entry) => {
+      entry.takeover = undefined;
+    },
     handBackIdle(profile) {
       const entry = live.handBack(profile, false);
       if (!entry) return;
@@ -225,21 +193,22 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
 
   async function tabOf(entry: LiveBrowserSession, target: BrowserTarget): Promise<LiveBrowserTab> {
     const tab = await tabIn(target.profile, entry, target.tab);
-    entry.lastActivity = clock.now();
+    live.agentTouch(entry);
     return { browser: entry, session: tab };
   }
 
   async function acquire(target: BrowserTarget): Promise<LiveBrowserTab> {
     const entry = await live.open(target.profile);
     const tab = await tabIn(target.profile, entry, target.tab);
-    entry.lastActivity = clock.now();
+    live.agentTouch(entry);
     return { browser: entry, session: tab };
   }
 
   async function bringToFront({ browser, session }: LiveBrowserTab, key: string): Promise<void> {
     if (browser.driver === "human" || browser.front === key) return;
     browser.front = key;
-    if (browser.tabs.size > 1) await session.focus?.().catch(() => {});
+    if (browser.tabs.size > 1)
+      await session.focus?.().catch(survived(`bringing tab ${key} to the front`));
   }
 
   const manager: BrowserSessions = {
@@ -275,6 +244,8 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
       if (driver === "human") {
         live.takeOver(target.profile);
         live.ownerInput(target.profile);
+        const tabs = [...(live.peek(target.profile)?.tabs.values() ?? [])];
+        await Promise.all(tabs.map((tab) => tab.hideCue?.()));
         return;
       }
       const entry = live.handBack(target.profile, false);
@@ -282,12 +253,22 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
       entry.front = undefined;
       const tab = entry.tabs.get(target.tab);
       if (tab) {
-        await tab.adoptActiveTab?.().catch(() => {});
+        await tab.adoptActiveTab?.().catch(survived("adopting the tab the owner left open"));
         entry.front = target.tab;
       }
       live.release(entry);
     },
     ownerInput: (profile) => live.ownerInput(profile),
+    ownerTouch: (profile) => live.ownerTouch(profile),
+    async requestTakeover(target, reason, ms) {
+      const { browser: entry } = await acquire(target);
+      if (live.peek(target.profile) !== entry) return "released";
+      live.takeOver(target.profile);
+      entry.takeover = { reason, since: clock.now() };
+      const tabs = [...entry.tabs.values()];
+      await Promise.all(tabs.map((tab) => tab.hideCue?.()));
+      return (await live.waitForHandBack(entry, ms)) ? "released" : "timeout";
+    },
     close: (target, { wipeProfile = false } = {}) =>
       live.close(target.profile, { wipe: wipeProfile }),
     async closeTab(target) {
@@ -302,11 +283,11 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
       }
       if ([...entry.tabs.values()].includes(tab)) return;
       if (tab === entry.session) {
-        await tab.navigate("about:blank").catch(() => undefined);
+        await tab.navigate("about:blank").catch(survived("blanking the closed tab"));
         tab.release?.();
         return;
       }
-      await tab.close().catch(() => undefined);
+      await tab.close().catch(survived(`closing tab ${target.tab}`));
     },
     closeAll: () => live.closeAll(),
     async fillSecret(target, fill) {
@@ -316,7 +297,7 @@ export function createBrowserSessions(options: BrowserSessionsOptions = {}): Bro
     },
     async tabOrigin(target) {
       const tab = live.peek(target.profile)?.tabs.get(target.tab);
-      return tab?.origin?.().catch(() => undefined);
+      return tab?.origin?.().catch(survived(`reading the origin of tab ${target.tab}`));
     },
   };
   managers.add(manager);

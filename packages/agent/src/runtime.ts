@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels, type MutableModels } from "@earendil-works/pi-ai/models";
+import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
   createRegistry,
   Harness,
@@ -19,7 +20,6 @@ import { createNodePhotonImages } from "@earendil-works/pi-durable/images/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import {
   ApprovalNotPendingError,
-  approvalNotPending,
   recordDecision,
   recordYoloDecision,
   type ApprovalDecision,
@@ -34,12 +34,14 @@ import {
 } from "./credentials";
 import {
   capabilityInfo,
-  createToolSearchCapability,
   type Capability,
   type CapabilityInfo,
+  type CapabilitySelection,
 } from "./capabilities";
+import { createToolsCapability } from "./tools-primitive";
 import { withContextCeiling } from "./context-ceiling";
 import { createContextTrimExtension } from "./context-trim";
+import { createCompactionGuardExtension } from "./compaction-guard";
 import { acquireStoreLock, type StoreLock } from "./lock";
 import {
   buildProviders,
@@ -49,25 +51,30 @@ import {
   type ModelCatalog,
   type ModelConfig,
   type ModelUnavailableReason,
+  type TestResult,
 } from "@tiny-agents/models";
 import { gateExtension, PiEngine } from "./engines/pi";
 import { ConversationStore } from "./conversation-store";
-import type { AgentEngine, CompiledConversation, EngineSubmission } from "./engine";
-import type { WebSocketLike } from "./engines/claude-code/client";
-import { ClaudeCodeEngine } from "./engines/claude-code/engine";
-import { ClaudePlan, claudePlanState } from "./engines/claude-code/plan";
-import type { ClaudeWorkerLocator } from "./engines/claude-code/sandbox-worker";
-import { claudeToolSurface } from "./engines/claude-code/tools";
+import type {
+  AgentEngine,
+  CompiledConversation,
+  EngineHost,
+  EnginePost,
+  EngineSubmission,
+  HarnessEngine,
+  HarnessPlugin,
+} from "./engine";
 import { ToolGate } from "./gate";
+import { harnessStore, harnessTools, type HarnessToolSurface } from "./harness-host";
+import { createPluginHooksExtension, receiveMessage, type AgentHooks } from "./agent-hooks";
 import { compilePolicy } from "./policy";
 import {
   createQuestionsCapability,
   QuestionNotPendingError,
-  questionNotPending,
   recordAnswers,
 } from "./toolkits/questions";
 import { finishedReplyOf } from "./replies";
-import { lastMessageOf, pageBefore } from "./transcript";
+import { lastMessageOf, pageBefore, type ToolImage } from "./transcript";
 import type {
   ActivityChange,
   BotAgentConfig,
@@ -82,7 +89,7 @@ import type {
   WaitEvent,
   WithdrawOutcome,
 } from "./types";
-import { restoreParkedWaits, WaitTracker, type WaitTransition } from "./waiting";
+import { notifyEach, restoreParkedWaits, WaitTracker, type WaitTransition } from "./waiting";
 import type { Reviewer } from "./reviewer";
 import { GrantsDoc } from "./vault";
 import type { ConversationTrace, ConversationUsage } from "./trace";
@@ -128,33 +135,53 @@ export interface AgentRuntimeOptions {
   approvalTracker?: WaitTracker;
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
+  isOwnerTurn: (conversation: number) => Promise<boolean>;
   extensions?: readonly Extension[];
+  hooks?: () => readonly AgentHooks[];
   onReport?: (error: unknown) => void;
   onFatal?: (error: unknown) => void;
-  claudeWorker?: ClaudeWorkerLocator;
-  claudeConnect?: (url: string, token: string) => WebSocketLike;
+  harnesses?: readonly HarnessPlugin[];
   images?: ImageProcessor;
+}
+
+function openHarnesses(
+  plugins: readonly HarnessPlugin[],
+  host: EngineHost,
+): ReadonlyMap<string, HarnessEngine> {
+  const opened = new Map<string, HarnessEngine>();
+  for (const plugin of plugins) {
+    if (plugin.kind === "pi" || opened.has(plugin.kind)) {
+      throw new Error(`Two harnesses run "${plugin.kind}" models. Install one harness per kind.`);
+    }
+    opened.set(plugin.kind, plugin.open(host));
+  }
+  return opened;
 }
 
 export class AgentRuntime {
   readonly #store: ConversationStore;
   readonly #pi: AgentEngine;
-  readonly #claude: AgentEngine;
+  readonly #harnesses: ReadonlyMap<string, HarnessEngine>;
   readonly #engines: readonly AgentEngine[];
   readonly #gate: ToolGate;
+  readonly #tools: (selection: CapabilitySelection | undefined) => HarnessToolSurface;
   readonly #images: ImageProcessor;
+  readonly #codemodeSandbox: CodemodeSandbox;
   readonly #models: MutableModels;
   #catalog: ModelCatalog;
   #credentials: CredentialResolver;
   #built = new Set<string>();
   readonly #lock: StoreLock | undefined;
   readonly #activityListeners = new Set<(change: ActivityChange) => void>();
+  readonly #report: (error: unknown) => void;
+  #hooks: () => readonly AgentHooks[] = () => [];
   readonly #registry: Registry;
   readonly #approvals: WaitTracker;
   readonly #questions: WaitTracker;
   readonly #capabilities = new Map<string, Capability>();
   #busy = new Set<ConversationRef>();
   #closed = false;
+  #cancelStops: () => void = () => {};
 
   get models(): MutableModels {
     return this.#models;
@@ -172,10 +199,17 @@ export class AgentRuntime {
     }
     for (const provider of providers) this.#models.setProvider(provider);
     this.#built = next;
-    this.#catalog = createModelCatalog(config, this.#models);
+    this.#catalog = createModelCatalog(config, this.#models, this.#harnessKinds());
   }
 
-  readonly claudePlan: ClaudePlan;
+  probeHarness(modelId: string): Promise<TestResult> | undefined {
+    const engine = this.#catalog.get(modelId)?.engine;
+    return engine && engine !== "pi" ? this.#harnesses.get(engine)?.probe?.() : undefined;
+  }
+
+  #harnessKinds(): ReadonlySet<string> {
+    return new Set(this.#harnesses.keys());
+  }
 
   private constructor(
     harness: Harness,
@@ -188,38 +222,42 @@ export class AgentRuntime {
     questions: WaitTracker,
     capabilities: readonly Capability[],
     images: ImageProcessor,
-    legacyPath?: string,
-    claudeWorker?: ClaudeWorkerLocator,
-    claudeConnect?: (url: string, token: string) => WebSocketLike,
+    codemodeSandbox: CodemodeSandbox,
+    storePath: string | undefined,
+    harnesses: readonly HarnessPlugin[],
     onReport?: (error: unknown) => void,
   ) {
     this.#store = new ConversationStore(harness, {
       onReplying: (ref) => this.#busyChanged(ref),
     });
     this.#gate = gate;
+    this.#report = onReport ?? warnRuntimeFailure;
     this.#pi = new PiEngine(this.#store);
     this.#images = images;
-    this.claudePlan = new ClaudePlan({
-      state: () => claudePlanState(this.#catalog),
-      ...(claudeWorker ? { worker: claudeWorker } : {}),
+    this.#codemodeSandbox = codemodeSandbox;
+    this.#tools = harnessTools({
+      gate,
+      capabilities: () => this.#capabilities,
+      userMessages: (ref) => this.#engineFor(ref).userMessages(ref),
+      docs: harness,
     });
-    this.#claude = new ClaudeCodeEngine({
-      harness,
-      plan: () => this.claudePlan.state(),
-      ...(legacyPath ? { legacyPath } : {}),
-      worker: claudeWorker,
-      ...(claudeConnect ? { connect: claudeConnect } : {}),
-      onBusy: (ref) => this.#busyChanged(ref),
-      fallback: async (ref, input) => {
+    const host: EngineHost = {
+      store: harnessStore(harness),
+      tools: this.#tools,
+      turnEnded: (ref) => gate.abandon(ref),
+      storePath,
+      catalog: () => this.#catalog,
+      submitToPi: async (ref, input) => {
         await this.#pi.submit(ref, input);
       },
-      ...(onReport ? { onReport } : {}),
-      gate,
-    });
-    this.#engines = [this.#pi, this.#claude];
+      busyChanged: (ref) => this.#busyChanged(ref),
+      report: (error) => this.#report(error),
+    };
+    this.#harnesses = openHarnesses(harnesses, host);
+    this.#engines = [this.#pi, ...this.#harnesses.values()];
     this.#models = models;
     this.#credentials = credentials;
-    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models);
+    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models, this.#harnessKinds());
     this.#lock = lock;
     this.#registry = registry;
     this.#approvals = approvals;
@@ -252,6 +290,7 @@ export class AgentRuntime {
     let storage: Storage | undefined;
     let harness: Harness | undefined;
     let runtime: AgentRuntime | undefined;
+    const report = options.onReport ?? warnRuntimeFailure;
     try {
       storage = inMemory ? new MemoryStorage() : await openNodeSqliteStorage(options.storePath);
       const models = options.models ?? createModels();
@@ -261,37 +300,43 @@ export class AgentRuntime {
       const registry = createRegistry();
       const approvals = options.approvalTracker ?? new WaitTracker();
       const questions = new WaitTracker("question");
+      const codemodeSandbox = new CodemodeSandbox();
       const capabilities = [
         ...(options.capabilities ?? []),
         createQuestionsCapability(questions),
-        createToolSearchCapability((id) => runtime?.capabilityInfo(id)),
+        createToolsCapability({
+          sandbox: codemodeSandbox,
+          describe: (id) => runtime?.capabilityInfo(id),
+        }),
       ];
       const images = options.images ?? (await createNodePhotonImages());
       registry.install(createFitImagesExtension(images));
       registry.install(createContextTrimExtension());
+      registry.install(createCompactionGuardExtension(report));
+      registry.install(createPluginHooksExtension(options.hooks ?? (() => []), report));
       for (const extension of options.extensions ?? []) registry.install(extension);
+      const stops = new Map<number, ReturnType<typeof setTimeout>>();
+      let stopping = true;
       const gate = new ToolGate({
         approvals,
+        isOwnerTurn: options.isOwnerTurn,
         stop: (conversation) => {
-          setTimeout(() => {
-            runtime?.abort(conversation).catch(() => undefined);
+          if (!stopping || stops.has(conversation)) return;
+          const timer = setTimeout(() => {
+            stops.delete(conversation);
+            runtime?.abort(conversation).catch(report);
           }, 0);
+          stops.set(conversation, timer);
         },
         ...(options.reviewer ? { reviewer: options.reviewer } : {}),
         ...(options.ownerUserId ? { ownerUserId: options.ownerUserId } : {}),
+        ...(options.hooks ? { toolHooks: options.hooks } : {}),
+        report,
         store: {
-          decide: async (conversation, taskId, decision, grant) => {
-            try {
-              await harness!.commit(
-                (tx) => recordDecision(tx, conversation, taskId, decision, grant),
-                ctx,
-              );
-            } catch (error) {
-              approvalNotPending(error, taskId);
-            }
-          },
+          decide: (conversation, taskId, decision, grant) =>
+            recordDecision(harness!, conversation, taskId, decision, grant, ctx),
           approveForYolo: (conversation, taskId) =>
-            harness!.commit((tx) => recordYoloDecision(tx, conversation, taskId), ctx),
+            recordYoloDecision(harness!, conversation, taskId, ctx),
           grant: (conversation, grant) =>
             harness!.commit(async (tx) => {
               const grants = await tx.doc(GrantsDoc, conversation as ConversationId);
@@ -334,13 +379,19 @@ export class AgentRuntime {
         questions,
         capabilities,
         images,
-        inMemory ? undefined : `${options.storePath}.claude.json`,
-        options.claudeWorker,
-        options.claudeConnect,
+        codemodeSandbox,
+        inMemory ? undefined : options.storePath,
+        options.harnesses ?? [],
         options.onReport,
       );
+      if (options.hooks) opened.#hooks = options.hooks;
       opened.applyModelConfig(options.modelConfig ?? EMPTY_MODEL_CONFIG);
       runtime = opened;
+      opened.#cancelStops = () => {
+        stopping = false;
+        for (const timer of stops.values()) clearTimeout(timer);
+        stops.clear();
+      };
       pi = opened.#pi;
       harness.closed.then((end) => {
         if (end.kind === "failed" && !opened.#closed) options.onFatal?.(end.error);
@@ -353,14 +404,24 @@ export class AgentRuntime {
       return opened;
     } catch (error) {
       if (runtime) runtime.#closed = true;
-      await (harness ? harness.close(ctx) : storage?.close(ctx))?.catch(() => undefined);
-      lock?.release();
+      try {
+        await (harness ? harness.close(ctx) : storage?.close(ctx));
+      } catch (closeError) {
+        report(
+          new Error("Could not close the agent store after the runtime failed to open", {
+            cause: closeError,
+          }),
+        );
+      } finally {
+        lock?.release();
+      }
       throw error;
     }
   }
 
   #engineFor(ref: ConversationRef): AgentEngine {
-    return this.#claude.runs(ref) ? this.#claude : this.#pi;
+    for (const engine of this.#harnesses.values()) if (engine.runs(ref)) return engine;
+    return this.#pi;
   }
 
   async #configureEngines(ref: ConversationRef, compiled: CompiledConversation): Promise<void> {
@@ -414,7 +475,10 @@ export class AgentRuntime {
   }
 
   trace(ref: ConversationRef): Promise<ConversationTrace> {
-    return this.#store.trace(ref);
+    const readers = [...this.#harnesses.values()].flatMap((engine) =>
+      engine.traceRecord ? [engine.traceRecord.bind(engine)] : [],
+    );
+    return this.#store.trace(ref, readers);
   }
 
   async yolo(ref: ConversationRef): Promise<boolean> {
@@ -443,36 +507,33 @@ export class AgentRuntime {
     }
     const instructions = config.systemPrompt.trim() ? config.systemPrompt : null;
     const cwd = config.cwd === undefined ? {} : { cwd: config.cwd };
-    if (route.engine === "claude-code") {
-      const fallbackId = this.#catalog.claudePlan()?.fallbackModelId;
-      const fallback = (fallbackId && this.#catalog.route(fallbackId)) || undefined;
-      const anyPi = this.#catalog
-        .list({ type: "chat" })
-        .find((m) => m.available && m.engine === "pi");
-      const standIn = fallback ?? (anyPi ? this.#catalog.route(anyPi.id) : undefined) ?? route;
-      const surface = claudeToolSurface(this.#capabilities, config.capabilities);
+    if (route.engine !== "pi") {
+      const harness = this.#harnesses.get(route.engine);
+      if (!harness) throw new ModelUnavailableError(config.modelId, "no_harness");
+      const compiled = harness.compile(config, route);
       const change: AgentChange = {
-        model: { provider: standIn.providerId, modelId: standIn.upstreamId },
+        model: { provider: compiled.standIn.providerId, modelId: compiled.standIn.upstreamId },
         instructions,
         ...cwd,
       };
-      const claude: CompiledConversation["claude"] = {
-        model: route.upstreamId,
-        system: config.systemPrompt,
-        tools: surface.tools,
-        permissions: surface.permissions,
-        runners: surface.runners,
-      };
-      if (!config.capabilities) return { change, permissions: { allow: [] }, claude };
+      const engine = { kind: route.engine, config: compiled.config };
+      if (!config.capabilities) return { change, permissions: { allow: [] }, engine };
       const policy = compilePolicy(
         this.#capabilities,
         config.capabilities,
         this.#registry.snapshot(),
       );
       return {
-        change: { ...change, extensions: policy.extensions, tools: { remove: policy.remove } },
+        change: {
+          ...change,
+          extensions: policy.extensions,
+          tools: { remove: policy.remove },
+          ...(policy.hideFromModel.length > 0
+            ? { modelTools: { remove: policy.hideFromModel } }
+            : {}),
+        },
         permissions: policy.permissions,
-        claude,
+        engine,
       };
     }
     const change: AgentChange = {
@@ -491,9 +552,16 @@ export class AgentRuntime {
         ...change,
         extensions: policy.extensions,
         tools: { remove: policy.remove },
+        ...(policy.hideFromModel.length > 0
+          ? { modelTools: { remove: policy.hideFromModel } }
+          : {}),
       },
       permissions: policy.permissions,
     };
+  }
+
+  toolSurface(selection: CapabilitySelection | undefined): HarnessToolSurface {
+    return this.#tools(selection);
   }
 
   listCapabilities(): CapabilityInfo[] {
@@ -526,6 +594,10 @@ export class AgentRuntime {
     return this.#store.attachmentIds(ref);
   }
 
+  toolImage(ref: ConversationRef, callId: string): Promise<ToolImage | undefined> {
+    return this.#store.toolImage(ref, callId);
+  }
+
   async decideApproval(
     ref: ConversationRef,
     taskId: number,
@@ -546,11 +618,7 @@ export class AgentRuntime {
   }
 
   async settleCredentialRequest(taskId: number, outcome: CredentialRequestOutcome): Promise<void> {
-    try {
-      await this.#store.harness.commit((tx) => settleRequest(tx, taskId, outcome), ctx);
-    } catch (error) {
-      credentialRequestNotPending(error, taskId);
-    }
+    await settleRequest(this.#store.harness, taskId, outcome, ctx);
   }
 
   pendingQuestions(ref: ConversationRef): number {
@@ -563,14 +631,7 @@ export class AgentRuntime {
     answers: OwnerAnswer[] | null,
     options: { answeredBy?: string } = {},
   ): Promise<void> {
-    try {
-      await this.#store.harness.commit(
-        (tx) => recordAnswers(tx, ref, taskId, answers, options.answeredBy),
-        ctx,
-      );
-    } catch (error) {
-      questionNotPending(error, taskId);
-    }
+    await recordAnswers(this.#store.harness, ref, taskId, answers, options.answeredBy, ctx);
   }
 
   async dismissQuestions(ref: ConversationRef): Promise<void> {
@@ -584,10 +645,24 @@ export class AgentRuntime {
   }
 
   async submit(ref: ConversationRef, input: EngineSubmission): Promise<void> {
-    const fitted = await this.#fitImages(input);
+    const text = await receiveMessage(this.#hooks(), {
+      conversationId: ref,
+      text: input.text,
+      ...(input.peer ? { peer: input.peer } : {}),
+      ...(input.author ? { author: input.author } : {}),
+    });
+    const fitted = await this.#fitImages(text === input.text ? input : { ...input, text });
     const engine = this.#engineFor(ref);
     if ((await engine.submit(ref, fitted)) === "accepted") return;
     await this.#pi.submit(ref, fitted);
+  }
+
+  async post(ref: ConversationRef, input: EnginePost): Promise<void> {
+    const engine = this.#engineFor(ref);
+    if (!engine.post) {
+      throw new Error(`Conversation ${ref} runs on a harness that cannot take posted messages.`);
+    }
+    await engine.post(ref, input);
   }
 
   async #fitImages(input: EngineSubmission): Promise<EngineSubmission> {
@@ -676,21 +751,23 @@ export class AgentRuntime {
   }
 
   #emitActivity(change: ActivityChange): void {
-    for (const listener of this.#activityListeners) {
-      try {
-        listener(change);
-      } catch {}
-    }
+    notifyEach(this.#activityListeners, this.#report, change);
   }
 
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
+    this.#cancelStops();
     await Promise.allSettled(this.#engines.map((engine) => engine.close()));
+    await this.#codemodeSandbox.close().catch(this.#report);
     try {
       await this.#store.close();
     } finally {
       this.#lock?.release();
     }
   }
+}
+
+function warnRuntimeFailure(error: unknown): void {
+  console.warn("Agent runtime:", error);
 }

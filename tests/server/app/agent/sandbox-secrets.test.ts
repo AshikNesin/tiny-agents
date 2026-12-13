@@ -170,9 +170,14 @@ describe("the confinement script", () => {
       expect(args).not.toContain("RuntimeMaxSec");
       expect(args).toContain("IPAddressDeny=any");
       expect(args).toContain("NoNewPrivileges=yes");
-      const alive = spawnSync("bash", ["-c", `pgrep -f ${JSON.stringify(marker)}`], {
-        encoding: "utf8",
-      });
+      const alive = spawnSync(
+        "bash",
+        [
+          "-c",
+          `for i in $(seq 50); do pgrep -f ${JSON.stringify(marker)} | grep -vx $$ && exit 0; sleep 0.1; done; exit 1`,
+        ],
+        { encoding: "utf8" },
+      );
       expect(alive.stdout.trim()).toMatch(/^\d+$/);
     } finally {
       spawnSync("bash", ["-c", `pkill -f ${JSON.stringify(marker)}`]);
@@ -235,7 +240,7 @@ describe("the confinement script", () => {
   });
 });
 
-function fakeBroker() {
+function fakeBroker(secret = CANARY) {
   const recorded: { use: VaultUse; outcome: VaultOutcome }[] = [];
   const item: VaultItemMeta = {
     handle: "github",
@@ -245,7 +250,7 @@ function fakeBroker() {
     allowedHosts: ["api.github.com", "github.com"],
     hasTotp: false,
     approval: "per_conversation",
-    tools: ["http_request", "run_command"],
+    tools: ["http_request", "exec"],
   };
   const plan = async (use: VaultUse) =>
     use.handle === "github"
@@ -272,7 +277,7 @@ function fakeBroker() {
       const decided = await plan(use);
       if (decided.refused) throw new VaultError(decided.refused, decided.message);
       if (!use.approved) throw new VaultError("refused_policy", "Needs approval.");
-      const value = new SecretValue(CANARY);
+      const value = new SecretValue(secret);
       secretRedactor.register(value);
       recorded.push({ use, outcome: "approved_used" });
       const wanted = typeof fields === "function" ? fields(item) : fields;
@@ -306,7 +311,7 @@ function callThenReport(args: JsonObject) {
       return fauxAssistantMessage([fauxText(`RESULT:${text}`)]);
     }
     return {
-      ...fauxAssistantMessage([fauxToolCall("run_command", args)]),
+      ...fauxAssistantMessage([fauxToolCall("exec", args)]),
       stopReason: "toolUse" as const,
     };
   };
@@ -328,7 +333,7 @@ function reduce(events: ChatEvent[]): ChatState | undefined {
 const lastCall = (events: ChatEvent[]): ChatToolCall | undefined =>
   reduce(events)
     ?.messages.flatMap((m) => m.toolCalls ?? [])
-    .findLast((call) => call.name === "run_command");
+    .findLast((call) => call.name === "exec");
 
 const result = (events: ChatEvent[]) =>
   reduce(events)
@@ -360,7 +365,7 @@ async function open(
   const ref = await runtime.createConversation({
     modelId: TEST_MODEL,
     systemPrompt: "",
-    capabilities: { enabled: ["sandbox"], permissions: { run_command: "allow" } },
+    capabilities: { enabled: ["sandbox"], permissions: { exec: "allow" } },
   });
   const events: ChatEvent[] = [];
   await runtime.watchChat(ref, (batch) => {
@@ -370,7 +375,7 @@ async function open(
   return { runtime, ref, events };
 }
 
-describe("run_command with vault secrets", () => {
+describe("exec with vault secrets", () => {
   it("shows the whole command on the approval the owner answers, then runs it", async () => {
     const { broker } = fakeBroker();
     const vm = fakeVm(() => ({ output: "ok", exitCode: 0 }));
@@ -387,7 +392,9 @@ describe("run_command with vault secrets", () => {
     );
     expect(waiting.vault?.target).toBe(command);
     await runtime.decideApproval(ref, waiting.taskId!, "approved");
-    expect(await until(() => result(events), "result")).toBe("ok");
+    expect(await until(() => result(events), "result")).toBe(
+      "<sandbox_output>\nok\n</sandbox_output>",
+    );
   }, 20_000);
 
   it("asks every time, then runs confined with the value only on stdin", async () => {
@@ -407,7 +414,7 @@ describe("run_command with vault secrets", () => {
       handle: "github",
       label: "GitHub token",
       kind: "api_key",
-      tool: "run_command",
+      tool: "exec",
       target: command,
       env: ["GITHUB_TOKEN"],
       hosts: ["api.github.com", "github.com"],
@@ -423,9 +430,36 @@ describe("run_command with vault secrets", () => {
     expect(exec.command).toContain("systemd-run");
     expect(exec.command).toContain("api.github.com");
     expect(exec.command).not.toContain(CANARY);
-    expect(text).toBe("token=[vault]");
+    expect(text).toBe("<sandbox_output>\ntoken=[vault]\n</sandbox_output>");
     expect(JSON.stringify(reduce(events))).not.toContain(CANARY);
     expect(recorded.map((r) => r.outcome)).toEqual(["approved_used"]);
+  }, 20_000);
+
+  it("masks a secret the command prints form-encoded or JSON-escaped twice", async () => {
+    const secret = 'fake pass/w+"q\\x!(';
+    const { broker } = fakeBroker(secret);
+    const vm = fakeVm(() => ({
+      output:
+        "POST grant_type=client_credentials&client_secret=fake+pass%2Fw%2B%22q%5Cx%21%28\n" +
+        String.raw`body "{\"k\":\"fake pass/w+\\\"q\\\\x!(\"}"`,
+      exitCode: 0,
+    }));
+    const { runtime, ref, events } = await open(
+      { command: "python3 token.py", secrets: [{ handle: "github", env: "GITHUB_TOKEN" }] },
+      vm,
+      { broker },
+    );
+    const waiting = await until(
+      () => (lastCall(events)?.status === "awaiting_approval" ? lastCall(events) : undefined),
+      "approval",
+    );
+    await runtime.decideApproval(ref, waiting.taskId!, "approved");
+    expect(await until(() => result(events), "result")).toBe(
+      "<sandbox_output>\nPOST grant_type=client_credentials&client_secret=[vault]\n" +
+        String.raw`body "{\"k\":\"[vault]\"}"` +
+        "\n</sandbox_output>",
+    );
+    expect(JSON.stringify(reduce(events))).not.toContain("fake");
   }, 20_000);
 
   it("runs nothing when the owner denies, and audits the denial against the secret", async () => {
@@ -469,10 +503,10 @@ describe("run_command with vault secrets", () => {
     [
       {
         command: "make deploy",
-        detached: true,
+        background: true,
         secrets: [{ handle: "github", env: "GITHUB_TOKEN" }],
       },
-      /detached/,
+      /background/,
     ],
     [{ command: "env", secrets: [{ handle: "github", env: "LD_PRELOAD" }] }, /can't hold a secret/],
     [{ command: "env", secrets: [{ handle: "nope", env: "TOKEN" }] }, /No vault item `nope`/],
@@ -516,7 +550,9 @@ describe("the egress allowlist", () => {
     const { events } = await open({ command: "npm install" }, vm, {
       egressAllowlist: "registry.npmjs.org, 10.0.0.0/8",
     });
-    expect(await until(() => result(events), "result")).toBe("ok");
+    expect(await until(() => result(events), "result")).toBe(
+      "<sandbox_output>\nok\n</sandbox_output>",
+    );
     expect(vm.execs).toHaveLength(1);
     expect(vm.execs[0].command).toContain("IPAddressDeny=any");
     expect(vm.execs[0].command).toContain("registry.npmjs.org");
@@ -527,7 +563,9 @@ describe("the egress allowlist", () => {
   it("leaves commands alone when unset", async () => {
     const vm = fakeVm(() => ({ output: "ok", exitCode: 0 }));
     const { events } = await open({ command: "npm install" }, vm);
-    expect(await until(() => result(events), "result")).toBe("ok");
+    expect(await until(() => result(events), "result")).toBe(
+      "<sandbox_output>\nok\n</sandbox_output>",
+    );
     expect(vm.execs[0].command).toBe("npm install");
   }, 20_000);
 });

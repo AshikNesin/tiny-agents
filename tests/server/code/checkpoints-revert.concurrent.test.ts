@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { existsSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { api, createTestApp } from "../helpers";
-import { authToken, resetAppTables } from "../fixtures";
+import { authToken, eventually, resetAppTables } from "../fixtures";
 import { codeThreads, db } from "../../../apps/web/src/server/db";
 import { installAppForTests } from "../../../apps/web/src/server/app-root";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
@@ -10,6 +10,7 @@ import {
   createWorkspace,
   type Workspace,
 } from "../../../apps/web/src/server/api/code/code.workspace";
+import { sendTurn } from "../../../apps/web/src/server/api/code/code.turns";
 import { fakeHarness, type FakeHarness } from "./fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "./projects/local-exec";
 import { fakeGitHub, type FakeGitHub } from "./projects/fake-github";
@@ -62,7 +63,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setCodeHub(undefined);
-  installAppForTests({ codeGitHub: undefined, codeBranchNamer: undefined });
+  installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
 });
 
@@ -125,6 +126,47 @@ describe("reverting to a checkpoint while an agent works", () => {
     expect(await db.select().from(codeThreads).where(eq(codeThreads.id, thread.id))).toHaveLength(
       1,
     );
+  });
+
+  it("refuses when the harness cannot say whether the agent is working, keeping the files", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await sh(local, `cd ${thread.worktree} && printf 'uncommitted agent work\\n' > agent.txt`);
+    const list = (await checkpointsOfThread(thread.id)).body.data!;
+    const start = list[list.length - 1]!;
+    harness.outcome = async () => {
+      throw new Error("the worker is unreachable");
+    };
+
+    const revert = await call(
+      "POST",
+      `/threads/${encodeURIComponent(thread.id)}/checkpoints/${start.id}/revert`,
+    );
+
+    expect(revert.status).toBe(424);
+    expect(revert.body.error?.message).toContain("the worker is unreachable");
+    expect(existsSync(`${thread.worktree}/agent.txt`)).toBe(true);
+  });
+
+  it("checkpoints the ended turn before a send that follows it", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    const order: string[] = [];
+    const checkpoint = ws.checkpoint.bind(ws);
+    ws.checkpoint = async (worktree, ref) => {
+      order.push("checkpoint");
+      return checkpoint(worktree, ref);
+    };
+    const send = harness.send.bind(harness);
+    harness.send = async (nativeId, input) => {
+      order.push("send");
+      return send(nativeId, input);
+    };
+
+    harness.endTurn(thread.nativeId);
+    await sendTurn(thread.id, { message: "Now the tests" }, { trigger: "owner" });
+
+    await eventually(async () => expect(order).toEqual(["checkpoint", "send"]));
   });
 
   it("still reverts once the agent has stopped", async () => {

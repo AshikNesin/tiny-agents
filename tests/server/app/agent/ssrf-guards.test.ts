@@ -4,19 +4,16 @@ import type { AddressInfo } from "node:net";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VaultBroker } from "../../../../packages/agent/src/vault";
-import {
-  createWebToolkit,
-  pinnedFetch,
-  type PinnedFetch,
-} from "../../../../packages/agent/src/toolkits/web";
-import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
+import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
+import { pinnedFetch, type PinnedFetch } from "../../../../packages/agent/src/node/outbound";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
 import {
   navigationGuard,
   refusesNavigation,
-} from "../../../../packages/sandbox/src/navigation-guard";
-import { checkPublicUrl, isPrivateAddress } from "../../../../packages/sandbox/src/public-url";
+} from "../../../../packages/browser-sdk/src/navigation-guard";
+import { checkPublicUrl, isPrivateAddress } from "../../../../packages/browser-sdk/src/public-url";
 
 const servers: Server[] = [];
 afterEach(async () => {
@@ -240,6 +237,11 @@ describe("refusesNavigation's name checks (S7b)", () => {
     expect(await refusesNavigation("http://slow.example/", exempt(), stuck)).toBe(true);
   }, 15_000);
 
+  it("refuses a name whose lookup returns no address", async () => {
+    const empty = async () => [];
+    expect(await refusesNavigation("http://nowhere.example/", exempt(), empty)).toBe(true);
+  });
+
   it("refuses a name whose lookup fails, unless the name is exempt", async () => {
     const failing = () => Promise.reject(new Error("ENOTFOUND"));
     expect(await refusesNavigation("http://gone.example/", exempt(), failing)).toBe(true);
@@ -339,11 +341,26 @@ describe("browser navigation guard (S7b)", () => {
     const chrome = fakeChrome();
     const guard = await navigationGuard(chrome.browser, { resolveHost: fakeDns });
     const page = chrome.tab("gone-1", {}, ["Page.getFrameTree", "Target.getTargetInfo"]);
-    const session = pageSession(page, open, { close: async () => {}, guard });
-    await expect(session.press("Enter")).rejects.toThrow(/not responding/);
-    await expect(session.navigate("https://public.example/")).rejects.toThrow(/not responding/);
+    const outlastTheWatch = async () => {
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+      await vi.advanceTimersByTimeAsync(5_000);
+    };
+    vi.useFakeTimers();
+    try {
+      const session = pageSession(page, open, { close: async () => {}, guard });
+      await Promise.all([
+        expect(session.press("Enter")).rejects.toThrow(/not responding/),
+        outlastTheWatch(),
+      ]);
+      await Promise.all([
+        expect(session.navigate("https://public.example/")).rejects.toThrow(/not responding/),
+        outlastTheWatch(),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(chrome.sent).toEqual([]);
-  }, 20_000);
+  });
 
   it("refuses to navigate without a guard", async () => {
     const chrome = fakeChrome();
@@ -462,6 +479,27 @@ describe("browser navigation guard (S7b)", () => {
         expect(target.hits).toEqual([]);
         expect(page.url()).toBe("about:blank");
         expect(await session.navigate(`${S}/`)).toEqual({ url: `${S}/`, status: 200 });
+      } finally {
+        await browser.close();
+      }
+    },
+    30_000,
+  );
+
+  it.skipIf(!chromiumPath)(
+    "in real Chromium, a refused redirect commits no error page that could interrupt the next navigation",
+    async () => {
+      const { browser, page, session, S } = await realChrome();
+      try {
+        const committed: string[] = [];
+        page.on("framenavigated", (frame) => {
+          if (frame === page.mainFrame()) committed.push(frame.url());
+        });
+        for (let i = 0; i < 3; i++) {
+          await expect(session.navigate(`${S}/go`)).rejects.toThrow(/redirected to a private/);
+          expect(await session.navigate(`${S}/`)).toEqual({ url: `${S}/`, status: 200 });
+        }
+        expect(committed.filter((url) => url.startsWith("chrome-error:"))).toEqual([]);
       } finally {
         await browser.close();
       }

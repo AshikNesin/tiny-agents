@@ -15,6 +15,12 @@ inputs:
   tools:
     description: Set to "true" to put ripgrep and gitleaks on PATH.
     default: "false"
+  browser:
+    description: >
+      Set to "true" for Playwright's pinned Chromium (the layout scan,
+      scripts/layout-scan.mjs, and the real-Chromium server tests in every
+      shard). Needs deps other than none.
+    default: "false"
   github-token:
     description: Token for the gh fallback when a release download fails.
     default: ""
@@ -22,6 +28,8 @@ inputs:
 runs:
   using: composite
   steps:
+    - uses: ./.github/actions/swap
+
     - if: inputs.deps != 'none'
       uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
 
@@ -63,19 +71,23 @@ runs:
       uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
       with:
         path: ~/.ci-tools
-        key: ci-tools-${{ runner.os }}-${{ runner.arch }}-rg-14.1.1-gitleaks-8.30.1
+        key: ci-tools-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-rg-14.1.1-gitleaks-${{ hashFiles('scripts/gitleaks-pin.sh') }}
 
+    # A cache saved under another $HOME restores to that path, so check the
+    # binaries are here, not only that the cache hit.
     - name: Download CI tools
-      if: inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true'
+      if: inputs.tools == 'true'
       shell: bash
       env:
         RIPGREP_VERSION: 14.1.1
-        RIPGREP_SHA256: 4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e
-        GITLEAKS_VERSION: 8.30.1
-        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        RIPGREP_SHA256_x64: 4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e
+        RIPGREP_SHA256_arm64: c827481c4ff4ea10c9dc7a4022c8de5db34a5737cb74484d62eb94a95841ab2f
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         set -euo pipefail
+        if [ -x ~/.ci-tools/bin/rg ] && [ -x ~/.ci-tools/bin/gitleaks ]; then exit 0; fi
+        # The pre-commit hook reads the same pin (scripts/gitleaks.sh).
+        . scripts/gitleaks-pin.sh
         mkdir -p ~/.ci-tools/bin "$RUNNER_TEMP/ci-tools"
         cd "$RUNNER_TEMP/ci-tools"
         # github.com release downloads 504 at the CDN edge at times (seen
@@ -86,15 +98,45 @@ runs:
             "https://github.com/$1/releases/download/$2/$3" ||
             gh release download "$2" -R "$1" -p "$3" -O "$3" --clobber
         }
-        rg_asset="ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+        # Mac mini runners are arm64 Linux VMs. ripgrep ships no musl build
+        # for arm64, so that one is the glibc build.
+        case "$(uname -m)" in
+          x86_64) arch=x64 rg_target=x86_64-unknown-linux-musl ;;
+          aarch64 | arm64) arch=arm64 rg_target=aarch64-unknown-linux-gnu ;;
+          *) echo "::error::No pinned ripgrep or gitleaks for $(uname -m)."; exit 1 ;;
+        esac
+        rg_sha_var="RIPGREP_SHA256_$arch"
+        gl_sha_var="GITLEAKS_SHA256_linux_$arch"
+        rg_asset="ripgrep-${RIPGREP_VERSION}-${rg_target}.tar.gz"
         fetch BurntSushi/ripgrep "$RIPGREP_VERSION" "$rg_asset"
-        echo "${RIPGREP_SHA256}  $rg_asset" | sha256sum -c -
+        echo "${!rg_sha_var}  $rg_asset" | sha256sum -c -
         tar -xzf "$rg_asset" --strip-components=1 -C ~/.ci-tools/bin \
-          "ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl/rg"
-        gl_asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          "ripgrep-${RIPGREP_VERSION}-${rg_target}/rg"
+        gl_asset="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
         fetch gitleaks/gitleaks "v$GITLEAKS_VERSION" "$gl_asset"
-        echo "${GITLEAKS_SHA256}  $gl_asset" | sha256sum -c -
+        echo "${!gl_sha_var}  $gl_asset" | sha256sum -c -
         tar -xzf "$gl_asset" -C ~/.ci-tools/bin gitleaks
+
+    # Playwright's pinned Chromium, keyed by the lockfile that pins Playwright.
+    # Tests launch chromium.executablePath(), which only the full build
+    # provides; with the headless shell alone they fell back to the runner's
+    # Google Chrome, which Playwright does not pin, whose cold first launch
+    # took about 28 s, so real-Chromium tests timed out at random. Every shard
+    # runs those tests, so every shard installs it.
+    # The runner image carries the libraries Chrome links against, so only the
+    # browser build downloads.
+    - name: Restore Playwright Chromium
+      if: inputs.browser == 'true'
+      id: browser
+      uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+    - name: Install Playwright Chromium
+      if: inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec playwright install chromium
 
     # A missed cache means a cold install or download: the setup budget
     # (scripts/ci-budget.mjs) uses its cold allowance only then.
@@ -102,7 +144,8 @@ runs:
       if: >-
         (inputs.deps == 'node_modules' && steps.node-modules.outputs.cache-hit != 'true') ||
         (inputs.deps == 'store' && steps.node.outputs.cache-hit != 'true') ||
-        (inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true')
+        (inputs.tools == 'true' && steps.tools.outputs.cache-hit != 'true') ||
+        (inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true')
       shell: bash
       run: echo "CI_SETUP_COLD=1" >> "$GITHUB_ENV"
 

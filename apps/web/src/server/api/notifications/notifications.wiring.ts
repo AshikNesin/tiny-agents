@@ -18,16 +18,14 @@ import {
   inputReminder,
   NOTIFICATION_EVENTS,
   questionAsked,
-  routineFailed,
-  routinePausedBlocked,
-  routineSucceeded,
+  routineMessage,
+  routineTrouble,
   botMessage,
   takeoverRequested,
   runFailed,
   runLongDone,
   waitKey,
   type BotRef,
-  type RoutineFailure,
   type RoutineRunRef,
   type VaultAlertKind as EventVaultAlertKind,
   vaultAlert,
@@ -66,7 +64,8 @@ export function startNotifications(
       event.kind === "approval" &&
       event.tool !== undefined &&
       event.tool !== "request_credentials" &&
-      event.tool !== "computer_request_takeover";
+      event.tool !== "computer_request_takeover" &&
+      event.tool !== "browser_handoff";
     const actions = plainApproval
       ? approvalActions(bot, event.task, event.tool!, event.vault)
       : undefined;
@@ -75,7 +74,7 @@ export function startNotifications(
         ? questionAsked(bot, event.task, event.preview)
         : event.tool === "request_credentials"
           ? credentialRequested(bot, event.task, event.subject, event.expiresAt)
-          : event.tool === "computer_request_takeover"
+          : event.tool === "computer_request_takeover" || event.tool === "browser_handoff"
             ? takeoverRequested(bot, event.task, event.preview)
             : approvalRequested(bot, event.task, event.tool ?? "a tool", { ...event, actions }),
     );
@@ -163,20 +162,25 @@ export function notifyRoutineRun(
   outcome: RoutineOutcome,
   notifier: Pick<Notifier, "notify"> = notificationService,
 ): void {
-  const sent = "sent" in outcome ? outcome.sent : undefined;
-  if (sent?.length) notifier.notify(routineSucceeded(run, sent.join("\n\n")));
-  if (outcome.status === "blocked") {
-    if (outcome.pausedReason) notifier.notify(routinePausedBlocked(run, outcome.pausedReason));
+  if (outcome.status === "delivered") {
+    notifier.notify(routineMessage(run, outcome.text));
     return;
   }
-  if (outcome.status === "succeeded") return;
-  notifier.notify(routineFailed(run, outcome.status, outcome.error));
+  if (outcome.pausedReason) {
+    notifier.notify(routineTrouble(run, "paused", outcome.pausedReason));
+    return;
+  }
+  if (outcome.first) notifier.notify(routineTrouble(run, outcome.status, outcome.reason));
 }
 
 export type RoutineOutcome =
-  | { status: "succeeded"; output?: string | null; sent?: string[] }
-  | { status: "blocked"; error: string; pausedReason?: string | null; sent?: string[] }
-  | { status: RoutineFailure; error?: string | null; sent?: string[] };
+  | { status: "delivered"; text: string }
+  | {
+      status: "failed" | "needs_you";
+      reason: string;
+      first: boolean;
+      pausedReason: string | null;
+    };
 
 export function notifyVaultAlert(
   kind: EventVaultAlertKind,

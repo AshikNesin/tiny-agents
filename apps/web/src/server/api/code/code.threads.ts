@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { createId } from "@groot/core/utils/id.utils";
+import { Boom } from "@groot/core/errors";
 import {
-  LEGACY_INSTANCE_ID,
   parseThreadId,
   threadIdOf,
   type InstanceEvent,
@@ -35,7 +35,18 @@ export function threadRef(id: string): ThreadRef | undefined {
     .from(codeThreads)
     .where(eq(codeThreads.id, id))
     .get();
-  return row ?? parseThreadId(id, LEGACY_INSTANCE_ID);
+  return row ?? parseThreadId(id);
+}
+
+export function threadParam(raw: string | undefined): string {
+  let id: string;
+  try {
+    id = decodeURIComponent(raw ?? "");
+  } catch {
+    throw Boom.badRequest("Invalid thread");
+  }
+  if (!id || id.length > 300) throw Boom.badRequest("Invalid thread");
+  return id;
 }
 
 export function threadKey(instanceId: string, nativeId: string): string {
@@ -61,13 +72,6 @@ export async function ensureThread(
     })
     .returning({ id: codeThreads.id });
   return row!.id;
-}
-
-export async function repointThread(id: string, nativeId: string): Promise<void> {
-  await db
-    .update(codeThreads)
-    .set({ nativeId, updatedAt: new Date() })
-    .where(eq(codeThreads.id, id));
 }
 
 export async function setAttention(id: string, attention: string | null): Promise<boolean> {
@@ -258,7 +262,7 @@ function keyOfSummary(thread: ThreadSummary): ThreadSummary {
 }
 
 function appId(harnessThreadId: string): string {
-  const parsed = parseThreadId(harnessThreadId, LEGACY_INSTANCE_ID);
+  const parsed = parseThreadId(harnessThreadId);
   return parsed ? threadKey(parsed.instanceId, parsed.nativeId) : harnessThreadId;
 }
 
@@ -283,17 +287,21 @@ export function eventWithThreadKeys(event: ThreadEvent): ThreadEvent {
   return event;
 }
 
-export async function recordThreadEvent(
-  instanceId: string,
-  event: InstanceEvent,
-): Promise<boolean> {
-  if (event.type === "attention") {
-    return setAttention(threadKey(instanceId, event.nativeId), event.text);
-  }
+type ThreadScoped = Extract<InstanceEvent, { nativeId: string }>;
+
+export type KeyedInstanceEvent =
+  | Exclude<InstanceEvent, ThreadScoped>
+  | (ThreadScoped & { id: string });
+
+export function keyedEvent(instanceId: string, event: InstanceEvent): KeyedInstanceEvent {
+  return "nativeId" in event ? { ...event, id: threadKey(instanceId, event.nativeId) } : event;
+}
+
+export async function recordThreadEvent(event: KeyedInstanceEvent): Promise<boolean> {
+  if (event.type === "attention") return setAttention(event.id, event.text);
   if (event.type !== "turn_ended" || event.outcome.working) return false;
-  const id = threadKey(instanceId, event.nativeId);
-  if (!(await setAttention(id, null))) return false;
-  await endRun(id, {
+  if (!(await setAttention(event.id, null))) return false;
+  await endRun(event.id, {
     failed: event.outcome.failed,
     ...(event.outcome.endedAt ? { endedAt: new Date(event.outcome.endedAt) } : {}),
   });

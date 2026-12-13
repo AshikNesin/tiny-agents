@@ -2,27 +2,33 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
-  - region "Bots":
-    - heading "Bots" [level=2]
-    - button "New bot"
-    - list:
+  - region "Active":
+    - heading "Active" [level=2]:
+      - button "Active" [expanded]
+    - paragraph: Needs you
+    - list "Needs you":
       - listitem:
         - link "Notify Bot fixed, 1 question for you":
           - /url: /chats/<id1>
           - text: Notify Bot fixed 1
         - button "Notify Bot fixed actions"
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Tasks" [level=1]
   - text: Your to-dos. Bots can manage these from chat too.

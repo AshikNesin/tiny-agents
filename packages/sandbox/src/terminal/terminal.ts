@@ -1,5 +1,5 @@
-import type { PtyStream } from "../ssh/pty-stream";
-import type { SandboxConnection } from "../ssh/sandbox-connection";
+import type { PtyStream } from "@tiny-agents/sandbox-sdk/ssh";
+import type { SandboxConnection } from "@tiny-agents/sandbox-sdk/ssh";
 import {
   MAX_SESSIONS,
   TERM,
@@ -23,7 +23,7 @@ interface TerminalExecResult {
   exitCode: number;
 }
 
-export type { PtyStream } from "../ssh/pty-stream";
+export type { PtyStream } from "@tiny-agents/sandbox-sdk/ssh";
 
 export type TerminalConnection = Pick<SandboxConnection, "exec" | "pty">;
 
@@ -80,7 +80,8 @@ export interface TerminalService {
 }
 
 export interface TerminalServiceOptions {
-  connection?: TerminalConnection;
+  connection?: TerminalConnection | (() => TerminalConnection | undefined);
+  setupHint?: string | (() => string | undefined);
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -88,12 +89,20 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export function createTerminalService(
   options: TerminalServiceOptions = {},
 ): TerminalService & { readonly configured: boolean } {
-  const connection = options.connection;
-  const configured = Boolean(connection);
+  const given = options.connection;
+  const hint = options.setupHint;
+  const hintOf = typeof hint === "function" ? hint : () => hint;
+  const current = () => {
+    if (hintOf() !== undefined) return undefined;
+    return typeof given === "function" ? given() : given;
+  };
+  const notConfigured = () =>
+    `Sandbox is not configured. ${hintOf() ?? "Set up the sandbox in Settings → Features."}`;
 
   const exec = async (command: string): Promise<TerminalExecResult> => {
+    const connection = current();
     if (!connection) {
-      throw new TerminalUnreachableError("Sandbox is not configured: set SANDBOX_HOST.");
+      throw new TerminalUnreachableError(notConfigured());
     }
     try {
       const result = await connection.exec(command);
@@ -108,7 +117,7 @@ export function createTerminalService(
   };
 
   const listInternal = async (): Promise<TerminalServiceListResult> => {
-    if (!configured) return { status: { kind: "unconfigured" }, sessions: [] };
+    if (!current()) return { status: { kind: "unconfigured" }, sessions: [] };
     let result: TerminalExecResult;
     try {
       result = await exec(listCommand());
@@ -144,9 +153,7 @@ export function createTerminalService(
     if (status.kind === "tmux-missing") throw new TmuxMissingError(status.installCommand);
     if (status.kind !== "ready") {
       throw new TerminalUnreachableError(
-        status.kind === "unreachable"
-          ? status.message
-          : "Sandbox is not configured: set SANDBOX_HOST.",
+        status.kind === "unreachable" ? status.message : notConfigured(),
       );
     }
     return sessions;
@@ -155,7 +162,9 @@ export function createTerminalService(
   const singleLine = (result: TerminalExecResult): string => result.stdout.trim();
 
   return {
-    configured,
+    get configured() {
+      return Boolean(current());
+    },
     async status() {
       return (await listInternal()).status;
     },
@@ -198,8 +207,9 @@ export function createTerminalService(
       return (await exec(hasSessionCommand(name))).exitCode === 0;
     },
     async attach(name, init) {
+      const connection = current();
       if (!connection) {
-        throw new TerminalUnreachableError("Sandbox is not configured: set SANDBOX_HOST.");
+        throw new TerminalUnreachableError(notConfigured());
       }
       try {
         return await connection.pty(attachCommand(name), {

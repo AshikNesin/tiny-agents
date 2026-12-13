@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe } from "vite-plus/test";
 import { createTestApp } from "../helpers";
 import { botChats, botMessages, bots, promptRevisions } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import {
   authToken,
   closeAppRuntime,
@@ -21,7 +21,7 @@ beforeEach(async () => {
   await useFreshTestDatabase();
   token = await authToken("golden-chats@example.com");
   const runtime = await openAppRuntime();
-  stopSettled = startSettledPipeline(runtime);
+  stopSettled = turnLifecycle().start(runtime);
   await resetAppTables();
 });
 afterEach(async () => {
@@ -34,7 +34,7 @@ const BOT = { description: "Says it back", systemPrompt: "Be brief.", modelId: T
 
 async function settled(r: Recorder, botId: string, preview: string) {
   await until(async () => {
-    // oxlint-disable-next-line typescript/no-explicit-any -- list rows
+    // oxlint-disable-next-line typescript/no-explicit-any
     const rows: any[] = (
       await (
         await app.request("/api/v1/bots", { headers: { authorization: `Bearer ${token}` } })

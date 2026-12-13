@@ -4,17 +4,17 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   installStackCommand,
   STACK_VERSION,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   COMPUTER_PACKAGES,
   COMPUTER_STACK_VERSION,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
+} from "../../../../packages/computer-sdk/src/vm-setup";
 
 import {
   CLAUDE_WORKER_NODE_VERSION,
   CLAUDE_WORKER_PACKAGES,
   CLAUDE_WORKER_STACK_VERSION,
-} from "../../../../packages/agent/src/engines/claude-code/sandbox-setup";
+} from "../../../../packages/claude-code/src/sandbox-setup";
 
 const dir = join(import.meta.dirname, "../../../../docker/sandbox");
 const dockerfile = readFileSync(join(dir, "Dockerfile"), "utf8");
@@ -36,6 +36,17 @@ describe("the local sandbox image", () => {
     expect(dockerfile).toContain("google-chrome-stable_current_amd64.deb");
   });
 
+  it("turns off Chrome's password manager on the VM and in the image", () => {
+    const dirs = ["/etc/opt/chrome/policies/managed", "/etc/chromium/policies/managed"];
+    const policy = JSON.parse(readFileSync(join(dir, "chrome-policy.json"), "utf8"));
+    expect(policy).toEqual({ PasswordManagerEnabled: false });
+    for (const path of dirs) {
+      expect(dockerfile).toContain(`COPY chrome-policy.json ${path}/tiny-agents.json`);
+      expect(installStackCommand()).toContain(`sudo -n tee ${path}/tiny-agents.json`);
+    }
+    expect(installStackCommand()).toContain(`'{"PasswordManagerEnabled":false}'`);
+  });
+
   it("leaves the install markers the app checks", () => {
     expect(dockerfile).toContain(`ARG BROWSER_STACK_VERSION=${STACK_VERSION}`);
     expect(dockerfile).toContain(`ARG COMPUTER_STACK_VERSION=${COMPUTER_STACK_VERSION}`);
@@ -55,28 +66,6 @@ describe("the local sandbox image", () => {
       ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-code", "ws", "zod"].sort(),
     );
     expect(dockerfile).toContain("/opt/tiny-agents/claude-worker");
-  });
-
-  it("installs Shelley and starts it on loopback, unless turned off", () => {
-    expect(dockerfile).toContain(
-      "/usr/local/lib/tiny-agents/install-shelley /usr/local/bin/shelley",
-    );
-    const install = readFileSync(join(dir, "install-shelley.sh"), "utf8");
-    expect(install).toContain("releases/latest/download");
-    expect(install).toContain("checksums.txt");
-    const run = readFileSync(join(dir, "shelley-run.sh"), "utf8");
-    expect(run).toContain('"$HOME/.local/bin/shelley" /usr/local/bin/shelley');
-    expect(run).toContain('install-shelley "$HOME/.local/bin/shelley"');
-    const entrypoint = readFileSync(join(dir, "entrypoint.sh"), "utf8");
-    expect(entrypoint).toMatch(/SANDBOX_SHELLEY:-1\}" != 0/);
-    expect(entrypoint).toContain("runuser -u exedev");
-    expect(entrypoint.indexOf("shelley-run")).toBeLessThan(
-      entrypoint.indexOf("exec /usr/sbin/sshd"),
-    );
-    expect(entrypoint).toMatch(/^unset SHELLEY_ANTHROPIC_API_KEY/m);
-    const compose = readFileSync(join(dir, "compose.yml"), "utf8");
-    expect(compose).toContain('"127.0.0.1:${SANDBOX_SHELLEY_PORT:-9000}:9000"');
-    expect(compose).not.toMatch(/^\s+ANTHROPIC_API_KEY:/m);
   });
 
   it("installs gh and codex at build time and again on start when missing", () => {

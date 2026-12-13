@@ -1,6 +1,6 @@
 # ADR 0040: A project chat is a bot tied to one Code project
 
-- Status: **accepted** (builds on [0021](0021-code-projects-and-worktrees.md), [0039](0039-code-threads-and-runs.md))
+- Status: **accepted** (builds on [0021](0021-code-projects-and-worktrees.md), [0039](0039-code-threads-and-runs.md)); amended by [0084](0084-code-workers-and-app-enforced-finish.md)
 - Date: 2026-11-24
 
 ## Context
@@ -15,8 +15,8 @@ push.
 ## Decision
 
 **A project chat is a bot with `bots.project_id` set.** One per project
-(unique column). Opening the chat from the Code sidebar makes it on first
-use (`openProjectChat` in `code.chat.ts`) and shows its `ChatPane` inside
+(unique column). Adding the project in Settings, or opening its chat, makes
+it on first use (`openProjectChat` in `code.chat.ts`) and shows its `ChatPane` inside
 Code at `/code/p/<project>`. Deleting the project leaves a plain bot;
 deleting the bot removes the chat.
 
@@ -48,3 +48,7 @@ they started with.
   coordinator rules come from the section, so they change with the code.
 - Threads the owner starts in the project do not report to the chat; only
   the ones it started or took over with `code_send` do.
+- On the web, a project chat lives only in Code: the Chat sidebar, its
+  phone list and the palette's Bots leave it out, and its `/chats/<id>` link
+  opens `/code/p/<project>` (issue #567). Android lists it with the bots,
+  since it has no project chat screen.

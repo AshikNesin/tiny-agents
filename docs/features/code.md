@@ -17,24 +17,15 @@ rewind).
 
 | Harness         | Instance id   | Runs on                                | Reached through                                         | Owns the transcript                        | Edit and retry a turn |
 | --------------- | ------------- | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------ | --------------------- |
-| **Shelley**     | `shelley`     | the owner's Shelley server             | Shelley's official HTTP/SSE API (`SHELLEY_URL`)         | Shelley's database                         | no                    |
 | **Claude Code** | `claude-code` | the sandbox (VM or container)          | the Claude worker's coding mode, through its SSH tunnel | Claude Code's session files on the sandbox | no                    |
 | **Native**      | `pi`          | the app, with its tools on the sandbox | the bots' agent runtime, in process                     | the agent store                            | yes                   |
 
 A control appears only when the thread's harness has its capability
-(`Capabilities` in `packages/code/src/contracts`). Shelley has no
-approvals, so its threads show no permission chip.
+(`Capabilities` in `packages/code/src/contracts`). Shelley was a third
+harness until [ADR 0057](../adr/0057-drop-shelley.md) removed it.
 
 ## Setup
 
-- **Shelley:** set `SHELLEY_URL` to its address on your tailnet (e.g.
-  `http://100.100.200.200:9999`) and restart.
-  - Shelley has no auth of its own, so never expose it publicly.
-  - Every request sends `X-Exedev-Userid`: exe.dev's `-require-header`
-    guard needs it when you reach Shelley directly over Tailscale.
-  - Every conversation tiny-agents starts or forks is tagged `tiny-agents`,
-    and Code shows only those and their subagents. Conversations started in
-    Shelley's own UI stay there.
 - **Claude Code:** add the Claude plan account in Settings → Models, with a
   sandbox (`SANDBOX_HOST` or `pnpm sandbox:up`), then sign in once from
   Settings → Models → Claude plan. The app sets up the worker on the sandbox
@@ -45,7 +36,7 @@ approvals, so its threads show no permission chip.
 - **A project.** Every thread belongs to a project, so add one repository
   before the first thread (Projects, below).
 
-With no harness configured, the sidebar has no **Chat / Code** switch and
+With no harness configured, the sidebar has no **Code** row and
 bots have no `code_*` tools.
 
 ## The workspace
@@ -54,9 +45,9 @@ Three columns: the thread list, the open thread, and a work pane with four
 tabs: Changes, Pull request, Files and Terminal. `Workspace.tsx` owns the
 layout.
 
-Every action has a key. `?` lists them. `:` opens the Code command menu
-(`CodeCommandMenu.tsx`): this page's commands and its threads, nothing from
-the rest of the app. The command palette (⌘K) also runs them by name. Plain letters act in the app; Shift letters post
+Every action has a key. `?` lists them. `:` opens the command palette, the
+same one as ⌘K: it runs this page's commands by name and jumps to threads,
+bots and the rest of the app. Plain letters act in the app; Shift letters post
 to GitHub. The list of keys is the `commands` array in
 `apps/web/src/client/pages/code/Workspace.tsx` (the workspace) and in
 `PullReview.tsx` (a PR review); `keys.tsx` binds them. The ones used most:
@@ -70,7 +61,7 @@ to GitHub. The list of keys is the `commands` array in
 | `1` `2` `3` `4` | Changes, Pull request, Files, Terminal                 |
 | `` ` `` `\` `[` | Show or hide the terminal, work pane, thread list      |
 | `z`             | Widen the work pane over the thread, and back          |
-| `:` `?`         | Run a command or jump to a thread; list the keys       |
+| `:` `?`         | Open the command palette; list the keys                |
 | `o`             | Open the worktree in Cursor or Zed                     |
 | `f` `a`         | Fix CI, Address comments                               |
 | `P` `M`         | Create the PR (or push to it), committing first; merge |
@@ -111,9 +102,11 @@ A harness that is not connected says so at the foot of the list, above
 `ThreadView.tsx`, `Composer.tsx`, `Transcript.tsx`. The header shows the
 project, the title, the branch and the pull request.
 
-**Start.** `n` (or `/code/new`) opens the new thread dialog: the project
-(the last one used is remembered), the agent when there are several, the
-model and the permission mode, and the task. Enter starts it. The thread
+**Start.** With no thread open, the page is the new thread box
+(`NewThread.tsx`), the way a new chat is: the task, with chips for the
+project (the last one used is remembered), the agent when there are
+several, the model and the permission mode. `n` (or `/code/new`) focuses it,
+and on a phone opens it over the list. Enter starts it. The thread
 gets its own worktree on a new branch from the freshly fetched base branch,
 and its first message starts with one line naming the branch and telling the
 agent to commit but not push.
@@ -125,7 +118,11 @@ agent to commit but not push.
 - A queued message can be edited, sent now or cancelled.
 - `Esc` leaves the composer; `Esc` again stops the agent.
 - `@` completes files and folders in the working directory where the harness
-  can find files, and `/` hints the harness's commands.
+  can find files, and `/` hints the harness's commands, where the harness
+  takes skills its skills (a pick joins the message's skills), and, for
+  Native and Claude Code, the connections and tools a thread can use (a pick
+  is a chip, named at the top of the message). The new thread box
+  has no `/` menu.
 - **+** attaches files and picks skills, where the harness takes them.
 - The model, reasoning and permission chips sit in the composer.
 
@@ -229,9 +226,8 @@ are built by `apps/web/src/client/lib/code/editor.ts`):
   VS Code `vscode-remote` link under Cursor's scheme, in a new window.
 
 The dialog prefills the SSH host from `GET /code/status`, which gives each
-harness an `ssh` target (`code.editor.ts`): Shelley's host from
-`SHELLEY_URL`, the other harnesses' from `SANDBOX_HOST`, `SANDBOX_USER` and
-`SANDBOX_PORT`. The user is `SANDBOX_USER`, else `exedev` (the sandbox
+harness an `ssh` target (`code.editor.ts`) from `SANDBOX_HOST`, `SANDBOX_USER`
+and `SANDBOX_PORT`. The user is `SANDBOX_USER`, else `exedev` (the sandbox
 connection's default), or the app's own OS user when the files live beside
 the app. A loopback host becomes the host the page was opened on, so an app
 on `tiny-agents.exe.xyz` suggests `tiny-agents.exe.xyz`; a page on
@@ -261,20 +257,26 @@ pushes are listed under Auto-fix.
 
 A project is a GitHub repository cloned on the sandbox
 ([ADR 0021](../adr/0021-code-projects-and-worktrees.md),
-[ADR 0022](../adr/0022-github-through-gh-or-a-token.md)). **Settings** at
-the foot of the list opens `/code/settings` (`CodeSettings.tsx`):
+[ADR 0022](../adr/0022-github-through-gh-or-a-token.md)). Code's settings
+are sections of the app's Settings, in a **Code** group shown once a harness
+is set up (`CodeSettings.tsx`, `pages/settings/sections.ts`). **Settings** at
+the foot of the list opens Projects, and the Android app's
+`/code/settings/projects` link lands on the same section:
 
-- **GitHub** (`/code/settings/github`). Either save a fine-grained token
+- **GitHub** (`/settings/github`). Either save a fine-grained token
   for the project's repositories (kept as an `app` vault item for the
   `github` sink; API calls go from this server, and only `git push` runs on
-  the sandbox, with the token on that command's stdin), or sign `gh` in with
+  the sandbox, with the token on that command's stdin, never in its
+  environment, on its command line or in a file, and the credential helper
+  answering `github.com` only, so a rewritten remote or `insteadOf` gets no
+  credential at all), or sign `gh` in with
   `gh auth login` from the Terminal page. The page says which is active and
   whom it acts as, and sets up the optional GitHub App (below).
-- **Projects** (`/code/settings/projects`). **Add a project:** `owner/name`
+- **Projects** (`/settings/projects`). **Add a project:** `owner/name`
   or a GitHub URL, or, with the GitHub App, a list of the repositories it is
   installed on. The app checks the sandbox has `git` (and `gh` without a
   token) and that the credential reaches the repository, then clones it.
-- **A project's page** (`/code/settings/projects/<id>`): its name, base
+- **A project's page** (`/settings/projects?project=<id>`): its name, base
   branch, branch prefix, default agent and model; the script overrides; the
   pull request switches; Auto-fix with its triggers, **Instructions for
   every workflow**, trusted review bots and protected paths; the Auto-fix
@@ -349,7 +351,7 @@ The **Pull request** tab (`PullPanel.tsx`, `PullChecks.tsx`,
 
 An open PR for the thread's branch, or for the branch its worktree has
 checked out, links on its own when a turn ends or the tab opens
-(`linkByBranch` in `code.pulls.ts`). **Link an existing PR**, in the tab's
+(`linkByBranch` in `pulls.service.ts`). **Link an existing PR**, in the tab's
 menu, is for a PR from some other branch.
 
 **Next steps.** When a turn ends, the thread shows the same states as
@@ -373,8 +375,8 @@ Commit and push or Merge on an open PR, Push main, and Archive.
   GitHub can merge the branch, and squash-merges (or the repository's only
   method). Threads opened while it waits are resolved too. It looks every
   30 seconds, and the tab says what it waits for; **Call off** stops it.
-  `armYoloMerge` and `yoloStep` in `code.pulls.ts`, the waiting rule in
-  `code.yolo.ts`.
+  `armYoloMerge` and `yoloStep` in `pulls.service.ts`, the waiting rule in
+  `pulls.yolo.ts`.
 - The **Auto-fix** and **Draft** switches, the pass history, the
   description (**Edit** saves it to GitHub), **Review** (opens a PR review
   of it) and **Unlink**. After a PR merges, the next Publish opens a new
@@ -398,7 +400,7 @@ names are `WORKFLOW_LABEL` in `apps/web/src/shared/code-status.ts`.
 | **Fix issue**         | a new thread whose task contains a link to one of the project's issues |
 | **Review PR**         | `r` in a PR review                                                     |
 
-- **Fix issue.** Paste the issue's link into the new thread dialog. The app
+- **Fix issue.** Paste the issue's link into the new thread box. The app
   reads the issue from GitHub and adds its title and text to the first
   message (`issueFor` in `code.routes.ts`).
 - **By hand.** `POST /code/threads/:id/workflows/:name` starts one pass now.
@@ -426,7 +428,7 @@ review or comment, or a merge conflict, after a quiet period:
   review bots you list. The app's own comments never start a pass. PRs from
   forks are never fixed. Approvals never start a pass.
 - Limits: passes in an hour, passes in a row without you, and minutes a
-  pass may run. The defaults are `DEFAULT_AUTOFIX` in `code.autofix.ts`;
+  pass may run. The defaults are `DEFAULT_AUTOFIX` in `code.projects.ts`;
   each project can change them. Writing in the thread moves a waiting loop
   on.
 - A pass runs in the thread's own permission mode: anything the harness
@@ -434,9 +436,9 @@ review or comment, or a merge conflict, after a quiet period:
 - Pushes (Settings → Notifications): **Auto-fix needs you** and **Pull
   request updates**. None while the thread is on screen.
 
-The pure decision is `decide` in `code.autofix.ts`; `code.passes.ts` runs a
+The pure decision is `decide` in `pulls.autofix.ts`; `pulls.passes.ts` runs a
 pass. Both the loop and the pass are typed machines
-([State machines](../reference/state-machines.md)).
+(`apps/web/src/shared/machines/autofix.ts`, `autofix-pass.ts`).
 
 ## PR reviews
 
@@ -472,7 +474,7 @@ the review to the PR's latest commit. **Close review** removes the review's
 own worktree (never a thread's).
 
 **Daily prune.** Once a day the app removes the review worktrees of other
-people's PRs that sat idle (`code.reviews.prune.ts` owns the schedule and
+people's PRs that sat idle (`reviews.prune.ts` owns the schedule and
 the idle time). It keeps your own
 PRs, PRs a Code thread opened, a thread's worktree, and a checkout with
 uncommitted changes or local commits. A pruned review stays in the list;
@@ -486,7 +488,7 @@ column with **Edit** and **Viewed**. Select line numbers to comment.
 
 **The agent's review (`r`).** **Review with the agent** asks a thread of
 the project's default harness, in the review's worktree, to read the change
-and report (`code.findings.ts`, `shared/review-report.ts`). It does not
+and report (`reviews.findings.ts`, `shared/review-report.ts`). It does not
 change files. When its turn ends the column shows:
 
 - a **brief**: what the change does, what the agent ran, what to read
@@ -532,30 +534,103 @@ review's checkout.
 ## Bots hand off coding
 
 Every bot has the `code` toolkit (`packages/agent/src/toolkits/code.ts`).
-The bot's prompt lists the configured harnesses and the projects.
+The bot's prompt lists the workers that are set up and the projects. A task
+is one thread: one branch and at most one pull request.
 
-| Tool            | Permission | What it does                                                           |
-| --------------- | ---------- | ---------------------------------------------------------------------- |
-| `code_start`    | allow      | Start a thread (`task`, `project`, `harness`, `model`); returns a link |
-| `code_send`     | allow      | Steer or follow up any thread by id (adopts one started elsewhere)     |
-| `code_status`   | allow      | Working or idle, the last answer, and uncommitted changed files        |
-| `code_list`     | allow      | This bot's hand-offs                                                   |
-| `code_models`   | allow      | A harness's ready models, its default first                            |
-| `shelley_start` | allow      | Alias of `code_start` with `harness: shelley` (older prompts)          |
-| `shelley_send`  | allow      | Alias of `code_send` for Shelley ids                                   |
+| Tool         | Permission | What it does                                                               |
+| ------------ | ---------- | -------------------------------------------------------------------------- |
+| `code_start` | allow      | Start a task from a brief (`goal`, `done_when`, `constraints`, `pointers`) |
+| `code_send`  | allow      | Steer or follow up a task (adopts one started elsewhere)                   |
+| `code_read`  | allow      | State, branch, pull request, last answer and uncommitted files             |
+| `code_list`  | allow      | This bot's tasks; in a project chat, the project's open ones               |
+| `code_stop`  | allow      | Stop the running turn; `archive: true` also archives the task              |
 
-`code_start` starts a thread of a project, exactly as the owner's new
-thread does: its own worktree and branch, recorded as a run with trigger
-`bot` (`startOnce` in `code.bots.ts`). `project` is the project's name or
-`owner/name`. It may be left out when there is one project; with several,
-the tool answers with their names. With none, it says to add a repository
-first. The harness is the one named, else the project's default agent, else
-Shelley.
+`task` may be left out of `code_send`, `code_read` and `code_stop`: it then
+means the latest task this chat started or followed up (`taskOf` in
+`code.bots.ts`).
+
+`code_start` starts a thread of a project, recorded as a run with trigger
+`bot` (`startOnce` in `code.bots.ts`). The project is found by `pickProject`:
+the one named (by name, `owner/name` or GitHub URL; a repository that is not
+a project yet is added), else the only project, else the one this chat last
+used; otherwise the tool answers with the names. The worker is the one
+named, else the project's default agent, else Native, else the first one
+that is set up. A worker whose settings are missing is skipped.
+
+### Outside workers
+
+Native and Claude Code run in the sandbox. Amp and T3 Code run somewhere
+else and plug in through the five-verb `CodeWorker` contract
+(`packages/code/src/contracts/worker.ts`, ADR 0084);
+`createWorkerHarness` gives each one a harness, so its tasks appear in the
+Code page with their messages and pull request.
+Their settings are under Settings, Projects, **Outside workers**, and each
+project names where the worker does its work (the project's settings,
+**Outside workers**; `settings.workers`). Such a task has no worktree: the
+app picks a branch that is free on GitHub and tells the worker to push it.
+
+Changes and Files show that branch once the worker has pushed it.
+`threadView` (`code.worktrees.ts`) fetches it into the project's checkout
+(`fetchBranch`) and checks it out detached under `workers/<thread id>`, as a
+pull request review does. The copy is read-only: its range has
+`writable: false`, so editing a file is refused, and the terminal and every
+other action that writes say the worker works on its own machine. Until the
+worker pushes, Changes says it has not pushed the branch yet.
+
+Each worker card shows whether its settings work, not just whether they are
+filled in. The worker's `check` makes one real call: Amp reads the metadata
+of a thread that cannot exist (a "Thread not found" answer means Amp took
+the token), and T3 Code lists one project. The card reads **Checking…**
+until the first answer, then **Connected** or, in red, what went wrong. A
+failed check keeps the worker from new tasks. It runs again every
+`RECHECK_MS` (`worker-harness.ts`), whenever a setting is saved, and from
+**Check connection** (`POST /code/workers/:worker/check`).
+
+A worker that lists its models (`models`) and can switch a thread's model
+(`configure`) gets the composer's model picker: `createWorkerHarness` turns
+on `settings.modelSwitch` and passes a new thread's model to `start` and a
+later change to `configure`. T3 Code lists the models of each provider it
+runs (`orchestrator_capabilities`) and switches with `t3_thread_configure`.
+Amp does neither, so its threads use the model Amp picks.
+
+A worker whose server is an OAuth-protected MCP endpoint declares `signIn`
+on its `CodeWorkerOffer` (`plugins.ts`): which secret setting takes the token
+and which `/mcp` to sign in to. Its card then has **Sign in**
+(`POST /code/workers/:worker/sign-in`), which opens the server's approval
+page in a popup. `apps/web/src/server/api/code/worker-sign-in.ts` runs the MCP authorization flow through
+the MCP SDK's `auth()`: discovery, client registration, PKCE, and the code
+exchange when the page returns to `/code/workers/oauth/callback`. A sign-in
+works once, for the person who started it, within `SIGN_IN_TTL_MS`, and is
+kept only in memory. T3 Code grants no refresh token, so its token lasts the
+30 days T3 Code gives a sign-in, then the card asks to sign in again.
+
+T3 Code lists its projects (`binding.suggest`), so the project's setting is
+a picker (`GET /code/projects/:project/workers/:worker/choices`) with the
+repository's checkouts marked. If the setting is empty, the first task takes
+the only checkout of the repository and saves it (`adoptBinding` in
+`code.projects.ts`); with none or several, the task is refused and the
+choices are named. Amp's personal access token reaches only thread
+endpoints, so Amp's project is typed.
+
+### The finish
+
+When a bot-started turn ends, `finishTurn` (`code.finish.ts`) runs before
+the bot hears of it:
+
+- In the sandbox it runs the project's check command. A failure goes back to
+  the worker with the output, at most `MAX_CHECK_BOUNCES` times in a row;
+  after that the bot is told the check still fails and no pull request is
+  opened.
+- On a pass, or with no check, it commits what is left, pushes and opens the
+  pull request (`publishFinished` in `pulls.service.ts`), unless the project
+  turned off **Open a PR when a bot's task finishes**.
+- For an outside worker it reads the branch from GitHub and opens the pull
+  request from there, or says the branch was never pushed.
 
 The chat shows a hand-off as a card with the live state and **Open in
 Code**. When the turn ends, the outcome arrives once as "Reply from
-<harness>" (untrusted peer text), in the conversation that last asked;
-nothing polls:
+<worker>" (untrusted peer text) with the check result and the pull request,
+in every conversation that asked; nothing polls:
 
 - from the bot's chat: that chat;
 - from a routine run: that run's conversation, unattended and on its token
@@ -563,11 +638,17 @@ nothing polls:
 - from the bot's answer to another bot: that answer's conversation, and what
   the bot says there is relayed back to the bot that asked.
 
-A follow-up (`code_send`) moves the hand-off to the conversation that sent
-it. A finish is recorded as owed before it is sent, so one cut off by a
+A follow-up (`code_send`) from another conversation records its own
+hand-off, so both hear the finish. A finish is recorded as owed before it is sent, so one cut off by a
 restart or a failed send is sent again until it lands; the chat takes it
 once. A replayed `code_start` makes one thread, and a follow-up is armed to
 report back before the harness hears it.
+
+`code_send` and `code_read` reach a thread the calling bot handed off, one
+of the project-scoped bot's project, or, from the owner's own chat, any
+thread by id. In a chat shared with guests, and in a routine run's or
+another bot's answer conversation, every code tool refuses, so untrusted
+input cannot start, steer or read the owner's threads.
 
 Known limits (register row C7):
 
@@ -582,14 +663,20 @@ Known limits (register row C7):
 ## Project chat
 
 Each project has one chat, a bot tied to it (`bots.project_id`), opened from
-the top of the Code sidebar and made on first open (`code.chat.ts`, ADR
-0040). On a phone the chat's menu button goes back to the thread list. It
-coordinates instead of coding: its `project` toolkit
-(`createProjectToolkit` in `packages/agent/src/toolkits/code.ts`) starts and
-follows up threads of that project only, lists them with their state,
-branch and PR (`code_list`), and archives finished ones (`code_resolve`).
-Its toolkits are `PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`, so it has no
-browser or computer.
+the top of the Code sidebar and made when the project is added in Settings
+(once a model is set up) or on first open (`code.chat.ts`, ADR 0040). On a phone the chat's menu button goes back to the thread list. The
+web Chat side leaves project chats out of the owner's bot list and the
+search palette's Bots, and a `/chats/<id>` link to one opens it here
+(`chatBots` in `store/bots.ts`). Its past chats keep their
+`/chats/<id>/history/<chat>` links, and a guest it is shared with still finds
+it in Chat. The Android app still lists them with the other bots. It
+coordinates instead of coding: its `code` toolkit carries the coordinator's
+rules (`coordinatorRules` in `packages/agent/src/toolkits/code.ts`), starts
+and follows up tasks of that project only, lists them with their state,
+branch and PR (`code_list`), and archives finished ones (`code_stop` with
+`archive`). Its toolkits are the plugins' `projectBots` defaults (the code
+plugin gives it `code`) and `CORE_PROJECT_BOT_TOOLKITS` in `bot-toolkits.ts`, so it has
+no browser or computer.
 
 A side panel sits beside the chat (`ProjectPanel.tsx`), shown or hidden
 with the header's Threads button. Its **Threads** tab lists the project's
@@ -616,7 +703,7 @@ points to the thread for the rest.
 
 ## Known gaps
 
-- Shelley and Claude Code threads cannot edit or retry a turn.
+- Claude Code threads cannot edit or retry a turn.
 - A review is its own screen, not a thread; the agent does not review a PR
   on its own when a review is requested.
 - The Android app has no terminal or file editor; it lists, steers,
@@ -634,12 +721,15 @@ points to the thread for the rest.
   - `Capabilities`;
   - `HarnessHost`, what the app gives drivers.
 - **Drivers:** `packages/code/src/drivers/<kind>/`:
-  - `shelley`: one `stream2` connection, the snapshot list, Shelley's wire
-    format normalized, and the usage maths.
   - `claude-code`: the worker's coding mode (`coding.*`) on its own Worker
     connection (`@tiny-agents/claude-worker/client`, shared with the bot
     engine: heartbeat, reconnect, resume, restart detection), SDK messages
-    and session history normalized.
+    and session history normalized. Shared connections reach it as one in-process
+    SDK MCP server per connection (`appServers` in
+    `packages/claude-worker/src/coding.ts`); a call comes back to the app as a
+    `tool_call` event and runs through `claudeCodeTools`
+    (`apps/web/src/server/api/code/code.tools.ts`), answered with
+    `coding.tool_result` (ADR 0042).
   - `pi`: the native harness (below). It takes the agent runtime through
     `PiPort` (`port.ts`), normalizes its chat state, and keeps its threads in
     the app's thread index.
@@ -647,9 +737,16 @@ points to the thread for the rest.
   `ThreadFeed` the whole thread (a snapshot, the full row list, the streaming
   text, state); the feed keeps the event order for every watcher, so no
   driver writes it again.
+- **Thread book:** `packages/code/src/server/book.ts` (ADR 0063). Each
+  driver keeps its threads in one `ThreadBook` on the host's thread index:
+  the per-thread record and its `ThreadFeed`, one work chain and one row
+  write chain per thread, list, create (taken back when the first send
+  fails), archive, rename and the watch scaffolding. The driver adds only
+  what its engine does: load history, send, stop, answer, snapshot, fork and
+  its turn-end handling.
 - **Turn outcome:** `packages/code/src/server/outcome.ts`. Both `outcome()`
   and the `turn_ended` event are `turnOutcome(thread, rows, endedAt)`, so a
-  hand-off finish, `code_status` and a push read the same thing for every
+  hand-off finish, `code_read` and a push read the same thing for every
   harness:
   - the text is the newest turn's last answer (consecutive text rows are
     one answer) or its error (`failed`), cut to a chat-sized excerpt;
@@ -658,7 +755,7 @@ points to the thread for the rest.
     (never an earlier turn's answer). A steer went into the running turn, so
     that turn's answer before it still counts;
   - `endedAt` is when the harness last wrote to the turn, on its own record
-    (Shelley's newest agent or error message, Claude Code's newest result),
+    (Claude Code's newest result, Native's newest message),
     and is absent while the thread works.
 
   `turn_ended` fires once the harness is idle (a steer Claude Code runs as
@@ -666,7 +763,10 @@ points to the thread for the rest.
   the watcher only reads it.
 
 - **App:** `apps/web/src/server/api/code/`:
-  - `code.registry.ts`: which harnesses run, from env.
+  - `code.registry.ts`: which harnesses run: Native from env, and each
+    plugin's `codeHarness` (Claude Code's is in
+    `apps/web/src/server/api/claude-code/claude-code.code.ts`, so it runs
+    only with `PLUGINS=claude-code`).
   - `code.hub.ts`: starts every instance, caches the decorated lists, counts
     viewers.
   - `code.watcher.ts`: delivers hand-off finishes and sends pushes.
@@ -676,17 +776,17 @@ points to the thread for the rest.
   - `code.runs.ts`: runs (`code_runs`), one per turn the owner, a workflow
     or a bot started.
   - `code.rewind.ts`: edit and retry a turn, and Undo.
-  - `code.findings.ts`: the agent's review of a PR and its findings.
+  - `code.lifecycle.ts`: archive, rename and delete a thread. Each call does
+    the harness call, the row write and the list refresh, so routes, bots and
+    reviews do not repeat them.
   - `code.bots.ts`: the bots' `CodeStore`.
-  - `code.store.ts`: the tables.
+  - `code.store.ts`: the thread index and follow state.
+  - `code.handoffs.ts`: bot hand-offs. `startHandoff` claims a start, then
+    records its thread or drops the claim. `armHandoff` adopts or reopens a
+    thread for a bot's send and returns how to undo that if the send fails.
   - `code.projects.ts`, `code.workspace.ts`: projects, and git on the
     sandbox (worktrees, base-branch diffs, the push rules).
   - `code.github.ts`: the GitHub client and git credential, from Settings.
-  - `code.pulls.ts`, `code.pulls.store.ts`: PR links, Publish, the
-    reconcile chain (`code-pr-reconcile`) and the PR tab.
-  - `code.autofix.ts` (the pure `decide`), `code.passes.ts` (a pass).
-  - `code.checks.ts`: a check's log excerpt for the PR tab (`GET
-    /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
   - `code.checkpoints.ts`: per-turn checkpoints and revert.
   - `code.review.ts`: line comments, viewed marks and file saves for the
     Changes pane and a PR review.
@@ -694,17 +794,42 @@ points to the thread for the rest.
     is open, one poll per directory reads its change stamp and
     `GET /code/threads/:id/changes` pushes a version when it moves.
   - `code.webhook.ts`: the GitHub App's signed webhook (public).
-  - `code.reviews.ts`: PR reviews (open, the assistant's first question,
-    pending GitHub comments, submit, the PR's conversations, close), with `/code/reviews` routes in `code.projects.routes.ts`.
-  - `code.projects.routes.ts`: `/api/v1/code/{projects,github,reviews}` and
-    a thread's `pr`, `publish`, `review`, `files`, `terminal` and
-    `workflows` routes. `rewind` is in `code.routes.ts`.
+  - `code.projects.routes.ts`: `/api/v1/code/{projects,github}` and a
+    thread's `checkpoints`, `review`, `files` and `terminal` routes.
+    `rewind` is in `code.routes.ts`.
+- **Pulls:** `apps/web/src/server/api/pulls/`, its own feature:
+  - `pulls.routes.ts`: a thread's `pr`, `publish`, `push-base` and
+    `workflows` routes.
+  - `pulls.service.ts`, `pulls.store.ts`, `pulls.view.ts`: PR links,
+    Publish, YOLO Merge and the PR tab.
+  - `pulls.reconcile.ts`: the reconcile chain (`code-pr-reconcile`).
+  - `pulls.autofix.ts` (the pure `decide`), `pulls.passes.ts` (a pass),
+    `pulls.yolo.ts` (what YOLO Merge waits for).
+  - Pulls hears Code through the hub: turn ends (`onEvent`), and owner
+    input, archive and delete (`onThreadChange`, `ThreadChange` in
+    `code.hub.ts`), and the webhook's pull request deliveries through
+    `hearPullChanges` in `code.webhook.ts`, so Code imports nothing from
+    Pulls (R11).
+  - `pulls.checks.ts`: a check's log excerpt for the PR tab (`GET
+    /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
+- **Reviews:** `apps/web/src/server/api/reviews/`, its own feature:
+  - `reviews.routes.ts`: `/api/v1/code/reviews`.
+  - `reviews.service.ts`: PR reviews (open, the assistant's first question,
+    pending GitHub comments, submit, the PR's conversations, close).
+  - `reviews.findings.ts`: the agent's review of a PR and its findings.
+  - `reviews.inbox.ts`: the review list; `reviews.prune.ts`: frees idle
+    review checkouts.
+  - Reviews lends its worktrees to Code's resolver (`worktreeOf` and
+    `lendWorktrees` in `code.worktrees.ts`), which answers a thread's or a
+    `review:<id>`'s diff range and comments, and lets go of a thread's
+    worktree it borrowed when that thread is archived or deleted
+    (`onThreadChange`), so Code imports nothing from Reviews (R11).
 - **Tables:**
   - `code_threads`: every thread, under its own id, with its project,
     branch, worktree, harness address and how far you have read it.
   - `code_runs`: the runs of a thread, with their trigger and workflow.
   - `code_handoffs`: the hand-offs, `starting → running → finished`
-    compare-and-set, each with the conversation that last asked.
+    compare-and-set, each with the conversation that asked.
   - `code_handoff_finishes`: finishes owed to bots, until delivered.
   - `code_projects`; `code_pull_requests` (a cache of GitHub plus the
     Auto-fix loop); `code_autofix_passes`; `code_pr_comments` (the app's own
@@ -714,10 +839,12 @@ points to the thread for the rest.
     `code_findings` (the agent's findings in a review).
 - **Client:**
   - `lib/code/`: API, live thread hook, the status-grouped list, tool
-    folding.
+    folding. `reviews.ts` owns a PR review's reads and writes: open,
+    close, update, the agent's review, deciding a finding and the Reviews
+    list settings.
   - `store/code.ts`: the app-wide list stream.
-  - `pages/code/`: the workspace (`Workspace.tsx`); `CodeSettings.tsx` is
-    `/code/settings`.
+  - `pages/code/`: the workspace (`Workspace.tsx`); `CodeSettings.tsx` holds
+    the Projects, GitHub and Reviews sections of `/settings`.
 
 - **Git reads:** `@tiny-agents/git` (`packages/git`), one module for both
   panels and every harness (ADR 0025): the project workspace runs it over
@@ -729,8 +856,7 @@ points to the thread for the rest.
 A thread's stream (`GET /code/threads/:id/events`) starts with a snapshot.
 After that it upserts rows by id and sends partial text and state, so a
 reload or reconnect never loses or duplicates a row. When a driver may have
-missed events (Shelley's stream reconnects, the Claude worker restarts or
-skips ahead), its watchers start over from a fresh snapshot, followed by the
+missed events (the Claude worker restarts or skips ahead), its watchers start over from a fresh snapshot, followed by the
 streaming text if a turn is still running.
 
 ## The native harness
@@ -746,8 +872,22 @@ chat bots use, with a working directory and five coding tools.
 - **Permission modes** are the Tool gate's per-tool permissions
   (`codingSelection`): Default asks before `write`, `edit` and `bash`;
   Accept edits asks before `bash` only; Plan takes the three away and tells
-  the agent to plan; Bypass asks for nothing. A call that asks is an
+  the agent to plan; YOLO (`bypassPermissions`) asks for nothing. A call that asks is an
   approval card, and the agent's own question is a question card.
+- **Connections:** every connection shared with every bot (`allBots`), or
+  switched on for at least one bot, is offered, deferred behind
+  `tool_search`, with Settings > Tools deciding allow, ask or off
+  ([ADR 0042](../adr/0042-code-threads-use-shared-connections.md),
+  [ADR 0046](../adr/0046-code-threads-reach-what-any-bot-reaches.md)).
+  The mode's permissions cover only the coding tools.
+- **Skills:** every skill a bot can use (shared with every bot, or on for
+  at least one, a bot's own saved skills included) is listed by name and
+  description, and `load_skill` reads one; `save_skill` is off (ADR 0042).
+  The composer lists those plus the workspace repo's
+  `<repo>/.agents/skills` and `<repo>/.claude/skills` (`nativeSkills` in
+  `code.tools.ts`). A picked skill is sent
+  as `/skill-name` at the start of the message, and the coding prompt tells the
+  agent to read a repo skill's `<skill>/SKILL.md` for a name it does not have.
 - **While it works:** a message steers (it joins after the running tool
   round, and waits in the queue until then) or is held with the queue
   button. A held message can be sent now, which makes it a steer, or
@@ -768,10 +908,12 @@ chat bots use, with a working directory and five coding tools.
 1. Add a driver folder `packages/code/src/drivers/<kind>/`:
    - a factory returning a `HarnessInstance`;
    - a normalizer to `TranscriptItem`s;
-   - a `ThreadFeed` per watched thread for `watchThread`, fed the full row
-     list and state (not diffs);
+   - a `ThreadBook` (`server/book.ts`) for its threads; its records carry
+     the `ThreadFeed` that `watchThread` feeds the full row list and state
+     (not diffs);
    - honest capabilities.
-2. Add one entry in `code.registry.ts`, with its config.
+2. Return its instance from a plugin's `codeHarness` surface (see
+   `apps/web/src/server/plugins.ts`), with its config.
 3. Make the tests pass: `capabilityProblems(instance)`,
    `threadEventProblems(events)` (on what a watcher received) and
    `turnOutcomeProblems(snapshot, outcome, ended)` must be empty, the shared
@@ -782,9 +924,6 @@ chat bots use, with a working directory and five coding tools.
 
 ## Testing
 
-- **Shelley:** server tests run against a fake Shelley speaking the real wire
-  format (`tests/server/code/shelley/`), and normalizer tests use payloads
-  captured from a real Shelley (`tests/fixtures/shelley/`).
 - **App layer:** tested against an in-memory harness
   (`tests/server/code/fake-harness.ts`) to show it never depends on a
   particular harness.
@@ -793,11 +932,3 @@ chat bots use, with a working directory and five coding tools.
 - **Native:** the driver runs on the real agent runtime with a scripted
   model (`tests/server/code/pi/`), and the tools against the fake sandbox
   SSH server (`tests/server/app/agent/coding-toolkit.test.ts`).
-- **Shelley by hand:** run Shelley with its keyless test model:
-
-```bash
-shelley -predictable-only -db /tmp/shelley.db serve -port 9000
-```
-
-Then send `bash: ls`, `subagent: lint bash: echo ok`, `patch success`,
-`delay: 10` (steer or queue while it runs) or `tool smorgasbord`.

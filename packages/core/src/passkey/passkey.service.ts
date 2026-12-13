@@ -131,31 +131,24 @@ export async function verifyRegistration({
   const name =
     credentialName || generateDeviceName(response.authenticatorAttachment, credential.transports);
 
-  let passkey: Passkey | undefined;
-  try {
-    const inserted = await db
-      .insert(passkeys)
-      .values({
-        userId,
-        credentialId: credential.id,
-        publicKey: Buffer.from(credential.publicKey),
-        counter: credential.counter ?? 0,
-        deviceType: credentialDeviceType ?? null,
-        backedUp: Boolean(credentialBackedUp),
-        transports: credential.transports ?? [],
-        credentialName: name,
-      })
-      .returning();
-    passkey = inserted[0];
-  } catch (error) {
-    if (/UNIQUE constraint failed/.test(error instanceof Error ? error.message : String(error))) {
-      throw Boom.conflict("This passkey is already registered");
-    }
-    throw error;
-  }
+  const [passkey] = await db
+    .insert(passkeys)
+    .values({
+      userId,
+      credentialId: credential.id,
+      publicKey: Buffer.from(credential.publicKey),
+      counter: credential.counter ?? 0,
+      deviceType: credentialDeviceType ?? null,
+      backedUp: Boolean(credentialBackedUp),
+      transports: credential.transports ?? [],
+      credentialName: name,
+    })
+    .onConflictDoNothing({ target: passkeys.credentialId })
+    .returning();
+  if (!passkey) throw Boom.conflict("This passkey is already registered");
 
-  logger.info({ userId, passkeyId: passkey!.id, credentialName: name }, "Passkey registered");
-  return toSummary(passkey!, await countPasskeys(userId));
+  logger.info({ userId, passkeyId: passkey.id, credentialName: name }, "Passkey registered");
+  return toSummary(passkey, await countPasskeys(userId));
 }
 
 export async function generateAuthenticationOptions(

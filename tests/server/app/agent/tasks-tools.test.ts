@@ -31,7 +31,7 @@ function memoryStore(): MemoryStore {
   let n = 0;
   return {
     calls,
-    async create(input) {
+    async create(_conversationId, input) {
       calls.push(`create:${input.title}`);
       for (const row of rows.values()) {
         if (row.sourceKeyRef === input.idempotencyKey) return row;
@@ -49,11 +49,11 @@ function memoryStore(): MemoryStore {
       rows.set(row.id, row);
       return row;
     },
-    async list(filter) {
+    async list(_conversationId, filter) {
       calls.push(`list:${filter?.status ?? "open"}`);
       return [...rows.values()].filter((r) => (filter?.status ? r.status === filter.status : true));
     },
-    async update(id, input) {
+    async update(_conversationId, id, input) {
       calls.push(`update:${id}`);
       const row = rows.get(id);
       if (!row) return undefined;
@@ -62,7 +62,7 @@ function memoryStore(): MemoryStore {
       else if (input.status) row.completedAt = null;
       return row;
     },
-    async remove(id) {
+    async remove(_conversationId, id) {
       calls.push(`remove:${id}`);
       return rows.delete(id);
     },
@@ -123,9 +123,9 @@ function reduce(events: ChatEvent[]): ChatState | undefined {
 describe("task tools (durable chat turns)", () => {
   it("list_tasks defaults to open tasks and still renders every status on request", async () => {
     const store = memoryStore();
-    const open = await store.create({ idempotencyKey: "k-open", title: "Open" });
-    await store.create({ idempotencyKey: "k-open2", title: "Second" });
-    await store.update((await store.create({ idempotencyKey: "k-done", title: "Done" })).id, {
+    const open = await store.create(1, { idempotencyKey: "k-open", title: "Open" });
+    await store.create(1, { idempotencyKey: "k-open2", title: "Second" });
+    await store.update(1, (await store.create(1, { idempotencyKey: "k-done", title: "Done" })).id, {
       status: "done",
     });
     const capability = createTasksToolkit(store);
@@ -163,7 +163,7 @@ describe("task tools (durable chat turns)", () => {
 
   it("list_tasks filters by status through the same store", async () => {
     const store = memoryStore();
-    await store.create({ idempotencyKey: "k1", title: "One" });
+    await store.create(1, { idempotencyKey: "k1", title: "One" });
     const { state } = await settled(store, [
       fauxAssistantMessage([fauxToolCall("list_tasks", {})]),
       fauxAssistantMessage([fauxText("You have one open task")]),
@@ -175,10 +175,10 @@ describe("task tools (durable chat turns)", () => {
 
   it("a replayed create with the same key stores the task only once", async () => {
     const store = memoryStore();
-    const first = await store.create({ idempotencyKey: "call-1", title: "once" });
-    const second = await store.create({ idempotencyKey: "call-1", title: "once" });
+    const first = await store.create(1, { idempotencyKey: "call-1", title: "once" });
+    const second = await store.create(1, { idempotencyKey: "call-1", title: "once" });
     expect(second.id).toBe(first.id);
-    expect(await store.list()).toHaveLength(1);
+    expect(await store.list(1)).toHaveLength(1);
   });
 
   it("does not key creates on the provider's tool call id (reused or empty ids)", async () => {
@@ -192,7 +192,7 @@ describe("task tools (durable chat turns)", () => {
       fauxAssistantMessage([fauxToolCall("create_task", { title: "Other bot" }, { id: "" })]),
       fauxAssistantMessage([fauxText("Created it")]),
     ]);
-    expect((await store.list()).map((task) => task.title).sort()).toEqual([
+    expect((await store.list(1)).map((task) => task.title).sort()).toEqual([
       "First",
       "Other bot",
       "Second",
@@ -206,19 +206,19 @@ describe("task tools (durable chat turns)", () => {
       args: { title: "Exactly once" },
     });
     expect(store.calls.filter((call) => call === "create:Exactly once")).toHaveLength(2);
-    expect(await store.list()).toHaveLength(1);
+    expect(await store.list(1)).toHaveLength(1);
     expect(reply).toMatch(/^Created task \[t1\] Exactly once/);
   }, 30_000);
 
   it("reports an interrupted delete as done when its rerun finds the row gone", async () => {
     const store = memoryStore();
-    await store.create({ idempotencyKey: "seed", title: "Doomed" });
+    await store.create(1, { idempotencyKey: "seed", title: "Doomed" });
     const reply = await interruptAndResume(store, "remove", {
       name: "delete_task",
       args: { id: "t1" },
     });
     expect(store.calls.filter((call) => call === "remove:t1")).toHaveLength(2);
-    expect(await store.list()).toHaveLength(0);
+    expect(await store.list(1)).toHaveLength(0);
     expect(reply).toBe("Deleted task t1.");
   }, 30_000);
 });
@@ -236,8 +236,8 @@ async function interruptAndResume(
   let effects = 0;
   const flaky: MemoryStore = {
     ...store,
-    create: async (input) => {
-      const row = await store.create(input);
+    create: async (conversationId, input) => {
+      const row = await store.create(conversationId, input);
       effects++;
       if (interrupt && method === "create") {
         interrupt = false;
@@ -246,8 +246,8 @@ async function interruptAndResume(
       }
       return row;
     },
-    remove: async (id) => {
-      const removed = await store.remove(id);
+    remove: async (conversationId, id) => {
+      const removed = await store.remove(conversationId, id);
       effects++;
       if (interrupt && method === "remove") {
         interrupt = false;

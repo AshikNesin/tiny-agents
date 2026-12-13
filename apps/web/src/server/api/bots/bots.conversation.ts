@@ -1,6 +1,9 @@
+import { parseJson } from "@tiny-agents/std";
+import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import {
+  MessageRefusedError,
   SKIP_REPLY,
   type AgentRuntime,
   type AttachmentRef,
@@ -10,6 +13,8 @@ import {
   type ToolPermission,
 } from "@tiny-agents/agent";
 import { db, bots } from "../../db";
+import { reachedConnections, reachedSkills } from "./bot-reach";
+import { botPermissions, ownerToolPermissions } from "./tool-permissions";
 import type { BotData } from "../../../shared/api/bots";
 import type { BrowserProfile } from "../../../shared/api/live";
 import { resolveAttachments } from "../uploads/uploads.attach";
@@ -58,21 +63,19 @@ export type BotWithLinks = BotRow & {
 };
 
 const withLinks = {
-  skills: { columns: { skillId: true } },
-  connections: {
-    columns: { connectionId: true },
-    with: {
-      connection: { columns: { slug: true, toolsCache: true, disabledTools: true } },
-    },
-  },
   guests: { columns: { userId: true } },
 } as const;
 
-function parseJson<T>(raw: string, fallback: T): T {
+const toolPermissionsSchema: z.ZodType<Record<string, ToolPermission>> = z.record(
+  z.string(),
+  z.enum(["allow", "ask", "off"]),
+);
+
+function storedToolPermissions(raw: string): Record<string, ToolPermission> {
   try {
-    return JSON.parse(raw) as T;
+    return parseJson("A bot's tool permissions", raw, toolPermissionsSchema);
   } catch {
-    return fallback;
+    return {};
   }
 }
 
@@ -80,7 +83,7 @@ export function toBot(row: BotWithLinks): Bot {
   const { skills, connections, guests, ...bot } = row;
   return {
     ...bot,
-    toolPermissions: parseJson<Record<string, ToolPermission>>(row.toolPermissions, {}),
+    toolPermissions: storedToolPermissions(row.toolPermissions),
     skillIds: skills?.map((link) => link.skillId) ?? [],
     connectionIds: connections?.map((link) => link.connectionId) ?? [],
     connectionCapabilities:
@@ -92,12 +95,20 @@ export function toBot(row: BotWithLinks): Bot {
 export async function findBotRow(id: string): Promise<BotWithLinks> {
   const bot = await db.query.bots.findFirst({ where: eq(bots.id, id), with: withLinks });
   if (!bot) throw Boom.notFound("Bot not found");
-  return bot;
+  const [connections, skills] = await Promise.all([reachedConnections(bot), reachedSkills(bot)]);
+  return {
+    ...bot,
+    connections: connections.map(({ id: connectionId, slug, toolsCache, disabledTools }) => ({
+      connectionId,
+      connection: { slug, toolsCache, disabledTools },
+    })),
+    skills: skills.map((skill) => ({ skillId: skill.id })),
+  };
 }
 
 export type BotConversationRuntime = Pick<
   AgentRuntime,
-  "createConversation" | "configure" | "submit" | "catalog" | "setYolo"
+  "createConversation" | "configure" | "submit" | "catalog" | "setYolo" | "listCapabilities"
 >;
 
 export interface BotDraft {
@@ -109,20 +120,16 @@ export interface BotDraft {
   yoloByDefault?: boolean;
 }
 
-export const ROUTINE_RUN_TOKEN_BUDGET = 500_000;
+const OWNER_CHAT_TOOLKIT = "questions";
 
-const ROUTINE_RUN_GUIDANCE =
-  "This conversation runs one scheduled routine run, and nobody watches it live: you cannot " +
-  "ask the owner anything here. It starts fresh each run: earlier runs' conversations are not " +
-  "here, only the short results the prompt quotes. Keep the run lean: fetch only what the task " +
-  "needs, prefer small, specific tool results, and stop once you have the answer; a run has a " +
-  "token budget and is cut off when it spends it. " +
-  "Your reply is recorded as the run's result, but nobody is told it: to tell the owner " +
-  "something, call message_owner, and send nothing when there is nothing new. " +
-  "If a run cannot do its job until the owner fixes something " +
-  "(a missing vault login, an account you cannot reach, an approval routines cannot get), " +
-  "call report_routine_blocked with what they need to do, then reply in a sentence. If there " +
-  "was simply nothing to do this time, just say so; that is not blocked.";
+export const UNATTENDED_TOKEN_BUDGET = 500_000;
+
+interface UnattendedRun {
+  guidance: string;
+  budgetTokens: number;
+  tools?: readonly string[];
+  modelId?: string | null;
+}
 
 const BOT_MESSAGE_GUIDANCE =
   "This conversation answers one message from another bot, and nobody watches it live: you " +
@@ -131,10 +138,37 @@ const BOT_MESSAGE_GUIDANCE =
   "with what it needs. Keep it lean: fetch only what the answer needs, and stop once you have " +
   "it; this conversation has a token budget and is cut off when it spends it.";
 
-type Unattended = false | "routine" | "bot-message";
+type Unattended = false | "bot-message" | UnattendedRun;
 
-function unattendedGuidance(unattended: Exclude<Unattended, false>): string {
-  return unattended === "routine" ? ROUTINE_RUN_GUIDANCE : BOT_MESSAGE_GUIDANCE;
+function unattendedRun(unattended: Unattended): UnattendedRun | undefined {
+  if (unattended === false) return undefined;
+  if (unattended === "bot-message") {
+    return { guidance: BOT_MESSAGE_GUIDANCE, budgetTokens: UNATTENDED_TOKEN_BUDGET };
+  }
+  return unattended;
+}
+
+type ConfigRuntime = Pick<AgentRuntime, "catalog"> &
+  Partial<Pick<AgentRuntime, "listCapabilities">>;
+
+function onlyTools(
+  enabled: readonly string[],
+  keep: readonly string[],
+  rt: ConfigRuntime,
+): Record<string, ToolPermission> {
+  if (!rt.listCapabilities) {
+    throw new Error("A run limited to its tools needs a runtime that lists capabilities");
+  }
+  const kept = new Set(keep);
+  const ids = new Set(enabled);
+  const off: Record<string, ToolPermission> = {};
+  for (const capability of rt.listCapabilities()) {
+    if (!ids.has(capability.id)) continue;
+    for (const tool of capability.tools) {
+      if (!kept.has(tool.name)) off[tool.name] = "off";
+    }
+  }
+  return off;
 }
 
 export function sharedChatGuidance(names: string[]): string {
@@ -150,41 +184,71 @@ export function sharedChatGuidance(names: string[]): string {
 
 function agentConfig(
   bot: BotDraft & { connections?: ConnectionLink[] },
-  rt: Pick<AgentRuntime, "catalog">,
+  rt: ConfigRuntime,
   unattended: Unattended = false,
   participants: string[] = [],
 ): BotAgentConfig {
+  const run = unattendedRun(unattended);
+  const enabled = botToolkits(
+    {
+      modelId: bot.modelId,
+      projectId: bot.projectId ?? null,
+      connections: bot.connections?.map((link) => link.connection),
+    },
+    rt.catalog,
+  );
+  const permissions = run?.tools
+    ? { ...bot.toolPermissions, ...onlyTools(enabled, run.tools, rt) }
+    : bot.toolPermissions;
   return {
-    modelId: botModelId(rt.catalog, bot.modelId),
-    systemPrompt: unattended
-      ? [bot.systemPrompt.trim(), unattendedGuidance(unattended)].filter(Boolean).join("\n\n")
+    modelId: botModelId(rt.catalog, run?.modelId || bot.modelId),
+    systemPrompt: run
+      ? [bot.systemPrompt.trim(), run.guidance].filter(Boolean).join("\n\n")
       : participants.length > 0
         ? [bot.systemPrompt.trim(), sharedChatGuidance(participants)].filter(Boolean).join("\n\n")
         : bot.systemPrompt,
     capabilities: {
-      enabled: botToolkits(
-        {
-          modelId: bot.modelId,
-          projectId: bot.projectId ?? null,
-          connections: bot.connections?.map((link) => link.connection),
-        },
-        rt.catalog,
-      ),
-      permissions: bot.toolPermissions,
+      enabled,
+      permissions,
       ...(bot.autoReview ? { autoReview: true } : {}),
-      ...(unattended ? { unattended: true, budgetTokens: ROUTINE_RUN_TOKEN_BUDGET } : {}),
+      ...(run ? { unattended: true, budgetTokens: run.budgetTokens } : {}),
     },
   };
 }
 
 async function rowConfig(
   row: BotWithLinks,
-  rt: Pick<AgentRuntime, "catalog">,
+  rt: ConfigRuntime,
   unattended: Unattended = false,
 ): Promise<BotAgentConfig> {
   const participants =
     !unattended && (row.guests?.length ?? 0) > 0 ? await participantNames(row.id) : [];
-  return agentConfig({ ...toBot(row), connections: row.connections }, rt, unattended, participants);
+  const bot = toBot(row);
+  const toolPermissions = botPermissions(await ownerToolPermissions(), bot.toolPermissions);
+  return agentConfig(
+    { ...bot, toolPermissions, connections: row.connections },
+    rt,
+    unattended,
+    participants,
+  );
+}
+
+export async function outsideCallerConfig(id: string, rt: ConfigRuntime): Promise<BotAgentConfig> {
+  const row = await findBotRow(id);
+  const bot = toBot(row);
+  const toolPermissions = botPermissions(await ownerToolPermissions(), bot.toolPermissions);
+  const config = agentConfig(
+    { ...bot, toolPermissions, autoReview: false, systemPrompt: "", connections: row.connections },
+    rt,
+  );
+  const capabilities = config.capabilities!;
+  return {
+    ...config,
+    capabilities: {
+      ...capabilities,
+      enabled: capabilities.enabled.filter((id) => id !== OWNER_CHAT_TOOLKIT),
+    },
+  };
 }
 
 export async function startBotConversation(
@@ -221,9 +285,14 @@ export interface BotSubmission {
   whenBusy?: "steer" | "followUp";
 }
 
+function refusedByPlugin(error: unknown): never {
+  if (error instanceof MessageRefusedError) throw Boom.unprocessable(error.message);
+  throw error;
+}
+
 export interface SubmitTarget {
   unattendedConversationId: string;
-  unattended: Exclude<Unattended, false>;
+  unattended?: "bot-message";
 }
 
 export async function submitToBot(
@@ -236,16 +305,21 @@ export async function submitToBot(
   const resolved = await resolveAttachments(submission, modelSeesImages(rt.catalog, row.modelId));
   await sentInBot(submission.attachments ?? [], row.id);
   const conversation = conversationRef(target?.unattendedConversationId ?? row.conversationId);
-  await rt.configure(conversation, await rowConfig(row, rt, target?.unattended ?? false));
-  await rt.submit(conversation, {
-    requestId: submission.requestId,
-    text: resolved.text,
-    ...(resolved.images ? { images: resolved.images } : {}),
-    ...(resolved.attachments ? { attachments: resolved.attachments } : {}),
-    ...(submission.peer ? { peer: submission.peer } : {}),
-    ...(submission.author ? { author: submission.author } : {}),
-    ...(submission.whenBusy ? { whenBusy: submission.whenBusy } : {}),
-  });
+  const keepsItsRun = target !== undefined && target.unattended === undefined;
+  if (!keepsItsRun) {
+    await rt.configure(conversation, await rowConfig(row, rt, target?.unattended ?? false));
+  }
+  await rt
+    .submit(conversation, {
+      requestId: submission.requestId,
+      text: resolved.text,
+      ...(resolved.images ? { images: resolved.images } : {}),
+      ...(resolved.attachments ? { attachments: resolved.attachments } : {}),
+      ...(submission.peer ? { peer: submission.peer } : {}),
+      ...(submission.author ? { author: submission.author } : {}),
+      ...(submission.whenBusy ? { whenBusy: submission.whenBusy } : {}),
+    })
+    .catch(refusedByPlugin);
   return {
     bot: toBot(row),
     ...(resolved.attachments ? { attachments: resolved.attachments } : {}),

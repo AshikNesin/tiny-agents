@@ -314,18 +314,32 @@
             ]
           },
           {
-            "id": "tool-search",
+            "id": "tools",
             "kind": "toolkit",
-            "name": "Tool search",
-            "description": "Loads deferred tools on demand",
+            "name": "Tools",
+            "description": "Run multi-step QuickJS codemode scripts and discover or invoke cataloged tools",
             "auto": true,
             "tools": [
               {
-                "name": "tool_search",
+                "name": "codemode",
+                "label": "Ran script",
+                "askLabel": "run a script",
+                "description": "Run a durable QuickJS script that orchestrates tools",
+                "allowByDefault": true
+              },
+              {
+                "name": "find_tools",
                 "label": "Searched tools",
                 "askLabel": "search tools",
-                "description": "Load deferred tools",
+                "description": "Search available cataloged tools",
                 "readOnly": true
+              },
+              {
+                "name": "call_tool",
+                "label": "Called tool",
+                "askLabel": "call a tool",
+                "description": "Invoke a cataloged tool by name",
+                "allowByDefault": true
               }
             ]
           },
@@ -334,6 +348,7 @@
             "kind": "toolkit",
             "name": "Bots",
             "description": "Message other bots",
+            "cataloged": true,
             "tools": [
               {
                 "name": "message_bot",
@@ -344,10 +359,77 @@
             ]
           },
           {
+            "id": "skills",
+            "kind": "skills",
+            "name": "Skills",
+            "description": "Reusable instructions from your skill library",
+            "cataloged": true,
+            "tools": [
+              {
+                "name": "load_skill",
+                "label": "Using skill",
+                "askLabel": "use a skill",
+                "description": "Load a skill",
+                "readOnly": true
+              },
+              {
+                "name": "read_skill_file",
+                "label": "Read skill file",
+                "askLabel": "read a skill file",
+                "description": "Read a skill's file",
+                "readOnly": true
+              },
+              {
+                "name": "save_skill",
+                "label": "Saved skill",
+                "askLabel": "save a skill",
+                "description": "Save a workflow as a skill",
+                "askOnly": true
+              }
+            ]
+          },
+          {
+            "id": "memory",
+            "kind": "toolkit",
+            "name": "Memory",
+            "description": "Markdown memory pages shared across bots (USER.md, shared/) and per bot (MEMORY.md, topics/)",
+            "cataloged": true,
+            "tools": [
+              {
+                "name": "memory_read",
+                "label": "Read memory",
+                "askLabel": "read memory",
+                "description": "Read a memory page or list all pages",
+                "readOnly": true
+              },
+              {
+                "name": "memory_write",
+                "label": "Updated memory",
+                "askLabel": "update memory",
+                "description": "Write or update a Markdown memory page",
+                "allowByDefault": true
+              },
+              {
+                "name": "memory_search",
+                "label": "Searched memory",
+                "askLabel": "search memory",
+                "description": "Search memory pages by keyword",
+                "readOnly": true
+              },
+              {
+                "name": "memory_delete",
+                "label": "Deleted memory",
+                "askLabel": "delete a memory page",
+                "description": "Delete a memory page"
+              }
+            ]
+          },
+          {
             "id": "tasks",
             "kind": "toolkit",
             "name": "Tasks",
             "description": "Create and manage your tasks",
+            "cataloged": true,
             "tools": [
               {
                 "name": "create_task",
@@ -387,6 +469,7 @@
             "kind": "toolkit",
             "name": "Routines",
             "description": "Schedule recurring or one-time routines for the owner",
+            "cataloged": true,
             "tools": [
               {
                 "name": "create_routine",
@@ -438,51 +521,32 @@
             ]
           },
           {
-            "id": "skills",
-            "kind": "skills",
-            "name": "Skills",
-            "description": "Reusable instructions from your skill library",
-            "tools": [
-              {
-                "name": "load_skill",
-                "label": "Using skill",
-                "askLabel": "use a skill",
-                "description": "Load a skill",
-                "readOnly": true
-              },
-              {
-                "name": "read_skill_file",
-                "label": "Read skill file",
-                "askLabel": "read a skill file",
-                "description": "Read a skill's file",
-                "readOnly": true
-              },
-              {
-                "name": "save_skill",
-                "label": "Saved skill",
-                "askLabel": "save a skill",
-                "description": "Save a workflow as a skill",
-                "askOnly": true
-              }
-            ]
-          },
-          {
-            "id": "memory",
+            "id": "artifacts",
             "kind": "toolkit",
-            "name": "Memory",
-            "description": "Long-term memories this bot keeps about the owner",
+            "name": "Artifacts",
+            "description": "Create, revise and read the bot's documents, pages and diagrams",
+            "cataloged": true,
             "tools": [
               {
-                "name": "remember",
-                "label": "Saved memory",
-                "askLabel": "save a memory",
-                "description": "Remember a fact about the owner"
+                "name": "artifact_write",
+                "label": "Saved artifact",
+                "askLabel": "save an artifact",
+                "description": "Create an artifact, or replace one whole",
+                "allowByDefault": true
               },
               {
-                "name": "forget",
-                "label": "Forgot memory",
-                "askLabel": "forget a memory",
-                "description": "Forget a fact about the owner"
+                "name": "artifact_edit",
+                "label": "Edited artifact",
+                "askLabel": "edit an artifact",
+                "description": "Change part of an artifact",
+                "allowByDefault": true
+              },
+              {
+                "name": "artifact_read",
+                "label": "Read artifact",
+                "askLabel": "read an artifact",
+                "description": "Read an artifact, or list them",
+                "readOnly": true
               }
             ]
           },

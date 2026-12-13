@@ -1,0 +1,29 @@
+{
+  "id": "<id1>",
+  "name": "Echo",
+  "description": "Says it back",
+  "systemPrompt": "Be brief.",
+  "modelId": "test-model",
+  "conversationId": "21",
+  "chatStartedAt": "2026-11-06T06:30:00.000Z",
+  "lastReadAt": "2026-11-06T06:30:00.000Z",
+  "lastActivityAt": "2026-11-06T06:30:00.000Z",
+  "lastMessagePreview": "**Hourly check** Echo: [Routine \"Hourly check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand",
+  "toolPermissions": {},
+  "memoryEnabled": true,
+  "autoReview": false,
+  "yoloByDefault": false,
+  "memoryCapturedThrough": null,
+  "memoryTidiedAt": null,
+  "pinnedAt": null,
+  "browserProfile": "shared",
+  "projectId": null,
+  "createdAt": "2026-11-06T06:30:00.000Z",
+  "updatedAt": "2026-11-06T06:30:00.000Z",
+  "skillIds": [
+    "<id3>"
+  ],
+  "connectionIds": [],
+  "connectionCapabilities": [],
+  "guestIds": []
+}

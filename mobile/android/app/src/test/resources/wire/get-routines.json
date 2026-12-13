@@ -1,0 +1,33 @@
+[
+  {
+    "id": "<id4>",
+    "botId": "<id1>",
+    "botName": "Echo",
+    "name": "Hourly check",
+    "prompt": "Check the weather",
+    "action": "ask",
+    "request": null,
+    "schedule": {
+      "kind": "interval",
+      "minutes": 60
+    },
+    "scheduleDescription": "Every hour",
+    "tz": null,
+    "timeZone": "Asia/Kolkata",
+    "enabled": true,
+    "nextRunAt": "2026-11-06T07:30:00.000Z",
+    "done": false,
+    "blockedStreak": 0,
+    "pausedReason": null,
+    "hasHook": false,
+    "progress": null,
+    "check": null,
+    "lastCheckedAt": null,
+    "tools": null,
+    "model": null,
+    "ends": null,
+    "runCount": 1,
+    "createdAt": "2026-11-06T06:30:00.000Z",
+    "updatedAt": "2026-11-06T06:30:00.000Z"
+  }
+]

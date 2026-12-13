@@ -247,7 +247,11 @@ fun chatTimeline(messages: List<ChatMessage>, runs: List<RoutineRunCard>, zoneOf
             sameDay(itemTimes.last(), message.createdAt, zoneOffsetMs)
         ) {
             items[items.lastIndex] = TimelineItem.Message(
-                message = message.copy(id = last.message.id, toolCalls = last.message.toolCalls + message.toolCalls),
+                message = message.copy(
+                    id = last.message.id,
+                    startedAt = last.message.startedAt ?: last.message.createdAt,
+                    toolCalls = last.message.toolCalls + message.toolCalls,
+                ),
                 index = index,
                 key = last.key,
             )

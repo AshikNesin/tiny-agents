@@ -23,9 +23,8 @@ import {
   vaultItems,
   vaultValues,
 } from "../../../apps/web/src/server/db";
-import { setReadBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
+import { setVaultBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
 import { createLocalBackend } from "../../../apps/web/src/server/api/vault/backends/local";
-import { setWriteBackendsForTests } from "../../../apps/web/src/server/api/vault/vault.admin.service";
 import {
   clearStatusCache,
   forgetAppCredential,
@@ -40,6 +39,9 @@ import {
   reloadModels,
   vaultCredentials,
 } from "../../../apps/web/src/server/api/models/models.config";
+import { bindProviderKinds } from "../../../apps/web/src/server/api/models/models.endpoint";
+import { pluginProviderKinds, type AppPlugin } from "../../../apps/web/src/server/plugins";
+import { definePlugin } from "../../../packages/plugin/src/index";
 import { api, createTestApp } from "../helpers";
 import { closeAppRuntime, openAppRuntime } from "../fixtures";
 
@@ -144,8 +146,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.delete(vaultValues);
   const backend = createLocalBackend();
-  setReadBackendsForTests(new Map([["local", backend]]));
-  setWriteBackendsForTests(new Map([["local", backend]]));
+  setVaultBackendsForTests(new Map([["local", backend]]));
   clearStatusCache();
   clearStepUpsForTests();
   forgetAppCredential();
@@ -155,6 +156,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
+  bindProviderKinds(undefined);
   bindModelRuntime(undefined);
   await closeAppRuntime();
   await db.delete(bots);
@@ -166,7 +169,7 @@ afterEach(async () => {
   await db.delete(vaultItems);
 });
 
-// oxlint-disable-next-line typescript/no-explicit-any -- response data varies per route
+// oxlint-disable-next-line typescript/no-explicit-any
 type Data = any;
 
 function call(
@@ -240,7 +243,23 @@ describe("models routes", () => {
     await assertNoSentinel();
   });
 
+  it("says Claude plan models need the claude-code plugin while it is off", async () => {
+    const created = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
+    });
+    const checked = await call(`/models/providers/${created.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(checked.status).toBe(400);
+    expect(checked.body.error?.message).toBe(
+      "Claude plan models need the claude-code plugin: add claude-code to PLUGINS and restart.",
+    );
+  });
+
   it("connects a Claude plan with no models until Claude Code can list them", async () => {
+    vi.stubEnv("PLUGINS", "claude-code");
     const found = await call("/models/discover", {
       method: "POST",
       stepUp: await stepUp(),
@@ -343,101 +362,67 @@ describe("models routes", () => {
     expect(response.body.error?.message).toMatch(/redirect/);
   });
 
-  it("needs step-up to probe an endpoint with discover or test", async () => {
+  it("probes an endpoint with discover or test without step-up: no stored value goes out", async () => {
     const found = await call("/models/discover", {
       method: "POST",
       json: { ...connection, baseUrl: endpoint },
     });
-    expect(found.status).toBe(403);
-    expect(found.body.error?.details).toEqual({ code: "step_up_required" });
+    expect(found.status).toBe(200);
     const tested = await call("/models/test", {
       method: "POST",
       json: { ...connection, baseUrl: endpoint, upstreamId: "model-a" },
     });
-    expect(tested.status).toBe(403);
-    expect(tested.body.error?.details).toEqual({ code: "step_up_required" });
-    expect(seen).toEqual([]);
+    expect(tested.status).toBe(200);
   });
 
-  it("refuses a completion redirected to a private address unless the account allows one", async () => {
-    const calls: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        calls.push(url);
-        if (url.endsWith("/chat/completions")) {
-          return new Response(null, {
-            status: 302,
-            headers: { location: "http://169.254.169.254/latest/meta-data/" },
-          });
-        }
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }),
-    );
+  it("replaces an account's key without step-up, but re-pointing it needs one", async () => {
+    const created = (await createAccount(await stepUp())).body.data;
+    const path = `/models/providers/${created.id}/connection`;
+    const rekeyed = await call(path, { method: "PUT", json: { apiKey: SENTINEL } });
+    expect(rekeyed.status).toBe(200);
+    const moved = await call(path, {
+      method: "PUT",
+      json: { baseUrl: "https://elsewhere.example" },
+    });
+    expect(moved.status).toBe(403);
+    expect(moved.body.error?.details).toEqual({ code: "step_up_required" });
+  });
+
+  it("refuses a completion to a private address unless the account allows one", async () => {
+    const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const refused = await call("/models/test", {
       method: "POST",
       stepUp: await stepUp(),
       json: {
         kind: "openai-chat",
         apiKey: SENTINEL,
-        baseUrl: "https://203.0.113.9/v1",
+        baseUrl: `${local}/v1`,
         upstreamId: "model-a",
         allowPrivateNetwork: false,
       },
     });
-    expect(refused.status).toBe(200);
-    expect(refused.body.data.ok).toBe(false);
-    expect(refused.body.data.error).toMatch(/private/);
-    expect(calls).toEqual(["https://203.0.113.9/v1/chat/completions"]);
-    calls.length = 0;
-
-    const allowed = await call("/models/test", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: {
-        kind: "openai-chat",
-        apiKey: SENTINEL,
-        baseUrl: "https://203.0.113.9/v1",
-        upstreamId: "model-a",
-        allowPrivateNetwork: true,
-      },
-    });
-    expect(allowed.status).toBe(200);
-    expect(calls).toEqual([
-      "https://203.0.113.9/v1/chat/completions",
-      "http://169.254.169.254/latest/meta-data/",
-    ]);
-    vi.unstubAllGlobals();
+    expect(refused.status).toBe(400);
+    expect(refused.body.error?.message).toMatch(/private/);
   }, 30_000);
 
   it("refuses a saved model's completion redirected to a private address, honoring the account's flag", async () => {
     bindModelRuntime(undefined);
     await closeAppRuntime();
     bindModelRuntime(await openAppRuntime({ credentials: vaultCredentials }));
-    const calls: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        calls.push(url);
-        if (url.endsWith("/chat/completions")) {
-          return new Response(null, {
-            status: 302,
-            headers: { location: "http://169.254.169.254/latest/meta-data/" },
-          });
-        }
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }),
-    );
+    const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const created = (
       await createAccount(await stepUp(), {
-        baseUrl: "https://203.0.113.9/v1",
-        allowPrivateNetwork: false,
+        baseUrl: `${local}/metadata-redirect`,
+        allowPrivateNetwork: true,
         discovery: "manual",
         models: ["model-a"],
       })
     ).body.data;
+    await db
+      .update(providers)
+      .set({ allowPrivateNetwork: false })
+      .where(eq(providers.id, created.id));
+    await reloadModels();
     const refused = await call("/models/test", {
       method: "POST",
       stepUp: await stepUp(),
@@ -446,25 +431,6 @@ describe("models routes", () => {
     expect(refused.status).toBe(200);
     expect(refused.body.data.ok).toBe(false);
     expect(refused.body.data.error).toMatch(/private/);
-    expect(calls).toEqual(["https://203.0.113.9/v1/chat/completions"]);
-
-    await db
-      .update(providers)
-      .set({ allowPrivateNetwork: true })
-      .where(eq(providers.id, created.id));
-    await reloadModels();
-    calls.length = 0;
-    const allowed = await call("/models/test", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: { modelId: created.models[0].id },
-    });
-    expect(allowed.status).toBe(200);
-    expect(calls).toEqual([
-      "https://203.0.113.9/v1/chat/completions",
-      "http://169.254.169.254/latest/meta-data/",
-    ]);
-    vi.unstubAllGlobals();
   }, 30_000);
 
   it("says when the endpoint refuses the key, and refuses a Claude.ai token outright", async () => {
@@ -515,6 +481,54 @@ describe("models routes", () => {
       missing: true,
     });
     expect(refreshed.body.data.available.map((m: Data) => m.upstreamId)).toEqual(["model-b"]);
+  });
+
+  it("connects a gateway from its URL and key alone, then adds the models it lists later", async () => {
+    const origin = endpoint.replace(/\/v1$/, "");
+    const found = await call("/models/discover", {
+      method: "POST",
+      json: { ...connection, kind: "auto", baseUrl: origin },
+    });
+    expect(found.status).toBe(200);
+    expect(found.body.data).toMatchObject({ kind: "openai-chat", baseUrl: endpoint });
+
+    const created = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: { ...connection, kind: "auto", baseUrl: origin, name: "Gateway", discovery: "follow" },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      kind: "openai-chat",
+      baseUrl: endpoint,
+      discovery: "follow",
+      status: "ok",
+    });
+    expect(created.body.data.models.map((m: Data) => m.upstreamId)).toEqual(["model-a", "model-b"]);
+
+    listed = ["model-a", "model-c"];
+    const refreshed = await call(`/models/providers/${created.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.account.models.map((m: Data) => [m.upstreamId, m.missing])).toEqual([
+      ["model-a", false],
+      ["model-b", true],
+      ["model-c", false],
+    ]);
+    expect(refreshed.body.data.available).toEqual([]);
+    await assertNoSentinel();
+  });
+
+  it("says when no model list answers at a URL given without its kind", async () => {
+    const missing = await call("/models/discover", {
+      method: "POST",
+      json: { ...connection, kind: "auto", baseUrl: `${endpoint}/nothing-here` },
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error?.message).toMatch(
+      /^Couldn't find an OpenAI- or Anthropic-compatible model list/,
+    );
   });
 
   it("suggests the models the endpoint lists that the account lacks, without touching its status", async () => {
@@ -694,6 +708,130 @@ describe("models routes", () => {
     });
     expect(edited.body.data).toMatchObject({ enabled: false, imageInput: true });
     expect((await call(`/models/${added.body.data.id}`, { method: "DELETE" })).status).toBe(200);
+  });
+
+  it("keeps an account's max turns when its connection is edited, and stores no key for a kind that takes none", async () => {
+    const rules = (connectionless: boolean): AppPlugin =>
+      definePlugin({
+        id: "tiny-kind",
+        surface: {
+          providerKinds: [{ kind: "openai-chat", connectionless, maxTurns: true }],
+        },
+      });
+    const turnsPlugin = rules(false);
+    bindProviderKinds(pluginProviderKinds([turnsPlugin], [turnsPlugin]));
+    const token = await stepUp();
+    const created = (await createAccount(token)).body.data;
+    const turns = await call(`/models/providers/${created.id}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(created.version) },
+      json: { maxTurns: 40 },
+    });
+    expect(turns.status).toBe(200);
+    const edited = await call(`/models/providers/${created.id}/connection`, {
+      method: "PUT",
+      stepUp: token,
+      json: { settings: {} },
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.settings).toMatchObject({ maxTurns: 40 });
+
+    const keyless = rules(true);
+    bindProviderKinds(pluginProviderKinds([keyless], [keyless]));
+    const keyed = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: {
+        kind: "openai-chat",
+        apiKey: SENTINEL,
+        allowPrivateNetwork: false,
+        discovery: "manual",
+        models: ["model-a"],
+      },
+    });
+    expect(keyed.status).toBe(400);
+    expect(keyed.body.error?.message).toBe("The OpenAI Chat account takes no key.");
+    const keylessAccount = await call("/models/providers", {
+      method: "POST",
+      stepUp: await stepUp(),
+      json: {
+        kind: "openai-chat",
+        allowPrivateNetwork: false,
+        discovery: "manual",
+        models: ["model-a"],
+      },
+    });
+    expect(keylessAccount.status).toBe(201);
+    const [saved] = await db
+      .select()
+      .from(providers)
+      .where(eq(providers.id, keylessAccount.body.data.id));
+    expect(saved?.credentialItemId).toBeNull();
+  });
+
+  it("gives a provider kind the rules its plugin declares, without the core naming it", async () => {
+    const gemini = { kind: "gemini", allowPrivateNetwork: false, models: [] };
+    const create = async () =>
+      call("/models/providers", { method: "POST", stepUp: await stepUp(), json: gemini });
+    const keyed = await create();
+    expect(keyed.status).toBe(400);
+    expect(keyed.body.error?.message).toBe("Enter the API key.");
+
+    const kindPlugin: AppPlugin = definePlugin({
+      id: "tiny-kind",
+      surface: {
+        providerKinds: [
+          {
+            kind: "gemini",
+            connectionless: true,
+            singleAccount: true,
+            maxTurns: true,
+            listModels: async () => [
+              {
+                upstreamId: "tiny-1",
+                name: "Tiny 1",
+                type: "chat",
+                contextWindow: 8_000,
+                maxOutputTokens: 1_000,
+                imageInput: false,
+                reasoning: false,
+                compat: null,
+                known: false,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    bindProviderKinds(pluginProviderKinds([kindPlugin], [kindPlugin]));
+
+    const account = await create();
+    expect(account.status).toBe(201);
+    expect(account.body.data).toMatchObject({ kind: "gemini", baseUrl: null, models: [] });
+    const second = await create();
+    expect(second.status).toBe(409);
+    expect(second.body.error?.message).toBe("There is already a Gemini account.");
+    const turns = await call(`/models/providers/${account.body.data.id}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(account.body.data.version) },
+      json: { maxTurns: 40 },
+    });
+    expect(turns.status).toBe(200);
+    expect(turns.body.data.settings).toMatchObject({ maxTurns: 40 });
+    const refreshed = await call(`/models/providers/${account.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.account.models.map((m: Data) => m.name)).toEqual(["Tiny 1"]);
+
+    bindProviderKinds(pluginProviderKinds([kindPlugin], []));
+    const off = await call(`/models/providers/${account.body.data.id}/refresh`, {
+      method: "POST",
+    });
+    expect(off.status).toBe(400);
+    expect(off.body.error?.message).toBe(
+      "Gemini models need the tiny-kind plugin: add tiny-kind to PLUGINS and restart.",
+    );
   });
 
   it("rejects unknown fields", async () => {

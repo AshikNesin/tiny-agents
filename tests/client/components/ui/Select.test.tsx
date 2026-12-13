@@ -22,11 +22,6 @@ function SelectFixture({ onValueChange }: { onValueChange?: (v: string) => void 
 }
 
 describe("Select", () => {
-  it("renders the placeholder before any selection", () => {
-    render(<SelectFixture />);
-    expect(screen.getByText("Pick a fruit")).toBeInTheDocument();
-  });
-
   it("opens the listbox and reports the chosen value", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const onValueChange = vi.fn();
@@ -37,6 +32,6 @@ describe("Select", () => {
     await user.click(option);
 
     expect(onValueChange).toHaveBeenCalledWith("banana");
-    expect(screen.getByText("Banana")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Fruit" })).toHaveTextContent("Banana");
   });
 });

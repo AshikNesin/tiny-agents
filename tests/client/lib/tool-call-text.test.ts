@@ -6,20 +6,16 @@ import {
   approvalText,
   argSummary,
   credentialRequestText,
-  describeCalls,
   durationText,
   expiryText,
-  formatDuration,
-  formatWait,
-  groupText,
   NO_TOOL_LABELS,
   stepTitle,
   toolAskLabel,
   toolLabel,
   toolLabelCatalog,
-  toolSteps,
+  toolkitNames,
   vaultApprovalText,
-  workFold,
+  workLine,
   type ToolLabelCatalog,
 } from "@/lib/tool-call-text";
 
@@ -30,12 +26,14 @@ const call = <Extra extends Partial<ChatToolCall>>(name: string, extra = {} as E
 
 const labels: ToolLabelCatalog = toolLabelCatalog([
   {
-    tools: [
-      { name: "browser_navigate", label: "Opened a page", askLabel: "open a page" },
-      { name: "web_search", label: "Searched the web", askLabel: "search the web" },
-    ],
+    name: "Browser",
+    tools: [{ name: "browser_navigate", label: "Opened a page", askLabel: "open a page" }],
   },
-  { tools: [{ name: "mcp__notion__search_pages", label: "Search pages" }] },
+  {
+    name: "Web search",
+    tools: [{ name: "web_search", label: "Searched the web", askLabel: "search the web" }],
+  },
+  { name: "Notion", tools: [{ name: "mcp__notion__search_pages", label: "Search pages" }] },
 ]);
 
 describe("labels", () => {
@@ -47,6 +45,11 @@ describe("labels", () => {
         mcp__notion__search_pages: "Search pages",
       },
       ask: { browser_navigate: "open a page", web_search: "search the web" },
+      toolkit: {
+        browser_navigate: "Browser",
+        web_search: "Web search",
+        mcp__notion__search_pages: "Notion",
+      },
     });
   });
 
@@ -80,7 +83,7 @@ describe("argument summary and step titles", () => {
     );
     expect(stepTitle(call("web_search"), labels)).toBe("Searched the web");
     expect(stepTitle(call("load_skill", { args: { name: "pdf" } }), labels)).toBe(
-      "Using skill pdf",
+      "Loaded a skill “pdf”",
     );
   });
 });
@@ -95,6 +98,7 @@ describe("approval cards", () => {
     expect(text).toEqual({
       title: "Engineer wants to open a page: “https://example.com”",
       alwaysAllowHint: "Approve, and let Engineer open a page without asking",
+      allowEveryBotHint: "Approve, and let every bot open a page without asking",
     });
   });
 
@@ -106,7 +110,7 @@ describe("approval cards", () => {
     const text = approvalText(
       call("update_instructions", { args: { instructions: long } }),
       "Engineer",
-      { done: {}, ask: { update_instructions: "update own instructions" } },
+      { done: {}, ask: { update_instructions: "update own instructions" }, toolkit: {} },
     );
     expect(text.title).toBe(`Engineer wants to update own instructions: “${long.slice(0, 60)}”`);
     expect(text.foldedPayload).toBe(long);
@@ -157,6 +161,23 @@ describe("approval cards", () => {
       command: "curl api",
       description:
         "TOKEN is set for this command only, and it can reach only nothing. Bot never sees the value, but the command can use it: check what it does.",
+    });
+  });
+
+  it("describes saving a secret from the browser to the vault", () => {
+    const vault = {
+      handle: "stripe-api",
+      label: "Stripe API key",
+      kind: "api_key" as const,
+      tool: "browser_save_secret",
+      target: "https://dashboard.stripe.com",
+      hosts: ["api.stripe.com"],
+      grantable: false,
+    };
+    expect(vaultApprovalText(call("browser_save_secret", { vault }), "Bot")).toMatchObject({
+      title: "Bot wants to save Stripe API key from https://dashboard.stripe.com to the vault",
+      description:
+        "The value is read straight from the page and saved under stripe-api (allowed hosts: api.stripe.com); Bot never sees it.",
     });
   });
 
@@ -220,108 +241,85 @@ describe("approval note", () => {
 });
 
 describe("durations", () => {
-  it("formats a step's time", () => {
-    expect(formatDuration(0)).toBe("1ms");
-    expect(formatDuration(340.4)).toBe("340ms");
-    expect(formatDuration(1234)).toBe("1.2s");
-    expect(formatDuration(125_000)).toBe("125.0s");
-  });
-
-  it("formats an Owner wait like a person would", () => {
-    expect(formatWait(200)).toBe("1s");
-    expect(formatWait(40_000)).toBe("40s");
-    expect(formatWait(100_000)).toBe("1m 40s");
-    expect(formatWait(120_000)).toBe("2m");
-    expect(formatWait(7_500_000)).toBe("2h 5m");
-    expect(formatWait(7_200_000)).toBe("2h");
-  });
-
   it("adds the wait to a finished call's time", () => {
     expect(durationText(call("x"))).toBeUndefined();
     expect(durationText(call("x", { durationMs: 1234 }))).toBe("1.2s");
     expect(durationText(call("x", { durationMs: 1234, waitedMs: 40_000 }))).toBe(
       "1.2s · waited 40s for you",
     );
-  });
-});
-
-describe("folding finished calls", () => {
-  it("folds runs of two or more finished plain calls; the rest stay rows", () => {
-    const calls = [
-      call("web_search"),
-      call("web_search", { status: "error" }),
-      call("browser_navigate", { status: "running" }),
-      call("web_search"),
-      call("message_bot"),
-      call("web_search"),
-      call("web_search", { status: "denied" }),
-      call("load_skill"),
-    ];
-    expect(toolSteps(calls).map((step) => [step.kind, step.i])).toEqual([
-      ["group", 0],
-      ["call", 2],
-      ["call", 3],
-      ["call", 4],
-      ["group", 5],
-    ]);
-  });
-
-  it("describes a run by label, counting repeats", () => {
-    const calls = [
-      call("web_search"),
-      call("browser_navigate"),
-      call("web_search"),
-      call("load_skill"),
-      call("mcp__linear__create_issue"),
-    ];
-    expect(describeCalls(calls, labels)).toBe(
-      "Searched the web ×2, opened a page, used a skill, create Issue via linear",
+    expect(durationText(call("x", { durationMs: 125_000, waitedMs: 7_500_000 }))).toBe(
+      "2m 5s · waited 2h 5m for you",
     );
   });
-
-  it("counts a run's failures and adds up its time", () => {
-    const calls = [
-      call("web_search", { durationMs: 100 }),
-      call("web_search", { status: "error", durationMs: 250 }),
-      call("web_search", { status: "expired" }),
-    ];
-    expect(groupText(calls, labels)).toEqual({
-      title: "Searched the web ×3",
-      failed: "· 2 failed",
-      duration: "350ms",
-    });
-    expect(groupText([call("web_search"), call("web_search")], labels)).toEqual({
-      title: "Searched the web ×2",
-    });
-  });
 });
 
-describe("a finished reply's work", () => {
-  const search = call("web_search", { durationMs: 1200 });
-  const open = call("browser_navigate", { durationMs: 800 });
-  const broke = call("browser_navigate", { id: "b2", status: "error", durationMs: 300 });
+describe("the one work line above a reply", () => {
+  const work = (
+    toolCalls: ChatToolCall[],
+    extra: Partial<Parameters<typeof workLine>[0]> = {},
+  ) => ({
+    status: "done",
+    toolCalls,
+    startedAt: 1_000,
+    createdAt: 1_000,
+    ...extra,
+  });
 
-  it("folds into one line once it is more than one row: what it did, what failed, how long", () => {
+  it("names the toolkits once, skips meta tools, and counts every action", () => {
     expect(
-      workFold(
-        { status: "done", toolCalls: [search, open, broke], reasoning: "Plan the search" },
+      toolkitNames(
+        [call("find_tools"), call("browser_navigate"), call("browser_navigate")],
         labels,
       ),
-    ).toEqual({
-      title: "Worked: searched the web, opened a page ×2",
+    ).toBe("Browser");
+    expect(toolkitNames([call("browser_navigate"), call("web_search")], labels)).toBe(
+      "Browser and Web search",
+    );
+    expect(
+      toolkitNames(
+        [
+          call("browser_navigate"),
+          call("web_search"),
+          call("mcp__notion__search_pages"),
+          call("mcp__linear__x"),
+        ],
+        labels,
+      ),
+    ).toBe("Browser, Web search and 2 more");
+  });
+
+  it("sums a finished turn: what it used, how many actions, what failed, how long it took", () => {
+    const calls = [
+      call("find_tools", { durationMs: 100 }),
+      call("browser_navigate", { durationMs: 1200 }),
+      call("browser_navigate", { id: "b2", status: "error", durationMs: 300 }),
+    ];
+    expect(workLine(work(calls, { createdAt: 92_000 }), labels)).toEqual({
+      title: "Used Browser (3 actions)",
+      live: false,
       failed: "· 1 failed",
-      duration: "2.3s",
+      duration: "1m 31s",
     });
   });
 
-  it("stays open while the bot works, for one row, and around a card you act on", () => {
+  it("titles one action by its step, uses tool time when the turn was one message, and says Thought for reasoning only", () => {
     expect(
-      workFold({ status: "streaming", toolCalls: [search, open], reasoning: "" }, labels),
-    ).toBeNull();
-    expect(workFold({ status: "done", toolCalls: [search], reasoning: "" }, labels)).toBeNull();
-    const asks = call("ask_owner", { id: "q", status: "pending", question: { questions: [] } });
+      workLine(work([call("web_search", { args: { query: "cats" }, durationMs: 800 })]), labels),
+    ).toEqual({ title: "Searched the web “cats”", live: false, duration: "800ms" });
+    expect(workLine(work([], { reasoning: "hmm" }), labels)).toEqual({
+      title: "Thought",
+      live: false,
+    });
+    expect(workLine(work([]), labels)).toBeNull();
+  });
+
+  it("while the bot works, names the running step and counts up from the turn's start", () => {
+    const running = call("browser_navigate", { status: "running", args: { url: "app.bonus.ly" } });
     expect(
-      workFold({ status: "done", toolCalls: [search, asks], reasoning: "x" }, labels),
-    ).toBeNull();
+      workLine(work([call("web_search"), running], { status: "streaming" }), labels, 83_000),
+    ).toEqual({ title: "Opened a page “app.bonus.ly”", live: true, duration: "1m 22s" });
+    expect(
+      workLine(work([call("web_search")], { status: "streaming", reasoning: "x" }), labels, 6_000),
+    ).toEqual({ title: "Thinking…", live: true, duration: "5s" });
   });
 });

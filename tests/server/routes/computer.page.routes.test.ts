@@ -5,7 +5,7 @@ import { api, createTestApp } from "../helpers";
 import { authToken } from "../fixtures";
 import { db, bots } from "../../../apps/web/src/server/db";
 import { setComputerSessionsForTests } from "../../../apps/web/src/server/api/bots/computer.sessions";
-import { resetComputerVncTicketsForTests } from "../../../apps/web/src/server/api/bots/computer.vnc";
+import { resetComputerVncTicketsForTests } from "../../../apps/web/src/server/api/live/computer.vnc";
 import {
   createComputerSessions,
   type ComputerSessions,
@@ -14,7 +14,7 @@ import { fakeComputer, type FakeComputer } from "../app/agent/computer-fakes";
 
 const token = await authToken("computer-page@example.com");
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 const agentRuntime = {
@@ -95,7 +95,7 @@ describe("computer page routes", () => {
     setComputerSessionsForTests(null);
     const res = await call("/api/v1/computer");
     expect(res.body.data.configured).toBe(false);
-    expect(res.body.data.setupHint).toMatch(/SANDBOX_HOST/);
+    expect(res.body.data.setupHint).toMatch(/Settings → Features/);
     const start = await call("/api/v1/computer/shared/start", { method: "POST" });
     expect(start.status).toBe(409);
   });

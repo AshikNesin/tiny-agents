@@ -65,8 +65,7 @@ function card(
       <ChatMessageView
         message={awaiting(name, args, extra)}
         botName="E2E Test"
-        toolLabels={toolLabels}
-        toolAskLabels={toolAskLabels}
+        labels={{ done: toolLabels, ask: toolAskLabels, toolkit: {} }}
       />
     </OwnerActionsProvider>,
   );
@@ -98,6 +97,25 @@ describe("ApprovalCard wording", () => {
   });
 });
 
+describe("ApprovalCard for a cataloged tool run through call_tool", () => {
+  const viaCallTool = { name: "update_instructions", arguments: { append: "Be brief." } };
+
+  it("names the tool inside call_tool, not call_tool", () => {
+    const el = card("call_tool", viaCallTool);
+    expect(el).toHaveTextContent("E2E Test wants to update own instructions: “Be brief.”");
+    expect(el).not.toHaveTextContent("call a tool");
+  });
+
+  it("'Always allow' allows the tool inside call_tool", async () => {
+    decideApproval.mockClear();
+    card("call_tool", viaCallTool);
+    await userEvent.click(screen.getByRole("button", { name: "Always allow" }));
+    expect(decideApproval).toHaveBeenCalledWith(7, "approved", {
+      alwaysAllow: "update_instructions",
+    });
+  });
+});
+
 describe("ApprovalCard read-more (long payloads fold)", () => {
   const user = userEvent.setup();
   const longInstructions = "Engineer's only job: delegate coding tasks.\n".repeat(20);
@@ -115,7 +133,11 @@ describe("ApprovalCard read-more (long payloads fold)", () => {
         <ChatMessageView
           message={awaiting("update_instructions", { instructions: longInstructions })}
           botName="E2E Test"
-          toolAskLabels={{ update_instructions: "update own instructions" }}
+          labels={{
+            done: {},
+            ask: { update_instructions: "update own instructions" },
+            toolkit: {},
+          }}
         />
       </OwnerActionsProvider>,
     );
@@ -178,6 +200,14 @@ describe("approval cards act through the owner actions", () => {
       [7, "approved", { alwaysAllow: undefined }],
       [7, "denied", { alwaysAllow: undefined }],
       [7, "approved", { alwaysAllow: "delete_task" }],
+    ]);
+  });
+
+  it("allows a tool for every bot from the card", async () => {
+    card("delete_task");
+    await user.click(screen.getByRole("button", { name: "Allow for every bot" }));
+    expect(decideApproval.mock.calls).toEqual([
+      [7, "approved", { alwaysAllow: "delete_task", everyBot: true }],
     ]);
   });
 

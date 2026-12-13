@@ -1,7 +1,7 @@
 // Feature: memory (features/memory.md). The /memory page: a bot without
 // memories, Add memory, category groups, edit, search, the per-bot "learns
 // from chats" switch, delete (tombstone) and re-adding a deleted fact.
-import { journey, expect } from "../scripts/lib.mjs";
+import { journey, expect, openAccountMenuItem } from "../scripts/lib.mjs";
 
 await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Memory Bot ${stamp}`;
@@ -33,8 +33,10 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
 
   await step("open Memory from the account menu", async () => {
     await page.goto(`/chats/${botId}`);
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: "Memory" }).click();
+    await expect(page.getByRole("textbox", { name: `Message ${name}` })).toBeVisible({
+      timeout: 15_000,
+    });
+    await openAccountMenuItem(page, "Memory");
     await expect(page).toHaveURL(/\/memory$/);
     await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
   });

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { SecretValue, type VaultKind } from "@tiny-agents/agent";
@@ -13,6 +14,7 @@ import {
   secretKeyProblem,
   type SecretBinding,
 } from "../../../crypto/secret-box";
+import { masterKeyCustody } from "../../../crypto/master-key-store";
 import { parseTotp, totpCode } from "../vault.totp";
 import { vaultPolicyDigest, type PolicyColumns } from "../vault.policy";
 import {
@@ -43,6 +45,32 @@ interface StoredItem {
   values: Partial<Record<ValueField, string>>;
   updatedAt: string;
 }
+
+const storedItemSchema: z.ZodType<StoredItem> = z.looseObject({
+  kind: z.enum(["login", "card", "identity", "api_key"]),
+  title: z.string(),
+  urls: z.array(z.string()),
+  values: z.partialRecord(
+    z.enum([
+      "username",
+      "password",
+      "totp",
+      "notes",
+      "card_number",
+      "card_expiry",
+      "card_cvc",
+      "card_holder",
+      "card_billing_address",
+      "identity_name",
+      "identity_email",
+      "identity_phone",
+      "identity_address",
+      "value",
+    ]),
+    z.string(),
+  ),
+  updatedAt: z.string(),
+});
 
 const binding = (id: string, policy: string): SecretBinding => ({
   purpose: "vault-local",
@@ -77,7 +105,7 @@ function authority(row: Pick<VaultValue, "policy">, links: PolicyColumns[]): str
 function openRow(row: VaultValue, links: PolicyColumns[]): StoredItem {
   const policy = authority(row, links);
   try {
-    return openJson<StoredItem>(row.sealed, binding(row.id, policy))!;
+    return openJson("A sealed vault item", row.sealed, binding(row.id, policy), storedItemSchema)!;
   } catch (error) {
     if (error instanceof SecretLockedError) throw new BackendError("failed", error.message);
     throw error;
@@ -225,9 +253,16 @@ export function createLocalBackend(): VaultBackend {
     name: "local",
     capabilities: { create: true, update: true, delete: true, reveal: true },
     async status() {
-      return hasSecretsKey()
-        ? { state: "ready", detail: "Encrypted with SECRETS_KEY" }
-        : { state: "unconfigured", detail: "Set SECRETS_KEY to use the local vault." };
+      if (!hasSecretsKey()) {
+        return { state: "unconfigured", detail: "Set SECRETS_KEY to use the local vault." };
+      }
+      return {
+        state: "ready",
+        detail:
+          masterKeyCustody() === "keychain"
+            ? "Encrypted with SECRETS_KEY (OS keychain)"
+            : "Encrypted with SECRETS_KEY",
+      };
     },
     async listCandidates() {
       if (!hasSecretsKey()) return { items: [], unreadable: [] };
@@ -252,7 +287,8 @@ export function createLocalBackend(): VaultBackend {
       return new SecretValue(value);
     },
     async create(draft, policy = "") {
-      return insertLocalItem(db, draft, policy);
+      const externalId = insertLocalItem(db, draft, policy);
+      return { externalId, summary: summarize(externalId, readItem(db, externalId)) };
     },
     async update(externalId, draft) {
       db.transaction((tx) => writeLocalItem(tx, externalId, draft));

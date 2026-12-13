@@ -45,7 +45,8 @@ const BIND_HOST = "127.0.0.1";
 export function assertWorkerToken(token: string): void {
   if (!is32ByteSecret(token)) {
     throw new Error(
-      "CLAUDE_WORKER_TOKEN must be a 32-byte secret (the app creates one on the sandbox).",
+      "The worker's token must be a 32-byte secret, piped to the worker's stdin by the app " +
+        "that starts it on the sandbox.",
     );
   }
 }
@@ -89,6 +90,7 @@ export async function createClaudeWorkerServer(
       book: options.coding
         ? new CodingBook({
             sdk: options.coding.sdk,
+            home: options.coding.home,
             env,
             limits: codingLimits,
             authStatus: options.authStatus,

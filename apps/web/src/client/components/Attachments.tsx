@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Download, FileText, Loader2, X } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import type { AttachmentRef } from "../lib/chat-types";
-import { botsApi } from "../lib/bots-api";
+import { uploadUrl } from "../lib/uploads-api";
 import { humanSize, type StagedUpload } from "../lib/staged-uploads";
 import { FilePreviewDialog, statusLabel, useUploadStatus } from "./FilePreview";
 
@@ -98,7 +98,7 @@ function FileChip({ file, onOpen }: { file: AttachmentRef; onOpen: () => void })
         </span>
       </button>
       <a
-        href={botsApi.uploadUrl(file.uploadId)}
+        href={uploadUrl(file.uploadId)}
         download={file.name}
         className="hover:bg-secondary flex min-h-9 items-center rounded-r-full py-1.5 pr-3 pl-1.5"
         aria-label={`Download ${file.name}`}
@@ -127,7 +127,7 @@ export function MessageAttachments({ attachments }: { attachments: AttachmentRef
               aria-label={`Enlarge ${image.name}`}
             >
               <img
-                src={botsApi.uploadUrl(image.uploadId)}
+                src={uploadUrl(image.uploadId)}
                 alt={image.name}
                 className="max-h-40 max-w-56 object-cover"
                 loading="lazy"
@@ -153,7 +153,7 @@ export function MessageAttachments({ attachments }: { attachments: AttachmentRef
             onClick={() => setEnlarged(null)}
           >
             <img
-              src={botsApi.uploadUrl(enlarged.uploadId)}
+              src={uploadUrl(enlarged.uploadId)}
               alt={enlarged.name}
               className="max-h-full max-w-full rounded-lg object-contain"
             />
@@ -167,7 +167,7 @@ export function MessageAttachments({ attachments }: { attachments: AttachmentRef
               <X className="size-5" />
             </Button>
             <a
-              href={botsApi.uploadUrl(enlarged.uploadId)}
+              href={uploadUrl(enlarged.uploadId)}
               download={enlarged.name}
               className="absolute bottom-4 right-4"
             >

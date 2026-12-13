@@ -13,15 +13,14 @@ import { EmptyState } from "@groot/ui/empty-state";
 import { StepUpProvider } from "../../../components/vault/StepUp";
 import type { Account, ProviderTemplate } from "../../../../shared/api/models";
 import { useModelSettings } from "../../../queries/models";
-import { useBotsStore } from "../../../store/bots";
 import { AccountCard } from "./AccountCard";
 import { AddModelsDialog } from "./AddModelsDialog";
 import { DefaultModels } from "./DefaultModels";
 import { EditConnectionDialog } from "./EditConnectionDialog";
 
 function ModelsSettingsBody() {
-  const loadModels = useBotsStore((s) => s.loadModels);
-  const { data, refresh: reload } = useModelSettings(loadModels);
+  const settings = useModelSettings();
+  const data = settings.latest ?? null;
   const accounts = data?.accounts ?? null;
   const templates = useMemo(() => data?.templates ?? [], [data]);
   const roles = data?.roles ?? null;
@@ -64,6 +63,9 @@ function ModelsSettingsBody() {
                   {template.label}
                 </Button>
               ))}
+              <Button variant="outline" className="justify-start" onClick={() => setAdding({})}>
+                Custom endpoint
+              </Button>
             </div>
           </CardContent>
         )}
@@ -74,13 +76,12 @@ function ModelsSettingsBody() {
           key={account.id}
           account={account}
           accounts={accounts ?? []}
-          onChanged={() => void reload()}
           onEdit={() => setEditing(account)}
         />
       ))}
 
       {accounts !== null && accounts.length > 0 && (
-        <DefaultModels accounts={accounts} roles={roles} onChanged={() => void reload()} />
+        <DefaultModels accounts={accounts} roles={roles} />
       )}
 
       <AddModelsDialog
@@ -88,15 +89,9 @@ function ModelsSettingsBody() {
         onOpenChange={(open) => !open && setAdding(null)}
         templates={templates}
         {...(adding?.template ? { template: adding.template } : {})}
-        onAdded={() => void reload()}
       />
       {editing && (
-        <EditConnectionDialog
-          key={editing.id}
-          account={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => void reload()}
-        />
+        <EditConnectionDialog key={editing.id} account={editing} onClose={() => setEditing(null)} />
       )}
     </div>
   );

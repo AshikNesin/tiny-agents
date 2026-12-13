@@ -12,7 +12,7 @@ import {
   type BrowserTransport,
   type BrowserVnc,
 } from "../../../packages/agent/src/toolkits/browser";
-import type { OpenBrowserOptions } from "../../../packages/sandbox/src/browser-sessions";
+import type { OpenBrowserOptions } from "../../../packages/browser-sdk/src/session";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
 
 let sessions: BrowserSessions | undefined;
@@ -45,11 +45,11 @@ async function resetBrowserSessionsForTests() {
 import {
   redeemVncTicket,
   resetVncTicketsForTests,
-} from "../../../apps/web/src/server/api/bots/browser.vnc";
+} from "../../../apps/web/src/server/api/live/browser.vnc";
 
 const token = await authToken("browser-test@example.com");
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 function call(
@@ -164,6 +164,7 @@ describe("browser routes", () => {
       driver: null,
       mode: null,
       scale: null,
+      takeover: null,
       starting: false,
       phase: null,
       error: null,
@@ -274,10 +275,10 @@ describe("browser routes", () => {
     expect(headless.status).toBe(409);
   });
 
-  it("answers 502 instead of pretending when the window cannot be resized", async () => {
+  it("answers 424 instead of pretending when the window cannot be resized", async () => {
     await openFake({ vnc: true, resizeError: "Resizing the browser timed out after 10s" });
     const r = await post(`/api/v1/bots/${botId}/browser/resize`, { width: 900, height: 700 });
-    expect(r.status).toBe(502);
+    expect(r.status).toBe(424);
     expect(JSON.stringify(r.body)).toContain("timed out");
   });
 

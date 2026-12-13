@@ -1,8 +1,5 @@
+import type { ChangeEvent } from "../../../shared/api/code";
 import { app } from "../../app-root";
-
-export type ChangeEvent =
-  | { type: "changes"; version: number }
-  | { type: "unavailable"; message: string };
 
 type Listener = (event: ChangeEvent) => void;
 

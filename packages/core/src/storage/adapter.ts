@@ -34,6 +34,17 @@ export interface StorageAdapter {
   delete(keys: string[]): Promise<void>;
   list(options?: ListOptions): Promise<ListResult>;
   copy(from: string, to: string): Promise<void>;
+  stream?(key: string): Promise<{ object: StoredObject; body: ReadableStream<Uint8Array> } | null>;
+}
+
+export async function openStream(
+  adapter: StorageAdapter,
+  key: string,
+): Promise<{ object: StoredObject; body: ReadableStream<Uint8Array> } | null> {
+  if (adapter.stream) return adapter.stream(key);
+  const found = await adapter.get(key);
+  if (!found) return null;
+  return { object: found.object, body: new Blob([found.bytes]).stream() };
 }
 
 export async function bodyToBytes(body: StorageBody): Promise<Uint8Array<ArrayBuffer>> {

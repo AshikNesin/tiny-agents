@@ -2,19 +2,13 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
@@ -22,6 +16,14 @@
           - /url: /chats/<id2>
         - button "MCP Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - navigation "breadcrumb":
     - list:
@@ -52,14 +54,17 @@
         - paragraph: Reset the counter
       - switch "Let bots use reset"
   - heading "Used by bots" [level=2]
-  - text: 0 bots
+  - text: 1 bot
+  - paragraph: Every bot
+  - paragraph: Bots you make later get it too, including bots shared with guests. Project chats get it only when ticked below.
+  - switch "Every bot" [checked]
   - list:
     - listitem:
-      - checkbox "Use Verify MCP fixed tools in MCP Bot fixed"
+      - checkbox "Use Verify MCP fixed tools in MCP Bot fixed" [checked]
       - text: MCP Bot fixed
   - heading "Danger zone" [level=2]
   - paragraph: Remove connection
-  - paragraph: Removes the server and its cached tools.
+  - paragraph: 1 bot will lose these tools.
   - button "Remove"
 - region "Notifications alt+T":
   - list:

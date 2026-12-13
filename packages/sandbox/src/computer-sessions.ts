@@ -1,56 +1,15 @@
-import type { Duplex } from "node:stream";
-import { VaultTargetMovedError } from "./vault-target";
+import type { ComputerDesktop, ComputerTransport } from "@tiny-agents/computer-sdk";
+import { survived } from "@tiny-agents/sandbox-sdk/ssh";
 import type { BrowserClock } from "./browser-sessions";
 import {
   createLiveSessions,
   realClock,
   type LiveDriver,
+  type LiveEntry,
   type LiveOpenState,
-  type LivePhase,
 } from "./live-sessions";
 
-type ComputerPhase = LivePhase;
-
 type ComputerDriver = LiveDriver;
-
-export type MouseButton = "left" | "right" | "middle";
-export type ScrollDirection = "up" | "down" | "left" | "right";
-export type KeyModifier = "ctrl" | "shift" | "alt" | "super";
-
-export interface ComputerWindow {
-  id: string;
-  windowClass: string;
-  title: string;
-  active: boolean;
-}
-
-export interface ComputerApp {
-  id: string;
-  name: string;
-}
-
-export interface WindowBinding {
-  windowClass: string;
-  title?: string;
-}
-
-export class WindowMismatchError extends VaultTargetMovedError {
-  constructor(active: string) {
-    super(
-      active,
-      `The active window is ${active || "unknown"}, not the one this secret is bound to.`,
-      "active window changed before typing",
-    );
-    this.name = "WindowMismatchError";
-  }
-}
-
-export class DesktopGoneError extends Error {
-  constructor(message = "The computer's desktop stopped running.") {
-    super(message);
-    this.name = "DesktopGoneError";
-  }
-}
 
 export class OwnerDrivingError extends Error {
   constructor(message: string) {
@@ -59,50 +18,8 @@ export class OwnerDrivingError extends Error {
   }
 }
 
-export interface ComputerDesktop {
-  readonly width: number;
-  readonly height: number;
-  vnc?: { openStream(): Promise<Duplex> };
-  screenshot(region?: { x: number; y: number; width: number; height: number }): Promise<Buffer>;
-  cursorPosition(): Promise<{ x: number; y: number }>;
-  click(
-    x: number,
-    y: number,
-    options: { button: MouseButton; count: number; modifiers: KeyModifier[] },
-  ): Promise<void>;
-  move(x: number, y: number): Promise<void>;
-  drag(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void>;
-  scroll(x: number, y: number, direction: ScrollDirection, amount: number): Promise<void>;
-  type(text: string): Promise<void>;
-  key(chords: string[], repeat: number): Promise<void>;
-  listWindows(): Promise<ComputerWindow[]>;
-  focusWindow(id: string): Promise<void>;
-  closeWindow(id: string): Promise<void>;
-  listApps(): Promise<ComputerApp[]>;
-  openApp(id: string): Promise<void>;
-  clipboardGet(): Promise<string>;
-  clipboardSet(text: string): Promise<void>;
-  typeSecret(text: string, binding: WindowBinding): Promise<void>;
-  onDisconnect?(listener: () => void): void;
-  close(): Promise<void>;
-}
-
-interface OpenDesktopOptions {
-  width: number;
-  height: number;
-  onPhase?: (phase: ComputerPhase) => void;
-}
-
-export interface ComputerTransport {
-  open(profile: string, options: OpenDesktopOptions): Promise<ComputerDesktop>;
-  wipe(profile: string): Promise<void>;
-}
-
-export interface LiveComputer {
+export interface LiveComputer extends LiveEntry {
   desktop: ComputerDesktop;
-  driver: ComputerDriver;
-  lastActivity: number;
-  idleMs: number;
   takeover?: { reason: string; since: number };
 }
 
@@ -129,6 +46,7 @@ export interface ComputerSessions {
   actionTurn(profile: string): Promise<LiveComputer>;
   setDriver(profile: string, driver: ComputerDriver): Promise<void>;
   ownerInput(profile: string): void;
+  ownerTouch(profile: string): void;
   requestTakeover(profile: string, reason: string, ms: number): Promise<"released" | "timeout">;
   drop(profile: string, desktop: ComputerDesktop): void;
   close(profile: string, options?: { wipe?: boolean }): Promise<void>;
@@ -190,6 +108,11 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
     handBackIdle: (profile) => void live.handBack(profile),
   });
 
+  const ownerTakes = (profile: string) => {
+    const entry = live.takeOver(profile);
+    void entry?.desktop.interrupt().catch(survived("stopping the bot's input for the owner"));
+  };
+
   const manager: ComputerSessions = {
     width,
     height,
@@ -204,21 +127,20 @@ export function createComputerSessions(options: ComputerSessionsOptions): Comput
     readTurn: (profile) => live.read(profile, { allowWhileHuman: false }),
     actionTurn: (profile) =>
       live.act(profile, {
-        finish: (entry) => {
-          entry.lastActivity = clock.now();
-        },
+        finish: (entry) => live.agentTouch(entry),
       }),
     async setDriver(profile, driver) {
       if (driver === "human") {
-        live.takeOver(profile);
+        ownerTakes(profile);
         live.ownerInput(profile);
       } else live.handBack(profile);
     },
     ownerInput: (profile) => live.ownerInput(profile),
+    ownerTouch: (profile) => live.ownerTouch(profile),
     async requestTakeover(profile, reason, ms) {
       const entry = await live.open(profile);
       if (live.peek(profile) !== entry) return "released";
-      live.takeOver(profile);
+      ownerTakes(profile);
       entry.takeover = { reason, since: clock.now() };
       return (await live.waitForHandBack(entry, ms)) ? "released" : "timeout";
     },

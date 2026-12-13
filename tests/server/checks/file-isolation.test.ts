@@ -55,6 +55,11 @@ describe("isolation between server test files", () => {
     expect(results.get("clean.probe.ts")).toMatchObject({ status: "passed" });
   });
 
+  it("clears the vault secrets a file registered before the next file runs", () => {
+    expect(results.get("redactor-a.probe.ts")).toMatchObject({ status: "passed" });
+    expect(results.get("redactor-b.probe.ts")).toMatchObject({ status: "passed" });
+  });
+
   it.each([
     ["env.probe.ts", "process.env.ISOLATION_PROBE_LEAK changed: set it with vi.stubEnv"],
     ["global.probe.ts", "globalThis.isolationProbeLeak added: set it with vi.stubGlobal"],

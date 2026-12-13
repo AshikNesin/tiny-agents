@@ -18,7 +18,7 @@ const SECTIONS: Array<Pick<StatusSection, "key" | "label">> = [
 export const groupOf = (row: ThreadSummary): Group =>
   row.status?.group ?? (row.working ? "working" : "done");
 
-export function statusSections(rows: ThreadSummary[]): StatusSection[] {
+export function statusSections(rows: readonly ThreadSummary[]): StatusSection[] {
   const newestFirst = [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return SECTIONS.map((section) => ({
     ...section,
@@ -37,14 +37,10 @@ export const STATUS_DOT: Record<Group, string> = {
   done: "bg-muted-foreground/40",
 };
 
-export function activeThreads(
-  rows: ThreadSummary[],
-  limit: number,
-): { shown: ThreadSummary[]; more: number } {
-  const active = statusSections(rows.filter((row) => !row.parentId && !row.review))
+export function activeThreads(rows: readonly ThreadSummary[]): ThreadSummary[] {
+  return statusSections(rows.filter((row) => !row.parentId && !row.review))
     .filter((section) => section.key === "needs-you" || section.key === "working")
     .flatMap((section) => section.rows);
-  return { shown: active.slice(0, limit), more: Math.max(0, active.length - limit) };
 }
 
 export function starterOf(row: ThreadSummary): string | null {

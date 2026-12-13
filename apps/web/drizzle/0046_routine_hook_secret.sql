@@ -1,0 +1,1 @@
+ALTER TABLE `routines` ADD `hook_secret_enc` text;

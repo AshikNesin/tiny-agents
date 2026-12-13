@@ -9,12 +9,14 @@
     - tab "Actions"
     - tab "Bots"
     - tab "Navigation"
+    - tab "Settings"
     - tab "Theme"
     - tab "Account"
   - listbox:
     - group "Actions":
       - text: Actions
-      - option "New bot" [selected]
+      - option "Toggle sidebar Ctrl B" [selected]
+      - option "New bot"
     - group "Bots":
       - text: Bots
       - option "Palette Bot fixed"
@@ -28,9 +30,24 @@
       - option "Routines"
       - option "Skills"
       - option "Memory"
+      - option "Traces"
       - option "Connections"
       - option "Vault"
       - option "Settings"
+    - group "Settings":
+      - text: Settings
+      - option "Account"
+      - option "Appearance"
+      - option "Security"
+      - option "Models"
+      - option "Features"
+      - option "Tools"
+      - option "Notifications"
+      - option "People"
+      - option "Configuration"
+      - option "Backup"
+      - option "Updates"
+      - option "Check for updates"
     - group "Theme":
       - text: Theme
       - option "Light"
@@ -39,4 +56,4 @@
     - group "Account":
       - text: Account
       - option "Log out"
-  - text: Select ↑ ↓ Tabs ← → Close Esc New bot Enter
+  - text: Select ↑ ↓ Tabs ← → Close Esc Toggle sidebar Enter

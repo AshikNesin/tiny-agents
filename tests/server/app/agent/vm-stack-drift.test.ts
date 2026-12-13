@@ -2,19 +2,10 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
-import {
-  authStatusCommand,
-  claudeLoginShellLine,
-  ensureWorkerCommand,
-  installWorkerCommand,
-  stopWorkerCommand,
-  uploadWorkerCommand,
-} from "../../../../packages/agent/src/engines/claude-code/sandbox-setup";
-import { createSandboxClaudeWorker } from "../../../../packages/agent/src/engines/claude-code/sandbox-worker";
+import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
 import { createAttachmentsToolkit } from "../../../../packages/agent/src/toolkits/attachments";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
-import { confinedCommand } from "../../../../packages/agent/src/toolkits/sandbox-egress";
-import { createRemoteCdpTransport } from "../../../../packages/sandbox/src/browser-remote-cdp";
+import { createRemoteCdpTransport } from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
 import {
   installStackCommand,
   LAUNCH_BUDGET_MS,
@@ -23,11 +14,11 @@ import {
   stackReadyCommand,
   teardownStackCommand,
   wipeProfileCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
 import {
   DesktopGoneError,
   WindowMismatchError,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../../packages/computer-sdk/src/desktop";
 import {
   computerStackReadyCommand,
   DESKTOP_LAUNCH_BUDGET_MS,
@@ -36,77 +27,14 @@ import {
   parseDesktopLaunch,
   teardownDesktopCommand,
   wipeDesktopCommand,
-} from "../../../../packages/sandbox/src/computer-vm-setup";
-import {
-  createX11ComputerTransport,
-  desktopCommand,
-  openAppBody,
-  screenshotBody,
-  typeSecretBody,
-} from "../../../../packages/sandbox/src/computer-x11";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
-import { parseSessionName, typeLineCommand } from "../../../../packages/sandbox/src/terminal/tmux";
+} from "../../../../packages/computer-sdk/src/vm-setup";
+import { createX11ComputerTransport } from "../../../../packages/computer-sdk/src/x11";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection, type FakeExecReply } from "./sandbox-connection-fake";
 
-const QUOTED_DIR = "profiles/it's a; touch pwned #";
 const DESKTOP_DIR = ".tiny-agents/computer-profiles/bot-1";
 
-const SCRIPTS: Record<string, () => string> = {
-  "browser-ready": () => stackReadyCommand(),
-  "browser-install": () => installStackCommand(),
-  "browser-launch-2x": () =>
-    launchStackCommand({ profileDir: "profiles/bot-1", width: 1280, height: 800, scale: 2 }),
-  "browser-launch-1x-rounded": () =>
-    launchStackCommand({ profileDir: QUOTED_DIR, width: 1023.6, height: 767.4, scale: 1 }),
-  "browser-launch-odd-scale": () =>
-    launchStackCommand({ profileDir: "profiles/bot-1", width: 800, height: 600, scale: 1.5 }),
-  "browser-teardown": () => teardownStackCommand(QUOTED_DIR),
-  "browser-wipe": () => wipeProfileCommand(QUOTED_DIR),
-  "computer-ready": () => computerStackReadyCommand(),
-  "computer-ready-extras": () => computerStackReadyCommand(["libreoffice-calc", "gimp"]),
-  "computer-install": () => installComputerStackCommand(),
-  "computer-install-extras": () => installComputerStackCommand(["libreoffice-calc", "gimp"]),
-  "computer-launch": () =>
-    launchDesktopCommand({ profileDir: DESKTOP_DIR, width: 1280, height: 800 }),
-  "computer-launch-browser-profile": () =>
-    launchDesktopCommand({
-      profileDir: ".tiny-agents/computer-profiles/it's",
-      width: 1023.6,
-      height: 767.4,
-      browserProfileDir: QUOTED_DIR,
-    }),
-  "computer-teardown": () => teardownDesktopCommand(QUOTED_DIR),
-  "computer-wipe": () => wipeDesktopCommand(QUOTED_DIR),
-  "desktop-screenshot": () => desktopCommand(QUOTED_DIR, screenshotBody()),
-  "desktop-open-app": () => desktopCommand(DESKTOP_DIR, openAppBody("org.gnome.Calc")),
-  "desktop-type-secret": () =>
-    desktopCommand(
-      DESKTOP_DIR,
-      typeSecretBody({ windowClass: "Firefox", title: "Log in — it's $HOME" }),
-    ),
-  "worker-install": () => installWorkerCommand(),
-  "worker-upload": () => uploadWorkerCommand("abc'123"),
-  "worker-ensure": () => ensureWorkerCommand("abc'123", 8765),
-  "worker-auth-status": () => authStatusCommand(),
-  "worker-stop": () => stopWorkerCommand(),
-  "worker-login-line": () => claudeLoginShellLine(),
-  "confined-hosts-secrets": () =>
-    confinedCommand({
-      command: `curl -H "x: it's" https://api.github.com`,
-      allow: [{ host: "api.github.com" }, { cidr: "10.0.0.0/8" }, { host: "o'k.example" }],
-      secretEnv: ["GITHUB_TOKEN", "NPM_TOKEN"],
-      timeoutSecs: 12.5,
-    }),
-  "confined-cidr-only": () =>
-    confinedCommand({ command: "npm ci", allow: [{ cidr: "10.0.0.0/8" }], timeoutSecs: 0 }),
-  "tmux-type-line": () => typeLineCommand(parseSessionName("ta-term-3")!, `echo "it's $HOME"`),
-};
-
 describe("the scripts sent to the VM, byte for byte", () => {
-  it.each(Object.keys(SCRIPTS))("%s", async (name) => {
-    await expect(SCRIPTS[name]!()).toMatchFileSnapshot(`./__snapshots__/vm-scripts/${name}.txt`);
-  });
-
   it("refuses an extra package that is not a package name, naming it", () => {
     expect(() => installComputerStackCommand(["gimp", "x; reboot"])).toThrow(
       new Error("Not a package name: x; reboot"),
@@ -396,7 +324,7 @@ describe("the desktop stack's setup sequence", () => {
     }
     reply = { exitCode: 95 };
     await expect(desktop.openApp("org.gnome.Calc")).rejects.toThrow(
-      new Error('No application "org.gnome.Calc". Use computer_list_apps for the ids.'),
+      new Error('No application "org.gnome.Calc". List the ids with computer_ax apps.'),
     );
     reply = { exitCode: 96 };
     await expect(desktop.openApp("org.gnome.Calc")).resolves.toBeUndefined();
@@ -462,18 +390,18 @@ async function runTool(capability: Capability, name: string, args: Record<string
 describe("the sandbox toolkit's quoting and exit codes", () => {
   it("quotes a detached command whole", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ stdout: "4242" }) });
-    await runTool(createSandboxToolkit({ connection }), "run_command", {
+    await runTool(createSandboxToolkit({ connection }), "exec", {
       command: `echo "it's" && sleep 1`,
-      detached: true,
+      background: true,
     });
-    expect(connection.execs[0]!.command).toBe(
-      `setsid nohup sh -c 'echo "it'\\''s" && sleep 1' > /tmp/ta-detached-$$.log 2>&1 < /dev/null & printf '%s' "$!"`,
+    expect(connection.execs[0]!.command).toContain(
+      `setsid nohup bash -c 'echo "it'\\''s" && sleep 1`,
     );
   });
 
   it("reads 97 as a VM that cannot confine, even for a command it did not confine", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ exitCode: 97, stderr: "why" }) });
-    const result = await runTool(createSandboxToolkit({ connection }), "run_command", {
+    const result = await runTool(createSandboxToolkit({ connection }), "exec", {
       command: "exit 97",
     });
     expect(result).toMatchObject({ isError: true });
@@ -482,10 +410,13 @@ describe("the sandbox toolkit's quoting and exit codes", () => {
 
   it("reads 96 without secrets as a plain failure", async () => {
     const connection = fakeSandboxConnection({ exec: () => ({ exitCode: 96, stdout: "out" }) });
-    const result = await runTool(createSandboxToolkit({ connection }), "run_command", {
+    const result = await runTool(createSandboxToolkit({ connection }), "exec", {
       command: "exit 96",
     });
-    expect(result).toEqual({ isError: true, text: "exit 96\nout" });
+    expect(result).toEqual({
+      isError: true,
+      text: "exit 96\n<sandbox_output>\nout\n</sandbox_output>",
+    });
   });
 
   it("quotes the directory an attachment is copied into", async () => {

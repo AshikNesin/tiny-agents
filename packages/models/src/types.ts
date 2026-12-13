@@ -17,7 +17,12 @@ export interface CatalogModel {
   note?: string;
 }
 
-export type ModelUnavailableReason = "disabled" | "locked" | "missing" | "provider_failing";
+export type ModelUnavailableReason =
+  | "disabled"
+  | "locked"
+  | "missing"
+  | "provider_failing"
+  | "no_harness";
 
 export type ProviderKind =
   | "anthropic"
@@ -26,6 +31,7 @@ export type ProviderKind =
   | "gemini"
   | "cloudflare-ai-gateway"
   | "claude-plan"
+  | "plugin"
   | "faux";
 
 export type ProviderStatus = "ok" | "unchecked" | "key_rejected" | "unreachable" | "locked";

@@ -1,0 +1,272 @@
+{
+  "capabilities": [
+    {
+      "id": "questions",
+      "kind": "toolkit",
+      "name": "Questions",
+      "description": "Asks you clarifying questions mid-reply, and messages you",
+      "tools": [
+        {
+          "name": "ask_owner",
+          "label": "Asked you questions",
+          "askLabel": "ask you questions",
+          "description": "Ask you clarifying questions and wait for your answers",
+          "readOnly": true,
+          "chatOnly": true
+        },
+        {
+          "name": "message_owner",
+          "label": "Messaged you",
+          "askLabel": "message you",
+          "description": "Send you a message when you didn't start the turn",
+          "readOnly": true
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "kind": "toolkit",
+      "name": "Tools",
+      "description": "Run multi-step QuickJS codemode scripts and discover or invoke cataloged tools",
+      "auto": true,
+      "tools": [
+        {
+          "name": "codemode",
+          "label": "Ran script",
+          "askLabel": "run a script",
+          "description": "Run a durable QuickJS script that orchestrates tools",
+          "allowByDefault": true
+        },
+        {
+          "name": "find_tools",
+          "label": "Searched tools",
+          "askLabel": "search tools",
+          "description": "Search available cataloged tools",
+          "readOnly": true
+        },
+        {
+          "name": "call_tool",
+          "label": "Called tool",
+          "askLabel": "call a tool",
+          "description": "Invoke a cataloged tool by name",
+          "allowByDefault": true
+        }
+      ]
+    },
+    {
+      "id": "bots",
+      "kind": "toolkit",
+      "name": "Bots",
+      "description": "Message other bots",
+      "cataloged": true,
+      "tools": [
+        {
+          "name": "message_bot",
+          "label": "Messaged bot",
+          "askLabel": "message another bot",
+          "description": "Send a message to another bot"
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "kind": "skills",
+      "name": "Skills",
+      "description": "Reusable instructions from your skill library",
+      "cataloged": true,
+      "tools": [
+        {
+          "name": "load_skill",
+          "label": "Using skill",
+          "askLabel": "use a skill",
+          "description": "Load a skill",
+          "readOnly": true
+        },
+        {
+          "name": "read_skill_file",
+          "label": "Read skill file",
+          "askLabel": "read a skill file",
+          "description": "Read a skill's file",
+          "readOnly": true
+        },
+        {
+          "name": "save_skill",
+          "label": "Saved skill",
+          "askLabel": "save a skill",
+          "description": "Save a workflow as a skill",
+          "askOnly": true
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "kind": "toolkit",
+      "name": "Memory",
+      "description": "Markdown memory pages shared across bots (USER.md, shared/) and per bot (MEMORY.md, topics/)",
+      "cataloged": true,
+      "tools": [
+        {
+          "name": "memory_read",
+          "label": "Read memory",
+          "askLabel": "read memory",
+          "description": "Read a memory page or list all pages",
+          "readOnly": true
+        },
+        {
+          "name": "memory_write",
+          "label": "Updated memory",
+          "askLabel": "update memory",
+          "description": "Write or update a Markdown memory page",
+          "allowByDefault": true
+        },
+        {
+          "name": "memory_search",
+          "label": "Searched memory",
+          "askLabel": "search memory",
+          "description": "Search memory pages by keyword",
+          "readOnly": true
+        },
+        {
+          "name": "memory_delete",
+          "label": "Deleted memory",
+          "askLabel": "delete a memory page",
+          "description": "Delete a memory page"
+        }
+      ]
+    },
+    {
+      "id": "tasks",
+      "kind": "toolkit",
+      "name": "Tasks",
+      "description": "Create and manage your tasks",
+      "cataloged": true,
+      "tools": [
+        {
+          "name": "create_task",
+          "label": "Added task",
+          "askLabel": "add a task",
+          "description": "Create a task"
+        },
+        {
+          "name": "list_tasks",
+          "label": "Listed tasks",
+          "askLabel": "list tasks",
+          "description": "List tasks",
+          "readOnly": true
+        },
+        {
+          "name": "update_task",
+          "label": "Updated task",
+          "askLabel": "update a task",
+          "description": "Update a task"
+        },
+        {
+          "name": "complete_task",
+          "label": "Completed task",
+          "askLabel": "complete a task",
+          "description": "Mark a task done"
+        },
+        {
+          "name": "delete_task",
+          "label": "Deleted task",
+          "askLabel": "delete a task",
+          "description": "Delete a task"
+        }
+      ]
+    },
+    {
+      "id": "routines",
+      "kind": "toolkit",
+      "name": "Routines",
+      "description": "Schedule recurring or one-time routines for the owner",
+      "cataloged": true,
+      "tools": [
+        {
+          "name": "create_routine",
+          "label": "Created routine",
+          "askLabel": "create a routine",
+          "description": "Create a routine"
+        },
+        {
+          "name": "list_routines",
+          "label": "Listed routines",
+          "askLabel": "list routines",
+          "description": "List routines",
+          "readOnly": true
+        },
+        {
+          "name": "update_routine",
+          "label": "Updated routine",
+          "askLabel": "update a routine",
+          "description": "Update a routine"
+        },
+        {
+          "name": "delete_routine",
+          "label": "Deleted routine",
+          "askLabel": "delete a routine",
+          "description": "Delete a routine"
+        },
+        {
+          "name": "run_routine_now",
+          "label": "Ran routine now",
+          "askLabel": "run a routine now",
+          "description": "Run a routine now"
+        },
+        {
+          "name": "report_routine_blocked",
+          "label": "Reported the routine blocked",
+          "askLabel": "report this routine run blocked",
+          "description": "Flag a routine run that can't do its job",
+          "readOnly": true,
+          "unattendedOnly": true
+        },
+        {
+          "name": "save_routine_progress",
+          "label": "Saved routine progress",
+          "askLabel": "save this routine's progress note",
+          "description": "Keep notes for this routine's next run",
+          "allowByDefault": true,
+          "unattendedOnly": true
+        }
+      ]
+    },
+    {
+      "id": "artifacts",
+      "kind": "toolkit",
+      "name": "Artifacts",
+      "description": "Create, revise and read the bot's documents, pages and diagrams",
+      "cataloged": true,
+      "tools": [
+        {
+          "name": "artifact_write",
+          "label": "Saved artifact",
+          "askLabel": "save an artifact",
+          "description": "Create an artifact, or replace one whole",
+          "allowByDefault": true
+        },
+        {
+          "name": "artifact_edit",
+          "label": "Edited artifact",
+          "askLabel": "edit an artifact",
+          "description": "Change part of an artifact",
+          "allowByDefault": true
+        },
+        {
+          "name": "artifact_read",
+          "label": "Read artifact",
+          "askLabel": "read an artifact",
+          "description": "Read an artifact, or list them",
+          "readOnly": true
+        }
+      ]
+    },
+    {
+      "id": "today",
+      "kind": "toolkit",
+      "name": "Today",
+      "description": "Today's date in the owner's timezone",
+      "auto": true,
+      "tools": []
+    }
+  ]
+}

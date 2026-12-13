@@ -3,18 +3,22 @@ import type { LiveComputer } from "@tiny-agents/sandbox/computer";
 import { Boom } from "@groot/core/errors";
 import { browserLiveViewHint, getBrowserSessions } from "../bots/browser.sessions";
 import { SHARED_BROWSER_PROFILE } from "../bots/browser.targets";
-import { issueBrowserPageVncTicket, issueVncTicket } from "../bots/browser.vnc";
+import { issueBrowserPageVncTicket, issueVncTicket } from "./browser.vnc";
 import { computerSetupHint, getComputerSessions } from "../bots/computer.sessions";
-import { issueComputerVncTicket, issueDesktopVncTicket } from "../bots/computer.vnc";
-import { listProfiles } from "../bots/profiles";
+import { issueComputerVncTicket, issueDesktopVncTicket } from "./computer.vnc";
+import { listProfiles } from "./profiles";
 import { liveRouter, OWNER_TAB, type LiveAddress, type LiveSurface } from "./live.router";
-import type {
-  BrowserProfile,
-  BrowserStatus,
-  ComputerStatus,
-  DesktopList,
-  OpenPhase,
-  PageBrowserList,
+import {
+  browserBotEndpoints,
+  browserPageEndpoints,
+  computerBotEndpoints,
+  computerPageEndpoints,
+  type BrowserProfile,
+  type BrowserStatus,
+  type ComputerStatus,
+  type DesktopList,
+  type OpenPhase,
+  type PageBrowserList,
 } from "../../../shared/api/live";
 
 type LiveBrowser = NonNullable<ReturnType<BrowserSessions["get"]>>;
@@ -45,15 +49,16 @@ const browser: LiveSurface<LiveBrowser> = {
       get: (at) => sessions.get(at),
       start: (at) => sessions.start(at),
       setDriver: (at, driver) => sessions.setDriver(at, driver),
+      touch: (at) => sessions.ownerTouch(at.profile),
       reset: (at) => sessions.close(at, { wipeProfile: true }),
     };
   },
   view: (live) => live.session.vnc,
   noView: "This browser is headless and has no live view.",
   resetFailed: "Could not reset the browser.",
-  touchOnTakeover: true,
   resize: { cannot: "This browser cannot be resized.", failed: "Could not resize the browser." },
   profiles: {
+    endpoints: browserPageEndpoints,
     notFound: "No such browser.",
     notRunning: "This browser is not running.",
     issueTicket: ({ userId, at }) =>
@@ -73,6 +78,7 @@ const browser: LiveSurface<LiveBrowser> = {
             active: Boolean(live),
             driver: live?.driver ?? null,
             mode: browserMode(live),
+            takeover: live?.takeover?.reason ?? null,
             ...openFields(live, sessions.openState(target)),
           };
         }),
@@ -80,6 +86,7 @@ const browser: LiveSurface<LiveBrowser> = {
     },
   },
   bots: {
+    endpoints: browserBotEndpoints,
     notRunning: "No browser session for this bot yet.",
     issueTicket: ({ userId, scope, at, viewOnly }) =>
       issueVncTicket({ userId, botId: scope, target: at, viewOnly }),
@@ -94,6 +101,7 @@ const browser: LiveSurface<LiveBrowser> = {
         driver: live?.driver ?? null,
         mode: browserMode(live),
         scale: live?.session.vnc?.scale ?? null,
+        takeover: live?.takeover?.reason ?? null,
         ...openFields(live, opening),
       };
     },
@@ -112,13 +120,13 @@ const computer: LiveSurface<LiveComputer> = {
       get: (at) => sessions.get(at.profile),
       start: (at) => sessions.start(at.profile),
       setDriver: (at, driver) => sessions.setDriver(at.profile, driver),
+      touch: (at) => sessions.ownerTouch(at.profile),
       reset: (at) => sessions.close(at.profile, { wipe: true }),
     };
   },
   view: (live) => (live.desktop.vnc ? { scale: 1 } : undefined),
   noView: "This desktop has no live view.",
   resetFailed: "Could not reset the computer.",
-  touchOnTakeover: false,
   apps: {
     list: (live) => live.desktop.listApps(),
     open: (live, id) => live.desktop.openApp(id),
@@ -127,6 +135,7 @@ const computer: LiveSurface<LiveComputer> = {
     openFailed: "Could not open the app.",
   },
   profiles: {
+    endpoints: computerPageEndpoints,
     notFound: "No such desktop.",
     notRunning: "This desktop is not running.",
     issueTicket: ({ userId, at }) => issueDesktopVncTicket({ userId, profile: at.profile }),
@@ -152,6 +161,7 @@ const computer: LiveSurface<LiveComputer> = {
     },
   },
   bots: {
+    endpoints: computerBotEndpoints,
     notRunning: "No desktop is running for this bot yet.",
     issueTicket: ({ userId, scope, at, viewOnly }) =>
       issueComputerVncTicket({ userId, botId: scope, profile: at.profile, viewOnly }),

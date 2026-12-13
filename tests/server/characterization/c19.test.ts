@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import type { WebSocket as WorkerSocket } from "ws";
 import {
   CodingBook,
   DEFAULT_CODING_LIMITS,
@@ -7,17 +8,17 @@ import {
   type QueryFactory,
   type ResumeResult,
 } from "../../../packages/claude-worker/src/index";
-import type { CodingDeps } from "../../../packages/claude-worker/src/coding";
+import { Peer } from "../../../packages/claude-worker/src/socket-handler";
+import type { CodingDeps } from "../../../packages/claude-worker/src/coding-session";
 import {
   connectWorker,
   type WebSocketLike,
   type WorkerClock,
   type WorkerConnection,
 } from "../../../packages/claude-worker/src/client";
-import {
-  createShelleyStream,
-  type ShelleyStream,
-} from "../../../packages/code/src/drivers/shelley/stream";
+
+const fakePeer = (): Peer =>
+  new Peer({ readyState: 1, OPEN: 1, send: () => undefined } as unknown as WorkerSocket);
 
 const closers: Array<() => void> = [];
 afterEach(() => {
@@ -101,7 +102,7 @@ describe("C19: the Claude worker's books", () => {
       env: {},
     } as unknown as CodingDeps;
     const book = new CodingBook(deps);
-    for (const id of ["c1", "c2", "c3"]) book.ensure(id, { cwd: "/tmp" }).close();
+    for (const id of ["c1", "c2", "c3"]) book.ensure(id, { cwd: "/tmp" }, fakePeer()).close();
     expect(book.list().map((session) => session.id)).toEqual(["c1", "c2", "c3"]);
     expect(book.get("c1")?.log.lastSeq).toBeGreaterThan(0);
   });
@@ -192,46 +193,5 @@ describe("C19: the worker connection's cursors", () => {
       expect(sockets).toHaveLength(blip + 1);
       expect(resumed(blip)).toEqual(["s1", "s2", "s3"]);
     }
-  });
-});
-
-describe("C19: Shelley's `working` map", () => {
-  it("still holds a conversation that left Shelley's list, so its late turn end fires", async () => {
-    const encoder = new TextEncoder();
-    let push: ((frame: object) => void) | undefined;
-    let rows = [{ conversation_id: "c1", working: false }];
-    const fetch = async (url: string) => {
-      if (url.endsWith("/api/stream2")) {
-        const body = new ReadableStream<Uint8Array>({
-          start(controller) {
-            push = (frame) =>
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
-          },
-        });
-        return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
-      }
-      return Response.json({ conversations: rows });
-    };
-    const stream: ShelleyStream = createShelleyStream({
-      deps: { config: { url: "http://shelley" }, fetch },
-      logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
-      listDebounceMs: 1,
-    });
-    closers.push(() => stream.stop());
-    const ends: string[] = [];
-    stream.onTurnEnd((end) => void ends.push(end.conversationId));
-    const lists: number[] = [];
-    stream.onList(() => void lists.push(stream.list()?.length ?? -1));
-    stream.start();
-    await expect.poll(() => lists).toEqual([1]);
-
-    push!({ conversation_id: "c1", conversation_state: { working: true } });
-    rows = [];
-    push!({ conversation_list_patch: [{ op: "remove", path: "/0" }] });
-    await expect.poll(() => lists).toEqual([1, 0]);
-    expect(stream.list()).toEqual([]);
-
-    push!({ conversation_id: "c1", conversation_state: { working: false } });
-    await expect.poll(() => ends).toEqual(["c1"]);
   });
 });

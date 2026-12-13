@@ -67,7 +67,9 @@
         "files": [],
         "source": "manual",
         "sourceUrl": null,
+        "allBots": false,
         "botIds": ["<id1>"],
+        "revision": 1,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z"
       }
@@ -102,7 +104,9 @@
           "files": [],
           "source": "manual",
           "sourceUrl": null,
+          "allBots": false,
           "botIds": ["<id1>"],
+          "revision": 1,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }
@@ -124,7 +128,9 @@
         "files": [],
         "source": "manual",
         "sourceUrl": null,
+        "allBots": false,
         "botIds": ["<id1>"],
+        "revision": 1,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z"
       }
@@ -145,7 +151,9 @@
         "files": [],
         "source": "manual",
         "sourceUrl": null,
+        "allBots": false,
         "botIds": [],
+        "revision": 2,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z"
       }
@@ -199,6 +207,8 @@
           "files": "[]",
           "source": "manual",
           "sourceUrl": null,
+          "allBots": false,
+          "revision": 2,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

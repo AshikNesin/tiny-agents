@@ -3,7 +3,8 @@ import type { JsonValue } from "@earendil-works/pi-ai";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vite-plus/test";
 import type { VaultBroker } from "../../../../packages/agent/src/vault";
-import { createWebToolkit, type PinnedFetch } from "../../../../packages/agent/src/toolkits/web";
+import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
+import type { PinnedFetch } from "../../../../packages/agent/src/node/outbound";
 
 function fakeApi(): ToolExecutionApi {
   const memos = new Map<string, JsonValue>();
@@ -87,6 +88,40 @@ function hops(log: Hop[]) {
 }
 
 describe("http_request keeps vault credentials off plaintext http", () => {
+  it("drops the vault header once a redirect leaves the host, even when a later hop comes back", async () => {
+    const vault = broker();
+    const log: Hop[] = [];
+    const bouncing = (async (url: URL, _addresses: readonly string[], init: RequestInit) => {
+      const authorization = new Headers(init.headers as HeadersInit).get("authorization");
+      log.push({ url: url.href, ...(authorization ? { authorization } : {}) });
+      if (url.href === "https://api.example.com/v1/me") {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://elsewhere.example.net/hop" },
+        });
+      }
+      if (url.host === "elsewhere.example.net") {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://api.example.com/v1/back" },
+        });
+      }
+      return new Response("ok", { status: 200 });
+    }) as PinnedFetch;
+    const web = createWebToolkit({
+      vault: vault.broker,
+      sendPinned: bouncing,
+      resolveHost: async () => ["93.184.216.34"],
+    });
+    const result = await run(web, { url: "https://api.example.com/v1/me", auth: "openai" });
+    expect(result.isError).toBeUndefined();
+    expect(log).toEqual([
+      { url: "https://api.example.com/v1/me", authorization: `Bearer ${CANARY}` },
+      { url: "https://elsewhere.example.net/hop" },
+      { url: "https://api.example.com/v1/back" },
+    ]);
+  });
+
   it("sends the vault header to an https URL", async () => {
     const vault = broker();
     const log: Hop[] = [];
@@ -155,5 +190,42 @@ describe("http_request keeps vault credentials off plaintext http", () => {
     const result = await run(web, { url: "http://plain.example.com/v1/me" });
     expect(result.isError).toBeUndefined();
     expect(log).toEqual([{ url: "http://plain.example.com/v1/me" }]);
+  });
+});
+
+describe("http_request when the host does not resolve", () => {
+  it("says why the lookup failed and sends nothing", async () => {
+    const log: Hop[] = [];
+    const web = createWebToolkit({
+      vault: broker().broker,
+      sendPinned: hops(log),
+      resolveHost: async () => {
+        throw new Error("getaddrinfo EAI_AGAIN api.example.com");
+      },
+    });
+    const result = await run(web, { url: "https://api.example.com/v1/me" });
+    expect(result.isError).toBe(true);
+    expect(result.text).toBe(
+      "Could not resolve api.example.com: getaddrinfo EAI_AGAIN api.example.com",
+    );
+    expect(log).toEqual([]);
+  });
+});
+
+describe("http_request on a long body", () => {
+  it("keeps the first 20,000 characters and says how many more there were", async () => {
+    const web = createWebToolkit({
+      vault: broker().broker,
+      sendPinned: (async () =>
+        new Response("z".repeat(20_005), {
+          status: 200,
+          headers: { "content-type": "text/plain" },
+        })) as PinnedFetch,
+      resolveHost: async () => ["93.184.216.34"],
+    });
+    const result = await run(web, { url: "https://api.example.com/big" });
+    expect(result.text).toBe(
+      `HTTP 200 \ncontent-type: text/plain\n\n${"z".repeat(20_000)}\n… (5 more characters)`,
+    );
   });
 });

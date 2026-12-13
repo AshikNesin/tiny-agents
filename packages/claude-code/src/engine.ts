@@ -1,0 +1,718 @@
+import {
+  gateUserMessages,
+  type BotAgentConfig,
+  type ChatEvent,
+  type ChatMessage,
+  type ChatState,
+  type ChatSubscription,
+  type ChatToolCall,
+  type CompiledConversation,
+  type ConversationRef,
+  type EngineSubmission,
+  type HarnessCompiled,
+  type HarnessEngine,
+  type HarnessEntry,
+  type HarnessStore,
+  type HarnessToolSurface,
+  type HarnessTraceRecord,
+  type CapabilitySelection,
+  type WithdrawOutcome,
+} from "@tiny-agents/agent";
+import type { WorkerMessage, ToolResultPayload } from "@tiny-agents/claude-worker";
+import type { ModelCatalog, ModelRoute, TestResult } from "@tiny-agents/models";
+import { ClaudeWorkerClient, type ToolUseCall, type WebSocketLike } from "./client";
+import { pauseMessage } from "./errors";
+import { importLegacy } from "./legacy-import";
+import { noWorkerLocator, type ClaudeWorkerLocator } from "./sandbox-worker";
+import {
+  blankSession,
+  ClaudePlanDoc,
+  newLiveTurn,
+  pausedReply,
+  sessionState,
+  submittedUser,
+  turnRequest,
+  type ClaudeSession,
+  type Listener,
+  type LiveTurn,
+  type Stored,
+} from "./session";
+import type { ClaudeEngineFallback, ClaudePlanState } from "./plan";
+import { runToolCall } from "./tool-call";
+import {
+  admittedRequestId,
+  claudeMessages,
+  claudeRecordOf,
+  replyEntry,
+  settleToolCalls,
+  userEntry,
+  withdrawnEntry,
+  type ClaudeRecord,
+  type ClaudeReply,
+} from "./transcript";
+
+export const WORKER_RESTARTED =
+  "The Claude worker restarted and this reply was cut off. Send your message again to continue.";
+
+const NOT_CONFIGURED = "This bot's settings are not loaded yet. Send your message again.";
+
+const ADMIT_LOOKBACK = 200;
+
+export const OWNER_WAIT_KEEPALIVE_MS = 30_000;
+
+export function legacyTranscriptPath(storePath: string): string {
+  return `${storePath}.claude.json`;
+}
+
+interface ClaudeSessionSync {
+  model: string;
+  system: string;
+  tools: HarnessToolSurface;
+}
+
+export interface ClaudeCodeEngineOptions {
+  store: HarnessStore;
+  tools: (selection: CapabilitySelection | undefined) => HarnessToolSurface;
+  turnEnded: (ref: ConversationRef) => void;
+  plan?: () => ClaudePlanState;
+  legacyPath?: string;
+  onBusy?: (ref: ConversationRef, busy: boolean) => void;
+  fallback?: (ref: ConversationRef, input: EngineSubmission) => Promise<void>;
+  onReport?: (error: unknown) => void;
+  connect?: (url: string, token: string) => WebSocketLike;
+  worker?: ClaudeWorkerLocator;
+  catalog?: () => ModelCatalog;
+}
+
+export class ClaudeCodeEngine implements HarnessEngine {
+  readonly kind = "claude-code" as const;
+  private readonly sessions = new Map<ConversationRef, ClaudeSession>();
+  private readonly listeners = new Set<Listener>();
+  private client: ClaudeWorkerClient | undefined;
+  private readonly plan: () => ClaudePlanState;
+  private docWrites: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly options: ClaudeCodeEngineOptions) {
+    this.plan = options.plan ?? (() => ({ enabled: false, fallback: "pause" }));
+  }
+
+  async start(): Promise<void> {
+    await importLegacy(this.options.legacyPath, this.store, (error) => this.report(error));
+    const doc = await this.store.snapshot(ClaudePlanDoc);
+    for (const [key, value] of Object.entries(doc?.conversations ?? {})) {
+      const ref = Number(key);
+      if (!Number.isFinite(ref) || this.sessions.has(ref)) continue;
+      const stored: Stored = {
+        left: value.left === true,
+        ...(value.claudeSessionId ? { claudeSessionId: value.claudeSessionId } : {}),
+      };
+      const session = blankSession();
+      session.surface = stored.left ? "pi" : "claude";
+      session.stored = stored;
+      if (stored.claudeSessionId) session.claudeSessionId = stored.claudeSessionId;
+      this.sessions.set(ref, session);
+    }
+  }
+
+  runs(ref: ConversationRef): boolean {
+    return this.sessions.get(ref)?.surface === "claude";
+  }
+
+  compile(config: BotAgentConfig, route: ModelRoute): HarnessCompiled {
+    const catalog = this.options.catalog?.();
+    const fallbackId = catalog?.claudePlan()?.fallbackModelId;
+    const fallback = (fallbackId && catalog?.route(fallbackId)) || undefined;
+    const anyPi = catalog?.list({ type: "chat" }).find((m) => m.available && m.engine === "pi");
+    const standIn = fallback ?? (anyPi ? catalog?.route(anyPi.id) : undefined) ?? route;
+    const sync: ClaudeSessionSync = {
+      model: route.upstreamId,
+      system: config.systemPrompt,
+      tools: this.options.tools(config.capabilities),
+    };
+    return { standIn, config: sync };
+  }
+
+  async probe(): Promise<TestResult> {
+    const started = Date.now();
+    const account = await this.locator().account();
+    const ok = account.state === "ready" && account.loggedIn;
+    return {
+      ok,
+      latencyMs: Date.now() - started,
+      ...(ok
+        ? {}
+        : {
+            error: "Claude Code is not signed in on the sandbox (Settings → Models → Claude plan).",
+          }),
+    };
+  }
+
+  traceRecord(entry: HarnessEntry): HarnessTraceRecord | undefined {
+    const record = claudeRecordOf(entry);
+    if (record?.kind === "user") {
+      return {
+        kind: "user",
+        createdAt: record.data.createdAt,
+        text: record.data.text,
+        peer: record.data.peer !== undefined,
+      };
+    }
+    if (record?.kind === "reply")
+      return { kind: "reply", reply: { ...record.data, harness: "claude-plan" } };
+    return undefined;
+  }
+
+  async configure(
+    ref: ConversationRef,
+    compiled: Pick<CompiledConversation, "engine">,
+  ): Promise<void> {
+    const info =
+      compiled.engine?.kind === this.kind
+        ? (compiled.engine.config as ClaudeSessionSync)
+        : undefined;
+    if (!info) {
+      await this.leave(ref);
+      return;
+    }
+    const session = this.ensure(ref);
+    session.model = info.model;
+    session.system = info.system;
+    session.tools = info.tools;
+    session.configured = true;
+    await this.remember(ref, session);
+  }
+
+  private async leave(ref: ConversationRef): Promise<void> {
+    const session = this.sessions.get(ref);
+    if (!session || session.surface === "pi") return;
+    session.surface = "pi";
+    await this.remember(ref, session);
+  }
+
+  busy(ref: ConversationRef): boolean {
+    return this.sessions.get(ref)?.busy === true;
+  }
+
+  async submit(ref: ConversationRef, input: EngineSubmission): Promise<"accepted" | "unavailable"> {
+    const session = this.sessions.get(ref);
+    if (!session || session.surface !== "claude") return "unavailable";
+    const { enabled, fallback } = this.plan();
+    if (!enabled && fallback === "gateway") {
+      await this.leave(ref);
+      return "unavailable";
+    }
+    const paused = enabled
+      ? undefined
+      : pauseMessage("The Claude plan is turned off (Settings → Models).");
+    return this.write(ref, session, async (records): Promise<"accepted"> => {
+      if (records.some((r) => r.kind === "user" && r.data.requestId === input.requestId)) {
+        return "accepted";
+      }
+      const user = submittedUser(input);
+      const pause = paused ? pausedReply(input.requestId, paused) : undefined;
+      const appended = await this.store.transact(async (tx) => {
+        const recent = await tx.recent(ref, ADMIT_LOOKBACK);
+        if (recent.some((entry) => admittedRequestId(entry) === input.requestId)) return [];
+        const added = [await tx.append(ref, userEntry(user))];
+        if (pause) added.push(await tx.append(ref, replyEntry(pause)));
+        return added;
+      });
+      for (const entry of appended) {
+        const record = this.recordOf(entry);
+        if (record) records.push(record);
+      }
+      if (appended.length === 0 || pause) {
+        this.emit(ref);
+        return "accepted";
+      }
+      session.queue.push(input);
+      this.setBusy(ref, session, true);
+      this.emit(ref);
+      this.pump(ref, session);
+      return "accepted";
+    });
+  }
+
+  async abort(ref: ConversationRef): Promise<void> {
+    const session = this.sessions.get(ref);
+    if (!session) return;
+    const queued = session.queue.filter((input) => !input.peer);
+    session.queue = session.queue.filter((input) => input.peer);
+    if (queued.length > 0) {
+      await this.withdrawn(
+        ref,
+        session,
+        queued.map((input) => input.requestId),
+      );
+    }
+    const live = session.live;
+    if (live && !live.closed) {
+      this.client?.send({ type: "abort", sessionId: String(ref) });
+      await this.finish(ref, session, live.turnId, "stopped");
+      return;
+    }
+    if (!session.live && session.busy) {
+      this.setBusy(ref, session, false);
+      this.emit(ref);
+    }
+  }
+
+  async withdraw(ref: ConversationRef, requestId: string): Promise<WithdrawOutcome> {
+    const session = this.sessions.get(ref);
+    if (!session) return "not_found";
+    const index = session.queue.findIndex((input) => input.requestId === requestId);
+    if (index >= 0) {
+      session.queue.splice(index, 1);
+      await this.withdrawn(ref, session, [requestId]);
+      return "withdrawn";
+    }
+    if (session.live?.turnId === requestId && !session.live.closed) return "already_placed";
+    const records = await this.records(ref, session);
+    if (records.some((r) => r.kind === "withdrawn" && r.requestIds.includes(requestId))) {
+      return "withdrawn";
+    }
+    return records.some((r) => r.kind === "user" && r.data.requestId === requestId)
+      ? "settled"
+      : "not_found";
+  }
+
+  async userMessages(ref: ConversationRef) {
+    const session = this.sessions.get(ref);
+    if (!session) return [];
+    return gateUserMessages(await this.messages(ref, session));
+  }
+
+  async read(ref: ConversationRef): Promise<ChatState> {
+    const session = this.require(ref);
+    return sessionState(session, await this.messages(ref, session));
+  }
+
+  async watch(
+    ref: ConversationRef,
+    listener: (events: ChatEvent[]) => void | Promise<void>,
+    { window }: { window?: number } = {},
+  ): Promise<ChatSubscription> {
+    const session = this.require(ref);
+    const initial = sessionState(session, await this.messages(ref, session), window);
+    const entry: Listener = { ref, listener, window };
+    this.listeners.add(entry);
+    void listener([{ type: "snapshot", state: initial }]);
+    return {
+      initial,
+      stop: async () => {
+        this.listeners.delete(entry);
+      },
+    };
+  }
+
+  private locator(): ClaudeWorkerLocator {
+    return this.options.worker ?? noWorkerLocator;
+  }
+
+  async close(): Promise<void> {
+    for (const session of this.sessions.values()) {
+      if (session.live) this.stopWaits(session.live);
+    }
+    this.client?.close();
+    this.options.worker?.close();
+    await Promise.allSettled([
+      this.docWrites,
+      ...[...this.sessions.values()].map((session) => session.writes),
+    ]);
+  }
+
+  private pump(ref: ConversationRef, session: ClaudeSession): void {
+    if (session.live) return;
+    const next = session.queue.shift();
+    if (!next) {
+      if (session.busy) {
+        this.setBusy(ref, session, false);
+        this.emit(ref);
+      }
+      return;
+    }
+    void this.runTurn(ref, session, next).catch((error: unknown) => this.report(error));
+  }
+
+  private async runTurn(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    input: EngineSubmission,
+  ): Promise<void> {
+    const turnId = input.requestId;
+    const live = newLiveTurn(turnId, session.model);
+    session.live = live;
+    this.emit(ref);
+    if (session.surface !== "claude") {
+      await this.handOff(ref, session, live, input);
+      return;
+    }
+    const { enabled, fallback, maxTurns } = this.plan();
+    if (!enabled) {
+      await this.unavailable(
+        ref,
+        session,
+        live,
+        input,
+        fallback,
+        "The Claude plan is turned off (Settings → Models).",
+      );
+      return;
+    }
+    if (!session.configured) {
+      await this.finish(ref, session, turnId, "error", NOT_CONFIGURED);
+      return;
+    }
+    try {
+      await this.locator().resolve();
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      await this.unavailable(ref, session, live, input, fallback, detail);
+      return;
+    }
+    if (live.closed) return;
+    const worker = this.worker();
+    worker.track(String(ref));
+    live.sent = true;
+    live.dispatched = worker.send(turnRequest(ref, session, input, maxTurns));
+  }
+
+  private async unavailable(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    live: LiveTurn,
+    input: EngineSubmission,
+    fallback: ClaudeEngineFallback,
+    detail: string,
+  ): Promise<void> {
+    if (fallback === "gateway") {
+      await this.leave(ref);
+      await this.handOff(ref, session, live, input);
+      return;
+    }
+    await this.finish(ref, session, live.turnId, "error", pauseMessage(detail));
+  }
+
+  private async handOff(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    live: LiveTurn,
+    input: EngineSubmission,
+  ): Promise<void> {
+    live.closed = true;
+    session.live = undefined;
+    const rest = [input, ...session.queue.splice(0)];
+    for (const message of rest) {
+      try {
+        // eslint-disable-next-line react-doctor/async-await-in-loop
+        await this.options.fallback?.(ref, message);
+      } catch (error) {
+        this.report(error);
+      }
+    }
+    this.setBusy(ref, session, false);
+    this.emit(ref);
+  }
+
+  private async finish(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    turnId: string,
+    status: "done" | "error" | "stopped",
+    error?: string,
+  ): Promise<void> {
+    const live = session.live;
+    if (!live || live.turnId !== turnId || live.closed) return;
+    live.closed = true;
+    this.stopWaits(live);
+    const toolCalls = settleToolCalls(
+      live.reply.toolCalls,
+      status === "stopped" ? "aborted" : "interrupted",
+    );
+    const reply: ClaudeReply = {
+      ...live.reply,
+      status,
+      ...(error ? { error } : {}),
+      ...(toolCalls ? { toolCalls } : {}),
+    };
+    live.reply = reply;
+    await this.appendReply(ref, session, reply);
+    session.live = undefined;
+    const more = session.queue.length > 0;
+    if (!more) session.busy = false;
+    this.options.turnEnded(ref);
+    if (!more) this.options.onBusy?.(ref, false);
+    this.emit(ref);
+    this.pump(ref, session);
+  }
+
+  private async appendReply(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    reply: ClaudeReply,
+  ): Promise<void> {
+    const snapshot = structuredClone(reply);
+    await this.write(ref, session, async (records) => {
+      try {
+        const entry = await this.store.transact((tx) => tx.append(ref, replyEntry(snapshot)));
+        const record = this.recordOf(entry);
+        if (record) records.push(record);
+      } catch (error) {
+        records.push({ kind: "reply", data: snapshot });
+        this.report(error);
+      }
+    });
+  }
+
+  private async withdrawn(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    requestIds: string[],
+  ): Promise<void> {
+    for (const id of requestIds) session.withdrawing.add(id);
+    try {
+      await this.write(ref, session, async (records) => {
+        const entry = await this.store.transact((tx) => tx.append(ref, withdrawnEntry(requestIds)));
+        const record = this.recordOf(entry);
+        if (record) records.push(record);
+      });
+    } catch (error) {
+      this.report(error);
+      return;
+    }
+    for (const id of requestIds) session.withdrawing.delete(id);
+    this.emit(ref);
+  }
+
+  private worker(): ClaudeWorkerClient {
+    this.client ??= new ClaudeWorkerClient({
+      resolveTarget: () => this.locator().resolve(),
+      ...(this.options.connect ? { connect: this.options.connect } : {}),
+      onEvent: (message) => this.onWorker(message),
+      onTool: (call) => this.onTool(call),
+      onConnected: (rebooted) => this.onConnected(rebooted),
+      onUnauthorized: () => this.locator().invalidate(),
+    });
+    return this.client;
+  }
+
+  private onConnected(rebooted: boolean): void {
+    for (const [ref, session] of this.sessions) {
+      const live = session.live;
+      if (!live?.sent || live.closed) continue;
+      if (rebooted && live.dispatched) {
+        void this.finish(ref, session, live.turnId, "error", WORKER_RESTARTED);
+        continue;
+      }
+      live.dispatched = true;
+    }
+  }
+
+  private async onTool(call: ToolUseCall): Promise<ToolResultPayload> {
+    const ref = Number(call.sessionId);
+    const session = this.sessions.get(ref);
+    if (!session) return { content: "Unknown conversation.", isError: true };
+    const live = session.live;
+    if (!live || live.turnId !== call.turnId || live.closed) {
+      return { content: "This reply has ended.", isError: true };
+    }
+    return runToolCall(
+      {
+        emit: (conversation) => this.emit(conversation),
+        appendReply: (conversation, owner, reply) => this.appendReply(conversation, owner, reply),
+        ownerWait: (conversation, turn, toolUseId, status) =>
+          this.ownerWait(conversation, turn, toolUseId, status),
+      },
+      ref,
+      session,
+      live,
+      call,
+    );
+  }
+
+  private ownerWait(
+    ref: ConversationRef,
+    live: LiveTurn,
+    toolUseId: string,
+    status: ChatToolCall["status"],
+  ): void {
+    const waiting = status.startsWith("awaiting_");
+    const timer = live.waits.get(toolUseId);
+    if (!waiting) {
+      if (timer) clearInterval(timer);
+      live.waits.delete(toolUseId);
+      return;
+    }
+    if (timer) return;
+    const tell = () =>
+      this.client?.send({ type: "tool_waiting", sessionId: String(ref), toolUseId });
+    tell();
+    const next = setInterval(tell, OWNER_WAIT_KEEPALIVE_MS);
+    next.unref?.();
+    live.waits.set(toolUseId, next);
+  }
+
+  private stopWaits(live: LiveTurn): void {
+    for (const timer of live.waits.values()) clearInterval(timer);
+    live.waits.clear();
+  }
+
+  private onWorker(message: WorkerMessage): void {
+    if (message.type === "error") {
+      const ref = Number(message.sessionId);
+      const session = this.sessions.get(ref);
+      const live = session?.live;
+      if (session && live && (!message.turnId || message.turnId === live.turnId)) {
+        void this.finish(ref, session, live.turnId, "error", message.message);
+      }
+      return;
+    }
+    if (message.type !== "event") return;
+    const ref = Number(message.sessionId);
+    const session = this.sessions.get(ref);
+    if (!session) return;
+    const event = message.event;
+    if (event.type === "session") {
+      if (session.claudeSessionId === event.claudeSessionId) return;
+      session.claudeSessionId = event.claudeSessionId;
+      void this.remember(ref, session);
+      return;
+    }
+    const live = session.live;
+    if (!live || live.closed || !("turnId" in event) || event.turnId !== live.turnId) return;
+    if (event.type === "text") {
+      live.reply.text = event.text;
+      this.emit(ref);
+      return;
+    }
+    if (event.type === "usage_pause") {
+      void this.finish(
+        ref,
+        session,
+        live.turnId,
+        "error",
+        pauseMessage(`Usage-credit guard: ${event.reason}.`),
+      );
+      return;
+    }
+    if (event.type === "turn_end") {
+      void this.finish(
+        ref,
+        session,
+        live.turnId,
+        event.stopReason === "end_turn" ? "done" : "error",
+        event.error,
+      );
+    }
+  }
+
+  private async messages(ref: ConversationRef, session: ClaudeSession): Promise<ChatMessage[]> {
+    const records = await this.records(ref, session);
+    return claudeMessages(records, {
+      ...(session.live ? { reply: session.live.reply } : {}),
+      queued: new Set([...session.queue.map((input) => input.requestId), ...session.withdrawing]),
+    });
+  }
+
+  private emit(ref: ConversationRef): void {
+    const session = this.sessions.get(ref);
+    if (!session || ![...this.listeners].some((entry) => entry.ref === ref)) return;
+    void this.messages(ref, session)
+      .then((messages) => {
+        for (const entry of this.listeners) {
+          if (entry.ref !== ref) continue;
+          void entry.listener([
+            { type: "snapshot", state: sessionState(session, messages, entry.window) },
+          ]);
+        }
+      })
+      .catch((error: unknown) => this.report(error));
+  }
+
+  private records(ref: ConversationRef, session: ClaudeSession): Promise<ClaudeRecord[]> {
+    session.records ??= this.load(ref);
+    return session.records;
+  }
+
+  private async load(ref: ConversationRef): Promise<ClaudeRecord[]> {
+    return (await this.options.store.history(ref)).flatMap((entry) => this.recordOf(entry) ?? []);
+  }
+
+  private recordOf(entry: HarnessEntry): ClaudeRecord | undefined {
+    try {
+      return claudeRecordOf(entry);
+    } catch (error) {
+      this.report(error);
+      return undefined;
+    }
+  }
+
+  private write<T>(
+    ref: ConversationRef,
+    session: ClaudeSession,
+    change: (records: ClaudeRecord[]) => Promise<T>,
+  ): Promise<T> {
+    const run = session.writes.then(async () => change(await this.records(ref, session)));
+    session.writes = run.catch(writerSeesFailure);
+    return run;
+  }
+
+  private async remember(ref: ConversationRef, session: ClaudeSession): Promise<void> {
+    const next: Stored = {
+      left: session.surface === "pi",
+      ...(session.claudeSessionId ? { claudeSessionId: session.claudeSessionId } : {}),
+    };
+    const stored = session.stored;
+    if (stored && stored.left === next.left && stored.claudeSessionId === next.claudeSessionId) {
+      return;
+    }
+    session.stored = next;
+    const run = this.docWrites.then(() =>
+      this.store.transact(async (tx) => {
+        const doc = await tx.state(ClaudePlanDoc);
+        doc.conversations[String(ref)] = {
+          ...(next.left ? { left: true } : {}),
+          ...(next.claudeSessionId ? { claudeSessionId: next.claudeSessionId } : {}),
+        };
+      }),
+    );
+    this.docWrites = run.catch(writerSeesFailure);
+    try {
+      await run;
+    } catch (error) {
+      session.stored = stored;
+      this.report(error);
+    }
+  }
+
+  private get store(): HarnessStore {
+    return this.options.store;
+  }
+
+  private setBusy(ref: ConversationRef, session: ClaudeSession, busy: boolean): void {
+    if (session.busy === busy) return;
+    session.busy = busy;
+    this.options.onBusy?.(ref, busy);
+  }
+
+  private ensure(ref: ConversationRef): ClaudeSession {
+    const existing = this.sessions.get(ref);
+    if (existing) return existing;
+    const session = blankSession();
+    this.sessions.set(ref, session);
+    return session;
+  }
+
+  private require(ref: ConversationRef): ClaudeSession {
+    const session = this.sessions.get(ref);
+    if (!session) throw new Error(`Conversation ${ref} is not a Claude plan session`);
+    return session;
+  }
+
+  private report(error: unknown): void {
+    if (this.options.onReport) this.options.onReport(error);
+    else console.warn("Claude plan engine:", error);
+  }
+}
+
+function writerSeesFailure(): void {}

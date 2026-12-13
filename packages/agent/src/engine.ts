@@ -1,9 +1,11 @@
-import type { MaxTurns } from "@tiny-agents/claude-worker";
 import type { AgentChange } from "@earendil-works/pi-durable";
-import type { AgentEngineKind } from "@tiny-agents/models";
-import type { ClaudeSessionSync } from "./engines/claude-code/engine";
+import type { AgentEngineKind, ModelCatalog, ModelRoute, TestResult } from "@tiny-agents/models";
+import type { CapabilitySelection } from "./capabilities";
+import type { HarnessEntry, HarnessStore, HarnessToolSurface } from "./harness-host";
 import type { GateUserMessage, Permissions } from "./policy";
+import type { HarnessTraceRecord } from "./trace";
 import type {
+  BotAgentConfig,
   AttachmentRef,
   ChatEvent,
   ChatMessage,
@@ -23,7 +25,7 @@ export class ConversationNotFoundError extends Error {
 export interface CompiledConversation {
   change: AgentChange;
   permissions?: Permissions;
-  claude?: ClaudeSessionSync;
+  engine?: { kind: AgentEngineKind; config: unknown };
 }
 
 export interface EngineSubmission {
@@ -36,12 +38,19 @@ export interface EngineSubmission {
   whenBusy?: "steer" | "followUp";
 }
 
+export interface EnginePost {
+  requestId: string;
+  text: string;
+  context: string;
+}
+
 export interface AgentEngine {
   readonly kind: AgentEngineKind;
   start(): Promise<void>;
   configure(ref: ConversationRef, compiled: CompiledConversation): Promise<void>;
   runs(ref: ConversationRef): boolean;
   submit(ref: ConversationRef, input: EngineSubmission): Promise<"accepted" | "unavailable">;
+  post?(ref: ConversationRef, input: EnginePost): Promise<void>;
   abort(ref: ConversationRef): Promise<void>;
   withdraw(ref: ConversationRef, requestId: string): Promise<WithdrawOutcome>;
   read(ref: ConversationRef): Promise<ChatState>;
@@ -55,10 +64,29 @@ export interface AgentEngine {
   close(): Promise<void>;
 }
 
-export type ClaudeEngineFallback = "gateway" | "pause";
+export interface EngineHost {
+  store: HarnessStore;
+  tools(selection: CapabilitySelection | undefined): HarnessToolSurface;
+  turnEnded(ref: ConversationRef): void;
+  storePath: string | undefined;
+  catalog(): ModelCatalog;
+  submitToPi(ref: ConversationRef, input: EngineSubmission): Promise<void>;
+  busyChanged(ref: ConversationRef): void;
+  report(error: unknown): void;
+}
 
-export interface ClaudePlanState {
-  enabled: boolean;
-  fallback: ClaudeEngineFallback;
-  maxTurns?: MaxTurns;
+export interface HarnessCompiled {
+  standIn: ModelRoute;
+  config: unknown;
+}
+
+export interface HarnessEngine extends AgentEngine {
+  compile(config: BotAgentConfig, route: ModelRoute): HarnessCompiled;
+  traceRecord?(entry: HarnessEntry): HarnessTraceRecord | undefined;
+  probe?(): Promise<TestResult>;
+}
+
+export interface HarnessPlugin {
+  readonly kind: AgentEngineKind;
+  open(host: EngineHost): HarnessEngine;
 }

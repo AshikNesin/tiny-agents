@@ -4,20 +4,22 @@ import { toast } from "sonner";
 import { Button, EmptyState, monoClass } from "@groot/ui";
 import { useConfirm } from "@groot/ui/primitives";
 import { cn } from "@groot/ui/lib/utils";
-import { SearchSelect } from "../../components/ui/search-select";
+import { SearchSelect } from "@groot/ui/search-select";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
-import { useRefreshOn, useResource } from "../../queries/resource";
+import { useResource } from "../../queries/resource";
 import { useThreadPulls } from "../../lib/code/use-thread-pulls";
+import { codeKeys } from "../../lib/code/keys";
 import type { CheckpointView } from "../../../shared/api/code";
 import type { ThreadCommenting } from "../../lib/code/comments";
-import { DiffViewButtons, DiffWorkspace, FilesButton, useDiffView } from "./DiffWorkspace";
+import { DiffViewButtons, FilesButton } from "./DiffViewButtons";
+import { DiffWorkspace } from "./DiffWorkspace";
+import { useDiffView } from "./use-diff-view";
 import { useReviewFiles } from "./use-review-files";
 
 export function ReviewPanel({
   threadId,
   baseBranch,
-  refreshKey,
   onOtherScopes,
   commenting,
   page = false,
@@ -25,7 +27,6 @@ export function ReviewPanel({
 }: {
   threadId: string;
   baseBranch: string;
-  refreshKey: unknown;
   page?: boolean;
   editable?: boolean;
   commenting?: ThreadCommenting;
@@ -34,21 +35,17 @@ export function ReviewPanel({
   const confirm = useConfirm();
   const [scope, setScope] = useState("base");
   const worktreeScope = scope === "base";
-  const { settledKey, reload, refresh, workspace } = useReviewFiles(threadId, scope, refreshKey);
+  const { refresh, workspace } = useReviewFiles(threadId, scope);
   const checkpointList = useResource(
-    ["code", "checkpoints", threadId],
-    () => projectsApi.checkpoints(threadId).catch((): CheckpointView[] => []),
+    codeKeys.checkpoints(threadId),
+    () => projectsApi.checkpoints({ params: { id: threadId } }),
     "",
   );
-  useRefreshOn(`${String(settledKey)}\u0000${reload}`, checkpointList.refresh);
-  const checkpoints = checkpointList.data ?? [];
+  const checkpoints = checkpointList.latest ?? [];
   const checkpoint = checkpoints.find((c) => c.id === scope);
   const view = useDiffView();
 
-  const pulls = useThreadPulls(threadId, {
-    refreshKey: `${String(settledKey)}:${reload}`,
-    fresh: false,
-  });
+  const pulls = useThreadPulls(threadId, { fresh: false });
   const branch = pulls.view ? { name: pulls.view.branch, ahead: pulls.view.ahead } : null;
 
   const revert = async () => {
@@ -61,7 +58,7 @@ export function ReviewPanel({
     });
     if (!ok) return;
     try {
-      await projectsApi.revert(threadId, checkpoint.id);
+      await projectsApi.revert({ params: { id: threadId, cp: checkpoint.id } });
       toast.success(`Files are back to turn ${checkpoint.seq}.`);
       setScope("base");
       refresh();

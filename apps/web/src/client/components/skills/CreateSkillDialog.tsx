@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -18,6 +18,12 @@ import { useSkillMutations } from "../../queries/skills";
 import { errorMessage } from "../../lib/errors";
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+const typedName = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-");
 
 const EMPTY_FORM = { name: "", description: "", body: "" };
 
@@ -43,14 +49,16 @@ export function CreateSkillDialog({
   const { create: createSkill } = useSkillMutations();
   const [touched, setTouched] = useState({ name: false, description: false });
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setForm(EMPTY_FORM);
       setTouched({ name: false, description: false });
     }
-  }, [open]);
+  }
 
-  const name = form.name.trim();
+  const name = form.name.replace(/-+/g, "-").replace(/^-|-$/g, "");
   const nameError = nameProblem(name);
   const descriptionError = form.description.trim().length > 0 ? null : "Description is required.";
   const valid = nameError === null && descriptionError === null;
@@ -97,7 +105,7 @@ export function CreateSkillDialog({
                 id="new-skill-name"
                 value={form.name}
                 maxLength={64}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => setForm({ ...form, name: typedName(e.target.value) })}
                 onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                 placeholder="pdf-form-filler"
                 aria-invalid={showNameError}

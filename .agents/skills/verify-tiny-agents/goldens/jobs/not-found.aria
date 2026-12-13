@@ -1,27 +1,27 @@
-# http://localhost:<port>/jobs/routine-fire/<id1>
+# http://localhost:<port>/jobs/routines-tick/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
+    - link "Code":
+      - /url: /code
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
-    - list:
-      - listitem:
-        - link "Jobs Bot fixed":
-          - /url: /chats/<id2>
-        - button "Jobs Bot fixed actions"
+    - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - button "Back to Jobs"
   - paragraph: Job Not Found

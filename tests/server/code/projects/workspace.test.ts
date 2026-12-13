@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { isAbsolute, join } from "node:path";
 import {
-  branchSlug,
-  cleanBranchSlug,
+  authedGitCommand,
   createWorkspace,
   matchesGlob,
   WorkspaceError,
   type Workspace,
 } from "../../../../apps/web/src/server/api/code/code.workspace";
+import {
+  branchSlug,
+  cleanBranchSlug,
+} from "../../../../apps/web/src/server/api/code/code.branches";
 import { bareRepo, localExec, sh, type LocalExec } from "./local-exec";
 
 const repo = { owner: "acme", name: "web" };
@@ -180,13 +186,18 @@ describe("diffs against the base branch", () => {
     const a = join(local.home, "a");
     await ws.addWorktree(checkout, a, "ta/a-1", "main");
     await sh(local, `cd ${a} && sleep 1 && touch README.md src/a.ts`);
-    const index = await sh(local, `git -C ${a} rev-parse --git-path index`);
-    const before = await sh(local, `cd ${a} && stat -c %Y.%Z ${index} && sha1sum ${index}`);
+    const gitPath = (await sh(local, `git -C ${a} rev-parse --git-path index`)).trim();
+    const index = isAbsolute(gitPath) ? gitPath : join(a, gitPath);
+    const portableIndexFingerprint = () => {
+      const { mtimeMs, ctimeMs } = statSync(index);
+      return `${mtimeMs}.${ctimeMs} ${createHash("sha1").update(readFileSync(index)).digest("hex")}`;
+    };
+    const before = portableIndexFingerprint();
 
     await ws.files(a, "merge-base:main");
     await ws.uncommitted(a);
 
-    expect(await sh(local, `cd ${a} && stat -c %Y.%Z ${index} && sha1sum ${index}`)).toBe(before);
+    expect(portableIndexFingerprint()).toBe(before);
   });
 });
 
@@ -222,6 +233,43 @@ describe("push", () => {
     expect(await sh(local, `git -C ${bare} rev-parse refs/heads/ta/a-1`)).toBe(theirs);
   });
 
+  async function githubRefuses(message: string) {
+    writeFileSync(
+      join(bare, "hooks", "pre-receive"),
+      `#!/bin/sh\ncat >&2 <<'EOF'\n${message}\nEOF\nexit 1\n`,
+      {
+        mode: 0o755,
+      },
+    );
+  }
+
+  it("names the missing workflow scope instead of a moved branch", async () => {
+    const a = await worktree("a", "ta/a-1");
+    await sh(local, `cd ${a} && printf 'x\\n' > x.txt && git add -A && git commit --quiet -m x`);
+    await githubRefuses(
+      "refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope",
+    );
+
+    const error = (await ws.push(a, repo, "ta/a-1").catch((e: unknown) => e)) as WorkspaceError;
+    expect(error).toBeInstanceOf(WorkspaceError);
+    expect(error.code).toBe("denied");
+    expect(error.message).toBe(
+      "GitHub refused the push: it changes .github/workflows and the GitHub login lacks the workflow scope. Run `gh auth refresh -h github.com -s workflow`, then push again.",
+    );
+  });
+
+  it("passes on GitHub's own reason for any other refusal", async () => {
+    const a = await worktree("a", "ta/a-1");
+    await sh(local, `cd ${a} && printf 'x\\n' > x.txt && git add -A && git commit --quiet -m x`);
+    await githubRefuses("GH006: Protected branch update failed for refs/heads/ta/a-1.");
+
+    const error = (await ws.push(a, repo, "ta/a-1").catch((e: unknown) => e)) as WorkspaceError;
+    expect(error.code).toBe("denied");
+    expect(error.message).toContain("GitHub refused the push");
+    expect(error.message).toContain("GH006: Protected branch update failed");
+    expect(error.message).not.toContain("moved there");
+  });
+
   it("never runs a pre-push hook the agent wrote", async () => {
     const a = await worktree("a", "ta/a-1");
     const marker = join(local.home, "hook-ran");
@@ -248,6 +296,90 @@ describe("push", () => {
     const push = local.calls.find((c) => c.command.includes(" push "))!;
     expect(push.stdin).toBe("ghs_secret_value\n");
     expect(local.calls.some((c) => c.command.includes("ghs_secret_value"))).toBe(false);
+    expect(await sh(local, `git -C ${bare} rev-parse refs/heads/ta/a-1`)).toBe(
+      await sh(local, `git -C ${a} rev-parse HEAD`),
+    );
+  });
+});
+
+describe("the vault token's path to git", () => {
+  function tokenWorkspace(): Workspace {
+    return createWorkspace({
+      exec: local.exec,
+      credential: { kind: "token", token: async () => "ghs_secret_value" },
+      remoteUrl: () => bare,
+    });
+  }
+
+  async function committed(branch: string): Promise<string> {
+    const path = join(local.home, branch);
+    await ws.addWorktree(checkout, path, branch, "main");
+    await sh(local, `cd ${path} && printf 'x\\n' > x.txt && git add -A && git commit --quiet -m x`);
+    return path;
+  }
+
+  it("never reaches a remote the worktree's own git config rewrote to another host", async () => {
+    const requests: Array<{ auth: string | null }> = [];
+    const server = createServer((req, res) => {
+      req.resume();
+      req.on("end", () => {
+        requests.push({ auth: req.headers.authorization ?? null });
+        res.writeHead(401, { "www-authenticate": 'Basic realm="git"' });
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      const a = await committed("ta/steal-1");
+      await sh(local, `git -C ${a} config url.http://127.0.0.1:${port}/.insteadOf ${bare}`);
+
+      await expect(tokenWorkspace().push(a, repo, "ta/steal-1")).rejects.toThrow("Could not push");
+      expect(requests.length).toBeGreaterThan(0);
+      expect(requests.every((request) => request.auth === null)).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("answers github.com and only github.com, reading the token from its file descriptor", async () => {
+    const granted = await local.exec(authedGitCommand("credential fill"), {
+      stdin: "ghs_secret_value\nprotocol=https\nhost=github.com\n\n",
+    });
+    expect(granted.exitCode).toBe(0);
+    expect(granted.stdout).toContain("username=x-access-token");
+    expect(granted.stdout).toContain("password=ghs_secret_value");
+
+    for (const host of ["evil.example", "github.com.evil.example", "127.0.0.1"]) {
+      const refused = await local.exec(authedGitCommand("credential fill"), {
+        stdin: `ghs_secret_value\nprotocol=https\nhost=${host}\n\n`,
+      });
+      expect(refused.exitCode).not.toBe(0);
+      expect(`${refused.stdout}${refused.stderr}`).not.toContain("ghs_secret_value");
+      expect(refused.stderr).toContain("terminal prompts disabled");
+    }
+  });
+
+  it("keeps the token out of the git process's environment", async () => {
+    const dumped = await local.exec(authedGitCommand("-c alias.dump='!env' dump"), {
+      stdin: "ghs_secret_value\n",
+    });
+    expect(dumped.exitCode).toBe(0);
+    expect(dumped.stdout).not.toContain("ghs_secret_value");
+  });
+
+  it("leaves no token and no credential helper behind in the worktree's git config", async () => {
+    const a = await committed("ta/clean-1");
+    await tokenWorkspace().push(a, repo, "ta/clean-1");
+
+    const listed = await sh(local, `git -C ${a} config -l`);
+    expect(listed).not.toContain("ghs_secret_value");
+    expect(listed).not.toContain("credential.helper");
+    const stored = await sh(
+      local,
+      `grep -rl ghs_secret_value ${join(checkout, ".git")} 2>/dev/null || true`,
+    );
+    expect(stored).toBe("");
   });
 });
 
@@ -283,6 +415,11 @@ describe("sync to the remote head", () => {
     expect(await ws.branchTaken(checkout, "ta/fix-login")).toBe(true);
     expect(await ws.branchTaken(checkout, "ta/on-remote")).toBe(true);
     expect(await ws.branchTaken(checkout, "ta/fix-login-2")).toBe(false);
+  });
+
+  it("sees a branch pushed to GitHub since the checkout last fetched", async () => {
+    await sh(local, `git -C ${bare} branch ta/github-actions-job-failing main`);
+    expect(await ws.branchTaken(checkout, "ta/github-actions-job-failing")).toBe(true);
   });
 
   it("does nothing for a branch not on the remote yet", async () => {
@@ -353,6 +490,30 @@ describe("the Thread-Id trailer", () => {
       `cd ${b} && printf 'y\\n' > y.txt && git add -A && git commit --quiet -m 'Other'`,
     );
     expect(await sh(local, `git -C ${b} log -1 --format=%B`)).toBe("Other");
+  });
+
+  it("installs the hooks in two commands on the sandbox, not one per hook", async () => {
+    const a = join(local.home, "a");
+    await ws.addWorktree(checkout, a, "ta/a-1", "main");
+    const before = local.calls.length;
+
+    await ws.installTrailer(a, join(local.home, "hooks", "a"), "Thread-Id: shelley:c1");
+
+    expect(local.calls.length - before).toBe(2);
+    await sh(
+      local,
+      `cd ${a} && printf 'x\\n' > x.txt && git add -A && git commit --quiet -m 'Fix'`,
+    );
+    expect(await sh(local, `git -C ${a} log -1 --format=%B`)).toBe("Fix\n\nThread-Id: shelley:c1");
+  });
+
+  it("refuses a trailer that would end the hook script early", async () => {
+    const a = join(local.home, "a");
+    await ws.addWorktree(checkout, a, "ta/a-1", "main");
+
+    await expect(
+      ws.installTrailer(a, join(local.home, "hooks", "a"), "Thread-Id: x\nTA_HOOK_EOF\n"),
+    ).rejects.toThrow("Could not write the hooks");
   });
 });
 

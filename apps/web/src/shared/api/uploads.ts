@@ -1,5 +1,7 @@
 import type { AttachmentContent, AttachmentEntry, AttachmentRef } from "@tiny-agents/agent";
 import type { ExtractStatus } from "../machines/extraction";
+import type { Deleted } from "./common";
+import { endpoint, page } from "./endpoint";
 
 export interface StoredUpload {
   ref: AttachmentRef;
@@ -41,3 +43,17 @@ export type UploadText =
     }
   | { status: "ready"; format: Format; entries: AttachmentEntry[] }
   | { status: Exclude<ExtractStatus, "ready">; error?: string };
+
+export interface UploadTextQuery {
+  page?: number;
+  sheet?: number;
+}
+
+export const uploadEndpoints = {
+  upload: endpoint<StoredUpload, FormData>()("post", "/uploads"),
+  status: endpoint<UploadStatus>()("get", "/uploads/:id"),
+  text: endpoint<UploadText, undefined, UploadTextQuery>()("get", "/uploads/:id/text"),
+  remove: endpoint<Deleted>()("delete", "/uploads/:id"),
+};
+
+export const uploadContent = page("/uploads/:id/content");

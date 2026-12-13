@@ -10,6 +10,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ChatMessageView } from "@/components/ChatMessageView";
 import type { ChatMessage } from "@/lib/chat-types";
+import { ToolImageContext } from "@/lib/tool-images";
 
 vi.mock("streamdown", () => ({
   Streamdown: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -29,7 +30,6 @@ function msg(overrides: Partial<ChatMessage>): ChatMessage {
 const base = {
   botName: "Chief",
   botId: "b1",
-  toolLabels: {},
 };
 
 describe("ChatMessageView reply card", () => {
@@ -105,7 +105,7 @@ describe("ChatMessageView reply card", () => {
   });
 });
 
-describe("a finished reply's work", () => {
+describe("a reply's work line", () => {
   const calls = [
     {
       id: "t1",
@@ -125,7 +125,7 @@ describe("a finished reply's work", () => {
     },
   ];
 
-  it("folds into one line above the answer, and opens to show each step", () => {
+  it("folds the work into one quiet line above the answer, and opens to a list of steps", () => {
     render(
       <ChatMessageView
         message={msg({
@@ -138,23 +138,62 @@ describe("a finished reply's work", () => {
     );
 
     const work = screen.getByTestId("reply-work");
-    expect(work).toHaveTextContent("Worked: list routines, list tasks");
+    expect(work).toHaveTextContent("Used list routines and list tasks (2 actions)");
     expect(work).toHaveTextContent("1 failed");
+    expect(work).toHaveTextContent("1.5s");
     expect(screen.getByText("Two routines.")).toBeInTheDocument();
-    expect(screen.queryByText("Reasoning")).not.toBeInTheDocument();
+    expect(screen.queryByText("Thought")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Worked: list routines, list tasks"));
-    expect(screen.getByText("Reasoning")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Used list routines/ }));
+    const steps = screen.getByTestId("work-steps");
+    expect(steps).toHaveTextContent("Thought");
+    expect(steps).toHaveTextContent("list routines");
+    expect(steps).toHaveTextContent("list tasks");
   });
 
-  it("stays unfolded while the bot is still working", () => {
+  it("stays one live line while the bot works, naming the running step", () => {
     render(
       <ChatMessageView
-        message={msg({ status: "streaming", reasoning: "Check routines", toolCalls: calls })}
+        message={msg({
+          status: "streaming",
+          createdAt: Date.now(),
+          toolCalls: [
+            calls[0],
+            { id: "t3", name: "list_tasks", args: { status: "todo" }, status: "running" },
+          ],
+        })}
         {...base}
       />,
     );
-    expect(screen.queryByTestId("reply-work")).not.toBeInTheDocument();
-    expect(screen.getByText("Thinking…")).toBeInTheDocument();
+    expect(screen.getByTestId("reply-work")).toHaveTextContent("list tasks “todo”");
+    expect(screen.queryByTestId("work-steps")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "thinking…" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a step's screenshot", () => {
+  it("shows a small thumbnail on the work line and on the step, linked to the full image", () => {
+    render(
+      <ToolImageContext.Provider value={(callId) => `/api/v1/bots/b1/tool-images/${callId}`}>
+        <ChatMessageView
+          message={msg({
+            toolCalls: [
+              { id: "s1", name: "browser_screenshot", args: {}, status: "done", image: true },
+              { id: "s2", name: "browser_snapshot", args: {}, status: "done" },
+            ],
+          })}
+          {...base}
+        />
+      </ToolImageContext.Provider>,
+    );
+    expect(screen.getAllByAltText("Screenshot")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Used / }));
+    const shots = screen.getAllByAltText("Screenshot");
+    expect(shots).toHaveLength(2);
+    expect(shots[1]).toHaveAttribute("src", "/api/v1/bots/b1/tool-images/s1");
+    expect(screen.getByTitle("Open screenshot")).toHaveAttribute(
+      "href",
+      "/api/v1/bots/b1/tool-images/s1",
+    );
   });
 });

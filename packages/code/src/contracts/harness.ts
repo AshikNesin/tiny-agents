@@ -14,16 +14,19 @@ import type {
   Skill,
   SlashCommand,
   ThreadSettings,
+  ToolChoice,
   ThreadSnapshot,
   ThreadSummary,
   TurnOutcome,
   UsageReport,
 } from "./threads";
+import type { WorkerBinding } from "./worker";
 
 export interface HarnessInstance {
   readonly id: InstanceId;
   readonly kind: HarnessKind;
   readonly label: string;
+  readonly remote?: { binding: WorkerBinding; check(): Promise<InstanceStatus> };
 
   capabilities(): Capabilities;
   start(): void;
@@ -57,6 +60,7 @@ export interface HarnessInstance {
   models(): Promise<ModelOption[]>;
   commands?(): SlashCommand[];
   skills?(cwd: string, nativeId?: string): Promise<Skill[]>;
+  tools?(): Promise<ToolChoice[]>;
   findFiles?(dir: string, query: string, content?: "only"): Promise<FileMatch[]>;
   upload?(file: Blob, filename: string): Promise<{ ref: string }>;
   browse?(path?: string): Promise<DirectoryListing>;

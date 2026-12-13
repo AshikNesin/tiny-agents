@@ -23,7 +23,9 @@ async function browse(page: Page, name: string, rounds: number) {
 }
 
 async function settled(page: Page, replies: number) {
-  await expect(page.getByText(/^Echo:/)).toHaveCount(replies, { timeout: 60_000 });
+  await expect(page.getByRole("main").getByText(/^Echo:/)).toHaveCount(replies, {
+    timeout: 60_000,
+  });
 }
 
 test.describe("Browser panel on mobile", () => {
@@ -40,6 +42,10 @@ test.describe("Browser panel on mobile", () => {
     await expect(toggle).toBeVisible();
 
     await browse(page, name, 2);
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Always allow", exact: true })
+      .click({ timeout: 30_000 });
     await settled(page, 1);
     await expect(panel).not.toBeVisible();
 

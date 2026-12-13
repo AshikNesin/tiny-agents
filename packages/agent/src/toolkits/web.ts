@@ -1,13 +1,21 @@
-import { lookup } from "node:dns/promises";
-import { isIP, type LookupFunction } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
 import { Type } from "typebox";
+import {
+  OutboundRefusedError,
+  outboundFetch,
+  resolvePublic,
+  type CheckedTarget,
+  type HopResponse,
+  type HostResolver,
+  type PinnedFetch,
+} from "../node/outbound";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import { VAULT_RULE, type VaultBroker } from "../vault";
-import { checkPublicUrl, isPrivateAddress } from "@tiny-agents/sandbox";
+import { checkPublicUrl } from "@tiny-agents/sandbox";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
+import { fail } from "./result";
+import { errorText, truncated } from "../tool-text";
 
 export interface WebToolkitOptions {
   apiKey?: string;
@@ -15,28 +23,8 @@ export interface WebToolkitOptions {
   searchBase?: string;
   fetchBase?: string;
   vault?: VaultBroker;
-  resolveHost?: (hostname: string) => Promise<string[]>;
+  resolveHost?: HostResolver;
   sendPinned?: PinnedFetch;
-}
-
-export type PinnedFetch = (
-  url: URL,
-  addresses: readonly string[],
-  init: RequestInit,
-) => Promise<HopResponse>;
-
-interface HopResponse {
-  readonly status: number;
-  readonly statusText: string;
-  readonly ok: boolean;
-  readonly headers: { get(name: string): string | null };
-  readonly body: {
-    getReader(): {
-      read(): Promise<{ done: boolean; value?: Uint8Array | undefined }>;
-      cancel(): Promise<void>;
-    };
-    cancel(): Promise<void>;
-  } | null;
 }
 
 const MAX_PAGE_CHARS = 20_000;
@@ -45,17 +33,8 @@ const FETCH_TIMEOUT_MS = 150_000;
 
 type WebSource = { url: string; title: string };
 
-const fail = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  isError: true,
-});
-
-const defaultResolve = async (hostname: string) =>
-  (await lookup(hostname, { all: true })).map((entry) => entry.address);
-
 const MAX_HTTP_BYTES = 1_000_000;
 const HTTP_TIMEOUT_MS = 30_000;
-const MAX_REDIRECTS = 5;
 const RESERVED_HEADERS = new Set([
   "authorization",
   "cookie",
@@ -97,14 +76,24 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
       body: init.body,
       signal: AbortSignal.timeout(init.timeoutMs),
     });
-    const json = (await response.json().catch(() => undefined)) as unknown;
+    let json: unknown;
+    try {
+      json = await response.json();
+    } catch (error) {
+      if (!response.ok) throw new Error(describeFailure(response, undefined), { cause: error });
+      throw new Error(
+        `TinyFish ${response.status}: the response was not JSON (${errorText(error)})`,
+        { cause: error },
+      );
+    }
     if (!response.ok) throw new Error(describeFailure(response, json));
     if (!json || typeof json !== "object")
       throw new Error(`TinyFish ${response.status}: empty response`);
     return json;
   }
 
-  const notConfigured = () => fail("Web tools are not configured: set TINYFISH_API_KEY.");
+  const notConfigured = () =>
+    fail("Web tools are not configured: add a TinyFish API key in Settings → Features.");
 
   const webSearch = tool({
     name: "web_search",
@@ -141,7 +130,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           .join("\n\n");
         return { output: [{ type: "text", text }], details: { sources } };
       } catch (error) {
-        return fail(`Search failed: ${error instanceof Error ? error.message : String(error)}`);
+        return fail(`Search failed: ${errorText(error)}`);
       }
     },
   });
@@ -186,10 +175,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
             : "no page text";
           return fail(`Fetch failed: ${why}`);
         }
-        const clipped =
-          text.length > MAX_PAGE_CHARS
-            ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated: ${text.length - MAX_PAGE_CHARS} more characters]`
-            : text;
+        const clipped = truncated(text, MAX_PAGE_CHARS);
         const pageUrl = page?.final_url || url.href;
         const title = page?.title?.trim() || pageUrl;
         return {
@@ -197,22 +183,15 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           details: { sources: [{ url: pageUrl, title }] },
         };
       } catch (error) {
-        return fail(`Fetch failed: ${error instanceof Error ? error.message : String(error)}`);
+        return fail(`Fetch failed: ${errorText(error)}`);
       }
     },
   });
 
-  const resolveHost = options.resolveHost ?? defaultResolve;
-  const sendPinned: PinnedFetch = options.sendPinned ?? pinnedFetch;
-  async function publicTarget(raw: string): Promise<{ url: URL; addresses: string[] }> {
+  const outbound = { resolveHost: options.resolveHost, send: options.sendPinned };
+  async function publicTarget(raw: string): Promise<CheckedTarget> {
     const url = checkPublicUrl(raw);
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    const addresses = isIP(host) ? [host] : await resolveHost(host).catch(() => []);
-    if (addresses.length === 0) throw new Error(`Could not resolve ${url.hostname}.`);
-    if (addresses.some(isPrivateAddress)) {
-      throw new Error("Private and local addresses can't be requested.");
-    }
-    return { url, addresses };
+    return resolvePublic(url, { ...outbound, allowPrivateNetwork: false });
   }
 
   const broker = options.vault;
@@ -220,6 +199,18 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
   function vaultSchemeProblem(url: URL): string | undefined {
     if (url.protocol !== "http:") return undefined;
     return `Vault credentials can't be sent over plain http: ${url.host} is not an https URL.`;
+  }
+
+  function refusalText(error: OutboundRefusedError): string {
+    if (error.reason === "insecure-redirect" && error.url) {
+      return vaultSchemeProblem(error.url) ?? error.message;
+    }
+    if (error.reason === "too-many-redirects") return "Too many redirects.";
+    const text =
+      error.reason === "private"
+        ? "Private and local addresses can't be requested."
+        : error.message;
+    return error.hop > 0 ? `Blocked redirect: ${text}` : text;
   }
 
   const httpRequest = broker
@@ -251,22 +242,36 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           ),
         }),
         replay: "unsafe",
-        gate: vaultGatePlan(broker, true, async (args: { url: string; auth?: string }) => {
-          if (!args.auth) return undefined;
-          let host: string;
-          try {
-            host = new URL(args.url).host;
-          } catch {
-            return { refuse: `Not a valid URL: ${args.url}` };
-          }
-          return { handle: args.auth, tool: "http_request", targetKind: "host", target: host };
-        }),
+        gate: vaultGatePlan(
+          broker,
+          true,
+          async (args: { url: string; method?: string; auth?: string }) => {
+            if (!args.auth) return undefined;
+            let host: string;
+            try {
+              host = new URL(args.url).host;
+            } catch {
+              return { refuse: `Not a valid URL: ${args.url}` };
+            }
+            const method = (args.method ?? "GET").toUpperCase();
+            const readOnly = method === "GET" || method === "HEAD";
+            return {
+              handle: args.auth,
+              tool: "http_request",
+              targetKind: "host",
+              target: host,
+              readOnly,
+            };
+          },
+        ),
         execute: async (args, api, context) => {
-          let target: { url: URL; addresses: string[] };
+          let target: CheckedTarget;
           try {
             target = await publicTarget(args.url);
           } catch (error) {
-            return fail((error as Error).message);
+            return fail(
+              error instanceof OutboundRefusedError ? refusalText(error) : (error as Error).message,
+            );
           }
           const { url } = target;
           const headers: Record<string, string> = {};
@@ -283,6 +288,8 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
           const send = (auth?: { name: string; value: string }) =>
             requestFollowingRedirects(target, args.method ?? "GET", headers, args.body, auth);
           try {
+            const method = (args.method ?? "GET").toUpperCase();
+            const readOnly = method === "GET" || method === "HEAD";
             const response = args.auth
               ? await vaultUseFromSink(
                   broker,
@@ -293,6 +300,7 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
                     tool: "http_request",
                     targetKind: "host",
                     target: url.host,
+                    readOnly,
                   },
                   ["value"],
                   async (values, item) => {
@@ -316,114 +324,68 @@ export function createWebToolkit(options: WebToolkitOptions): Capability {
             if (error instanceof Error && error.name === "HttpRequestError") {
               return fail(error.message);
             }
-            return fail(args.auth ? safeMessage(error) : `Request failed: ${describeError(error)}`);
+            return fail(args.auth ? safeMessage(error) : `Request failed: ${errorText(error)}`);
           }
         },
       })
     : undefined;
 
   async function requestFollowingRedirects(
-    start: { url: URL; addresses: string[] },
+    start: CheckedTarget,
     method: string,
     headers: Record<string, string>,
     body: string | undefined,
     auth?: { name: string; value: string },
   ): Promise<ToolExecutionResult> {
-    let { url, addresses } = start;
-    let currentMethod = method;
-    let currentBody = body;
-    for (let hop = 0; ; hop++) {
-      const sameHost = url.host === start.url.host;
-      if (auth && sameHost) {
-        const schemeProblem = vaultSchemeProblem(url);
-        if (schemeProblem) throw httpError(schemeProblem);
-      }
-      const response = await sendPinned(url, addresses, {
-        method: currentMethod,
-        headers: { ...headers, ...(auth && sameHost ? { [auth.name]: auth.value } : {}) },
-        body: currentMethod === "GET" || currentMethod === "HEAD" ? undefined : currentBody,
-        redirect: "manual",
-        signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-      });
-      const location = response.headers.get("location");
-      if (response.status >= 300 && response.status < 400 && location) {
-        await response.body?.cancel().catch(() => undefined);
-        if (hop >= MAX_REDIRECTS) throw httpError("Too many redirects.");
-        try {
-          ({ url, addresses } = await publicTarget(new URL(location, url).href));
-        } catch (error) {
-          throw httpError(`Blocked redirect: ${(error as Error).message}`);
-        }
-        if (
-          response.status === 303 ||
-          ((response.status === 301 || response.status === 302) && currentMethod === "POST")
-        ) {
-          currentMethod = "GET";
-          currentBody = undefined;
-        }
-        continue;
-      }
-      const text = await readCapped(response);
-      const type = response.headers.get("content-type") ?? "";
-      const clipped =
-        text.length > MAX_PAGE_CHARS
-          ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated: ${text.length - MAX_PAGE_CHARS} more characters]`
-          : text;
-      return {
-        output: [
-          {
-            type: "text",
-            text: `HTTP ${response.status} ${response.statusText}\n${type ? `content-type: ${type}\n` : ""}\n${clipped}`,
-          },
-        ],
-        ...(response.ok ? {} : { isError: true }),
-        details: { status: response.status, url: url.href },
-      };
+    let response: HopResponse;
+    try {
+      response = await outboundFetch(
+        start,
+        {
+          method,
+          headers: { ...headers, ...(auth ? { [auth.name]: auth.value } : {}) },
+          body,
+          signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+        },
+        {
+          ...outbound,
+          allowPrivateNetwork: false,
+          credentialHeaders: auth ? [auth.name] : [],
+          httpsOnly: auth !== undefined,
+        },
+      );
+    } catch (error) {
+      if (error instanceof OutboundRefusedError) throw httpError(refusalText(error));
+      throw error;
     }
+    const url = response.url ? new URL(response.url) : start.url;
+    const text = await readCapped(response);
+    const type = response.headers.get("content-type") ?? "";
+    const clipped = truncated(text, MAX_PAGE_CHARS);
+    return {
+      output: [
+        {
+          type: "text",
+          text: `HTTP ${response.status} ${response.statusText}\n${type ? `content-type: ${type}\n` : ""}\n${clipped}`,
+        },
+      ],
+      ...(response.ok ? {} : { isError: true }),
+      details: { status: response.status, url: url.href },
+    };
   }
 
   return defineToolkit({
     id: "web",
+    cataloged: true,
     name: "Web",
     description: "Search and read web pages",
     tools: [webSearch, webFetch, httpRequest],
     offered: (name) => configured || name === "http_request",
-    ...(configured ? {} : { setupHint: "Set TINYFISH_API_KEY to enable web search." }),
+    ...(configured
+      ? {}
+      : { setupHint: "Add a TinyFish API key in Settings → Features to enable web search." }),
   });
 }
-
-function pinnedLookup(addresses: readonly string[]): LookupFunction {
-  const entries = addresses.map((address) => ({ address, family: isIP(address) }));
-  return (hostname, options, callback) => {
-    const family = options.family;
-    const wanted = entries.filter(
-      (entry) => !family || family === entry.family || family === `IPv${entry.family}`,
-    );
-    if (wanted.length === 0) {
-      const error = Object.assign(new Error(`No checked address for ${hostname}.`), {
-        code: "ENOTFOUND",
-      });
-      callback(error, "", 0);
-    } else if (options.all) {
-      callback(null, wanted);
-    } else {
-      callback(null, wanted[0]!.address, wanted[0]!.family);
-    }
-  };
-}
-
-export const pinnedFetch: PinnedFetch = async (url, addresses, init) => {
-  const dispatcher = new Agent({ connect: { lookup: pinnedLookup(addresses) } });
-  try {
-    const response = await undiciFetch(url.href, {
-      ...(init as Parameters<typeof undiciFetch>[1]),
-      dispatcher,
-    });
-    return response;
-  } finally {
-    dispatcher.close().catch(() => undefined);
-  }
-};
 
 function httpError(message: string): Error {
   const error = new Error(message);
@@ -431,8 +393,12 @@ function httpError(message: string): Error {
   return error;
 }
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function doneWithStream(what: string, url?: URL) {
+  return (error: unknown): void => {
+    console.debug(
+      `http_request: releasing the ${what}${url ? ` for ${url.host}` : ""} failed after it was no longer needed: ${errorText(error)}`,
+    );
+  };
 }
 
 async function readCapped(response: HopResponse): Promise<string> {
@@ -446,7 +412,7 @@ async function readCapped(response: HopResponse): Promise<string> {
     chunks.push(value);
     size += value.byteLength;
     if (size >= MAX_HTTP_BYTES) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch(doneWithStream("capped response body"));
       break;
     }
   }

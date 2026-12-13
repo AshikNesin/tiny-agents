@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Frame, Page } from "playwright-core";
-import { fillSecretFields } from "../../../../packages/sandbox/src/browser-fill";
+import { fillSecretFields } from "../../../../packages/browser-sdk/src/fill";
 import { SecretValue } from "../../../../packages/agent/src/vault";
 
 const CANARY = "canary-pw-frames-31";

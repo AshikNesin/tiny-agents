@@ -2,22 +2,28 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
-    - paragraph: No bots yet.
+    - list:
+      - listitem:
+        - link "Skill Bot fixed":
+          - /url: /chats/<id2>
+        - button "Skill Bot fixed actions"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - navigation "breadcrumb":
     - list:
@@ -36,9 +42,11 @@
   - textbox "Description": Edited by verify fixed
   - paragraph: Shown when the bot decides whether to load this skill.
   - heading "Used by bots" [level=2]
-  - text: 0 of 1
-  - paragraph: No bot loads this skill yet. Tick the bots that should have it.
-  - checkbox "Use verify-skill-fixed with Skill Bot fixed"
+  - text: 1 of 1
+  - paragraph: Every bot
+  - paragraph: Bots you make later get it too, including bots shared with guests. Project chats get it only when ticked below.
+  - switch "Every bot" [checked]
+  - checkbox "Use verify-skill-fixed with Skill Bot fixed" [checked]
   - text: Skill Bot fixed
   - heading "Instructions" [level=3]
   - tablist:

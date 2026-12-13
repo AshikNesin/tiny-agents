@@ -70,6 +70,13 @@ export async function stopRun(threadId: string): Promise<void> {
     );
 }
 
+export async function endStoppingRun(threadId: string): Promise<void> {
+  await db
+    .update(codeRuns)
+    .set({ status: "stopped", endedAt: new Date() })
+    .where(and(eq(codeRuns.threadId, threadId), eq(codeRuns.status, "stopping")));
+}
+
 export async function endRun(
   threadId: string,
   outcome: { failed: boolean; endedAt?: Date; costUsd?: number },

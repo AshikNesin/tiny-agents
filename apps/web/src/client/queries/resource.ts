@@ -45,15 +45,15 @@ export function useRefreshOn(trigger: unknown, refresh: () => Promise<void>): vo
   }, [trigger, refresh]);
 }
 
-export interface Resource<T> {
-  data: T | null;
-  loadError: string | null;
-  refresh: () => Promise<void>;
-}
+export type Resource<T> = { refresh: () => Promise<void> } & (
+  | { status: "loading"; latest: undefined; loadError: null }
+  | { status: "failed"; latest: T | undefined; loadError: string }
+  | { status: "ready"; latest: T; loadError: null; data: T }
+);
 
 export type ResourceOptions<T> = Pick<
   UseQueryOptions<T, Error, T, QueryKey>,
-  "structuralSharing" | "placeholderData" | "enabled"
+  "structuralSharing" | "placeholderData" | "enabled" | "refetchInterval" | "staleTime" | "gcTime"
 >;
 
 export function useResource<T>(
@@ -63,11 +63,13 @@ export function useResource<T>(
   options: ResourceOptions<T> = {},
 ): Resource<T> {
   const query = useQuery({ queryKey, queryFn, ...RESOURCE_QUERY, ...options });
-  return {
-    data: query.data ?? null,
-    loadError: useLoadError(query, queryKey, fallback),
-    refresh: useRefresh(queryKey),
-  };
+  const loadError = useLoadError(query, queryKey, fallback);
+  const refresh = useRefresh(queryKey);
+  if (loadError !== null) return { status: "failed", latest: query.data, loadError, refresh };
+  if (query.data !== undefined) {
+    return { status: "ready", latest: query.data, loadError: null, data: query.data, refresh };
+  }
+  return { status: "loading", latest: undefined, loadError: null, refresh };
 }
 
 function useRefresh(queryKey: QueryKey): () => Promise<void> {
@@ -78,7 +80,7 @@ function useRefresh(queryKey: QueryKey): () => Promise<void> {
       await client.cancelQueries({ queryKey });
       await client.invalidateQueries({ queryKey });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is compared by its hash
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [client, hash],
   );
 }
@@ -100,8 +102,14 @@ function useLoadError(
 
 export function useSecretMutation<TVariables, TData>(
   mutationFn: (variables: TVariables) => Promise<TData>,
+  options: { onSuccess?: () => void } = {},
 ): { mutateAsync: (variables: TVariables) => Promise<TData> } {
-  const { mutateAsync, reset } = useMutation({ mutationFn, ...RESOURCE_MUTATION, gcTime: 0 });
+  const { mutateAsync, reset } = useMutation({
+    mutationFn,
+    ...RESOURCE_MUTATION,
+    gcTime: 0,
+    ...(options.onSuccess ? { onSuccess: options.onSuccess } : {}),
+  });
   const run = useCallback(
     async (variables: TVariables) => {
       try {

@@ -11,9 +11,16 @@ import {
   type McpToolInfo,
   type McpTransportKind,
 } from "@tiny-agents/agent";
-import { botConnections, connections, db, type Connection } from "../../db";
+import { connections, db, type Connection } from "../../db";
+import { itemBotIds } from "../bots/bot-reach";
 import { reconcileBotConversation } from "../bots/bots.conversation";
-import { connectionCapabilityId, connectionTools, parseTools } from "../bots/bot-toolkits";
+import {
+  connectionCapabilityId,
+  connectionTools,
+  installableTool,
+  parseTools,
+  type CachedTool,
+} from "../bots/bot-toolkits";
 import {
   clearOAuthState,
   connectionForState,
@@ -25,6 +32,7 @@ import { SecretLockedError } from "../../crypto/secret-box";
 import { ownHeaderHandle } from "./connection-secrets";
 import { resolveConnectionSecret } from "../vault/vault.service";
 import { app } from "../../app-root";
+import { mcpFetch } from "./mcp-fetch";
 import type { ConnectionStatus } from "../../../shared/api/connections";
 
 export interface ConnectionLiveState {
@@ -54,6 +62,10 @@ interface Live extends ConnectionLiveState {
 const MAX_BACKOFF_MS = 5 * 60_000;
 const CONNECT_WAIT_MS = 15_000;
 const CALL_WAIT_MS = 30_000;
+
+function logFailedClose(error: unknown, connection: string): void {
+  logger.debug({ error, connection }, "Connections: an MCP connection did not close cleanly");
+}
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
 
@@ -119,7 +131,7 @@ export class ConnectionManager {
     this.#set(id, { status: "connecting" });
     const previous = live.connection;
     live.connection = undefined;
-    await previous?.close().catch(() => undefined);
+    await previous?.close().catch((error: unknown) => logFailedClose(error, id));
     if (stale()) return;
     let connection: McpConnection | undefined;
     try {
@@ -128,6 +140,10 @@ export class ConnectionManager {
       connection = await connectMcp({
         url: row.url,
         transport: row.transport as McpTransportKind,
+        fetch: mcpFetch({
+          allowPrivateNetwork: app().mcpPrivateNetwork,
+          secretHeader: row.authType === "header" ? row.headerName : null,
+        }),
         ...auth,
         onToolsChanged: (tools) => {
           if (live.connection === connection && !stale()) void this.#toolsChanged(id, tools);
@@ -140,7 +156,7 @@ export class ConnectionManager {
         },
       });
       if (stale()) {
-        await connection.close().catch(() => undefined);
+        await connection.close().catch((error: unknown) => logFailedClose(error, id));
         return;
       }
       live.connection = connection;
@@ -232,11 +248,12 @@ export class ConnectionManager {
     if (changed) await this.#reconcileLinked(id);
   }
 
-  #install(row: ConnectionRow, allTools: McpToolInfo[]): void {
-    const tools = connectionTools(row, allTools);
+  #install(row: ConnectionRow, allTools: CachedTool[]): void {
+    const tools = connectionTools(row, allTools).map(installableTool);
     this.#runtime?.installCapability(
       createMcpCapability({
         slug: row.slug,
+        shared: row.allBots,
         name: row.name,
         url: row.url,
         tools,
@@ -257,11 +274,9 @@ export class ConnectionManager {
   }
 
   async #reconcileLinked(id: string): Promise<void> {
-    const links = await db
-      .select({ botId: botConnections.botId })
-      .from(botConnections)
-      .where(eq(botConnections.connectionId, id));
-    await this.#reconcile(links.map((link) => link.botId));
+    const row = await findConnection(id);
+    if (!row) return;
+    await this.#reconcile((await itemBotIds("connections", [row])).get(id) ?? []);
   }
 
   #reconcile(botIds: Iterable<string>): Promise<void> {
@@ -306,7 +321,10 @@ export class ConnectionManager {
       },
       initiator,
     );
-    const result = await mcpAuth(provider, { serverUrl: row.url });
+    const result = await mcpAuth(provider, {
+      serverUrl: row.url,
+      fetchFn: mcpFetch({ allowPrivateNetwork: app().mcpPrivateNetwork, secretHeader: null }),
+    });
     if (result === "AUTHORIZED") {
       await this.connect(id);
       return undefined;
@@ -326,7 +344,11 @@ export class ConnectionManager {
       const row = await findConnection(id);
       if (!row) throw Boom.notFound("Record not found");
       const provider = createOAuthProvider(id, () => undefined);
-      await mcpAuth(provider, { serverUrl: row.url, authorizationCode: code });
+      await mcpAuth(provider, {
+        serverUrl: row.url,
+        authorizationCode: code,
+        fetchFn: mcpFetch({ allowPrivateNetwork: app().mcpPrivateNetwork, secretHeader: null }),
+      });
       await this.rowChanged(id);
       return id;
     } finally {
@@ -348,7 +370,7 @@ export class ConnectionManager {
       clearTimeout(live.retry);
       const connection = live.connection;
       live.connection = undefined;
-      await connection?.close().catch(() => undefined);
+      await connection?.close().catch((error: unknown) => logFailedClose(error, id));
     }
     this.#withdraw(slug);
     await this.#reconcile(botIds);
@@ -382,7 +404,9 @@ export class ConnectionManager {
     for (const listener of this.#listeners) {
       try {
         listener(id, state);
-      } catch {}
+      } catch (error) {
+        logger.warn({ error, connection: id }, "Connections: a state listener threw");
+      }
     }
   }
 }

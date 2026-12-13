@@ -1,0 +1,9 @@
+{
+  "channel": "pushover",
+  "state": "not_configured",
+  "requiredEnv": [
+    "PUSHOVER_API_TOKEN",
+    "PUSHOVER_USER_KEY"
+  ],
+  "devices": []
+}

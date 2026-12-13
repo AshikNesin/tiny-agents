@@ -13,12 +13,26 @@ if [ ! -f "$KEY" ]; then
   ssh-keygen -q -t ed25519 -N "" -C tiny-agents-sandbox -f "$KEY"
 fi
 
-SRC=/etc/tiny-agents/authorized_keys
-if [ ! -s "$SRC" ]; then
-  echo "No public key at $SRC: run \`pnpm sandbox:up\`, which creates data/sandbox/id_ed25519.pub." >&2
-  exit 1
+# On an AWS Lambda MicroVM the app sends each VM its own public key in the
+# run hook, which the bridge writes into authorized-keys; the bridge also
+# carries SSH over the VM's HTTPS endpoint (port 8080).
+if [ "${SANDBOX_MICROVM:-0}" = 1 ]; then
+  mkdir -p /etc/ssh/authorized-keys
+  /opt/tiny-agents/claude-worker/node/bin/node /usr/local/lib/tiny-agents/microvm-bridge.mjs </dev/null &
+else
+  SRC=${SANDBOX_AUTHORIZED_KEYS:-/etc/tiny-agents/authorized_keys}
+  if [ "${SANDBOX_WAIT_FOR_KEY:-0}" = 1 ]; then
+    until [ -s "$SRC" ]; do
+      echo "Waiting for the app to write its public key to $SRC." >&2
+      sleep 2
+    done
+  fi
+  if [ ! -s "$SRC" ]; then
+    echo "No public key at $SRC: run \`pnpm sandbox:up\`, which creates data/sandbox/id_ed25519.pub." >&2
+    exit 1
+  fi
+  install -m 644 -o root -g root "$SRC" /etc/ssh/authorized-keys/exedev
 fi
-install -m 644 -o root -g root "$SRC" /etc/ssh/authorized-keys/exedev
 
 # The X socket dir must be world-writable for each profile's display.
 mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
@@ -52,16 +66,5 @@ if [ "${SANDBOX_CLIS:-1}" != 0 ]; then
   chown exedev:exedev /home/exedev/.tiny-agents "$CLIS_LOG"
   /usr/local/lib/tiny-agents/install-clis "${SANDBOX_CODEX_VERSION:-latest}" </dev/null >>"$CLIS_LOG" 2>&1 &
 fi
-
-# Shelley's web UI (shelley-run installs it first when the image has none),
-# as exedev, restarted when it exits. SANDBOX_SHELLEY=0 turns it off. The
-# provider keys (SHELLEY_*_API_KEY) are handed to it and then dropped from
-# this shell, so sshd's sessions never see them.
-if [ "${SANDBOX_SHELLEY:-1}" != 0 ]; then
-  runuser -u exedev -- env HOME=/home/exedev USER=exedev LOGNAME=exedev SHELL=/bin/bash \
-    PATH=/home/exedev/.local/bin:/usr/local/bin:/usr/bin:/bin \
-    /usr/local/lib/tiny-agents/shelley-run </dev/null >/dev/null 2>&1 &
-fi
-unset SHELLEY_ANTHROPIC_API_KEY SHELLEY_OPENAI_API_KEY SHELLEY_GEMINI_API_KEY SHELLEY_FIREWORKS_API_KEY
 
 exec /usr/sbin/sshd -D -e

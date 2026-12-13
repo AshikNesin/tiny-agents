@@ -1,3 +1,5 @@
+import { parseJson } from "@tiny-agents/std";
+import { z } from "zod";
 import { Boom } from "@groot/core/errors";
 import { shQuote } from "@tiny-agents/sandbox";
 import type { ExecPort, ExecResult, RepoRef } from "@tiny-agents/github";
@@ -26,7 +28,7 @@ export interface WorkspaceOptions {
 export class WorkspaceError extends Error {
   constructor(
     message: string,
-    readonly code: "rejected" | "diverged" | "missing" | "failed" = "failed",
+    readonly code: "rejected" | "denied" | "diverged" | "missing" | "failed" = "failed",
   ) {
     super(message);
     this.name = "WorkspaceError";
@@ -51,6 +53,25 @@ const SCRIPT_TIMEOUT_MS = 15 * 60_000;
 
 const githubUrl = (repo: RepoRef) => `https://github.com/${repo.owner}/${repo.name}.git`;
 
+const GITHUB_CREDENTIAL_HOST = "github.com";
+
+export function authedGitCommand(git: string): string {
+  const helper = [
+    "!h() {",
+    'proto=""; host="";',
+    'while IFS= read -r line; do case "$line" in protocol=*) proto="${line#protocol=}";; host=*) host="${line#host=}";; esac; done;',
+    `if [ "$proto" = https ] && [ "$host" = ${q(GITHUB_CREDENTIAL_HOST)} ]; then IFS= read -r value <&9; printf "username=x-access-token\\npassword=%s\\n" "$value"; fi;`,
+    "}; h",
+  ].join(" ");
+  const script = [
+    "IFS= read -r TA_GH",
+    `exec 9< <(printf '%s\\n' "$TA_GH")`,
+    "unset TA_GH",
+    `git -c credential.helper= -c credential.helper=${q(helper)} ${git}`,
+  ].join("\n");
+  return `bash -c ${q(script)}`;
+}
+
 const tail = (result: ExecResult, chars = 2000) =>
   (result.stderr.trim() || result.stdout.trim()).slice(-chars);
 
@@ -62,6 +83,7 @@ export interface Workspace {
   addWorktree(checkout: string, path: string, branch: string, base: string): Promise<string>;
   addWorktreeForBranch(checkout: string, path: string, branch: string): Promise<void>;
   fetchPull(checkout: string, number: number, base: string): Promise<string>;
+  fetchBranch(checkout: string, branch: string, base: string): Promise<string>;
   pullWorktree(checkout: string, path: string, head: string): Promise<string>;
   branchTaken(checkout: string, branch: string): Promise<boolean>;
   removeWorktree(checkout: string, path: string): Promise<void>;
@@ -128,64 +150,14 @@ const HOOK_NAMES = [
   "fsmonitor-watchman",
 ];
 
+const HOOK_END = "TA_HOOK_EOF";
+
 const CHECKPOINT_ID =
   "GIT_AUTHOR_NAME=tiny-agents GIT_AUTHOR_EMAIL=checkpoints@tiny-agents.invalid " +
   "GIT_COMMITTER_NAME=tiny-agents GIT_COMMITTER_EMAIL=checkpoints@tiny-agents.invalid";
 
 export function checkpointRef(branch: string, seq: number): string {
   return `refs/tiny-agents/checkpoints/${branch.replaceAll("/", "_")}/${seq}`;
-}
-
-const FILLER: readonly string[] = (
-  "a an the to for of in on at by with and or but so that this these those it its is are be " +
-  "can could would will should you your please pls i we us me my our lets let want need like " +
-  "help hey hi ok okay just also some there here when then now currently"
-).split(" ");
-
-function joinSlug(words: readonly string[], maxWords: number, maxLength: number): string {
-  let slug = "";
-  for (const word of words.slice(0, maxWords)) {
-    const next = slug ? `${slug}-${word}` : word;
-    if (next.length > maxLength) break;
-    slug = next;
-  }
-  return slug || (words[0]?.slice(0, maxLength) ?? "");
-}
-
-const wordsOf = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .match(/[a-z0-9]+/g) ?? [];
-
-export function branchSlug(task: string): string {
-  const words = wordsOf(task.slice(0, 300));
-  const kept = words.filter((word) => !FILLER.includes(word));
-  return joinSlug(kept.length ? kept : words, 4, 28) || "thread";
-}
-
-export function cleanBranchSlug(raw: string): string | null {
-  const line = raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .split("\n")
-    .map((l) => l.trim())
-    .find(Boolean);
-  if (!line) return null;
-  const name = line.replace(/^(branch(\s+name)?)\s*:\s*/i, "").replace(/^[`'"\s]*ta\//i, "");
-  const slug = joinSlug(wordsOf(name), 5, 32);
-  return slug.length >= 3 ? slug : null;
-}
-
-export const DEFAULT_BRANCH_PREFIX = "ta/";
-
-export const branchName = (prefix: string, slug: string) => `${prefix}${slug}`;
-
-export function cleanBranchPrefix(raw: string): string | null {
-  const text = raw.trim();
-  if (!text) return "";
-  if (!/^[A-Za-z0-9._/-]+$/.test(text)) return null;
-  if (/^[/.-]|\.\.|\/\/|\/\.|\.lock(\/|$)/.test(text)) return null;
-  return /[/_-]$/.test(text) ? text : `${text}/`;
 }
 
 export function matchesGlob(path: string, glob: string): boolean {
@@ -209,6 +181,30 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     return exec(command, { timeoutMs });
   }
 
+  function pushFailure(result: ExecResult, branch: string, what: string): WorkspaceError {
+    const said = result.stderr;
+    if (/without `?workflow`? scope|workflows? permission/i.test(said)) {
+      const fix =
+        options.credential.kind === "gh"
+          ? "the GitHub login lacks the workflow scope. Run `gh auth refresh -h github.com -s workflow`, then push again."
+          : "the GitHub token lacks write access to workflows. Grant it Workflows: write, then push again.";
+      return new WorkspaceError(
+        `GitHub refused the push: it changes .github/workflows and ${fix}`,
+        "denied",
+      );
+    }
+    if (/\[remote rejected\]|^remote: (error|fatal)/im.test(said)) {
+      return new WorkspaceError(`GitHub refused the push: ${tail(result, 600)}`, "denied");
+    }
+    if (/\[rejected\]|non-fast-forward|fetch first/i.test(said)) {
+      return new WorkspaceError(
+        `GitHub rejected the push: ${branch} on GitHub has commits this worktree lacks. The app never force-pushes.`,
+        "rejected",
+      );
+    }
+    return new WorkspaceError(`${what}: ${tail(result)}`);
+  }
+
   async function must(command: string, what: string, timeoutMs?: number): Promise<string> {
     const result = await run(command, timeoutMs);
     if (result.exitCode !== 0) throw new WorkspaceError(`${what}: ${tail(result)}`);
@@ -223,11 +219,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       );
     }
     const token = await options.credential.token();
-    const helper = `credential.helper=!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f`;
-    return exec(
-      `IFS= read -r GH_TOKEN; export GH_TOKEN; git -c credential.helper= -c ${q(helper)} ${git}`,
-      { stdin: `${token}\n`, timeoutMs: GIT_TIMEOUT_MS },
-    );
+    return exec(authedGitCommand(git), {
+      stdin: `${token}\n`,
+      timeoutMs: GIT_TIMEOUT_MS,
+    });
   }
 
   const git = (path: string) => `git -C ${q(path)}`;
@@ -237,7 +232,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     return {
       git: (args) => run(`${git(root)} ${args.map(q).join(" ")}`),
       async fileSize(rel) {
-        const result = await run(`test -f ${at(rel)} && stat -c %s -- ${at(rel)}`, 30_000);
+        const result = await run(
+          `test -f ${at(rel)} && { stat -c %s -- ${at(rel)} 2>/dev/null || stat -f %z -- ${at(rel)}; }`,
+          30_000,
+        );
         return result.exitCode === 0 ? Number(result.stdout.trim()) : null;
       },
       async readFile(rel) {
@@ -246,7 +244,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       },
       async stats(rels) {
         const result = await exec(
-          `cd ${q(root)} && while IFS= read -r -d '' f; do stat -c '%s %y' -- "$f" 2>/dev/null || echo -; done`,
+          `cd ${q(root)} && while IFS= read -r -d '' f; do stat -c '%s %y' -- "$f" 2>/dev/null || stat -f '%z %Fm' -- "$f" 2>/dev/null || echo -; done`,
           { stdin: `${rels.join("\0")}\0`, timeoutMs: 30_000 },
         );
         return result.stdout;
@@ -345,6 +343,16 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       }
       return (await must(`${git(checkout)} rev-parse ${q(ref)}`, "Could not read the head")).trim();
     },
+    async fetchBranch(checkout, branch, base) {
+      const ref = `refs/remotes/origin/${branch}`;
+      const fetched = await authed(
+        `-C ${q(checkout)} fetch --quiet origin ${q(`+refs/heads/${branch}:${ref}`)} ${q(`+refs/heads/${base}:refs/remotes/origin/${base}`)}`,
+      );
+      if (fetched.exitCode !== 0) {
+        throw new WorkspaceError(`No branch ${branch} on GitHub: ${tail(fetched)}`, "missing");
+      }
+      return (await must(`${git(checkout)} rev-parse ${q(ref)}`, "Could not read the head")).trim();
+    },
     async pullWorktree(checkout, path, head) {
       if (!(await run(`test -e ${q(path)}`, 30_000)).exitCode) {
         const dirty = await must(
@@ -370,7 +378,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
         const found = await run(`${git(checkout)} rev-parse --verify --quiet ${q(ref)}`);
         if (found.exitCode === 0) return true;
       }
-      return false;
+      const listed = await authed(
+        `-C ${q(checkout)} ls-remote --exit-code --heads origin ${q(`refs/heads/${branch}`)}`,
+      );
+      return listed.exitCode === 0;
     },
     async addWorktreeForBranch(checkout, path, branch) {
       const local = await run(
@@ -460,13 +471,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
         `-C ${q(path)} -c core.hooksPath=/dev/null push --quiet --no-verify ${q(remote(repo))} ${q(`refs/heads/${base}:refs/heads/${base}`)}`,
       );
       if (result.exitCode !== 0) {
-        const rejected = /rejected|non-fast-forward|fetch first/i.test(result.stderr);
-        throw new WorkspaceError(
-          rejected
-            ? `GitHub rejected the push: ${base} moved there. The app never force-pushes.`
-            : `Could not push ${base}: ${tail(result)}`,
-          rejected ? "rejected" : "failed",
-        );
+        throw pushFailure(result, base, `Could not push ${base}`);
       }
     },
     async changedPaths(path, from, to) {
@@ -507,13 +512,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
         `-C ${q(path)} -c core.hooksPath=/dev/null push --quiet --no-verify ${q(remote(repo))} ${q(`HEAD:refs/heads/${branch}`)}`,
       );
       if (result.exitCode !== 0) {
-        const rejected = /rejected|non-fast-forward|fetch first/i.test(result.stderr);
-        throw new WorkspaceError(
-          rejected
-            ? `GitHub rejected the push: ${branch} moved there. The app never force-pushes.`
-            : `Could not push: ${tail(result)}`,
-          rejected ? "rejected" : "failed",
-        );
+        throw pushFailure(result, branch, "Could not push");
       }
       return sha;
     },
@@ -532,7 +531,7 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       const script = [
         `cd ${q(path)}`,
         `root=$(pwd -P)`,
-        `real=$(realpath -e -- ${q(file)}) || exit 3`,
+        `real=$(realpath -- ${q(file)}) || exit 3`,
         `case "$real" in "$root"/.git|"$root"/.git/*) exit 3;; "$root"/*) ;; *) exit 3;; esac`,
         `[ -f "$real" ] || exit 3`,
         `[ "$(sha256sum < "$real" | cut -d' ' -f1)" = ${q(expected)} ] || exit 4`,
@@ -556,10 +555,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       const script = [
         `cd ${q(path)}`,
         `root=$(pwd -P)`,
-        `real=$(realpath -e -- ${q(file)}) || exit 3`,
+        `real=$(realpath -- ${q(file)}) || exit 3`,
         `case "$real" in "$root"/.git|"$root"/.git/*) exit 3;; "$root"/*) ;; *) exit 3;; esac`,
         `[ -f "$real" ] || exit 3`,
-        `[ "$(stat -c %s -- "$real")" -le ${MAX_TEXT_BYTES} ] || exit 5`,
+        `[ "$(wc -c < "$real")" -le ${MAX_TEXT_BYTES} ] || exit 5`,
         `if [ -s "$real" ] && ! grep -Iq . "$real"; then exit 5; fi`,
         `cat -- "$real"`,
       ].join(" && ");
@@ -596,17 +595,16 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       return fileHunks(reads(path), file, await resolveFrom(path, from), to, context);
     },
     async installTrailer(path, hooksDir, trailer) {
-      await must(
-        `${git(path)} config core.repositoryformatversion 1 && ${git(path)} config extensions.worktreeConfig true`,
+      const original = await must(
+        [
+          `${git(path)} config core.repositoryformatversion 1`,
+          `${git(path)} config extensions.worktreeConfig true`,
+          `{ own=$(${git(path)} config --get core.hooksPath || true); if [ -n "$own" ]; then printf '%s' "$own"; else common=$(${git(path)} rev-parse --path-format=absolute --git-common-dir) && printf '%s/hooks' "$common"; fi; }`,
+        ].join(" && "),
         "Could not enable per-worktree config",
       );
-      const own = await run(`${git(path)} config --get core.hooksPath`);
-      const original =
-        own.exitCode === 0 && own.stdout.trim()
-          ? own.stdout.trim()
-          : `${(await must(`${git(path)} rev-parse --path-format=absolute --git-common-dir`, "Could not find the repository")).trim()}/hooks`;
       const resolve = [
-        `orig=${q(original)}`,
+        `orig=${q(original.trim())}`,
         `case "$orig" in /*) ;; *) orig="$(git rev-parse --show-toplevel)/$orig" ;; esac`,
       ];
       const chain = (name: string) =>
@@ -620,21 +618,31 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
                 chain(name),
               ]
             : [...resolve, chain(name)];
-        return { name, text: ["#!/bin/sh", ...body, ""].join("\n") };
+        return { name, text: ["#!/bin/sh", ...body].join("\n") };
       });
-      for (const script of scripts) {
-        const file = `${hooksDir}/${script.name}`;
-        const result = await exec(
-          `mkdir -p ${q(hooksDir)} && cat > ${q(file)} && chmod +x ${q(file)}`,
-          { stdin: script.text, timeoutMs: 30_000 },
-        );
-        if (result.exitCode !== 0)
-          throw new WorkspaceError(`Could not write a hook: ${tail(result)}`);
+      if (scripts.some((script) => script.text.split("\n").includes(HOOK_END))) {
+        throw new WorkspaceError(`Could not write the hooks: a line reads ${HOOK_END}`);
       }
-      await must(
-        `${git(path)} config --worktree core.hooksPath ${q(hooksDir)}`,
-        "Could not point the worktree at its hooks",
+      const files = scripts.map((script) => q(`${hooksDir}/${script.name}`));
+      const writes = scripts.flatMap((script, i) => [
+        `cat > ${files[i]} <<'${HOOK_END}'`,
+        script.text,
+        HOOK_END,
+      ]);
+      const result = await exec(
+        [
+          "set -e",
+          `mkdir -p ${q(hooksDir)}`,
+          ...writes,
+          `chmod +x ${files.join(" ")}`,
+          `${git(path)} config --worktree core.hooksPath ${q(hooksDir)}`,
+          "",
+        ].join("\n"),
+        { timeoutMs: 30_000 },
       );
+      if (result.exitCode !== 0) {
+        throw new WorkspaceError(`Could not write the hooks: ${tail(result)}`);
+      }
     },
     async checkpoint(path, ref) {
       const script = [
@@ -703,10 +711,10 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
 
 function parseScripts(raw: string): ProjectScripts {
   try {
-    const value = JSON.parse(raw) as Record<string, unknown>;
+    const value = parseJson("A project's scripts", raw, z.record(z.string(), z.unknown()));
     const out: ProjectScripts = {};
     for (const key of ["setup", "check", "archive"] as const) {
-      const script = value?.[key];
+      const script = value[key];
       if (typeof script === "string" && script.trim()) out[key] = script.trim();
     }
     return out;

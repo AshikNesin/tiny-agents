@@ -14,10 +14,11 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { relativeTime } from "../../lib/bot-groups";
 import { copyText } from "../../lib/clipboard";
-import { formatDuration } from "../../lib/code/format";
-import { projectsApi } from "../../lib/code/projects";
+import { formatDuration } from "../../lib/format";
+import { pullsApi } from "../../lib/pulls-api";
 import { useRefreshOn, useResource } from "../../queries/resource";
-import type { CheckLogView, CheckStepView, PullView } from "../../../shared/api/code";
+import type { CheckLogView, CheckStepView, PullView } from "../../../shared/api/pulls";
+import type { PullVerb } from "../../lib/code/use-thread-pulls";
 
 type PullCheck = NonNullable<PullView["snapshot"]>["checks"][number];
 
@@ -97,7 +98,7 @@ export function PullChecks({
 }: {
   threadId: string;
   pr: PullView;
-  busy: string | null;
+  busy: PullVerb | null;
   onFix(): void;
 }) {
   const { checks, passed, failed, pending, tally } = useMemo(
@@ -128,7 +129,7 @@ export function PullChecks({
                 {failed === 1 ? "1 failing check" : `${failed} failing checks`}
               </span>
               <Button size="xs" variant="outline" onClick={onFix} disabled={busy !== null}>
-                {busy === "start a pass" ? <Spinner /> : <Wrench />}
+                {busy === "runWorkflow" ? <Spinner /> : <Wrench />}
                 Fix CI
               </Button>
             </div>
@@ -207,16 +208,21 @@ function CheckRow({
           />
         </button>
         {check.url && (
-          <Button asChild variant="ghost" size="icon-xs" className="text-muted-foreground">
-            <a
-              href={check.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open ${check.name} on GitHub`}
-              title="Open on GitHub"
-            >
-              <ExternalLink />
-            </a>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground"
+            render={
+              <a
+                href={check.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${check.name} on GitHub`}
+                title="Open on GitHub"
+              />
+            }
+          >
+            <ExternalLink />
           </Button>
         )}
       </div>
@@ -271,11 +277,13 @@ function LogExcerpt({
   const [copied, setCopied] = useState(false);
   const read = useResource<CheckLogView>(
     ["code", "check-log", threadId, jobId],
-    () => projectsApi.checkLog(threadId, jobId),
+    () => pullsApi.checkLog({ params: { id: threadId, job: jobId } }),
     "Could not read the log.",
     { structuralSharing: false },
   );
-  const { data: log, loadError: error, refresh } = read;
+  const log = read.latest ?? null;
+  const error = read.loadError;
+  const refresh = read.refresh;
 
   useRefreshOn(check.state, refresh);
   useEffect(() => {

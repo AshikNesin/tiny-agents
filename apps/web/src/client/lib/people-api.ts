@@ -1,15 +1,4 @@
-import { apiClient } from "@groot/shell/lib/api";
-import type {
-  Guest,
-  GuestCreateBody,
-  GuestList,
-  GuestRemoved,
-  PeopleMe,
-} from "../../shared/api/people";
+import { peopleEndpoints } from "../../shared/api/people";
+import { client } from "./endpoint-client";
 
-export const peopleApi = {
-  me: () => apiClient.get<PeopleMe>("/people/me"),
-  list: () => apiClient.get<GuestList>("/people"),
-  add: (input: GuestCreateBody) => apiClient.post<Guest>("/people", input),
-  remove: (id: number) => apiClient.delete<GuestRemoved>(`/people/${id}`),
-};
+export const peopleApi = client(peopleEndpoints);

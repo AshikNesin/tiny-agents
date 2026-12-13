@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import { Badge, Button, Textarea } from "@groot/ui";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewsApi } from "../../lib/code/projects";
-import { useRefreshOn, useResource } from "../../queries/resource";
-import type { PullReviewView, PullThreadView, PullThreadsView } from "../../../shared/api/code";
+import { reviewsApi } from "../../lib/reviews-api";
+import { useReviewThreads } from "../../lib/code/reviews";
+import type { PullReviewView, PullThreadView } from "../../../shared/api/reviews";
 import { CommentBody, CommentByline } from "./PullComments";
 import type { LineNote } from "./UnifiedDiff";
 
@@ -183,16 +183,10 @@ function Elsewhere({
 
 export function usePullConversations(
   review: PullReviewView | null,
-  reload: unknown,
 ): ((path: string) => FileConversations) | undefined {
-  const id = review?.id;
-  const { data, refresh: read } = useResource(
-    ["code", "reviews", "threads", id],
-    () => reviewsApi.threads(id!).catch((): PullThreadsView | null => null),
-    "",
-    { enabled: Boolean(id) },
-  );
-  useRefreshOn(reload, read);
+  const threads = useReviewThreads(review?.id);
+  const data = threads.latest ?? null;
+  const read = threads.refresh;
 
   return useMemo(() => {
     if (!data || !review) return undefined;
@@ -202,11 +196,14 @@ export function usePullConversations(
         key={thread.id}
         thread={thread}
         onReply={async (body) => {
-          await reviewsApi.reply(review.id, thread.id, body);
+          await reviewsApi.reply({
+            params: { review: review.id, thread: thread.id },
+            body: { body },
+          });
           await read();
         }}
         onResolve={async () => {
-          await reviewsApi.resolve(review.id, thread.id);
+          await reviewsApi.resolve({ params: { review: review.id, thread: thread.id } });
           await read();
         }}
       />

@@ -16,15 +16,21 @@ import { Button, EmptyState, ErrorState, LoadingState, monoClass } from "@groot/
 import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
-import type { TerminalSession, TerminalStatusWire } from "../../../shared/api/terminal";
-import { terminalApi, closeBlockedReason } from "../../lib/terminal-api";
+import { closeBlockedReason } from "../../lib/terminal-api";
+import {
+  useDropTerminalTab,
+  useTerminalTabMutations,
+  useTerminalTabs,
+} from "../../queries/terminal";
 import type { TerminalConnectionState } from "../../lib/terminal-ws";
 import { TerminalView, type TerminalControls } from "./TerminalView";
 import { TerminalKeysPanel } from "./TerminalKeysPanel";
 import { errorMessage } from "../../lib/errors";
+import { FeaturesSettingsLink } from "../../components/FeaturesSettingsLink";
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../lib/xterm";
-import { isMac } from "../../lib/clipboard";
+import { isMac } from "../../lib/platform";
 import { useFullScreen } from "../../lib/live-view";
+import { readStored, writeStored } from "../../lib/browser-storage";
 
 const MOD = isMac() ? "⌘" : "Ctrl";
 
@@ -39,43 +45,40 @@ function tabLabel(name: string): string {
 const KEYS_KEY = "tiny-agents:terminal-keys";
 
 function readKeysOpen(): boolean {
-  try {
-    const stored = window.localStorage.getItem(KEYS_KEY);
-    if (stored !== null) return stored === "1";
-  } catch {}
+  const stored = readStored(KEYS_KEY);
+  if (stored !== null) return stored === "1";
   return !window.matchMedia?.("(max-width: 767px)").matches;
 }
 
 function storeKeysOpen(open: boolean): void {
-  try {
-    window.localStorage.setItem(KEYS_KEY, open ? "1" : "0");
-  } catch {}
+  writeStored(KEYS_KEY, open ? "1" : "0");
 }
 
 const FONT_KEY = "tiny-agents:terminal-font-size";
 
 function readFontSize(): number {
-  try {
-    const stored = Number(window.localStorage.getItem(FONT_KEY));
-    if (stored >= MIN_FONT_SIZE && stored <= MAX_FONT_SIZE) return stored;
-  } catch {}
+  const stored = Number(readStored(FONT_KEY));
+  if (stored >= MIN_FONT_SIZE && stored <= MAX_FONT_SIZE) return stored;
   return DEFAULT_FONT_SIZE;
 }
 
 function storeFontSize(px: number): void {
-  try {
-    window.localStorage.setItem(FONT_KEY, String(px));
-  } catch {}
+  writeStored(FONT_KEY, String(px));
 }
 
 const LOCKED_KEYS = ["Escape"];
 
 export function TerminalPage() {
-  const [sessions, setSessions] = useState<TerminalSession[] | null>(null);
-  const [status, setStatus] = useState<TerminalStatusWire | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const tabs = useTerminalTabs();
+  const { refresh } = tabs;
+  const list = tabs.latest;
+  const sessions = list?.sessions ?? null;
+  const status = list?.status ?? null;
+  const loadError = tabs.loadError;
+  const dropTab = useDropTerminalTab();
+  const { create: createTab, remove: closeTab } = useTerminalTabMutations();
   const [searchParams] = useSearchParams();
-  const [active, setActive] = useState<string | null>(() => searchParams.get("tab"));
+  const [picked, setActive] = useState<string | null>(() => searchParams.get("tab"));
   const [tabStatus, setTabStatus] = useState<TabStatus>({});
   const [creating, setCreating] = useState(false);
   const [keysOpen, setKeysOpen] = useState(readKeysOpen);
@@ -90,38 +93,15 @@ export function TerminalPage() {
 
   const sizeRef = useRef<{ cols: number; rows: number } | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const list = await terminalApi.list();
-      setStatus(list.status);
-      setSessions(list.sessions);
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(errorMessage(error, "Failed to load terminal tabs"));
-    }
-  }, []);
-
   useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-    };
+    return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
 
   const names = useMemo(() => (sessions ?? []).map((s) => s.name), [sessions]);
 
-  useEffect(() => {
-    if (sessions === null) return;
-    if (names.length === 0) {
-      setActive((current) => (current === null ? current : null));
-      return;
-    }
-    if (!active || !names.includes(active)) setActive(names[0]!);
-  }, [sessions, names, active]);
+  const active = picked !== null && names.includes(picked) ? picked : (names[0] ?? null);
 
   useEffect(() => {
     const listed = new Set(names);
@@ -135,7 +115,7 @@ export function TerminalPage() {
     if (creating) return;
     setCreating(true);
     try {
-      const created = await terminalApi.create(sizeRef.current ?? undefined);
+      const created = await createTab.mutateAsync(sizeRef.current ?? undefined);
       await refresh();
       setActive(created.name);
     } catch (error) {
@@ -143,13 +123,13 @@ export function TerminalPage() {
     } finally {
       setCreating(false);
     }
-  }, [creating, refresh]);
+  }, [creating, refresh, createTab]);
 
   const removeTab = useCallback(
     async (name: string, force = false) => {
       try {
-        await terminalApi.remove(name, force);
-        setSessions((prev) => (prev ? prev.filter((s) => s.name !== name) : prev));
+        await closeTab.mutateAsync({ name, force });
+        dropTab(name);
       } catch (error) {
         const blocked = closeBlockedReason(error);
         if (blocked) {
@@ -166,7 +146,7 @@ export function TerminalPage() {
         toast.error(errorMessage(error, "Failed to close the tab"));
       }
     },
-    [confirm],
+    [confirm, closeTab, dropTab],
   );
 
   const onState = useCallback((name: string, state: TerminalConnectionState) => {
@@ -212,10 +192,10 @@ export function TerminalPage() {
           title="Sandbox not configured"
           description={
             <span>
-              The terminal runs on the sandbox VM. Set{" "}
-              <span className={monoClass}>SANDBOX_HOST</span> on the server to point at it.
+              The terminal runs on the sandbox. Set up the sandbox in Settings → Features.
             </span>
           }
+          action={<FeaturesSettingsLink />}
         />
       );
     }

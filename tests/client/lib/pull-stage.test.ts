@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { nextSteps, pullStage } from "@/lib/code/pull-stage";
-import type { PullView, ThreadPullsView } from "../../../apps/web/src/shared/api/code";
+import type { PullView, ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
 
 const project = { baseBranch: "main" } as ThreadPullsView["project"];
 const view = (over: Partial<ThreadPullsView>): ThreadPullsView => ({

@@ -92,7 +92,6 @@ test.describe("Chats — new chat", () => {
     await expect(page.getByText(/Echo: old message/i).first()).toBeVisible({ timeout: 20_000 });
 
     await page.getByRole("button", { name: "Start a new chat" }).click();
-    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await expect(page.getByText("old message")).toHaveCount(0);
     await expect(page.getByText(/Echo: old message/i)).toHaveCount(0);
   });
@@ -123,7 +122,6 @@ test.describe("Chats — past chats (issue #101)", () => {
     });
 
     await page.getByRole("button", { name: "Start a new chat" }).click();
-    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await expect(page.getByText(/Echo: plan the goa trip/i)).toHaveCount(0);
     await page.getByRole("button", { name: `${name} menu` }).click();
     await page.getByRole("menuitem", { name: "Chat history" }).click();
@@ -144,7 +142,6 @@ test.describe("Chats — past chats (issue #101)", () => {
     await expect(page.getByText(/Echo: and hotels/i).first()).toBeVisible({ timeout: 20_000 });
 
     await page.getByRole("button", { name: "Start a new chat" }).click();
-    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await page.getByRole("button", { name: `${name} menu` }).click();
     await page.getByRole("menuitem", { name: "Chat history" }).click();
     await page.getByTestId("past-chat-item").first().click();

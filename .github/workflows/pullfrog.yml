@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   pullfrog:
-    runs-on: instabox-medium
+    runs-on: tiny-ci
     permissions:
       id-token: write
       contents: read

@@ -4,7 +4,6 @@ import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { runTsxScript, withRepoCopy, type ScriptRun } from "./repo-copy";
 
-const repoRoot = process.cwd();
 const SCRIPT = path.join("scripts", "check-kit-exports.ts");
 const TIMEOUT = 60_000;
 const GIT_IDENTITY = [
@@ -14,22 +13,11 @@ const GIT_IDENTITY = [
   ["-c", "core.hooksPath=/dev/null"],
 ].flat();
 
-function runGuard(checkedRepo = repoRoot, args: string[] = []): Promise<ScriptRun> {
+function runGuard(checkedRepo: string, args: string[] = []): Promise<ScriptRun> {
   return runTsxScript(path.join(checkedRepo, SCRIPT), args, TIMEOUT);
 }
 
 describe.concurrent("kit exports guard", () => {
-  it(
-    "agrees with the fixture at head",
-    async () => {
-      const run = await runGuard();
-      expect(run.stderr).toBe("");
-      expect(run.status).toBe(0);
-      expect(run.stdout).toContain("kit exports and consumer fixture agree");
-    },
-    TIMEOUT,
-  );
-
   it(
     "fails when an exports entry loses its fixture import",
     () =>

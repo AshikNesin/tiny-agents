@@ -1,0 +1,75 @@
+{
+  "backends": [
+    {
+      "name": "local",
+      "configured": true,
+      "read": {
+        "state": "ready",
+        "detail": "Encrypted with SECRETS_KEY"
+      },
+      "write": {
+        "state": "ready",
+        "detail": "Encrypted with SECRETS_KEY"
+      },
+      "capabilities": {
+        "create": true,
+        "update": true,
+        "delete": true,
+        "reveal": true
+      }
+    }
+  ],
+  "primaryBackend": "local",
+  "items": [
+    {
+      "id": "<id11>",
+      "handle": "bank",
+      "kind": "login",
+      "backend": "local",
+      "audience": "bots",
+      "label": "Bank",
+      "username": "me@example.com",
+      "origins": [
+        "https://bank.example.com"
+      ],
+      "hosts": [],
+      "inject": null,
+      "tools": [],
+      "effectiveTools": [
+        "browser_fill_secret",
+        "browser_enter_code",
+        "computer_fill_secret"
+      ],
+      "bots": null,
+      "approval": "per_conversation",
+      "effectiveApproval": "per_conversation",
+      "allowUnattended": false,
+      "whenToUse": null,
+      "card": null,
+      "hasTotp": false,
+      "disabled": false,
+      "field": null,
+      "lastUsedAt": null,
+      "lastUsedBy": null,
+      "createdAt": "2026-11-06T06:30:00.000Z",
+      "updatedAt": "2026-11-06T06:30:00.000Z"
+    }
+  ],
+  "unlinked": [],
+  "kindDefaults": {
+    "login": [
+      "browser_fill_secret",
+      "browser_enter_code",
+      "computer_fill_secret"
+    ],
+    "card": [
+      "browser_fill_secret"
+    ],
+    "identity": [],
+    "api_key": [
+      "http_request",
+      "mcp"
+    ]
+  },
+  "movableToOnePassword": 0
+}

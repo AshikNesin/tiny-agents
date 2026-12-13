@@ -2,8 +2,14 @@ import React from "react";
 import { act, fireEvent, render as renderBare, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { PullPanel } from "@/pages/code/PullPanel";
-import type { CheckLogView, ThreadPullsView } from "../../../apps/web/src/shared/api/code";
+import type { ReviewFile } from "../../../apps/web/src/shared/api/code";
+import type {
+  CheckLogView,
+  MergeMethod,
+  ThreadPullsView,
+} from "../../../apps/web/src/shared/api/pulls";
 import { notifyManager } from "@tanstack/react-query";
+import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
 notifyManager.setScheduler(queueMicrotask);
@@ -13,10 +19,6 @@ const render = (ui: Parameters<typeof renderBare>[0]) =>
 
 type Snapshot = NonNullable<NonNullable<ThreadPullsView["active"]>["snapshot"]>;
 type CheckState = Snapshot["checks"][number]["state"];
-
-vi.mock("sonner", () => ({
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), message: vi.fn() }),
-}));
 
 let checkState: CheckState = "pending";
 let failReads = false;
@@ -40,73 +42,65 @@ const published: unknown[] = [];
 let yolo: NonNullable<ThreadPullsView["active"]>["yolo"] = null;
 const yoloCalls: unknown[] = [];
 
-vi.mock("@groot/shell/lib/api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@groot/shell/lib/api")>();
-  return {
-    ...original,
-    apiClient: Object.assign(Object.create(original.apiClient) as typeof original.apiClient, {
-      get: async (path: string) => {
-        const job = /^\/code\/threads\/shelley%3At1\/pr\/checks\/(\d+)\/log$/.exec(path);
-        if (job) {
-          const log = logs.get(Number(job[1]));
-          if (!log) throw new Error("not found");
-          return log;
-        }
-        if (path === "/code/threads/shelley%3At1/review/files") {
-          return changed.map((p) => ({
-            path: p,
-            status: "modified",
-            additions: 1,
-            deletions: 0,
-            isGenerated: false,
-            hash: "h",
-            viewed: false,
-          }));
-        }
-        if (!path.startsWith("/code/threads/shelley%3At1/pr"))
-          throw new Error(`unexpected ${path}`);
-        reads += 1;
-        if (failReads) throw new Error("GitHub is down");
-        return view(checkState);
-      },
-      post: async (path: string, body: { draft: boolean }) => {
-        if (path === "/code/threads/shelley%3At1/push-base") {
-          pushedBase.push(path);
-          landed = "github";
-          return view(checkState);
-        }
-        if (path === "/code/threads/shelley%3At1/pr/yolo") {
-          yoloCalls.push(body);
-          yolo = {
-            method: (body as unknown as { method: "squash" }).method,
-            waiting: "Waiting for Tests to finish.",
-          };
-          return view(checkState);
-        }
-        if (path === "/code/threads/shelley%3At1/publish") {
-          published.push(body);
-          return view(checkState);
-        }
-        if (path !== "/code/threads/shelley%3At1/pr/draft") throw new Error(`unexpected ${path}`);
-        readied.push(body.draft);
-        draft = body.draft;
-        return view(checkState);
-      },
-      delete: async (path: string) => {
-        if (path !== "/code/threads/shelley%3At1/pr/yolo") throw new Error(`unexpected ${path}`);
-        yoloCalls.push("off");
-        yolo = null;
-        return view(checkState);
-      },
-      patch: async (path: string, change: { body?: string }) => {
-        if (path !== "/code/threads/shelley%3At1/pr") throw new Error(`unexpected ${path}`);
-        edits.push(change);
-        if (change.body !== undefined) body = change.body;
-        return view(checkState);
-      },
-    }),
-  };
-});
+const THREAD = "/code/threads/shelley%3At1";
+
+function serve() {
+  const api = fakeApi();
+  api.get(`${THREAD}/pr/checks/:jobId/log`, ({ params }) => {
+    const log = logs.get(Number(params.jobId));
+    if (!log) throw new ApiFailure(404, "not found");
+    return log;
+  });
+  api.get(`${THREAD}/review/files`, (): ReviewFile[] =>
+    changed.map((path) => ({
+      path,
+      status: "modified",
+      additions: 1,
+      deletions: 0,
+      isGenerated: false,
+      hash: "h",
+      viewed: false,
+    })),
+  );
+  api.get(`${THREAD}/pr`, () => {
+    reads += 1;
+    if (failReads) throw new ApiFailure(424, "GitHub is down");
+    return view(checkState);
+  });
+  api.post(`${THREAD}/push-base`, ({ path }) => {
+    pushedBase.push(path);
+    landed = "github";
+    return view(checkState);
+  });
+  api.post(`${THREAD}/pr/yolo`, ({ body: sent }) => {
+    yoloCalls.push(sent);
+    yolo = {
+      method: (sent as { method: MergeMethod }).method,
+      waiting: "Waiting for Tests to finish.",
+    };
+    return view(checkState);
+  });
+  api.post(`${THREAD}/publish`, ({ body: sent }) => {
+    published.push(sent);
+    return view(checkState);
+  });
+  api.post(`${THREAD}/pr/draft`, ({ body: sent }) => {
+    draft = (sent as { draft: boolean }).draft;
+    readied.push(draft);
+    return view(checkState);
+  });
+  api.delete(`${THREAD}/pr/yolo`, () => {
+    yoloCalls.push("off");
+    yolo = null;
+    return view(checkState);
+  });
+  api.patch(`${THREAD}/pr`, ({ body: sent }) => {
+    const change = sent as { body?: string };
+    edits.push(change);
+    if (change.body !== undefined) body = change.body;
+    return view(checkState);
+  });
+}
 
 const project: NonNullable<ThreadPullsView["project"]> = {
   id: "p1",
@@ -122,6 +116,8 @@ const project: NonNullable<ThreadPullsView["project"]> = {
     scripts: {},
     archiveOnMerge: true,
     draftPulls: true,
+    autoPublish: true,
+    workers: {},
     branchPrefix: "ta/",
     protectedPaths: [],
     workflowInstructions: "",
@@ -227,6 +223,7 @@ beforeEach(() => {
   yolo = null;
   yoloCalls.length = 0;
   visibility = "visible";
+  serve();
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
 });
@@ -235,7 +232,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const panel = () => render(<PullPanel threadId="shelley:t1" refreshKey="k" onAttach={() => {}} />);
+const panel = () => render(<PullPanel threadId="shelley:t1" onAttach={() => {}} />);
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -245,7 +242,7 @@ describe("Code PR tab", () => {
     panel();
     await wait(0);
     expect(screen.getByLabelText("Status")).toHaveTextContent("ta/fix-1a2b → main");
-    expect(screen.getByText("open")).toBeInTheDocument();
+    expect(screen.getByText("Open")).toBeInTheDocument();
     const bar = screen.getByRole("img", { name: "1 passed, 0 failed, 0 pending" });
     expect(bar).toBeInTheDocument();
   });
@@ -321,10 +318,12 @@ describe("getting it merged", () => {
     const toggle = screen.getByRole("switch", { name: "Draft" });
     expect(toggle).toBeChecked();
     expect(screen.getByRole("button", { name: "Merge" })).toBeDisabled();
+    expect(screen.getByText("Turn Draft off to merge")).toBeInTheDocument();
     act(() => toggle.click());
     await wait(0);
     expect(screen.getByRole("switch", { name: "Draft" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Merge" })).toBeEnabled();
+    expect(screen.queryByText("Turn Draft off to merge")).toBeNull();
     act(() => screen.getByRole("switch", { name: "Draft" }).click());
     await wait(0);
     expect(readied).toEqual([false, true]);
@@ -427,9 +426,7 @@ describe("getting it merged", () => {
       { number: 9, url: "https://github.com/acme/web/pull/9", title: "Fix", state: "merged" },
     ];
     const onArchive = vi.fn();
-    render(
-      <PullPanel threadId="shelley:t1" refreshKey="k" onAttach={() => {}} onArchive={onArchive} />,
-    );
+    render(<PullPanel threadId="shelley:t1" onAttach={() => {}} onArchive={onArchive} />);
     await wait(0);
     act(() => screen.getByRole("button", { name: "Archive thread" }).click());
     expect(onArchive).toHaveBeenCalledOnce();
@@ -463,7 +460,7 @@ describe("the pull request's description", () => {
   it("reads as markdown, without the template's hidden comments", async () => {
     body =
       "<!-- This is a feature PR template -->\n\n## Feature Description\n\nSpeeds up **the API tests**.\n\n- `pytest-xdist` as a dev dependency";
-    render(<PullPanel threadId="shelley:t1" refreshKey="1" onAttach={() => {}} />);
+    render(<PullPanel threadId="shelley:t1" onAttach={() => {}} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByRole("heading", { name: "Feature Description" })).toBeInTheDocument();
     expect(screen.getByText("the API tests")).toHaveAttribute("data-streamdown", "strong");
@@ -473,7 +470,7 @@ describe("the pull request's description", () => {
 
   it("edits the description and saves it to GitHub", async () => {
     body = "Old words";
-    render(<PullPanel threadId="shelley:t1" refreshKey="1" onAttach={() => {}} />);
+    render(<PullPanel threadId="shelley:t1" onAttach={() => {}} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
     act(() => screen.getByRole("button", { name: "Edit description" }).click());
     const box = screen.getByRole("textbox", { name: "Description" });

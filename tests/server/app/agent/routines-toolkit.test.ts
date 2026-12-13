@@ -2,7 +2,8 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { ProviderDoc, type ProviderState } from "@earendil-works/pi-durable";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vite-plus/test";
-import { defaultPermission, type Capability } from "../../../../packages/agent/src/capabilities";
+import type { Capability } from "../../../../packages/agent/src/capabilities";
+import { defaultPermission } from "../../../../packages/agent/src/wire";
 import {
   createRoutinesToolkit,
   type RoutineRecord,
@@ -20,9 +21,12 @@ function record(overrides: Partial<RoutineRecord> = {}): RoutineRecord {
     id: "r1",
     name: "weekday-digest",
     prompt: "Summarize HN.",
+    action: "ask",
     schedule: { kind: "cron", expr: "0 9 * * 1-5" },
+    timeZone: "Asia/Kolkata",
+    check: null,
     enabled: true,
-    sentence: "At 09:00, Monday through Friday",
+    sentence: "At 09:00, Monday through Friday (Asia/Kolkata)",
     nextFireTimes: [
       "Wed, 21 Oct 2026, 09:00 IST",
       "Thu, 22 Oct 2026, 09:00 IST",
@@ -49,7 +53,11 @@ function memoryStore(): MemoryStore {
         id: `r${input.idempotencyKey}`,
         name: input.name,
         prompt: input.prompt,
-        schedule: input.schedule,
+        action: input.action,
+        schedule:
+          input.schedule.kind === "at"
+            ? { kind: "once", at: "2026-10-21T13:00:00.000Z" }
+            : input.schedule,
       });
       rows.set(row.id, row);
       void n;
@@ -65,7 +73,11 @@ function memoryStore(): MemoryStore {
       if (this.nextError) throw this.nextError;
       const row = rows.get(id);
       if (!row) return undefined;
-      return Object.assign(row, input);
+      const { schedule, check, tz: _tz, ends: _ends, ...rest } = input;
+      return Object.assign(row, rest, {
+        ...(schedule && schedule.kind !== "at" ? { schedule } : {}),
+        ...(check !== undefined ? { check } : {}),
+      });
     },
     async remove(_conversationId, id) {
       calls.push(`remove:${id}`);

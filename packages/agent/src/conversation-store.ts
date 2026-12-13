@@ -13,8 +13,14 @@ import {
 } from "@earendil-works/pi-durable";
 import { ConversationNotFoundError, type CompiledConversation } from "./engine";
 import { applyPermissions, PermissionsDoc, usedTokens, YoloDoc } from "./policy";
-import { traceOf, usageTotalsOf, type ConversationTrace, type ConversationUsage } from "./trace";
-import { attachmentsOf } from "./transcript";
+import {
+  traceOf,
+  usageTotalsOf,
+  type ConversationTrace,
+  type ConversationUsage,
+  type TraceReader,
+} from "./trace";
+import { attachmentsOf, toolImageOf, type ToolImage } from "./transcript";
 import type { ConversationRef } from "./types";
 
 const ctx: Context = BACKGROUND_CONTEXT;
@@ -126,10 +132,10 @@ export class ConversationStore {
     );
   }
 
-  async trace(ref: ConversationRef): Promise<ConversationTrace> {
+  async trace(ref: ConversationRef, readers: readonly TraceReader[]): Promise<ConversationTrace> {
     const conversation = await this.conversation(ref);
     const entries = await loadHistory(conversation);
-    return traceOf(entries, await this.usage(ref));
+    return traceOf(entries, await this.usage(ref), readers);
   }
 
   async yolo(ref: ConversationRef): Promise<{ on: boolean; by?: number }> {
@@ -168,6 +174,10 @@ export class ConversationStore {
     return ids;
   }
 
+  async toolImage(ref: ConversationRef, callId: string): Promise<ToolImage | undefined> {
+    return toolImageOf(await loadHistory(await this.conversation(ref)), callId);
+  }
+
   async conversation(ref: ConversationRef): Promise<Conversation> {
     const conversation = await this.harness.conversation(ref as ConversationId, ctx);
     if (!conversation) throw new ConversationNotFoundError(ref);
@@ -175,8 +185,11 @@ export class ConversationStore {
   }
 
   async close(): Promise<void> {
-    await this.#graph?.stop().catch(() => undefined);
-    await this.harness.close(ctx);
+    try {
+      await this.#graph?.stop();
+    } finally {
+      await this.harness.close(ctx);
+    }
   }
 }
 

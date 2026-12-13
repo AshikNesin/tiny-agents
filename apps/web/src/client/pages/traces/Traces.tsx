@@ -12,7 +12,8 @@ import type { SideCall, TraceSession } from "../../../shared/api/traces";
 import { tracesApi } from "../../lib/traces-api";
 import { errorMessage } from "../../lib/errors";
 import { useTraceList, useTraceSummary, type TraceListFilter } from "../../queries/traces";
-import { byDay, formatCost, formatDuration, formatTime, formatTokens } from "./format";
+import { formatCost, formatDuration, formatTokens } from "../../lib/format";
+import { byDay, formatTime } from "./format";
 
 const FILTERS: { value: TraceListFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -35,7 +36,8 @@ export const HARNESS_LABEL: Record<TraceSession["harness"], string> = {
 };
 
 function Summary() {
-  const { data } = useTraceSummary();
+  const summary = useTraceSummary();
+  const data = summary.latest;
   if (!data) return null;
   return (
     <p className="text-muted-foreground text-sm" data-testid="traces-summary">
@@ -154,7 +156,8 @@ const emptyOlder = (filter: TraceListFilter): OlderPages => ({
 
 export function TracesPage() {
   const [filter, setFilter] = useState<TraceListFilter>("all");
-  const { data, loadError, refresh } = useTraceList(filter);
+  const resource = useTraceList(filter);
+  const data = resource.latest ?? null;
   const [older, setOlder] = useState<OlderPages>(() => emptyOlder(filter));
   const [loadingMore, setLoadingMore] = useState(false);
   const more = older.filter === filter ? older : emptyOlder(filter);
@@ -167,12 +170,14 @@ export function TracesPage() {
     setLoadingMore(true);
     try {
       if (data.kind === "side") {
-        const page = await tracesApi.sideCalls({ before: next });
+        const page = await tracesApi.sideCalls({ query: { before: next } });
         setMore((m) => ({ ...m, calls: [...m.calls, ...page.calls], next: page.next }));
       } else {
         const page = await tracesApi.sessions({
-          ...(filter !== "all" && filter !== "side" ? { kind: filter } : {}),
-          before: next,
+          query: {
+            ...(filter !== "all" && filter !== "side" ? { kind: filter } : {}),
+            before: next,
+          },
         });
         setMore((m) => ({ ...m, sessions: [...m.sessions, ...page.sessions], next: page.next }));
       }
@@ -185,21 +190,21 @@ export function TracesPage() {
   };
 
   let body: ReactNode;
-  if (loadError) {
+  if (resource.status === "failed") {
     body = (
       <ErrorState
-        title={loadError}
+        title={resource.loadError}
         action={
-          <Button variant="outline" onClick={() => void refresh()}>
+          <Button variant="outline" onClick={() => void resource.refresh()}>
             Try again
           </Button>
         }
       />
     );
-  } else if (!data) {
+  } else if (resource.status === "loading") {
     body = <SkeletonList />;
-  } else if (data.kind === "side") {
-    const calls = [...data.calls, ...more.calls];
+  } else if (resource.data.kind === "side") {
+    const calls = [...resource.data.calls, ...more.calls];
     body =
       calls.length === 0 ? (
         <EmptyState
@@ -215,7 +220,7 @@ export function TracesPage() {
         />
       );
   } else {
-    const sessions = [...data.sessions, ...more.sessions];
+    const sessions = [...resource.data.sessions, ...more.sessions];
     body =
       sessions.length === 0 ? (
         <EmptyState

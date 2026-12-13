@@ -1,7 +1,8 @@
 import { Type } from "typebox";
-import { section, type ToolExecutionResult } from "@earendil-works/pi-durable";
+import { section } from "@earendil-works/pi-durable";
 import type { Capability } from "./capabilities";
 import { defineToolkit, tool } from "./toolkit";
+import { fail, ok } from "./toolkits/result";
 
 interface SkillSummary {
   name: string;
@@ -11,6 +12,7 @@ interface SkillSummary {
 interface SkillContent extends SkillSummary {
   body: string;
   files: string[];
+  revision: number;
 }
 
 export interface SkillStore {
@@ -19,17 +21,11 @@ export interface SkillStore {
   readFile(conversationId: number, name: string, path: string): Promise<string | undefined>;
   save(
     conversationId: number,
-    skill: { name: string; description: string; body: string },
-  ): Promise<{ created: boolean }>;
+    skill: { name: string; description: string; body: string; revision?: number },
+  ): Promise<{ created: boolean; revision: number }>;
 }
 
 export const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-const ok = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
-const fail = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  isError: true,
-});
 
 export function createSkillsCapability(store: SkillStore): Capability {
   const loadSkill = tool({
@@ -49,7 +45,9 @@ export function createSkillsCapability(store: SkillStore): Capability {
         skill.files.length > 0
           ? `\n\nBundled files (read with read_skill_file): ${skill.files.join(", ")}`
           : "";
-      return ok(`# ${skill.name}\n${skill.description}\n\n${skill.body}${files}`);
+      return ok(
+        `# ${skill.name} (revision ${skill.revision})\n${skill.description}\n\n${skill.body}${files}`,
+      );
     },
   });
 
@@ -77,7 +75,7 @@ export function createSkillsCapability(store: SkillStore): Capability {
     summary: "Save a workflow as a skill",
     policy: { askOnly: true },
     description:
-      "Save a reusable workflow as a skill (create, or update one you saved before). Use when the owner shows you how they like a task done. The owner approves every save.",
+      "Save a reusable workflow as a skill (create, or update one you saved before). Use when the owner shows you how they like a task done. The owner approves every save. To update a skill, load_skill it first and pass the revision it shows.",
     parameters: Type.Object({
       name: Type.String({
         pattern: SKILL_NAME.source,
@@ -90,11 +88,19 @@ export function createSkillsCapability(store: SkillStore): Capability {
         description: "What the skill does and when to use it",
       }),
       body: Type.String({ minLength: 1, maxLength: 50_000, description: "Markdown instructions" }),
+      revision: Type.Optional(
+        Type.Integer({
+          minimum: 1,
+          description: "Updating a skill: the revision load_skill showed. Omit to create.",
+        }),
+      ),
     }),
     replay: "safe",
     execute: async (args, api) => {
-      const { created } = await store.save(Number(api.conversationId), args);
-      return ok(`${created ? "Saved new" : "Updated"} skill "${args.name}".`);
+      const { created, revision } = await store.save(Number(api.conversationId), args);
+      return ok(
+        `${created ? "Saved new" : "Updated"} skill "${args.name}" (revision ${revision}).`,
+      );
     },
   });
 
@@ -102,12 +108,13 @@ export function createSkillsCapability(store: SkillStore): Capability {
     const skills = await store.list(Number(input.conversationId));
     if (skills.length === 0) return undefined;
     const lines = skills.map((skill) => `- ${skill.name}: ${skill.description}`);
-    return `You have these skills (reusable instructions). When a task matches one, call load_skill with its name first and follow it.\n${lines.join("\n")}`;
+    return `You have these skills (reusable instructions). When a task matches one, call load_skill with its name first and follow it. When a message starts with /<skill-name>, the owner is asking for that skill: load it before anything else.\n${lines.join("\n")}`;
   });
 
   return defineToolkit({
     id: "skills",
     kind: "skills",
+    cataloged: true,
     name: "Skills",
     description: "Reusable instructions from your skill library",
     tools: [loadSkill, readSkillFile, saveSkill],

@@ -3,6 +3,7 @@ package groot.mobile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.AppLink
 import groot.mobile.data.AppLinks
+import groot.mobile.data.artifactLink
 import groot.mobile.data.parseAppLink
 import groot.mobile.data.api.MessageRole
 import groot.mobile.feature.chat.transcriptIndexOfTask
@@ -28,6 +29,13 @@ class AppLinksTest {
         assertEquals(AppLink.Chat("c0abc", 61), parseAppLink("$server/chats/c0abc?focus=approval:61", server))
         assertEquals(AppLink.Chat("c0abc", 7), parseAppLink("$server/chats/c0abc?focus=question%3A7", server))
         assertEquals(AppLink.Chat("c0abc", 9), parseAppLink("$server/chats/c0abc?x=1&focus=takeover:9", server))
+    }
+
+    @Test
+    fun `an artifact card's link opens that version, and the library link opens the list`() {
+        assertEquals(AppLink.Screen("artifacts/b1/a%201?v=3"), parseAppLink("$server" + artifactLink("b1", "a 1", 3), server))
+        assertEquals(AppLink.Screen("artifacts/b1/a1"), parseAppLink("$server/artifacts/b1/a1", server))
+        assertEquals(AppLink.Screen(Routes.ARTIFACTS), parseAppLink("$server/artifacts", server))
     }
 
     @Test

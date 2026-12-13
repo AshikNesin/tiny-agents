@@ -10,7 +10,10 @@ import {
 } from "../../../packages/agent/src/testing";
 import { createSandboxToolkit } from "../../../packages/agent/src/toolkits/sandbox";
 import { createWebToolkit } from "../../../packages/agent/src/toolkits/web";
-import { sandboxConnection } from "../../../apps/web/src/server/api/bots/sandbox-host";
+import {
+  sandboxConnection,
+  sandboxSetupHint,
+} from "../../../apps/web/src/server/api/sandbox/sandbox-host";
 import { appEnv } from "../../../apps/web/src/server/env";
 import { until } from "../fixtures";
 
@@ -36,11 +39,12 @@ function toolsOffered(context: PiContext): string[] {
 }
 
 describe("C20: the sandbox toolkit with no sandbox", () => {
-  it("offers run_command, read_file and write_file to the model, which then fail", async () => {
-    const connection = sandboxConnection(appEnv({}));
+  it("offers exec, process, read_file, edit_file and write_file to the model, which then fail", async () => {
+    const env = appEnv({});
+    const connection = sandboxConnection(env);
     expect(connection).toBeUndefined();
-    const sandbox = createSandboxToolkit({ connection });
-    expect(sandbox.setupHint).toBe("Set SANDBOX_HOST to enable the sandbox.");
+    const sandbox = createSandboxToolkit({ connection, setupHint: sandboxSetupHint(env) });
+    expect(sandbox.setupHint).toBe("Set the sandbox host in Settings → Features.");
 
     const offered: string[][] = [];
     const runtime = await openTestRuntime({
@@ -69,9 +73,13 @@ describe("C20: the sandbox toolkit with no sandbox", () => {
       return !state.busy && last?.text.startsWith("RESULT:") ? last.text : undefined;
     }, "the reply after read_file");
 
-    expect(offered[0]).toEqual(expect.arrayContaining(["read_file", "run_command", "write_file"]));
+    expect(offered[0]).toEqual(
+      expect.arrayContaining(["edit_file", "exec", "process", "read_file", "write_file"]),
+    );
     expect(offered[0]).not.toContain("web_search");
     expect(offered[0]).not.toContain("web_fetch");
-    expect(reply).toBe("RESULT:Sandbox is not configured: set SANDBOX_HOST on the server.");
+    expect(reply).toBe(
+      "RESULT:Sandbox is not configured. Set the sandbox host in Settings → Features.",
+    );
   }, 15_000);
 });

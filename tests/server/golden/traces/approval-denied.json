@@ -70,12 +70,15 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Sell the car"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Sell the car"
+                    }
                   },
                   "status": "awaiting_approval",
-                  "taskId": 14
+                  "taskId": 16
                 }
               ],
               "status": "done",
@@ -102,7 +105,7 @@
   {
     "http": "deny",
     "method": "POST",
-    "path": "/api/v1/bots/<id1>/approvals/14",
+    "path": "/api/v1/bots/<id1>/approvals/16",
     "status": 200,
     "body": {
       "success": true,
@@ -134,9 +137,12 @@
               "toolCalls": [
                 {
                   "id": "<id2>",
-                  "name": "create_task",
+                  "name": "call_tool",
                   "args": {
-                    "title": "Sell the car"
+                    "name": "create_task",
+                    "arguments": {
+                      "title": "Sell the car"
+                    }
                   },
                   "status": "denied",
                   "output": "The owner denied this create_task call. Do not retry it unless asked.",
@@ -194,7 +200,8 @@
           "replying": false,
           "approvals": 0,
           "questions": 0,
-          "pinnedAt": null
+          "pinnedAt": null,
+          "projectId": null
         }
       ]
     }

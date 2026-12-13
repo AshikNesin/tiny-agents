@@ -13,13 +13,16 @@ import { SkillFileList } from "../../components/skills/SkillFileList";
 import { DeleteSkillDialog } from "./detail/DeleteSkillDialog";
 import { SkillBotsSection } from "./detail/SkillBotsSection";
 import { SkillDetailsCard } from "./detail/SkillDetailsCard";
+import { SkillHistory } from "./detail/SkillHistory";
 import { SkillInstructions } from "./detail/SkillInstructions";
 import { LeaveGuard } from "../../components/LeaveGuard";
 import { errorMessage } from "../../lib/errors";
+import type { Skill } from "../../../shared/api/skills";
 
 export function SkillDetail({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { data: skill, loadError, refresh } = useSkill(id);
+  const resource = useSkill(id);
+  const skill = resource.latest ?? null;
   const setSkill = useSetSkill(id);
   const mutations = useSkillMutations();
   const bots = useBotChoices().data ?? null;
@@ -33,18 +36,18 @@ export function SkillDetail({ id }: { id: string }) {
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  if (loadError) {
+  if (resource.status === "failed") {
     return (
       <PageLayout title="Skill" maxWidth="4xl" backTo="/skills">
         <ErrorState
           title="Couldn't load skill"
-          description={loadError}
+          description={resource.loadError}
           action={
             <>
               <Button variant="outline" onClick={() => navigate("/skills")}>
                 Back to skills
               </Button>
-              <Button onClick={() => void refresh()}>Retry</Button>
+              <Button onClick={() => void resource.refresh()}>Retry</Button>
             </>
           }
         />
@@ -67,7 +70,7 @@ export function SkillDetail({ id }: { id: string }) {
     try {
       const updated = await mutations.update.mutateAsync({
         id,
-        input: { description: form.description.trim(), body: form.body },
+        input: { description: form.description.trim(), body: form.body, revision: skill.revision },
       });
       setSkill(updated);
       setForm({ description: updated.description, body: updated.body });
@@ -77,6 +80,11 @@ export function SkillDetail({ id }: { id: string }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const restored = (updated: Skill) => {
+    setSkill(updated);
+    setForm({ description: updated.description, body: updated.body });
   };
 
   const toggleBot = async (botId: string) => {
@@ -89,6 +97,17 @@ export function SkillDetail({ id }: { id: string }) {
       setSkill(await mutations.update.mutateAsync({ id, input: { botIds } }));
     } catch (error) {
       setSkill((current) => ({ ...current, botIds: previous }));
+      toast.error(errorMessage(error, "Failed to update bots"));
+    }
+  };
+
+  const setAllBots = async (allBots: boolean) => {
+    const previous = skill;
+    setSkill({ ...skill, allBots });
+    try {
+      setSkill(await mutations.update.mutateAsync({ id, input: { allBots } }));
+    } catch (error) {
+      setSkill(previous);
       toast.error(errorMessage(error, "Failed to update bots"));
     }
   };
@@ -138,13 +157,21 @@ export function SkillDetail({ id }: { id: string }) {
       <LeaveGuard when={dirty && !deleting} />
       <SkillDetailsCard skill={skill} form={form} setForm={setForm} />
 
-      <SkillBotsSection skill={skill} bots={bots} usedBy={usedBy} toggleBot={toggleBot} />
+      <SkillBotsSection
+        skill={skill}
+        bots={bots}
+        usedBy={usedBy}
+        toggleBot={toggleBot}
+        setAllBots={setAllBots}
+      />
 
       <SkillInstructions form={form} setForm={setForm} />
 
       <Section title="Files" meta={`${skill.files.length} bundled`}>
         <SkillFileList files={skill.files} />
       </Section>
+
+      <SkillHistory skill={skill} onRestored={restored} />
 
       <DeleteSkillDialog
         skill={skill}

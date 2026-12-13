@@ -37,7 +37,7 @@ config.
 ## Unattended work runs in a fresh conversation of its own
 
 `apps/web/src/server/api/bots/bots.delivery.ts` and
-`apps/web/src/server/api/routines/routines.jobs.ts`. A bot-to-bot message and
+`apps/web/src/server/api/routines/routines.fire.ts`. A bot-to-bot message and
 each routine run start a fresh durable conversation of the target bot's own,
 unattended and on a routine run's token budget. Answering one never re-sends
 the target's whole chat history, a run's cost never grows with the routine's
@@ -47,9 +47,10 @@ conversation is stored on the ledger or run row before the submit, so a
 retried delivery or fire reuses it and the request id dedupes the submit.
 
 A routine occurrence that fires while an earlier run still works is recorded
-missed, not queued behind it (`routines.runs.ts`), so runs never pile up and
-each one's spend stays its own. A failed submit fails the run once and pauses
-the routine instead of retrying in a loop.
+skipped, not queued behind it (`routines.fire.ts`), so runs never pile up and
+each one's spend stays its own. [ADR 0086](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md)
+amends the rest for routines: each run's conversation is on its run row, and a
+failed start counts toward the three troubled runs that pause the routine.
 
 ## Who owns a conversation is asked in one place
 
@@ -65,7 +66,7 @@ counts as unattended, which only ever refuses more.
 
 ## Owner-only writes refuse every turn the owner did not start
 
-`bots/memories.store.ts`, `bots/self-improve.store.ts`,
+`memories/memories.store.ts`, `bots/self-improve.store.ts`,
 `bots/bot-builder.store.ts`, `bots/chats.service.ts`. Memory writes, prompt
 changes and new bots happen only in the owner's own turn in a chat no guest
 shares, even when the tool is set to Always allow, because a planted memory
@@ -88,8 +89,8 @@ while it was off is never remembered.
 
 ## Memory capture keeps its window moving and its prompt cheap
 
-`bots/memories.runner.ts`, `bots/memories.ledger.ts`, `bots/memories.store.ts`,
-`bots/memories.schema.ts`. A window with too little owner text still advances
+`memories/memories.runner.ts`, `memories/memories.ledger.ts`, `memories/memories.store.ts`,
+`memories/memories.schema.ts`. A window with too little owner text still advances
 the watermark, so chatter never piles into a later window it no longer
 relates to; a capture capped to its newest characters still ends at the
 window's end, so an oversized history is never retried forever. The capture
@@ -118,7 +119,7 @@ takes the owner's defaults, and a value Chrome would not accept falls back.
 
 ## Live desktops and terminals are relayed, never read
 
-`bots/desktop.vnc.ts`, `bots/rfb-view-only.ts`, `terminal/terminal.ws.ts`,
+`live/desktop.vnc.ts`, `live/rfb-view-only.ts`, `terminal/terminal.ws.ts`,
 `ws/upgrade.ts`. VNC and pty bytes are relayed untouched and never logged:
 they hold everything the owner types during a takeover. A guest's viewer runs
 behind a filter that forwards only the RFB messages that ask for pictures and
@@ -136,7 +137,7 @@ a missing tab already ends with tmux's reason and a 1000 close.
 
 ## Sandbox settings fail soft
 
-`apps/web/src/server/api/bots/sandbox-host.ts`. A `SANDBOX_SSH_KEY_FILE` that
+`apps/web/src/server/api/sandbox/sandbox-host.ts`. A `SANDBOX_SSH_KEY_FILE` that
 cannot be read is logged once, not thrown: a bad path must not take the whole
 runtime down, and the sandbox tools then fail their SSH auth until it is
 fixed. Production keeps the verified MagicDNS name as the default host, so an
@@ -144,7 +145,7 @@ empty value there still reaches the VM; elsewhere empty means no sandbox.
 
 ## The Claude worker's dev bundler stays out of production
 
-`apps/web/src/server/api/bots/claude-worker.ts`. The dev path imports esbuild
+`apps/web/src/server/api/claude-code/claude-code.worker.ts`. The dev path imports esbuild
 through a variable specifier so the production bundle, which never takes that
 path, does not pull in a dev dependency. Do not turn it into a literal
 import.
@@ -173,11 +174,14 @@ minutes.
 ## Where a secret goes needs a fresh step-up
 
 `connections/connections.routes.ts`, `connections/connections.service.ts`,
-`models/models.routes.ts`, `vault/vault.stepup.ts`. Changing where a
-connection or a model account points, or the secret it sends, needs a fresh
-step-up token: a stolen session that could re-point a stored secret at its
-own host would receive it, or every prompt. Enabling models and assigning
-roles choose among accounts that already passed step-up, so they do not.
+`models/models.routes.ts`, `vault/vault.stepup.ts`. Adding a
+connection or a model account, deleting one, and changing where it points
+need a fresh step-up token: a stolen session that could re-point a stored
+secret at its own host would receive it, or every prompt. Replacing a key
+or header value on the same host, probing an unsaved endpoint (discover,
+test) and setting a GitHub token send no stored value anywhere new, so they
+do not (owner's call, issue 623). Enabling models and assigning roles choose
+among accounts that already passed step-up, so they do not either.
 The step-up token travels in a custom header, which a cross-site form cannot
 set, so it is also the routes' CSRF guard. A connection moved to a new host
 loses the old host's header value, its own item deleted and a reference
@@ -228,10 +232,10 @@ is still seen.
 
 ## Routines run on one clock
 
-`apps/web/src/server/api/routines/routines.schedule.ts`. Schedules compute and
-render in IST only: one owner, one time zone, no daylight saving. A schedule
-edit carries the routine's `enabled` with it, so it never silently re-enables
-a paused routine (`routines.service.ts`).
+Superseded by [ADR 0086](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md):
+each routine has its own time zone. What still holds: a schedule edit carries
+the routine's `enabled` with it, so it never silently re-enables a paused
+routine (`routines.service.ts`).
 
 ## Uploads are read, never run
 

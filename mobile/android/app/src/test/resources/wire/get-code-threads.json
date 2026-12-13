@@ -1,0 +1,30 @@
+[
+  {
+    "id": "<id10>",
+    "instanceId": "fake",
+    "kind": "fake",
+    "nativeId": "t1",
+    "title": "Fix the login callback",
+    "cwd": "/code/acme--web/worktrees/ta_fix-login",
+    "model": null,
+    "parentId": null,
+    "createdAt": "2026-11-05T00:00:00Z",
+    "updatedAt": "2026-11-05T00:00:00Z",
+    "working": false,
+    "archived": false,
+    "cursor": 0,
+    "followed": true,
+    "unread": false,
+    "projectId": "<id9>",
+    "branch": "ta/fix-login",
+    "role": "work",
+    "pr": null,
+    "review": null,
+    "offline": false,
+    "startedBy": null,
+    "status": {
+      "group": "done",
+      "reason": null
+    }
+  }
+]

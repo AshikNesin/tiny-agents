@@ -1,7 +1,7 @@
 import type { Models } from "@earendil-works/pi-ai/models";
 import type { CompactionPolicy, CompactionSettings } from "@earendil-works/pi-durable";
 
-const CONTEXT_CEILING_TOKENS = 150_000;
+export const CONTEXT_CEILING_TOKENS = 150_000;
 
 const DEFAULT_RESERVE_TOKENS = 16_384;
 

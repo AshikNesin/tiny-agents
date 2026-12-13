@@ -1,31 +1,29 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bot, Menu } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { useBotsStore } from "../../store/bots";
+import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
+import { useViewer, viewerRole } from "../../queries/viewer";
+import { toast } from "sonner";
+import { errorMessage } from "../../lib/errors";
 import { landingBotId, rememberLastBot } from "../../lib/last-bot";
 import { useFocusParam } from "../../lib/focus-param";
+import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { ChatPane } from "../../components/ChatPane";
 import { PastChatPane } from "../../components/PastChatPane";
+import { ActiveSection } from "../../components/shell/ActiveSection";
 import { BotsSection } from "../../components/shell/BotsSection";
-
-const DESKTOP_QUERY = "(min-width: 768px)";
-function subscribeDesktop(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-function isDesktop(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia(DESKTOP_QUERY).matches;
-}
+import { ProjectChat } from "../code/ProjectChat";
 
 export function ChatWorkspace() {
   const { botId, chatId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const bots = useBotsStore((s) => s.bots);
+  const allBots = useBotsStore((s) => s.bots);
+  const role = viewerRole(useViewer());
+  const owner = role === "owner";
+  const bots = useMemo(() => chatBots(allBots, owner), [allBots, owner]);
   const loading = useBotsStore((s) => s.loading);
   const models = useBotsStore((s) => s.models);
   const canAnswer = useBotsStore((s) => s.canAnswer);
@@ -43,18 +41,26 @@ export function ChatWorkspace() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, openCreateBot]);
 
-  const currentListBot = useMemo(() => bots.find((b) => b.id === botId) ?? null, [bots, botId]);
+  const adopted = useBotsStore((s) => (botId ? s.fullBots[botId] : undefined));
+  const projectId =
+    owner && !chatId ? (allBots.find((b) => b.id === botId) ?? adopted)?.projectId : null;
+  const currentListBot = useMemo(
+    () => allBots.find((b) => b.id === botId && (chatId || !owner || !b.projectId)) ?? null,
+    [allBots, botId, chatId, owner],
+  );
   const currentId = currentListBot?.id;
   const currentConversation = currentListBot?.conversationId;
 
   const fullBot = useBotsStore((s) => (currentId ? (s.fullBots[currentId] ?? null) : null));
   useEffect(() => {
     if (!currentId) return;
-    void loadBot(currentId, { fresh: true }).catch(() => undefined);
+    void loadBot(currentId, { fresh: true }).catch((error: unknown) =>
+      toast.error(errorMessage(error, "Failed to load the bot")),
+    );
   }, [currentId, currentConversation, loadBot]);
 
   const noBots = bots.length === 0 && !loading;
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const loaded = !loading && bots.length > 0;
 
   useEffect(() => {
@@ -62,11 +68,19 @@ export function ChatWorkspace() {
   }, [currentId]);
 
   useEffect(() => {
-    if (!loaded || currentId) return;
+    if (role === "loading" || !loaded || currentId || projectId) return;
     if (!desktop && !botId) return;
     const target = desktop ? landingBotId(bots) : null;
     navigate(target ? `/chats/${target}` : "/chats", { replace: true });
-  }, [loaded, currentId, desktop, botId, bots, navigate]);
+  }, [role, loaded, currentId, projectId, desktop, botId, bots, navigate]);
+
+  if (projectId) {
+    return (
+      <div className="h-full min-h-0">
+        <ProjectChat projectId={projectId} onOpenMenu={() => setMobileOpen(true)} />
+      </div>
+    );
+  }
 
   return (
     <div className="h-full min-h-0">
@@ -95,6 +109,7 @@ export function ChatWorkspace() {
           </div>
           {!noBots && (
             <div className="min-h-0 flex-1 overflow-y-auto pb-4 md:hidden">
+              <ActiveSection bots={allBots} activeId={null} />
               <BotsSection bots={bots} activeId={null} />
             </div>
           )}

@@ -92,7 +92,7 @@ paths are under `/api/v1`. `{surface}` is `browser` or `computer`.
 | Tasks | `tasks` | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id` |
 | Routines | `routines` | `GET /routines`, `POST /routines`, `PATCH /routines/:id`, `DELETE /routines/:id`, `POST /routines/:id/run`, `POST /routines/:id/pause`, `POST /routines/:id/resume`, `GET /routines/:id/runs` |
 | Skills | `skills` | `GET /skills`, `POST /skills`, `PATCH /skills/:id`, `DELETE /skills/:id` |
-| Memory | `memory?botId={botId}` | `GET /bots/:id/memories`, `POST /bots/:id/memories`, `PATCH /memories/:id`, `DELETE /memories/:id` |
+| Memory | `memory?botId={botId}` | `GET /memory/pages`, `PUT /memory/pages`, `DELETE /memory/pages/:id`, `GET /memory/pages/:id/revisions`, `POST /memory/pages/:id/undo`, `POST /memory/bots/:id/dream` |
 | Connections | `connections` | `GET /connections`, `POST /connections` (step-up), `PATCH /connections/:id`, `DELETE /connections/:id` (step-up), `POST /connections/:id/reconnect`, `POST /connections/:id/authorize`, `PATCH /connections/:id/tools/:server` |
 | Vault | `vault` | `GET /vault`, `GET /vault/items/:handle`, `POST /vault/step-up`, `POST /vault/items/:handle/reveal`, `PUT /vault/items/:handle`, `DELETE /vault/items/:handle` (the last three with step-up) |
 | Code | `code` | `GET /code/status`, `GET /code/events`, `GET /code/threads?view=archived` |
@@ -246,9 +246,12 @@ card), a note, a paperclip to add more files, and Send.
   server address.
 - **Cleartext.** The manifest allows plain HTTP so a server on a home network or `localhost` works. The sign-in
   screen warns that passwords and chats then travel unencrypted. Use HTTPS for anything else.
-- **Step-up.** Revealing, disabling or deleting a vault item, and adding or removing a connection, need a step-up
-  token. The app asks for the password, calls `POST /vault/step-up`, keeps the token in memory only, and sends it
-  as `X-Vault-Step-Up`. It is used until 10 s before it expires and is cleared on any session change.
+- **Step-up.** Revealing, copying, deleting or changing the policy of a vault item, and adding or removing a
+  connection, need a step-up token. The app asks for the password, calls `POST /vault/step-up`, keeps the token in memory only, and sends it as
+  `X-Vault-Step-Up`. With **Use fingerprint next time** ticked, `data/FingerprintPassword.kt` keeps the password
+  encrypted under an Android Keystore key that only a strong biometric unlocks, and later step-ups show the
+  fingerprint prompt and send that password. A new fingerprint enrolled on the phone, a rejected password, or
+  signing out forgets it. It is used until 10 s before it expires and is cleared on any session change.
 - **Bot avatars.** A bot's avatar is the web app's DiceBear "gaze" face for its name
   (`https://api.dicebear.com/10.x/gaze/png?seed=<name>`, PNG because Android draws no SVG without a library),
   loaded by `data/AvatarStore.kt` and cached in memory and on disk. The request carries only the bot's name, as

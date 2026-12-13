@@ -22,11 +22,19 @@
       "@groot/jobs/client/*": ["../../packages/jobs/src/client/*"],
       "@tiny-agents/agent/peer-envelope": ["../../packages/agent/src/toolkits/peer-envelope.ts"],
       "@tiny-agents/agent/wire": ["../../packages/agent/src/wire.ts"],
-      "@tiny-agents/code/contracts": ["../../packages/code/src/contracts/index.ts"]
+      "@tiny-agents/code/contracts": ["../../packages/code/src/contracts/index.ts"],
+      "@tiny-agents/live-view": ["../../packages/live-view/src/index.ts"],
+      "@tiny-agents/live-view/react": ["../../packages/live-view/src/react/index.tsx"]
     },
     "types": ["vite/client", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src", "../../packages/shell/src", "../../tests/client", "../../tests/test-clock.ts"],
-  "exclude": ["src/server"],
+  "include": [
+    "src",
+    "../../packages/shell/src",
+    "../../packages/live-view/src",
+    "../../tests/client",
+    "../../tests/test-clock.ts"
+  ],
+  "exclude": ["src/server", "../../packages/live-view/src/server"],
   "references": []
 }

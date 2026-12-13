@@ -1,12 +1,13 @@
 import type { ChatEvent } from "@tiny-agents/agent";
 import type { SettledRoutineRunStatus } from "./machines/routine-run";
+import type { RoutineTrigger } from "./api/routines";
 
 export interface RoutineRunCard {
   id: string;
   routineId: string;
   routineName: string;
   status: SettledRoutineRunStatus;
-  trigger: "schedule" | "manual";
+  trigger: RoutineTrigger;
   scheduledFor: string;
   finishedAt: string;
   output: string | null;
@@ -41,5 +42,6 @@ export type EventsFeedEvent =
     }
   | { type: "connection"; id: string; status: string; error?: string }
   | { type: "models.changed" }
+  | { type: "chat.posted"; conversation: string }
   | PingEvent
   | StreamErrorEvent;

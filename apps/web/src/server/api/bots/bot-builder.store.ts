@@ -1,7 +1,7 @@
 import { botModelId } from "./bot-toolkits";
 import { HttpError } from "@groot/core/errors";
 import type { BotCreationStore } from "@tiny-agents/agent";
-import { ownerTurnOf } from "./bots.owner";
+import { chatOwner } from "./bots.owner";
 import { getAgentRuntime } from "./bots.runtime";
 import { createBotSchema } from "./bots.schema";
 import { createBot, type BotAgentRuntime } from "./bots.service";
@@ -11,15 +11,14 @@ export function createBotCreationStore(
 ): BotCreationStore {
   return {
     async create(conversationId, input) {
-      const turn = await ownerTurnOf(conversationId, runtime);
-      if (turn.status !== "owner") return { status: turn.status };
-      const { owner } = turn;
+      const owner = await chatOwner(conversationId);
+      if (!owner) return { status: "disabled" };
 
       const parsed = createBotSchema.safeParse({
         name: input.name,
         description: input.description,
         systemPrompt: input.instructions,
-        modelId: input.model ?? botModelId(runtime().catalog, owner.bot.modelId),
+        modelId: input.model ?? botModelId(runtime().catalog, owner.modelId),
       });
       if (!parsed.success) {
         return { status: "invalid", reason: parsed.error.issues.map((i) => i.message).join("; ") };

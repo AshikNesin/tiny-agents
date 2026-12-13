@@ -32,8 +32,12 @@ agent.
   2. uploads the bundled worker (`dist/server/claude-worker.mjs`; dev
      bundles it from source) and records its hash;
   3. starts it on `127.0.0.1:8765` inside the sandbox with a 32-byte token
-     it creates there once (0600), restarting it when the bundle changes or
-     the process is gone;
+     the app mints per boot and pipes to the worker's stdin over the SSH exec
+     channel, so no secret is written to the sandbox's disk, where the
+     co-resident processes it gates run as the same user (only a `sha256`
+     verifier of the token is kept, to skip needless restarts); the worker
+     restarts when the bundle changes, the process is gone, or a new app boot
+     brings a new token;
   4. connects through an SSH direct-tcpip tunnel, one SSH connection per
      WebSocket, the same pattern as the browser's CDP tunnel. (Amended by
      ADR 0013: each WebSocket is a forward on the app's one sandbox

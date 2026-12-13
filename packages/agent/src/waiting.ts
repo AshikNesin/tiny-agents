@@ -72,6 +72,24 @@ export interface WaitTransition extends WaitInfo {
   task: number;
 }
 
+export function notifyEach<A extends unknown[]>(
+  listeners: Iterable<(...args: A) => void>,
+  onThrow: (error: unknown) => void,
+  ...args: A
+): void {
+  for (const listener of listeners) {
+    try {
+      listener(...args);
+    } catch (error) {
+      onThrow(error);
+    }
+  }
+}
+
+function warnWaitListenerThrew(error: unknown): void {
+  console.warn("A wait listener threw; the other listeners still ran:", error);
+}
+
 export class WaitTracker {
   constructor(readonly channel: WaitChannel = "approval") {}
 
@@ -118,16 +136,8 @@ export class WaitTracker {
 
   #emit(conversation: number, transition: WaitTransition): void {
     const count = this.count(conversation);
-    for (const listener of this.#listeners) {
-      try {
-        listener(conversation, count);
-      } catch {}
-    }
-    for (const listener of this.#transitionListeners) {
-      try {
-        listener(transition);
-      } catch {}
-    }
+    notifyEach(this.#listeners, warnWaitListenerThrew, conversation, count);
+    notifyEach(this.#transitionListeners, warnWaitListenerThrew, transition);
   }
 }
 
@@ -137,12 +147,32 @@ const OwnerAnswered = defineSignal({
   schema: Type.Object({}),
 });
 
-export async function wakeOwnerWait<T extends JsonObject>(
-  tx: Pick<HostTx, "signal">,
-  doc: TaskDocToken<T>,
-  id: TaskId,
+export interface OwnerWaitAnswer<T extends JsonObject> {
+  doc: TaskDocToken<T>;
+  conversation?: number;
+  notPending: () => Error;
+  pending: (value: T) => boolean;
+  write: (value: T, tx: HostTx) => void | Promise<void>;
+}
+
+export async function settleOwnerWait<T extends JsonObject>(
+  harness: Pick<Harness, "commit">,
+  taskId: number,
+  answer: OwnerWaitAnswer<T>,
+  context: Context,
 ): Promise<void> {
-  await tx.signal(id, OwnerAnswered, doc.definition.kind, {});
+  const id = taskId as TaskId;
+  try {
+    await harness.commit(async (tx) => {
+      await pendingToolTask(tx, id, answer.conversation, answer.notPending);
+      const value = (await tx.doc(answer.doc, id)) as T;
+      if (!answer.pending(value)) throw answer.notPending();
+      await tx.signal(id, OwnerAnswered, answer.doc.definition.kind, {});
+      await answer.write(value, tx);
+    }, context);
+  } catch (error) {
+    sealedAsNotPending(error, answer.notPending);
+  }
 }
 
 export type WaitChannel = "approval" | "question";
@@ -178,7 +208,12 @@ export async function restoreParkedWaits(
     let info: WaitInfo = {};
     try {
       info = parseStored("tiny.wait.info", wait.info ?? {}, waitInfo);
-    } catch {}
+    } catch (error) {
+      console.warn(
+        `Parked wait ${record.id} in conversation ${record.conversationId} is restored without its card details, which do not fit their shape:`,
+        error,
+      );
+    }
     tracker.add(Number(record.conversationId), Number(record.id), info);
   }
 }

@@ -1,63 +1,61 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
-import { useRefreshOn, useResource } from "../../queries/resource";
-import { useSteadyKey } from "../../lib/code/use-live-changes";
+import { useResource } from "../../queries/resource";
+import { codeKeys } from "../../lib/code/keys";
+import { useThreadWrote } from "../../lib/code/use-thread-freshness";
 import type { ReviewFile } from "../../../shared/api/code";
-import { treeOrder } from "./DiffWorkspace";
+import { treeOrder } from "./workspace-file";
 
-export function useReviewFiles(
-  threadId: string,
-  scope: string,
-  refreshKey: unknown,
-  saved = "Saved.",
-) {
-  const settledKey = useSteadyKey(refreshKey);
-  const [reload, setReload] = useState(0);
-  const refresh = useCallback(() => setReload((n) => n + 1), []);
-  const filesKey = ["code", "review-files", threadId, scope];
-  const {
-    data: files,
-    loadError: error,
-    refresh: refetch,
-  } = useResource(
+const scoped = (scope: string) => (scope === "base" ? {} : { scope });
+
+export function useReviewFiles(threadId: string, scope: string, saved = "Saved.") {
+  const wrote = useThreadWrote(threadId);
+  const refresh = useCallback(() => void wrote(), [wrote]);
+  const filesKey = codeKeys.reviewFiles(threadId, scope);
+  const listed = useResource(
     filesKey,
-    async () => treeOrder(await projectsApi.reviewFiles(threadId, scope)),
+    async () =>
+      treeOrder(await projectsApi.reviewFiles({ params: { id: threadId }, query: scoped(scope) })),
     "Could not read the changes.",
     { placeholderData: keepPreviousData },
   );
-  useRefreshOn(`${String(settledKey)}\u0000${reload}`, refetch);
+  const files = listed.latest ?? null;
+  const error = listed.loadError;
   const client = useQueryClient();
   const setFiles = (update: (list: ReviewFile[] | undefined) => ReviewFile[] | undefined) =>
     client.setQueryData<ReviewFile[]>(filesKey, update);
 
   const read = useCallback(
-    (path: string) => projectsApi.reviewFile(threadId, path, scope),
+    (path: string) =>
+      projectsApi.reviewFile({ params: { id: threadId }, query: { path, ...scoped(scope) } }),
     [threadId, scope],
   );
 
   return {
-    settledKey,
-    reload,
     refresh,
     workspace: {
       files,
       error,
       scopeKey: `${threadId}\u0000${scope}`,
-      readKey: String(reload),
       read,
       onRefresh: refresh,
       onViewed: (file: ReviewFile, viewed: boolean) => {
         setFiles((list) => list?.map((f) => (f.path === file.path ? { ...f, viewed } : f)));
-        projectsApi.setViewed(threadId, file.path, file.hash, viewed).catch((e: unknown) => {
-          toast.error(errorMessage(e, "Could not save that."));
-          refresh();
-        });
+        projectsApi
+          .setViewed({
+            params: { id: threadId },
+            body: { path: file.path, hash: file.hash, viewed },
+          })
+          .catch((e: unknown) => {
+            toast.error(errorMessage(e, "Could not save that."));
+            refresh();
+          });
       },
       onSave: async (path: string, original: string, content: string) => {
-        await projectsApi.editFile(threadId, { path, original, content });
+        await projectsApi.editFile({ params: { id: threadId }, body: { path, original, content } });
         refresh();
         toast.success(saved);
       },

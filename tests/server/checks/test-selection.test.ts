@@ -56,4 +56,25 @@ describe("test selection", () => {
       `Full run: ${file} changed, and the import graph cannot see what it affects.`,
     );
   });
+
+  it.each([
+    "scripts/check-kit-exports.ts",
+    "scripts/kit-export-removals.json",
+    "apps/web/tsconfig.json",
+    "tests/e2e/tsconfig.json",
+    "tests/kit-consumers/consumer.tsx",
+    "packages/ui/src/breadcrumb.tsx",
+  ])("runs every tsc-heavy checker test on a pull request that changes %s", (file) => {
+    expect(
+      selection({
+        event: "pull_request",
+        mergeBase: BASE,
+        changedFiles: ["apps/web/src/client/App.tsx", file],
+        suite: "repo-typecheck",
+      }),
+    ).toEqual({
+      args: [],
+      reason: `Full run: ${file} changed, and the import graph cannot see what it affects.`,
+    });
+  });
 });

@@ -35,17 +35,20 @@ const FIXED_NOW = process.env.TA_VERIFY_FIXED_NOW;
 /** A unique suffix per drive: the instance DB outlives a single journey. Pinned on a frozen run. */
 export const stamp = FIXED_NOW ? "fixed" : Date.now().toString(36);
 
-async function launch() {
+/** The app's "now": the pinned time on a frozen run, so dates a journey writes fall on its "today". */
+export const now = () => (FIXED_NOW ? new Date(FIXED_NOW) : new Date());
+
+async function launch(args) {
   const headless = process.env.TA_VERIFY_HEADED !== "1";
   const explicit = process.env.TA_VERIFY_CHROMIUM;
-  if (explicit) return chromium.launch({ headless, executablePath: explicit });
+  if (explicit) return chromium.launch({ headless, args, executablePath: explicit });
   try {
-    return await chromium.launch({ headless });
+    return await chromium.launch({ headless, args });
   } catch (error) {
     // Containers that pre-install one Chromium for a different Playwright.
     const fallback = "/opt/pw-browsers/chromium";
     if (/Executable doesn't exist/.test(String(error)) && existsSync(fallback)) {
-      return chromium.launch({ headless, executablePath: fallback });
+      return chromium.launch({ headless, args, executablePath: fallback });
     }
     throw error;
   }
@@ -76,6 +79,27 @@ export async function login(page) {
  * Bring a chat's Browser or Computer live view on screen: the header's one
  * live view button opens the panel, and with a computer its tabs pick which.
  */
+// A reply's tool work is one quiet "Used … (N actions)" line. A turn that loads a deferred
+// tool with tool_search first has two steps, so it gets one. Waits for `count` such lines
+// and opens each, so the per-step rows ("… denied by you", "auto-approved (YOLO)") are on the page.
+export async function openToolGroups(page, count = 1) {
+  const lines = page.getByTestId("reply-work").getByRole("button", { name: /^Used / });
+  await expect(lines).toHaveCount(count, { timeout: 30_000 });
+  for (const line of await lines.all()) {
+    if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
+  }
+}
+
+// The account menu re-renders while the page's first queries settle, which can
+// detach its items mid-click. Reopen it until the item's click lands.
+export async function openAccountMenuItem(page, name) {
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Account and navigation" }).click();
+    await page.getByRole("menuitem", { name }).click({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 export async function showLiveView(page, which) {
   const panel = page.getByTestId(`${which}-panel`);
   const other = page.getByTestId(`${which === "browser" ? "computer" : "browser"}-panel`);
@@ -124,6 +148,8 @@ export class ErrorOverlay {}
 `;
 
 /** Launch options of the current run (`up --sandbox`, `up --empty`). */
+const flagOf = (cap) => (cap.startsWith("plugin:") ? `--plugins ${cap.slice(7)}` : `--${cap}`);
+
 export const caps = new Set((process.env.TA_VERIFY_CAPS ?? "").split(",").filter(Boolean));
 /** X-Admin-Auth-Key for this run (admin-only routes, e.g. POST /api/v1/auth/users). */
 export const adminKey = process.env.TA_VERIFY_ADMIN_KEY;
@@ -132,9 +158,15 @@ export const adminKey = process.env.TA_VERIFY_ADMIN_KEY;
  * `requires`: launch options the journey needs, e.g. ["sandbox"], or
  * `env:NAME` for a variable the journey itself reads (real provider
  * credentials). Without them the journey records itself as unreachable
- * (exit 3) instead of failing.
+ * (exit 3) instead of failing. `chromiumArgs` are extra browser flags, such as
+ * a fake microphone. `contextOptions` override the browser context's, such as
+ * a phone viewport (journeys/layout.mjs).
  */
-export async function journey(feature, fn, { signIn = true, requires = [] } = {}) {
+export async function journey(
+  feature,
+  fn,
+  { signIn = true, requires = [], chromiumArgs = [], contextOptions = {} } = {},
+) {
   if (!BASE || !EVIDENCE) {
     console.error(
       "Run journeys through `ta-verify drive` (TA_VERIFY_URL / TA_VERIFY_EVIDENCE unset).",
@@ -150,7 +182,7 @@ export async function journey(feature, fn, { signIn = true, requires = [] } = {}
     const flags = missing.filter((m) => !m.startsWith("env:"));
     const vars = missing.filter((m) => m.startsWith("env:")).map((m) => m.slice(4));
     const reason = [
-      flags.length ? `\`ta-verify up ${flags.map((m) => `--${m}`).join(" ")}\`` : "",
+      flags.length ? `\`ta-verify up ${flags.map(flagOf).join(" ")}\`` : "",
       vars.length ? `${vars.join(", ")} in the environment` : "",
     ]
       .filter(Boolean)
@@ -164,11 +196,12 @@ export async function journey(feature, fn, { signIn = true, requires = [] } = {}
     process.exit(3);
   }
   const steps = [];
-  const browser = await launch();
+  const browser = await launch(chromiumArgs);
   const context = await browser.newContext({
     baseURL: BASE,
     viewport: { width: 1280, height: 860 },
     ...(FIXED_NOW ? { timezoneId: "UTC", locale: "en-US", reducedMotion: "reduce" } : {}),
+    ...contextOptions,
   });
   if (FIXED_NOW) await context.clock.setFixedTime(new Date(FIXED_NOW));
   // The instance is a Vite dev server: its HMR client would push live updates,
@@ -199,6 +232,12 @@ export async function journey(feature, fn, { signIn = true, requires = [] } = {}
   const consoleErrors = [];
   context.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text().slice(0, 500));
+  });
+  // The console's "Failed to load resource" names no URL: record which ones failed.
+  const failedRequests = [];
+  context.on("response", (response) => {
+    if (response.status() >= 400)
+      failedRequests.push(`${response.status()} ${response.request().method()} ${response.url()}`);
   });
 
   const proof = async (label) => {
@@ -250,7 +289,16 @@ export async function journey(feature, fn, { signIn = true, requires = [] } = {}
     writeFileSync(
       path.join(dir, "result.json"),
       JSON.stringify(
-        { feature, ok, base: BASE, at: new Date().toISOString(), steps, pageErrors, consoleErrors },
+        {
+          feature,
+          ok,
+          base: BASE,
+          at: new Date().toISOString(),
+          steps,
+          pageErrors,
+          consoleErrors,
+          failedRequests,
+        },
         null,
         2,
       ),

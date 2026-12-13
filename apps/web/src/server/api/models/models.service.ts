@@ -1,167 +1,72 @@
 import { randomBytes } from "node:crypto";
-import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Boom, HttpError } from "@groot/core/errors";
-import { secretRedactor, SecretValue } from "@tiny-agents/agent";
 import {
-  discoverModels,
-  DiscoveryError,
-  gatewayCustomBaseUrl,
-  type GatewayCustomProvider,
-  testClassifierCall,
-  testModelCall,
-  testUnsavedModel,
-  type ProviderAccount,
-  type TestResult,
   PROVIDER_KINDS,
   PROVIDER_TEMPLATES,
   resolveCapabilities,
   type DiscoveredModel,
-  type ProviderKind,
 } from "@tiny-agents/models";
-import { listClaudeCodeModels } from "@tiny-agents/agent/claude-worker";
-import {
-  bots,
-  db,
-  modelRoles,
-  models,
-  providers,
-  vaultItems,
-  type ModelRowRecord,
-  type ProviderRow,
-} from "../../db";
+import { bots, db, modelRoles, models, providers, vaultItems, type ProviderRow } from "../../db";
 import { fauxMode } from "../../env";
 import { createAppCredential, deleteItemRow } from "../vault/vault.admin.service";
-import { getAgentRuntime } from "../bots/bots.runtime";
-import { sharedClaudeWorkerLocator } from "../bots/claude-worker";
-import { providerHost, reloadModels, vaultCredentials } from "./models.config";
-import {
-  checkBaseUrl,
-  checkResolvesPublic,
-  guardedFetch,
-  guardedGet,
-  OutboundRefusedError,
-} from "./models.fetch";
-import type {
-  CreateAccountDTO,
-  DiscoverDTO,
-  Overrides,
-  TestDTO,
-  UpdateConnectionDTO,
-} from "./models.schema";
-import { ROLES } from "./models.schema";
+import { providerHost, reloadModels } from "./models.config";
+import type { CreateAccountDTO, Overrides, UpdateConnectionDTO } from "./models.schema";
 import type { Deleted } from "../../../shared/api/common";
 import type {
   AccountData,
   AccountListData,
   AccountModel,
   AccountRefreshData,
-  DiscoveredModels,
-  Roles,
-  RolesResponse,
 } from "../../../shared/api/models";
+import {
+  accountOrThrow,
+  accountView,
+  botUsage,
+  modelOrThrow,
+  modelView,
+  parseObject,
+  storedKey,
+} from "./models.records";
+import {
+  canonicalEndpoint,
+  kindLabel,
+  kindRules,
+  refuseClaudeToken,
+  runsOnPi,
+  settingsFor,
+  type Endpoint,
+  type Kind,
+} from "./models.endpoint";
+import { detectKind, discoverAt, discoverNew } from "./models.discovery";
 
-type Kind = Exclude<ProviderKind, "faux">;
+const listsModels = (discovery: string) => discovery === "auto" || discovery === "follow";
 
 const WORKERS_AI_HOST = "api.cloudflare.com";
 
-const INJECT: Record<Exclude<Kind, "claude-plan">, { name: string; format: string }> = {
+const INJECT: Partial<Record<Kind, { name: string; format: string }>> = {
   anthropic: { name: "x-api-key", format: "{value}" },
   "openai-chat": { name: "Authorization", format: "Bearer {value}" },
   "openai-responses": { name: "Authorization", format: "Bearer {value}" },
   gemini: { name: "x-goog-api-key", format: "{value}" },
-  "cloudflare-ai-gateway": { name: "cf-aig-authorization", format: "Bearer {value}" },
+  "cloudflare-ai-gateway": {
+    name: "cf-aig-authorization",
+    format: "Bearer {value}",
+  },
 };
 
-const parseObject = (raw: string | null | undefined): Record<string, unknown> => {
-  try {
-    const value = JSON.parse(raw ?? "{}") as unknown;
-    return value && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-};
+function ruleSettings(saved: Record<string, unknown>): Record<string, unknown> {
+  const { fallbackModelId, maxTurns } = saved;
+  return {
+    ...(fallbackModelId !== undefined ? { fallbackModelId } : {}),
+    ...(maxTurns !== undefined ? { maxTurns } : {}),
+  };
+}
 
 function keyHint(key: string): string {
   const tail = key.slice(-4);
   const head = key.match(/^[A-Za-z]+[-_]/)?.[0] ?? "";
   return `${head}…${tail}`;
-}
-
-function refuseClaudeToken(key: string | undefined): void {
-  if (key?.includes("sk-ant-oat")) {
-    throw Boom.badRequest(
-      "That is a Claude.ai sign-in token. tiny-agents never stores it: add a Claude plan account instead.",
-    );
-  }
-}
-
-function outbound(error: unknown): never {
-  if (error instanceof OutboundRefusedError) throw Boom.badRequest(error.message);
-  if (error instanceof DiscoveryError) {
-    throw Boom.badRequest(error.message, undefined, error.code);
-  }
-  throw error;
-}
-
-function modelView(row: ModelRowRecord, usedBy: number): AccountModel {
-  return {
-    id: row.id,
-    upstreamId: row.upstreamId,
-    name: row.name,
-    type: row.type as AccountModel["type"],
-    source: row.source as AccountModel["source"],
-    enabled: row.enabled,
-    contextWindow: row.contextWindow,
-    maxOutputTokens: row.maxOutputTokens,
-    imageInput: row.imageInput,
-    reasoning: row.reasoning,
-    overrides: parseObject(row.overridesJson) as Overrides,
-    compat: row.compatJson ? parseObject(row.compatJson) : null,
-    missing: row.missingSince !== null,
-    usedBy,
-  };
-}
-
-async function accountView(row: ProviderRow, usage: Map<string, number>): Promise<AccountData> {
-  const [rows, item] = await Promise.all([
-    db.select().from(models).where(eq(models.providerId, row.id)),
-    row.credentialItemId
-      ? db.query.vaultItems.findFirst({
-          where: eq(vaultItems.id, row.credentialItemId),
-          columns: { backend: true },
-        })
-      : undefined,
-  ]);
-  return {
-    id: row.id,
-    name: row.name,
-    kind: row.kind as ProviderKind,
-    baseUrl: row.baseUrl,
-    viaProviderId: row.viaProviderId,
-    settings: parseObject(row.settingsJson),
-    discovery: row.discovery as AccountData["discovery"],
-    allowPrivateNetwork: row.allowPrivateNetwork,
-    enabled: row.enabled,
-    status: row.status as AccountData["status"],
-    statusDetail: row.statusDetail,
-    checkedAt: row.checkedAt,
-    version: row.version,
-    credential: item ? { hint: row.credentialHint, backend: item.backend } : null,
-    models: rows
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((model) => modelView(model, usage.get(model.id) ?? 0)),
-  };
-}
-
-async function botUsage(): Promise<Map<string, number>> {
-  const rows = await db
-    .select({ modelId: bots.modelId, n: count() })
-    .from(bots)
-    .where(isNotNull(bots.modelId))
-    .groupBy(bots.modelId);
-  return new Map(rows.map((row) => [row.modelId!, row.n]));
 }
 
 export async function listAccounts(): Promise<AccountListData> {
@@ -177,162 +82,9 @@ export async function listAccounts(): Promise<AccountListData> {
   };
 }
 
-async function accountOrThrow(id: string): Promise<ProviderRow> {
-  const row = await db.query.providers.findFirst({ where: eq(providers.id, id) });
-  if (!row) throw Boom.notFound("No such provider account");
-  return row;
-}
-
-async function modelOrThrow(id: string): Promise<ModelRowRecord> {
-  const row = await db.query.models.findFirst({ where: eq(models.id, id) });
-  if (!row) throw Boom.notFound("No such model");
-  return row;
-}
-
-interface Endpoint {
-  kind: Kind;
-  baseUrl: string | null;
-  apiKey?: string;
-  allowPrivateNetwork: boolean;
-  viaProviderId?: string | null;
-  settings?: {
-    accountId?: string;
-    gatewayId?: string;
-    customProviders?: GatewayCustomProvider[];
-    upstream?: string;
-    basePath?: string;
-  };
-}
-
-function canonicalEndpoint(input: Endpoint): string | null {
-  if (input.kind === "claude-plan" || input.viaProviderId) return null;
-  if (input.kind === "cloudflare-ai-gateway") {
-    return input.baseUrl ? checkBaseUrl(input.baseUrl, false) : null;
-  }
-  const base = input.baseUrl ?? PROVIDER_KINDS[input.kind].defaultBaseUrl ?? null;
-  if (!base) throw Boom.badRequest("Set the endpoint.");
-  try {
-    return checkBaseUrl(base, input.allowPrivateNetwork);
-  } catch (error) {
-    outbound(error);
-  }
-}
-
-async function discoverThroughGateway(input: Endpoint): Promise<DiscoveredModel[]> {
-  const gateway = await accountOrThrow(input.viaProviderId!);
-  const settings = parseObject(gateway.settingsJson);
-  const upstream = input.settings?.upstream?.trim();
-  if (
-    !upstream ||
-    typeof settings.accountId !== "string" ||
-    typeof settings.gatewayId !== "string"
-  ) {
-    return [];
-  }
-  const basePath = input.settings?.basePath?.replace(/^\/+|\/+$/g, "");
-  const routeBase = [
-    (gateway.baseUrl ?? "https://gateway.ai.cloudflare.com").replace(/\/+$/, ""),
-    "v1",
-    settings.accountId,
-    settings.gatewayId,
-    upstream,
-    ...(basePath ? [basePath] : []),
-  ].join("/");
-  const key = await storedKey(gateway);
-  try {
-    return await discoverModels({
-      kind: "openai-chat",
-      baseUrl: routeBase,
-      headers: key ? { "cf-aig-authorization": `Bearer ${key}` } : {},
-      get: (url, headers) => guardedGet(url, headers, { allowPrivateNetwork: false }),
-    });
-  } catch {
-    return [];
-  }
-}
-
-async function discoverCustomProviders(input: Endpoint): Promise<DiscoveredModel[]> {
-  const { accountId, gatewayId } = input.settings ?? {};
-  const custom = input.settings?.customProviders ?? [];
-  if (!accountId || !gatewayId || custom.length === 0) return [];
-  const frontDoor = input.baseUrl ?? "https://gateway.ai.cloudflare.com";
-  const lists = await Promise.all(
-    custom.map(async (provider) => {
-      try {
-        const listed = await discoverModels({
-          kind: "openai-chat",
-          baseUrl: gatewayCustomBaseUrl(frontDoor, { accountId, gatewayId }, provider),
-          headers: input.apiKey ? { "cf-aig-authorization": `Bearer ${input.apiKey}` } : {},
-          get: (url, headers) => guardedGet(url, headers, { allowPrivateNetwork: false }),
-        });
-        return listed.map((model) => {
-          const resolved = resolveCapabilities(
-            "cloudflare-ai-gateway",
-            input.baseUrl,
-            `${provider.slug}/${model.upstreamId}`,
-          );
-          const name = resolved.known ? resolved.name : model.name;
-          return { ...resolved, name: `${name} (${provider.slug})` };
-        });
-      } catch {
-        return [];
-      }
-    }),
-  );
-  return lists.flat();
-}
-
-async function discoverAt(input: Endpoint): Promise<DiscoveredModel[]> {
-  if (input.viaProviderId) return discoverThroughGateway(input);
-  if (input.kind === "cloudflare-ai-gateway") {
-    const [custom, catalog] = await Promise.all([
-      discoverCustomProviders(input),
-      discoverDirect(input),
-    ]);
-    return [...custom, ...catalog];
-  }
-  return discoverDirect(input);
-}
-
-function claudePlanLister(): (() => ReturnType<typeof listClaudeCodeModels>) | undefined {
-  const locator = sharedClaudeWorkerLocator();
-  return locator ? () => listClaudeCodeModels(() => locator.resolve()) : undefined;
-}
-
-async function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
-  if (input.kind !== "claude-plan") return discoverAt(input);
-  try {
-    return await discoverAt(input);
-  } catch {
-    return [];
-  }
-}
-
-async function discoverDirect(input: Endpoint): Promise<DiscoveredModel[]> {
-  const baseUrl = canonicalEndpoint(input);
-  const listClaudePlan = input.kind === "claude-plan" ? claudePlanLister() : undefined;
-  try {
-    return await discoverModels({
-      kind: input.kind,
-      baseUrl,
-      ...(input.apiKey ? { apiKey: input.apiKey } : {}),
-      ...(listClaudePlan ? { listClaudePlan } : {}),
-      get: (url, headers) =>
-        guardedGet(url, headers, { allowPrivateNetwork: input.allowPrivateNetwork }),
-    });
-  } catch (error) {
-    outbound(error);
-  }
-}
-
-export async function discover(input: DiscoverDTO): Promise<DiscoveredModels> {
-  refuseClaudeToken(input.apiKey);
-  const found = await discoverNew({ ...input, kind: input.kind, baseUrl: input.baseUrl ?? null });
-  return { models: found };
-}
-
 async function storeKey(kind: Kind, name: string, baseUrl: string | null, key: string) {
-  if (kind === "claude-plan") throw Boom.badRequest("The Claude plan takes no key.");
+  const inject = kindRules(kind).connectionless ? undefined : INJECT[kind];
+  if (!inject) throw Boom.badRequest(`The ${kindLabel(kind)} account takes no key.`);
   const host = providerHost({ kind, baseUrl });
   if (!host) throw Boom.badRequest("Set the endpoint before the key.");
   const hosts = kind === "cloudflare-ai-gateway" ? [host, WORKERS_AI_HOST] : [host];
@@ -346,7 +98,7 @@ async function storeKey(kind: Kind, name: string, baseUrl: string | null, key: s
     label: `Model provider: ${name}`,
     value: key,
     hosts,
-    inject: { as: "header", ...INJECT[kind] },
+    inject: { as: "header", ...inject },
   });
 }
 
@@ -380,44 +132,20 @@ function modelValues(
   };
 }
 
-function settingsFor(input: CreateAccountDTO): Record<string, unknown> {
-  const s = input.settings;
-  switch (input.kind) {
-    case "cloudflare-ai-gateway": {
-      if (!s.accountId || !s.gatewayId) {
-        throw Boom.badRequest("A gateway account needs its Account ID and Gateway ID.");
-      }
-      const trimPath = (path?: string) => path?.replace(/^\/+|\/+$/g, "") || undefined;
-      const custom = (s.customProviders ?? []).map((p) => {
-        const basePath = trimPath(p.basePath);
-        return { slug: p.slug, ...(basePath ? { basePath } : {}) };
-      });
-      return {
-        accountId: s.accountId,
-        gatewayId: s.gatewayId,
-        ...(custom.length > 0 ? { customProviders: custom } : {}),
-      };
-    }
-    case "claude-plan":
-      return {
-        ...(s.fallbackModelId ? { fallbackModelId: s.fallbackModelId } : {}),
-        ...(s.maxTurns ? { maxTurns: s.maxTurns } : {}),
-      };
-    default:
-      if (input.viaProviderId) {
-        if (!s.upstream) throw Boom.badRequest("Name the gateway's upstream provider.");
-        return { upstream: s.upstream, ...(s.basePath ? { basePath: s.basePath } : {}) };
-      }
-      return {};
-  }
-}
-
-export async function createAccount(input: CreateAccountDTO): Promise<AccountData> {
-  refuseClaudeToken(input.apiKey);
+export async function createAccount(request: CreateAccountDTO): Promise<AccountData> {
+  refuseClaudeToken(request.apiKey);
+  const detected = request.kind === "auto" ? await detectKind(request) : undefined;
+  const input = detected
+    ? { ...request, kind: detected.kind, baseUrl: detected.baseUrl }
+    : { ...request, kind: request.kind as Kind };
   const kind = input.kind;
-  if (kind === "claude-plan") {
-    const existing = await db.query.providers.findFirst({ where: eq(providers.kind, kind) });
-    if (existing) throw Boom.conflict("There is already a Claude plan account.");
+  const rules = kindRules(kind);
+  const onlyOne = `There is already a ${kindLabel(kind)} account.`;
+  if (rules.singleAccount) {
+    const existing = await db.query.providers.findFirst({
+      where: eq(providers.kind, kind),
+    });
+    if (existing) throw Boom.conflict(onlyOne);
   }
   if (input.viaProviderId) {
     if (kind !== "openai-chat")
@@ -428,9 +156,13 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
     }
   }
   const settings = settingsFor(input);
-  const baseUrl = canonicalEndpoint({ ...input, kind, baseUrl: input.baseUrl ?? null });
+  const baseUrl = canonicalEndpoint({
+    ...input,
+    kind,
+    baseUrl: input.baseUrl ?? null,
+  });
   const keyNeeded =
-    kind !== "claude-plan" &&
+    !rules.connectionless &&
     !input.viaProviderId &&
     !PROVIDER_TEMPLATES.some((t) => t.keyless && t.baseUrl === baseUrl) &&
     !input.allowPrivateNetwork;
@@ -439,19 +171,19 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
   if (input.discovery === "manual" && !input.model && input.models.length === 0) {
     throw Boom.badRequest("Add a model.");
   }
-  const found =
-    input.discovery === "auto"
-      ? await discoverNew({ ...input, kind, baseUrl })
-      : input.model
-        ? [
-            resolveCapabilities(
-              kind,
-              baseUrl,
-              input.model.upstreamId,
-              input.model.name ?? input.model.upstreamId,
-            ),
-          ]
-        : input.models.map((upstreamId) => resolveCapabilities(kind, baseUrl, upstreamId));
+  const listing = listsModels(input.discovery);
+  const found = listing
+    ? (detected?.models ?? (await discoverNew({ ...input, kind, baseUrl })))
+    : input.model
+      ? [
+          resolveCapabilities(
+            kind,
+            baseUrl,
+            input.model.upstreamId,
+            input.model.name ?? input.model.upstreamId,
+          ),
+        ]
+      : input.models.map((upstreamId) => resolveCapabilities(kind, baseUrl, upstreamId));
   const wanted = new Set(input.models);
   const chosen = input.discovery === "auto" ? found.filter((m) => wanted.has(m.upstreamId)) : found;
 
@@ -460,27 +192,37 @@ export async function createAccount(input: CreateAccountDTO): Promise<AccountDat
     PROVIDER_TEMPLATES.find((t) => t.kind === kind && t.baseUrl === baseUrl)?.label ??
     (baseUrl ? new URL(baseUrl).host : PROVIDER_KINDS[kind].label);
   const item = input.apiKey ? await storeKey(kind, name, baseUrl, input.apiKey) : undefined;
-  const [row] = await db
-    .insert(providers)
-    .values({
-      name,
-      kind,
-      baseUrl: input.viaProviderId ? null : baseUrl,
-      credentialItemId: item?.id ?? null,
-      credentialHint: input.apiKey ? keyHint(input.apiKey) : null,
-      viaProviderId: input.viaProviderId ?? null,
-      settingsJson: JSON.stringify(settings),
-      discovery: input.discovery,
-      allowPrivateNetwork: input.allowPrivateNetwork,
-      status: input.discovery === "auto" && !input.viaProviderId ? "ok" : "unchecked",
-      checkedAt: input.discovery === "auto" ? new Date() : null,
-    })
-    .returning();
-  const account = row!;
+  const account = db.transaction((tx) => {
+    if (rules.singleAccount) {
+      const other = tx
+        .select({ id: providers.id })
+        .from(providers)
+        .where(eq(providers.kind, kind))
+        .get();
+      if (other) throw Boom.conflict(onlyOne);
+    }
+    return tx
+      .insert(providers)
+      .values({
+        name,
+        kind,
+        baseUrl: input.viaProviderId ? null : baseUrl,
+        credentialItemId: item?.id ?? null,
+        credentialHint: input.apiKey ? keyHint(input.apiKey) : null,
+        viaProviderId: input.viaProviderId ?? null,
+        settingsJson: JSON.stringify(settings),
+        discovery: input.discovery,
+        allowPrivateNetwork: input.allowPrivateNetwork,
+        status: listing && !input.viaProviderId ? "ok" : "unchecked",
+        checkedAt: listing ? new Date() : null,
+      })
+      .returning()
+      .get();
+  });
   if (chosen.length > 0) {
     await db.insert(models).values(
       chosen.map((m) =>
-        modelValues(account.id, m, input.discovery === "auto" ? "discovered" : "manual", {
+        modelValues(account.id, m, listing ? "discovered" : "manual", {
           ...(input.model?.overrides ? { overrides: input.model.overrides } : {}),
           ...(input.model?.compat !== undefined ? { compat: input.model.compat } : {}),
         }),
@@ -507,18 +249,18 @@ export async function patchAccount(
   }
   const settings = parseObject(row.settingsJson);
   if (input.fallbackModelId !== undefined) {
-    if (row.kind !== "claude-plan") throw Boom.badRequest("Only the Claude plan has a fallback.");
+    if (!kindRules(row.kind).fallback) throw Boom.badRequest("This account has no fallback.");
     if (input.fallbackModelId) {
       const target = await modelOrThrow(input.fallbackModelId);
       const owner = await accountOrThrow(target.providerId);
-      if (owner.kind === "claude-plan" || target.type !== "chat") {
+      if (!runsOnPi(owner.kind) || target.type !== "chat") {
         throw Boom.badRequest("The fallback must be a chat model that runs on pi.");
       }
       settings.fallbackModelId = input.fallbackModelId;
     } else delete settings.fallbackModelId;
   }
   if (input.maxTurns !== undefined) {
-    if (row.kind !== "claude-plan") throw Boom.badRequest("Only the Claude plan has max turns.");
+    if (!kindRules(row.kind).maxTurns) throw Boom.badRequest("This account has no max turns.");
     if (input.maxTurns) settings.maxTurns = input.maxTurns;
     else delete settings.maxTurns;
   }
@@ -535,13 +277,6 @@ export async function patchAccount(
   if (!updated) throw new HttpError(412, "The account changed meanwhile. Reload and try again.");
   await reloadModels();
   return accountView(updated, await botUsage());
-}
-
-async function storedKey(row: ProviderRow): Promise<string | undefined> {
-  if (!row.credentialItemId) return undefined;
-  const key = await vaultCredentials.resolve(row.id);
-  if (!key) throw Boom.badRequest("The saved key can't be read. Re-enter it.");
-  return key;
 }
 
 async function addListed(providerId: string, found: readonly DiscoveredModel[]) {
@@ -573,7 +308,9 @@ export async function updateConnection(
   refuseClaudeToken(input.apiKey);
   const row = await accountOrThrow(id);
   const kind = row.kind as Kind;
-  if (kind === "claude-plan") throw Boom.badRequest("The Claude plan has no connection to edit.");
+  if (kindRules(kind).connectionless) {
+    throw Boom.badRequest(`The ${kindLabel(kind)} account has no connection to edit.`);
+  }
   const allowPrivateNetwork = input.allowPrivateNetwork ?? row.allowPrivateNetwork;
   const baseUrl =
     input.baseUrl !== undefined
@@ -589,26 +326,29 @@ export async function updateConnection(
   if (before !== after && row.credentialItemId && !input.apiKey) {
     throw Boom.badRequest("The endpoint's host changed: enter the key for the new endpoint.");
   }
+  const saved = parseObject(row.settingsJson);
   const settings = input.settings
-    ? settingsFor({
-        ...input,
-        kind,
-        settings: input.settings,
-        viaProviderId: row.viaProviderId,
-      } as CreateAccountDTO)
-    : parseObject(row.settingsJson);
-  const key = input.apiKey ?? (await storedKey(row));
-  const found =
-    row.discovery === "auto"
-      ? await discoverAt({
+    ? {
+        ...ruleSettings(saved),
+        ...settingsFor({
+          ...input,
           kind,
-          baseUrl,
-          ...(key ? { apiKey: key } : {}),
-          allowPrivateNetwork,
+          settings: input.settings,
           viaProviderId: row.viaProviderId,
-          settings: settings as Endpoint["settings"],
-        })
-      : undefined;
+        } as CreateAccountDTO),
+      }
+    : saved;
+  const key = input.apiKey ?? (await storedKey(row));
+  const found = listsModels(row.discovery)
+    ? await discoverAt({
+        kind,
+        baseUrl,
+        ...(key ? { apiKey: key } : {}),
+        allowPrivateNetwork,
+        viaProviderId: row.viaProviderId,
+        settings: settings as Endpoint["settings"],
+      })
+    : undefined;
   const item = input.apiKey ? await storeKey(kind, row.name, baseUrl, input.apiKey) : undefined;
   const [updated] = await db
     .update(providers)
@@ -626,22 +366,32 @@ export async function updateConnection(
     .returning();
   if (!updated) {
     if (item) await removeKey(item.id);
-    const gone = await db.query.providers.findFirst({ where: eq(providers.id, id) });
+    const gone = await db.query.providers.findFirst({
+      where: eq(providers.id, id),
+    });
     if (!gone) throw Boom.notFound("No such provider account");
     throw new HttpError(412, "The account changed meanwhile. Reload and try again.");
   }
   if (item && row.credentialItemId) await removeKey(row.credentialItemId);
   if (found) await markListed(id, found);
+  if (found && row.discovery === "follow") await addListed(id, found);
   await reloadModels();
   return accountView(updated!, await botUsage());
 }
 
 async function removeKey(itemId: string): Promise<void> {
-  const item = await db.query.vaultItems.findFirst({ where: eq(vaultItems.id, itemId) });
+  const item = await db.query.vaultItems.findFirst({
+    where: eq(vaultItems.id, itemId),
+  });
   if (item) await deleteItemRow(item, { purge: true });
 }
 
 async function discoverSaved(row: ProviderRow): Promise<DiscoveredModel[]> {
+  if (row.kind === "plugin") {
+    throw Boom.badRequest(
+      "A plugin provides this provider's models. Update the plugin to change them.",
+    );
+  }
   const key = await storedKey(row);
   return discoverAt({
     kind: row.kind as Kind,
@@ -690,8 +440,8 @@ export async function refreshAccount(id: string): Promise<AccountRefreshData> {
     .update(providers)
     .set({ status: "ok", statusDetail: null, checkedAt: new Date() })
     .where(eq(providers.id, id));
-  if (row.discovery === "auto") await markListed(id, found);
-  if (row.kind === "claude-plan") await addListed(id, found);
+  if (listsModels(row.discovery)) await markListed(id, found);
+  if (row.discovery === "follow" || kindRules(row.kind).listModels) await addListed(id, found);
   await reloadModels();
   const have = await savedUpstreamIds(id);
   return {
@@ -716,15 +466,17 @@ async function usage(modelIds: readonly string[]) {
 }
 
 async function moveOrRefuse(from: readonly string[], moveTo: string | undefined) {
-  const [users, plan] = await Promise.all([
-    usage(from),
-    db.query.providers.findFirst({ where: eq(providers.kind, "claude-plan") }),
-  ]);
-  const fallback = parseObject(plan?.settingsJson).fallbackModelId;
-  const fallsBack = typeof fallback === "string" && from.includes(fallback);
+  const [users, accounts] = await Promise.all([usage(from), db.select().from(providers)]);
+  const fallingBack = accounts.filter((account) => {
+    const fallback = parseObject(account.settingsJson).fallbackModelId;
+    return typeof fallback === "string" && from.includes(fallback);
+  });
+  const fallsBack = fallingBack.length > 0;
   if (users.bots.length === 0 && users.roles.length === 0 && !fallsBack) return;
   if (!moveTo) {
-    throw Boom.conflict("In use", { in_use: { ...users, claudePlanFallback: fallsBack } });
+    throw Boom.conflict("In use", {
+      in_use: { ...users, claudePlanFallback: fallsBack },
+    });
   }
   if (from.includes(moveTo)) throw Boom.badRequest("Move them to another model.");
   const target = await modelOrThrow(moveTo);
@@ -738,7 +490,7 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
     throw Boom.badRequest("The classifier role needs a classifier model.");
   }
   if (chatUsers && target.type !== "chat") throw Boom.badRequest("Move them to a chat model.");
-  if (fallsBack && (await accountOrThrow(target.providerId)).kind === "claude-plan") {
+  if (fallsBack && !runsOnPi((await accountOrThrow(target.providerId)).kind)) {
     throw Boom.badRequest("The fallback must be a chat model that runs on pi.");
   }
   await db
@@ -749,13 +501,13 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
     .update(modelRoles)
     .set({ modelId: moveTo })
     .where(inArray(modelRoles.modelId, [...from]));
-  if (fallsBack && plan) {
-    const settings = parseObject(plan.settingsJson);
+  for (const account of fallingBack) {
+    const settings = parseObject(account.settingsJson);
     settings.fallbackModelId = moveTo;
     await db
       .update(providers)
       .set({ settingsJson: JSON.stringify(settings) })
-      .where(eq(providers.id, plan.id));
+      .where(eq(providers.id, account.id));
   }
 }
 
@@ -796,9 +548,14 @@ export async function addModel(
   const kind = row.kind as Kind;
   const found =
     kind === "cloudflare-ai-gateway" && !row.viaProviderId
-      ? ((await discoverAt({ kind, baseUrl: row.baseUrl, allowPrivateNetwork: false })).find(
-          (m) => m.upstreamId === input.upstreamId,
-        ) ?? resolveCapabilities(kind, row.baseUrl, input.upstreamId))
+      ? ((
+          await discoverAt({
+            kind,
+            baseUrl: row.baseUrl,
+            allowPrivateNetwork: false,
+          })
+        ).find((m) => m.upstreamId === input.upstreamId) ??
+        resolveCapabilities(kind, row.baseUrl, input.upstreamId))
       : resolveCapabilities(kind, row.baseUrl, input.upstreamId, input.name);
   const [created] = await db
     .insert(models)
@@ -808,9 +565,11 @@ export async function addModel(
         ...(input.compat !== undefined ? { compat: input.compat } : {}),
       }),
     )
+    .onConflictDoNothing({ target: [models.providerId, models.upstreamId] })
     .returning();
+  if (!created) throw Boom.conflict("The account already has that model.");
   await reloadModels();
-  return modelView(created!, 0);
+  return modelView(created, 0);
 }
 
 export async function patchModel(
@@ -857,207 +616,4 @@ export async function deleteModel(id: string, moveTo: string | undefined): Promi
   await db.delete(models).where(eq(models.id, id));
   await reloadModels();
   return { deleted: true };
-}
-
-export async function getRoles(): Promise<RolesResponse> {
-  const catalog = getAgentRuntime().catalog;
-  return {
-    roles: Object.fromEntries(
-      ROLES.map((role) => {
-        const model = catalog.forRole(role);
-        return [
-          role,
-          {
-            modelId: model?.id ?? null,
-            fallback: !catalog.roleIsSet(role),
-          },
-        ];
-      }),
-    ) as Roles,
-  };
-}
-
-export async function putRoles(
-  input: Partial<Record<(typeof ROLES)[number], string | null>>,
-): Promise<RolesResponse> {
-  const entries = Object.entries(input);
-  const cleared = entries.filter(([, modelId]) => !modelId).map(([role]) => role);
-  const set = entries.filter((entry): entry is [string, string] => Boolean(entry[1]));
-  const targets = await Promise.all(set.map(([, modelId]) => modelOrThrow(modelId)));
-  set.forEach(([role], index) => {
-    const wantsClassifier = role === "classifier";
-    if ((targets[index]!.type === "classifier") !== wantsClassifier) {
-      throw Boom.badRequest(
-        wantsClassifier ? "The classifier role needs a classifier model." : "Pick a chat model.",
-      );
-    }
-  });
-  if (cleared.length > 0) await db.delete(modelRoles).where(inArray(modelRoles.role, cleared));
-  await Promise.all(
-    set.map(([role, modelId]) =>
-      db
-        .insert(modelRoles)
-        .values({ role, modelId })
-        .onConflictDoUpdate({ target: modelRoles.role, set: { modelId, updatedAt: new Date() } }),
-    ),
-  );
-  await reloadModels();
-  return getRoles();
-}
-
-const redacted = (result: TestResult, upstreamId?: string): TestResult =>
-  result.error
-    ? {
-        ...result,
-        error: explained(secretRedactor.scrub(result.error), upstreamId).slice(0, 600),
-      }
-    : result;
-
-function explained(error: string, upstreamId?: string): string {
-  const slug = upstreamId?.startsWith("custom-") ? upstreamId.split("/")[0] : undefined;
-  if (slug && /^404\b/.test(error)) {
-    return `${slug} answered 404 Not Found: the gateway reached it on the wrong path. Set its base path in this card's Custom providers (for Z.AI's coding plan: api/coding/paas/v4).`;
-  }
-  if (/"code":\s*2021|unified billing credits/i.test(error)) {
-    return `The gateway has no key for this provider and no Unified Billing credits: add the provider's key to the gateway (BYOK), or credits in Cloudflare. ${error}`;
-  }
-  if (/"internalCode":\s*5035|not available on the Workers Free plan/i.test(error)) {
-    return `This Workers AI model needs the Workers Paid plan. ${error}`;
-  }
-  return error;
-}
-
-async function accountAllowsPrivateNetwork(providerId: string): Promise<boolean> {
-  const row = await db.query.providers.findFirst({
-    where: eq(providers.id, providerId),
-    columns: { allowPrivateNetwork: true },
-  });
-  if (row) return row.allowPrivateNetwork;
-  const via = await db.query.providers.findFirst({
-    where: eq(providers.id, providerId.split(":")[0] ?? providerId),
-    columns: { allowPrivateNetwork: true },
-  });
-  return via?.allowPrivateNetwork ?? false;
-}
-
-export async function testModel(input: TestDTO): Promise<TestResult> {
-  if ("modelId" in input) {
-    const rt = getAgentRuntime();
-    const model = rt.catalog.get(input.modelId);
-    if (!model) throw Boom.notFound("No such model");
-    if (model.engine === "claude-code") {
-      const started = Date.now();
-      const account = await rt.claudePlan.account();
-      const ok = account.state === "ready" && account.loggedIn;
-      return {
-        ok,
-        latencyMs: Date.now() - started,
-        ...(ok
-          ? {}
-          : {
-              error:
-                "Claude Code is not signed in on the sandbox (Settings → Models → Claude plan).",
-            }),
-      };
-    }
-    if (model.type === "classifier") {
-      const classifier = rt.catalog.classifierModel(input.modelId);
-      if (!classifier) {
-        return {
-          ok: false,
-          latencyMs: 0,
-          error: `The model can't run (${model.unavailableReason ?? "missing"}).`,
-        };
-      }
-      return redacted(await testClassifierCall(rt.models, classifier));
-    }
-    const pi = rt.catalog.piModel(input.modelId);
-    if (!pi) {
-      return {
-        ok: false,
-        latencyMs: 0,
-        error: `The model can't run (${model.unavailableReason ?? "missing"}).`,
-      };
-    }
-    const allowPrivateNetwork = await accountAllowsPrivateNetwork(pi.provider);
-    return redacted(
-      await testModelCall(rt.models, pi, {
-        fetch: (input2, init) => guardedFetch(input2, init ?? {}, { allowPrivateNetwork }),
-      }),
-      model.upstreamId,
-    );
-  }
-  refuseClaudeToken(input.apiKey);
-  if (input.kind === "claude-plan")
-    throw Boom.badRequest("Test a Claude plan model once it is saved.");
-  if (input.apiKey) secretRedactor.register(new SecretValue(input.apiKey));
-  const kind = input.kind;
-  const via = input.viaProviderId ? await accountOrThrow(input.viaProviderId) : undefined;
-  const baseUrl = canonicalEndpoint({ ...input, kind, baseUrl: input.baseUrl ?? null });
-  const target = via?.baseUrl ?? baseUrl ?? (via ? "https://gateway.ai.cloudflare.com" : null);
-  if (target) {
-    try {
-      await checkResolvesPublic(target, input.allowPrivateNetwork);
-    } catch (error) {
-      outbound(error);
-    }
-  }
-  const gatewayKey = via ? await storedKey(via) : undefined;
-  const settings = settingsFor({ ...input, discovery: "manual", models: [] } as CreateAccountDTO);
-  const account = (id: string, fields: Partial<ProviderAccount>): ProviderAccount => ({
-    id,
-    name: id,
-    kind,
-    baseUrl,
-    hasCredential: Boolean(input.apiKey),
-    viaProviderId: null,
-    settings,
-    enabled: true,
-    status: "ok",
-    statusDetail: null,
-    ...fields,
-  });
-  const providersList: ProviderAccount[] = via
-    ? [
-        account("gateway", {
-          kind: "cloudflare-ai-gateway",
-          baseUrl: via.baseUrl,
-          hasCredential: Boolean(gatewayKey),
-          settings: parseObject(via.settingsJson),
-        }),
-        account("test", { hasCredential: false, viaProviderId: "gateway", baseUrl: null }),
-      ]
-    : [account("test", {})];
-  const found = resolveCapabilities(kind, baseUrl, input.upstreamId);
-  const result = await testUnsavedModel(
-    {
-      providers: providersList,
-      models: [
-        {
-          id: "test-model",
-          providerId: "test",
-          upstreamId: input.upstreamId,
-          name: input.upstreamId,
-          type: "chat",
-          enabled: true,
-          contextWindow: found.contextWindow,
-          maxOutputTokens: found.maxOutputTokens,
-          imageInput: found.imageInput,
-          reasoning: found.reasoning,
-          compat: found.compat,
-          missing: false,
-        },
-      ],
-      roles: {},
-    },
-    { resolve: async (id) => (id === "gateway" ? gatewayKey : input.apiKey) },
-    "test",
-    input.upstreamId,
-    {
-      image: input.image,
-      fetch: (input2, init) =>
-        guardedFetch(input2, init ?? {}, { allowPrivateNetwork: input.allowPrivateNetwork }),
-    },
-  );
-  return redacted(result, input.upstreamId);
 }

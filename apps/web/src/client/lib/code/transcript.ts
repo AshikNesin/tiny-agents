@@ -146,3 +146,21 @@ export function turnStarts(items: TranscriptItem[]): TurnStart[] {
   }
   return starts;
 }
+
+export interface TurnText {
+  user: string;
+  agent: string;
+}
+
+export function lastTurnText(items: readonly { kind: string; text?: unknown }[]): TurnText | null {
+  let agent: string | null = null;
+  for (let at = items.length - 1; at >= 0; at -= 1) {
+    const item = items[at]!;
+    if (item.kind === "assistant" && agent === null && typeof item.text === "string") {
+      agent = item.text;
+    } else if (item.kind === "user" && typeof item.text === "string") {
+      return agent ? { user: item.text, agent } : null;
+    }
+  }
+  return null;
+}

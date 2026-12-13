@@ -7,6 +7,9 @@ import type {
   TestResult,
 } from "@tiny-agents/models";
 import type { Jsonified } from "../json";
+import type { Deleted } from "./common";
+import { endpoint } from "./endpoint";
+import type { VaultBackendName } from "./vault";
 
 export type { CatalogModel, DiscoveredModel, ProviderKind, ProviderSummary, ProviderTemplate };
 
@@ -56,14 +59,14 @@ export interface AccountData {
   baseUrl: string | null;
   viaProviderId: string | null;
   settings: Record<string, unknown>;
-  discovery: "auto" | "manual";
+  discovery: AccountDiscovery;
   allowPrivateNetwork: boolean;
   enabled: boolean;
   status: "ok" | "unchecked" | "key_rejected" | "unreachable" | "locked";
   statusDetail: string | null;
   checkedAt: Date | null;
   version: number;
-  credential: { hint: string | null; backend: string } | null;
+  credential: { hint: string | null; backend: VaultBackendName } | null;
   models: AccountModel[];
 }
 
@@ -76,8 +79,12 @@ export interface AccountListData {
 
 export type AccountList = Jsonified<AccountListData>;
 
+type AccountDiscovery = "auto" | "follow" | "manual";
+
 export interface DiscoveredModels {
   models: DiscoveredModel[];
+  kind?: ModelEndpoint["kind"];
+  baseUrl?: string;
 }
 
 export interface AccountRefreshData {
@@ -96,7 +103,7 @@ export interface RolesResponse {
 }
 
 export interface ModelEndpoint {
-  kind: Exclude<ProviderKind, "faux">;
+  kind: Exclude<ProviderKind, "faux" | "plugin">;
   baseUrl?: string | null;
   apiKey?: string;
   settings?: {
@@ -119,9 +126,13 @@ export interface ModelAddBody {
   compat?: Record<string, unknown> | null;
 }
 
-export type AccountCreateBody = ModelEndpoint & {
+export type DetectableEndpoint = Omit<ModelEndpoint, "kind"> & {
+  kind: ModelEndpoint["kind"] | "auto";
+};
+
+export type AccountCreateBody = DetectableEndpoint & {
   name?: string;
-  discovery?: "auto" | "manual";
+  discovery?: AccountDiscovery;
   models?: string[];
   model?: ModelAddBody;
 };
@@ -147,3 +158,27 @@ export type ModelTestBody =
   | (ModelEndpoint & { upstreamId: string; image?: boolean });
 
 export type RolesBody = Partial<Record<ModelRole, string | null>>;
+
+export interface MoveToQuery {
+  moveTo?: string;
+}
+
+export const modelEndpoints = {
+  accounts: endpoint<AccountList>()("get", "/models/providers"),
+  discover: endpoint<DiscoveredModels, DetectableEndpoint>()("post", "/models/discover"),
+  create: endpoint<Account, AccountCreateBody>()("post", "/models/providers"),
+  patch: endpoint<Account, AccountPatchBody>()("patch", "/models/providers/:id"),
+  updateConnection: endpoint<Account, AccountConnectionBody>()(
+    "put",
+    "/models/providers/:id/connection",
+  ),
+  available: endpoint<DiscoveredModels>()("get", "/models/providers/:id/available"),
+  refresh: endpoint<AccountRefresh>()("post", "/models/providers/:id/refresh"),
+  remove: endpoint<Deleted, undefined, MoveToQuery>()("delete", "/models/providers/:id"),
+  addModel: endpoint<AccountModel, ModelAddBody>()("post", "/models/providers/:id/models"),
+  test: endpoint<ModelTestResult, ModelTestBody>()("post", "/models/test"),
+  roles: endpoint<RolesResponse>()("get", "/models/roles"),
+  setRoles: endpoint<RolesResponse, RolesBody>()("put", "/models/roles"),
+  patchModel: endpoint<AccountModel, ModelPatchBody>()("patch", "/models/:id"),
+  removeModel: endpoint<Deleted, undefined, MoveToQuery>()("delete", "/models/:id"),
+};

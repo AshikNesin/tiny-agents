@@ -9,9 +9,12 @@ import { useBotsStore } from "../store/bots";
 import type { OwnerSubmission } from "../store/chats";
 import { useChat } from "../store/use-chat";
 import { useUiStore } from "../store/ui";
-import { useViewerRole } from "../store/people";
+import { useViewer, viewerRole } from "../queries/viewer";
 import { BrowserPanel } from "./BrowserPanel";
 import { ComputerPanel } from "./ComputerPanel";
+import { ArtifactPanel } from "./artifacts/ArtifactPanel";
+import { useArtifactFollow } from "./artifacts/use-artifact-follow";
+import { useArtifactPanel } from "../store/artifacts";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { LIVE_CHAT } from "../lib/chat-mode";
@@ -19,16 +22,18 @@ import { isEcho } from "../lib/chat-session";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ChatPaneHeader } from "./chat-pane/ChatPaneHeader";
-import { ModelWarning, YoloBanner } from "./chat-pane/ChatPaneNotices";
-import { NewChatConfirmDialog, YoloConfirmDialog } from "./chat-pane/ChatPaneConfirmations";
+import { ModelWarning } from "./chat-pane/ChatPaneNotices";
+import { YoloConfirmDialog } from "./chat-pane/ChatPaneConfirmations";
 import { DropOverlay, useFileDrop } from "./chat-pane/file-drop";
 import { useLiveViews } from "./chat-pane/live-views";
 import { QueuedMessages } from "./chat-pane/QueuedMessages";
 import { useHistoryMenu } from "./chat-pane/use-history-menu";
 import { PageKeys, useKeyCommands, type KeyCommand } from "./keys";
 import { groupBots } from "../lib/bot-groups";
-import { lastTurn, type LastTurn } from "../lib/last-turn";
+import { lastTurn, type LastTurn } from "../lib/chat-history";
 import { LastTurnContext } from "./chat-message/last-turn";
+import { LiveBrowserContext } from "./chat-message/LiveBrowserCard";
+import { browserUsedThisTurn } from "../lib/browser-panel";
 import { EditingBanner } from "./chat-pane/ChatPaneNotices";
 
 interface ChatPaneProps {
@@ -61,9 +66,8 @@ function ChatPaneBody({
   const chat = useChat(bot.id);
   const { messages, busy, yolo } = chat;
   const setMobileOpen = useUiStore((s) => s.setMobileOpen);
-  const [confirmReset, setConfirmReset] = useState(false);
   const [confirmYolo, setConfirmYolo] = useState(false);
-  const role = useViewerRole();
+  const role = viewerRole(useViewer());
   const owner = role === "owner";
   const [menuView, setMenuView] = useHistoryMenu();
   const composerRef = useRef<ChatComposerHandle>(null);
@@ -75,22 +79,38 @@ function ChatPaneBody({
     await chat.setYolo(on);
   };
   const canReset = owner && (messages.length > 0 || chat.outbox.length > 0);
+  const newChat = async () => {
+    try {
+      adoptBot(await botsApi.reset({ params: { id: bot.id } }));
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to start a new chat"));
+    }
+  };
+  const newChatRef = useRef(newChat);
+  useEffect(() => {
+    newChatRef.current = newChat;
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.key.toLowerCase() !== "o") return;
       e.preventDefault();
-      if (canReset) setConfirmReset(true);
+      if (canReset) void newChatRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canReset]);
 
   const live = useLiveViews(bot, messages);
+  const liveBrowser =
+    owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
+  useArtifactFollow(bot.id, messages, chat.health !== "loading");
+  const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
   const [editing, setEditing] = useState<LastTurn | null>(null);
   const turn = owner && !busy ? lastTurn(messages) : null;
-  const rewindTo = async (at: string) => adoptBot(await botsApi.rewind(bot.id, at));
+  const rewindTo = async (at: string) =>
+    adoptBot(await botsApi.rewind({ params: { id: bot.id }, body: { at } }));
 
   const send = async (submission: OwnerSubmission) => {
     scroller.scrollToEnd({ behavior: "auto" });
@@ -99,7 +119,7 @@ function ChatPaneBody({
         await rewindTo(editing.at);
       } catch (error) {
         toast.error(errorMessage(error, "Could not go back to that message"));
-        return "restored" as const;
+        return "kept" as const;
       }
       setEditing(null);
     }
@@ -123,7 +143,7 @@ function ChatPaneBody({
   };
   const lastTurnActions = useMemo(
     () => (turn ? { at: turn.at, edit: editLast, retry: retryLast } : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the actions read the latest turn when run
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [turn?.at, turn?.text],
   );
 
@@ -186,7 +206,7 @@ function ChatPaneBody({
         keys: "n",
         label: "Start a new chat",
         enabled: canReset,
-        run: () => setConfirmReset(true),
+        run: () => void newChatRef.current(),
       },
       {
         id: "edit",
@@ -245,24 +265,15 @@ function ChatPaneBody({
   const changeModel = async (modelId: string) => {
     if (modelId === bot.modelId) return;
     try {
-      adoptBot(await botsApi.update(bot.id, { modelId }));
+      adoptBot(await botsApi.update({ params: { id: bot.id }, body: { modelId } }));
     } catch (error) {
       toast.error(errorMessage(error, "Could not switch the model"));
     }
   };
 
-  const doReset = async () => {
-    setConfirmReset(false);
-    try {
-      adoptBot(await botsApi.reset(bot.id));
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to start a new chat"));
-    }
-  };
-
   const newChatFromComposer = () => {
     if (!owner || chat.health === "loading") return false;
-    if (canReset) void doReset();
+    if (canReset) void newChat();
     return true;
   };
 
@@ -277,12 +288,10 @@ function ChatPaneBody({
           menuView={menuView}
           onMenuViewChange={setMenuView}
           onEditBot={onEditBot}
-          yolo={yolo}
-          onYoloChange={(on) => (on ? setConfirmYolo(true) : void setYolo(false))}
           live={live}
           canReset={canReset}
           onOpenMenu={onOpenMenu ?? (() => setMobileOpen(true))}
-          onNewChat={() => setConfirmReset(true)}
+          onNewChat={() => void newChat()}
           actions={headerActions}
         />
 
@@ -291,14 +300,14 @@ function ChatPaneBody({
         )}
 
         <LastTurnContext.Provider value={lastTurnActions}>
-          <ChatSessionTranscript bot={bot} chat={chat} mode={LIVE_CHAT} />
+          <LiveBrowserContext.Provider value={liveBrowser}>
+            <ChatSessionTranscript bot={bot} chat={chat} mode={LIVE_CHAT} />
+          </LiveBrowserContext.Provider>
         </LastTurnContext.Provider>
 
         {held.length > 0 && (
           <QueuedMessages held={held} onWithdraw={(requestId) => void chat.withdraw(requestId)} />
         )}
-
-        {yolo && <YoloBanner guest={!owner} onTurnOff={() => void setYolo(false)} />}
 
         {editing && <EditingBanner onCancel={cancelEdit} />}
 
@@ -314,8 +323,15 @@ function ChatPaneBody({
           onStop={chat.stop}
           onEditBot={onEditBot}
           onNewChat={role === "guest" ? undefined : newChatFromComposer}
+          yolo={yolo}
+          onYoloChange={
+            owner ? (on) => (on ? setConfirmYolo(true) : void setYolo(false)) : undefined
+          }
         />
       </div>
+      {artifactOpen && !live.showBrowser && !live.showComputer && (
+        <ArtifactPanel botId={bot.id} owner={owner} />
+      )}
       {live.showBrowser && (
         <BrowserPanel
           bot={bot}
@@ -340,12 +356,6 @@ function ChatPaneBody({
         open={confirmYolo}
         onOpenChange={setConfirmYolo}
         onTurnOn={() => void setYolo(true)}
-      />
-      <NewChatConfirmDialog
-        botName={bot.name}
-        open={confirmReset}
-        onOpenChange={setConfirmReset}
-        onReset={doReset}
       />
     </div>
   );

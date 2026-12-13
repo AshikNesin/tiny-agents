@@ -1,8 +1,4 @@
-import { apiClient } from "@groot/shell/lib/api";
-import type { UpdateView } from "../../shared/local-updates";
+import { updateEndpoints } from "../../shared/api/system";
+import { client } from "./endpoint-client";
 
-export const updatesApi = {
-  get: () => apiClient.get<UpdateView>("/system/update"),
-  check: () => apiClient.post<UpdateView>("/system/update/check"),
-  apply: () => apiClient.post<UpdateView>("/system/update/apply"),
-};
+export const updatesApi = client(updateEndpoints);

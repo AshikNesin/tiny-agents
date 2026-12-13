@@ -3,29 +3,43 @@ import { toast } from "sonner";
 import { botsApi } from "./bots-api";
 import type { OwnerAnswer } from "./chat-types";
 import { errorMessage } from "./errors";
+import { computerBotApi } from "./live-api";
 
 export interface OwnerActions {
   decideApproval(
     taskId: number,
     decision: "approved" | "denied",
-    options?: { alwaysAllow?: string; grant?: boolean },
+    options?: { alwaysAllow?: string; grant?: boolean; everyBot?: boolean },
   ): Promise<unknown>;
   answerQuestions(taskId: number, answers: OwnerAnswer[] | null): Promise<unknown>;
   handBackComputer?(): Promise<unknown>;
 }
 
-export const SHOW_COMPUTER_EVENT = "tiny-agents:show-computer";
+export const showLiveEvent = (kind: "browser" | "computer") => `tiny-agents:show-${kind}`;
 
-export function showComputerPanel(): void {
-  window.dispatchEvent(new Event(SHOW_COMPUTER_EVENT));
+export function showLivePanel(kind: "browser" | "computer"): void {
+  window.dispatchEvent(new Event(showLiveEvent(kind)));
 }
 
 function httpOwnerActions(botId: string): OwnerActions {
   return {
     decideApproval: (taskId, decision, options = {}) =>
-      botsApi.decideApproval(botId, taskId, decision, options.alwaysAllow, options.grant),
-    answerQuestions: (taskId, answers) => botsApi.answerQuestions(botId, taskId, answers),
-    handBackComputer: () => botsApi.computerDriver(botId, "agent"),
+      botsApi.decideApproval({
+        params: { id: botId, taskId },
+        body: {
+          decision,
+          ...(options.alwaysAllow ? { alwaysAllow: options.alwaysAllow } : {}),
+          ...(options.grant ? { grant: options.grant } : {}),
+          ...(options.everyBot ? { everyBot: options.everyBot } : {}),
+        },
+      }),
+    answerQuestions: (taskId, answers) =>
+      botsApi.answerQuestions({
+        params: { id: botId, taskId },
+        body: answers ? { answers } : { dismissed: true },
+      }),
+    handBackComputer: () =>
+      computerBotApi.driver({ params: { id: botId }, body: { driver: "agent" } }),
   };
 }
 

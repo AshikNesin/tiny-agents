@@ -1,305 +1,248 @@
 import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, beforeEach, expect, it, vi } from "vite-plus/test";
+import { describe, beforeEach, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { MemoryPage } from "@/pages/memory/Memory";
 import { GrootUIProvider } from "@groot/ui";
-import type { MemoryRecord } from "../../../apps/web/src/shared/api/memories";
+import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { Deleted } from "../../../apps/web/src/shared/api/common";
+import type {
+  MemoryPageRecord,
+  MemoryPageRevisionsResponse,
+  MemoryPageSaveResult,
+  MemoryPagesResponse,
+} from "../../../apps/web/src/shared/api/memories";
+import { FIXED_NOW } from "../../test-clock";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
-const listMock = vi.fn();
-const getMock = vi.fn();
-const listMemoriesMock = vi.fn();
-const createMock = vi.fn();
-const updateMock = vi.fn();
-const updateMemoryMock = vi.fn();
-const deleteMemoryMock = vi.fn();
+let api: ReturnType<typeof fakeApi>;
 
-vi.mock("@/lib/bots-api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/bots-api")>();
-  return {
-    ...original,
-    botsApi: {
-      list: (...args: unknown[]) => listMock(...args),
-      get: (...args: unknown[]) => getMock(...args),
-      listMemories: (...args: unknown[]) => listMemoriesMock(...args),
-      createMemory: (...args: unknown[]) => createMock(...args),
-      update: (...args: unknown[]) => updateMock(...args),
-      updateMemory: (...args: unknown[]) => updateMemoryMock(...args),
-      deleteMemory: (...args: unknown[]) => deleteMemoryMock(...args),
-    },
-  };
-});
+const LIMITS = {
+  userMd: 1_800,
+  memoryMd: 3_200,
+  topicMd: 12_000,
+  topicIndex: 1_200,
+  summaryMax: 140,
+};
 
-function memory(partial: Partial<MemoryRecord> & { id: string; botId: string }): MemoryRecord {
+function page(partial: Partial<MemoryPageRecord> & { id: string; path: string }): MemoryPageRecord {
+  const content = partial.content ?? "- Prefers TypeScript";
   return {
-    text: "Prefers TypeScript over JavaScript",
-    category: "preference",
-    status: "active",
-    source: "capture",
-    until: null,
-    supersededById: null,
-    supersededAt: null,
-    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString(),
-    updatedAt: new Date().toISOString(),
+    scope: partial.path === "USER.md" || partial.path.startsWith("shared/") ? "owner" : "bot",
+    botId: null,
+    summary: "",
+    content,
+    revision: 1,
+    lastSource: "capture",
+    charCount: content.length,
+    charLimit: partial.path === "USER.md" ? LIMITS.userMd : LIMITS.memoryMd,
+    createdAt: FIXED_NOW,
+    updatedAt: FIXED_NOW,
     ...partial,
   };
 }
 
-const bots = [
-  { id: "b1", name: "Helper Bot" },
-  { id: "b2", name: "Journal Bot" },
-];
-
-function loadPage(rows: Record<string, MemoryRecord[]> = {}) {
-  listMock.mockResolvedValue(bots);
-  getMock.mockImplementation(async (id: string) => ({ id, memoryEnabled: true }));
-  listMemoriesMock.mockImplementation(async (id: string) => ({
-    memories: rows[id] ?? [],
-  }));
-  createMock.mockResolvedValue({ memory: memory({ id: "new", botId: "b1" }) });
-  updateMock.mockResolvedValue({ id: "b1" });
-  updateMemoryMock.mockResolvedValue({ memory: memory({ id: "m1", botId: "b1" }) });
-  deleteMemoryMock.mockResolvedValue({ deleted: true });
+function bot(id: string, name: string): Bot {
+  return {
+    id,
+    name,
+    description: "",
+    systemPrompt: "",
+    modelId: null,
+    conversationId: `c-${id}`,
+    chatStartedAt: FIXED_NOW,
+    lastReadAt: null,
+    lastActivityAt: FIXED_NOW,
+    lastMessagePreview: null,
+    memoryEnabled: true,
+    autoReview: false,
+    yoloByDefault: false,
+    memoryCapturedThrough: null,
+    pinnedAt: null,
+    browserProfile: "shared",
+    projectId: null,
+    createdAt: FIXED_NOW,
+    updatedAt: FIXED_NOW,
+    toolPermissions: {},
+    skillIds: [],
+    connectionIds: [],
+    connectionCapabilities: [],
+    guestIds: [],
+  };
 }
 
-function mount() {
+function listed(id: string, name: string): BotListEntry {
+  return {
+    id,
+    conversationId: `c-${id}`,
+    name,
+    description: "",
+    modelId: null,
+    lastMessagePreview: null,
+    lastActivityAt: FIXED_NOW,
+    lastReadAt: null,
+    unread: false,
+    replying: false,
+    approvals: 0,
+    questions: 0,
+    pinnedAt: null,
+    projectId: null,
+  };
+}
+
+function renderPage() {
   return render(
-    <React.StrictMode>
-      <AppQueryProvider>
+    <AppQueryProvider>
+      <GrootUIProvider>
         <MemoryRouter>
-          <GrootUIProvider>
-            <MemoryPage />
-          </GrootUIProvider>
+          <MemoryPage />
         </MemoryRouter>
-      </AppQueryProvider>
-    </React.StrictMode>,
+      </GrootUIProvider>
+    </AppQueryProvider>,
   );
 }
 
-describe("Memory page", () => {
+describe("MemoryPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    api = fakeApi();
   });
 
-  it("groups a bot's memories under category headers with counts", async () => {
-    loadPage({
-      b1: [
-        memory({ id: "m1", botId: "b1" }),
-        memory({ id: "m2", botId: "b1", text: "Wants to run daily", category: "goal" }),
-        memory({
-          id: "m3",
-          botId: "b1",
-          text: "Old preference",
-          status: "superseded",
-          supersededById: "m1",
-          supersededAt: new Date().toISOString(),
-        }),
-      ],
+  it("renders shared USER.md, per-bot MEMORY.md, and topics, and saves edits inline", async () => {
+    const userMd = page({ id: "p-user", path: "USER.md", content: "- Lives in Chennai" });
+    const botMd = page({
+      id: "p-b1",
+      scope: "bot",
+      botId: "b1",
+      path: "MEMORY.md",
+      content: "- Uses pnpm",
     });
-    mount();
-
-    const section = await screen.findByLabelText("Helper Bot memories");
-    expect(within(section).getByText("Preferences")).toBeTruthy();
-    expect(within(section).getByText("Goals")).toBeTruthy();
-    expect(within(section).queryByText("Habits")).toBeNull();
-    expect(within(section).getByText("2 memories")).toBeTruthy();
-    expect(within(section).getAllByText(/From chat · /).length).toBe(3);
-    expect(within(section).getByText("superseded")).toBeTruthy();
-  });
-
-  it("lists bots with memories first and folds the rest into one compact list", async () => {
-    loadPage({ b2: [memory({ id: "m9", botId: "b2", text: "Journals at night" })] });
-    mount();
-    const journal = await screen.findByLabelText("Journal Bot memories");
-    const empty = screen.getByLabelText("Bots without memories");
-    expect(journal.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(empty).getByText("Helper Bot")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Helper Bot memories")).toBeNull();
-    expect(screen.queryByText(/Nothing yet\. Chat with/)).toBeNull();
-    expect(within(empty).getByText("Learns from chats")).toBeInTheDocument();
-  });
-
-  it("renders manual rows with their source line", async () => {
-    loadPage({
-      b1: [memory({ id: "m1", botId: "b1", source: "manual" })],
+    const topic = page({
+      id: "p-t1",
+      scope: "bot",
+      botId: "b1",
+      path: "topics/deploy.md",
+      summary: "Fly deploy notes",
+      content: "- Staging on port 4100",
+      charLimit: LIMITS.topicMd,
     });
-    mount();
 
-    expect(await screen.findByText("Added manually")).toBeTruthy();
-  });
+    const state: MemoryPagesResponse = {
+      ownerPages: [userMd],
+      botPages: { b1: [botMd, topic] },
+      limits: LIMITS,
+    };
 
-  it("searches across bots by text", async () => {
-    loadPage({
-      b1: [memory({ id: "m1", botId: "b1", text: "Prefers TypeScript" })],
-      b2: [memory({ id: "m2", botId: "b2", text: "Lives in Chennai", category: "fact" })],
+    api.get("/bots", () => [listed("b1", "Helper Bot")]);
+    api.get("/bots/b1", () => bot("b1", "Helper Bot"));
+    api.get("/memory/pages", () => state);
+    api.put("/memory/pages", (req): MemoryPageSaveResult => {
+      const body = req.body as { path: string; content: string };
+      const updated = page({ ...userMd, content: body.content, revision: 2, lastSource: "user" });
+      state.ownerPages = [updated];
+      return { page: updated, redacted: false };
     });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
 
-    expect(await screen.findByLabelText("Helper Bot memories")).toBeTruthy();
-    expect(screen.getByLabelText("Journal Bot memories")).toBeTruthy();
+    const user = userEvent.setup();
+    renderPage();
 
-    await user.type(screen.getByLabelText("Search memories"), "chennai");
-    expect(screen.queryByLabelText("Helper Bot memories")).toBeNull();
-    const journal = screen.getByLabelText("Journal Bot memories");
-    expect(within(journal).getByText("Lives in Chennai")).toBeTruthy();
-  });
+    await waitFor(() => expect(screen.getByText("Shared across all bots")).toBeInTheDocument());
+    expect(screen.getByDisplayValue("- Lives in Chennai")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("- Uses pnpm")).toBeInTheDocument();
+    expect(screen.getByText("topics/deploy.md")).toBeInTheDocument();
 
-  it("adds a memory through the dialog", async () => {
-    loadPage();
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-
-    const empty = await screen.findByLabelText("Bots without memories");
-    await user.click(within(empty).getByRole("button", { name: "Add memory for Helper Bot" }));
-
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).queryByLabelText(/forgets? after/i)).toBeNull();
-    expect(within(dialog).queryByText(/leave empty to keep forever/i)).toBeNull();
-    await user.type(within(dialog).getByLabelText("Memory"), "Prefers dark mode");
-    await user.click(within(dialog).getByRole("combobox", { name: "Category" }));
-    await user.click(await screen.findByRole("option", { name: "Habits" }));
-
-    await user.click(within(dialog).getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    expect(createMock).toHaveBeenCalledWith("b1", {
-      text: "Prefers dark mode",
-      category: "habit",
-    });
-  });
-
-  it("edits a memory without changing its automatically captured expiry", async () => {
-    loadPage({
-      b1: [memory({ id: "m1", botId: "b1", until: "2099-11-01T00:00:00.000Z" })],
-    });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-
-    await user.click(
-      await screen.findByRole("button", {
-        name: /Edit memory "Prefers TypeScript over JavaScript"/,
-      }),
-    );
-
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).queryByLabelText(/forgets? after/i)).toBeNull();
-    const field = within(dialog).getByLabelText("Memory");
-    await user.clear(field);
-    await user.type(field, "Prefers TypeScript strictly");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() => expect(updateMemoryMock).toHaveBeenCalledTimes(1));
-    expect(updateMemoryMock).toHaveBeenCalledWith("m1", {
-      text: "Prefers TypeScript strictly",
-      category: "preference",
-    });
-  });
-
-  it("clears a past expiry when restoring an expired memory", async () => {
-    loadPage({
-      b1: [memory({ id: "m1", botId: "b1", status: "expired", until: "2020-01-01T00:00:00.000Z" })],
-    });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-
-    await user.click(await screen.findByRole("button", { name: /Edit memory/ }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("checkbox", { name: "Restore to active" })).toBeChecked();
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    const userBox = screen.getByLabelText("USER.md");
+    await user.clear(userBox);
+    await user.type(userBox, "- Lives in Bengaluru");
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(updateMemoryMock).toHaveBeenCalledWith("m1", {
-        text: "Prefers TypeScript over JavaScript",
-        category: "preference",
-        restore: true,
-        until: null,
-      }),
+      expect(screen.getByDisplayValue("- Lives in Bengaluru")).toBeInTheDocument(),
     );
   });
 
-  it("preserves expiry when editing an expired memory without restoring it", async () => {
-    loadPage({
-      b1: [memory({ id: "m1", botId: "b1", status: "expired", until: "2020-01-01T00:00:00.000Z" })],
-    });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+  it("opens revision history and supports 1-click undo", async () => {
+    const userMd = page({ id: "p-user", path: "USER.md", content: "- New note", revision: 2 });
+    const state: MemoryPagesResponse = {
+      ownerPages: [userMd],
+      botPages: {},
+      limits: LIMITS,
+    };
 
-    await user.click(await screen.findByRole("button", { name: /Edit memory/ }));
-    const dialog = screen.getByRole("dialog");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Restore to active" }));
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(updateMemoryMock).toHaveBeenCalledWith("m1", {
-        text: "Prefers TypeScript over JavaScript",
-        category: "preference",
-      }),
-    );
-  });
-
-  it("confirms before deleting and never re-adds", async () => {
-    loadPage({ b1: [memory({ id: "m1", botId: "b1" })] });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-
-    await user.click(
-      await screen.findByRole("button", {
-        name: /Delete memory "Prefers TypeScript over JavaScript"/,
-      }),
-    );
-    expect(await screen.findByText("Delete this memory?")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-
-    await waitFor(() => expect(deleteMemoryMock).toHaveBeenCalledWith("m1"));
-  });
-
-  it("toggles a bot's memory off through the bots PATCH", async () => {
-    loadPage({ b1: [memory({ id: "m1", botId: "b1" })] });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-
-    const toggle = await screen.findByRole("switch", { name: /turn off memory for helper bot/i });
-    await user.click(toggle);
-
-    await waitFor(() => expect(updateMock).toHaveBeenCalledWith("b1", { memoryEnabled: false }));
-    expect(await screen.findByText(/no longer learns from chats/i)).toBeTruthy();
-  });
-
-  it("collapses archived memories behind an expandable group", async () => {
-    loadPage({
-      b1: [
-        memory({ id: "m1", botId: "b1" }),
-        memory({ id: "m2", botId: "b1", text: "Old fact", status: "archived" }),
+    api.get("/bots", () => []);
+    api.get("/memory/pages", () => state);
+    api.get("/memory/pages/p-user/revisions", (): MemoryPageRevisionsResponse => ({
+      revisions: [
+        {
+          id: "rev-2",
+          pageId: "p-user",
+          revision: 2,
+          source: "capture",
+          reason: "Auto-learned from chat",
+          previousContent: "- Old note",
+          content: "- New note",
+          previousSummary: "",
+          summary: "",
+          createdAt: FIXED_NOW,
+        },
       ],
+    }));
+    api.post("/memory/pages/p-user/undo", (): MemoryPageSaveResult => {
+      const reverted = page({ ...userMd, content: "- Old note", revision: 3, lastSource: "undo" });
+      state.ownerPages = [reverted];
+      return { page: reverted, redacted: false };
     });
-    mount();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
 
-    const section = await screen.findByLabelText("Helper Bot memories");
-    expect(within(section).queryByText("Old fact")).toBeNull();
+    const user = userEvent.setup();
+    renderPage();
 
-    await user.click(within(section).getByRole("button", { name: /Archived/i }));
-    expect(await within(section).findByText("Old fact")).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText("History for USER.md")).toBeInTheDocument());
+    await user.click(screen.getByLabelText("History for USER.md"));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Auto-learned from chat")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Undo latest change" }));
+
+    await waitFor(() => expect(screen.getByDisplayValue("- Old note")).toBeInTheDocument());
   });
 
-  it("mutes expired memories without deleting the row", async () => {
-    loadPage({
-      b1: [
-        memory({
-          id: "m1",
-          botId: "b1",
-          text: "Visiting Berlin",
-          status: "expired",
-          until: new Date(Date.now() - 24 * 60 * 60_000).toISOString(),
-        }),
-      ],
+  it("filters pages by search query and supports deleting a topic", async () => {
+    const topic = page({
+      id: "p-t1",
+      scope: "bot",
+      botId: "b1",
+      path: "topics/deploy.md",
+      summary: "Fly deploy notes",
+      content: "- Staging on port 4100",
+      charLimit: LIMITS.topicMd,
     });
-    mount();
+    const state: MemoryPagesResponse = {
+      ownerPages: [],
+      botPages: { b1: [topic] },
+      limits: LIMITS,
+    };
 
-    const section = await screen.findByLabelText("Helper Bot memories");
-    expect(within(section).getByText("Visiting Berlin")).toBeTruthy();
-    expect(within(section).getByText("expired")).toBeTruthy();
+    api.get("/bots", () => [listed("b1", "Helper Bot")]);
+    api.get("/bots/b1", () => bot("b1", "Helper Bot"));
+    api.get("/memory/pages", () => state);
+    api.delete("/memory/pages/p-t1", (): Deleted => {
+      state.botPages.b1 = [];
+      return { deleted: true };
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText("topics/deploy.md")).toBeInTheDocument());
+    await user.type(screen.getByLabelText("Search memories"), "nomatch");
+    expect(screen.getByText("No matching memory pages")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Search memories"));
+    await user.click(screen.getByLabelText("Delete topics/deploy.md"));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    await user.click(within(confirmDialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.queryByText("topics/deploy.md")).not.toBeInTheDocument());
   });
 });

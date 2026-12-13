@@ -9,12 +9,19 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { cn } from "@groot/ui/lib/utils";
 import type { BotListEntry } from "../../../shared/api/bots";
-import { groupBots, previewLine, relativeTime, visibleRecent } from "../../lib/bot-groups";
+import {
+  groupBots,
+  previewLine,
+  RECENT_FOLD_LIMIT,
+  relativeTime,
+  visibleRecent,
+} from "../../lib/bot-groups";
 import { attentionOf, railBots, stateLabel, waitingLabel } from "../../lib/attention";
 import { useBotsStore } from "../../store/bots";
-import { useViewerRole } from "../../store/people";
+import { useViewer, viewerRole } from "../../queries/viewer";
 import { useUiStore } from "../../store/ui";
 import { BotAvatar } from "../BotAvatar";
+import { MoreRow, SidebarSection } from "./SidebarSection";
 
 function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
   const { waiting, replying, unread } = attentionOf(bot);
@@ -47,7 +54,7 @@ function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
   return null;
 }
 
-function BotRow({
+export function BotRow({
   bot,
   active,
   onNavigate,
@@ -59,7 +66,7 @@ function BotRow({
   const togglePin = useBotsStore((s) => s.togglePin);
   const openEditBot = useUiStore((s) => s.openEditBot);
   const navigate = useNavigate();
-  const owner = useViewerRole() === "owner";
+  const owner = viewerRole(useViewer()) === "owner";
   const pinned = bot.pinnedAt !== null;
   const preview = bot.lastMessagePreview ? previewLine(bot.lastMessagePreview) : "";
   const previewId = `bot-preview-${bot.id}`;
@@ -72,42 +79,41 @@ function BotRow({
         aria-current={active ? "page" : undefined}
         aria-label={stateLabel(bot)}
         aria-describedby={preview ? previewId : undefined}
+        title={preview || undefined}
         className={cn(
-          "flex min-h-9 items-center gap-2 rounded-xl py-1.5 pr-2 pl-1.5 text-sm outline-none",
+          "flex h-9 items-center gap-2.5 rounded-xl pr-2 pl-1.5 text-sm outline-none",
           "focus-visible:ring-sidebar-ring focus-visible:ring-1",
           active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent",
         )}
       >
         <BotAvatar name={bot.name} className="size-6" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-            {preview && (
-              <span className="text-muted-foreground shrink-0 text-[11px] group-focus-within/row:invisible group-hover/row:invisible group-has-[[data-state=open]]/row:invisible">
-                {relativeTime(bot.lastActivityAt)}
-              </span>
-            )}
+        <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+        {preview && (
+          <span id={previewId} className="sr-only">
+            {preview}
           </span>
-          {preview && (
-            <span id={previewId} className="text-muted-foreground block truncate text-xs">
-              {preview}
-            </span>
-          )}
-        </span>
-        <span className="group-focus-within/row:hidden group-hover/row:hidden group-has-[[data-state=open]]/row:hidden">
+        )}
+        {preview && (
+          <span className="text-muted-foreground shrink-0 text-xs group-focus-within/row:invisible group-hover/row:invisible group-has-[[data-popup-open]]/row:invisible">
+            {relativeTime(bot.lastActivityAt)}
+          </span>
+        )}
+        <span className="group-focus-within/row:hidden group-hover/row:hidden group-has-[[data-popup-open]]/row:hidden">
           <RowStatus bot={bot} active={active} />
         </span>
       </Link>
       {owner && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`${bot.name} actions`}
-              className="text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-sidebar-ring absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-lg opacity-0 outline-none group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:ring-1 data-[state=open]:opacity-100"
-            >
-              <MoreHorizontal className="size-4" />
-            </button>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                aria-label={`${bot.name} actions`}
+                className="text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-sidebar-ring absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-lg opacity-0 outline-none group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:ring-1 data-popup-open:opacity-100"
+              />
+            }
+          >
+            <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="right">
             <DropdownMenuItem onSelect={() => void togglePin(bot.id)}>
@@ -132,8 +138,8 @@ function BotRow({
   );
 }
 
-function GroupLabel({ children }: { children: string }) {
-  return <p className="text-fg-tertiary px-1.5 pt-2 pb-1 text-xs select-none">{children}</p>;
+export function GroupLabel({ children }: { children: string }) {
+  return <p className="text-fg-tertiary px-1.5 pt-1.5 pb-1 text-[11px] select-none">{children}</p>;
 }
 
 interface BotsSectionProps {
@@ -144,19 +150,19 @@ interface BotsSectionProps {
 
 export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSectionProps) {
   const openCreateBot = useUiStore((s) => s.openCreateBot);
-  const role = useViewerRole();
+  const role = viewerRole(useViewer());
   const [expanded, setExpanded] = useState(false);
-  const { needsYou, working, pinned, recent } = useMemo(() => groupBots(bots), [bots]);
-  const above = needsYou.length + working.length + pinned.length;
+  const { pinned, recent } = useMemo(() => groupBots(bots), [bots]);
+  const above = pinned.length;
   const shown = visibleRecent(recent, expanded, activeId);
   const hidden = recent.length - shown.length;
-  const foldable = recent.length > shown.length || (expanded && recent.length > 8);
+  const foldable = recent.length > shown.length || (expanded && recent.length > RECENT_FOLD_LIMIT);
 
   return (
-    <section aria-label="Bots" className="px-2.5">
-      <div className="flex h-8 items-center justify-between px-1.5">
-        <h2 className="text-fg-tertiary text-sm font-medium select-none">Bots</h2>
-        {role === "owner" && (
+    <SidebarSection
+      title="Bots"
+      action={
+        role === "owner" && (
           <button
             type="button"
             onClick={openCreateBot}
@@ -165,35 +171,13 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
           >
             <Plus className="size-4" />
           </button>
-        )}
-      </div>
-
+        )
+      }
+    >
       {bots.length === 0 && (
         <p className="text-fg-tertiary px-1.5 py-2 text-sm">
           {role === "guest" ? "Nothing shared with you yet." : "No bots yet."}
         </p>
-      )}
-
-      {needsYou.length > 0 && (
-        <>
-          <GroupLabel>Needs you</GroupLabel>
-          <ul className="space-y-0.5" aria-label="Needs you">
-            {needsYou.map((bot) => (
-              <BotRow key={bot.id} bot={bot} active={bot.id === activeId} onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </>
-      )}
-
-      {working.length > 0 && (
-        <>
-          <GroupLabel>Working</GroupLabel>
-          <ul className="space-y-0.5" aria-label="Working">
-            {working.map((bot) => (
-              <BotRow key={bot.id} bot={bot} active={bot.id === activeId} onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </>
       )}
 
       {pinned.length > 0 && (
@@ -216,17 +200,11 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
             ))}
           </ul>
           {foldable && (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="text-muted-foreground hover:text-foreground mt-0.5 flex h-9 w-full items-center rounded-xl px-1.5 text-sm font-medium"
-            >
-              {expanded ? "Show less" : `Show more${hidden > 0 ? ` (${hidden})` : ""}`}
-            </button>
+            <MoreRow hidden={hidden} expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
           )}
         </>
       )}
-    </section>
+    </SidebarSection>
   );
 }
 

@@ -28,8 +28,10 @@ The owner decided (issue #157):
 - **A separate coding mode in the same worker.** Coding sessions (`coding.*`
   messages on the worker's socket) run one Agent SDK `query()` per thread,
   with:
-  - Claude Code's normal built-in tools and setting sources, so the repo's
-    `CLAUDE.md` applies;
+  - Claude Code's normal built-in tools and the `user` setting source only,
+    so the sandbox user's own settings apply while the working directory's
+    `.claude/settings.json` and hooks (checked out from repository content,
+    third-party PR branches included) never load;
   - the `claude_code` system prompt;
   - `cwd` set to the thread's working directory;
   - the thread's permission mode (default **`acceptEdits`**), model and
@@ -40,7 +42,11 @@ The owner decided (issue #157):
 
 - **Approvals are Claude Code's own.** `canUseTool` relays each request
   (tool, input, reason) to the Code page as an approval card, and the
-  owner's answer goes back as the SDK's permission result. `AskUserQuestion`
+  owner's answer goes back as the SDK's permission result. A pending
+  approval is answerable only by the worker connection that owns the
+  session: the one that started it, or the one that took the session over
+  by resuming it after that connection dropped. A second authenticated
+  connection cannot settle a session it never owned. `AskUserQuestion`
   becomes a question card. We never answer a request ourselves; a mode the
   owner picks is Claude Code's own (`default`, `acceptEdits`, `plan`,
   `bypassPermissions`), and YOLO maps to `bypassPermissions`.
@@ -78,11 +84,13 @@ The owner decided (issue #157):
   the sandbox user, the same user that holds `~/.claude` and the bots'
   files (ADR 0010 already notes this). Accept-edits never covers commands:
   those still ask unless the owner switches the thread to bypass.
-- **Settings files apply.** Coding sessions load Claude Code's setting
-  sources (`user`, `project`, `local`) so a repo's `CLAUDE.md` and settings
-  work. That includes any `env` those files set, which the worker's own
-  environment checks do not see. A repo you point a thread at is trusted the
-  way Claude Code trusts it in a terminal.
+- **Only the user's settings apply.** Coding sessions load Claude Code's
+  `user` setting source; `project` and `local` never load, so a worktree's
+  `permissions.allow`, hooks or `env` cannot grant themselves anything, not
+  even in `default` and `acceptEdits` modes. The worktree is untrusted
+  content: it is checked out from repository refs, third-party PR branches
+  included. The cost is that a repo's `CLAUDE.md` no longer feeds a session
+  automatically; ask the agent to read it when it matters.
 - **Shared directories.** Two threads in one working directory edit the
   same files. The new-thread screen warns when another thread is working
   there.

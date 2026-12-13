@@ -1,39 +1,46 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Code2, Maximize2, Minimize2, X } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, monoClass } from "@groot/ui";
+import { EmptyState } from "@groot/ui";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
 import { CommandPaletteTrigger } from "@groot/shell/components/CommandPalette";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { Spinner } from "../../components/ui/spinner";
-import { codeApi, threadPath } from "../../lib/code/api";
+import { threadPath } from "../../lib/code/api";
 import { useThreadCommenting } from "../../lib/code/comments";
 import { listOrder, statusSections } from "../../lib/code/list";
-import { projectsApi, reviewPath, reviewsApi, useProjects } from "../../lib/code/projects";
-import { errorMessage } from "../../lib/errors";
+import { reviewPath, useProjects } from "../../lib/code/projects";
+import { useReviewActions } from "../../lib/code/reviews";
+import { usePullActions } from "../../lib/code/use-thread-pulls";
 import type { WorkflowName } from "../../../shared/code-status";
-import { useLiveChanges } from "../../lib/code/use-live-changes";
-import { useResource } from "../../queries/resource";
-import { harnessOf, useCodeStore } from "../../store/code";
+import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
+import { useThreadRow } from "../../lib/code/use-thread";
+import { useCodeStore } from "../../store/code";
 import { useUiStore, type CodePane } from "../../store/ui";
-import { CodeSettings } from "./CodeSettings";
 import { PageKeys, Kbd, useKeyCommands, type KeyCommand } from "../../components/keys";
-import { FilesPane, type FilesFocus } from "./FilesPane";
-import { NewThreadDialog } from "./NewThreadDialog";
+import type { FilesFocus } from "./FilesPane";
+import { NewThread } from "./NewThread";
 import { TerminalPane } from "./TerminalPane";
-import { CodeCommandMenu } from "./CodeCommandMenu";
+import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { PullPanel } from "./PullPanel";
 import { useArchive } from "./controls";
 import { NextSteps } from "./NextSteps";
-import { PullReview } from "./PullReview";
 import { ResizablePane } from "./ResizablePane";
-import { ReviewPanel } from "./ReviewPanel";
 import { ThreadList } from "./ThreadList";
 import { ThreadView } from "./ThreadView";
-import { ProjectChat } from "./ProjectChat";
+
+const FilesPane = lazy(() =>
+  import("./FilesPane").then((module) => ({ default: module.FilesPane })),
+);
+const PullReview = lazy(() =>
+  import("./PullReview").then((module) => ({ default: module.PullReview })),
+);
+const ReviewPanel = lazy(() =>
+  import("./ReviewPanel").then((module) => ({ default: module.ReviewPanel })),
+);
 
 const PANES: Array<{ id: CodePane; label: string; keys: string }> = [
   { id: "changes", label: "Changes", keys: "1" },
@@ -56,7 +63,7 @@ function useGitHubSetupResult(reloadProjects: () => void) {
       toast.error("GitHub could not finish the App setup. Start it again from Projects.");
     }
     reloadProjects();
-    navigate("/code/settings/github", { replace: true });
+    navigate("/settings/github", { replace: true });
   }, [result, reloadProjects, navigate]);
 }
 
@@ -133,15 +140,10 @@ function PaneHeader({
 }
 
 export function CodeWorkspace() {
-  const {
-    threadId: rawId,
-    section,
-    projectId: settingsProjectId,
-    reviewId,
-    chatProjectId,
-  } = useParams();
+  const { threadId: rawId, reviewId } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const openReview = useReviewActions().open;
   const { brand } = useShellConfig();
   const harnessList = useCodeStore((s) => s.harnesses);
   const statuses = useCodeStore((s) => s.statuses);
@@ -153,7 +155,6 @@ export function CodeWorkspace() {
   const paneWide = useUiStore((s) => s.codePaneWide);
   const toggleWide = useUiStore((s) => s.toggleCodePaneWide);
   const setHelp = useKeyCommands((s) => s.setHelp);
-  const [menuOpen, setMenuOpen] = useState(false);
   const { projects, reload: reloadProjects } = useProjects();
   const [insert, setInsert] = useState<{ text: string; nonce: number } | null>(null);
   const [epoch, setEpoch] = useState(0);
@@ -161,7 +162,6 @@ export function CodeWorkspace() {
   useGitHubSetupResult(reloadProjects);
 
   const threadId = rawId ? decodeURIComponent(rawId) : undefined;
-  const inSettings = pathname === "/code/settings" || pathname.startsWith("/code/settings/");
   const composing = pathname === "/code/new";
 
   const harnesses = useMemo(
@@ -169,28 +169,12 @@ export function CodeWorkspace() {
     [harnessList, statuses],
   );
   const listed = useMemo(() => threads?.filter((t) => !t.review) ?? null, [threads]);
-  const rows = threads ?? [];
-  const listedRow = rows.find((r) => r.id === threadId);
-  const unlisted = useResource(
-    ["code", "thread", threadId],
-    async () => (await codeApi.get(threadId!)).thread,
-    "Could not open this thread.",
-    { enabled: Boolean(threadId) && threads !== null && !listedRow },
-  );
-  const row = listedRow ?? unlisted.data ?? undefined;
-  const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
+  const { row, harness, error: unlistedError } = useThreadRow(threadId);
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const openPane: CodePane | null = threadId && pane && project ? pane : null;
   const wide = Boolean(openPane) && paneWide;
 
-  const changeVersion = useLiveChanges(
-    threadId ?? null,
-    openPane === "changes" || openPane === "files",
-  );
-  const changesKey =
-    changeVersion === null
-      ? `${row?.working}:${row?.cursor}`
-      : `live:${changeVersion}:${row?.working}`;
+  useThreadFreshness(threadId ?? null, { live: openPane === "changes" || openPane === "files" });
 
   useEffect(() => {
     if (threadId && window.matchMedia("(max-width: 1023px)").matches) setPane(null);
@@ -202,7 +186,6 @@ export function CodeWorkspace() {
     },
     [threadId, setPane],
   );
-  const openThread = useCallback((id: string) => navigate(threadPath(id)), [navigate]);
   const [filesFocus, setFilesFocus] = useState<FilesFocus | null>(null);
   const clearFilesFocus = useCallback(() => setFilesFocus(null), []);
   const focusFiles = useCallback(
@@ -215,36 +198,32 @@ export function CodeWorkspace() {
   );
   const confirm = useConfirm();
   const prNumber = row?.pr?.number;
+  const {
+    runWorkflow: startWorkflow,
+    pushCommits,
+    createPull,
+    pushBase: pushBaseBranch,
+    merge: mergePull,
+  } = usePullActions(threadId ?? "");
   const runWorkflow = useCallback(
     (name: WorkflowName) => {
-      if (!threadId) return;
-      void projectsApi
-        .runWorkflow(threadId, name)
-        .then((result) =>
-          result.started
-            ? toast.success("Started. The agent works in this thread.")
-            : toast.message(result.reason ?? "Nothing to do."),
-        )
-        .catch((error: unknown) => toast.error(errorMessage(error, "Could not start it.")));
+      if (threadId) startWorkflow(name);
     },
-    [threadId],
+    [threadId, startWorkflow],
   );
+  const hasPull = Boolean(row?.pr);
   const publish = useCallback(() => {
     if (!threadId) return;
     setPane("pr");
-    void projectsApi
-      .publish(threadId, { commit: true })
-      .then(() => toast.success("Pushed to GitHub"))
-      .catch((error: unknown) => toast.error(errorMessage(error, "Could not publish.")));
-  }, [threadId, setPane]);
+    if (hasPull) pushCommits();
+    else createPull({ commit: true });
+  }, [threadId, hasPull, setPane, pushCommits, createPull]);
+  const baseBranch = project?.baseBranch;
   const pushBase = useCallback(() => {
-    if (!threadId) return;
+    if (!threadId || !baseBranch) return;
     setPane("pr");
-    void projectsApi
-      .pushBase(threadId)
-      .then(() => toast.success("Pushed to GitHub"))
-      .catch((error: unknown) => toast.error(errorMessage(error, "Could not push.")));
-  }, [threadId, setPane]);
+    pushBaseBranch(baseBranch);
+  }, [threadId, baseBranch, setPane, pushBaseBranch]);
   const archiveThread = useArchive();
   const archive = useCallback(() => {
     if (!threadId) return;
@@ -258,13 +237,9 @@ export function CodeWorkspace() {
       description: "It merges on GitHub with the repository's default method.",
       confirmLabel: "Merge",
     }).then((yes) => {
-      if (!yes) return;
-      void projectsApi
-        .merge(threadId, "squash")
-        .then(() => toast.success(`Merged #${prNumber}`))
-        .catch((error: unknown) => toast.error(errorMessage(error, "Could not merge.")));
+      if (yes) mergePull(prNumber);
     });
-  }, [threadId, prNumber, setPane, confirm]);
+  }, [threadId, prNumber, setPane, confirm, mergePull]);
   const commenting = useThreadCommenting(threadId, (text) => {
     setInsert({ text, nonce: Date.now() });
     if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
@@ -440,8 +415,8 @@ export function CodeWorkspace() {
         id: "commands",
         group: "Go to",
         keys: ":",
-        label: "Run a command",
-        run: () => setMenuOpen(true),
+        label: "Open the command palette",
+        run: () => useCommandPaletteStore.getState().setOpen(true),
       },
     ],
     [
@@ -482,32 +457,31 @@ export function CodeWorkspace() {
     );
   }
   if (harnessList.length === 0) return <NotConfigured brand={brand} />;
-  if (reviewId) return <PullReview reviewId={reviewId} harnesses={harnesses} rows={rows} />;
+  if (reviewId) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex h-dvh items-center justify-center">
+            <Spinner />
+          </div>
+        }
+      >
+        <PullReview reviewId={reviewId} harnesses={harnesses} />
+      </Suspense>
+    );
+  }
 
-  const full = Boolean(threadId) || inSettings || Boolean(chatProjectId);
+  const full = Boolean(threadId) || composing;
   return (
     <div className="flex h-dvh min-h-0">
       <PageKeys commands={commands} />
-      <CodeCommandMenu
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        commands={commands}
-        threads={listed ?? []}
-        onThread={openThread}
-      />
-      <NewThreadDialog
-        open={composing}
-        onOpenChange={(open) => !open && navigate(threadId ? threadPath(threadId) : "/code")}
-        projects={projects}
-        harnesses={harnesses}
-      />
       <aside
         id="code-sidebar"
         aria-label="Threads"
         hidden={wide || undefined}
         data-state={listOpen ? "open" : "closed"}
         className={cn(
-          "bg-sidebar text-sidebar-foreground border-sidebar-border w-full shrink-0 flex-col lg:w-68 lg:border-r-[0.5px]",
+          "sidebar-surface text-sidebar-foreground border-sidebar-border w-full shrink-0 flex-col lg:w-68 lg:border-r-[0.5px]",
           full ? "hidden" : "flex",
           listOpen ? "lg:flex" : "lg:hidden",
         )}
@@ -517,7 +491,6 @@ export function CodeWorkspace() {
           harnesses={harnesses}
           projects={projects}
           activeId={threadId}
-          activeChat={chatProjectId}
           onNew={() => navigate("/code/new")}
           addingReview={addingReview}
           onAddingReview={setAddingReview}
@@ -532,22 +505,11 @@ export function CodeWorkspace() {
           full ? (openPane ? "hidden lg:flex" : "flex") : "hidden lg:flex",
         )}
       >
-        {chatProjectId ? (
-          <ProjectChat projectId={chatProjectId} />
-        ) : inSettings ? (
-          <CodeSettings
-            section={settingsProjectId ? "projects" : section}
-            projectId={settingsProjectId}
-            harnesses={harnesses}
-            projects={projects}
-            onChange={reloadProjects}
-          />
-        ) : threadId && harness && row ? (
+        {threadId && harness && row ? (
           <ThreadView
             key={`${threadId}:${epoch}`}
             id={threadId}
             harness={harness}
-            rows={rows}
             onReplaced={() => setEpoch((was) => was + 1)}
             projectName={project?.name}
             branch={row.branch}
@@ -559,7 +521,6 @@ export function CodeWorkspace() {
               project ? (
                 <NextSteps
                   threadId={threadId}
-                  refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
                   onStep={(step) => {
                     if (step === "create-pr" || step === "push") publish();
                     else if (step === "merge") merge();
@@ -572,27 +533,18 @@ export function CodeWorkspace() {
               ) : undefined
             }
           />
-        ) : threadId && (unlisted.loadError || (row && !harness)) ? (
+        ) : threadId && (unlistedError || (row && !harness)) ? (
           <EmptyState
             icon={Code2}
             title="This thread cannot be opened"
-            description={unlisted.loadError ?? "Its coding agent is not connected to this server."}
+            description={unlistedError ?? "Its coding agent is not connected to this server."}
           />
         ) : threadId ? (
           <div className="flex h-full items-center justify-center">
             <Spinner />
           </div>
         ) : (
-          <EmptyState
-            icon={Code2}
-            title="No thread open"
-            description={
-              <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                <Kbd keys="n" /> starts one, <Kbd keys="j" /> and <Kbd keys="k" /> move through the
-                list, <Kbd keys=":" /> runs a command, <Kbd keys="?" /> shows every key.
-              </span>
-            }
-          />
+          <NewThread focused={composing} projects={projects} harnesses={harnesses} />
         )}
       </main>
 
@@ -607,39 +559,38 @@ export function CodeWorkspace() {
             onClose={() => setPane(null)}
           />
           <div className="min-h-0 flex-1" data-testid="code-pane">
-            {openPane === "pr" ? (
-              <PullPanel
-                threadId={threadId}
-                refreshKey={`${row?.working}:${row?.cursor}:${row?.pr?.loop}`}
-                onAttach={(text) => {
-                  setInsert({ text, nonce: Date.now() });
-                  if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
-                }}
-                onReview={async (url) => {
-                  const review = await reviewsApi.open(url);
-                  navigate(reviewPath(review.id));
-                }}
-                onArchive={archive}
-              />
-            ) : openPane === "files" ? (
-              <FilesPane
-                threadId={threadId}
-                refreshKey={changesKey}
-                focus={filesFocus}
-                onFocused={clearFilesFocus}
-                editor={harness && row?.cwd ? { harness, folder: row.cwd } : undefined}
-              />
-            ) : openPane === "terminal" && project ? (
-              <TerminalPane threadId={threadId} place={row?.cwd ?? project.name} />
-            ) : project ? (
-              <ReviewPanel
-                threadId={threadId}
-                baseBranch={project.baseBranch}
-                refreshKey={changesKey}
-                editable
-                commenting={commenting}
-              />
-            ) : null}
+            <Suspense fallback={<Spinner />}>
+              {openPane === "pr" ? (
+                <PullPanel
+                  threadId={threadId}
+                  onAttach={(text) => {
+                    setInsert({ text, nonce: Date.now() });
+                    if (window.matchMedia("(max-width: 1023px)").matches) setPane(null);
+                  }}
+                  onReview={async (url) => {
+                    const review = await openReview(url);
+                    navigate(reviewPath(review.id));
+                  }}
+                  onArchive={archive}
+                />
+              ) : openPane === "files" ? (
+                <FilesPane
+                  threadId={threadId}
+                  focus={filesFocus}
+                  onFocused={clearFilesFocus}
+                  editor={harness && row?.cwd ? { harness, folder: row.cwd } : undefined}
+                />
+              ) : openPane === "terminal" && project ? (
+                <TerminalPane threadId={threadId} place={row?.cwd ?? project.name} />
+              ) : project ? (
+                <ReviewPanel
+                  threadId={threadId}
+                  baseBranch={project.baseBranch}
+                  editable
+                  commenting={commenting}
+                />
+              ) : null}
+            </Suspense>
           </div>
         </ResizablePane>
       )}
@@ -668,12 +619,14 @@ function NotConfigured({ brand }: { brand: { to: string; label: string } }) {
           title="No coding agent is connected"
           description={
             <>
-              Set <code className={monoClass}>SHELLEY_URL</code> to your Shelley server and restart,
-              or add the Claude plan in{" "}
-              <Link to="/settings/models" className="text-foreground underline underline-offset-2">
-                Settings → Models
-              </Link>
-              . See docs/features/code.md.
+              Turn on Sandbox in{" "}
+              <Link
+                to="/settings/features"
+                className="text-foreground underline underline-offset-2"
+              >
+                Settings → Features
+              </Link>{" "}
+              and restart. See docs/features/code.md.
             </>
           }
         />

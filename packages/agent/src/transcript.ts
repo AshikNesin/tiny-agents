@@ -14,6 +14,7 @@ import type {
 import type { GateUserMessage } from "./policy";
 import { finishedToolRow, liveToolRow, type LiveTool } from "./tool-call-row";
 import { sentTextsOf } from "./toolkits/message-owner";
+import { record } from "@tiny-agents/std";
 
 export interface RawChat {
   entries: readonly EntryRecord[];
@@ -49,6 +50,24 @@ function textOf(content: unknown): string {
 }
 
 export const CHAT_USER_ENTRY = "chat.user";
+
+export const CHAT_POST_ENTRY = "chat.post";
+
+function postedOf(entry: EntryRecord): ChatMessage | undefined {
+  const data = record(entry.data);
+  const text = typeof data?.text === "string" ? data.text : "";
+  if (!text) return undefined;
+  const requestId = typeof data?.requestId === "string" ? data.requestId : undefined;
+  return {
+    id: `e${entry.id}`,
+    role: "assistant",
+    text,
+    posted: true,
+    ...(requestId ? { requestId } : {}),
+    status: "done",
+    createdAt: typeof data?.sentAt === "number" ? data.sentAt : 0,
+  };
+}
 
 export function userMessagesOf(entries: readonly EntryRecord[]): GateUserMessage[] {
   return entries
@@ -185,10 +204,28 @@ export function queuedOf(
   return out;
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+export interface ToolImage {
+  data: string;
+  mimeType: string;
+}
+
+function imagesOf(message: ToolResultMessage): ToolImage[] {
+  return message.content.flatMap((block) =>
+    block.type === "image" ? [{ data: block.data, mimeType: block.mimeType }] : [],
+  );
+}
+
+export function toolImageOf(
+  entries: readonly EntryRecord[],
+  callId: string,
+): ToolImage | undefined {
+  for (const entry of entries) {
+    const message = entry.kind === "pi.tool-result" ? entry.model?.[0] : undefined;
+    if (message?.role === "toolResult" && message.toolCallId === callId) {
+      return imagesOf(message)[0];
+    }
+  }
+  return undefined;
 }
 
 function toolCallView(
@@ -207,6 +244,7 @@ function toolCallView(
     const { message, diagnostics } = result;
     return {
       ...base,
+      ...(imagesOf(message).length > 0 ? { image: true as const } : {}),
       ...finishedToolRow({
         output: textOf(message.content),
         details: message.details,
@@ -303,7 +341,13 @@ function assistantToChat(
 
 export function deriveChat(raw: RawChat): ChatMessage[] {
   const entries = [...raw.entries].sort((a, b) => Number(a.id) - Number(b.id));
-  const visibleKinds = new Set(["pi.user", CHAT_USER_ENTRY, "pi.assistant", "pi.compaction"]);
+  const visibleKinds = new Set([
+    "pi.user",
+    CHAT_USER_ENTRY,
+    CHAT_POST_ENTRY,
+    "pi.assistant",
+    "pi.compaction",
+  ]);
   const visible = entries.filter((e) => visibleKinds.has(e.kind));
 
   const markersBeforeHead = new Map<number, ChatMessage[]>();
@@ -353,6 +397,12 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
       continue;
     }
 
+    if (entry.kind === CHAT_POST_ENTRY) {
+      const posted = postedOf(entry);
+      if (posted) out.push(posted);
+      continue;
+    }
+
     const message = firstMessage(entry);
     if (!message) continue;
 
@@ -395,10 +445,12 @@ export function deriveChat(raw: RawChat): ChatMessage[] {
   for (let i = 0; i < out.length; i++) {
     const message = out[i];
     if (message.role !== "user") continue;
-    const next = out.slice(i + 1).find((m) => m.role !== "marker");
+    const next = out.slice(i + 1).find((m) => m.role !== "marker" && !m.posted);
     if (next?.role === "assistant") continue;
     const reasonCode = raw.unanswered.get(Number(message.id.slice(1)));
-    const reply = out.slice(i + 1).find((m) => m.role !== "marker" && m.role !== "user");
+    const reply = out
+      .slice(i + 1)
+      .find((m) => m.role !== "marker" && m.role !== "user" && !m.posted);
     if (!reasonCode && reply?.role === "assistant") continue;
     if (reply === undefined && (raw.busy || raw.live)) continue;
     out[i] = {

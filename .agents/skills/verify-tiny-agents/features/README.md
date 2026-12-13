@@ -5,9 +5,9 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Baseline preconditions
 
 - A run started with `ta-verify up` (default `http://localhost:3100`), seeded with only the demo user `demo@example.com` / `demo@example.com`.
-- Faux model on (`TINY_AGENTS_FAUX=1`): bots reply `Echo: <message>`, the model picker offers `Test Model (faux)`. Scripted triggers: `/ask` (question cards), `/browse N` (browser tool rounds), `/code [project=NAME] task` (coding hand-off), `/improve` and `/improve long` (instruction-change approval), `/newbot NAME` (bot-creation approval).
+- Faux model on (`TINY_AGENTS_FAUX=1`): bots reply `Echo: <message>`, the model picker offers `Test Model (faux)`. Scripted triggers: `/ask` (question cards), `/browse N` (browser tool rounds; `/browse N shots` takes screenshots instead), `/code [project=NAME] task` (coding hand-off), `/improve` and `/improve long` (instruction-change approval), `/newbot NAME` (bot-creation approval), `/artifact html|markdown` and `/artifact markdown v1` (create, then rewrite, an artifact), `/recall KEYWORDS` (search past chats).
 - A random per-run `SECRETS_KEY` and `ADMIN_AUTH_KEY`; no AI provider keys, no Pushover (doctor fails unless push is `not_configured`), nothing from the shell or `.env`.
-- No sandbox unless `--sandbox`, no coding agent unless `--shelley`, demo user present unless `--empty`.
+- No sandbox (and so no Native coding agent) unless `--sandbox`, demo user present unless `--empty`.
 - `ta-verify doctor --run <id>` exits 0 before the first drive and after any failed drive.
 - Never drive an instance this run did not start.
 
@@ -48,13 +48,16 @@ Chats
 
 - [Chats with bots](./chats.md): create a bot, streamed reply, reload, New chat, Chat history.
 - [Past chats](./past-chats.md): titles, read-only view, continue, delete.
+- [Chat search](./chat-search.md): a bot finds a message from an earlier chat, not from a deleted one, not with memory off.
 - [Message paging](./message-paging.md): older messages load on scroll-back in live and past chats, in order, no duplicates.
 - [Chat attachments](./chat-attachments.md): images and text files, image-only sends, refused uploads.
 - [Message steering](./message-steering.md): steer, queue, withdraw and stop while a reply streams.
 - [Questions for the owner](./questions.md): `/ask` cards, answers, skip, dismiss.
+- [Assistants](./assistants.md): an outside MCP client borrows a bot's tools; pick its bot and approve in Settings → MCP.
 - [Bot settings](./bot-settings.md): edit dialog, unique names, pin, delete.
 - [Tool permissions](./tool-permissions.md): Allow/Ask/Off, approval cards, always allow.
 - [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on New chat.
+- [Artifacts](./artifacts.md): a bot's document or page in the side panel, the sandboxed frame, versions and restore.
 - [Self-improvement](./self-improve.md): `/improve` approval, Read more, the prompt really changes.
 - [Bot builder](./bot-builder.md): `/newbot` approval card with the whole new bot, deny creates nothing, approve creates the bot.
 - [Auto-review](./auto-review.md): the switch and its no-classifier behaviour.
@@ -66,9 +69,9 @@ Chats
 Work
 
 - [Tasks](./tasks.md): quick add, edit, complete, reopen, delete.
-- [Routines](./routines.md): schedule preview, paused routine, Run now, the quiet chat line.
-- [Scheduled routines](./routine-schedule.md): a routine fires on its own clock; edit, pause/resume, delete.
-- [End-to-end workflow](./workflow-e2e.md): bot + skill + vault-backed MCP connection + scheduled routine, the result in chat, wiring after reload.
+- [Routines](./routines.md): preview in the routine's zone, interval floor, Run now, ask and say messages in the chat, a failed run's card.
+- [Scheduled routines](./routine-schedule.md): the one-minute tick fires a routine on its own; its message in the chat; edit (zone too), pause/resume, delete.
+- [End-to-end workflow](./workflow-e2e.md): bot + skill + vault-backed MCP connection + scheduled routine, its message in chat and the unread mark, wiring after reload.
 - [Skills](./skills.md): create, edit, attach to bots, import, delete.
 - [Connections (MCP)](./connections.md): against a real local MCP server the journey starts.
 - [Vault](./vault.md): every item kind, step-up, masking, reveal, policy, delete.
@@ -81,21 +84,24 @@ Work
 Sandbox and code
 
 - [Terminal](./terminal.md) [`--sandbox`]: tabs, typing, re-attach, keys panel, full screen, close.
+- [Dictation](./dictation.md) [`TA_VERIFY_SPEECH_WAV`]: voice input in the composer, live words, stop.
 - [Computer](./computer.md) [`--sandbox`]: desktop, VNC live view, control, Apps menu, reset.
 - [Browser](./browser.md) [`--sandbox`]: `/browser` page and the chat panel from `/browse N`, desktop and phone.
 - [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: the Code workspace: status-grouped list, moving by key, a streamed turn, steer, queue, stop, the Changes and Pull request panes, the key list.
 - [A bot's own browser and computer](./bot-profiles.md) [`--sandbox`]: own profile, start, stream, reset, release on delete.
-- [Claude plan](./claude-plan.md): the engine-off state.
+- [Claude plan](./claude-plan.md): the engine-off state, and the plan hidden while the claude-code plugin is off.
 
 ## A full pass
 
 Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from its groups). The shared sandbox and the empty-database setup need their own instances, and parallel groups finish sooner, so it runs these in parallel (the auth rate limit is lifted on every run: `up` sets `AUTH_RATE_LIMIT_MAX=1000`):
 
-1. Three plain runs on spaced ports, each driving about a third of the non-sandbox journeys.
-2. One `up --sandbox --shelley` run for terminal, computer, browser, code and claude-plan.
-3. One `up --empty` run for setup.
+1. Plain runs on spaced ports, each driving a share of the non-sandbox journeys. The one with `models` starts with `--plugins claude-code`; `claude-plugin-off` runs on one without it.
+2. One `up --sandbox --plugins claude-code` run for terminal, computer, browser, claude-plan and the bot journeys that use the sandbox.
+3. One `up --demo-agent --fake-github --local-sandbox` run for the code journeys (not with `--aria`).
+4. One run for the journeys that need env values (Cloudflare keys, a speech recording); each reports UNREACHABLE without them.
+5. One `up --empty` run for setup.
 
-Every journey is expected to pass; a failure is a regression or a new bug.
+Every journey is expected to pass; a failure is a regression or a new bug. The script exits non-zero when any boot, doctor or journey fails. On a laptop, add `--serial`: it runs one group at a time, because the parallel pass holds every group's server, Chromium and the prod build in memory at once.
 
 ## Regression checks for fixed bugs
 

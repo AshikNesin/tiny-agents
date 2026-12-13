@@ -15,6 +15,15 @@ describe("ambiguous alternation guard", () => {
     ["(foo|bar)baz", false],
     ["(ab|cd)+", false],
     ["^[a-z]+$", false],
+    ["(\\w|a)+x", true],
+    ["(\\d|1)+x", true],
+    ["(a|.)+x", true],
+    ["(a|[^b])+x", true],
+    ["[a-c]", false],
+    ["[^b]", false],
+    ["(a|A)+x", true],
+    ["(?:a|A)+", true],
+    ["(?:a|b)+c", false],
   ])("%s -> %s", (pattern, expected) => {
     expect(ambiguousAlternation(pattern)).toBe(expected);
   });

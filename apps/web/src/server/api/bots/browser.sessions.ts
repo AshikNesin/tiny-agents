@@ -1,69 +1,70 @@
 import {
+  chooseBrowserPlace,
   createBrowserSessions,
-  createChromiumTransport,
-  createRemoteCdpTransport,
   type BrowserSessions,
   type BrowserTransport,
 } from "@tiny-agents/sandbox/browser";
-import { sandboxConnection, sandboxEndpoint, unquoteEnv } from "./sandbox-host";
+import { pluginBrowserPlaces } from "../../plugins";
+import type { AppBrowserPlace } from "./browser-place";
+import { chosenPlaceId, placeSetting } from "../options/place-settings";
 import { appEnv, type AppEnv } from "../../env";
+import { isLocale, option } from "../options/options";
+import { isTimeZone } from "../../../shared/routines-schedule";
+import { featureOn } from "../options/features";
 import { app } from "../../app-root";
 
+const FALLBACK_PLACE = "local";
+
+const inputFor = (env: AppEnv) => (place: AppBrowserPlace) => ({
+  env,
+  setting: placeSetting(place, env),
+});
+
+function browserPlace(env: AppEnv): AppBrowserPlace {
+  return chooseBrowserPlace(
+    pluginBrowserPlaces(),
+    inputFor(env),
+    chosenPlaceId("browser", env),
+    FALLBACK_PLACE,
+  );
+}
+
 function browserTransport(env: AppEnv = appEnv()): BrowserTransport {
-  const region = browserRegion(env);
-  const executable = unquoteEnv(env.BROWSER_EXECUTABLE_PATH);
-  if (executable) return createChromiumTransport({ executablePath: executable, ...region });
-  const connection = sandboxConnection(env);
-  if (connection) return createRemoteCdpTransport({ connection, ...region });
-  return createChromiumTransport(region);
+  const place = browserPlace(env);
+  return place.transport(inputFor(env)(place), browserRegion(env));
 }
 
 const DEFAULT_REGION = { locale: "en-IN", timezone: "Asia/Kolkata" };
 
 function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: string } {
-  const locale = unquoteEnv(env.BROWSER_LOCALE)?.trim();
-  const timezone = unquoteEnv(env.BROWSER_TIMEZONE)?.trim();
+  const locale = option("browserLocale", env);
+  const timezone = option("browserTimezone", env);
   return {
     locale: locale && isLocale(locale) ? locale : DEFAULT_REGION.locale,
     timezone: timezone && isTimeZone(timezone) ? timezone : DEFAULT_REGION.timezone,
   };
 }
 
-function isLocale(value: string): boolean {
-  try {
-    return Intl.getCanonicalLocales(value).length === 1;
-  } catch {
-    return false;
-  }
-}
-
-function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined {
-  if (unquoteEnv(env.BROWSER_EXECUTABLE_PATH)) {
-    return "BROWSER_EXECUTABLE_PATH runs a headless browser on this server, so there is nothing to show. Unset it and set SANDBOX_HOST for a live browser on the sandbox VM.";
-  }
-  if (!sandboxEndpoint(env)) {
-    return "Bots browse headless on this server, so there is nothing to show. Set SANDBOX_HOST for a live browser on the sandbox VM.";
-  }
-  return undefined;
+  if (!featureOn("browser")) return "Turn on Browser in Settings → Features.";
+  const place = browserPlace(env);
+  return place.liveViewHint?.(inputFor(env)(place));
 }
 
 export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {
   return (app().browserSessions ??= createBrowserSessions({
-    profilesDir: env.BROWSER_PROFILES_DIR ?? undefined,
-    idleMinutes: env.BROWSER_IDLE_MINUTES ? Number(env.BROWSER_IDLE_MINUTES) : undefined,
+    profilesDir: env.BROWSER_PROFILES_DIR,
     scale: Number(env.BROWSER_SCALE) === 1 ? 1 : 2,
-    allowedPrivateHosts: unquoteEnv(env.BROWSER_ALLOWED_PRIVATE_HOSTS) ?? undefined,
+    allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
     transport: browserTransport(env),
   }));
+}
+
+export async function restartBrowserSessions(): Promise<void> {
+  const root = app();
+  const current = root.browserSessions;
+  root.browserSessions = undefined;
+  await current?.closeAll();
 }
 
 export function setBrowserSessionsForTests(fake: BrowserSessions | undefined): void {

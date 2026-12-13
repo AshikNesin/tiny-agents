@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
@@ -19,7 +19,6 @@ import {
 import { useVaultMutations } from "../../queries/vault";
 import { defaultPolicy, PolicyForm, suggestHandle } from "../../components/vault/PolicyForm";
 import { SecretInput } from "../../components/vault/SecretInput";
-import { useStepUp } from "../../components/vault/StepUp";
 import { KIND_DEFAULT_TOOLS } from "../../../shared/vault-kinds";
 
 const AUTOCOMPLETE: Partial<Record<ValueField, string>> = {
@@ -80,13 +79,12 @@ export function ValueFieldInput({
 
 export function NewVaultItem({ kind }: { kind: VaultKind }) {
   const navigate = useNavigate();
-  const { run } = useStepUp();
   const { create } = useVaultMutations();
   const [title, setTitle] = useState("");
   const [website, setWebsite] = useState("");
   const [values, setValues] = useState<Partial<Record<ValueField, string>>>({});
-  const [policy, setPolicy] = useState<VaultPolicy>(defaultPolicy(kind));
-  const [handleTouched, setHandleTouched] = useState(false);
+  const [policy, setPolicy] = useState<VaultPolicy>(() => defaultPolicy(kind));
+  const handleTouched = useRef(false);
   const [saving, setSaving] = useState(false);
   const usesWebsite = kind === "login" || kind === "card";
 
@@ -98,19 +96,15 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
         .map((url) => url.trim())
         .filter(Boolean)
         .map((url) => (/^https?:\/\//.test(url) ? url : `https://${url}`));
-      const item = await run(() =>
-        create.mutateAsync({
-          kind,
-          title: title.trim(),
-          urls,
-          values: Object.fromEntries(Object.entries(values).filter(([, v]) => v)),
-          policy,
-        }),
-      );
-      if (item) {
-        toast.success("Saved");
-        void navigate(`/vault/items/${item.handle}`, { replace: true });
-      }
+      const item = await create.mutateAsync({
+        kind,
+        title: title.trim(),
+        urls,
+        values: Object.fromEntries(Object.entries(values).filter(([, v]) => v)),
+        policy,
+      });
+      toast.success("Saved");
+      void navigate(`/vault/items/${item.handle}`, { replace: true });
     } catch (error) {
       toast.error(apiError(error, "Couldn't save the item"));
     } finally {
@@ -129,7 +123,7 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
                 value={title}
                 onChange={(event) => {
                   setTitle(event.target.value);
-                  if (!handleTouched)
+                  if (!handleTouched.current)
                     setPolicy((prev) => ({ ...prev, handle: suggestHandle(event.target.value) }));
                 }}
                 placeholder={kind === "card" ? "Amex personal" : "GitHub"}
@@ -172,7 +166,7 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
               kind={kind}
               value={policy}
               onChange={(next) => {
-                if (next.handle !== policy.handle) setHandleTouched(true);
+                if (next.handle !== policy.handle) handleTouched.current = true;
                 setPolicy(next);
               }}
               defaultTools={KIND_DEFAULT_TOOLS[kind]}

@@ -60,7 +60,7 @@ function stillOpen(open: Opened): string[] {
 }
 
 const INSTALLED_ON_IMPORT =
-  /^(Symbol\()?(__[a-zA-Z]+|pdfjsLib|pdfjsWorker|_pdfjsTestingUtils|DOMMatrix|Path2D|ImageData|openai\.node\.[a-zA-Z0-9.]+)\)?$/;
+  /^(Symbol\()?(__[a-zA-Z]+|awslambda|pdfjsLib|pdfjsWorker|_pdfjsTestingUtils|DOMMatrix|Path2D|ImageData|openai\.node\.[a-zA-Z0-9.]+|undici\.globalDispatcher\.\d+|graceful-fs\.queue|signal-exit emitter)\)?$/;
 
 type Snapshot = {
   env: Record<string, string | undefined>;
@@ -97,7 +97,7 @@ async function settle(open: Opened, ms = 250): Promise<string[]> {
 async function stopAppServices(): Promise<void> {
   const { app } = await import("../../../apps/web/src/server/app-root");
   const { closeSandboxConnections } =
-    await import("../../../apps/web/src/server/api/bots/sandbox-host");
+    await import("../../../apps/web/src/server/api/sandbox/sandbox-host");
   const { closeAllBrowserSessions } =
     await import("../../../packages/sandbox/src/browser-sessions");
   const { closeAllComputerSessions } =
@@ -122,6 +122,8 @@ async function stopAppServices(): Promise<void> {
   if (typeof root.codeHub?.stop === "function") root.codeHub.stop();
   const { notificationService } = await import("@groot/core/notification/notification.service");
   notificationService.forgetSettings();
+  const { secretRedactor } = await import("../../../packages/agent/src/redact");
+  secretRedactor.clear();
   jobRunner.reset();
 }
 
@@ -151,7 +153,7 @@ export function guardFileIsolation(closeDatabase: () => void): void {
     if (leaks.length > 0) {
       throw new Error(
         `This file left state behind for the next file in its worker:\n  ${leaks.join("\n  ")}\n` +
-          "See docs/guides/testing.md, Isolation between files.",
+          "Set env with vi.stubEnv and globals with vi.stubGlobal, close and await every server, socket and child the file opens, and clear a timer you race against in a finally. A file whose source matches MODULE_MOCK_OR_FAKE_TIMERS in tests/isolated-suites.ts (vi.mock and its kin) runs in the server:isolated project.",
       );
     }
   }, 0);

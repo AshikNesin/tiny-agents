@@ -1,5 +1,4 @@
 import { Globe, Monitor } from "lucide-react";
-import { monoClass } from "@groot/ui";
 import type {
   BrowserStatus,
   ComputerStatus,
@@ -8,11 +7,26 @@ import type {
   PageBrowser,
   PageBrowserList,
 } from "../../../shared/api/live";
-import { botsApi } from "../../lib/bots-api";
-import { browserPageApi } from "../../lib/browser-page-api";
-import { computerApi } from "../../lib/computer-api";
 import { DESKTOP_SHORTCUTS } from "../../lib/desktop-keys";
+import { browserBotApi, browserPageApi, computerBotApi, computerPageApi } from "../../lib/live-api";
+import type { Driver } from "../../lib/live-view";
 import type { LiveSurface } from "./surface";
+
+const byBot = (api: Pick<typeof computerBotApi, "driver" | "start" | "reset">) => ({
+  driver: (id: string, driver: Driver) => api.driver({ params: { id }, body: { driver } }),
+  start: (id: string) => api.start({ params: { id } }),
+  reset: (id: string) => api.reset({ params: { id } }),
+});
+
+const byProfile = (
+  api: Pick<typeof computerPageApi, "start" | "vncTicket" | "driver" | "reset">,
+) => ({
+  start: (profile: string) => api.start({ params: { profile } }),
+  ticket: (profile: string) => api.vncTicket({ params: { profile } }),
+  driver: (profile: string, driver: Driver) =>
+    api.driver({ params: { profile }, body: { driver } }),
+  reset: (profile: string) => api.reset({ params: { profile } }),
+});
 
 export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBrowser> = {
   kind: "browser",
@@ -30,10 +44,8 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     resizeTestId: "browser-resize",
     closeLabel: "Close browser panel",
     api: {
-      status: (id) => botsApi.browserStatus(id),
-      driver: (id, driver) => botsApi.browserDriver(id, driver),
-      start: (id) => botsApi.browserStart(id),
-      reset: (id) => botsApi.browserResetProfile(id),
+      ...byBot(browserBotApi),
+      status: (id) => browserBotApi.status({ params: { id } }),
     },
     startFailed: "Failed to open the browser",
     resetCopy: (status) =>
@@ -61,6 +73,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     headlessDetail: (status) => (status.url ? { text: status.url, testId: "browser-url" } : null),
     takeTitle: (bot) => `Click and type in the browser yourself. ${bot} waits.`,
     releaseTitle: (bot) => `Hand the browser back to ${bot}`,
+    takeover: { done: "I'm done", note: "It waits until you press I'm done." },
     openPage: {
       to: (status, bot) =>
         `/browser?profile=${encodeURIComponent(status?.profile !== "own" ? "shared" : `bot-${bot.id}`)}`,
@@ -79,8 +92,8 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       title: "No live view for this browser.",
       note: (bot) => (
         <>
-          {bot} is using a headless browser on this server. Point{" "}
-          <span className={monoClass}>SANDBOX_HOST</span> at a VM to watch it and take control.
+          {bot} is using a headless browser on this server. Turn on Sandbox in Settings → Features
+          to watch it and take control.
         </>
       ),
     },
@@ -106,7 +119,11 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       "The bots' browsers on the sandbox VM. Click one to use it yourself; bots on it wait.",
     selectedKey: "tiny-agents:browser-page-profile",
     deepLink: true,
-    api: browserPageApi,
+    api: {
+      ...byProfile(browserPageApi),
+      list: () => browserPageApi.list(),
+      resize: (profile, size) => browserPageApi.resize({ params: { profile }, body: size }),
+    },
     items: (list) => list.browsers,
     withItems: (list, browsers) => ({ ...list, browsers }),
     available: (list) => list.liveView,
@@ -136,6 +153,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
     },
     tabs: { label: "Browsers", own: "own browser", errorDot: true },
     takeTitle: "Click and type in this browser yourself. Bots on it wait.",
+    takeover: { asked: "A bot asked you:", note: "It waits until you hand it back." },
     connecting: "Connecting to the browser…",
     headless: {
       title: "This browser is headless",
@@ -175,10 +193,8 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
     resizeLabel: "Resize computer panel",
     closeLabel: "Close computer panel",
     api: {
-      status: (id) => botsApi.computerStatus(id),
-      driver: (id, driver) => botsApi.computerDriver(id, driver),
-      start: (id) => botsApi.computerStart(id),
-      reset: (id) => botsApi.computerReset(id),
+      ...byBot(computerBotApi),
+      status: (id) => computerBotApi.status({ params: { id } }),
     },
     startFailed: "Failed to open the computer",
     resetCopy: (status) => {
@@ -235,7 +251,7 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
       "The bots' desktops on the sandbox VM. Click one to use it yourself; bots on it wait.",
     selectedKey: "tiny-agents:computer-desktop",
     deepLink: false,
-    api: computerApi,
+    api: { ...byProfile(computerPageApi), list: () => computerPageApi.list() },
     items: (list) => list.desktops,
     withItems: (list, desktops) => ({ ...list, desktops }),
     available: (list) => list.configured,
@@ -277,8 +293,8 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
     },
     reset: { label: "Reset desktop", title: "Close this desktop and wipe its settings" },
     apps: {
-      list: (profile) => computerApi.apps(profile),
-      open: (profile, id) => computerApi.openApp(profile, id),
+      list: (profile) => computerPageApi.apps({ params: { profile } }),
+      open: (profile, id) => computerPageApi.openApp({ params: { profile }, body: { id } }),
     },
     keys: DESKTOP_SHORTCUTS,
   },

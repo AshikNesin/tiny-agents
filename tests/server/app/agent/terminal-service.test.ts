@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { createMemoryHostKeyStore } from "../../../../packages/sandbox/src/ssh/connection";
+import { createMemoryHostKeyStore } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import {
   fakePty,
   startFakeSandboxServer,
@@ -95,6 +96,16 @@ describe("terminal service (unit)", () => {
     expect(listed.sessions).toEqual([]);
   });
 
+  it("reports unconfigured, in its caller's words, while the sandbox has a setup hint", async () => {
+    const hint =
+      "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.";
+    const connection = fakeSandboxConnection();
+    const service = createTerminalService({ connection, setupHint: hint });
+    expect(await service.status()).toEqual({ kind: "unconfigured" });
+    await expect(service.create(80, 24)).rejects.toThrow(`Sandbox is not configured. ${hint}`);
+    expect(connection.execs).toEqual([]);
+  });
+
   it("maps a dead sandbox to the unreachable status, in the connection's words", async () => {
     const unreachable =
       "Cannot reach the sandbox (getaddrinfo ENOTFOUND tiny-agents-vm). Is it online and on the tailnet?";
@@ -135,12 +146,14 @@ describe("terminal service (integration: real ssh2 client + fake SSH server)", (
         return fake;
       },
     );
-    connection = createSandboxConnection({
-      host: "127.0.0.1",
-      port: server.port,
-      user: "exedev",
-      hostKeys: createMemoryHostKeyStore(),
-    });
+    connection = createSandboxConnection(
+      sshMachine({
+        host: "127.0.0.1",
+        port: server.port,
+        user: "exedev",
+        hostKeys: createMemoryHostKeyStore(),
+      }),
+    );
     service = createTerminalService({ connection });
   });
 
@@ -250,7 +263,9 @@ describe("terminal service (integration: real ssh2 client + fake SSH server)", (
       }
       return { stderr: "unexpected", exitCode: 1 };
     });
-    const connection127 = createSandboxConnection({ host: "127.0.0.1", port: missing.port });
+    const connection127 = createSandboxConnection(
+      sshMachine({ host: "127.0.0.1", port: missing.port }),
+    );
     const service127 = createTerminalService({ connection: connection127 });
     expect(await service127.status()).toEqual({
       kind: "tmux-missing",

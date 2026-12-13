@@ -1,0 +1,1 @@
+ALTER TABLE `code_reviews` ADD `answered_request_id` text;

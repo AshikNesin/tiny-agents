@@ -1,31 +1,54 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type {
   RoutineRecord,
-  RoutineSchedule,
+  RoutineScheduleInput,
   RoutineStore,
   RoutineUpdateInput,
 } from "@tiny-agents/agent";
 import { HttpError } from "@groot/core/errors";
-import { db, routines } from "../../db";
-import { conversationOwner, isRoutineConversation } from "../bots/bots.owner";
-import { describeSchedule, formatIst, parseSchedule, scheduleSchema } from "./routines.schedule";
+import { db, routineRuns, routines } from "../../db";
+import { atFromLocalInput } from "../../../shared/routines-schedule";
+import type { RoutineData } from "../../../shared/api/routines";
+import { conversationOwner } from "../bots/bots.owner";
+import { formatIn, parseSchedule, scheduleSchema, timeZoneOf, tzSchema } from "./routines.schedule";
 import * as service from "./routines.service";
 
 const FIRE_TIMES = 3;
 
-function toRecord(routine: Awaited<ReturnType<typeof service.get>>): RoutineRecord {
+const NO_BOT_MSG = "No bot owns this conversation.";
+
+async function testOutcome(routineId: string): Promise<RoutineRecord["tested"]> {
+  const run = await db.query.routineRuns.findFirst({
+    where: and(eq(routineRuns.routineId, routineId), eq(routineRuns.trigger, "test")),
+    orderBy: desc(routineRuns.scheduledFor),
+    columns: { status: true, error: true },
+  });
+  if (!run) return undefined;
+  return {
+    status: run.status === "running" ? "running now; its message lands in this chat" : run.status,
+    detail: run.error,
+  };
+}
+
+function toRecord(routine: RoutineData, tested?: RoutineRecord["tested"]): RoutineRecord {
   const schedule = parseSchedule(routine.schedule);
   return {
     id: routine.id,
     name: routine.name,
     prompt: routine.prompt,
+    action: routine.action,
     schedule,
+    timeZone: routine.timeZone,
+    check: routine.check?.url ?? null,
     enabled: routine.enabled,
-    sentence: describeSchedule(schedule),
+    sentence: routine.scheduleDescription,
     nextFireTimes: routine.enabled
-      ? service.previewFireTimes(schedule, new Date(), FIRE_TIMES).map(formatIst)
+      ? service
+          .previewFireTimes(routine, new Date(), FIRE_TIMES)
+          .map((time) => formatIn(time, routine.timeZone))
       : [],
     nextRunAt: routine.nextRunAt?.toISOString() ?? null,
+    ...(tested ? { tested } : {}),
   };
 }
 
@@ -34,8 +57,20 @@ function reasonOf(error: unknown): string {
   throw error;
 }
 
-function checkedSchedule(schedule: RoutineSchedule): RoutineSchedule {
-  const result = scheduleSchema.safeParse(schedule);
+function checkedTz(tz: string | null | undefined): string | null | undefined {
+  if (tz === undefined || tz === null) return tz;
+  const result = tzSchema.safeParse(tz);
+  if (!result.success)
+    throw new Error(`Invalid time zone "${tz}". Use an IANA name like Europe/London.`);
+  return result.data;
+}
+
+function checkedSchedule(schedule: RoutineScheduleInput, timeZone: string) {
+  const resolved =
+    schedule.kind === "at"
+      ? { kind: "once" as const, at: atFromLocalInput(schedule.local, timeZone) }
+      : schedule;
+  const result = scheduleSchema.safeParse(resolved);
   if (result.success) return result.data;
   const notes = result.error.issues.map(
     (issue) => `${issue.path.join(".") || "schedule"}: ${issue.message}`,
@@ -43,48 +78,77 @@ function checkedSchedule(schedule: RoutineSchedule): RoutineSchedule {
   throw new Error(`Invalid schedule. ${notes.join(" ")}`);
 }
 
+async function ownBot(conversationId: number): Promise<string> {
+  const owner = await conversationOwner(conversationId);
+  if (!owner) throw new Error(NO_BOT_MSG);
+  return owner.bot.id;
+}
+
+async function routineRow(id: string) {
+  return db.query.routines.findFirst({
+    where: eq(routines.id, id),
+    columns: { botId: true, tz: true },
+  });
+}
+
 export function createRoutineStore(): RoutineStore {
   return {
     async create(conversationId, input) {
-      const owner = await conversationOwner(conversationId);
-      if (owner?.kind === "routine") throw new Error(RECURSION_MSG);
-      if (!owner) throw new Error("No bot owns this conversation.");
+      const botId = await ownBot(conversationId);
       const existing = input.idempotencyKey
         ? await db.query.routines.findFirst({
             where: eq(routines.sourceKey, input.idempotencyKey),
             columns: { id: true },
           })
         : undefined;
-      if (existing) return toRecord(await service.get(existing.id));
-      const schedule = checkedSchedule(input.schedule);
+      if (existing) {
+        return toRecord(await service.get(existing.id), await testOutcome(existing.id));
+      }
       try {
+        const tz = checkedTz(input.tz) ?? null;
+        const schedule = checkedSchedule(input.schedule, timeZoneOf({ tz }));
         const routine = await service.create({
-          botId: owner.bot.id,
+          botId,
           name: input.name,
           prompt: input.prompt,
+          action: input.action,
           schedule,
+          tz,
+          check: input.check ? { url: input.check } : null,
+          ends: input.ends ?? null,
           enabled: true,
+          test: true,
           ...(input.idempotencyKey ? { sourceKey: input.idempotencyKey } : {}),
         });
-        return toRecord(routine);
+        return toRecord(routine, await testOutcome(routine.id));
       } catch (error) {
         throw new Error(reasonOf(error), { cause: error });
       }
     },
 
     async list(conversationId) {
-      void conversationId;
-      return (await service.list()).map(toRecord);
+      const botId = await ownBot(conversationId);
+      return (await service.list())
+        .filter((routine) => routine.botId === botId)
+        .map((r) => toRecord(r));
     },
 
     async update(conversationId: number, id: string, raw: RoutineUpdateInput) {
-      if (await isRoutineConversation(conversationId)) throw new Error(RECURSION_MSG);
-      const input = {
-        ...raw,
-        ...(raw.schedule !== undefined ? { schedule: checkedSchedule(raw.schedule) } : {}),
-      };
+      const botId = await ownBot(conversationId);
+      const row = await routineRow(id);
+      if (row?.botId !== botId) return undefined;
       try {
-        return toRecord(await service.update(id, input));
+        const tz = checkedTz(raw.tz);
+        const timeZone = timeZoneOf({ tz: tz === undefined ? row.tz : tz });
+        const { schedule, check, ...rest } = raw;
+        return toRecord(
+          await service.update(id, {
+            ...rest,
+            ...(tz !== undefined ? { tz } : {}),
+            ...(schedule !== undefined ? { schedule: checkedSchedule(schedule, timeZone) } : {}),
+            ...(check !== undefined ? { check: check === null ? null : { url: check } } : {}),
+          }),
+        );
       } catch (error) {
         if (error instanceof HttpError && error.statusCode === 404) return undefined;
         throw new Error(reasonOf(error), { cause: error });
@@ -92,18 +156,15 @@ export function createRoutineStore(): RoutineStore {
     },
 
     async remove(conversationId, id) {
-      if (await isRoutineConversation(conversationId)) throw new Error(RECURSION_MSG);
-      const existing = await db.query.routines.findFirst({
-        where: eq(routines.id, id),
-        columns: { id: true },
-      });
-      if (!existing) return false;
+      const botId = await ownBot(conversationId);
+      if ((await routineRow(id))?.botId !== botId) return false;
       await service.remove(id);
       return true;
     },
 
     async runNow(conversationId, id) {
-      if (await isRoutineConversation(conversationId)) throw new Error(RECURSION_MSG);
+      const botId = await ownBot(conversationId);
+      if ((await routineRow(id))?.botId !== botId) throw new Error(`No routine with id "${id}".`);
       try {
         return await service.runNow(id);
       } catch (error) {
@@ -121,7 +182,3 @@ export function createRoutineStore(): RoutineStore {
     },
   };
 }
-
-export const RECURSION_MSG =
-  "This turn is routine-fired: a scheduled routine run cannot create or manage routines. " +
-  "Finish the routine's own work instead.";

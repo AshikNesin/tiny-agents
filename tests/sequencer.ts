@@ -9,7 +9,7 @@ const DURATIONS_FILE = path.join(REPO_ROOT, "tests/durations.json");
 export type Durations = Record<string, number>;
 
 function readDurations(file = DURATIONS_FILE): Durations {
-  return JSON.parse(readFileSync(file, "utf8")) as Durations;
+  return (JSON.parse(readFileSync(file, "utf8")) as { files: Durations }).files;
 }
 
 export function shardByDuration(

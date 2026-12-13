@@ -2,22 +2,22 @@ import { logger } from "@groot/core/logger";
 import type { Notification } from "@groot/core/notification/notifier";
 import { sanitizePeerText } from "@tiny-agents/agent";
 import type { HarnessInstance, TurnOutcome } from "@tiny-agents/code/server";
-import { threadKey } from "./code.threads";
 import { relayText } from "../bots/bots.delivery";
 import { codeUpdate } from "../notifications/notifications.events";
 import type { HandoffFinish } from "./code.bots";
+import type { TurnFinish } from "./code.finish";
 import type { CodeHub } from "./code.hub";
 import { attentionNote, reportToProject } from "./code.report";
 import {
   endsHandoff,
-  isFollowed,
   markFinishDelivered,
   oweFinish,
   owedFinishes,
   runningHandoffs,
   type OwedFinish,
   type ThreadHandoff,
-} from "./code.store";
+} from "./code.handoffs";
+import { isFollowed } from "./code.store";
 
 const RETRY_MS = 30_000;
 const FINISH_MAX = 1_500;
@@ -26,6 +26,7 @@ export interface WatcherDeps {
   hub: CodeHub;
   deliver(finish: HandoffFinish): Promise<void>;
   notify(notification: Notification): void;
+  finish(threadId: string, outcome: TurnOutcome): Promise<TurnFinish>;
   retryMs?: number;
 }
 
@@ -33,6 +34,7 @@ export function handoffFinishText(
   harness: string,
   handoff: Pick<ThreadHandoff, "threadId" | "title">,
   outcome: { text: string; failed: boolean; title?: string | null },
+  facts: readonly string[] = [],
 ): string {
   const name = outcome.title || handoff.title || handoff.threadId;
   const head = outcome.failed
@@ -44,9 +46,10 @@ export function handoffFinishText(
       ? `${text.slice(0, FINISH_MAX).trimEnd()}… (the rest is in the thread)`
       : text;
   const body = clipped ? `\n\n${clipped}` : "";
+  const tail = facts.length > 0 ? `\n\n${facts.join("\n")}` : "";
   return relayText(
     harness,
-    `${head} [Open in Code](/code/t/${encodeURIComponent(handoff.threadId)})${body}`,
+    `${head} [Open in Code](/code/t/${encodeURIComponent(handoff.threadId)})${body}${tail}`,
   );
 }
 
@@ -58,6 +61,7 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
   const { hub } = deps;
 
   const sending = new Set<string>();
+  const finishing = new Set<string>();
 
   async function send(finishes: OwedFinish[]) {
     const batches = new Map<string, OwedFinish[]>();
@@ -95,21 +99,35 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
     handoffs: ThreadHandoff[],
     outcome: TurnOutcome,
   ) {
+    if (handoffs.length === 0) return;
+    const threadId = handoffs[0]!.threadId;
+    if (finishing.has(threadId)) return;
+    finishing.add(threadId);
+    let facts: string[] = [];
+    try {
+      const finish = await deps.finish(threadId, outcome);
+      if (finish.bounced) return;
+      facts = finish.lines;
+    } catch (error) {
+      logError(error, threadId, "the check and pull request step");
+      facts = ["The check and pull request step failed here; open the thread to see the work."];
+    } finally {
+      finishing.delete(threadId);
+    }
     const owed: OwedFinish[] = [];
     for (const handoff of handoffs) {
       const finish = oweFinish(handoff, {
         requestId: `code-${handoff.id}-${outcome.cursor}`,
         harness: instance.label,
-        text: handoffFinishText(instance.label, handoff, outcome),
+        text: handoffFinishText(instance.label, handoff, outcome, facts),
       });
       if (finish) owed.push(finish);
     }
     if (owed.length > 0) await sweep();
   }
 
-  async function onTurnEnd(instance: HarnessInstance, nativeId: string, outcome: TurnOutcome) {
+  async function onTurnEnd(instance: HarnessInstance, id: string, outcome: TurnOutcome) {
     if (outcome.working) return;
-    const id = threadKey(instance.id, nativeId);
     const [handoffs, followed] = await Promise.all([runningHandoffs([id]), isFollowed(id)]);
     if (handoffs.length === 0 && !followed) return;
     await deliverFinished(instance, handoffs, outcome);
@@ -159,12 +177,13 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
 
   async function onAttention(
     instance: HarnessInstance,
-    nativeId: string,
-    text: string,
-    key: string,
+    { id, nativeId, text, key }: { id: string; nativeId: string; text: string; key: string },
   ) {
-    const id = threadKey(instance.id, nativeId);
-    const title = (await hub.list().catch(() => [])).find((t) => t.id === id)?.title ?? nativeId;
+    const threads = await hub.list().catch((error: unknown) => {
+      logError(error, id, "reading the thread's title");
+      return [];
+    });
+    const title = threads.find((t) => t.id === id)?.title ?? nativeId;
     await reportToProject(id, {
       key: `attention-${key}`,
       from: instance.label,
@@ -181,9 +200,8 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
 
   const off = hub.onEvent(({ instance, event }) => {
     if (event.type === "turn_ended") {
-      const id = threadKey(instance.id, event.nativeId);
-      void onTurnEnd(instance, event.nativeId, event.outcome).catch((error: unknown) =>
-        logError(error, id, "turn end"),
+      void onTurnEnd(instance, event.id, event.outcome).catch((error: unknown) =>
+        logError(error, event.id, "turn end"),
       );
     } else if (event.type === "connected") {
       void reconcile(instance)
@@ -191,9 +209,8 @@ export function startCodeWatcher(deps: WatcherDeps): () => void {
         .then(sweep)
         .catch(logSweep);
     } else if (event.type === "attention") {
-      const id = threadKey(instance.id, event.nativeId);
-      void onAttention(instance, event.nativeId, event.text, event.key).catch((error: unknown) =>
-        logError(error, id, "attention"),
+      void onAttention(instance, event).catch((error: unknown) =>
+        logError(error, event.id, "attention"),
       );
     }
   });

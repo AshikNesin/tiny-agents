@@ -250,15 +250,21 @@ class LiveServerTest {
         api.deleteRoutine(routine.id)
 
         val skill = api.createSkill("android-$stamp".lowercase().filter { it.isLetterOrDigit() || it == '-' }, "Used by the Android test", "Be brief.")
-        assertEquals(listOf(botId), api.updateSkill(skill.id, botIds = listOf(botId)).botIds)
+        assertTrue(skill.allBots)
+        assertTrue(api.bot(botId).skillIds.contains(skill.id))
+        assertEquals(listOf(botId), api.updateSkill(skill.id, botIds = listOf(botId), allBots = false).botIds)
         assertTrue(api.bot(botId).skillIds.contains(skill.id))
         api.deleteSkill(skill.id)
 
-        val memory = api.createMemory(botId, "Prefers window seats $stamp", "preference")
-        assertEquals("active", memory.status)
-        assertEquals("goal", api.updateMemory(memory.id, category = "goal").category)
-        api.deleteMemory(memory.id)
-        assertFalse(api.memories(botId, includeArchived = false).any { it.id == memory.id })
+        val saved = api.saveMemoryPage("bot", "topics/android-$stamp.md", "- Prefers window seats $stamp", botId = botId)
+        assertEquals(1, saved.page.revision)
+        val updated = api.saveMemoryPage("bot", saved.page.path, "- Prefers aisle seats $stamp", botId = botId, expectedRevision = 1)
+        assertEquals(2, updated.page.revision)
+        assertTrue(api.memoryPageRevisions(saved.page.id).size >= 2)
+        val undone = api.undoMemoryPage(saved.page.id)
+        assertEquals("- Prefers window seats $stamp", undone.page.content)
+        api.deleteMemoryPage(saved.page.id)
+        assertFalse(api.memoryPages().botPages[botId].orEmpty().any { it.id == saved.page.id })
     }
 
     @Test
@@ -292,12 +298,11 @@ class LiveServerTest {
         assertTrue(stepUp.token.isNotBlank() && stepUp.expiresAt > System.currentTimeMillis())
         val created = api.createVaultItem(
             vaultCreateBody("login", "Live $stamp", "example.com/login", mapOf("username" to "ana", "password" to "pw-1"), VaultPolicyDraft.defaultFor("login", "live-$stamp")),
-            stepUp.token,
         )
         try {
             assertEquals(listOf("https://example.com"), created.origins)
             api.updateVaultItem(created.handle, vaultPolicyBody("login", VaultPolicyDraft.of(created).copy(disabled = true)), stepUp.token)
-            api.updateVaultItem(created.handle, vaultValueBody("password", "pw-2"), stepUp.token)
+            api.updateVaultItem(created.handle, vaultValueBody("password", "pw-2"))
             val edited = api.vaultItem(created.handle)
             assertTrue(edited.item.disabled)
             assertEquals(listOf("https://example.com"), edited.item.origins)

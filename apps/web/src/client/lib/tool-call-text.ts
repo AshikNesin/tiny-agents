@@ -1,23 +1,31 @@
+import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "./chat-types";
-import { viewOf } from "./tool-call-view";
+import { formatDuration } from "./format";
+import { isActive, viewOf } from "./tool-call-view";
 
-export type ToolLabels = Record<string, string>;
+type ToolLabels = Record<string, string>;
 
 export interface ToolLabelCatalog {
   done: ToolLabels;
   ask: ToolLabels;
+  toolkit: ToolLabels;
 }
 
-export const NO_TOOL_LABELS: ToolLabelCatalog = { done: {}, ask: {} };
+export const NO_TOOL_LABELS: ToolLabelCatalog = { done: {}, ask: {}, toolkit: {} };
 
 export function toolLabelCatalog(
-  capabilities: { tools: { name: string; label: string; askLabel?: string }[] }[],
+  capabilities: { name: string; tools: { name: string; label: string; askLabel?: string }[] }[],
 ): ToolLabelCatalog {
   const tools = capabilities.flatMap((capability) => capability.tools);
   return {
     done: Object.fromEntries(tools.map((tool) => [tool.name, tool.label])),
     ask: Object.fromEntries(
       tools.flatMap((tool) => (tool.askLabel ? [[tool.name, tool.askLabel]] : [])),
+    ),
+    toolkit: Object.fromEntries(
+      capabilities.flatMap((capability) =>
+        capability.tools.map((tool) => [tool.name, capability.name]),
+      ),
     ),
   };
 }
@@ -50,10 +58,18 @@ export function argSummary(call: ChatToolCall): string {
   return typeof first === "string" ? first.slice(0, SUMMARY_LENGTH) : "";
 }
 
+export function stepParts(
+  call: ChatToolCall,
+  labels: ToolLabelCatalog,
+): { label: string; detail: string } {
+  const detail = argSummary(call);
+  if (call.name === "load_skill") return { label: "Loaded a skill", detail };
+  return { label: toolLabel(labels, call.name), detail };
+}
+
 export function stepTitle(call: ChatToolCall, labels: ToolLabelCatalog): string {
-  const summary = argSummary(call);
-  if (call.name === "load_skill") return `Using skill ${summary}`;
-  return `${toolLabel(labels, call.name)}${summary ? ` “${summary}”` : ""}`;
+  const { label, detail } = stepParts(call, labels);
+  return `${label}${detail ? ` “${detail}”` : ""}`;
 }
 
 const PAYLOAD_FOLD = 120;
@@ -91,6 +107,7 @@ export interface ApprovalText {
   title: string;
   facts?: ApprovalFact[];
   alwaysAllowHint: string;
+  allowEveryBotHint: string;
   foldedPayload?: string;
 }
 
@@ -99,12 +116,14 @@ export function approvalText(
   botName: string,
   labels: ToolLabelCatalog,
 ): ApprovalText {
+  call = { ...call, ...gatedCall(call) };
   const ask = toolAskLabel(labels, call.name);
   const summary = argSummary(call);
   const payload = approvalPayload(call);
   return {
     title: `${botName} wants to ${ask}${summary ? `: “${summary}”` : ""}`,
     alwaysAllowHint: `Approve, and let ${botName} ${ask} without asking`,
+    allowEveryBotHint: `Approve, and let every bot ${ask} without asking`,
     ...(call.name === "create_bot" ? { facts: newBotFacts(call.args ?? {}) } : {}),
     ...(payload.length > PAYLOAD_FOLD ? { foldedPayload: payload } : {}),
   };
@@ -139,12 +158,20 @@ export function vaultApprovalText(
   const what = vault.card ? `${vault.card.brand} ••${vault.card.last4}` : vault.label;
   const expiry = expiryText(call.expiresAt, now);
   const grantHint = `Approve and stop asking about ${vault.handle} in this chat`;
-  if (vault.tool === "run_command") {
+  if (vault.tool === "exec" || vault.tool === "run_command") {
     const env = vault.env ?? [];
     return {
       title: `${botName} wants to run a command with ${what}`,
       command: vault.target,
       description: `${env.join(", ")} ${vault.env?.length === 1 ? "is" : "are"} set for this command only, and it can reach only ${vault.hosts?.join(", ") || "nothing"}. ${botName} never sees the value, but the command can use it: check what it does.${expiry}`,
+      grantHint,
+    };
+  }
+  if (vault.tool === "browser_save_secret") {
+    const hosts = vault.hosts?.length ? ` (allowed hosts: ${vault.hosts.join(", ")})` : "";
+    return {
+      title: `${botName} wants to save ${what} from ${vault.target} to the vault`,
+      description: `The value is read straight from the page and saved under ${vault.handle}${hosts}; ${botName} never sees it.${expiry}`,
       grantHint,
     };
   }
@@ -169,10 +196,9 @@ export function credentialRequestText(
   now = Date.now(),
 ): { title: string; description: string } {
   const { credentials } = call;
-  let host = credentials.origin;
-  try {
-    host = new URL(credentials.origin).host;
-  } catch {}
+  const host = URL.canParse(credentials.origin)
+    ? new URL(credentials.origin).host
+    : credentials.origin;
   return {
     title: `${botName} needs you on ${host}`,
     description: `${credentials.title}. What you type is filled into the page and never shown to ${botName}.${expiryText(call.expiresAt, now)}`,
@@ -194,83 +220,81 @@ export function approvalNote(
   return lead;
 }
 
-export function formatDuration(ms: number): string {
-  return ms < 1000 ? `${Math.max(1, Math.round(ms))}ms` : `${(ms / 1000).toFixed(1)}s`;
-}
-
-export function formatWait(ms: number): string {
-  const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${Math.max(1, seconds)}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return seconds % 60 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`;
-  return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
-}
-
 export function durationText(call: ChatToolCall): string | undefined {
   if (call.durationMs === undefined) return undefined;
-  const waited = call.waitedMs ? ` · waited ${formatWait(call.waitedMs)} for you` : "";
+  const waited = call.waitedMs
+    ? ` · waited ${formatDuration(call.waitedMs, { precision: "seconds" })} for you`
+    : "";
   return `${formatDuration(call.durationMs)}${waited}`;
 }
 
-export type ToolStep =
-  | { kind: "call"; call: ChatToolCall; i: number }
-  | { kind: "group"; calls: ChatToolCall[]; i: number };
+const META_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
 
-export function toolSteps(calls: ChatToolCall[]): ToolStep[] {
-  const steps: ToolStep[] = [];
-  let run: ChatToolCall[] = [];
-  let start = 0;
-  const flush = () => {
-    if (run.length >= 2) steps.push({ kind: "group", calls: run, i: start });
-    else run.forEach((call, k) => steps.push({ kind: "call", call, i: start + k }));
-    run = [];
-  };
-  calls.forEach((call, i) => {
-    if (!viewOf(call).foldable) {
-      flush();
-      steps.push({ kind: "call", call, i });
-      return;
-    }
-    if (run.length === 0) start = i;
-    run.push(call);
-  });
-  flush();
-  return steps;
+function toolkitOf(name: string, labels: ToolLabelCatalog): string {
+  if (labels.toolkit[name]) return labels.toolkit[name];
+  const via = name.match(/^mcp__([a-z0-9-]+)__/);
+  return via ? via[1] : toolLabel(labels, name);
 }
 
-export function describeCalls(calls: ChatToolCall[], labels: ToolLabelCatalog): string {
-  const counts = new Map<string, number>();
-  for (const call of calls) {
-    const label = call.name === "load_skill" ? "Used a skill" : toolLabel(labels, call.name);
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  const parts = [...counts].map(([label, n]) => (n > 1 ? `${label} ×${n}` : label));
-  return parts
-    .map((part, i) => (i === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1)))
-    .join(", ");
+export function toolkitNames(calls: ChatToolCall[], labels: ToolLabelCatalog): string {
+  const names = [
+    ...new Set(
+      calls
+        .filter((call) => !META_TOOLS.has(call.name))
+        .map((call) => toolkitOf(call.name, labels)),
+    ),
+  ];
+  if (names.length === 0) return "tools";
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
-export function groupText(
-  calls: ChatToolCall[],
+export interface WorkInput {
+  status: string;
+  toolCalls: ChatToolCall[];
+  reasoning?: string;
+  startedAt: number;
+  createdAt: number;
+}
+
+export interface WorkLine {
+  title: string;
+  live: boolean;
+  failed?: string;
+  duration?: string;
+}
+
+export function workLine(
+  work: WorkInput,
   labels: ToolLabelCatalog,
-): { title: string; failed?: string; duration?: string } {
+  now = Date.now(),
+): WorkLine | null {
+  const calls = work.toolCalls;
+  if (calls.length === 0 && !work.reasoning) return null;
   const failed = calls.filter((call) => viewOf(call).phase === "failed").length;
-  const duration = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+  const failedText = failed > 0 ? { failed: `· ${failed} failed` } : {};
+  if (work.status === "streaming") {
+    const active = calls.findLast(isActive);
+    return {
+      title: active ? stepTitle(active, labels) : "Thinking…",
+      live: true,
+      ...failedText,
+      duration: formatDuration(Math.max(0, now - work.startedAt), { precision: "seconds" }),
+    };
+  }
+  const toolTime = calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+  const elapsed = Math.max(toolTime, work.createdAt - work.startedAt);
+  const title =
+    calls.length === 0
+      ? "Thought"
+      : calls.length === 1
+        ? stepTitle(calls[0], labels)
+        : `Used ${toolkitNames(calls, labels)} (${calls.length} actions)`;
   return {
-    title: describeCalls(calls, labels),
-    ...(failed > 0 ? { failed: `· ${failed} failed` } : {}),
-    ...(duration > 0 ? { duration: formatDuration(duration) } : {}),
+    title,
+    live: false,
+    ...failedText,
+    ...(elapsed > 0 ? { duration: formatDuration(elapsed) } : {}),
   };
-}
-
-export function workFold(
-  message: { status: string; toolCalls?: ChatToolCall[]; reasoning?: string },
-  labels: ToolLabelCatalog,
-): { title: string; failed?: string; duration?: string } | null {
-  if (message.status === "streaming") return null;
-  const calls = message.toolCalls ?? [];
-  if (calls.length === 0 || calls.some((call) => !viewOf(call).foldable)) return null;
-  if (toolSteps(calls).length + (message.reasoning ? 1 : 0) < 2) return null;
-  const text = groupText(calls, labels);
-  return { ...text, title: `Worked: ${text.title.charAt(0).toLowerCase()}${text.title.slice(1)}` };
 }

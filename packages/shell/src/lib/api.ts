@@ -61,7 +61,7 @@ type Params = Record<string, unknown>;
 
 const BASE_URL = "/api/v1";
 
-function buildUrl(path: string, params?: Params): string {
+export function buildUrl(path: string, params?: Params): string {
   const url = /^https?:/.test(path) ? path : `${BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
   if (!params) return url;
   const search = new URLSearchParams();
@@ -200,6 +200,11 @@ class ApiClient {
 
   async getBlob(url: string, params?: Params): Promise<Blob> {
     const response = await this.send("GET", url, { params });
+    return response.blob();
+  }
+
+  async postBlob(url: string, headers?: Record<string, string>): Promise<Blob> {
+    const response = await this.send("POST", url, { headers });
     return response.blob();
   }
 

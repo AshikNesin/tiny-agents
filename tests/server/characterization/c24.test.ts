@@ -5,12 +5,9 @@ import { storageService } from "@groot/core/storage";
 import { db, providers, uploads, vaultItems, vaultValues } from "../../../apps/web/src/server/db";
 import { createAccount } from "../../../apps/web/src/server/api/models/models.service";
 import { createAccountSchema } from "../../../apps/web/src/server/api/models/models.schema";
-import { setReadBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
+import { setVaultBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
 import { createLocalBackend } from "../../../apps/web/src/server/api/vault/backends/local";
-import {
-  createItem,
-  setWriteBackendsForTests,
-} from "../../../apps/web/src/server/api/vault/vault.admin.service";
+import { createItem } from "../../../apps/web/src/server/api/vault/vault.admin.service";
 import { createItemSchema } from "../../../apps/web/src/server/api/vault/vault.schema";
 import { createUpload } from "../../../apps/web/src/server/api/uploads/uploads.service";
 import { FAUX_PROVIDER_ID } from "../../../apps/web/src/server/api/models/models.config";
@@ -28,16 +25,14 @@ let local: ReturnType<typeof createLocalBackend>;
 beforeEach(async () => {
   await db.delete(vaultValues);
   local = createLocalBackend();
-  setReadBackendsForTests(new Map([["local", local]]));
-  setWriteBackendsForTests(new Map([["local", local]]));
+  setVaultBackendsForTests(new Map([["local", local]]));
   await db.delete(vaultItems);
 });
 afterEach(async () => {
   for (const table of ["providers", "vault_items", "uploads"]) {
     db.run(sql.raw(`DROP TRIGGER IF EXISTS temp.c24_refuse_${table}`));
   }
-  setReadBackendsForTests(undefined);
-  setWriteBackendsForTests(undefined);
+  setVaultBackendsForTests(undefined);
   await db.delete(vaultItems);
 });
 
@@ -70,7 +65,7 @@ describe("C24: a failed second step", () => {
     expect((await local.listCandidates()).items).toHaveLength(1);
   });
 
-  it("vault item: the stored value stays when its row is refused", async () => {
+  it("vault item: the stored value is removed when its row is refused", async () => {
     refuseInserts("vault_items");
     const input = createItemSchema.parse({
       kind: "login",
@@ -82,9 +77,8 @@ describe("C24: a failed second step", () => {
     await expect(createItem(input)).rejects.toThrow("c24: vault_items insert refused");
 
     expect(await db.select().from(vaultItems)).toEqual([]);
-    const orphans = await unlinkedValues();
-    expect(orphans).toHaveLength(1);
-    expect((await local.listCandidates()).items[0]).toMatchObject({ title: "GitHub" });
+    expect(await unlinkedValues()).toEqual([]);
+    expect((await local.listCandidates()).items).toEqual([]);
   });
 
   it("upload: the stored original stays when its row is refused", async () => {
@@ -109,7 +103,7 @@ describe("C24: a failed second step", () => {
     ).toEqual([]);
   });
 
-  it("upload: an image that will not decode leaves its original with no row, no trigger needed", async () => {
+  it("upload: an image that will not decode leaves no bytes behind", async () => {
     const before = await storageService.listFiles({ folder: "chat/" });
     const bytes = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -120,10 +114,7 @@ describe("C24: a failed second step", () => {
     ).rejects.toThrow("This image could not be decoded (corrupt or unsupported).");
 
     const after = await storageService.listFiles({ folder: "chat/" });
-    const added = after.filter((dir) => !before.some((old) => old.key === dir.key));
-    expect(added).toHaveLength(1);
-    const original = await storageService.downloadFile({ filePath: `${added[0]!.key}original` });
-    expect(Buffer.from(original.bytes).equals(bytes)).toBe(true);
+    expect(after.filter((dir) => !before.some((old) => old.key === dir.key))).toEqual([]);
     expect(await db.select().from(uploads)).toEqual([]);
   });
 });

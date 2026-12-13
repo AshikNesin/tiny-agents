@@ -1,5 +1,211 @@
 # Changelog
 
+## 0.26.2
+
+### Patch Changes
+
+- Routine runs show the new statuses: sent you a message, nothing new, needs you, skipped
+
+## 0.26.1
+
+### Patch Changes
+
+- Wire fixtures list the outside worker check and project choices endpoints; the app itself is unchanged.
+
+## 0.26.0
+
+### Minor Changes
+
+- Artifacts: a drawer list, a viewer for text, images, pages and files, and a chat card that opens it
+
+## 0.25.5
+
+### Patch Changes
+
+- Read the wire fixtures of the tools toolkit and the review file hash
+
+## 0.25.4
+
+### Patch Changes
+
+- Update Android wire fixtures for frozen tools capability (ADR 0080)
+
+## 0.25.3
+
+### Patch Changes
+
+- Saving a skill sends the revision it was opened at, so a newer edit is never overwritten.
+
+## 0.25.2
+
+### Patch Changes
+
+- Include takeover reason on browser live status
+
+## 0.25.1
+
+### Patch Changes
+
+- Wire fixture for a code review file includes its content hash
+
+## 0.25.0
+
+### Minor Changes
+
+- Support Markdown memory pages with shared USER.md and per-bot topics
+
+## 0.24.2
+
+### Patch Changes
+
+- Update memory wire fixtures for Markdown memory pages
+
+## 0.24.1
+
+### Patch Changes
+
+- The app builds again: the live view's hide delay constant was missing.
+
+## 0.24.0
+
+### Minor Changes
+
+- Tool calls and thinking show as one quiet line with a live timer, and steps show small screenshot thumbnails
+
+## 0.23.6
+
+### Patch Changes
+
+- The chat's live browser card keeps one connection while the bot browses, instead of reconnecting on each message and each browser step.
+
+## 0.23.5
+
+### Patch Changes
+
+- The request bodies the app sends are recorded by ApiPathsTest and checked against the routes on the server.
+
+## 0.23.4
+
+### Patch Changes
+
+- The vault, PR reviews, a thread's pull request, live views and their tickets, terminal tabs, uploads, connections, the Code list stream and the events feed are now parsed against recorded server responses. Fields the server leaves out are read as optional: a browser's `configured`, a changed file's `binary`, an upload's `rows` and `entries`.
+
+## 0.23.3
+
+### Patch Changes
+
+- The Android parsers are checked against the whole shape of each recorded server response, and fields the server leaves out are read as optional.
+
+## 0.23.2
+
+### Patch Changes
+
+- Tests check every API call's path against the server's routes and parse the Code thread event stream
+
+## 0.23.1
+
+### Patch Changes
+
+- Wire test fixtures follow the server's new tool group order
+
+## 0.23.0
+
+### Minor Changes
+
+- Voice input shows only when it is on in Settings, Features. Sandbox hints point there.
+
+## 0.22.2
+
+### Patch Changes
+
+- Wire fixtures now include the app's notification events, as the server sends them.
+
+## 0.22.1
+
+### Patch Changes
+
+- The Code list's setup hint names SANDBOX_HOST now that Shelley is gone.
+
+## 0.22.0
+
+### Minor Changes
+
+- Chat replies show a live browser card while the bot browses: the site, a live preview, and **Open browser** and **Take control**.
+
+## 0.21.1
+
+### Patch Changes
+
+- Unit tests parse the server's real responses for 21 endpoints
+
+## 0.21.0
+
+### Minor Changes
+
+- The drawer has one list for everything in motion: bots and Code threads that need you sit together under **Needs
+  you**, and the ones still working under **Working**. Your other bots follow under **Bots**. The separate Threads
+  section is gone; **Code** in Workspace still opens every thread.
+
+## 0.20.0
+
+### Minor Changes
+
+- **Voice input** in the chat and Code composers: tap the mic, talk, and your words appear in the message as you speak.
+  Tap again to stop. It's English only, and your Tiny Agents server transcribes it, so no audio goes anywhere else.
+
+## 0.19.0
+
+### Minor Changes
+
+- **Confirm it's you** can use your fingerprint instead of your password. Enter the password once with **Use
+  fingerprint next time** ticked; after that the app asks for your fingerprint. The passkey prompt from 0.18.0 is
+  gone.
+
+## 0.18.1
+
+### Patch Changes
+
+- **Fill it in** on a bot's sign-in request turns into **Filling…** and can't be tapped again until the page is filled, so a
+  second tap no longer fails with "This request is being filled already."
+
+## 0.18.0
+
+### Minor Changes
+
+- **Confirm it's you** uses your fingerprint or face (a passkey) before revealing, copying or deleting a vault
+  item, on Android 14 or newer. The password stays as the fallback. Adding an item, changing a value, and saving a sign-in a bot asked
+  for no longer ask at all.
+
+## 0.17.2
+
+### Patch Changes
+
+- **New chat** starts a fresh chat straight away, without asking first. The chat you leave is still in past
+  chats, where you can read or continue it.
+
+## 0.17.1
+
+### Patch Changes
+
+- The Vault screen reads the server's new 1Password backend name (`onepassword`, for 1Password service
+  accounts), so the 1Password card keeps its label and its **Move N local items here** button. The
+  **Starting** badge is gone with the bundled Connect server it described.
+
+## 0.17.0
+
+### Minor Changes
+
+- Typing `/` at the start of a chat message lists the bot's skills. Pick one and the message goes as
+  `/skill-name ...`, which tells the bot to use that skill.
+
+## 0.16.0
+
+### Minor Changes
+
+- An approval card has **Allow for every bot** next to **Always allow**, so you can let every bot use that
+  tool without asking. A skill's and a connection's screens have an **Every bot** switch, and new skills
+  reach every bot by default, bots you make later included.
+
 ## 0.15.0
 
 ### Minor Changes

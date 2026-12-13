@@ -5,6 +5,8 @@ import { applyDatabaseDefaults, openNodeAppDatabase } from "../apps/web/src/serv
 import { resealConnectionSecrets } from "../apps/web/src/server/api/connections/connection-secrets";
 import { resealLocalItems } from "../apps/web/src/server/api/vault/backends/local";
 import { importStoredSecrets } from "../apps/web/src/server/api/vault/vault.import";
+import { resealSettings } from "../apps/web/src/server/api/options/place-settings";
+import { resealHookSecrets } from "../apps/web/src/server/api/routines/routines.hooks";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (!process.env.SECRETS_KEY?.trim()) {
@@ -20,7 +22,15 @@ bootstrap({
 importStoredSecrets();
 const vault = resealLocalItems();
 const connections = await resealConnectionSecrets();
-const done = `Re-sealed ${vault.resealed} local vault item(s) and ${connections} connection secret(s).`;
+const hooks = await resealHookSecrets();
+const options = resealSettings();
+const done = `Re-sealed ${vault.resealed} local vault item(s), ${connections} connection secret(s), ${hooks} routine webhook secret(s) and ${options.resealed} saved setting key(s).`;
+if (options.skipped.length > 0) {
+  console.error(
+    `✗ ${done} ${options.skipped.length} saved setting key(s) couldn't be read (` +
+      `${options.skipped.join(", ")}); re-enter them in Settings, then run this again.`,
+  );
+}
 if (vault.skipped.length > 0) {
   console.error(
     `✗ ${done} ${vault.skipped.length} vault item(s) couldn't be read and were left as they ` +

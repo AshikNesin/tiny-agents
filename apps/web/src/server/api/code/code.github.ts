@@ -1,6 +1,7 @@
 import { createHash, createSign, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
 import { createNamespaceKv } from "@groot/core/kv";
 import {
   convertManifest,
@@ -17,7 +18,7 @@ import {
 import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { db, vaultItems } from "../../db";
 import { app } from "../../app-root";
-import { sandboxConnection } from "../bots/sandbox-host";
+import { sandboxConnection, sandboxSetupHint } from "../sandbox/sandbox-host";
 import { createAppCredential, deleteItemRow } from "../vault/vault.admin.service";
 import { resolveGitHubToken } from "../vault/vault.service";
 import { createWorkspace, type Workspace } from "./code.workspace";
@@ -89,8 +90,11 @@ function sandboxExec(connection: SandboxConnection): ExecPort {
 
 function requireSandbox(): ExecPort {
   const connection = sandboxConnection();
-  if (!connection) {
-    throw Boom.unavailable("Code projects need a sandbox (SANDBOX_HOST, or `pnpm sandbox:up`).");
+  const setupHint = sandboxSetupHint();
+  if (!connection || setupHint) {
+    throw Boom.conflict(
+      `Code projects need a sandbox. ${setupHint ?? "Set up the sandbox in Settings → Features."}`,
+    );
   }
   return sandboxExec(connection);
 }
@@ -118,6 +122,10 @@ function installationOf(project: ProjectTransport): number {
   return project.installationId;
 }
 
+function skipped(what: string, problem: string): void {
+  logger.warn({ problem }, `GitHub: skipped ${what} that does not fit its shape`);
+}
+
 function defaultServices(): CodeGitHub {
   return {
     async client(project) {
@@ -126,15 +134,17 @@ function defaultServices(): CodeGitHub {
         const auth = await gitHubApp();
         return createGitHubClient(
           createHttpsTransport({ token: () => auth.installationToken(installation) }),
+          skipped,
         );
       }
       const { tokenHandle } = await githubSettings();
       if (tokenHandle) {
         return createGitHubClient(
           createHttpsTransport({ token: () => resolveGitHubToken(tokenHandle) }),
+          skipped,
         );
       }
-      return createGitHubClient(createGhTransport(requireSandbox()));
+      return createGitHubClient(createGhTransport(requireSandbox()), skipped);
     },
     async workspace(project) {
       if (project?.transport === "app") {

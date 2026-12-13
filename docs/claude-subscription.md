@@ -17,6 +17,12 @@ account; use an API-key provider instead.
 
 You need a sandbox: `SANDBOX_HOST` (the Tailscale VM) or the local
 container from `pnpm sandbox:up` ([local sandbox](guides/local-sandbox.md)).
+Claude Code is an opt-in plugin: set `PLUGINS=claude-code` and restart.
+Without it, Claude plan models show "its plugin is off" and no bot can use
+them, the Code page has no Claude Code harness, **Check models** says the
+plugin is off, and **Sign in to Claude** is refused. Settings hides the
+Claude plan from **Add models**, and a saved Claude plan account says the
+plugin is off in place of its sign-in and settings.
 
 1. In **Settings → Models**, choose **Add models**, kind **Claude plan**,
    **Check models** and **Connect**. No key and no restart.
@@ -93,9 +99,13 @@ treat the Claude login like any other login you keep on the sandbox.
 
 ## How turns flow
 
-A model id `claude-code/<model>` (the picker labels these "uses your
-Claude plan") selects `ClaudeCodeEngine`. Every other bot stays on the
-pi-durable harness.
+A Claude plan model (the picker labels these "uses your Claude plan") runs
+on the `claude-code` engine, which the claude-code plugin installs through
+the runtime's harness socket (`claudeCodeHarness` from
+`packages/claude-code`, ADR 0060). That package is built like a third-party
+plugin: it writes its transcript and state through the host's store and runs
+every tool through the host, so approvals and hooks apply as on any bot.
+Every other bot stays on the pi-durable harness.
 
 The transcript lives in the agent store (`agent.db`), in the bot's own
 durable conversation ([ADR 0018](adr/0018-claude-plan-transcripts-are-durable-entries.md)).
@@ -183,9 +193,10 @@ watching to stop them.
 
 If you only want Claude models on API keys, do not use this
 engine and do not paste a Claude Code token anywhere. Create a normal
-console API key that spends Max-plan API credits or usage credits, and
-add it as an Anthropic account (or as the Anthropic BYOK secret in
-Cloudflare AI Gateway). Details are in [Models](features/models.md).
+console API key that spends Max-plan API credits or usage credits. Add it
+as an Anthropic account in **Settings → Models**, or store it as the
+Anthropic BYOK secret in Cloudflare AI Gateway and add the gateway account
+there instead.
 
 ## Manual smoke test
 

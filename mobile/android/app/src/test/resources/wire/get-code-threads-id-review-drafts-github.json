@@ -1,0 +1,12 @@
+[
+  {
+    "id": "<id20>",
+    "path": "src/a.ts",
+    "side": "new",
+    "startLine": 1,
+    "endLine": 1,
+    "quote": "export const a = 2;",
+    "body": "Why 2?",
+    "createdAt": "2026-11-06T06:30:00.000Z"
+  }
+]

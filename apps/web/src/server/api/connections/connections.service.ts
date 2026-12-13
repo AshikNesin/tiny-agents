@@ -1,21 +1,9 @@
-import { asc, eq, inArray } from "drizzle-orm";
-import { env } from "@groot/core/env";
+import { asc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
-import {
-  connectMcp,
-  mcpToolName,
-  type McpToolInfo,
-  type McpTransportKind,
-} from "@tiny-agents/agent";
+import { connectMcp, mcpToolName, type McpTransportKind } from "@tiny-agents/agent";
 import { checkPublicUrl } from "@tiny-agents/sandbox";
-import {
-  botConnections,
-  bots as botsTable,
-  connections,
-  db,
-  vaultItems,
-  type Connection,
-} from "../../db";
+import { connections, db, vaultItems, type Connection } from "../../db";
+import { itemBotIds, setItemReach } from "../bots/bot-reach";
 import { getConnectionManager } from "./connections.manager";
 import type {
   ConnectionData,
@@ -25,12 +13,14 @@ import type {
   ConnectionToolDetail,
   ToolCallResult,
 } from "../../../shared/api/connections";
-import { parseDisabledTools, parseTools } from "../bots/bot-toolkits";
+import { parseDisabledTools, parseTools, type CachedTool } from "../bots/bot-toolkits";
 import { createId } from "@groot/core/utils/id.utils";
 import { appEnv } from "../../env";
+import { app } from "../../app-root";
+import { mcpFetch } from "./mcp-fetch";
 import { hasSecretsKey, secretKeyProblem } from "../../crypto/secret-box";
-import { deleteOwnHeaderSecret, sealOAuthState, writeOwnHeaderSecret } from "./connection-secrets";
-import { vaultItemsChanged } from "../vault/vault.admin.service";
+import { sealOAuthState, writeOwnHeaderSecret } from "./connection-secrets";
+import { deleteOwnedItem } from "../vault/vault.owned";
 import type {
   CallToolDTO,
   CreateConnectionDTO,
@@ -39,13 +29,11 @@ import type {
   UpdateToolDTO,
 } from "./connections.schema";
 
-type Row = Connection & {
-  bots: { botId: string }[];
-};
+type Row = Connection & { botIds: string[] };
 
 type ConnectionRow = Pick<Row, "slug" | "disabledTools">;
 
-function toToolDTO(row: ConnectionRow, tool: McpToolInfo, disabled: Set<string>): ConnectionTool {
+function toToolDTO(row: ConnectionRow, tool: CachedTool, disabled: Set<string>): ConnectionTool {
   return {
     name: mcpToolName(row.slug, tool.name),
     serverName: tool.name,
@@ -70,17 +58,21 @@ function toDTO(row: Row): ConnectionData {
     hasSecret: Boolean(row.secretRef || row.secretItemId || row.secretEnc),
     secretRef: row.secretRef,
     tools: parseTools(row.toolsCache).map((tool) => toToolDTO(row, tool, disabled)),
-    botIds: row.bots.map((link) => link.botId),
+    allBots: row.allBots,
+    botIds: row.botIds,
     status: live.status,
     ...(live.error ? { error: live.error } : {}),
     createdAt: row.createdAt,
   };
 }
 
-const withBots = { bots: { columns: { botId: true } } } as const;
+async function withBotIds(rows: Connection[]): Promise<Row[]> {
+  const reach = await itemBotIds("connections", rows);
+  return rows.map((row) => ({ ...row, botIds: reach.get(row.id) ?? [] }));
+}
 
 function checkUrl(url: string): void {
-  if (env.NODE_ENV !== "production") return;
+  if (app().mcpPrivateNetwork) return;
   try {
     checkPublicUrl(url);
   } catch (error) {
@@ -111,42 +103,26 @@ async function uniqueSlug(name: string): Promise<string> {
   }
 }
 
-async function setBots(connectionId: string, botIds: string[]): Promise<void> {
-  const before = await db
-    .select()
-    .from(botConnections)
-    .where(eq(botConnections.connectionId, connectionId));
-  const bots =
-    botIds.length > 0
-      ? await db.select({ id: botsTable.id }).from(botsTable).where(inArray(botsTable.id, botIds))
-      : [];
-  db.transaction((tx) => {
-    tx.delete(botConnections).where(eq(botConnections.connectionId, connectionId)).run();
-    if (bots.length > 0) {
-      tx.insert(botConnections)
-        .values(bots.map((bot) => ({ botId: bot.id, connectionId })))
-        .run();
-    }
-  });
-  const affected = new Set([...before.map((link) => link.botId), ...bots.map((bot) => bot.id)]);
+async function setBots(connection: Connection, allBots: boolean, botIds: string[]): Promise<void> {
+  const affected = await setItemReach("connections", { id: connection.id, allBots }, botIds);
+  if (allBots !== connection.allBots) await getConnectionManager().reinstall(connection.id);
   await getConnectionManager().botsChanged(affected);
 }
 
+async function findRow(id: string): Promise<Connection> {
+  const row = await db.query.connections.findFirst({ where: eq(connections.id, id) });
+  if (!row) throw Boom.notFound("Connection not found");
+  return row;
+}
+
 export async function list(): Promise<ConnectionData[]> {
-  const rows = await db.query.connections.findMany({
-    with: withBots,
-    orderBy: asc(connections.name),
-  });
-  return rows.map(toDTO);
+  const rows = await db.query.connections.findMany({ orderBy: asc(connections.name) });
+  return (await withBotIds(rows)).map(toDTO);
 }
 
 export async function get(id: string): Promise<ConnectionData> {
-  const row = await db.query.connections.findFirst({
-    where: eq(connections.id, id),
-    with: withBots,
-  });
-  if (!row) throw Boom.notFound("Connection not found");
-  return toDTO(row);
+  const [row] = await withBotIds([await findRow(id)]);
+  return toDTO(row!);
 }
 
 export async function create(data: CreateConnectionDTO): Promise<ConnectionData> {
@@ -165,6 +141,7 @@ export async function create(data: CreateConnectionDTO): Promise<ConnectionData>
         transport: data.transport,
         authType: data.authType,
         headerName: data.authType === "header" ? (data.headerName ?? null) : null,
+        allBots: data.allBots ?? data.botIds === undefined,
         oauthEnc: manualClient
           ? sealOAuthState(connectionId, {
               client: {
@@ -180,10 +157,11 @@ export async function create(data: CreateConnectionDTO): Promise<ConnectionData>
       writeOwnHeaderSecret(tx, target, data.secret, "connections");
     }
   });
-  if (data.authType === "header" && data.secret) vaultItemsChanged();
   const id = connectionId;
   await getConnectionManager().rowChanged(id);
-  if (data.botIds) await setBots(id, data.botIds);
+  const created = await findRow(id);
+  if (data.botIds) await setBots(created, created.allBots, data.botIds);
+  else await getConnectionManager().botsChanged((await get(id)).botIds);
   return get(id);
 }
 
@@ -225,7 +203,7 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
   db.transaction((tx) => {
     const row = tx.select().from(connections).where(eq(connections.id, id)).get();
     if (!row) throw Boom.notFound("Connection not found");
-    if (dropSecret && row.secretItemId) deleteOwnHeaderSecret(tx, row.secretItemId, row.slug);
+    if (dropSecret && row.secretItemId) deleteOwnedItem(tx, row.secretItemId, row.slug);
     if (Object.keys(changes).length > 0) {
       tx.update(connections).set(changes).where(eq(connections.id, id)).run();
     }
@@ -234,21 +212,21 @@ export async function update(id: string, data: UpdateConnectionDTO): Promise<Con
       writeOwnHeaderSecret(tx, target, data.secret!, "connections");
     }
   });
-  if (writesSecret || dropSecret) vaultItemsChanged();
   if (reconnect) await getConnectionManager().rowChanged(id);
-  if (data.botIds) await setBots(id, data.botIds);
+  if (data.botIds !== undefined || data.allBots !== undefined) {
+    const row = await findRow(id);
+    await setBots(row, data.allBots ?? row.allBots, data.botIds ?? current.botIds);
+  }
   return get(id);
 }
 
 export async function remove(id: string): Promise<void> {
   const connection = await get(id);
-  const ownItem = db.transaction((tx) => {
+  db.transaction((tx) => {
     const row = tx.select().from(connections).where(eq(connections.id, id)).get();
     tx.delete(connections).where(eq(connections.id, id)).run();
-    if (row?.secretItemId) deleteOwnHeaderSecret(tx, row.secretItemId, row.slug);
-    return row?.secretItemId;
+    if (row?.secretItemId) deleteOwnedItem(tx, row.secretItemId, row.slug);
   });
-  if (ownItem) vaultItemsChanged();
   await getConnectionManager().remove(id, connection.slug, connection.botIds);
 }
 
@@ -340,6 +318,10 @@ export async function test(data: TestConnectionDTO): Promise<ConnectionTestResul
     const connection = await connectMcp({
       url: data.url,
       transport: data.transport as McpTransportKind,
+      fetch: mcpFetch({
+        allowPrivateNetwork: app().mcpPrivateNetwork,
+        secretHeader: data.headerName ?? null,
+      }),
       ...(data.headerName && data.secret ? { headers: { [data.headerName]: data.secret } } : {}),
     });
     await connection.close();

@@ -7,7 +7,7 @@ import { db } from "../../../apps/web/src/server/db";
 
 const TRACES = path.join(import.meta.dirname, "traces");
 
-type TraceStep =
+export type TraceStep =
   | { http: string; method: string; path: string; status: number; body: unknown }
   | { sse: string; path: string; frames: unknown[] }
   | { db: string; tables: Record<string, unknown[]> }
@@ -21,7 +21,7 @@ interface RequestInit {
 }
 
 export interface Recorder {
-  // oxlint-disable-next-line typescript/no-explicit-any -- each route's data differs
+  // oxlint-disable-next-line typescript/no-explicit-any
   http(name: string, path: string, init?: RequestInit): Promise<any>;
   sse(
     name: string,
@@ -38,6 +38,7 @@ const ID_PATTERNS = [
   /\bc[a-z0-9]{23,31}\b/g,
   /\b[0-9a-f]{24}\b/g,
   /\btool:\d+:[a-z0-9]+\b/g,
+  /\bart_[a-z0-9]{6}\b/g,
 ];
 
 const TIMING_KEYS = new Set(["durationMs", "waitedMs"]);
@@ -45,7 +46,7 @@ const TIMING_KEYS = new Set(["durationMs", "waitedMs"]);
 const ENTRY_ID = /^e\d+$/;
 const ENTRY_CURSOR = /\b(before=)(e\d+)\b/g;
 
-function normalize(value: unknown): unknown {
+export function normalize(value: unknown): unknown {
   const ids = new Map<string, string>();
   const name = (id: string) => {
     if (!ids.has(id)) ids.set(id, `<id${ids.size + 1}>`);
@@ -78,7 +79,7 @@ function normalize(value: unknown): unknown {
   return walk(value);
 }
 
-function createRecorder(
+export function createRecorder(
   app: TestApp,
   defaultToken: () => string,
 ): {

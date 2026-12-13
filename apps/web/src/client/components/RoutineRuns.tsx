@@ -3,29 +3,25 @@ import { Link } from "react-router-dom";
 import { CalendarClock, ChevronDown } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import { markdownToPlainText } from "../lib/plain-text";
-import { formatIst, TZ_IST } from "../../shared/routines-schedule";
+import { DEFAULT_TIME_ZONE, formatIn, isTimeZone } from "../../shared/routines-schedule";
+import { routineRunLabels } from "../../shared/machines/routine-run";
+import { MachineStatusBadge } from "./MachineStatusBadge";
 import type { RoutineRunCard } from "../lib/chat-types";
 
-const STATUS_WORD: Record<RoutineRunCard["status"], string> = {
-  succeeded: "done",
-  blocked: "needs attention",
-  failed: "failed",
-  missed: "missed",
-  cancelled: "cancelled",
-};
+const localZone = (() => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && isTimeZone(zone) ? zone : DEFAULT_TIME_ZONE;
+})();
 
 const timeOfDay = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TZ_IST,
+  timeZone: localZone,
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
 });
 
-const blockedRun = (run: RoutineRunCard) => run.status === "blocked";
-const failedRun = (run: RoutineRunCard) => run.status !== "succeeded" && !blockedRun(run);
-
-const statusClass = (run: RoutineRunCard) =>
-  cn(blockedRun(run) && "text-warning", failedRun(run) && "text-destructive");
+const blockedRun = (run: RoutineRunCard) => run.status === "needs_you";
+const failedRun = (run: RoutineRunCard) => run.status === "failed";
 
 export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
   const [open, setOpen] = useState(false);
@@ -39,7 +35,7 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        title={formatIst(latest.finishedAt)}
+        title={formatIn(latest.finishedAt, localZone)}
         className="text-muted-foreground hover:text-foreground hover:bg-accent/50 inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
       >
         <CalendarClock className="size-3 shrink-0" aria-hidden />
@@ -48,7 +44,7 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
         </span>
         <span aria-hidden>·</span>
         {runs.length === 1 ? (
-          <span className={statusClass(latest)}>{STATUS_WORD[latest.status]}</span>
+          <MachineStatusBadge plain status={latest.status} labels={routineRunLabels} />
         ) : (
           <>
             <span>ran {runs.length}×</span>
@@ -92,7 +88,7 @@ function RunDetail({ run, showName }: { run: RoutineRunCard; showName: boolean }
         {timeOfDay.format(new Date(run.finishedAt))}
         {showName ? ` · ${run.routineName}` : ""}
         {" · "}
-        <span className={statusClass(run)}>{STATUS_WORD[run.status]}</span>
+        <MachineStatusBadge plain status={run.status} labels={routineRunLabels} />
         {run.trigger === "manual" ? " · run now" : ""}
       </p>
       {output && <p className="text-foreground text-sm whitespace-pre-wrap">{output}</p>}

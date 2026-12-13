@@ -38,7 +38,7 @@ import {
   useSetConnectionTool,
 } from "../../queries/connections";
 import { onConnectionChange } from "../../store/bots";
-import { Switch } from "../../components/ui/switch";
+import { Switch } from "@groot/ui/switch";
 import { errorMessage } from "../../components/connections/connection-status";
 import {
   buildArgs,
@@ -429,7 +429,9 @@ function Playground({ tool }: { tool: ToolDetail }) {
 }
 
 export function ConnectionToolDetail({ id, tool: serverName }: { id: string; tool: string }) {
-  const { data: tool, loadError, refresh } = useConnectionTool(id, serverName);
+  const resource = useConnectionTool(id, serverName);
+  const refresh = resource.refresh;
+  const tool = resource.status === "ready" ? resource.data : null;
   const setTool = useSetConnectionTool(id, serverName);
   const { updateTool } = useConnectionMutations();
   const [saving, setSaving] = useState(false);
@@ -459,21 +461,19 @@ export function ConnectionToolDetail({ id, tool: serverName }: { id: string; too
 
   const backTo = `/connections/${id}`;
 
-  if (loadError) {
+  if (resource.status === "failed") {
     return (
       <PageLayout title="Tool" maxWidth="4xl" backTo={backTo}>
         <EmptyState
           icon={Wrench}
           title="Couldn't load tool"
-          description={loadError}
+          description={resource.loadError}
           variant="destructive"
           action={
             <>
-              <Button variant="outline" asChild>
-                <Link to={backTo}>
-                  <ArrowLeft className="size-4" />
-                  Back to connection
-                </Link>
+              <Button variant="outline" render={<Link to={backTo} />}>
+                <ArrowLeft className="size-4" />
+                Back to connection
               </Button>
               <Button onClick={() => void refresh()}>Retry</Button>
             </>
@@ -483,7 +483,7 @@ export function ConnectionToolDetail({ id, tool: serverName }: { id: string; too
     );
   }
 
-  if (!tool) {
+  if (tool === null) {
     return (
       <PageLayout title="Tool" maxWidth="4xl" backTo={backTo}>
         <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>

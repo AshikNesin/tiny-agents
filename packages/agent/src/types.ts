@@ -43,6 +43,7 @@ export interface ChatToolCall {
   credentials?: ChatCredentialRequest;
   takeover?: { status: "pending" | "released" | "expired"; reason: string };
   sources?: { url: string; title: string }[];
+  image?: true;
   code?: {
     threadId: string;
     harness: string;
@@ -52,6 +53,15 @@ export interface ChatToolCall {
   };
   questions?: OwnerQuestion[];
   answers?: OwnerAnswer[];
+  artifact?: ChatArtifactRef;
+}
+
+export interface ChatArtifactRef {
+  id: string;
+  slug: string;
+  title: string;
+  kind: string;
+  seq: number;
 }
 
 export interface ChatVaultUse {
@@ -126,6 +136,7 @@ export interface ChatMessage {
   marker?: "compaction";
   quiet?: true;
   sent?: string[];
+  posted?: true;
 }
 
 export interface QueuedMessage {

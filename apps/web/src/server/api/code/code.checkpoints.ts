@@ -1,9 +1,11 @@
 import { desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
+import { HarnessError } from "@tiny-agents/code/server";
 import { codeCheckpoints, db, type CodeCheckpoint } from "../../db";
 import { codeGitHub } from "./code.github";
-import { codeHub } from "./code.hub";
+import { codeHub, type SendLock } from "./code.hub";
 import { projectThread, threadWorktree } from "./code.projects";
+import { withSendLock } from "./code.turns";
 import { checkpointRef, type Workspace } from "./code.workspace";
 
 type CheckpointReason = "start" | "turn" | "before_revert";
@@ -17,7 +19,8 @@ export async function checkpointsOf(threadId: string): Promise<CodeCheckpoint[]>
 }
 
 export async function takeCheckpoint(
-  ws: Workspace,
+  _lock: SendLock,
+  ws: Pick<Workspace, "checkpoint" | "headSha" | "changedPaths">,
   thread: { id: string; branch: string; worktree: string },
   reason: CheckpointReason,
 ): Promise<CodeCheckpoint | undefined> {
@@ -40,11 +43,15 @@ export async function takeCheckpoint(
   return row;
 }
 
-export async function checkpointTurn(threadId: string): Promise<CodeCheckpoint | undefined> {
+export async function checkpointTurn(
+  lock: SendLock,
+  threadId: string,
+): Promise<CodeCheckpoint | undefined> {
   const found = await projectThread(threadId);
   if (!found?.thread.worktree || !found.thread.branch) return undefined;
   const ws = await codeGitHub().workspace(found.project);
   return takeCheckpoint(
+    lock,
     ws,
     { id: threadId, branch: found.thread.branch, worktree: found.thread.worktree },
     "turn",
@@ -62,6 +69,13 @@ export async function checkpointRange(threadId: string, checkpointId: string) {
   return { from: all[index + 1] ?? to, to, worktree, ws };
 }
 
+function noTurnWhenTheHarnessForgotTheThread(error: unknown): undefined {
+  if (error instanceof HarnessError && error.status === 404) return undefined;
+  throw Boom.upstreamFailed(
+    `The harness did not say whether the agent is working, so nothing was reverted: ${error instanceof Error ? error.message : String(error)}`,
+  );
+}
+
 export async function revertTo(
   threadId: string,
   checkpointId: string,
@@ -72,16 +86,17 @@ export async function revertTo(
   const thread = { id: threadId, branch, worktree };
   const working = async () => {
     const target = codeHub()?.resolve(threadId);
-    const outcome = await target?.instance.outcome(target.nativeId).catch(() => undefined);
+    const outcome = await target?.instance
+      .outcome(target.nativeId)
+      .catch(noTurnWhenTheHarnessForgotTheThread);
     return outcome?.working === true;
   };
-  const work = async (): Promise<CodeCheckpoint | undefined> => {
+  const work = async (_target: unknown, lock: SendLock): Promise<CodeCheckpoint | undefined> => {
     if (await working()) throw Boom.conflict("Stop the agent before reverting its files.");
-    const before = await takeCheckpoint(ws, thread, "before_revert");
+    const before = await takeCheckpoint(lock, ws, thread, "before_revert");
     if (await working()) throw Boom.conflict("Stop the agent before reverting its files.");
     await ws.restore(thread.worktree, checkpoint.sha);
     return before;
   };
-  const hub = codeHub();
-  return hub ? hub.serial(`send:${threadId}`, work) : work();
+  return withSendLock(threadId, work);
 }

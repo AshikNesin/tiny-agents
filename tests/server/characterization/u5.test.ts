@@ -32,8 +32,8 @@ const createBot = (name: string) =>
     token,
   });
 
-describe("U5: bot names are unique ignoring case, but message_bot matches them exactly", () => {
-  it("refuses a name differing only in case, yet cannot reach the bot by that name", async () => {
+describe("U5: bot names are unique ignoring case, and message_bot finds them the same way", () => {
+  it("refuses a name differing only in case, and reaches the bot by that name", async () => {
     expect((await createBot("Echo")).status).toBe(201);
     const clash = await createBot("echo");
     expect(clash.status).toBe(409);
@@ -50,9 +50,9 @@ describe("U5: bot names are unique ignoring case, but message_bot matches them e
         sourceKey: `sk-u5-${n}`,
       });
 
-    expect(await send("echo", 1)).toEqual({ delivered: false, reason: "unknown_bot" });
-    expect(await send("ECHO", 2)).toEqual({ delivered: false, reason: "unknown_bot" });
-    expect(await send(" Echo", 3)).toEqual({ delivered: false, reason: "unknown_bot" });
-    expect(await send("Echo", 4)).toMatchObject({ delivered: true });
+    expect(await send("echo", 1)).toMatchObject({ delivered: true });
+    expect(await send("ECHO", 2)).toMatchObject({ delivered: true });
+    expect(await send(" Echo ", 3)).toMatchObject({ delivered: true });
+    expect(await send("Echcho", 4)).toEqual({ delivered: false, reason: "unknown_bot" });
   });
 });

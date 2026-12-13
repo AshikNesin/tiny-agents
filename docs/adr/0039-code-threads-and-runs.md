@@ -1,6 +1,6 @@
 # ADR 0039: Code threads own their id, belong to a project, and record runs
 
-- Status: **accepted** (builds on [0011](0011-code-harness-adapters.md), [0020](0020-native-code-harness.md), [0021](0021-code-projects-and-worktrees.md), [0023](0023-auto-fix.md), [0024](0024-code-github-app-and-checkpoints.md))
+- Status: **accepted** (builds on [0011](0011-code-harness-adapters.md), [0020](0020-native-code-harness.md), [0021](0021-code-projects-and-worktrees.md), [0023](0023-auto-fix.md), [0024](0024-code-github-app-and-checkpoints.md)); amended by [0084](0084-code-workers-and-app-enforced-finish.md)
 - Date: 2026-11-22
 
 ## Context

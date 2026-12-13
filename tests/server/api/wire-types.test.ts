@@ -11,13 +11,13 @@ import type * as Skills from "../../../apps/web/src/shared/api/skills";
 import type * as Tasks from "../../../apps/web/src/shared/api/tasks";
 import type * as Vault from "../../../apps/web/src/shared/api/vault";
 import type * as botsSchema from "../../../apps/web/src/server/api/bots/bots.schema";
-import type * as memoriesSchema from "../../../apps/web/src/server/api/bots/memories.schema";
+import type * as memoriesSchema from "../../../apps/web/src/server/api/memories/memories.schema";
 import type * as connectionsSchema from "../../../apps/web/src/server/api/connections/connections.schema";
 import type * as modelsSchema from "../../../apps/web/src/server/api/models/models.schema";
 import type * as routinesSchema from "../../../apps/web/src/server/api/routines/routines.schema";
 import type { scheduleSchema } from "../../../apps/web/src/server/api/routines/routines.schedule";
 import type * as skillsSchema from "../../../apps/web/src/server/api/skills/skills.schema";
-import type * as tasksSchema from "../../../apps/web/src/server/api/tasks/task.schema";
+import type * as tasksSchema from "../../../apps/web/src/server/api/tasks/tasks.schema";
 import type * as vaultSchema from "../../../apps/web/src/server/api/vault/vault.schema";
 import type { Bot as ServerBot } from "../../../apps/web/src/server/api/bots/bots.conversation";
 import type { RoutineRun, VaultAuditEvent } from "../../../apps/web/src/server/db/schema";
@@ -36,11 +36,8 @@ describe("shared/api request bodies", () => {
     expectTypeOf<Bots.PinBody>().toExtend<In<typeof botsSchema.pinBotSchema>>();
     expectTypeOf<Bots.YoloBody>().toExtend<In<typeof botsSchema.yoloSchema>>();
 
-    expectTypeOf<Memories.MemoryCreateBody>().toExtend<
-      In<typeof memoriesSchema.createMemorySchema>
-    >();
-    expectTypeOf<Memories.MemoryUpdateBody>().toExtend<
-      In<typeof memoriesSchema.updateMemorySchema>
+    expectTypeOf<Memories.MemoryPageSaveBody>().toExtend<
+      In<typeof memoriesSchema.saveMemoryPageSchema>
     >();
 
     expectTypeOf<Connections.ConnectionCreateBody>().toExtend<
@@ -100,7 +97,7 @@ describe("shared/api request bodies", () => {
 
   it("name every column a handler sends as a whole row", () => {
     expectTypeOf<keyof ServerBot>().toEqualTypeOf<keyof Bots.BotData>();
-    expectTypeOf<RoutineRun>().toEqualTypeOf<Routines.RoutineRunData>();
+    expectTypeOf<Omit<RoutineRun, "checkState">>().toEqualTypeOf<Routines.RoutineRunData>();
     expectTypeOf<VaultAuditEvent>().toEqualTypeOf<Vault.VaultAuditEventData>();
   });
 

@@ -1,6 +1,6 @@
 import type { BotListEntry } from "../../shared/api/bots";
 
-export const RECENT_FOLD_LIMIT = 8;
+export const RECENT_FOLD_LIMIT = 5;
 
 export interface BotGroups {
   needsYou: BotListEntry[];
@@ -11,6 +11,9 @@ export interface BotGroups {
 
 const newestFirst = (a: BotListEntry, b: BotListEntry) =>
   b.lastActivityAt.localeCompare(a.lastActivityAt);
+
+export const isActive = (bot: BotListEntry): boolean =>
+  bot.approvals + bot.questions > 0 || bot.replying;
 
 export function groupBots(bots: BotListEntry[]): BotGroups {
   const needsYou = bots.filter((bot) => bot.approvals + bot.questions > 0).sort(newestFirst);

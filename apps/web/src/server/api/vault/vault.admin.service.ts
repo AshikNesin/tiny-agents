@@ -2,18 +2,22 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { vaultAlert } from "./vault.alerts";
-import { secretRedactor, type VaultApproval, type VaultKind } from "@tiny-agents/agent";
+import { secretRedactor, type VaultKind } from "@tiny-agents/agent";
 import { KIND_DEFAULT_TOOLS } from "../../../shared/vault-kinds";
 import { connections, db, vaultAuditEvents, vaultItems } from "../../db";
-import { app } from "../../app-root";
-import { connectConfig, primaryBackend, readBackends } from "./backends";
-import { createLocalBackend, deleteLocalItem, readLocalDraft } from "./backends/local";
-import { createConnectBackend } from "./backends/onepassword-connect";
+import { primaryBackend, readBackends, writeBackends } from "./backends";
+import {
+  backendsView,
+  candidates,
+  itemView,
+  metadataOf,
+  vaultItemsChanged,
+} from "./vault.admin.views";
+import { deleteLocalItem, readLocalDraft } from "./backends/local";
 import {
   BackendError,
   type BackendItemSummary,
   type BackendName,
-  type BackendStatus,
   type DbTx,
   type ItemDraft,
   type ValueField,
@@ -22,7 +26,6 @@ import {
 import type { CreateItemDTO, PolicyDTO, UpdateItemDTO } from "./vault.schema";
 import type { Deleted } from "../../../shared/api/common";
 import type {
-  VaultBackendView,
   VaultMoveResult,
   VaultItemData,
   VaultItemDetailData,
@@ -31,46 +34,12 @@ import type {
 } from "../../../shared/api/vault";
 import {
   audit,
-  backendStatus,
   clearStatusCache,
-  effectiveApproval,
-  effectiveTools,
   forgetAppCredential,
   normalizeOrigin,
-  toMeta,
   type VaultItemRow,
 } from "./vault.service";
-import { vaultPolicyDigest } from "./vault.policy";
-
-let adminBackends: Map<BackendName, VaultBackend> | undefined;
-
-function writeBackends(): Map<BackendName, VaultBackend> {
-  if (adminBackends) return adminBackends;
-  const map = new Map<BackendName, VaultBackend>([["local", createLocalBackend()]]);
-  const connect = connectConfig();
-  if (connect) {
-    map.set(
-      "onepassword-connect",
-      createConnectBackend({
-        host: connect.host,
-        vaultId: connect.vaultId,
-        token: connect.adminToken ?? connect.readToken ?? "",
-        writable: Boolean(connect.adminToken),
-      }),
-    );
-  }
-  adminBackends = map;
-  return map;
-}
-
-export function setWriteBackendsForTests(map: Map<BackendName, VaultBackend> | undefined): void {
-  adminBackends = map;
-  app().vault.candidates = undefined;
-}
-
-export function vaultItemsChanged(): void {
-  app().vault.candidates = undefined;
-}
+import { vaultPolicyDigest, type PolicyColumns } from "./vault.policy";
 
 function backendFor(name: string): VaultBackend {
   const backend = writeBackends().get(name as BackendName);
@@ -83,116 +52,9 @@ function backendFailure(error: unknown): never {
     if (error.code === "not_found") throw Boom.notFound(error.message);
     if (error.code === "missing_field") throw Boom.badRequest(error.message);
     if (error.code === "invalid") throw Boom.badRequest(error.message);
-    throw Boom.badGateway(error.message, undefined, error.code);
+    throw Boom.upstreamFailed(error.message, undefined, error.code);
   }
   throw error;
-}
-
-const CANDIDATES_TTL_MS = 5 * 60_000;
-const UNREADABLE_TITLE = "Unreadable item";
-
-async function candidates(force = false) {
-  const cached = app().vault.candidates;
-  if (!force && cached && Date.now() - cached.at < CANDIDATES_TTL_MS) {
-    return cached.items;
-  }
-  const items: (BackendItemSummary & { backend: BackendName })[] = [];
-  for (const [name, backend] of readBackends()) {
-    const listed = await backend.listCandidates().catch((error: unknown) => {
-      logger.warn({ backend: name, error: (error as Error).message }, "Vault listing failed");
-      return { items: [], unreadable: [] };
-    });
-    items.push(...listed.items.map((item) => ({ ...item, backend: name })));
-    if (listed.unreadable.length > 0) {
-      logger.warn(
-        { backend: name, unreadable: listed.unreadable },
-        "Vault items can't be read; listed as unreadable",
-      );
-    }
-    items.push(
-      ...listed.unreadable.map(({ externalId }) => ({
-        externalId,
-        title: UNREADABLE_TITLE,
-        kind: "other" as const,
-        urls: [],
-        hasTotp: false,
-        fields: [],
-        backend: name,
-      })),
-    );
-  }
-  app().vault.candidates = { at: Date.now(), items };
-  return items;
-}
-
-function parseList(raw: string | null): string[] {
-  try {
-    const value = JSON.parse(raw ?? "[]") as unknown;
-    return Array.isArray(value) ? (value as string[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function itemView(row: VaultItemRow): VaultItemData {
-  const meta = toMeta(row);
-  return {
-    id: row.id,
-    handle: row.handle,
-    kind: row.kind as VaultKind,
-    backend: row.backend as BackendName,
-    audience: row.audience as VaultItemData["audience"],
-    label: row.label,
-    username: row.username,
-    origins: meta.origins,
-    hosts: meta.allowedHosts,
-    inject: meta.inject ?? null,
-    tools: parseList(row.toolsJson),
-    effectiveTools: effectiveTools(row),
-    bots: row.botsJson === null ? null : parseList(row.botsJson),
-    approval: row.approval as VaultApproval,
-    effectiveApproval: effectiveApproval(row),
-    allowUnattended: row.allowUnattended,
-    whenToUse: row.whenToUse,
-    card: meta.card ?? null,
-    hasTotp: row.hasTotp,
-    disabled: row.disabled,
-    field: row.field as ValueField | null,
-    lastUsedAt: row.lastUsedAt,
-    lastUsedBy: row.lastUsedBy,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function withBundledState(name: BackendName, status: BackendStatus): BackendStatus {
-  const bundled = name === "onepassword-connect" ? app().bundledConnect?.state() : undefined;
-  if (!bundled || status.state === "ready" || status.code !== "unreachable") return status;
-  return {
-    ...status,
-    ...(bundled.state === "starting" ? { code: "starting" } : {}),
-    detail: bundled.detail,
-  };
-}
-
-async function backendsView(): Promise<VaultBackendView[]> {
-  const views: VaultBackendView[] = [];
-  for (const name of ["onepassword-connect", "local"] as BackendName[]) {
-    const read = readBackends().get(name);
-    if (!read) continue;
-    const write = writeBackends().get(name);
-    const readStatus = withBundledState(name, await backendStatus(name));
-    const writeStatus =
-      name === "local" || !write ? readStatus : withBundledState(name, await write.status());
-    views.push({
-      name,
-      configured: true,
-      read: readStatus,
-      write: writeStatus,
-      capabilities: write?.capabilities ?? read.capabilities,
-    });
-  }
-  return views;
 }
 
 export async function overview(options: { refresh?: boolean } = {}): Promise<VaultOverviewData> {
@@ -222,7 +84,7 @@ export async function overview(options: { refresh?: boolean } = {}): Promise<Vau
     items: rows.map(itemView),
     unlinked,
     kindDefaults: KIND_DEFAULT_TOOLS,
-    movableToOnePassword: writeBackends().get("onepassword-connect")?.create
+    movableToOnePassword: writeBackends().get("onepassword")?.create
       ? (await movableLocalRows()).length
       : 0,
   };
@@ -249,14 +111,6 @@ async function syncMetadata(): Promise<void> {
       }
     }
   }
-}
-
-function metadataOf(summary: BackendItemSummary) {
-  return {
-    username: summary.username ?? null,
-    cardMetaJson: summary.card ? JSON.stringify(summary.card) : null,
-    hasTotp: summary.hasTotp,
-  };
 }
 
 export async function detail(handle: string): Promise<VaultItemDetailData> {
@@ -336,6 +190,16 @@ function policyData(policy: Partial<PolicyDTO>, kind: VaultKind) {
   };
 }
 
+async function createInBackend(name: BackendName, draft: ItemDraft, policy: PolicyColumns) {
+  const backend = backendFor(name);
+  if (!backend.create) throw Boom.badRequest(`The ${name} backend is read-only`);
+  try {
+    return { backend, ...(await backend.create(draft, vaultPolicyDigest(policy))) };
+  } catch (error) {
+    backendFailure(error);
+  }
+}
+
 async function assertHandleFree(handle: string, except?: string): Promise<void> {
   const existing = await db.query.vaultItems.findFirst({ where: eq(vaultItems.handle, handle) });
   if (existing && existing.id !== except) throw Boom.conflict(`Handle "${handle}" is taken`);
@@ -343,48 +207,47 @@ async function assertHandleFree(handle: string, except?: string): Promise<void> 
 
 export async function createItem(
   input: CreateItemDTO,
-  actor: { via: "vault_ui" | "credential_request" } = { via: "vault_ui" },
+  actor: { via: "vault_ui" | "credential_request" | "browser_save_secret" } = { via: "vault_ui" },
 ): Promise<VaultItemData> {
   await assertHandleFree(input.policy.handle);
   const name = primaryBackend();
-  const backend = backendFor(name);
-  if (!backend.create) throw Boom.badRequest(`The ${name} backend is read-only`);
-  const draft: ItemDraft = {
-    kind: input.kind,
-    title: input.title,
-    urls: input.urls,
-    values: input.values,
-  };
   const origins = input.policy.origins.length > 0 ? input.policy.origins : originsFrom(input.urls);
   const policy = policyData({ ...input.policy, origins }, input.kind);
-  const digest = vaultPolicyDigest({
-    audience: "bots",
-    originsJson: policy.originsJson ?? "[]",
-    hostsJson: policy.hostsJson ?? "[]",
-    injectJson: policy.injectJson ?? null,
-  });
-  let externalId: string;
-  let summary: BackendItemSummary;
+  const { backend, externalId, summary } = await createInBackend(
+    name,
+    { kind: input.kind, title: input.title, urls: input.urls, values: input.values },
+    {
+      audience: "bots",
+      originsJson: policy.originsJson ?? "[]",
+      hostsJson: policy.hostsJson ?? "[]",
+      injectJson: policy.injectJson ?? null,
+    },
+  );
+  let inserted: VaultItemRow[];
   try {
-    externalId = await backend.create(draft, digest);
-    summary = await backend.describe(externalId);
+    inserted = await db
+      .insert(vaultItems)
+      .values({
+        handle: input.policy.handle,
+        kind: input.kind,
+        backend: name,
+        externalId,
+        label: input.policy.label ?? input.title,
+        ...policy,
+        ...metadataOf(summary),
+      })
+      .returning();
   } catch (error) {
-    backendFailure(error);
+    await backend.remove?.(externalId).catch((reason: unknown) => {
+      logger.warn({ handle: input.policy.handle, error: reason }, "Vault: stray secret kept");
+    });
+    if ((error as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") {
+      throw Boom.conflict(`Handle "${input.policy.handle}" is taken`);
+    }
+    throw error;
   }
-  const [inserted] = await db
-    .insert(vaultItems)
-    .values({
-      handle: input.policy.handle,
-      kind: input.kind,
-      backend: name,
-      externalId,
-      label: input.policy.label ?? input.title,
-      ...policy,
-      ...metadataOf(summary),
-    })
-    .returning();
-  const row = inserted!;
-  app().vault.candidates = undefined;
+  const row = inserted[0]!;
+  vaultItemsChanged();
   await audit({ item: row, handle: row.handle, tool: actor.via, target: name, outcome: "created" });
   return itemView(row);
 }
@@ -400,23 +263,17 @@ export async function createAppCredential(input: {
 }): Promise<VaultItemRow> {
   await assertHandleFree(input.handle);
   const name = input.backend ?? primaryBackend();
-  const backend = backendFor(name);
-  if (!backend.create) throw Boom.badRequest(`The ${name} backend is read-only`);
   const policy = {
     audience: "app",
     originsJson: "[]",
     hostsJson: JSON.stringify(input.hosts.map((h) => h.toLowerCase())),
     injectJson: JSON.stringify(input.inject),
   };
-  let externalId: string;
-  try {
-    externalId = await backend.create(
-      { kind: "api_key", title: input.label, urls: [], values: { value: input.value } },
-      vaultPolicyDigest(policy),
-    );
-  } catch (error) {
-    backendFailure(error);
-  }
+  const { externalId } = await createInBackend(
+    name,
+    { kind: "api_key", title: input.label, urls: [], values: { value: input.value } },
+    policy,
+  );
   const [row] = await db
     .insert(vaultItems)
     .values({
@@ -432,7 +289,7 @@ export async function createAppCredential(input: {
       approval: "allowed",
     })
     .returning();
-  app().vault.candidates = undefined;
+  vaultItemsChanged();
   await audit({
     item: row!,
     handle: row!.handle,
@@ -450,7 +307,10 @@ export async function linkItem(input: {
 }): Promise<VaultItemData> {
   await assertHandleFree(input.policy.handle);
   const backend = readBackends().get(input.backend);
-  if (!backend) throw Boom.badRequest(`The ${input.backend} backend is not configured`);
+  if (!backend)
+    throw Boom.badRequest(
+      `${input.backend === "onepassword" ? "1Password" : "The local vault"} is not configured`,
+    );
   let summary: BackendItemSummary;
   try {
     summary = await backend.describe(input.externalId);
@@ -487,7 +347,7 @@ export async function linkItem(input: {
   } catch (error) {
     backendFailure(error);
   }
-  app().vault.candidates = undefined;
+  vaultItemsChanged();
   await audit({
     item: row,
     handle: row.handle,
@@ -564,7 +424,7 @@ async function updateItemRow(
     backendFailure(error);
   }
   forgetAppCredential(row.handle);
-  app().vault.candidates = undefined;
+  vaultItemsChanged();
   await audit({
     item: updated,
     handle: updated.handle,
@@ -596,19 +456,19 @@ async function movableLocalRows(): Promise<VaultItemRow[]> {
 }
 
 export async function moveLocalItemsToOnePassword(): Promise<VaultMoveResult> {
-  const target = writeBackends().get("onepassword-connect");
+  const target = writeBackends().get("onepassword");
   if (!target?.create) {
-    throw Boom.badRequest("Set OP_CONNECT_ADMIN_TOKEN so the vault can write to 1Password");
+    throw Boom.badRequest("Set OP_SERVICE_ACCOUNT_ADMIN_TOKEN so the vault can write to 1Password");
   }
   const result: VaultMoveResult = { moved: [], failed: [] };
   for (const row of await movableLocalRows()) {
     try {
       const draft = readLocalDraft(row.externalId);
-      const externalId = await target.create(draft);
+      const { externalId } = await target.create(draft);
       db.transaction((tx) => {
         const moved = tx
           .update(vaultItems)
-          .set({ backend: "onepassword-connect", externalId, updatedAt: new Date() })
+          .set({ backend: "onepassword", externalId, updatedAt: new Date() })
           .where(
             and(
               eq(vaultItems.id, row.id),
@@ -625,7 +485,7 @@ export async function moveLocalItemsToOnePassword(): Promise<VaultMoveResult> {
         item: row,
         handle: row.handle,
         tool: "vault_ui",
-        target: "onepassword-connect",
+        target: "onepassword",
         outcome: "updated",
         reason: "moved from local to 1Password",
       });
@@ -635,7 +495,7 @@ export async function moveLocalItemsToOnePassword(): Promise<VaultMoveResult> {
       logger.warn({ handle: row.handle, error: reason }, "Vault item not moved to 1Password");
     }
   }
-  app().vault.candidates = undefined;
+  vaultItemsChanged();
   return result;
 }
 
@@ -674,7 +534,7 @@ export async function deleteItemRow(
   }
   await db.delete(vaultItems).where(eq(vaultItems.id, row.id));
   forgetAppCredential(row.handle);
-  app().vault.candidates = undefined;
+  vaultItemsChanged();
   await audit({
     handle: row.handle,
     tool: "vault_ui",

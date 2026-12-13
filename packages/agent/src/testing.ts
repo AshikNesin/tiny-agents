@@ -121,6 +121,7 @@ export async function openTestRuntime(options: TestRuntimeOptions): Promise<Agen
       fauxModelRow(TEST_MODEL_2, "Test Model 2"),
     ]),
     images: await createNodePhotonImages({ worker: false }),
+    isOwnerTurn: async () => true,
     ...rest,
     models,
     settings: { retry: { enabled: false }, ...rest.settings },

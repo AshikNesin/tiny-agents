@@ -1,6 +1,3 @@
-/**
- * @vitest-environment jsdom
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,6 +12,7 @@ import { FIXED_NOW } from "../../test-clock";
 let objects: Map<string, string>;
 let contentTypes: Map<string, string>;
 let requests: string[];
+let undated: Set<string>;
 
 function listing(folder: string): FileInfo[] {
   const folders = new Set<string>();
@@ -29,7 +27,7 @@ function listing(folder: string): FileInfo[] {
         key,
         name: rest,
         size: body.length,
-        lastModified: new Date(FIXED_NOW).toISOString(),
+        lastModified: undated.has(key) ? null : new Date(FIXED_NOW).toISOString(),
         isDirectory: false,
       });
     }
@@ -78,8 +76,24 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
       },
     });
   }
+  if (method === "GET" && path === "/storage/folders/download") {
+    const folder = url.searchParams.get("folderPath") ?? "";
+    if (folderError) return folderError;
+    if (![...objects.keys()].some((key) => key.startsWith(folder))) {
+      return errorResponse(404, "NOT_FOUND", `Folder not found: ${folder}`);
+    }
+    return new Response("PK", { status: 200, headers: { "content-type": "application/zip" } });
+  }
   return new Response("not found", { status: 404 });
 }
+
+const errorResponse = (status: number, code: string, message: string) =>
+  new Response(JSON.stringify({ success: false, error: { code, message } }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+let folderError: Response | null = null;
 
 function renderStorage(search = "") {
   const client = createShellQueryClient({ queries: { retry: false } });
@@ -116,7 +130,26 @@ async function select(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(within(rowOf(name)).getByRole("checkbox", { name: `Select ${name}` }));
 }
 
+function captureBlobs(): Blob[] {
+  const blobs: Blob[] = [];
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    writable: true,
+    value: (blob: Blob) => {
+      blobs.push(blob);
+      return `blob:http://localhost/${blobs.length}`;
+    },
+  });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    configurable: true,
+    writable: true,
+    value: () => {},
+  });
+  return blobs;
+}
+
 beforeEach(() => {
+  folderError = null;
   objects = new Map([
     ["a/one.txt", "1"],
     ["a/two.txt", "22"],
@@ -125,6 +158,7 @@ beforeEach(() => {
   ]);
   requests = [];
   contentTypes = new Map();
+  undated = new Set();
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
 });
 
@@ -143,6 +177,17 @@ describe("Storage browser", () => {
     await screen.findByText("one.txt", { selector: "td *" });
     await user.click(screen.getByRole("button", { name: "Go to root folder" }));
     await screen.findByText("root.txt", { selector: "td *" });
+  });
+
+  it("shows a dash, not 1970, for a file whose date the store does not know", async () => {
+    undated.add("root.txt");
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    const cells = within(rowOf("root.txt")).getAllByRole("cell");
+    expect(cells.map((cell) => cell.textContent)).toContain("-");
+    expect(rowOf("root.txt")).not.toHaveTextContent("1970");
+    expect(cardOf("root.txt")).not.toHaveTextContent("1970");
   });
 
   it("drops a selection made in another folder, so a path change can never delete it", async () => {
@@ -222,7 +267,10 @@ describe("Storage browser", () => {
       "Rename a.txt",
       "Delete a.txt",
     ]);
-    expect(buttonNames(rowOf("docs"))).toEqual(["Delete folder docs"]);
+    expect(buttonNames(rowOf("docs"))).toEqual([
+      "Download folder docs as ZIP",
+      "Delete folder docs",
+    ]);
   });
 
   it("asks before deleting a single file, and keeps it when cancelled", async () => {
@@ -276,6 +324,55 @@ describe("Storage browser", () => {
       }
       createObjectURL.mockRestore();
     }
+  });
+});
+
+describe("Storage folder download", () => {
+  function captureLinks() {
+    const saved: Array<{ href: string; download: string }> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push({ href: this.href, download: this.download });
+    });
+    return saved;
+  }
+
+  it("saves the ZIP the request returned, named after the folder", async () => {
+    const user = userEvent.setup();
+    const saved = captureLinks();
+    const blobs = captureBlobs();
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    await user.click(within(rowOf("a")).getByRole("button", { name: "Download folder a as ZIP" }));
+
+    await waitFor(() =>
+      expect(saved).toEqual([{ href: "blob:http://localhost/1", download: "a.zip" }]),
+    );
+    expect(await blobs[0]!.text()).toBe("PK");
+    expect(requests.filter((request) => request.includes("folders/download"))).toEqual([
+      "GET /storage/folders/download",
+    ]);
+  });
+
+  it("shows the server's error and saves nothing when the ZIP request fails", async () => {
+    folderError = errorResponse(
+      429,
+      "RATE_LIMIT_EXCEEDED",
+      "Too many storage operations from this IP, please try again later.",
+    );
+    const user = userEvent.setup();
+    const saved = captureLinks();
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    await user.click(within(rowOf("a")).getByRole("button", { name: "Download folder a as ZIP" }));
+
+    expect(
+      await screen.findByText("Too many storage operations from this IP, please try again later."),
+    ).toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 });
 

@@ -1,4 +1,57 @@
 # http://localhost:<port>/settings/appearance
+- main:
+  - link "Back to tiny-agents":
+    - /url: /chats
+  - button "Search (⌘K)"
+  - complementary:
+    - combobox "Search settings"
+    - navigation "Settings sections":
+      - text: Personal
+      - list:
+        - listitem:
+          - link "Account":
+            - /url: /settings/account
+        - listitem:
+          - link "Appearance":
+            - /url: /settings/appearance
+        - listitem:
+          - link "Security":
+            - /url: /settings/security
+      - text: App
+      - list:
+        - listitem:
+          - link "Models":
+            - /url: /settings/models
+        - listitem:
+          - link "Features":
+            - /url: /settings/features
+        - listitem:
+          - link "Tools":
+            - /url: /settings/tools
+        - listitem:
+          - link "Notifications":
+            - /url: /settings/notifications
+        - listitem:
+          - link "People":
+            - /url: /settings/people
+        - listitem:
+          - link "Configuration":
+            - /url: /settings/configuration
+        - listitem:
+          - link "Backup":
+            - /url: /settings/backup
+        - listitem:
+          - link "Updates":
+            - /url: /settings/updates
+  - main:
+    - heading "Appearance" [level=1]
+    - text: Customize how the app looks.
+    - paragraph: Theme
+    - text: Choose how the app looks on this device.
+    - group "Theme":
+      - button "Light"
+      - button "Dark" [pressed]
+      - button "System"
 - region "Notifications alt+T"
 - dialog "Command menu":
   - heading "Command menu" [level=2]
@@ -8,12 +61,14 @@
     - tab "All" [selected]
     - tab "Actions"
     - tab "Navigation"
+    - tab "Settings"
     - tab "Theme"
     - tab "Account"
   - listbox:
     - group "Actions":
       - text: Actions
-      - option "New bot" [selected]
+      - option "Toggle sidebar Ctrl B" [selected]
+      - option "New bot"
     - group "Navigation":
       - text: Navigation
       - option "Chats"
@@ -24,9 +79,24 @@
       - option "Routines"
       - option "Skills"
       - option "Memory"
+      - option "Traces"
       - option "Connections"
       - option "Vault"
       - option "Settings"
+    - group "Settings":
+      - text: Settings
+      - option "Account"
+      - option "Appearance"
+      - option "Security"
+      - option "Models"
+      - option "Features"
+      - option "Tools"
+      - option "Notifications"
+      - option "People"
+      - option "Configuration"
+      - option "Backup"
+      - option "Updates"
+      - option "Check for updates"
     - group "Theme":
       - text: Theme
       - option "Light"
@@ -35,4 +105,4 @@
     - group "Account":
       - text: Account
       - option "Log out"
-  - text: Select ↑ ↓ Tabs ← → Close Esc New bot Enter
+  - text: Select ↑ ↓ Tabs ← → Close Esc Toggle sidebar Enter

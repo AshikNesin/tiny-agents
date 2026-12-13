@@ -2,32 +2,39 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
-  - region "Bots":
-    - heading "Bots" [level=2]
-    - button "New bot"
-    - list:
+  - region "Active":
+    - heading "Active" [level=2]:
+      - button "Active" [expanded]
+    - paragraph: Working
+    - list "Working":
       - listitem:
         - link "Ask Bot fixed, replying":
           - /url: /chats/<id1>
-          - text: "Ask Bot fixed now Echo: The owner answered your questions: Q: Which stack should the project use? A: Svelte Q: Which extras do you want? A"
+          - text: "Ask Bot fixed Echo: The owner answered your questions: Q: Which stack should the project use? A: Svelte Q: Which extras do you want? A now"
           - status "Replying"
         - button "Ask Bot fixed actions"
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Ask Bot fixed menu" [level=1]:
     - button "Ask Bot fixed menu": Ask Bot fixed
   - button "Open live view"
+  - button "Past chats"
   - button "Start a new chat"
   - region "Messages":
     - log:
@@ -63,11 +70,13 @@
       - button "Copy message"
       - time: 06:30 AM
       - button "Asked you 3 questions dismissed by you"
-      - paragraph: "Echo: The owner dismissed these questions wi"
+      - paragraph: "Echo: The owner dismissed these questions withou"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Ask Bot fixed"
   - button "Add files or mention a bot"
   - button "Model": Test Model (faux)
+  - button "YOLO"
+  - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
 - region "Notifications alt+T"

@@ -4,11 +4,10 @@ import type { HarnessInstance } from "@tiny-agents/code/server";
 import { app } from "../../app-root";
 import type { DeliveryRuntime } from "../bots/bots.delivery";
 import { deliverHandoffFinish } from "./code.bots";
+import { finishTurn } from "./code.finish";
 import { createCodeHub, setCodeHub } from "./code.hub";
 import { buildHarnesses } from "./code.registry";
-import { onTurnEnded, rearmReconcilers } from "./code.pulls";
 import { startCodeWatcher } from "./code.watcher";
-import { threadKey } from "./code.threads";
 
 export function startCode(
   runtime: DeliveryRuntime,
@@ -20,23 +19,13 @@ export function startCode(
     hub,
     deliver: (finish) => deliverHandoffFinish(runtime, finish),
     notify: (notification) => notificationService.notify(notification),
+    finish: (threadId, outcome) => finishTurn(hub, threadId, outcome),
   });
-  const offPulls = hub.onEvent(({ instance, event }) => {
-    if (event.type !== "turn_ended") return;
-    const id = threadKey(instance.id, event.nativeId);
-    void onTurnEnded(id, event.outcome).catch((error: unknown) =>
-      logger.warn({ error, threadId: id }, "Code: a pass's turn end failed"),
-    );
-  });
-  void rearmReconcilers()
-    .then((armed) => armed && logger.info(`Code: re-armed ${armed} pull request reconciler(s)`))
-    .catch((error: unknown) => logger.warn({ error }, "Code: could not re-arm PR reconcilers"));
   hub.start();
   if (instances.length) {
     logger.info(`Code: ${instances.map((i) => i.label).join(", ")}`);
   }
   return () => {
-    offPulls();
     stopWatcher();
     setCodeHub(undefined);
   };

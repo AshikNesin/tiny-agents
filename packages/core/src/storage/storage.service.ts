@@ -1,6 +1,7 @@
 import { storage } from "./storage";
 import { Boom } from "../errors";
-import type { StorageBody } from "./adapter";
+import { openStream, type StorageBody } from "./adapter";
+import { zipSize, zipStream, ZipLimitError, type ZipEntry } from "./zip";
 import type { FileInfo, UploadFilesResult } from "./storage.schema";
 
 export type { FileInfo, UploadFilesResult };
@@ -138,4 +139,49 @@ export async function renameFile(params: {
   await copyFile(params);
   await storage.delete([params.oldPath]);
   return { newPath: params.newPath };
+}
+
+const FOLDER_MARKER = ".keep";
+
+export async function downloadFolder({ folderPath }: { folderPath: string }): Promise<{
+  stream: ReadableStream<Uint8Array>;
+  size: number;
+  fileName: string;
+}> {
+  const parent = folderPath.slice(0, folderPath.slice(0, -1).lastIndexOf("/") + 1);
+  const entries: Array<ZipEntry & { key: string }> = [];
+  let cursor: string | undefined;
+  do {
+    const page = await storage.list({ prefix: folderPath, cursor });
+    for (const object of page.objects) {
+      const name = object.key.slice(parent.length);
+      const isMarker = name === FOLDER_MARKER || name.endsWith(`/${FOLDER_MARKER}`);
+      entries.push({
+        key: object.key,
+        name: isMarker ? name.slice(0, -FOLDER_MARKER.length) : name,
+        size: isMarker ? 0 : object.size,
+        lastModified: object.lastModified,
+      });
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  const members = entries.filter((entry) => entry.name !== "");
+  if (members.length === 0) throw Boom.notFound(`Folder not found: ${folderPath || "/"}`);
+
+  let size: number;
+  try {
+    size = zipSize(members);
+  } catch (error) {
+    if (error instanceof ZipLimitError) throw Boom.entityTooLarge(error.message);
+    throw error;
+  }
+
+  const stream = zipStream(members, async (entry) => {
+    const { key } = entry as ZipEntry & { key: string };
+    const found = await openStream(storage, key);
+    if (!found) throw new Error(`${key} was deleted while it was being zipped`);
+    return found.body;
+  });
+  const name = folderPath.slice(parent.length, -1) || "storage";
+  return { stream, size, fileName: `${name}.zip` };
 }

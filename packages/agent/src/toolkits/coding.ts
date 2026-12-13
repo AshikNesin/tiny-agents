@@ -9,15 +9,18 @@ import { Type } from "typebox";
 import { shQuote, type SandboxConnection } from "@tiny-agents/sandbox";
 import type { Capability, CapabilitySelection, ToolPermission } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
-import { unifiedDiff } from "./coding-diff";
 import {
-  errorText,
+  applyTextEdit,
+  DEFAULT_FILE_BYTES,
+  DEFAULT_READ_LINES,
   execCapped,
   fail,
-  OUTPUT_CHARS,
+  sandboxHint,
   sandboxOrThrow,
   utf8TextOf,
+  windowOf,
 } from "./sandbox-io";
+import { errorText } from "../tool-text";
 
 const CODING_TOOLKIT = "coding";
 
@@ -65,43 +68,17 @@ export function codingResultOf(details: unknown): CodingResult {
 
 export interface CodingToolkitOptions {
   connection?: SandboxConnection;
+  setupHint?: string;
   defaultTimeoutSecs?: number;
 }
 
-const FILE_BYTES = 1_000_000;
-const READ_LINES = 2000;
 const FIND_LIMIT = 200;
 const NO_CWD = "This thread has no working directory.";
 
 const said = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
 
-const clipped = (text: string) =>
-  text.length > OUTPUT_CHARS ? `${text.slice(0, OUTPUT_CHARS)}\n… (truncated)` : text;
-
-function windowOf(text: string, offset: number, limit: number, cut: boolean): string {
-  const lines = text.split("\n");
-  if (text.endsWith("\n")) lines.pop();
-  const total = lines.length;
-  if (offset === 1 && total <= limit && text.length <= OUTPUT_CHARS && !cut) return text;
-  if (offset > total) return `[The file has ${total} lines.]`;
-  const taken: string[] = [];
-  let chars = 0;
-  for (const line of lines.slice(offset - 1, offset - 1 + limit)) {
-    if (taken.length > 0 && chars + line.length > OUTPUT_CHARS) break;
-    taken.push(line.length > OUTPUT_CHARS ? `${line.slice(0, OUTPUT_CHARS)}…` : line);
-    chars += line.length + 1;
-  }
-  const last = offset + taken.length - 1;
-  const body = taken.join("\n");
-  if (last < total) {
-    return `${body}\n\n[Lines ${offset}-${last} of ${total}. Pass offset ${last + 1} to read on.]`;
-  }
-  if (cut) return `${body}\n\n[Lines ${offset}-${last}. The file is over 1 MB: read on with bash.]`;
-  return body;
-}
-
 export function createCodingToolkit(options: CodingToolkitOptions = {}): Capability {
-  const sandbox = () => sandboxOrThrow(options.connection);
+  const sandbox = () => sandboxOrThrow(options.connection, options.setupHint);
 
   const inCwd = async (
     api: ToolExecutionApi,
@@ -125,21 +102,23 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     policy: { readOnly: true },
     description:
       "Read a text file. A relative path is under the working directory. Long files come in " +
-      `windows of ${READ_LINES} lines: pass offset (first line, from 1) and limit to read on.`,
+      `windows of ${DEFAULT_READ_LINES} lines: pass offset (first line, from 1) and limit to read on.`,
     parameters: Type.Object({
       path: Type.String({ minLength: 1, maxLength: 4096 }),
       offset: Type.Optional(Type.Integer({ minimum: 1 })),
-      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: READ_LINES })),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: DEFAULT_READ_LINES })),
     }),
     replay: "safe",
     execute: (args, api, context) =>
       inCwd(api, context, async (cwd) => {
         const file = await sandbox().readFile(posix.resolve(cwd, args.path), {
-          maxBytes: FILE_BYTES,
+          maxBytes: DEFAULT_FILE_BYTES,
         });
         const text = utf8TextOf(file);
         if (text === undefined) return said(`[binary file, ${file.size} bytes]`);
-        return said(windowOf(text, args.offset ?? 1, args.limit ?? READ_LINES, file.truncated));
+        return said(
+          windowOf(text, args.offset ?? 1, args.limit ?? DEFAULT_READ_LINES, file.truncated),
+        );
       }),
   });
 
@@ -188,26 +167,7 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     execute: (args, api, context) =>
       inCwd(api, context, async (cwd) => {
         const path = posix.resolve(cwd, args.path);
-        const file = await sandbox().readFile(path, { maxBytes: FILE_BYTES });
-        const before = file.truncated ? undefined : utf8TextOf(file);
-        if (before === undefined) {
-          return fail(`${args.path} is binary or over 1 MB. Change it with bash instead.`);
-        }
-        const pieces = before.split(args.old_text);
-        const matches = pieces.length - 1;
-        if (matches === 0) {
-          return fail(`old_text was not found in ${args.path}. Nothing was written.`);
-        }
-        if (matches > 1 && !args.replace_all) {
-          return fail(
-            `old_text matches ${matches} places in ${args.path}. Add surrounding lines to pick one, or pass replace_all. Nothing was written.`,
-          );
-        }
-        const after = pieces.join(args.new_text);
-        if (after === before) return fail("new_text is the same as old_text. Nothing was written.");
-        await sandbox().writeFile(path, after);
-        const diff = clipped(unifiedDiff(args.path, before, after));
-        return { ...said(diff), details: { diff: { path: args.path, diff } } };
+        return applyTextEdit(sandbox(), path, args.path, args);
       }),
   });
 
@@ -283,6 +243,7 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     return [
       `You are a coding agent working in ${cwd} on the owner's sandbox. Paths you give read, write, edit and find resolve against it, and bash starts there.`,
       "Read a file before you change it, make the smallest change that does the job, and say what you changed and how you checked it.",
+      "A message that starts with /<name> asks for that skill. If it is not one of your skills, read .agents/skills/<name>/SKILL.md or .claude/skills/<name>/SKILL.md here and follow it.",
       ...(CHANGING_TOOLS.some((name) => offered.has(name))
         ? []
         : [
@@ -298,8 +259,6 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
     auto: true,
     tools: [read, write, edit, bash, find],
     sections: [prompt],
-    setupHint: options.connection
-      ? undefined
-      : "Set SANDBOX_HOST to give the coding agent a sandbox.",
+    setupHint: sandboxHint(options.connection, options.setupHint),
   });
 }

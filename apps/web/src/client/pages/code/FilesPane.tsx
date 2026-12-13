@@ -8,6 +8,7 @@ import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import type { HarnessInfo } from "../../lib/code/api";
 import { projectsApi } from "../../lib/code/projects";
+import { codeKeys } from "../../lib/code/keys";
 import { useResource } from "../../queries/resource";
 import { Kbd } from "../../components/keys";
 import type { FileHit, ReviewFile } from "../../../shared/api/code";
@@ -236,13 +237,11 @@ function PathTitle({ path, status }: { path: string; status?: ReviewFile["status
 
 export function FilesPane({
   threadId,
-  refreshKey,
   focus = null,
   onFocused = noFocusToClear,
   editor,
 }: {
   threadId: string;
-  refreshKey: unknown;
   focus?: FilesFocus | null;
   onFocused?(): void;
   editor?: { harness: HarnessInfo; folder: string };
@@ -254,24 +253,24 @@ export function FilesPane({
   const textInput = useRef<HTMLInputElement>(null);
 
   const files = useResource(
-    ["code", "files", threadId, refreshKey],
-    () => projectsApi.files(threadId),
+    codeKeys.fileList(threadId),
+    () => projectsApi.files({ params: { id: threadId } }),
     "Could not list the files.",
   );
   const changed = useResource(
-    ["code", "files", threadId, "changed", refreshKey],
-    () => projectsApi.reviewFiles(threadId),
+    codeKeys.changedFiles(threadId),
+    () => projectsApi.reviewFiles({ params: { id: threadId } }),
     "Could not read what changed.",
   );
   const hits = useResource(
-    ["code", "files", threadId, "search", searched],
-    () => projectsApi.searchFiles(threadId, searched),
+    codeKeys.fileSearch(threadId, searched),
+    () => projectsApi.searchFiles({ params: { id: threadId }, query: { q: searched } }),
     "Could not search.",
     { enabled: searched.length >= 2 },
   );
   const file = useResource(
-    ["code", "files", threadId, "content", open],
-    () => projectsApi.fileContent(threadId, open!),
+    codeKeys.fileContent(threadId, open),
+    () => projectsApi.fileContent({ params: { id: threadId }, query: { path: open! } }),
     "Could not open the file.",
     { enabled: open !== null },
   );
@@ -282,7 +281,7 @@ export function FilesPane({
     onFocused();
   }, [focus, onFocused]);
 
-  const changedFiles = changed.data ?? [];
+  const changedFiles = changed.latest ?? [];
   const openStatus = changedFiles.find((entry) => entry.path === open)?.status;
   const clearSearch = () => {
     setText("");
@@ -354,17 +353,17 @@ export function FilesPane({
               <Kbd keys="s" />
             )}
           </form>
-          {files.loadError ? (
+          {files.status === "failed" ? (
             <p className="text-destructive px-3 py-2 text-xs">{files.loadError}</p>
           ) : searched ? (
-            hits.loadError ? (
+            hits.status === "failed" ? (
               <p className="text-destructive px-3 py-2 text-xs">{hits.loadError}</p>
-            ) : hits.data ? (
+            ) : hits.status === "ready" ? (
               <Hits hits={hits.data} query={searched} open={open} onOpen={setOpen} />
             ) : (
               <Spinner className="mx-3 my-2 size-3.5" />
             )
-          ) : files.data && (changed.data || changed.loadError) ? (
+          ) : files.status === "ready" && changed.status !== "loading" ? (
             <div className="flex min-h-0 flex-1 flex-col pt-1.5">
               <WorktreeTree
                 paths={files.data}
@@ -387,9 +386,9 @@ export function FilesPane({
                 <Kbd keys="p" /> finds a file by name, <Kbd keys="s" /> searches inside them.
               </p>
             </div>
-          ) : file.loadError ? (
+          ) : file.status === "failed" ? (
             <p className="text-destructive p-3 text-xs">{file.loadError}</p>
-          ) : !file.data || file.data.path !== open ? (
+          ) : file.status !== "ready" || file.data.path !== open ? (
             <Spinner className="m-3 size-3.5" />
           ) : file.data.content === null ? (
             <div className="flex flex-col">
@@ -408,10 +407,9 @@ export function FilesPane({
               content={file.data.content}
               onCancel={() => setOpen(null)}
               onSave={async (next) => {
-                await projectsApi.editFile(threadId, {
-                  path: open,
-                  original: file.data!.content!,
-                  content: next,
+                await projectsApi.editFile({
+                  params: { id: threadId },
+                  body: { path: open, original: file.data!.content!, content: next },
                 });
                 toast.success(`Saved ${open}`);
                 await file.refresh();

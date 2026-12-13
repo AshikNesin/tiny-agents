@@ -21,11 +21,12 @@ import {
   type CodingPermissionMode,
 } from "../../../../packages/agent/src/toolkits/coding";
 import type { ChatToolCall } from "../../../../packages/agent/src/types";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import {
   createSandboxConnection,
   type SandboxConnection,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import { sshMachine } from "../../../../packages/sandbox-sdk/src/ssh/machine";
 import { startFakeSandboxServer } from "../../../../packages/sandbox/src/testing-ssh-server";
 import { until } from "../../fixtures/until";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
@@ -68,7 +69,7 @@ describe("coding toolkit on the sandbox", () => {
       });
       return { stdout: ran.stdout, stderr: ran.stderr, exitCode: ran.status ?? 1 };
     });
-    connection = createSandboxConnection({ host: "127.0.0.1", port: server.port });
+    connection = createSandboxConnection(sshMachine({ host: "127.0.0.1", port: server.port }));
     mkdirSync(onSandbox("/work/src"), { recursive: true });
     mkdirSync(onSandbox("/elsewhere"), { recursive: true });
   });
@@ -438,8 +439,8 @@ describe("coding toolkit (in-memory connection)", () => {
 
     const result = await run(createCodingToolkit({ connection }), "bash", { command: "yes" });
 
-    expect(result.text).toHaveLength(30_000 + "\n… (truncated)".length);
-    expect(result.text.endsWith("\n… (truncated)")).toBe(true);
+    expect(result.text).toContain("10000 chars");
+    expect(result.text).toContain("omitted");
   });
 
   it("says a command timed out, with the limit it ran under", async () => {
@@ -475,10 +476,25 @@ describe("coding toolkit (in-memory connection)", () => {
 
     const result = await run(toolkit, "bash", { command: "ls" });
 
-    expect(toolkit.setupHint).toBe("Set SANDBOX_HOST to give the coding agent a sandbox.");
+    expect(toolkit.setupHint).toBe("Set up the sandbox in Settings → Features.");
     expect(result).toMatchObject({
       isError: true,
-      text: "Sandbox is not configured: set SANDBOX_HOST on the server.",
+      text: "Sandbox is not configured. Set up the sandbox in Settings → Features.",
+    });
+  });
+
+  it("shows the setup hint its caller gives, even with a connection", async () => {
+    const hint = "The sandbox runs on Crate but has no key.";
+    const withConnection = createCodingToolkit({
+      connection: fakeSandboxConnection(),
+      setupHint: hint,
+    });
+    const without = createCodingToolkit({ setupHint: hint });
+
+    expect(withConnection.setupHint).toBe(hint);
+    expect(await run(without, "bash", { command: "ls" })).toMatchObject({
+      isError: true,
+      text: `Sandbox is not configured. ${hint}`,
     });
   });
 

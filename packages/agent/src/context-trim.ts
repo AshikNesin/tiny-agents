@@ -3,22 +3,16 @@ import { defineExtension, GenerationTask, hook, type Extension } from "@earendil
 
 const KEEP_IMAGES = 3;
 const DROP_STEP = 10;
+const ROOMY_KEEP_IMAGES = 40;
+const ROOMY_DROP_STEP = 40;
+const MANY_IMAGE_SIDE = 2000;
+const IMAGE_BYTES = 20 * 1024 * 1024;
 
 const KEEP_PAGE_READS = 2;
 const PAGE_READ_STEP = 5;
-const PAGE_READ_TOOLS = new Set([
-  "browser_snapshot",
-  "browser_read_text",
-  "browser_navigate",
-  "browser_back",
-  "browser_click",
-  "browser_type",
-  "browser_press_key",
-  "browser_wait_for",
-  "browser_tabs",
-]);
-const SNAPSHOT_TOOLS = new Set(["browser_snapshot", "browser_read_text"]);
+const PAGE_READ_TOOLS = new Set(["browser_run", "browser_handoff"]);
 const LONG_READ_CHARS = 2_000;
+const FIRST_LINE_LIMIT = 300;
 
 export const CONTEXT_TRIM = "context-trim";
 
@@ -27,19 +21,65 @@ const DROPPED_NOTE: TextContent = {
   text: "[Older screenshot left out to save context. Take a new one if you need to see the screen.]",
 };
 
-function trimOldImages(
-  messages: readonly Message[],
-  keep: number = KEEP_IMAGES,
-  step: number = DROP_STEP,
-): readonly Message[] {
-  let total = 0;
-  for (const message of messages) {
-    if (message.role !== "toolResult") continue;
-    for (const block of message.content) if (block.type === "image") total++;
+const HEADER_CHARS = 4096;
+const WHOLE_HEADER_CHARS = 700_000;
+
+function sizeIn(bytes: Buffer): { width: number; height: number } | "more" | undefined {
+  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47) {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
   }
-  const over = total - keep;
-  if (over < step) return messages;
-  let drop = over - (over % step);
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  let at = 2;
+  while (at + 9 <= bytes.length) {
+    if (bytes[at] !== 0xff) return undefined;
+    const marker = bytes[at + 1];
+    const frame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
+    if (frame) return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return "more";
+}
+
+export function imageSize(image: ImageContent): { width: number; height: number } | undefined {
+  for (const chars of [HEADER_CHARS, WHOLE_HEADER_CHARS]) {
+    const size = sizeIn(Buffer.from(image.data.slice(0, chars), "base64"));
+    if (size !== "more") return size;
+  }
+  return undefined;
+}
+
+const fitsManyImages = (image: ImageContent): boolean => {
+  const size = imageSize(image);
+  return size !== undefined && size.width <= MANY_IMAGE_SIDE && size.height <= MANY_IMAGE_SIDE;
+};
+
+const imageBytes = (image: ImageContent): number => Math.floor((image.data.length * 3) / 4);
+
+export function trimOldImages(messages: readonly Message[]): readonly Message[] {
+  const fromTools: ImageContent[] = [];
+  let fromOwner = 0;
+  let bytes = 0;
+  let roomy = true;
+  for (const message of messages) {
+    if (message.role === "assistant" || typeof message.content === "string") continue;
+    for (const block of message.content) {
+      if (block.type !== "image") continue;
+      bytes += imageBytes(block);
+      roomy &&= fitsManyImages(block);
+      if (message.role === "toolResult") fromTools.push(block);
+      else fromOwner++;
+    }
+  }
+  const keep = roomy ? ROOMY_KEEP_IMAGES - fromOwner : KEEP_IMAGES;
+  const step = roomy ? ROOMY_DROP_STEP : DROP_STEP;
+  const over = fromTools.length - keep;
+  let drop = over < step ? 0 : Math.min(fromTools.length, over - (over % step));
+  const dropped = (count: number) =>
+    fromTools.slice(0, count).reduce((sum, image) => sum + imageBytes(image), 0);
+  while (drop < fromTools.length && bytes - dropped(drop) > IMAGE_BYTES) {
+    drop = Math.min(fromTools.length, drop + step);
+  }
+  if (drop === 0) return messages;
   return messages.map((message) => {
     if (drop === 0 || message.role !== "toolResult") return message;
     if (!message.content.some((block) => block.type === "image")) return message;
@@ -80,7 +120,7 @@ function trimOldPageReads(
     const text = message.content.find((block): block is TextContent => block.type === "text");
     const first = text?.text.split("\n")[0];
     const kept: TextContent[] =
-      first && !SNAPSHOT_TOOLS.has(message.toolName) ? [{ type: "text", text: first }] : [];
+      first && first.length <= FIRST_LINE_LIMIT ? [{ type: "text", text: first }] : [];
     return { ...message, content: [...kept, READ_DROPPED_NOTE] };
   });
 }

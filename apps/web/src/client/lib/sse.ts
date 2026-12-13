@@ -1,20 +1,158 @@
+import { apiClient } from "@groot/shell/lib/api";
+import { parseJson } from "@tiny-agents/std";
+import { z } from "zod";
+import {
+  fillPath,
+  type Endpoint,
+  type EventStream,
+  type PathParams,
+  type StreamEvent,
+} from "../../shared/api/endpoint";
+
 export interface SseConnection {
   close(): void;
 }
 
-export function subscribeSse(
+const STREAMS_PATH = "/api/v1/streams";
+
+interface Subscriber {
+  path: string;
+  onEvent: (event: unknown) => void;
+  onOpen?: () => void;
+  onDrop?: () => void;
+  onRefused?: (status: number) => void;
+}
+
+function deliver(subscriber: Subscriber, event: unknown): void {
+  try {
+    subscriber.onEvent(event);
+  } catch (error) {
+    console.error(
+      `A listener for ${subscriber.path} threw on an event; the stream stays open`,
+      error,
+    );
+  }
+}
+
+function refuse(subscriber: Subscriber, status: number): void {
+  try {
+    subscriber.onRefused?.(status);
+  } catch (error) {
+    console.error(`A listener for ${subscriber.path} threw on a refusal`, error);
+  }
+}
+
+function reportUnlessDropped(path: string, error: unknown): void {
+  if (error instanceof TypeError) return;
+  if (error instanceof DOMException && error.name === "AbortError") return;
+  console.error(`The event stream ${path} failed; reconnecting`, error);
+}
+
+const frameSchema = z.union([
+  z.object({ stream: z.number().int(), event: z.unknown() }),
+  z.object({ stream: z.number().int(), refused: z.number().int() }),
+]);
+
+const subscribers: Subscriber[] = [];
+let shared: SseConnection | undefined;
+let regrouping = false;
+
+function regroup(): void {
+  shared?.close();
+  shared = undefined;
+  if (regrouping) return;
+  regrouping = true;
+  queueMicrotask(() => {
+    regrouping = false;
+    if (subscribers.length === 0) return;
+    const group = [...subscribers];
+    const live = (subscriber: Subscriber | undefined) =>
+      subscriber && subscribers.includes(subscriber) ? subscriber : undefined;
+    const query = new URLSearchParams(group.map((subscriber) => ["path", subscriber.path]));
+    shared = connect(`${STREAMS_PATH}?${query}`, {
+      onFrame(payload) {
+        let frame: z.infer<typeof frameSchema>;
+        try {
+          frame = parseJson("A stream event", payload, frameSchema);
+        } catch (error) {
+          console.warn("Skipped a stream event", error);
+          return;
+        }
+        const subscriber = live(group[frame.stream]);
+        if (!subscriber) return;
+        if ("refused" in frame) refuse(subscriber, frame.refused);
+        else deliver(subscriber, frame.event);
+      },
+      onRefused(status) {
+        for (const subscriber of group) {
+          const listening = live(subscriber);
+          if (listening) refuse(listening, status);
+        }
+      },
+      onOpen: () => group.forEach((subscriber) => live(subscriber)?.onOpen?.()),
+      onDrop: () => group.forEach((subscriber) => live(subscriber)?.onDrop?.()),
+    });
+  });
+}
+
+type AnyStream = Endpoint<"get", string, EventStream<unknown>>;
+
+export type Subscription<S> =
+  S extends Endpoint<"get", infer P, EventStream<unknown>>
+    ? ([keyof PathParams<P>] extends [never]
+        ? { params?: undefined }
+        : { params: PathParams<P> }) & {
+        onEvent: (event: StreamEvent<S>) => void;
+        onOpen?: () => void;
+        onDrop?: () => void;
+        onRefused?: (status: number) => void;
+        signal?: AbortSignal;
+      }
+    : never;
+
+interface PlainSubscription {
+  params?: Readonly<Record<string, string | number>>;
+  onEvent: (event: unknown) => void;
+  onOpen?: () => void;
+  onDrop?: () => void;
+  onRefused?: (status: number) => void;
+  signal?: AbortSignal;
+}
+
+export function subscribeSse<S extends AnyStream>(
+  route: S,
+  subscription: Subscription<S>,
+): SseConnection {
+  const { params = {}, signal, ...listeners } = subscription as PlainSubscription;
+  const subscriber: Subscriber = {
+    path: apiClient.url(fillPath(route.path, params)),
+    ...listeners,
+  };
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    signal?.removeEventListener("abort", close);
+    subscribers.splice(subscribers.indexOf(subscriber), 1);
+    regroup();
+  };
+  if (signal?.aborted) return { close };
+  signal?.addEventListener("abort", close, { once: true });
+  subscribers.push(subscriber);
+  regroup();
+  return { close };
+}
+
+function connect(
   path: string,
-  onEvent: (event: unknown) => void,
   opts: {
-    signal?: AbortSignal;
-    onOpen?: () => void;
-    onDrop?: () => void;
-  } = {},
+    onFrame: (payload: string) => void;
+    onRefused: (status: number) => void;
+    onOpen: () => void;
+    onDrop: () => void;
+  },
 ): SseConnection {
   const controller = new AbortController();
-  const externalSignal = opts.signal;
-  const onAbort = () => controller.abort();
-  externalSignal?.addEventListener("abort", onAbort, { once: true });
 
   let attempt: AbortController | undefined;
   let wake: (() => void) | undefined;
@@ -56,10 +194,10 @@ export function subscribeSse(
           signal: attempt.signal,
         });
         if (!response.ok || !response.body) {
-          onEvent({ type: "error", message: `SSE ${response.status}` });
+          opts.onRefused(response.status);
           if (response.status === 401 || response.status === 403) return;
         } else {
-          opts.onOpen?.();
+          opts.onOpen();
           delayMs = 1500;
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
@@ -75,20 +213,18 @@ export function subscribeSse(
               for (const line of frame.split("\n")) {
                 if (line.startsWith("data:")) {
                   const payload = line.slice(5).trim();
-                  if (payload) {
-                    try {
-                      onEvent(JSON.parse(payload));
-                    } catch {}
-                  }
+                  if (payload) opts.onFrame(payload);
                 }
               }
             }
           }
         }
-      } catch {}
+      } catch (error) {
+        reportUnlessDropped(path, error);
+      }
       controller.signal.removeEventListener("abort", stop);
       if (controller.signal.aborted) return;
-      opts.onDrop?.();
+      opts.onDrop();
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, delayMs);
         wake = () => {
@@ -101,10 +237,5 @@ export function subscribeSse(
     }
   })();
 
-  return {
-    close() {
-      externalSignal?.removeEventListener("abort", onAbort);
-      controller.abort();
-    },
-  };
+  return { close: () => controller.abort() };
 }

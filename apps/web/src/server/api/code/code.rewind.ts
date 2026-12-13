@@ -1,17 +1,17 @@
+import { parseJson, record } from "@tiny-agents/std";
+import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { createId } from "@groot/core/utils/id.utils";
 import { codeCheckpoints, codeThreads, db } from "../../db";
 import { takeCheckpoint } from "./code.checkpoints";
-import type { CodeHub } from "./code.hub";
+import type { CodeHub, SendLock } from "./code.hub";
 import { threadWorktree } from "./code.projects";
-import { runsOf, startRun } from "./code.runs";
+import { abandonTurn, sendLocked, withSendLock } from "./code.turns";
+import { runsOf } from "./code.runs";
 
 function parsed(data: string): Record<string, unknown> {
-  const value: unknown = JSON.parse(data);
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+  return record(parseJson("A code thread's stored data", data, z.unknown())) ?? {};
 }
 
 export interface RewindInput {
@@ -38,7 +38,16 @@ async function checkpointBefore(threadId: string, input: RewindInput) {
   return checkpoint;
 }
 
-export async function rewindThread(
+export function rewindThread(
+  hub: CodeHub,
+  threadId: string,
+  input: RewindInput,
+): Promise<RewindResult> {
+  return withSendLock(threadId, (_target, lock) => rewindNow(lock, hub, threadId, input));
+}
+
+async function rewindNow(
+  lock: SendLock,
   hub: CodeHub,
   threadId: string,
   input: RewindInput,
@@ -56,7 +65,7 @@ export async function rewindThread(
   const { thread, worktree, branch, ws } = await threadWorktree(threadId);
   const checkpoint = await checkpointBefore(threadId, input);
   if (checkpoint) {
-    await takeCheckpoint(ws, { id: threadId, branch, worktree }, "before_revert");
+    await takeCheckpoint(lock, ws, { id: threadId, branch, worktree }, "before_revert");
     await ws.restore(worktree, checkpoint.sha);
   }
   const forked = await forkBefore(nativeId, input.at);
@@ -106,20 +115,28 @@ export async function rewindThread(
       .run();
   });
   if (instance.capabilities().threads.archive) await instance.archive?.(nativeId, true);
-  await instance.send(forked.nativeId, { message: input.text });
-  await startRun(threadId, { trigger: "owner" });
+  await sendLocked(
+    lock,
+    { id: threadId, instance, nativeId: forked.nativeId },
+    { message: input.text },
+    { trigger: "owner" },
+  );
   await hub.refresh(instance.id);
   return { filesRestored: Boolean(checkpoint), replaced };
 }
 
-export async function undoRewind(hub: CodeHub, threadId: string, replaced: string): Promise<void> {
+export function undoRewind(hub: CodeHub, threadId: string, replaced: string): Promise<void> {
+  return withSendLock(threadId, () => undoRewindNow(hub, threadId, replaced));
+}
+
+async function undoRewindNow(hub: CodeHub, threadId: string, replaced: string): Promise<void> {
   const [kept] = await db.select().from(codeThreads).where(eq(codeThreads.id, replaced));
   const target = hub.resolve(threadId);
   if (!kept || !target || parsed(kept.data).replacedBy !== threadId) {
     throw Boom.notFound("That edit can no longer be undone.");
   }
-  const { instance, nativeId } = target;
-  await instance.interrupt(nativeId);
+  const { instance } = target;
+  await abandonTurn(target);
   const { worktree, ws } = await threadWorktree(threadId);
   const [before] = await db
     .select()

@@ -3,8 +3,8 @@ import type {
   SandboxConnection,
   SandboxExecOptions,
   SandboxExecResult,
-} from "../../../../packages/sandbox/src/ssh/sandbox-connection";
-import type { PtySize, PtyStream } from "../../../../packages/sandbox/src/ssh/pty-stream";
+} from "../../../../packages/sandbox-sdk/src/ssh/sandbox-connection";
+import type { PtySize, PtyStream } from "../../../../packages/sandbox-sdk/src/ssh/pty-stream";
 
 export interface FakeExecReply {
   stdout?: string | Buffer;

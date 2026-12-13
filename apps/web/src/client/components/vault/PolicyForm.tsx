@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@groot/ui/textarea";
 import type { VaultApproval, VaultKind, VaultPolicy } from "../../../shared/api/vault";
 import { useBotsStore } from "../../store/bots";
-import { Switch } from "../ui/switch";
+import { Switch } from "@groot/ui/switch";
 
 const APPROVAL_LABEL: Record<VaultApproval, string> = {
   every_use: "Ask every time",
@@ -58,9 +58,9 @@ export function PolicyForm({
   idPrefix?: string;
 }) {
   const bots = useBotsStore((s) => s.bots);
-  const [originsText, setOriginsText] = useState(value.origins.join("\n"));
-  const [hostsText, setHostsText] = useState(value.hosts.join("\n"));
-  const [toolsText, setToolsText] = useState(value.tools.join(", "));
+  const [originsText, setOriginsText] = useState(() => value.origins.join("\n"));
+  const [hostsText, setHostsText] = useState(() => value.hosts.join("\n"));
+  const [toolsText, setToolsText] = useState(() => value.tools.join(", "));
 
   const set = <K extends keyof VaultPolicy>(key: K, next: VaultPolicy[K]) =>
     onChange({ ...value, [key]: next });
@@ -102,7 +102,7 @@ export function PolicyForm({
         </Field>
       )}
 
-      {(kind === "api_key" || value.tools.includes("run_command")) && (
+      {(kind === "api_key" || value.tools.includes("exec")) && (
         <>
           <Field
             label="Sent only to"
@@ -227,7 +227,7 @@ export function PolicyForm({
       <Field
         label="Tools"
         htmlFor={id("tools")}
-        hint={`Empty: ${defaultTools.join(", ") || "none"}. Add run_command to pass it to sandbox commands as an env var (every use asks; the command can reach only the hosts above).`}
+        hint={`Empty: ${defaultTools.join(", ") || "none"}. Add exec to pass it to sandbox commands (every use asks; the command can reach only the hosts above).`}
       >
         <Input
           id={id("tools")}

@@ -4,10 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
-import { CodeWorkspace } from "@/pages/code/Workspace";
+import { ProjectChat } from "@/pages/code/ProjectChat";
 import { useCodeStore } from "@/store/code";
 import { useUiStore } from "@/store/ui";
-import type { HarnessInfo, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
+import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
+import type { Bot, BotListEntry, CapabilityList } from "../../../apps/web/src/shared/api/bots";
+import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
+import { codeStreams, type ProjectView } from "../../../apps/web/src/shared/api/code";
+import type {
+  InboxPullView,
+  PullReviewView,
+  ReviewInboxSettings,
+} from "../../../apps/web/src/shared/api/reviews";
+import type { MemoryPagesResponse } from "../../../apps/web/src/shared/api/memories";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { streamAt } from "../fakes/sse";
 
@@ -25,52 +35,7 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
-const posts = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);
-const deletes = vi.hoisted(() => [] as string[]);
-const asked = vi.hoisted(() => [] as unknown[]);
-const openReviews = vi.hoisted(() => [] as unknown[]);
-const inboxLimit = vi.hoisted(() => ({ value: 10 }));
-vi.mock("@groot/shell/lib/api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@groot/shell/lib/api")>();
-  return {
-    ...original,
-    apiClient: Object.assign(Object.create(original.apiClient) as typeof original.apiClient, {
-      get: async (path: string) =>
-        path === "/code/projects"
-          ? [project]
-          : path === "/bots/lead/memories"
-            ? { memories: [] }
-            : path === "/code/reviews/inbox"
-              ? asked
-              : path === "/code/reviews"
-                ? openReviews
-                : path === "/code/reviews/settings"
-                  ? {
-                      repos: "all",
-                      direct: true,
-                      drafts: false,
-                      bots: false,
-                      mute: [],
-                      limit: inboxLimit.value,
-                    }
-                  : [],
-      delete: async (path: string) => {
-        deletes.push(path);
-        return { deleted: true };
-      },
-      post: async (path: string, body: unknown) => {
-        posts.push({ path, body });
-        if (path === "/code/reviews") return { id: "rv9" };
-        if (path === "/code/projects/p1/chat") return projectBot;
-        if (path.endsWith("/suggest")) {
-          const typed = (body as { typed?: string }).typed;
-          return { suggestion: typed ? `${typed} the tests first` : "Get it merged to main" };
-        }
-        return path === "/code/threads" ? { threadId: "new1" } : { status: "accepted" };
-      },
-    }),
-  };
-});
+let api: ReturnType<typeof fakeApi>;
 
 const agent: HarnessInfo = {
   id: "demo",
@@ -121,16 +86,17 @@ function Where() {
   return <output data-testid="where">{pathname + search}</output>;
 }
 
+function ProjectChatAt() {
+  return <ProjectChat projectId="p1" onOpenMenu={() => undefined} />;
+}
+
 const renderAt = (path: string) =>
   render(
     <ConfirmProvider>
       <MemoryRouter initialEntries={[path]}>
         <Where />
         <Routes>
-          <Route path="/code" element={<CodeWorkspace />} />
-          <Route path="/code/new" element={<CodeWorkspace />} />
-          <Route path="/code/t/:threadId" element={<CodeWorkspace />} />
-          <Route path="/code/p/:chatProjectId" element={<CodeWorkspace />} />
+          <Route path="/chats/:botId" element={<ProjectChatAt />} />
           <Route path="/code/reviews/:id" element={<p>Review page</p>} />
         </Routes>
       </MemoryRouter>
@@ -138,8 +104,12 @@ const renderAt = (path: string) =>
   );
 
 const where = () => screen.getByTestId("where").textContent;
+const showPanel = async () => {
+  await screen.findByPlaceholderText("Message web");
+  fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
+};
 const open = (summary: ThreadSummary) =>
-  streamAt(`/api/v1/code/threads/${encodeURIComponent(summary.id)}/events`).send({
+  streamAt(codeStreams.threadEvents, { id: summary.id }).send({
     type: "snapshot",
     snapshot: snapshot(summary),
   });
@@ -154,21 +124,39 @@ const reviewed = thread("ccc", {
   status: { group: "review", reason: null },
 });
 const done = thread("dddd", { status: { group: "done", reason: null } });
-const project = {
+const project: ProjectView = {
   id: "p1",
   name: "web",
   repo: { owner: "acme", name: "web" },
-  transport: "gh" as const,
+  transport: "gh",
   baseBranch: "main",
   checkoutPath: "/code/acme--web/checkout",
   defaultInstanceId: "demo",
   defaultModel: null,
-  settings: { instructions: "Merge finished work to main once CI is green." },
+  settings: {
+    scripts: {},
+    archiveOnMerge: true,
+    draftPulls: true,
+    autoPublish: true,
+    workers: {},
+    branchPrefix: "ta/",
+    protectedPaths: [],
+    workflowInstructions: "",
+    instructions: "Merge finished work to main once CI is green.",
+    autofix: {
+      triggers: { checks: true, reviews: true, conflicts: true },
+      trustedBots: [],
+      hourlyLimit: 6,
+      noOwnerLimit: 10,
+      passMinutes: 20,
+      onByDefault: false,
+    },
+  },
   chatBotId: "lead",
   createdAt: "2026-11-05T00:00:00Z",
 };
 
-const projectBot = vi.hoisted(() => ({
+const projectBot: Bot = {
   id: "lead",
   conversationId: "c-lead",
   name: "web",
@@ -193,7 +181,30 @@ const projectBot = vi.hoisted(() => ({
   connectionCapabilities: [],
   createdAt: "2026-11-05T00:00:00Z",
   updatedAt: "2026-11-05T00:00:00Z",
-}));
+};
+
+const computer: ComputerStatus = {
+  configured: false,
+  setupHint: null,
+  active: false,
+  profile: "shared",
+  driver: null,
+  width: null,
+  height: null,
+  takeover: null,
+  starting: false,
+  phase: null,
+  error: null,
+};
+
+const inbox: ReviewInboxSettings = {
+  repos: "all",
+  direct: true,
+  drafts: false,
+  bots: false,
+  mute: [],
+  limit: 10,
+};
 
 const elsewhere = thread("other", {
   projectId: "p2",
@@ -209,11 +220,22 @@ const phone = (matches: boolean) =>
 const panel = () => screen.getByRole("complementary", { name: "Project panel" });
 
 beforeEach(() => {
-  posts.length = 0;
-  deletes.length = 0;
-  asked.length = 0;
-  openReviews.length = 0;
-  inboxLimit.value = 10;
+  api = fakeApi();
+  api.get("/code/projects", () => [project]);
+  api.get("/bots", (): BotListEntry[] => []);
+  api.get("/memory/pages", (): MemoryPagesResponse => ({
+    ownerPages: [],
+    botPages: {},
+    limits: { userMd: 1800, memoryMd: 3200, topicMd: 12000, topicIndex: 1200, summaryMax: 140 },
+  }));
+  api.get("/bots/:id/computer", () => computer);
+  api.get("/capabilities", (): CapabilityList => ({ capabilities: [] }));
+  api.get("/code/harnesses/:instanceId/models", (): ModelOption[] => []);
+  api.get("/code/reviews/inbox", (): InboxPullView[] => []);
+  api.get("/code/reviews", (): PullReviewView[] => []);
+  api.get("/code/reviews/settings", () => inbox);
+  api.post("/code/projects/p1/chat", () => projectBot);
+  api.post("/code/threads/:id/messages", () => ({ status: "accepted" }));
   phone(false);
   useUiStore.setState({ codeSidebarOpen: true, codePane: null, lastCodePane: "changes" });
   useCodeStore.setState({
@@ -229,8 +251,8 @@ afterEach(() => {
 
 describe("the project chat's side panel", () => {
   it("lists the project's threads beside the chat, grouped by state", async () => {
-    renderAt("/code/p/p1");
-    expect(await screen.findByPlaceholderText("Message web")).toBeInTheDocument();
+    renderAt("/chats/lead");
+    await showPanel();
     const sections = [...panel().querySelectorAll("section[aria-label]")].map((section) => [
       section.getAttribute("aria-label"),
       [...section.querySelectorAll("[data-thread]")].map((row) => row.getAttribute("data-thread")),
@@ -259,17 +281,32 @@ describe("the project chat's side panel", () => {
         }),
       ],
     });
-    renderAt("/code/p/p1");
-    await screen.findByPlaceholderText("Message web");
+    renderAt("/chats/lead");
+    await showPanel();
     expect(panel().querySelector('[data-thread="demo:a"]')).toHaveTextContent("asks you");
     const merged = panel().querySelector('[data-thread="demo:bb"]');
     expect(merged).toHaveTextContent("PR 529 merged to main");
     expect(merged).toHaveTextContent("#529");
   });
 
+  it("says a paused pull request is paused, not open", async () => {
+    const paused = thread("ccc", {
+      pr: { number: 12, loop: "paused", url: "https://x/12" },
+      status: { group: "review", reason: null },
+    });
+    useCodeStore.setState({ threads: [paused] });
+    renderAt("/chats/lead");
+    await showPanel();
+    fireEvent.click(panel().querySelector('[data-thread="demo:ccc"]')!);
+    open(paused);
+    const bar = await within(panel()).findByTestId("project-panel-pr");
+    expect(bar).toHaveTextContent("Paused");
+    expect(within(bar).getByLabelText("Pull request #12, Paused")).toBeInTheDocument();
+  });
+
   it("search narrows the list by title", async () => {
-    renderAt("/code/p/p1");
-    await screen.findByPlaceholderText("Message web");
+    renderAt("/chats/lead");
+    await showPanel();
     fireEvent.change(within(panel()).getByRole("searchbox", { name: "Search threads" }), {
       target: { value: "thread bb" },
     });
@@ -279,10 +316,10 @@ describe("the project chat's side panel", () => {
   });
 
   it("a thread opens inside the panel with its transcript, PR bar and steer box, and back returns", async () => {
-    renderAt("/code/p/p1");
-    await screen.findByPlaceholderText("Message web");
+    renderAt("/chats/lead");
+    await showPanel();
     fireEvent.click(panel().querySelector('[data-thread="demo:ccc"]')!);
-    expect(where()).toBe("/code/p/p1?thread=demo%3Accc");
+    expect(where()).toBe("/chats/lead?thread=demo%3Accc");
     open(reviewed);
     expect(within(panel()).getByText("Fix the login callback")).toBeInTheDocument();
     expect(within(panel()).getByTestId("project-panel-pr")).toHaveTextContent("#12");
@@ -290,19 +327,19 @@ describe("the project chat's side panel", () => {
     fireEvent.change(steer, { target: { value: "Rebase on main" } });
     fireEvent.keyDown(steer, { key: "Enter" });
     await waitFor(() =>
-      expect(posts.find((p) => p.path === "/code/threads/demo%3Accc/messages")?.body).toMatchObject(
-        { message: "Rebase on main" },
-      ),
+      expect(api.sent("POST", "/code/threads/demo%3Accc/messages")[0]?.body).toMatchObject({
+        message: "Rebase on main",
+      }),
     );
     expect(screen.getByPlaceholderText("Message web")).toBeInTheDocument();
     fireEvent.click(within(panel()).getByRole("button", { name: "Back to threads" }));
-    expect(where()).toBe("/code/p/p1");
+    expect(where()).toBe("/chats/lead");
     expect(panel().querySelector('[data-thread="demo:a"]')).toBeInTheDocument();
   });
 
   it("the Context tab shows the project's repository and instructions", async () => {
-    renderAt("/code/p/p1");
-    await screen.findByPlaceholderText("Message web");
+    renderAt("/chats/lead");
+    await showPanel();
     fireEvent.click(within(panel()).getByRole("tab", { name: "Context" }));
     expect(
       await within(panel()).findByText("Merge finished work to main once CI is green."),
@@ -313,20 +350,21 @@ describe("the project chat's side panel", () => {
     );
   });
 
-  it("the Threads button hides and shows the panel", async () => {
-    renderAt("/code/p/p1");
+  it("starts closed like a bot chat, and the Threads button shows and hides the panel", async () => {
+    renderAt("/chats/lead");
     await screen.findByPlaceholderText("Message web");
     const toggle = screen.getByRole("button", { name: /^Threads/ });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("complementary", { name: "Project panel" })).toBeNull();
     fireEvent.click(toggle);
     expect(panel()).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("complementary", { name: "Project panel" })).toBeNull();
   });
 
   it("on a phone the chat comes first and the panel opens over it, full screen", async () => {
     phone(true);
-    renderAt("/code/p/p1");
+    renderAt("/chats/lead");
     const chat = await screen.findByPlaceholderText("Message web");
     expect(screen.queryByRole("complementary", { name: "Project panel" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
@@ -338,7 +376,7 @@ describe("the project chat's side panel", () => {
 
   it("on a phone a thread link opens the panel on that thread", async () => {
     phone(true);
-    renderAt("/code/p/p1?thread=demo%3Aa");
+    renderAt("/chats/lead?thread=demo%3Aa");
     await screen.findByPlaceholderText("Message web");
     open(waiting);
     expect(within(panel()).getByText("Fix the login callback")).toBeInTheDocument();

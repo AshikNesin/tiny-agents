@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { MessagesSquare, PanelRight } from "lucide-react";
 import { EmptyState } from "@groot/ui";
 import { Button } from "@groot/ui/button";
@@ -8,6 +8,8 @@ import { ChatPane } from "../../components/ChatPane";
 import { Spinner } from "../../components/ui/spinner";
 import { projectThreads, statusSections } from "../../lib/code/list";
 import { projectsApi, useProjects } from "../../lib/code/projects";
+import { codeKeys } from "../../lib/code/keys";
+import { useMediaQuery } from "../../lib/media-query";
 import { useResource } from "../../queries/resource";
 import { useBotsStore } from "../../store/bots";
 import { useCodeStore } from "../../store/code";
@@ -16,17 +18,6 @@ import { ProjectPanel } from "./ProjectPanel";
 import { ProjectSidePane } from "./ResizablePane";
 
 const PHONE = "(max-width: 1023px)";
-
-const phoneNow = () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
-
-function usePhone(): boolean {
-  return useSyncExternalStore((change) => {
-    if (typeof window.matchMedia !== "function") return () => undefined;
-    const query = window.matchMedia(PHONE);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, phoneNow);
-}
 
 function ThreadsToggle({
   projectId,
@@ -63,25 +54,32 @@ function ThreadsToggle({
   );
 }
 
-export function ProjectChat({ projectId }: { projectId: string }) {
-  const { data: opened, loadError } = useResource(
-    ["code", "project-chat", projectId],
-    () => projectsApi.openChat(projectId),
+export function ProjectChat({
+  projectId,
+  onOpenMenu,
+}: {
+  projectId: string;
+  onOpenMenu: () => void;
+}) {
+  const chat = useResource(
+    codeKeys.projectChat(projectId),
+    () => projectsApi.openChat({ params: { project: projectId } }),
     "Could not open the project chat.",
   );
+  const opened = chat.latest ?? null;
+  const loadError = chat.loadError;
   const adoptBot = useBotsStore((s) => s.adoptBot);
   const refreshBots = useBotsStore((s) => s.refreshBotsInBackground);
   const bot = useBotsStore((s) => (opened ? (s.fullBots[opened.id] ?? opened) : null));
   const models = useBotsStore((s) => s.models);
   const canAnswer = useBotsStore((s) => s.canAnswer);
   const openEditBot = useUiStore((s) => s.openEditBot);
-  const navigate = useNavigate();
   const { projects } = useProjects();
   const project = projects?.find((p) => p.id === projectId);
-  const phone = usePhone();
+  const phone = useMediaQuery(PHONE);
   const [params, setParams] = useSearchParams();
   const threadId = params.get("thread");
-  const [open, setOpen] = useState(() => !phoneNow());
+  const [open, setOpen] = useState(false);
   const shown = open || Boolean(threadId);
   const showThread = useCallback(
     (id: string | null) => setParams(id ? { thread: id } : {}),
@@ -123,7 +121,7 @@ export function ProjectChat({ projectId }: { projectId: string }) {
           models={models}
           canAnswer={canAnswer}
           onEditBot={() => void openEditBot(bot.id)}
-          onOpenMenu={() => navigate("/code")}
+          onOpenMenu={onOpenMenu}
           headerActions={<ThreadsToggle projectId={projectId} pressed={shown} onToggle={toggle} />}
         />
       </div>
@@ -140,4 +138,38 @@ export function ProjectChat({ projectId }: { projectId: string }) {
       )}
     </div>
   );
+}
+
+export function OpenProjectChat() {
+  const { projectId = "" } = useParams();
+  const { search } = useLocation();
+  const chat = useResource(
+    codeKeys.projectChat(projectId),
+    () => projectsApi.openChat({ params: { project: projectId } }),
+    "Could not open the project chat.",
+  );
+  const opened = chat.latest ?? null;
+  const loadError = chat.loadError;
+  const adoptBot = useBotsStore((s) => s.adoptBot);
+  useEffect(() => {
+    if (opened) adoptBot(opened);
+  }, [opened, adoptBot]);
+
+  if (loadError) {
+    return (
+      <EmptyState
+        icon={MessagesSquare}
+        title="The project chat is not open"
+        description={loadError}
+      />
+    );
+  }
+  if (!opened) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  return <Navigate to={`/chats/${encodeURIComponent(opened.id)}${search}`} replace />;
 }

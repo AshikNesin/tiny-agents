@@ -1,7 +1,7 @@
 import { PageKeys, useKeyCommands, type KeyCommand } from "../../components/keys";
 import { ReviewFindings, openFindings } from "./ReviewFindings";
-import type { FindingView, ReviewVerdict } from "../../../shared/api/code";
-import { useCallback, useEffect, useEffectEvent, useMemo, useState, type FormEvent } from "react";
+import type { ReviewVerdict } from "../../../shared/api/reviews";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,7 +17,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, Textarea, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import {
@@ -28,23 +27,25 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { type HarnessInfo, type ModelOption, type ThreadSummary } from "../../lib/code/api";
-import { reviewsApi } from "../../lib/code/projects";
-import { useResource } from "../../queries/resource";
+import { type HarnessInfo } from "../../lib/code/api";
+import { reviewsApi } from "../../lib/reviews-api";
 import {
   githubCommentsKey,
   useCommentStore,
   useThreadCommenting,
   useThreadComments,
 } from "../../lib/code/comments";
+import { usePullReview } from "../../lib/code/reviews";
 import { harnessOf } from "../../store/code";
-import type { PullReviewView } from "../../../shared/api/code";
+import { useThreadFreshness } from "../../lib/code/use-thread-freshness";
+import type { PullReviewView } from "../../../shared/api/reviews";
 import { ThreadView } from "./ThreadView";
-import { DEFAULT, ModelPicker, loadModels } from "./controls";
+import { DEFAULT, ModelPicker, useHarnessModels } from "./controls";
 import { PendingComments } from "./PendingComments";
 import { AssistantPane } from "./ResizablePane";
 import { PullDiffs } from "./PullDiffs";
-import { DiffViewButtons, FilesButton, useDiffView } from "./DiffWorkspace";
+import { DiffViewButtons, FilesButton } from "./DiffViewButtons";
+import { useDiffView } from "./use-diff-view";
 import { usePullConversations } from "./PullThreads";
 import { SubmitReviewButton } from "./SubmitReview";
 import { OpenInTerminal, useOpenInTerminal, YourChangesActions } from "./YourChanges";
@@ -54,23 +55,23 @@ const STARTERS = ["Summarize this PR", "What could break?", "Is it tested well?"
 export function PullReview({
   reviewId,
   harnesses,
-  rows,
 }: {
   reviewId: string;
   harnesses: HarnessInfo[];
-  rows: ThreadSummary[];
 }) {
   const navigate = useNavigate();
-  const reviewKey = ["code", "reviews", "detail", reviewId];
-  const { data: review, loadError: error } = useResource(
-    reviewKey,
-    () => reviewsApi.get(reviewId),
-    "Could not open the review.",
-  );
-  const client = useQueryClient();
-  const setReview = (next: PullReviewView) => client.setQueryData(reviewKey, next);
-  const [updating, setUpdating] = useState(false);
-  const [reload, setReload] = useState(0);
+  const {
+    review,
+    error,
+    setReview,
+    setHead,
+    updating,
+    update,
+    deciding,
+    runAgentReview,
+    decide,
+    close: archive,
+  } = usePullReview(reviewId);
   const [side, setSide] = useState<"files" | "assistant">("files");
   const [assistantOpen, setAssistantOpen] = useState(true);
   const [submit, setSubmit] = useState<{ open: boolean; verdict: ReviewVerdict }>({
@@ -78,30 +79,21 @@ export function PullReview({
     verdict: "COMMENT",
   });
   const [focused, setFocused] = useState<string | null>(null);
-  const [deciding, setDeciding] = useState(false);
-  const loadComments = useCommentStore((s) => s.load);
   const view = useDiffView();
   const wide = view.wide;
 
   const threadId = review?.threadId ?? null;
-  const assistantRow = threadId ? rows.find((r) => r.id === threadId) : undefined;
   const commentKey = threadId ?? review?.key;
   const commenting = useThreadCommenting(commentKey, () => undefined);
   const github = useThreadCommenting(githubCommentsKey(reviewId), () => undefined);
-  const conversations = usePullConversations(review, `${review?.headSha}:${reload}`);
+  const conversations = usePullConversations(review);
   const waiting = useThreadComments(review?.key).length;
+  useThreadFreshness(threadId, {
+    worktree: review?.key ?? null,
+    version: review?.headSha,
+  });
 
   const reviewing = review?.reviewing ?? false;
-  const refreshReview = useCallback(
-    () => client.invalidateQueries({ queryKey: ["code", "reviews", "detail", reviewId] }),
-    [client, reviewId],
-  );
-  const pollReview = useEffectEvent(() => void refreshReview());
-  useEffect(() => {
-    if (!reviewing) return;
-    const timer = setInterval(() => pollReview(), 3000);
-    return () => clearInterval(timer);
-  }, [reviewing]);
 
   const open = useMemo(() => (review ? openFindings(review) : []), [review]);
   const current = open.find((finding) => finding.id === focused) ?? open[0];
@@ -113,30 +105,6 @@ export function PullReview({
       setAssistantOpen(true);
     },
     [open, current],
-  );
-  const runAgentReview = useCallback(() => {
-    if (!review || review.reviewing) return;
-    setDeciding(true);
-    void reviewsApi
-      .agentReview(review.id)
-      .then(() => refreshReview())
-      .catch((e: unknown) => toast.error(errorMessage(e, "Could not start the review.")))
-      .finally(() => setDeciding(false));
-  }, [review, refreshReview]);
-  const decide = useCallback(
-    (finding: FindingView | undefined, action: "add" | "dismiss") => {
-      if (!review || !finding) return;
-      setDeciding(true);
-      void reviewsApi
-        .decideFinding(review.id, finding.id, { action })
-        .then(async () => {
-          await Promise.all([refreshReview(), loadComments(githubCommentsKey(review.id))]);
-          if (action === "add") toast.success("Added to your review. It is not posted yet.");
-        })
-        .catch((e: unknown) => toast.error(errorMessage(e, "Could not do that.")))
-        .finally(() => setDeciding(false));
-    },
-    [review, refreshReview, loadComments],
   );
   const setHelp = useKeyCommands((s) => s.setHelp);
   const commands = useMemo<KeyCommand[]>(
@@ -209,29 +177,8 @@ export function PullReview({
     [review, reviewing, open, current, runAgentReview, stepFinding, decide, navigate, setHelp],
   );
 
-  const update = async () => {
-    if (!review) return;
-    setUpdating(true);
-    try {
-      const next = await reviewsApi.open(review.url);
-      setReview(next);
-      setReload((n) => n + 1);
-      if (next.headSha !== review.headSha) toast.success("Moved to the PR's latest commit.");
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not update the review."));
-    } finally {
-      setUpdating(false);
-    }
-  };
-
   const close = async () => {
-    if (!review) return;
-    try {
-      await reviewsApi.archive(review.id);
-      navigate("/code");
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not close the review."));
-    }
+    if (await archive()) navigate("/code");
   };
 
   if (error) {
@@ -239,8 +186,8 @@ export function PullReview({
       <div className="mx-auto max-w-xl p-6">
         <EmptyState icon={FileDiff} title="This review is not available" description={error} />
         <div className="flex justify-center">
-          <Button asChild variant="outline">
-            <Link to="/code">Back to Code</Link>
+          <Button variant="outline" render={<Link to="/code" />}>
+            Back to Code
           </Button>
         </div>
       </div>
@@ -260,10 +207,15 @@ export function PullReview({
     <div className="flex h-dvh min-h-0 flex-col" data-testid="code-pull-review">
       <PageKeys commands={commands} />
       <header className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-2 sm:px-3">
-        <Button asChild variant="ghost" size="icon-sm" className="shrink-0">
-          <Link to="/code" aria-label="Back to the thread list" title="Back to the thread list">
-            <ArrowLeft />
-          </Link>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          render={
+            <Link to="/code" aria-label="Back to the thread list" title="Back to the thread list" />
+          }
+        >
+          <ArrowLeft />
         </Button>
         {side === "files" && <FilesButton view={view} />}
         <span className="text-muted-foreground shrink-0 px-1 text-sm tabular-nums">
@@ -316,16 +268,21 @@ export function PullReview({
           >
             {updating ? <Spinner /> : <RefreshCw />}
           </Button>
-          <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-            <a
-              href={review.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Open on GitHub"
-              title="Open on GitHub"
-            >
-              <ExternalLink />
-            </a>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground"
+            render={
+              <a
+                href={review.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Open on GitHub"
+                title="Open on GitHub"
+              />
+            }
+          >
+            <ExternalLink />
           </Button>
         </div>
         <MoreActions review={review} updating={updating} onUpdate={() => void update()} />
@@ -380,7 +337,6 @@ export function PullReview({
               <Assistant
                 review={review}
                 harnesses={harnesses}
-                rows={rows}
                 onStarted={(id) => setReview({ ...review, threadId: id })}
               />
             </div>
@@ -391,7 +347,6 @@ export function PullReview({
         >
           <PullDiffs
             review={review}
-            refreshKey={`${review.headSha}:${reload}:${assistantRow?.working}:${assistantRow?.cursor}`}
             view={view}
             commenting={commenting}
             github={github}
@@ -403,7 +358,7 @@ export function PullReview({
               <YourChangesActions
                 review={review}
                 onChanged={(headSha) => {
-                  if (headSha) setReview({ ...review, headSha });
+                  if (headSha) setHead(headSha);
                   done();
                 }}
               />
@@ -458,15 +413,17 @@ function MoreActions({
   const terminal = useOpenInTerminal(review);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="More actions"
-          className="text-muted-foreground sm:hidden"
-        >
-          {updating || terminal.opening ? <Spinner /> : <Ellipsis />}
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="More actions"
+            className="text-muted-foreground sm:hidden"
+          />
+        }
+      >
+        {updating || terminal.opening ? <Spinner /> : <Ellipsis />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem disabled={terminal.opening} onSelect={() => void terminal.open()}>
@@ -477,11 +434,15 @@ function MoreActions({
           <RefreshCw />
           Update to the latest commit
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href={review.url} target="_blank" rel="noreferrer">
-            <ExternalLink />
-            Open on GitHub
-          </a>
+        <DropdownMenuItem
+          render={(linkProps) => (
+            <a {...linkProps} href={review.url} target="_blank" rel="noreferrer">
+              {linkProps.children}
+            </a>
+          )}
+        >
+          <ExternalLink />
+          Open on GitHub
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -491,12 +452,10 @@ function MoreActions({
 function Assistant({
   review,
   harnesses,
-  rows,
   onStarted,
 }: {
   review: PullReviewView;
   harnesses: HarnessInfo[];
-  rows: ThreadSummary[];
   onStarted(threadId: string): void;
 }) {
   const threadId = review.threadId;
@@ -511,16 +470,7 @@ function Assistant({
       />
     );
   }
-  return (
-    <ThreadView
-      key={threadId}
-      header={false}
-      id={threadId}
-      harness={harness}
-      rows={rows}
-      insert={null}
-    />
-  );
+  return <ThreadView key={threadId} header={false} id={threadId} harness={harness} insert={null} />;
 }
 
 function AskFirst({
@@ -533,18 +483,7 @@ function AskFirst({
   const [text, setText] = useState("");
   const [asking, setAsking] = useState(false);
   const [model, setModel] = useState(review.assistant?.model ?? DEFAULT);
-  const [models, setModels] = useState<ModelOption[]>([]);
-  const instanceId = review.assistant?.instanceId;
-  useEffect(() => {
-    if (!instanceId) return;
-    let cancelled = false;
-    loadModels(instanceId)
-      .then((list) => !cancelled && setModels(list))
-      .catch(() => !cancelled && setModels([]));
-    return () => {
-      cancelled = true;
-    };
-  }, [instanceId]);
+  const models = useHarnessModels(review.assistant?.instanceId);
   const comments = useThreadComments(review.key);
   const sent = useCommentStore((s) => s.sent);
   const count = comments.length;
@@ -554,9 +493,9 @@ function AskFirst({
       if (!question.trim() || asking) return;
       setAsking(true);
       try {
-        const { threadId } = await reviewsApi.ask(review.id, {
-          message: question.trim(),
-          ...(model !== DEFAULT ? { model } : {}),
+        const { threadId } = await reviewsApi.ask({
+          params: { review: review.id },
+          body: { message: question.trim(), ...(model !== DEFAULT ? { model } : {}) },
         });
         sent(review.key);
         onStarted(threadId);

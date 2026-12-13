@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
-import { Streamdown } from "streamdown";
 import { Badge, Button, metaLabelClass, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { relativeTime } from "../../lib/bot-groups";
-import { markdownComponents } from "../../lib/markdown";
+import { Markdown } from "../../lib/markdown";
 import {
   audienceCounts,
   byAudience,
@@ -12,7 +11,7 @@ import {
   type Audience,
   type PrComment,
 } from "../../lib/code/pr-comments";
-import type { PullView } from "../../../shared/api/code";
+import type { PullView } from "../../../shared/api/pulls";
 
 const TABS: Array<{ id: Audience; label: string }> = [
   { id: "all", label: "All" },
@@ -53,7 +52,7 @@ export function CommentBody({ text }: { text: string }) {
             "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]",
         )}
       >
-        <Streamdown components={markdownComponents}>{shown}</Streamdown>
+        <Markdown>{shown}</Markdown>
       </div>
       {long && (
         <button

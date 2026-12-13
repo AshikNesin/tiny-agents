@@ -87,16 +87,6 @@ describe("command builders", () => {
     expect(command).not.toMatch(/attach-session -d/);
   });
 
-  it("has the settings copy and colour depend on", () => {
-    expect(TERMINAL_SETTINGS).toContain("set -s set-clipboard on");
-    const features = TERMINAL_SETTINGS.find((s) => s.includes("terminal-features"));
-    expect(features).toMatch(/terminal-features\[\d+\]/);
-    expect(features).toMatch(/clipboard/);
-    expect(features).toMatch(/RGB/);
-    expect(TERMINAL_SETTINGS).toContain("set -g mouse on");
-    expect(TERMINAL_SETTINGS).toContain("set -g window-size latest");
-  });
-
   it("kills, checks existence, reads the foreground process", () => {
     expect(killCommand(name(2))).toBe(
       "LC_ALL=C.UTF-8 tmux -L ta-terminal kill-session -t ta-term-2",

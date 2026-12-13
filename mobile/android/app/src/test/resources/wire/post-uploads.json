@@ -1,0 +1,10 @@
+{
+  "ref": {
+    "uploadId": "<id13>",
+    "kind": "file",
+    "name": "notes.txt",
+    "mimeType": "text/plain",
+    "size": 19,
+    "status": "pending"
+  }
+}

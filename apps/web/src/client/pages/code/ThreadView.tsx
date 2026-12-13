@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   ArchiveRestore,
@@ -14,7 +13,6 @@ import {
   SquareTerminal,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import {
@@ -26,27 +24,21 @@ import {
   MessageScrollerViewport,
 } from "../../components/ui/message-scroller";
 import { Spinner } from "../../components/ui/spinner";
-import { errorMessage } from "../../lib/errors";
 import {
-  codeApi,
   threadPath,
   type HarnessInfo,
-  type ModelOption,
   type PermissionMode,
   type ThreadSettings,
   type ThreadSummary,
 } from "../../lib/code/api";
-import { RESOURCE_MUTATION } from "../../queries/resource";
-import { foldTurns, lastErrorId, turnStarts } from "../../lib/code/transcript";
-import { useCodeThread, type ThreadState } from "../../lib/code/use-thread";
-import { useCodeStore } from "../../store/code";
-import { useViewerRole } from "../../store/people";
+import { foldTurns, lastErrorId, lastTurnText } from "../../lib/code/transcript";
+import { useCodeThread, type CodeThread } from "../../lib/code/use-thread";
+import { useViewer, viewerRole } from "../../queries/viewer";
 import { useCommentStore, useThreadComments } from "../../lib/code/comments";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { Composer } from "./Composer";
 import { PageKeys, type KeyCommand } from "../../components/keys";
 import { OpenInEditor } from "./OpenInEditor";
-import type { LastTurn } from "./use-next-message";
 import { PendingComments } from "./PendingComments";
 import {
   ContextRing,
@@ -55,40 +47,12 @@ import {
   PermissionPicker,
   PullChip,
   ReasoningPicker,
-  loadModels,
+  useHarnessModels,
   useArchive,
 } from "./controls";
-import {
-  StreamingTail,
-  TranscriptRow,
-  formatCost,
-  type TranscriptActions,
-  type TranscriptContext,
-} from "./Transcript";
-
-function useMarkSeen(id: string, cursor: number) {
-  const patchList = useCodeStore((s) => s.patch);
-  const client = useQueryClient();
-  const { mutate: markSeen } = useMutation({
-    mutationFn: (seen: { id: string; cursor: number }) => codeApi.markSeen(seen.id, seen.cursor),
-    onSuccess: (_done, seen) => client.invalidateQueries({ queryKey: ["code", "thread", seen.id] }),
-    ...RESOURCE_MUTATION,
-  });
-  useEffect(() => {
-    if (!cursor) return;
-    const mark = () => {
-      if (document.visibilityState !== "visible") return;
-      patchList(id, { unread: false, followed: true });
-      markSeen({ id, cursor });
-    };
-    const timer = setTimeout(mark, 600);
-    document.addEventListener("visibilitychange", mark);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", mark);
-    };
-  }, [id, cursor, patchList, markSeen]);
-}
+import { StreamingTail, TranscriptRow } from "./Transcript";
+import type { TranscriptActions, TranscriptContext } from "./transcript-context";
+import { formatCost } from "../../lib/format";
 
 function Header({
   row,
@@ -110,10 +74,14 @@ function Header({
   const place = projectName ?? row?.cwd?.split("/").findLast(Boolean);
   return (
     <header className="border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
-      <Button asChild variant="ghost" size="icon-sm" className="lg:hidden" aria-label="All threads">
-        <Link to="/code">
-          <ArrowLeft />
-        </Link>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="lg:hidden"
+        aria-label="All threads"
+        render={<Link to="/code" />}
+      >
+        <ArrowLeft />
       </Button>
       <h1 className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm">
         {place && (
@@ -181,26 +149,14 @@ function Header({
   );
 }
 
-function Running({
-  id,
-  state,
-  rows,
-  canKill,
-  run,
-}: {
-  id: string;
-  state: ThreadState;
-  rows: ThreadSummary[];
-  canKill: boolean;
-  run(what: string, action: () => Promise<unknown>): Promise<void>;
-}) {
-  const subagents = state.children
-    .map((child) => rows.find((row) => row.id === child.id) ?? child)
+function Running({ thread, canKill }: { thread: CodeThread; canKill: boolean }) {
+  const subagents = thread.children
+    .map((child) => thread.rows.find((row) => row.id === child.id) ?? child)
     .filter((child) => child.working);
-  if (state.jobs.length === 0 && subagents.length === 0) return null;
+  if (thread.jobs.length === 0 && subagents.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs" data-testid="code-running">
-      {state.jobs.map((job) => (
+      {thread.jobs.map((job) => (
         <span
           key={job.id}
           className="bg-muted flex items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-2"
@@ -213,7 +169,7 @@ function Running({
               aria-label="Kill job"
               title="Kill job"
               className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
-              onClick={() => void run("kill the job", () => codeApi.killJob(id, job.id))}
+              onClick={() => void thread.killJob(job.id)}
             >
               <X className="size-3" />
             </button>
@@ -234,7 +190,7 @@ function Running({
             aria-label="Stop subagent"
             title="Stop subagent"
             className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
-            onClick={() => void run("stop the subagent", () => codeApi.interrupt(child.id))}
+            onClick={() => void thread.stopSubagent(child.id)}
           >
             <Square className="size-3" />
           </button>
@@ -245,22 +201,18 @@ function Running({
 }
 
 function Queued({
-  id,
-  state,
+  thread,
   manage,
-  run,
   onEdit,
 }: {
-  id: string;
-  state: ThreadState;
+  thread: CodeThread;
   manage: boolean;
-  run(what: string, action: () => Promise<unknown>): Promise<void>;
   onEdit(text: string): void;
 }) {
-  if (state.queued.length === 0) return null;
+  if (thread.queued.length === 0) return null;
   return (
     <ul className="flex flex-col items-end gap-1" data-testid="code-queued">
-      {state.queued.map((q) => (
+      {thread.queued.map((q) => (
         <li
           key={q.id}
           className="border-border flex max-w-[85%] min-w-0 items-center gap-2 rounded-2xl border border-dashed py-1 pr-1 pl-3 text-sm"
@@ -277,10 +229,9 @@ function Queued({
                 aria-label="Edit queued message"
                 title="Edit (takes it back into the composer)"
                 onClick={() =>
-                  void run("take it back", async () => {
-                    await codeApi.queued(id, q.id, "cancel");
-                    onEdit(q.text);
-                  })
+                  void thread
+                    .actOnQueued(q.id, "cancel", "take it back")
+                    .then((done) => done && onEdit(q.text))
                 }
               >
                 <Pencil />
@@ -290,7 +241,7 @@ function Queued({
                 variant="ghost"
                 aria-label="Send now"
                 title="Send now (interrupts the turn)"
-                onClick={() => void run("send it now", () => codeApi.queued(id, q.id, "send"))}
+                onClick={() => void thread.actOnQueued(q.id, "send", "send it now")}
               >
                 <Send />
               </Button>
@@ -298,7 +249,7 @@ function Queued({
                 size="icon-xs"
                 variant="ghost"
                 aria-label="Cancel queued message"
-                onClick={() => void run("cancel it", () => codeApi.queued(id, q.id, "cancel"))}
+                onClick={() => void thread.actOnQueued(q.id, "cancel", "cancel it")}
               >
                 <X />
               </Button>
@@ -310,23 +261,9 @@ function Queued({
   );
 }
 
-function lastTurnOf(items: readonly { kind: string; text?: unknown }[]): LastTurn | null {
-  let agent: string | null = null;
-  for (let at = items.length - 1; at >= 0; at -= 1) {
-    const item = items[at]!;
-    if (item.kind === "assistant" && agent === null && typeof item.text === "string") {
-      agent = item.text;
-    } else if (item.kind === "user" && typeof item.text === "string") {
-      return agent ? { user: item.text, agent } : null;
-    }
-  }
-  return null;
-}
-
 export function ThreadView({
   id,
   harness,
-  rows,
   projectName,
   branch,
   pr = null,
@@ -340,7 +277,6 @@ export function ThreadView({
 }: {
   id: string;
   harness: HarnessInfo;
-  rows: ThreadSummary[];
   projectName?: string;
   branch?: string | null;
   pr?: { number: number; loop: string; url: string } | null;
@@ -352,71 +288,20 @@ export function ThreadView({
   nextSteps?: ReactNode;
   composerTop?: ReactNode;
 }) {
-  const state = useCodeThread(id);
-  const { thread, working, items, settings } = state;
+  const state = useCodeThread(id, harness, onReplaced);
+  const { working, items, settings, row, listRow, rows, starts, rewind, recover, respond } = state;
   const caps = harness.capabilities;
-  const listRow = rows.find((r) => r.id === id);
-  const row = thread ?? listRow;
-  const [models, setModels] = useState<ModelOption[]>([]);
+  const models = useHarnessModels(harness.id);
   const archive = useArchive();
-  const owner = useViewerRole() === "owner";
+  const owner = viewerRole(useViewer()) === "owner";
   const comments = useThreadComments(id, owner);
   const commentsSent = useCommentStore((s) => s.sent);
-  useMarkSeen(id, state.cursor);
-  const lastTurn = useMemo(() => lastTurnOf(items), [items]);
+  const lastTurn = useMemo(() => lastTurnText(items), [items]);
 
-  useEffect(() => {
-    void loadModels(harness.id)
-      .then(setModels)
-      .catch((error: unknown) => {
-        setModels([]);
-        toast.error(errorMessage(error, `Could not load ${harness.label}'s models.`));
-      });
-  }, [harness.id, harness.label]);
-
-  const run = useCallback(async (what: string, action: () => Promise<unknown>) => {
-    try {
-      await action();
-    } catch (error) {
-      toast.error(errorMessage(error, `Could not ${what}.`));
-    }
-  }, []);
-
-  const starts = useMemo(() => turnStarts(items), [items]);
   const [editing, setEditing] = useState<string | null>(null);
   const [local, setLocal] = useState<{ text: string; nonce: number } | null>(null);
   const canRewind = caps.threads.rewind && owner && !working;
 
-  const rewind = useCallback(
-    async (startId: string, text: string) => {
-      const turn = starts.findIndex((start) => start.id === startId);
-      if (turn < 0) return;
-      const result = await codeApi.rewind(id, {
-        at: starts[turn]!.at,
-        turn,
-        turns: starts.length,
-        text,
-      });
-      setEditing(null);
-      onReplaced?.();
-      toast.success(
-        result.filesRestored
-          ? "Went back to before that turn, files included"
-          : "Went back to before that turn; the files were left as they are",
-        {
-          action: {
-            label: "Undo",
-            onClick: () =>
-              void codeApi
-                .undoRewind(id, result.replaced)
-                .then(() => onReplaced?.())
-                .catch((error: unknown) => toast.error(errorMessage(error, "Could not undo."))),
-          },
-        },
-      );
-    },
-    [id, starts, onReplaced],
-  );
   const edit = useCallback(
     (startId: string) => {
       const start = starts.find((candidate) => candidate.id === startId);
@@ -426,26 +311,28 @@ export function ThreadView({
     },
     [starts],
   );
+  const runAgain = state.retry;
   const retry = useCallback(
-    (startId: string) => {
-      const start = starts.find((candidate) => candidate.id === startId);
-      if (start) void run("run it again", () => rewind(startId, start.text));
-    },
-    [starts, run, rewind],
+    (startId: string) => void runAgain(startId).then((done) => done && setEditing(null)),
+    [runAgain],
   );
 
   const actions: TranscriptActions = useMemo(
     () => ({
       recovery: caps.turns.recovery,
-      recover: (action) => void run(action, () => codeApi.recover(id, action)),
-      respond: async (requestId, answer) => {
-        await codeApi.respond(id, requestId, answer);
-      },
+      recover: (action) => void recover(action),
+      respond,
       ...(canRewind
-        ? { rewind: { turns: new Set(starts.map((start) => start.id)), edit, retry } }
+        ? {
+            rewind: {
+              turns: new Set(starts.map((start) => start.id)),
+              edit,
+              retry,
+            },
+          }
         : {}),
     }),
-    [id, run, caps, canRewind, starts, edit, retry],
+    [recover, respond, caps, canRewind, starts, edit, retry],
   );
   const ctx: TranscriptContext = useMemo(
     () => ({ instanceId: harness.id, rows }),
@@ -457,10 +344,8 @@ export function ThreadView({
   const archived = Boolean(row?.archived || listRow?.archived);
   const title = row?.title ?? id;
 
-  const stop = useCallback(
-    () => void run(`stop ${harness.label}`, () => codeApi.interrupt(id)),
-    [run, harness.label, id],
-  );
+  const stopAgent = state.stop;
+  const stop = useCallback(() => void stopAgent(), [stopAgent]);
   const reload = state.reload;
   const toggleArchive = useCallback(
     () =>
@@ -476,14 +361,8 @@ export function ThreadView({
     rewinds.current = { edit, retry, lastStart };
   });
   const canRewindLast = canRewind && Boolean(lastStart);
-  const compact = useCallback(
-    () =>
-      void run("compact", async () => {
-        await codeApi.send(id, "/compact", { queue: working });
-        toast.success("Compacting the context");
-      }),
-    [run, id, working],
-  );
+  const compactContext = state.compact;
+  const compact = useCallback(() => void compactContext(), [compactContext]);
   const [editorOpen, setEditorOpen] = useState(0);
   const folder = listRow?.cwd ?? row?.cwd ?? null;
   const openEditor = useCallback(() => setEditorOpen(Date.now()), []);
@@ -563,11 +442,8 @@ export function ThreadView({
   const permission = (settings?.permissionMode ??
     row?.permissionMode ??
     null) as PermissionMode | null;
-  const changeSetting = (change: Partial<ThreadSettings>, note = "Takes effect on the next turn") =>
-    void run("change the settings", async () => {
-      state.setSettings(await codeApi.settings(id, change));
-      toast.success(note);
-    });
+  const changeSetting = (change: Partial<ThreadSettings>, note?: string) =>
+    void state.changeSettings(change, note);
   const canResume =
     !working && row?.turnInterrupted && caps.turns.recovery.includes("resume")
       ? () => actions.recover("resume")
@@ -654,12 +530,10 @@ export function ThreadView({
           ) : (
             <>
               {composerTop}
-              <Running id={id} state={state} rows={rows} canKill={caps.extras.jobs} run={run} />
+              <Running thread={state} canKill={caps.extras.jobs} />
               <Queued
-                id={id}
-                state={state}
+                thread={state}
                 manage={caps.turns.manageQueue}
-                run={run}
                 onEdit={(text) => setLocal({ text, nonce: Date.now() })}
               />
               {editing && (
@@ -693,8 +567,9 @@ export function ThreadView({
                       <ModelPicker
                         bare
                         models={models}
-                        value={settings.model || row?.model || ""}
-                        onChange={(m) => changeSetting({ model: m })}
+                        value={settings.model || row?.model || DEFAULT}
+                        onChange={(m) => changeSetting({ model: m === DEFAULT ? null : m })}
+                        withDefault
                       />
                     )}
                     {caps.settings.modelSwitch && settings && canReason && (
@@ -721,9 +596,13 @@ export function ThreadView({
                   </>
                 }
                 onSend={async (message, options) => {
-                  if (editing) return rewind(editing, message);
+                  if (editing) {
+                    await rewind(editing, message);
+                    setEditing(null);
+                    return;
+                  }
                   const withReview = comments.length > 0;
-                  await codeApi.send(id, message, { ...options, withReview });
+                  await state.send({ message, ...options, withReview });
                   if (withReview) commentsSent(id);
                 }}
               />

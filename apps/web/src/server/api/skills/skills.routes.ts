@@ -1,36 +1,44 @@
-import { Hono } from "hono";
-import type { AppEnv } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
-import type { Deleted } from "../../../shared/api/common";
-import { parseBody, parseStringParam } from "@groot/core/utils/controller.utils";
+import { reply, routes } from "../routes";
+import { parseBody, parseId, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as skillsService from "./skills.service";
 import { createSkillSchema, previewSkillSchema, updateSkillSchema } from "./skills.schema";
+import { skillEndpoints as E } from "../../../shared/api/skills";
 
-const router = new Hono<AppEnv>();
+const router = routes();
 
-router.get("/skills", async (c) => ok(c, await skillsService.list()));
+router.on(E.list, async (c) => reply(c, await skillsService.list()));
 
-router.post("/skills/preview", async (c) => {
-  return ok(c, await skillsService.preview(await parseBody(c, previewSkillSchema)));
-});
+router.on(E.preview, "signedIn", async (c) =>
+  reply(c, await skillsService.preview(await parseBody(c, previewSkillSchema))),
+);
 
-router.post("/skills", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createSkillSchema);
-  return ok(c, await skillsService.create(payload), 201);
+  return reply(c, await skillsService.create(payload), 201);
 });
 
-router.get("/skills/:id", async (c) => {
-  return ok(c, await skillsService.get(parseStringParam(c.req.param("id"), "id")));
-});
+router.on(E.get, async (c) =>
+  reply(c, await skillsService.get(parseStringParam(c.req.param("id"), "id"))),
+);
 
-router.patch("/skills/:id", async (c) => {
+router.on(E.update, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  return ok(c, await skillsService.update(id, await parseBody(c, updateSkillSchema)));
+  return reply(c, await skillsService.update(id, await parseBody(c, updateSkillSchema)));
 });
 
-router.delete("/skills/:id", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   await skillsService.remove(parseStringParam(c.req.param("id"), "id"));
-  return ok<Deleted>(c, { deleted: true });
+  return reply(c, { deleted: true as const });
 });
 
-export default router;
+router.on(E.revisions, async (c) =>
+  reply(c, await skillsService.revisions(parseStringParam(c.req.param("id"), "id"))),
+);
+
+router.on(E.restore, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const revision = parseId(c.req.param("revision"), "revision");
+  return reply(c, await skillsService.restore(id, revision));
+});
+
+export default router.hono;

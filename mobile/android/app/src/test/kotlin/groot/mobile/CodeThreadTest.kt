@@ -11,7 +11,8 @@ import groot.mobile.data.code.CodeThreadState
 import groot.mobile.data.code.DiffLine
 import groot.mobile.data.code.CodeWorkflow
 import groot.mobile.data.code.RewindPoint
-import groot.mobile.data.code.activeThreads
+import groot.mobile.data.code.ActiveRow
+import groot.mobile.data.code.activeList
 import groot.mobile.data.code.codeStatusSections
 import groot.mobile.data.code.starterOf
 import groot.mobile.data.code.codeWorkflows
@@ -155,7 +156,7 @@ class CodeThreadTest {
     }
 
     @Test
-    fun `the drawer shows threads that need you, then working ones, with who started each`() {
+    fun `the drawer lists bots and threads together, what needs you first, then what works`() {
         fun row(id: String, group: String, updated: String, extra: String = "") =
             thread(id, updated = updated).replace(
                 "\"unread\":false",
@@ -171,11 +172,25 @@ class CodeThreadTest {
             ),
         ) as CodeListEvent.Threads
 
-        val active = activeThreads(list.threads, 2)
+        val bots = listOf(
+            bot("b-asks", "Ada", approvals = 1, minutesAgo = 1),
+            bot("b-replies", "Bob", replying = true, minutesAgo = 2),
+            bot("b-idle", "Cy"),
+        )
 
-        assertEquals(listOf("t-asks", "t-run"), active.shown.map { it.id })
-        assertEquals(1, active.more)
-        assertEquals(listOf("web chat", "Ada"), active.shown.map { starterOf(it) })
+        val active = activeList(bots, list.threads)
+
+        fun ids(rows: List<ActiveRow>) = rows.map {
+            when (it) {
+                is ActiveRow.OfBot -> it.bot.id
+                is ActiveRow.OfThread -> it.thread.id
+            }
+        }
+        assertEquals(listOf("t-asks", "b-asks"), ids(active.needsYou))
+        assertEquals(listOf("t-run", "t-run2", "b-replies"), ids(active.working))
+        assertEquals(listOf("b-idle"), active.idleBots.map { it.id })
+        assertEquals("web chat", starterOf(list.threads.single { it.id == "t-asks" }))
+        assertEquals("Ada", starterOf(list.threads.single { it.id == "t-run" }))
         assertNull(starterOf(list.threads.single { it.id == "t-run2" }))
     }
 

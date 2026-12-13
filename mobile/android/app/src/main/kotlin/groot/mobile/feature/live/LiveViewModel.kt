@@ -80,7 +80,11 @@ class LiveViewModel(private val container: AppContainer, val target: LiveTarget)
     private var socket: WebSocket? = null
     private var pendingResize: Job? = null
 
+    private var hiding: Job? = null
+
     fun show() {
+        hiding?.cancel()
+        hiding = null
         if (watching != null) return
         watching = viewModelScope.launch {
             launch { poll() }
@@ -88,7 +92,18 @@ class LiveViewModel(private val container: AppContainer, val target: LiveTarget)
         }
     }
 
+    fun hideSoon() {
+        if (watching == null || hiding != null) return
+        hiding = viewModelScope.launch {
+            delay(HIDE_GRACE_MS)
+            hiding = null
+            hide()
+        }
+    }
+
     fun hide() {
+        hiding?.cancel()
+        hiding = null
         watching?.cancel()
         watching = null
         closeSocket()
@@ -275,6 +290,7 @@ class LiveViewModel(private val container: AppContainer, val target: LiveTarget)
     }
 
     private companion object {
+        const val HIDE_GRACE_MS = 5_000L
         const val POLL_STARTING_MS = 1_500L
         const val POLL_MS = 3_000L
         const val FIRST_RETRY_MS = 1_000L

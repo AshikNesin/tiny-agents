@@ -1,0 +1,11 @@
+{
+  "guests": [
+    {
+      "id": 2,
+      "email": "priya-wire@example.com",
+      "name": "Priya",
+      "createdAt": "2026-11-06T06:30:00.000Z",
+      "botIds": []
+    }
+  ]
+}

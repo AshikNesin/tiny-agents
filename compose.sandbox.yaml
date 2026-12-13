@@ -1,0 +1,26 @@
+services:
+  tiny-agents:
+    environment:
+      SANDBOX_HOST: sandbox
+      SANDBOX_USER: exedev
+      SANDBOX_PUBLIC_KEY_FILE: /sandbox-keys/authorized_keys
+    volumes:
+      - sandbox-keys:/sandbox-keys
+
+  sandbox:
+    image: ghcr.io/ashiknesin/tiny-agents-sandbox:latest
+    hostname: tiny-agents-sandbox
+    restart: unless-stopped
+    environment:
+      SANDBOX_AUTHORIZED_KEYS: /etc/tiny-agents/keys/authorized_keys
+      SANDBOX_WAIT_FOR_KEY: "1"
+    shm_size: 2gb
+    volumes:
+      - sandbox-keys:/etc/tiny-agents/keys:ro
+      - sandbox-home:/home/exedev
+      - sandbox-host-keys:/etc/ssh/host-keys
+
+volumes:
+  sandbox-keys:
+  sandbox-home:
+  sandbox-host-keys:

@@ -69,14 +69,22 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
 - **Wire types** in `android/app/src/main/kotlin/groot/mobile/data/api/` mirror the server's
   `apps/web/src/shared/api/` and `apps/web/src/shared/bot-stream.ts` field for field. When a server type changes,
   change the Kotlin type in the same change.
+- **Wire fixtures.** `android/app/src/test/resources/wire/` holds what the server answers for each endpoint the app
+  parses, written by `tests/server/mobile/wire-fixtures.test.ts` in the parent repo, which fails when a response
+  changes until `pnpm mobile:fixtures` rewrites them. `WireFixturesTest` parses each with the app's `from(...)`
+  parsers, listed in its `PARSERS`, and fails on a key the parser requires that the fixture lacks or a fixture key the
+  parser never reads and `IGNORED` does not list. A field the server may leave out is read with an `…OrNull` reader.
+  `ApiPathsTest` writes every JSON body the app sends to `android/app/src/test/resources/wire-requests.json`
+  (`WIRE_REQUESTS_UPDATE=1`), and `tests/server/mobile/request-bodies.test.ts` sends each to its route.
 - **Chat rules** in `android/app/src/main/kotlin/groot/mobile/data/chat/` are ports of the web client's
   `lib/chat-session.ts`, `lib/tool-call-text.ts`, `lib/tool-call-view.ts` and `lib/attachment-notes.ts`. Change
   both clients together.
 - **Code rules** in `android/app/src/main/kotlin/groot/mobile/data/code/` are ports of the web client's
   `lib/code/use-thread.ts`, `lib/code/transcript.ts` and `lib/code/list.ts`. Change both clients together.
-- **Every app change ships a release.** Any change under `android/` bumps `VERSION_CODE` by one and
-  `VERSION_NAME` (minor for a feature, patch for a fix) in `android/version.properties`, sets the same version in
-  `package.json`, and adds a `CHANGELOG.md` entry, in the same change. `.github/workflows/mobile-release-hub.yml`
+- **Every app change ships a release.** Any change under `android/` runs, from the tiny-agents root,
+  `pnpm mobile:bump <minor|patch> "what changed"` (minor for a feature, patch for a fix), which sets `VERSION_CODE`
+  and `VERSION_NAME` in `android/version.properties`, the same version in `package.json`, and a `CHANGELOG.md` entry,
+  in the same change. `.github/workflows/mobile-release-hub.yml`
   publishes a new APK only when `VERSION_CODE` changes on main, so without the bump the change never reaches phones.
 - **Live-server tests.** In the tiny-agents repo run
   `.agents/skills/verify-tiny-agents/scripts/ta-verify.mjs up` (add `--sandbox` with a sandbox), then in

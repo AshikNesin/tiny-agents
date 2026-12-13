@@ -23,6 +23,12 @@
           - link "Models":
             - /url: /settings/models
         - listitem:
+          - link "Features":
+            - /url: /settings/features
+        - listitem:
+          - link "Tools":
+            - /url: /settings/tools
+        - listitem:
           - link "Notifications":
             - /url: /settings/notifications
         - listitem:
@@ -31,6 +37,9 @@
         - listitem:
           - link "Configuration":
             - /url: /settings/configuration
+        - listitem:
+          - link "Backup":
+            - /url: /settings/backup
         - listitem:
           - link "Updates":
             - /url: /settings/updates

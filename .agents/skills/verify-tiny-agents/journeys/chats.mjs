@@ -43,11 +43,11 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
   await proof("reply");
   const blur = () => page.evaluate(() => document.activeElement?.blur());
   const transcriptText = () => page.locator("main").innerText();
-  await step("a finished reply's tool calls and reasoning fold into one Worked line", async () => {
+  await step("a finished reply's tool calls and reasoning fold into one quiet line", async () => {
     await composer.fill("/trace");
     await composer.press("Enter");
     const work = page.getByTestId("reply-work").last();
-    await expect(work).toContainText("Worked:", { timeout: 30_000 });
+    await expect(work).toContainText("Thought", { timeout: 30_000 });
     await expect(page.getByText("Let me look at your open tasks first.").first()).toBeVisible();
     await expect(page.getByText("Here is where things stand:").first()).toBeVisible({
       timeout: 30_000,
@@ -65,13 +65,21 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
       await expect
         .poll(async () => (await api.get(`/bots/${botId}/chats`)).chats.length, { timeout: 20_000 })
         .toBe(1);
+      // The rerun streams for seconds: wait for it to start and finish, or the next
+      // step's e edits the old turn and its send rewinds to a turn that is gone.
+      const replying = async () =>
+        (await api.get("/bots")).find((b) => b.id === botId)?.replying ?? false;
+      await expect.poll(replying, { timeout: 10_000, intervals: [100] }).toBe(true);
+      await expect.poll(replying, { timeout: 30_000 }).toBe(false);
       await expect(page.getByText("Here is where things stand:").first()).toBeVisible({
         timeout: 30_000,
       });
       await expect(page.getByRole("button", { name: "Run this again" })).toHaveCount(1, {
         timeout: 20_000,
       });
-      expect((await transcriptText()).match(/\/trace/g)?.length ?? 0).toBe(1);
+      await expect
+        .poll(async () => (await transcriptText()).match(/\/trace/g)?.length ?? 0)
+        .toBe(1);
     },
   );
   await step(
@@ -95,9 +103,13 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
   );
   await proof("edited");
   await step("? lists the chat's keys", async () => {
-    await blur();
-    await page.keyboard.press("?");
     const keys = page.getByTestId("code-keys");
+    // The composer can take focus back just after an edit; press again until the list opens.
+    await expect(async () => {
+      await blur();
+      await page.keyboard.press("?");
+      await expect(keys).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(keys).toContainText("Next bot that needs you");
     await expect(keys).toContainText("Edit your last message");
     await page.keyboard.press("Escape");
@@ -121,7 +133,6 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await step("New chat clears the transcript", async () => {
     await page.getByRole("button", { name: "Start a new chat" }).click();
-    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i"))).toHaveCount(0);
   });
   await step("old chat is readable from Chat history", async () => {

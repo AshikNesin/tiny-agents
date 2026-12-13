@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { ChatMessage } from "./chat-types";
 import { viewOf } from "./tool-call-view";
+import { readStored, writeStored } from "./browser-storage";
 
 export type LiveLayout = "docked" | "pip";
 
@@ -10,8 +11,35 @@ export function browserInUse(messages: ChatMessage[]): boolean {
   return messages.some(
     (m) =>
       m.role === "assistant" &&
-      m.toolCalls?.some((c) => c.name.startsWith("browser_") && viewOf(c).phase === "running"),
+      m.toolCalls?.some((c) => {
+        if (!c.name.startsWith("browser_")) return false;
+        const view = viewOf(c);
+        return view.phase === "running" || view.waitingOn === "takeover";
+      }),
   );
+}
+
+function browsed(message: ChatMessage): boolean {
+  return (
+    message.role === "assistant" &&
+    (message.toolCalls?.some((c) => c.name.startsWith("browser_")) ?? false)
+  );
+}
+
+export function browserUsedThisTurn(messages: ChatMessage[], busy: boolean): boolean {
+  let turnsBack = 0;
+  let replied = false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (browsed(message)) return true;
+    if (message.role === "assistant") replied = true;
+    if (message.role !== "user") continue;
+    const undecided = turnsBack === 0 && (busy || !replied);
+    if (!undecided) return false;
+    turnsBack = 1;
+    while (i > 0 && messages[i - 1].role === "user") i--;
+  }
+  return false;
 }
 
 export function computerInUse(messages: ChatMessage[]): boolean {
@@ -27,20 +55,14 @@ export function computerInUse(messages: ChatMessage[]): boolean {
 }
 
 function readLayout(): LiveLayout {
-  try {
-    return window.localStorage.getItem(LIVE_LAYOUT_KEY) === "pip" ? "pip" : "docked";
-  } catch {
-    return "docked";
-  }
+  return readStored(LIVE_LAYOUT_KEY) === "pip" ? "pip" : "docked";
 }
 
 export function useLiveLayout() {
   const [layout, setLayoutState] = useState<LiveLayout>(readLayout);
   const setLayout = useCallback((next: LiveLayout) => {
     setLayoutState(next);
-    try {
-      window.localStorage.setItem(LIVE_LAYOUT_KEY, next);
-    } catch {}
+    writeStored(LIVE_LAYOUT_KEY, next);
   }, []);
   return [layout, setLayout] as const;
 }

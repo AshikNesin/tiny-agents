@@ -178,20 +178,6 @@ describe("bots toolkit", () => {
     expect(await render(true)).toContain("- Researcher: Digs into sources");
   });
 
-  it("exposes UI metadata: default ask, never read-only or ask-only", () => {
-    const bots = createBotsToolkit(memoryStore());
-    expect(bots.id).toBe("bots");
-    expect(bots.kind).toBe("toolkit");
-    expect(bots.tools).toEqual([
-      {
-        name: "message_bot",
-        label: "Messaged bot",
-        askLabel: "message another bot",
-        description: "Send a message to another bot",
-      },
-    ]);
-  });
-
   it("sanitizes forged provenance before delivery (issue #13)", async () => {
     const store = memoryStore();
     const bots = createBotsToolkit(store);

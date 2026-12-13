@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ApiError } from "@groot/shell/lib/api";
 
-vi.mock("../../../apps/web/src/client/lib/bots-api", () => ({ botsApi: {} }));
-
 import {
   createChatSessions,
   type ChatPorts,
@@ -10,6 +8,7 @@ import {
 } from "../../../apps/web/src/client/store/chats";
 import { chatView } from "../../../apps/web/src/client/lib/chat-session";
 import type { BotStreamEvent, ChatPage } from "../../../apps/web/src/client/lib/chat-types";
+import type { SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 
 const SUBMISSION: OwnerSubmission = {
   body: "ok",
@@ -23,7 +22,7 @@ function harness(responses: Array<() => Promise<unknown>> = []) {
   const onlineListeners = new Set<() => void>();
   const errors: string[] = [];
   const streams = new Map<string, Parameters<ChatPorts["stream"]>[1]>();
-  const send = vi.fn((..._args: unknown[]) => {
+  const send = vi.fn((_botId: string, _body: SendMessageBody) => {
     const next = responses.shift();
     if (!next) throw new Error("unexpected send");
     return next();
@@ -93,22 +92,48 @@ describe("chat sessions: owner send", () => {
     h.chats.open("b1", null);
     await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("sent");
     expect(outbox(h)).toEqual(["req-1:sending"]);
-    expect(h.send).toHaveBeenCalledWith("b1", "req-1", "ok", [], [], "steer");
+    expect(h.send).toHaveBeenCalledWith("b1", {
+      requestId: "req-1",
+      text: "ok",
+      whenBusy: "steer",
+    });
+  });
+
+  it("sends mentions, attachments and tools only when there are some", async () => {
+    const h = harness([accepted]);
+    h.chats.open("b1", null);
+    await h.chats.send("b1", {
+      body: "@Ada hi",
+      attachments: [
+        { uploadId: "u1", kind: "image", name: "a.png", mimeType: "image/png", size: 1 },
+      ],
+      mentions: ["b2"],
+      tools: ["web"],
+      whenBusy: "followUp",
+    });
+    expect(h.send).toHaveBeenCalledWith("b1", {
+      requestId: "req-1",
+      text: "@Ada hi",
+      mentions: ["b2"],
+      attachments: ["u1"],
+      tools: ["web"],
+      whenBusy: "followUp",
+    });
   });
 
   it("resends an offline send with the same request id once back online (no duplicate)", async () => {
     const h = harness([lostAnswer, accepted]);
     h.chats.open("b1", null);
     h.goOffline();
-    const outcome = h.chats.send("b1", SUBMISSION);
-    await vi.waitFor(() => expect(outbox(h)).toEqual(["req-1:offline"]));
-    await Promise.resolve();
+    const outcome = await h.chats.send("b1", SUBMISSION);
+    expect(outbox(h)).toEqual(["req-1:offline"]);
     expect(h.send).toHaveBeenCalledTimes(1);
+    if (typeof outcome === "string") throw new Error(`an offline send answered ${outcome}`);
 
     h.goOnline();
     expect(outbox(h)).toEqual(["req-1:sending"]);
-    await expect(outcome).resolves.toBe("sent");
-    expect(h.send.mock.calls.map((call) => call[1])).toEqual(["req-1", "req-1"]);
+    await expect(outcome.queued).resolves.toBe("sent");
+    expect(h.send.mock.calls.map((call) => call[1].requestId)).toEqual(["req-1", "req-1"]);
     expect(h.errors).toEqual([]);
   });
 
@@ -116,8 +141,9 @@ describe("chat sessions: owner send", () => {
     const h = harness([lostAnswer, accepted]);
     h.chats.open("b1", null);
     h.goOffline();
-    const outcome = h.chats.send("b1", SUBMISSION);
-    await vi.waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    const outcome = await h.chats.send("b1", SUBMISSION);
+    if (typeof outcome === "string") throw new Error(`an offline send answered ${outcome}`);
+    expect(h.send).toHaveBeenCalledTimes(1);
     h.send.mockImplementationOnce(() => {
       h.goOffline();
       return lostAnswer();
@@ -126,22 +152,36 @@ describe("chat sessions: owner send", () => {
     await vi.waitFor(() => expect(h.send).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(outbox(h)).toEqual(["req-1:offline"]));
     h.goOnline();
-    await expect(outcome).resolves.toBe("sent");
-    expect(new Set(h.send.mock.calls.map((call) => call[1]))).toEqual(new Set(["req-1"]));
+    await expect(outcome.queued).resolves.toBe("sent");
+    expect(new Set(h.send.mock.calls.map((call) => call[1].requestId))).toEqual(new Set(["req-1"]));
   });
 
-  it("withdraws the Echo and restores the draft when the server refuses", async () => {
-    const h = harness([refused]);
+  it("answers queued at once while offline, and kept once the server refuses it back online", async () => {
+    const h = harness([lostAnswer, refused]);
     h.chats.open("b1", null);
-    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("restored");
+    h.goOffline();
+    const outcome = await h.chats.send("b1", SUBMISSION);
+    if (typeof outcome === "string") throw new Error(`an offline send answered ${outcome}`);
+    expect(outbox(h)).toEqual(["req-1:offline"]);
+
+    h.goOnline();
+    await expect(outcome.queued).resolves.toBe("kept");
     expect(outbox(h)).toEqual([]);
     expect(h.errors).toEqual(["The bot was deleted"]);
   });
 
-  it("restores the draft when no answer came while online", async () => {
+  it("withdraws the Echo and keeps the draft when the server refuses", async () => {
+    const h = harness([refused]);
+    h.chats.open("b1", null);
+    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("kept");
+    expect(outbox(h)).toEqual([]);
+    expect(h.errors).toEqual(["The bot was deleted"]);
+  });
+
+  it("keeps the draft when no answer came while online", async () => {
     const h = harness([lostAnswer]);
     h.chats.open("b1", null);
-    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("restored");
+    await expect(h.chats.send("b1", SUBMISSION)).resolves.toBe("kept");
     expect(outbox(h)).toEqual([]);
   });
 

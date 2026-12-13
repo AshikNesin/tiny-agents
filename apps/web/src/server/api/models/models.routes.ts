@@ -1,9 +1,7 @@
-import { Hono } from "hono";
+import { reply, routes } from "../routes";
 import { Boom } from "@groot/core/errors";
-import type { AppContext, AppEnv } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
+import type { AppContext } from "@groot/core/types";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
-import { requireStepUp } from "../vault/vault.stepup";
 import {
   addModelSchema,
   createAccountSchema,
@@ -16,8 +14,13 @@ import {
   updateConnectionSchema,
 } from "./models.schema";
 import * as service from "./models.service";
+import { discover } from "./models.discovery";
+import { testModel } from "./models.probe";
+import { getRoles, putRoles } from "./models.roles";
+import { assertStepUp } from "../vault/vault.stepup";
+import { modelEndpoints as E } from "../../../shared/api/models";
 
-const router = new Hono<AppEnv>();
+const router = routes();
 
 const MAX_BODY = 64 * 1024;
 router.use("/models/*", async (c, next) => {
@@ -37,55 +40,60 @@ function ifMatch(c: AppContext): number | undefined {
   return version;
 }
 
-router.get("/models/providers", async (c) => ok(c, await service.listAccounts()));
+router.on(E.accounts, async (c) => reply(c, await service.listAccounts()));
 
-router.post("/models/discover", requireStepUp, async (c) =>
-  ok(c, await service.discover(await parseBody(c, discoverSchema))),
+router.on(E.discover, "signedIn", async (c) =>
+  reply(c, await discover(await parseBody(c, discoverSchema))),
 );
 
-router.post("/models/providers", requireStepUp, async (c) =>
-  ok(c, await service.createAccount(await parseBody(c, createAccountSchema)), 201),
+router.on(E.create, "stepUp", async (c) =>
+  reply(c, await service.createAccount(await parseBody(c, createAccountSchema)), 201),
 );
 
-router.patch("/models/providers/:id", async (c) =>
-  ok(c, await service.patchAccount(idParam(c), await parseBody(c, patchAccountSchema), ifMatch(c))),
+router.on(E.patch, "signedIn", async (c) =>
+  reply(
+    c,
+    await service.patchAccount(idParam(c), await parseBody(c, patchAccountSchema), ifMatch(c)),
+  ),
 );
 
-router.put("/models/providers/:id/connection", requireStepUp, async (c) =>
-  ok(c, await service.updateConnection(idParam(c), await parseBody(c, updateConnectionSchema))),
+router.on(E.updateConnection, "stepUpForSome", async (c) => {
+  const id = idParam(c);
+  const payload = await parseBody(c, updateConnectionSchema);
+  const { apiKey: _apiKey, ...reach } = payload;
+  if (Object.values(reach).some((value) => value !== undefined)) assertStepUp(c);
+  return reply(c, await service.updateConnection(id, payload));
+});
+
+router.on(E.available, async (c) =>
+  reply(c, { models: await service.availableModels(idParam(c)) }),
+);
+router.on(E.refresh, "signedIn", async (c) => reply(c, await service.refreshAccount(idParam(c))));
+
+router.on(E.remove, "stepUp", async (c) =>
+  reply(c, await service.deleteAccount(idParam(c), parseQuery(c, moveToSchema).moveTo)),
 );
 
-router.get("/models/providers/:id/available", async (c) =>
-  ok(c, { models: await service.availableModels(idParam(c)) }),
-);
-router.post("/models/providers/:id/refresh", async (c) =>
-  ok(c, await service.refreshAccount(idParam(c))),
+router.on(E.addModel, "signedIn", async (c) =>
+  reply(c, await service.addModel(idParam(c), await parseBody(c, addModelSchema)), 201),
 );
 
-router.delete("/models/providers/:id", requireStepUp, async (c) =>
-  ok(c, await service.deleteAccount(idParam(c), parseQuery(c, moveToSchema).moveTo)),
+router.on(E.test, "signedIn", async (c) =>
+  reply(c, await testModel(await parseBody(c, testSchema))),
 );
 
-router.post("/models/providers/:id/models", async (c) =>
-  ok(c, await service.addModel(idParam(c), await parseBody(c, addModelSchema)), 201),
+router.on(E.roles, async (c) => reply(c, await getRoles()));
+
+router.on(E.setRoles, "signedIn", async (c) =>
+  reply(c, await putRoles(await parseBody(c, rolesSchema))),
 );
 
-router.post("/models/test", requireStepUp, async (c) =>
-  ok(c, await service.testModel(await parseBody(c, testSchema))),
+router.on(E.patchModel, "signedIn", async (c) =>
+  reply(c, await service.patchModel(idParam(c), await parseBody(c, patchModelSchema))),
 );
 
-router.get("/models/roles", async (c) => ok(c, await service.getRoles()));
-
-router.put("/models/roles", async (c) =>
-  ok(c, await service.putRoles(await parseBody(c, rolesSchema))),
+router.on(E.removeModel, "signedIn", async (c) =>
+  reply(c, await service.deleteModel(idParam(c), parseQuery(c, moveToSchema).moveTo)),
 );
 
-router.patch("/models/:id", async (c) =>
-  ok(c, await service.patchModel(idParam(c), await parseBody(c, patchModelSchema))),
-);
-
-router.delete("/models/:id", async (c) =>
-  ok(c, await service.deleteModel(idParam(c), parseQuery(c, moveToSchema).moveTo)),
-);
-
-export default router;
+export default router.hono;

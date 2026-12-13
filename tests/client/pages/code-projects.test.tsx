@@ -1,46 +1,71 @@
 import React from "react";
-import { render as renderBare, screen } from "@testing-library/react";
+import { render as renderBare, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { toast } from "sonner";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { MemoryRouter } from "react-router-dom";
-import { CodeSettings } from "@/pages/code/CodeSettings";
+import { CodeSettingsSection } from "@/pages/code/CodeSettings";
+import { useCodeStore } from "@/store/code";
 import type { HarnessInfo } from "@/lib/code/api";
-import { usePeopleStore } from "@/store/people";
+import type { GitHubStatus, ProjectView } from "../../../apps/web/src/shared/api/code";
+import { FIXED_NOW } from "../../test-clock";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
+import { signedInAs } from "../fakes/viewer";
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
 
-const toastError = vi.fn();
-const appRepositories = vi.fn();
-const create = vi.fn();
+const toastError = vi.spyOn(toast, "error");
+afterAll(() => toastError.mockRestore());
 
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: (...args: unknown[]) => toastError(...args) },
-}));
+const github: GitHubStatus = {
+  credential: "gh",
+  tokenHandle: null,
+  app: { slug: "tiny-agents", name: "tiny-agents", webhooks: false },
+  sandbox: true,
+  tools: { git: true, gh: true },
+  login: "ashiknesin",
+  error: null,
+};
 
-vi.mock("@/lib/code/projects", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/code/projects")>();
-  return {
-    ...original,
-    projectsApi: {
-      ...original.projectsApi,
-      github: () =>
-        Promise.resolve({
-          credential: "gh",
-          tokenHandle: null,
-          app: { slug: "tiny-agents", name: "tiny-agents", webhooks: false },
-          sandbox: true,
-          tools: { git: true, gh: true },
-          login: "ashiknesin",
-          error: null,
-        }),
-      appRepositories: (...args: unknown[]) => appRepositories(...args),
-      create: (...args: unknown[]) => create(...args),
+const created: ProjectView = {
+  id: "p1",
+  name: "tiny-agents",
+  repo: { owner: "AshikNesin", name: "tiny-agents" },
+  transport: "app",
+  baseBranch: "main",
+  checkoutPath: "/work/AshikNesin--tiny-agents/checkout",
+  defaultInstanceId: null,
+  defaultModel: null,
+  chatBotId: null,
+  settings: {
+    scripts: {},
+    archiveOnMerge: true,
+    draftPulls: true,
+    autoPublish: true,
+    workers: {},
+    branchPrefix: "ta/",
+    protectedPaths: [],
+    workflowInstructions: "",
+    instructions: "",
+    autofix: {
+      triggers: { checks: true, reviews: true, conflicts: true },
+      trustedBots: [],
+      hourlyLimit: 6,
+      noOwnerLimit: 10,
+      passMinutes: 20,
+      onByDefault: false,
     },
-  };
-});
+  },
+  createdAt: FIXED_NOW,
+};
+
+const installed = (names: string[]) =>
+  names.map((fullName) => ({ fullName, installationId: 1, private: false }));
+
+let api: ReturnType<typeof fakeApi>;
 
 const shelley: HarnessInfo = {
   id: "shelley",
@@ -53,20 +78,22 @@ function open() {
   render(
     <ConfirmProvider>
       <MemoryRouter>
-        <CodeSettings section="projects" harnesses={[shelley]} projects={[]} onChange={() => {}} />
+        <CodeSettingsSection section="projects" />
       </MemoryRouter>
     </ConfirmProvider>,
   );
 }
 
 beforeEach(() => {
-  usePeopleStore.setState({ role: "owner" });
-  appRepositories.mockResolvedValue([
-    { fullName: "AshikNesin/30DaysOfWebDev", installationId: 1, private: false },
-    { fullName: "AshikNesin/tiny-agents", installationId: 1, private: false },
-    { fullName: "AshikNesin/404less", installationId: 1, private: false },
-  ]);
-  create.mockResolvedValue({});
+  useCodeStore.setState({ harnesses: [shelley], statuses: {} });
+  api = fakeApi();
+  signedInAs(api, "owner");
+  api.get("/code/projects", (): ProjectView[] => []);
+  api.get("/code/github", () => github);
+  api.get("/code/github/app/repositories", () =>
+    installed(["AshikNesin/30DaysOfWebDev", "AshikNesin/tiny-agents", "AshikNesin/404less"]),
+  );
+  api.post("/code/projects", () => created);
 });
 
 describe("New project with the GitHub App", () => {
@@ -83,7 +110,8 @@ describe("New project with the GitHub App", () => {
     await user.keyboard("{Enter}");
     expect(trigger).toHaveTextContent("AshikNesin/tiny-agents");
     await user.click(screen.getByTestId("code-project-create"));
-    expect(create).toHaveBeenCalledWith(
+    await waitFor(() => expect(api.sent("POST", "/code/projects")).toHaveLength(1));
+    expect(api.sent("POST", "/code/projects")[0]!.body).toEqual(
       expect.objectContaining({ repo: "AshikNesin/tiny-agents", transport: "app" }),
     );
   });
@@ -104,7 +132,7 @@ describe("New project with the GitHub App", () => {
   });
 
   it("says so when the App is installed on nothing yet", async () => {
-    appRepositories.mockResolvedValue([]);
+    api.get("/code/github/app/repositories", () => installed([]));
     open();
     expect(await screen.findByRole("switch", { name: "Use the GitHub App" })).toBeChecked();
     expect(await screen.findByText(/Install the App on a repository first/)).toBeInTheDocument();

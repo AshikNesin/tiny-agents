@@ -1,78 +1,78 @@
-import { Hono } from "hono";
-import type { AppEnv } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
-import type { Deleted } from "../../../shared/api/common";
+import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as routinesService from "./routines.service";
 import { rotateHook } from "./routines.hooks";
-import { createRoutineSchema, listRunsSchema, updateRoutineSchema } from "./routines.schema";
-import { formatIst, safeParseSchedule } from "./routines.schedule";
-import type { RoutineWithPreviewData } from "../../../shared/api/routines";
+import {
+  createRoutineSchema,
+  listRunsSchema,
+  rotateHookSchema,
+  updateRoutineSchema,
+} from "./routines.schema";
+import { formatIn } from "./routines.schedule";
+import { routineEndpoints as E, type RoutineData } from "../../../shared/api/routines";
 
-const router = new Hono<AppEnv>();
+const router = routes();
 
-router.get("/routines", async (c) => ok(c, await routinesService.list()));
+router.on(E.list, async (c) => reply(c, await routinesService.list()));
 
-router.post("/routines", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createRoutineSchema);
   const routine = await routinesService.create(payload);
-  return ok<RoutineWithPreviewData>(
-    c,
-    { ...routine, nextFireTimes: fireTimesOf(routine.schedule) },
-    201,
-  );
+  return reply(c, { ...routine, nextFireTimes: fireTimesOf(routine) }, 201);
 });
 
-router.get("/routines/runs/recent", async (c) => {
+router.on(E.recentRuns, async (c) => {
   const { limit } = parseQuery(c, listRunsSchema);
-  return ok(c, { runs: await routinesService.recentRuns(limit) });
+  return reply(c, { runs: await routinesService.recentRuns(limit) });
 });
 
-router.get("/routines/:id", async (c) =>
-  ok(c, await routinesService.get(parseStringParam(c.req.param("id"), "id"))),
+router.on(E.get, async (c) =>
+  reply(c, await routinesService.get(parseStringParam(c.req.param("id"), "id"))),
 );
 
-router.patch("/routines/:id", async (c) => {
+router.on(E.update, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateRoutineSchema);
   const routine = await routinesService.update(id, payload);
-  return ok<RoutineWithPreviewData>(c, {
+  return reply(c, {
     ...routine,
-    nextFireTimes: fireTimesOf(routine.schedule),
+    nextFireTimes: fireTimesOf(routine),
   });
 });
 
-router.delete("/routines/:id", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   await routinesService.remove(parseStringParam(c.req.param("id"), "id"));
-  return ok<Deleted>(c, { deleted: true });
+  return reply(c, { deleted: true });
 });
 
-router.post("/routines/:id/pause", async (c) =>
-  ok(c, await routinesService.pause(parseStringParam(c.req.param("id"), "id"))),
+router.on(E.pause, "signedIn", async (c) =>
+  reply(c, await routinesService.pause(parseStringParam(c.req.param("id"), "id"))),
 );
 
-router.post("/routines/:id/resume", async (c) =>
-  ok(c, await routinesService.resume(parseStringParam(c.req.param("id"), "id"))),
+router.on(E.resume, "signedIn", async (c) =>
+  reply(c, await routinesService.resume(parseStringParam(c.req.param("id"), "id"))),
 );
 
-router.post("/routines/:id/run", async (c) =>
-  ok(c, await routinesService.runNow(parseStringParam(c.req.param("id"), "id"))),
+router.on(E.runNow, "signedIn", async (c) =>
+  reply(c, await routinesService.runNow(parseStringParam(c.req.param("id"), "id"))),
 );
 
-router.post("/routines/:id/hook", async (c) =>
-  ok(c, await rotateHook(parseStringParam(c.req.param("id"), "id"))),
-);
+router.on(E.rotateHook, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const { signed } = await parseBody(c, rotateHookSchema);
+  return reply(c, await rotateHook(id, signed));
+});
 
-router.get("/routines/:id/runs", async (c) => {
+router.on(E.listRuns, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const { limit } = parseQuery(c, listRunsSchema);
-  return ok(c, { runs: await routinesService.listRuns(id, limit) });
+  return reply(c, { runs: await routinesService.listRuns(id, limit) });
 });
 
-function fireTimesOf(schedule: unknown): string[] {
-  const parsed = safeParseSchedule(schedule);
-  if (!parsed) return [];
-  return routinesService.previewFireTimes(parsed, new Date()).map((time) => formatIst(time));
+function fireTimesOf(routine: RoutineData): string[] {
+  return routinesService
+    .previewFireTimes(routine, new Date())
+    .map((time) => formatIn(time, routine.timeZone));
 }
 
-export default router;
+export default router.hono;

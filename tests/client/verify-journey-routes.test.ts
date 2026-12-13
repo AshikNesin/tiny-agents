@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { matchRoutes } from "react-router-dom";
+import { matchRoutes, type RouteObject } from "react-router-dom";
 import { describe, expect, it } from "vite-plus/test";
+import { layoutPages } from "../../.agents/skills/verify-tiny-agents/scripts/layout-probe.mjs";
 import { appRoutes } from "../../apps/web/src/client/App";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -26,8 +27,6 @@ const sectionIds = new Set(
     ).matchAll(/\bid: "([a-z-]+)"/g),
   ].map((m) => m[1]),
 );
-
-const LEGACY_TAB_PROBES = new Set(["account-shell.mjs", "account-shell.md"]);
 
 describe("verify journeys name real pages", () => {
   it("finds the settings sections to check against", () => {
@@ -56,10 +55,33 @@ describe("verify journeys name real pages", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("only the redirect probes use the old /settings?tab= links", () => {
+  it("nothing uses the old /settings?tab= links", () => {
     const legacy = [...journeys, ...recipes]
-      .filter(({ name, text }) => !LEGACY_TAB_PROBES.has(name) && text.includes("/settings?tab="))
+      .filter(({ text }) => text.includes("/settings?tab="))
       .map(({ name }) => name);
     expect(legacy).toEqual([]);
+  });
+});
+
+describe("the layout scan", () => {
+  const paths = (routes: RouteObject[]): string[] =>
+    routes.flatMap((route) => [
+      ...(route.path ? [route.path] : []),
+      ...paths(route.children ?? []),
+    ]);
+
+  it("visits every signed-in page the router has and every settings section", () => {
+    const signedIn = paths(appRoutes).filter(
+      (p) => !p.includes(":") && !p.includes("*") && !["/", "/login", "/setup"].includes(p),
+    );
+    expect(layoutPages(ROOT).toSorted()).toEqual(
+      [...signedIn, ...[...sectionIds].map((id) => `/settings/${id}`)].toSorted(),
+    );
+  });
+
+  it("visits a page with params only for the seeded row that fills it", () => {
+    const pages = layoutPages(ROOT, { "/skills/:id": "/skills/s1" });
+    expect(pages).toContain("/skills/s1");
+    expect(pages.some((p) => p.includes(":"))).toBe(false);
   });
 });

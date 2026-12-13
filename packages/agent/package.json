@@ -1,8 +1,8 @@
 {
   "name": "@tiny-agents/agent",
-  "version": "1.2.1",
+  "version": "1.5.0",
   "private": true,
-  "description": "tiny-agents' only boundary to pi-durable (the root: durable bot conversations, chat streams, activity, toolkits), plus a subpath for the Claude worker, which does not use it. The sandbox subpaths re-export @tiny-agents/sandbox, deprecated.",
+  "description": "tiny-agents' only boundary to pi-durable (the root: durable bot conversations, chat streams, activity, toolkits, and the harness host a harness plugin such as @tiny-agents/claude-code plugs into). The sandbox subpaths re-export @tiny-agents/sandbox, deprecated.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -10,19 +10,20 @@
     "./terminal": "./src/subpaths/terminal.ts",
     "./browser": "./src/subpaths/browser.ts",
     "./computer": "./src/subpaths/computer.ts",
-    "./claude-worker": "./src/subpaths/claude-worker.ts",
     "./testing": "./src/testing.ts",
     "./peer-envelope": "./src/toolkits/peer-envelope.ts",
-    "./wire": "./src/wire.ts"
+    "./wire": "./src/wire.ts",
+    "./node": "./src/node/outbound.ts"
   },
   "dependencies": {
     "@earendil-works/chord": "1.6.0",
     "@earendil-works/pi-ai": "1.6.0",
+    "@earendil-works/pi-codemode": "1.6.0",
     "@earendil-works/pi-durable": "1.6.0",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@tiny-agents/claude-worker": "workspace:*",
     "@tiny-agents/models": "workspace:*",
     "@tiny-agents/sandbox": "workspace:*",
+    "@tiny-agents/std": "workspace:*",
     "typebox": "1.3.27",
     "undici": "8.12.3",
     "ws": "8.22.0",

@@ -50,7 +50,7 @@ describe("the thread list's sections", () => {
 });
 
 describe("the threads that are still going", () => {
-  it("are the ones that need you, then the working ones, capped, with a count of the rest", () => {
+  it("are the ones that need you, then the working ones", () => {
     const rows = [
       row("done", { status: { group: "done", reason: null } }),
       row("run1", { status: { group: "working", reason: null } }),
@@ -59,9 +59,7 @@ describe("the threads that are still going", () => {
       row("open", { status: { group: "review", reason: null } }),
       row("child", { parentId: "run1", status: { group: "working", reason: null } }),
     ];
-    const { shown, more } = activeThreads(rows, 2);
-    expect(shown.map((r) => r.id)).toEqual(["asks", "run1"]);
-    expect(more).toBe(1);
+    expect(activeThreads(rows).map((r) => r.id)).toEqual(["asks", "run1", "run2"]);
   });
 
   it("name who started them: a bot by name, a project chat as its chat, you as nobody", () => {

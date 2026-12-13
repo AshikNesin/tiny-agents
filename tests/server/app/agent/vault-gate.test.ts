@@ -14,14 +14,15 @@ import {
   openTestRuntime,
   TEST_MODEL,
 } from "../../../../packages/agent/src/testing";
-import { OriginMismatchError } from "../../../../packages/sandbox/src/browser-fill";
+import { OriginMismatchError } from "../../../../packages/browser-sdk/src/fill";
 import {
   vaultUseAllFromSink,
   vaultUseFromSink,
   vaultGatePlan,
   type IntendedUse,
 } from "../../../../packages/agent/src/toolkits/vault";
-import { createWebToolkit, type PinnedFetch } from "../../../../packages/agent/src/toolkits/web";
+import { createWebToolkit } from "../../../../packages/agent/src/toolkits/web";
+import type { PinnedFetch } from "../../../../packages/agent/src/node/outbound";
 import type { ChatEvent, ChatState, ChatToolCall } from "../../../../packages/agent/src/types";
 import {
   GrantsDoc,

@@ -221,14 +221,14 @@ data class Capability(
                     label = t.string("label"),
                     askLabel = t.stringOrNull("askLabel"),
                     description = t.string("description"),
-                    readOnly = t.bool("readOnly"),
-                    allowByDefault = t.bool("allowByDefault"),
-                    askOnly = t.bool("askOnly"),
-                    unattendedOnly = t.bool("unattendedOnly"),
+                    readOnly = t.boolOrNull("readOnly") ?: false,
+                    allowByDefault = t.boolOrNull("allowByDefault") ?: false,
+                    askOnly = t.boolOrNull("askOnly") ?: false,
+                    unattendedOnly = t.boolOrNull("unattendedOnly") ?: false,
                 )
             },
             setupHint = json.stringOrNull("setupHint"),
-            auto = json.bool("auto"),
+            auto = json.boolOrNull("auto") ?: false,
         )
     }
 }
@@ -252,7 +252,7 @@ data class LiveStatus(
 
     companion object {
         fun from(json: JSONObject) = LiveStatus(
-            configured = json.bool("configured", true),
+            configured = json.boolOrNull("configured") ?: true,
             setupHint = json.stringOrNull("setupHint"),
             active = json.bool("active"),
             starting = json.bool("starting"),
@@ -285,8 +285,8 @@ data class LiveProfileList(
 ) {
     companion object {
         fun from(json: JSONObject): LiveProfileList {
-            val rows = if (json.has("browsers")) json.arr("browsers") else json.arr("desktops")
-            val available = if (json.has("liveView")) json.bool("liveView") else json.bool("configured", true)
+            val rows = json.arrOrNull("browsers") ?: json.arr("desktops")
+            val available = json.boolOrNull("liveView") ?: json.bool("configured", true)
             return LiveProfileList(
                 available = available,
                 setupHint = json.stringOrNull("setupHint"),
@@ -305,7 +305,11 @@ data class LiveProfileList(
     }
 }
 
-data class VncTicket(val path: String, val scale: Double)
+data class VncTicket(val path: String, val scale: Double) {
+    companion object {
+        fun from(json: JSONObject) = VncTicket(json.string("path"), json.doubleOrNull("scale") ?: 1.0)
+    }
+}
 
 data class DesktopApp(val id: String, val name: String)
 
@@ -335,7 +339,22 @@ data class TerminalList(
     }
 }
 
-data class UploadText(val status: String, val error: String?, val page: Int, val pages: Int, val text: String?, val rows: List<List<String>>, val entries: List<String>)
+data class UploadText(val status: String, val error: String?, val page: Int, val pages: Int, val text: String?, val rows: List<List<String>>, val entries: List<String>) {
+    companion object {
+        fun from(json: JSONObject): UploadText {
+            val rows = json.arrOrNull("rows")
+            return UploadText(
+                status = json.string("status"),
+                error = json.stringOrNull("error"),
+                page = json.int("page", 1),
+                pages = json.int("pages", 1),
+                text = json.stringOrNull("text"),
+                rows = rows?.let { (0 until it.length()).map { i -> it.optJSONArray(i)?.strings() ?: emptyList() } }.orEmpty(),
+                entries = json.arrOrNull("entries")?.mapObjects { it.string("path", it.string("name")) }.orEmpty(),
+            )
+        }
+    }
+}
 
 sealed interface Schedule {
     data class Once(val at: String) : Schedule
@@ -458,6 +477,8 @@ data class Skill(
     val source: String,
     val sourceUrl: String?,
     val botIds: List<String>,
+    val allBots: Boolean = false,
+    val revision: Int = 1,
 ) {
     companion object {
         fun from(json: JSONObject) = Skill(
@@ -469,28 +490,137 @@ data class Skill(
             source = json.string("source", "manual"),
             sourceUrl = json.stringOrNull("sourceUrl"),
             botIds = json.arr("botIds").strings(),
+            allBots = json.bool("allBots"),
+            revision = json.int("revision", 1),
         )
     }
 }
 
-data class Memory(
+data class MemoryPage(
     val id: String,
-    val botId: String,
-    val text: String,
-    val category: String,
-    val status: String,
+    val scope: String,
+    val botId: String?,
+    val path: String,
+    val summary: String,
+    val content: String,
+    val revision: Int,
+    val lastSource: String,
+    val charCount: Int,
+    val charLimit: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryPage(
+            id = json.string("id"),
+            scope = json.string("scope", "bot"),
+            botId = json.stringOrNull("botId"),
+            path = json.string("path"),
+            summary = json.string("summary"),
+            content = json.string("content"),
+            revision = json.int("revision", 1),
+            lastSource = json.string("lastSource", "user"),
+            charCount = json.int("charCount"),
+            charLimit = json.int("charLimit", 3200),
+            createdAt = json.instant("createdAt"),
+            updatedAt = json.instant("updatedAt"),
+        )
+    }
+}
+
+data class MemoryPageLimits(
+    val userMd: Int,
+    val memoryMd: Int,
+    val topicMd: Int,
+    val topicIndex: Int,
+    val summaryMax: Int,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryPageLimits(
+            userMd = json.int("userMd", 1800),
+            memoryMd = json.int("memoryMd", 3200),
+            topicMd = json.int("topicMd", 12000),
+            topicIndex = json.int("topicIndex", 1200),
+            summaryMax = json.int("summaryMax", 140),
+        )
+    }
+}
+
+data class MemoryPages(
+    val ownerPages: List<MemoryPage>,
+    val botPages: Map<String, List<MemoryPage>>,
+    val limits: MemoryPageLimits,
+) {
+    companion object {
+        fun from(json: JSONObject): MemoryPages {
+            val botMap = LinkedHashMap<String, List<MemoryPage>>()
+            val rawBotPages = json.objOrNull("botPages")
+            if (rawBotPages != null) {
+                val keys = rawBotPages.keys()
+                while (keys.hasNext()) {
+                    val botId = keys.next()
+                    botMap[botId] = rawBotPages.arr(botId).mapObjects(MemoryPage::from)
+                }
+            }
+            return MemoryPages(
+                ownerPages = json.arr("ownerPages").mapObjects(MemoryPage::from),
+                botPages = botMap,
+                limits = MemoryPageLimits.from(json.objOrNull("limits") ?: JSONObject()),
+            )
+        }
+    }
+}
+
+data class MemoryPageSaveResult(
+    val page: MemoryPage,
+    val redacted: Boolean,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryPageSaveResult(
+            page = MemoryPage.from(json.objOrNull("page") ?: JSONObject()),
+            redacted = json.bool("redacted"),
+        )
+    }
+}
+
+data class MemoryRevision(
+    val id: String,
+    val pageId: String,
+    val revision: Int,
     val source: String,
+    val reason: String,
+    val previousContent: String,
+    val content: String,
+    val previousSummary: String,
+    val summary: String,
     val createdAt: Long,
 ) {
     companion object {
-        fun from(json: JSONObject) = Memory(
+        fun from(json: JSONObject) = MemoryRevision(
             id = json.string("id"),
-            botId = json.string("botId"),
-            text = json.string("text"),
-            category = json.string("category", "fact"),
-            status = json.string("status", "active"),
-            source = json.string("source", "manual"),
+            pageId = json.string("pageId"),
+            revision = json.int("revision", 1),
+            source = json.string("source", "user"),
+            reason = json.string("reason"),
+            previousContent = json.string("previousContent"),
+            content = json.string("content"),
+            previousSummary = json.string("previousSummary"),
+            summary = json.string("summary"),
             createdAt = json.instant("createdAt"),
+        )
+    }
+}
+
+data class MemoryDreamResult(
+    val changed: Int,
+    val paths: List<String>,
+    val skippedReason: String?,
+) {
+    companion object {
+        fun from(json: JSONObject) = MemoryDreamResult(
+            changed = json.int("changed"),
+            paths = json.arr("paths").strings(),
+            skippedReason = json.stringOrNull("skippedReason"),
         )
     }
 }
@@ -513,6 +643,7 @@ data class Connection(
     val error: String?,
     val tools: List<ConnectionTool>,
     val botIds: List<String>,
+    val allBots: Boolean = false,
 ) {
     companion object {
         fun from(json: JSONObject) = Connection(
@@ -526,6 +657,7 @@ data class Connection(
                 ConnectionTool(t.string("name"), t.string("serverName"), t.string("label"), t.string("description"), t.bool("readOnly"), t.bool("enabled", true))
             },
             botIds = json.arr("botIds").strings(),
+            allBots = json.bool("allBots"),
         )
     }
 }
@@ -578,7 +710,7 @@ data class VaultItem(
                 injectFormat = inject?.stringOrNull("format"),
                 tools = json.arr("tools").strings(),
                 effectiveTools = json.arr("effectiveTools").strings(),
-                bots = if (json.isNull("bots")) null else json.arr("bots").strings(),
+                bots = json.arrOrNull("bots")?.strings(),
                 policyApproval = policyApproval,
                 approval = json.string("effectiveApproval", policyApproval),
                 allowUnattended = json.bool("allowUnattended"),
@@ -733,7 +865,11 @@ data class VaultItemDetail(
     }
 }
 
-data class StepUpToken(val token: String, val expiresAt: Long)
+data class StepUpToken(val token: String, val expiresAt: Long) {
+    companion object {
+        fun from(json: JSONObject) = StepUpToken(json.string("token"), json.long("expiresAt"))
+    }
+}
 
 data class CredentialRequestView(
     val taskId: Int,

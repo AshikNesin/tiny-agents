@@ -23,7 +23,7 @@ which seeds a `Faux` account with one model, `Test Model (faux)`.
 - **Catalog.** `GET /api/v1/models`: `canAnswer: true`, `defaultModelId: "test-model"`, one `Faux` provider.
 - **Picker.** Open the New bot dialog; button `Test Model (faux)` → a searchable list (`Search models…`), options grouped by account (`Faux`).
 - **Configured.** No banner; send `model <stamp>` → `Echo: model <stamp>`.
-- **Settings.** `ta-verify drive $S/journeys/models.mjs` → `models-tab`, `models-checked`, `models-plan-added`, `models-plan-card`, `models-picker`. The plan adds no models until Claude Code is signed in on the sandbox, so New bot still preselects `Test Model (faux)` and offers no Claude model.
+- **Settings.** Needs `ta-verify up --plugins claude-code` (it adds a Claude plan account through the dialog; the kind is hidden while the plugin is off). Check models asks for the step-up password once, before Connect. `ta-verify drive $S/journeys/models.mjs` → `models-tab`, `models-checked`, `models-plan-added`, `models-plan-card`, `models-picker`. The plan adds no models until Claude Code is signed in on the sandbox, so New bot still preselects `Test Model (faux)` and offers no Claude model.
 
 ## Against a real gateway
 

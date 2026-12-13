@@ -9,8 +9,8 @@ import {
   redeemBrowserPageVncTicket,
   redeemVncTicket,
   resetVncTicketsForTests,
-} from "../../../apps/web/src/server/api/bots/browser.vnc";
-import { resetComputerVncTicketsForTests } from "../../../apps/web/src/server/api/bots/computer.vnc";
+} from "../../../apps/web/src/server/api/live/browser.vnc";
+import { resetComputerVncTicketsForTests } from "../../../apps/web/src/server/api/live/computer.vnc";
 import {
   createBrowserSessions,
   type BrowserSession,
@@ -25,7 +25,7 @@ import { fakeComputer, type FakeComputer } from "../app/agent/computer-fakes";
 const OWNER_ID = 990_401;
 const token = await authToken("live-drift-owner@example.com", OWNER_ID);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 const agentRuntime = {
@@ -61,7 +61,32 @@ function exact(actual: unknown, expected: unknown) {
 }
 
 const UNKNOWN_BOT = "00000000-0000-4000-8000-000000000000";
-const now = () => Date.now();
+
+function manualClock() {
+  let now = 0;
+  const intervals: (() => void)[] = [];
+  return {
+    clock: {
+      now: () => now,
+      setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+      clearTimeout: (handle: unknown) => clearTimeout(handle as never),
+      setInterval: (fn: () => void) => {
+        intervals.push(fn);
+        return 0;
+      },
+      clearInterval: () => {},
+    },
+    sweepAt(ms: number) {
+      now = ms;
+      intervals.forEach((tick) => tick());
+    },
+    set(ms: number) {
+      now = ms;
+    },
+  };
+}
+
+let time = manualClock();
 
 function fakeBrowser(options: { vnc?: boolean; resize?: () => Promise<void> } = {}) {
   const opened: string[] = [];
@@ -104,6 +129,7 @@ function fakeBrowser(options: { vnc?: boolean; resize?: () => Promise<void> } = 
 }
 
 beforeEach(async () => {
+  time = manualClock();
   useTestRuntime(agentRuntime as never);
   resetVncTicketsForTests();
   resetComputerVncTicketsForTests();
@@ -132,11 +158,11 @@ async function ownBot(name: string) {
 
 describe("the live routes the app mounts", () => {
   it("is exactly these methods and paths", () => {
-    const live = createTestApp()
+    const mounted = createTestApp()
       .routes.filter((route) => route.method !== "ALL")
       .map((route) => `${route.method} ${route.path}`)
-      .filter((route) => /\/(browser|computer)(\/|$)/.test(route))
-      .sort();
+      .filter((route) => /\/(browser|computer)(\/|$)/.test(route));
+    const live = [...new Set(mounted)].sort();
     expect(live).toEqual([
       "DELETE /api/v1/bots/:id/browser/profile",
       "DELETE /api/v1/bots/:id/computer/profile",
@@ -183,6 +209,7 @@ describe("browser, by bot", () => {
     sessions = createBrowserSessions({
       profilesDir: "/tmp/ta-live-drift",
       transport: (dir) => fake.transport(dir),
+      clock: time.clock,
     });
     setBrowserSessionsForTests(sessions);
   };
@@ -223,6 +250,7 @@ describe("browser, by bot", () => {
         driver: "agent",
         mode: "vnc",
         scale: 2,
+        takeover: null,
         starting: false,
         phase: null,
         error: null,
@@ -236,6 +264,7 @@ describe("browser, by bot", () => {
       "active",
       "driver",
       "mode",
+      "takeover",
       "starting",
       "phase",
       "error",
@@ -266,6 +295,7 @@ describe("browser, by bot", () => {
         driver: null,
         mode: null,
         scale: null,
+        takeover: null,
         starting: true,
         phase: "starting",
         error: null,
@@ -284,12 +314,12 @@ describe("browser, by bot", () => {
     await sessions.start({ profile: "shared", tab: other });
     const live = sessions.get({ profile: "shared", tab: id })!;
     expect(live.tabs.has(id)).toBe(false);
-    live.lastActivity = 0;
+    time.set(1_000);
     const r = await post(path);
     expect(r.status).toBe(200);
     expect(Object.keys(r.body.data)).toEqual(["path", "scale"]);
     expect(live.tabs.has(id)).toBe(true);
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(1_000);
     const ticket = new URL(r.body.data.path, "http://x").searchParams.get("ticket")!;
     expect(redeemVncTicket(ticket, id)).toEqual({
       userId: OWNER_ID,
@@ -328,30 +358,30 @@ describe("browser, by bot", () => {
       }),
     );
     await sessions.start({ profile: "shared", tab: id });
-    expect((await post(path, size)).body).toEqual(refused("BAD_GATEWAY", "xrandr said no"));
+    expect((await post(path, size)).body).toEqual(refused("FAILED_DEPENDENCY", "xrandr said no"));
     failure = "a string";
     expect((await post(path, size)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not resize the browser."),
+      refused("FAILED_DEPENDENCY", "Could not resize the browser."),
     );
     failure = undefined;
     const live = sessions.get({ profile: "shared", tab: id })!;
-    live.lastActivity = 0;
+    time.set(1_000);
     exact((await post(path, size)).body, { success: true, data: size });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(1_000);
   });
 
   it("touches the browser when the owner takes over, not when they hand back", async () => {
     await sessions.start({ profile: "shared", tab: id });
     const live = sessions.get({ profile: "shared", tab: id })!;
-    live.lastActivity = 0;
+    time.set(1_000);
     exact((await post(`/api/v1/bots/${id}/browser/driver`, { driver: "human" })).body, {
       success: true,
       data: { driver: "human" },
     });
-    expect(live.lastActivity).toBe(now());
-    live.lastActivity = 0;
+    expect(live.lastActivity).toBe(1_000);
+    time.set(2_000);
     await post(`/api/v1/bots/${id}/browser/driver`, { driver: "agent" });
-    expect(live.lastActivity).toBe(0);
+    expect(live.lastActivity).toBe(1_000);
     await sessions.closeAll();
     expect((await post(`/api/v1/bots/${id}/browser/driver`, { driver: "human" })).body).toEqual(
       refused("NOT_FOUND", "No browser session for this bot yet."),
@@ -365,12 +395,12 @@ describe("browser, by bot", () => {
     });
     const close = vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("disk full"));
     expect((await del(`/api/v1/bots/${id}/browser/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "disk full"),
+      refused("FAILED_DEPENDENCY", "disk full"),
     );
     expect(close).toHaveBeenCalledWith({ profile: "shared", tab: id }, { wipeProfile: true });
     close.mockRejectedValueOnce("nope");
     expect((await del(`/api/v1/bots/${id}/browser/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the browser."),
+      refused("FAILED_DEPENDENCY", "Could not reset the browser."),
     );
   });
 });
@@ -382,7 +412,12 @@ describe("computer, by bot", () => {
 
   beforeEach(async () => {
     fake = fakeComputer();
-    sessions = createComputerSessions({ transport: fake.transport, width: 1280, height: 800 });
+    sessions = createComputerSessions({
+      transport: fake.transport,
+      width: 1280,
+      height: 800,
+      clock: time.clock,
+    });
     setComputerSessionsForTests(sessions);
     id = await createBot("Alpha");
   });
@@ -411,7 +446,7 @@ describe("computer, by bot", () => {
       success: true,
       data: {
         configured: false,
-        setupHint: "Set SANDBOX_HOST to give bots a computer on the sandbox VM.",
+        setupHint: "Set the sandbox host in Settings → Features.",
         active: false,
         profile: "shared",
         driver: null,
@@ -461,7 +496,7 @@ describe("computer, by bot", () => {
   it("answers 409 with the setup hint without a computer, after the bot lookup", async () => {
     setComputerSessionsForTests(null);
     vi.stubEnv("SANDBOX_HOST", "");
-    const hint = refused("CONFLICT", "Set SANDBOX_HOST to give bots a computer on the sandbox VM.");
+    const hint = refused("CONFLICT", "Set the sandbox host in Settings → Features.");
     const bot = `/api/v1/bots/${id}/computer`;
     expect((await post(`${bot}/start`)).body).toEqual(hint);
     expect((await post(`${bot}/vnc-ticket`)).body).toEqual(hint);
@@ -485,10 +520,10 @@ describe("computer, by bot", () => {
   it("mints a bot-scoped ticket and touches the desktop", async () => {
     await sessions.acquire("shared");
     const live = sessions.get("shared")!;
-    live.lastActivity = 0;
+    time.set(1_000);
     const r = await post(`/api/v1/bots/${id}/computer/vnc-ticket`);
     expect(Object.keys(r.body.data)).toEqual(["path", "scale"]);
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(1_000);
   });
 
   it("refuses the driver with the bot's text; a takeover touches the desktop", async () => {
@@ -497,12 +532,12 @@ describe("computer, by bot", () => {
     );
     await sessions.acquire("shared");
     const live = sessions.get("shared")!;
-    live.lastActivity = 0;
+    time.set(1_000);
     exact((await post(`/api/v1/bots/${id}/computer/driver`, { driver: "human" })).body, {
       success: true,
       data: { driver: "human" },
     });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(1_000);
   });
 
   it("races the body against the bot lookup for the driver", async () => {
@@ -517,11 +552,11 @@ describe("computer, by bot", () => {
   it("says why a reset failed", async () => {
     vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("vm gone"));
     expect((await del(`/api/v1/bots/${id}/computer/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "vm gone"),
+      refused("FAILED_DEPENDENCY", "vm gone"),
     );
     vi.spyOn(sessions, "close").mockRejectedValueOnce(42);
     expect((await del(`/api/v1/bots/${id}/computer/profile`)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the computer."),
+      refused("FAILED_DEPENDENCY", "Could not reset the computer."),
     );
     exact((await del(`/api/v1/bots/${id}/computer/profile`)).body, {
       success: true,
@@ -540,6 +575,7 @@ describe("browser, by profile", () => {
     sessions = createBrowserSessions({
       profilesDir: "/tmp/ta-live-drift",
       transport: (dir) => fake.transport(dir),
+      clock: time.clock,
     });
     setBrowserSessionsForTests(sessions);
   };
@@ -568,6 +604,7 @@ describe("browser, by profile", () => {
             active: false,
             driver: null,
             mode: null,
+            takeover: null,
             starting: false,
             phase: null,
             error: null,
@@ -579,6 +616,7 @@ describe("browser, by profile", () => {
             active: false,
             driver: null,
             mode: null,
+            takeover: null,
             starting: false,
             phase: null,
             error: null,
@@ -617,11 +655,11 @@ describe("browser, by profile", () => {
     expect((await post(path)).body).toEqual(refused("NOT_FOUND", "This browser is not running."));
     await sessions.start({ profile: "shared", tab: alpha });
     const live = sessions.get({ profile: "shared", tab: "owner" })!;
-    live.lastActivity = 0;
+    time.set(1_000);
     const r = await post(path);
     expect(Object.keys(r.body.data)).toEqual(["path", "scale"]);
     expect(live.tabs.has("owner")).toBe(false);
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(1_000);
     const ticket = new URL(r.body.data.path, "http://x").searchParams.get("ticket")!;
     expect(redeemBrowserPageVncTicket(ticket, "shared")).toEqual({
       userId: OWNER_ID,
@@ -656,26 +694,26 @@ describe("browser, by profile", () => {
     );
     await sessions.start({ profile: "shared", tab: alpha });
     expect((await post("/api/v1/browser/shared/resize", size)).body).toEqual(
-      refused("BAD_GATEWAY", "xrandr said no"),
+      refused("FAILED_DEPENDENCY", "xrandr said no"),
     );
     failure = 7;
     expect((await post("/api/v1/browser/shared/resize", size)).body).toEqual(
-      refused("BAD_GATEWAY", "Could not resize the browser."),
+      refused("FAILED_DEPENDENCY", "Could not resize the browser."),
     );
     failure = undefined;
     const live = sessions.get({ profile: "shared", tab: "owner" })!;
-    live.lastActivity = 0;
+    time.set(1_000);
     exact((await post("/api/v1/browser/shared/resize", size)).body, {
       success: true,
       data: size,
     });
-    expect(live.lastActivity).toBe(now());
-    live.lastActivity = 0;
+    expect(live.lastActivity).toBe(1_000);
+    time.set(2_000);
     await post("/api/v1/browser/shared/driver", { driver: "human" });
-    expect(live.lastActivity).toBe(now());
-    live.lastActivity = 0;
+    expect(live.lastActivity).toBe(2_000);
+    time.set(3_000);
     await post("/api/v1/browser/shared/driver", { driver: "agent" });
-    expect(live.lastActivity).toBe(0);
+    expect(live.lastActivity).toBe(2_000);
   });
 
   it("resets with no browser open, and says why a reset failed", async () => {
@@ -684,11 +722,13 @@ describe("browser, by profile", () => {
       data: { reset: true },
     });
     const close = vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("disk full"));
-    expect((await del("/api/v1/browser/shared")).body).toEqual(refused("BAD_GATEWAY", "disk full"));
+    expect((await del("/api/v1/browser/shared")).body).toEqual(
+      refused("FAILED_DEPENDENCY", "disk full"),
+    );
     expect(close).toHaveBeenCalledWith({ profile: "shared", tab: "owner" }, { wipeProfile: true });
     close.mockRejectedValueOnce(null);
     expect((await del("/api/v1/browser/shared")).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the browser."),
+      refused("FAILED_DEPENDENCY", "Could not reset the browser."),
     );
   });
 
@@ -717,7 +757,12 @@ describe("computer, by profile", () => {
 
   beforeEach(async () => {
     fake = fakeComputer();
-    sessions = createComputerSessions({ transport: fake.transport, width: 1280, height: 800 });
+    sessions = createComputerSessions({
+      transport: fake.transport,
+      width: 1280,
+      height: 800,
+      clock: time.clock,
+    });
     setComputerSessionsForTests(sessions);
     alpha = await createBot("Alpha");
     scout = await ownBot("Scout");
@@ -763,7 +808,7 @@ describe("computer, by profile", () => {
       success: true,
       data: {
         configured: false,
-        setupHint: "Set SANDBOX_HOST to give bots a computer on the sandbox VM.",
+        setupHint: "Set the sandbox host in Settings → Features.",
         width: null,
         height: null,
         desktops: desktops(idle),
@@ -783,7 +828,7 @@ describe("computer, by profile", () => {
       expect((await call(`${base}/apps`)).status).toBe(404);
       expect((await del(base)).status).toBe(404);
     }
-    const hint = refused("CONFLICT", "Set SANDBOX_HOST to give bots a computer on the sandbox VM.");
+    const hint = refused("CONFLICT", "Set the sandbox host in Settings → Features.");
     expect((await post("/api/v1/computer/shared/vnc-ticket")).body).toEqual(hint);
     expect((await post("/api/v1/computer/shared/driver", { driver: "human" })).body).toEqual(hint);
     expect((await call("/api/v1/computer/shared/apps")).body).toEqual(hint);
@@ -822,25 +867,25 @@ describe("computer, by profile", () => {
       refused("CONFLICT", "This desktop has no live view."),
     );
     Object.assign(live.desktop, { vnc });
-    live.lastActivity = 0;
+    time.set(1_000);
     const r = await post("/api/v1/computer/shared/vnc-ticket");
     expect(r.body.data.scale).toBe(1);
     expect(Object.keys(r.body.data)).toEqual(["path", "scale"]);
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(1_000);
   });
 
   it("touches the desktop for a takeover and for opening an app", async () => {
     await sessions.acquire("shared");
     const live = sessions.get("shared")!;
-    live.lastActivity = 0;
+    time.set(1_000);
     await post("/api/v1/computer/shared/driver", { driver: "human" });
-    expect(live.lastActivity).toBe(now());
-    live.lastActivity = 0;
+    expect(live.lastActivity).toBe(1_000);
+    time.set(2_000);
     exact((await post("/api/v1/computer/shared/apps", { id: "org.xfce.mousepad" })).body, {
       success: true,
       data: { opened: "org.xfce.mousepad" },
     });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(2_000);
   });
 
   it("says why apps could not be listed or opened, and the owner must drive", async () => {
@@ -852,74 +897,111 @@ describe("computer, by profile", () => {
     await sessions.setDriver("shared", "human");
     vi.spyOn(live.desktop, "listApps").mockRejectedValueOnce(new Error("no menu"));
     expect((await call("/api/v1/computer/shared/apps")).body).toEqual(
-      refused("BAD_GATEWAY", "no menu"),
+      refused("FAILED_DEPENDENCY", "no menu"),
     );
     vi.spyOn(live.desktop, "listApps").mockRejectedValueOnce("x");
     expect((await call("/api/v1/computer/shared/apps")).body).toEqual(
-      refused("BAD_GATEWAY", "Could not list the apps."),
+      refused("FAILED_DEPENDENCY", "Could not list the apps."),
     );
     vi.spyOn(live.desktop, "openApp").mockRejectedValueOnce(new Error("no such app"));
     expect((await post("/api/v1/computer/shared/apps", { id: "x" })).body).toEqual(
-      refused("BAD_GATEWAY", "no such app"),
+      refused("FAILED_DEPENDENCY", "no such app"),
     );
     vi.spyOn(live.desktop, "openApp").mockRejectedValueOnce(undefined);
     expect((await post("/api/v1/computer/shared/apps", { id: "x" })).body).toEqual(
-      refused("BAD_GATEWAY", "Could not open the app."),
+      refused("FAILED_DEPENDENCY", "Could not open the app."),
     );
   });
 
   it("says why a reset failed", async () => {
     const close = vi.spyOn(sessions, "close").mockRejectedValueOnce(new Error("vm gone"));
-    expect((await del("/api/v1/computer/shared")).body).toEqual(refused("BAD_GATEWAY", "vm gone"));
+    expect((await del("/api/v1/computer/shared")).body).toEqual(
+      refused("FAILED_DEPENDENCY", "vm gone"),
+    );
     expect(close).toHaveBeenCalledWith("shared", { wipe: true });
     close.mockRejectedValueOnce("x");
     expect((await del("/api/v1/computer/shared")).body).toEqual(
-      refused("BAD_GATEWAY", "Could not reset the computer."),
+      refused("FAILED_DEPENDENCY", "Could not reset the computer."),
     );
   });
 });
 
-describe("who stamps a takeover", () => {
-  const clock = {
-    now: () => 5,
-    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
-    clearTimeout: (handle: unknown) => clearTimeout(handle as never),
-    setInterval: () => 0,
-    clearInterval: () => {},
-  };
-
-  it("the browser's routes write the wall clock over the manager's", async () => {
+describe("who stamps owner activity", () => {
+  it("the browser's routes stamp the manager's clock on a takeover", async () => {
     const fake = fakeBrowser();
     const sessions = createBrowserSessions({
       profilesDir: "/tmp/ta-live-drift",
       transport: fake.transport,
-      clock,
+      clock: time.clock,
     });
     setBrowserSessionsForTests(sessions);
     const id = await createBot("Alpha");
     await sessions.start({ profile: "shared", tab: id });
     const live = sessions.get({ profile: "shared", tab: id })!;
+    time.set(5);
     await post(`/api/v1/bots/${id}/browser/driver`, { driver: "human" });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(5);
     await post(`/api/v1/bots/${id}/browser/driver`, { driver: "agent" });
-    live.lastActivity = 0;
+    time.set(9);
     await post("/api/v1/browser/shared/driver", { driver: "human" });
-    expect(live.lastActivity).toBe(now());
+    expect(live.lastActivity).toBe(9);
     await sessions.closeAll();
   });
 
-  it("the computer's routes leave the manager's stamp", async () => {
-    const sessions = createComputerSessions({ transport: fakeComputer().transport, clock });
+  it("the computer's routes stamp the manager's clock on a takeover", async () => {
+    const sessions = createComputerSessions({
+      transport: fakeComputer().transport,
+      clock: time.clock,
+    });
     setComputerSessionsForTests(sessions);
     const id = await createBot("Alpha");
     await sessions.acquire("shared");
     const live = sessions.get("shared")!;
+    time.set(5);
     await post(`/api/v1/bots/${id}/computer/driver`, { driver: "human" });
     expect(live.lastActivity).toBe(5);
     await post(`/api/v1/bots/${id}/computer/driver`, { driver: "agent" });
-    live.lastActivity = 0;
+    time.set(9);
     await post("/api/v1/computer/shared/driver", { driver: "human" });
-    expect(live.lastActivity).toBe(5);
+    expect(live.lastActivity).toBe(9);
+    await sessions.closeAll();
+  });
+});
+
+describe("a ticket keeps the session from the idle sweep", () => {
+  it("browser: idle one minute after the owner's ticket, not before", async () => {
+    const sessions = createBrowserSessions({
+      profilesDir: "/tmp/ta-live-drift",
+      transport: fakeBrowser().transport,
+      idleMinutes: 1,
+      clock: time.clock,
+    });
+    setBrowserSessionsForTests(sessions);
+    const id = await createBot("Alpha");
+    await sessions.start({ profile: "shared", tab: id });
+    time.set(50_000);
+    expect((await post("/api/v1/browser/shared/vnc-ticket")).status).toBe(200);
+    time.sweepAt(110_000);
+    expect(sessions.profiles()).toEqual(["shared"]);
+    time.sweepAt(110_001);
+    expect(sessions.profiles()).toEqual([]);
+    await sessions.closeAll();
+  });
+
+  it("computer: idle one minute after the owner's ticket, not before", async () => {
+    const sessions = createComputerSessions({
+      transport: fakeComputer().transport,
+      idleMinutes: 1,
+      clock: time.clock,
+    });
+    setComputerSessionsForTests(sessions);
+    await sessions.acquire("shared");
+    time.set(50_000);
+    expect((await post("/api/v1/computer/shared/vnc-ticket")).status).toBe(200);
+    time.sweepAt(110_000);
+    expect(sessions.profiles()).toEqual(["shared"]);
+    time.sweepAt(110_001);
+    expect(sessions.profiles()).toEqual([]);
     await sessions.closeAll();
   });
 });

@@ -43,15 +43,18 @@ private val ROUTINE_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
 private val TIME_OF_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 internal fun runStatusWord(status: String): String = when (status) {
-    "succeeded" -> "done"
-    "blocked" -> "needs attention"
-    "missed" -> "missed"
+    "delivered", "succeeded" -> "sent you a message"
+    "quiet" -> "nothing new"
+    "needs_you", "blocked" -> "needs you"
+    "skipped", "missed" -> "skipped"
     "cancelled" -> "cancelled"
     else -> "failed"
 }
 
-private fun blocked(run: RoutineRunCard) = run.status == "blocked"
-private fun failed(run: RoutineRunCard) = run.status != "succeeded" && !blocked(run)
+private val FINE = setOf("delivered", "quiet", "skipped", "cancelled", "succeeded", "missed")
+
+private fun blocked(run: RoutineRunCard) = run.status == "needs_you" || run.status == "blocked"
+private fun failed(run: RoutineRunCard) = run.status !in FINE && !blocked(run)
 
 internal fun runTime(run: RoutineRunCard): String = TIME_OF_DAY.format(Instant.ofEpochMilli(run.finishedAt).atZone(ROUTINE_ZONE))
 
@@ -66,7 +69,7 @@ internal data class RunsSummary(
         get() = listOfNotNull(title, outcome, time, failedText, blockedText).joinToString(" \u00b7 ")
 
     val failedText: String? get() = if (failed > 0) "$failed failed" else null
-    val blockedText: String? get() = if (blocked > 0) "$blocked need${if (blocked == 1) "s" else ""} attention" else null
+    val blockedText: String? get() = if (blocked > 0) "$blocked need${if (blocked == 1) "s" else ""} you" else null
 }
 
 internal fun runsSummary(runs: List<RoutineRunCard>): RunsSummary {
@@ -177,7 +180,7 @@ private fun RunDetail(run: RoutineRunCard, showName: Boolean) {
 }
 
 internal fun firstShown(newestFirst: List<RoutineRunCard>): List<RoutineRunCard> =
-    newestFirst.filterIndexed { index, run -> index < FIRST_SHOWN || run.status != "succeeded" }
+    newestFirst.filterIndexed { index, run -> index < FIRST_SHOWN || blocked(run) || failed(run) }
 
 @Composable
 private fun statusColor(run: RoutineRunCard): Color? = when {

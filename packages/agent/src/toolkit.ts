@@ -32,6 +32,7 @@ interface ToolDeclaration<TParameters extends TSchema> {
   description: string;
   policy?: ToolPolicy;
   vault?: boolean;
+  ownerOnly?: true;
   replay?: "safe" | "unsafe";
   parameters: TParameters;
   gate?: GateHooks<Static<TParameters>>;
@@ -53,7 +54,7 @@ export function tool<TParameters extends TSchema>(
     if (policy[key] !== undefined) info[key] = policy[key];
   }
   if (vault !== undefined) info.vault = vault;
-  const { replay, parameters, gate, execute, cancel } = declaration;
+  const { replay, parameters, gate, execute, cancel, ownerOnly } = declaration;
   return {
     info,
     registration: defineTool({
@@ -64,6 +65,7 @@ export function tool<TParameters extends TSchema>(
       execute,
       ...(cancel ? { cancel } : {}),
       ...(gate ? { gate } : {}),
+      ...(ownerOnly ? { ownerOnly } : {}),
     }),
   };
 }
@@ -77,13 +79,13 @@ interface ToolkitDeclaration {
   tools?: readonly (DeclaredTool | false | undefined)[];
   offered?: (name: string) => boolean;
   sections?: readonly PromptSection[];
-  deferred?: boolean;
+  cataloged?: boolean;
   setupHint?: string;
 }
 
 export function defineToolkit(declaration: ToolkitDeclaration): Capability {
   const { id, kind = "toolkit", name, description, auto, offered = () => true } = declaration;
-  const { sections, setupHint, deferred } = declaration;
+  const { sections, setupHint, cataloged } = declaration;
   const tools = (declaration.tools ?? []).filter((declared): declared is DeclaredTool =>
     Boolean(declared),
   );
@@ -93,13 +95,13 @@ export function defineToolkit(declaration: ToolkitDeclaration): Capability {
     name,
     description,
     ...(auto !== undefined ? { auto } : {}),
+    ...(cataloged ? { cataloged: true } : {}),
     extension: defineExtension({
       name: id,
       ...(declaration.tools
         ? {
-            tools: tools
-              .filter((t) => offered(t.info.name))
-              .map((t) => (deferred ? { ...t.registration, deferred: true } : t.registration)),
+            namespace: { name: id, description },
+            tools: tools.filter((t) => offered(t.info.name)).map((t) => t.registration),
           }
         : {}),
       ...(sections ? { sections } : {}),

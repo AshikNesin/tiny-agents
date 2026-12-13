@@ -2,18 +2,18 @@ import { Server as HttpServer } from "node:http";
 import net from "node:net";
 import type { BrowserContext, Page } from "playwright-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { pageSession } from "../../../../packages/sandbox/src/browser-chromium";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
 import {
-  createForwardingServer,
   createRemoteCdpTransport,
   createWindowResizer,
-} from "../../../../packages/sandbox/src/browser-remote-cdp";
+} from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
+import { createForwardingServer } from "../../../../packages/sandbox-sdk/src/ssh/forwarding-server";
 import {
   installStackCommand,
   stackReadyCommand,
   teardownStackCommand,
-} from "../../../../packages/sandbox/src/browser-vm-setup";
-import { SandboxTimeoutError } from "../../../../packages/sandbox/src/ssh/connection";
+} from "../../../../packages/browser-sdk/src/sandbox/vm-setup";
+import { SandboxTimeoutError } from "../../../../packages/sandbox-sdk/src/ssh/connection";
 import { fakeSandboxConnection } from "./sandbox-connection-fake";
 
 describe("CDP forwarder", () => {
@@ -230,6 +230,27 @@ describe("page session disconnects", () => {
     const listener = vi.fn();
     expect(() => session.onDisconnect?.(listener)).not.toThrow();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("page session waits", () => {
+  const open = { viewportWidth: 1280, viewportHeight: 800 };
+  const waitingOn = (outcome: () => Promise<void>) =>
+    pageSession(
+      {
+        once: () => undefined,
+        getByText: () => ({ first: () => ({ waitFor: outcome }) }),
+      } as unknown as Page,
+      open,
+      { close: async () => {} },
+    );
+  const wait = { text: "Done", timeoutMs: 10 };
+
+  it("fails, instead of answering false, when the tab is gone", async () => {
+    const gone = new Error("locator.waitFor: Target page, context or browser has been closed");
+    await expect(waitingOn(() => Promise.reject(gone)).waitFor!(wait)).rejects.toThrow(
+      "Target page, context or browser has been closed",
+    );
   });
 });
 
@@ -487,6 +508,7 @@ describe("page snapshot", () => {
     });
     const page = {
       once: () => undefined,
+      frames: () => [],
       locator: (selector: string) => root(selector),
       getByRef: (ref: string) => root(`ref:${ref}`),
     } as unknown as Page;
@@ -522,6 +544,8 @@ describe("page interaction", () => {
     const noNavigation = () => Promise.reject(new Error("Timeout"));
     const page = {
       once: () => undefined,
+      on: () => undefined,
+      off: () => undefined,
       url: () => "https://example.com/form",
       viewportSize: () => null,
       mainFrame: () => ({}),
@@ -530,6 +554,7 @@ describe("page interaction", () => {
       getByRef: (ref: string) => {
         calls.push(`ref:${ref}`);
         return {
+          count: async () => 1,
           evaluate: async (fn: (el: unknown) => string) => {
             calls.push("eval");
             return fn(element);

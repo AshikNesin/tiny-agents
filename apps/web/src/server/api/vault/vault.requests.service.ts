@@ -109,6 +109,7 @@ async function save(
       ["username", "email", "tel"].includes(f.autocomplete),
   );
   const number = of((f) => f.type === "card_number");
+  if (!URL.canParse(request.origin)) throw Boom.badRequest("That origin is not a URL.");
   const host = new URL(request.origin).host;
   const origins = request.frameOrigin ? [request.origin, request.frameOrigin] : [request.origin];
   if (password || username) {
@@ -175,13 +176,11 @@ export async function submitRequest(
   runtime: RequestRuntime = getAgentRuntime(),
 ): Promise<CredentialSubmitted> {
   const submitting = app().submittingRequests;
-  if (submitting.has(taskId)) throw Boom.conflict("This request is being filled already.");
-  submitting.add(taskId);
-  try {
-    return await fillRequest(taskId, input, runtime);
-  } finally {
-    submitting.delete(taskId);
-  }
+  const inFlight = submitting.get(taskId);
+  if (inFlight) return inFlight;
+  const filling = fillRequest(taskId, input, runtime).finally(() => submitting.delete(taskId));
+  submitting.set(taskId, filling);
+  return filling;
 }
 
 async function fillRequest(
@@ -235,7 +234,7 @@ async function fillRequest(
     if (error instanceof VaultTargetMovedError) {
       throw Boom.conflict("The page moved before the fill. Nothing was filled.");
     }
-    throw Boom.badGateway("Couldn't fill the page. Try again in a moment.");
+    throw Boom.upstreamFailed("Couldn't fill the page. Try again in a moment.");
   }
   if (result.filled.length === 0) {
     throw Boom.unprocessable(

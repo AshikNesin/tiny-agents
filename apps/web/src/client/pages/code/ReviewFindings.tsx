@@ -2,7 +2,7 @@ import { Check, Sparkles, X } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
-import type { FindingView, PullReviewView } from "../../../shared/api/code";
+import type { FindingView, PullReviewView } from "../../../shared/api/reviews";
 import { Kbd } from "../../components/keys";
 
 const SEVERITY: Record<FindingView["severity"], string> = {

@@ -2,17 +2,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ExternalLink, Plus, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
-import { reviewPath, reviewsApi } from "../../lib/code/projects";
-import { RESOURCE_MUTATION, useResource } from "../../queries/resource";
-import type { InboxPullView, PullReviewView } from "../../../shared/api/code";
-
-const REVIEWS_KEY = ["code", "reviews", "list"];
-const INBOX_KEY = ["code", "reviews", "inbox"];
-export const INBOX_SETTINGS_KEY = ["code", "reviews", "settings"];
+import { reviewPath } from "../../lib/code/projects";
+import {
+  useOpenReviews,
+  useReviewActions,
+  useReviewInbox,
+  useReviewInboxSettings,
+} from "../../lib/code/reviews";
+import { RESOURCE_MUTATION } from "../../queries/resource";
+import type { InboxPullView, PullReviewView } from "../../../shared/api/reviews";
 
 const rowClass =
   "group text-sidebar-foreground hover:bg-sidebar-accent/60 flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
@@ -35,12 +37,13 @@ const focusOnMount = (input: HTMLInputElement | null) => input?.focus();
 function PasteLink({ onOpened }: { onOpened(review: PullReviewView): void }) {
   const [link, setLink] = useState("");
   const [opening, setOpening] = useState(false);
+  const openReview = useReviewActions().open;
   const open = async (event: FormEvent) => {
     event.preventDefault();
     if (!link.trim() || opening) return;
     setOpening(true);
     try {
-      onOpened(await reviewsApi.open(link.trim()));
+      onOpened(await openReview(link.trim()));
       setLink("");
     } catch (error) {
       toast.error(errorMessage(error, "Could not open that pull request."));
@@ -74,25 +77,20 @@ export function ReviewList({
   onAdding(open: boolean): void;
 }) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const open = useResource(REVIEWS_KEY, () => reviewsApi.list(), "Could not load your reviews.");
-  const inbox = useResource(
-    INBOX_KEY,
-    () => reviewsApi.inbox(),
-    "Could not read your review requests.",
-  );
-  const settings = useResource(
-    INBOX_SETTINGS_KEY,
-    () => reviewsApi.settings(),
-    "Could not read your review list settings.",
-  );
+  const actions = useReviewActions();
+  const open = useOpenReviews();
+  const inbox = useReviewInbox();
+  const settings = useReviewInboxSettings();
   const [showAll, setShowAll] = useState(false);
-  const allAsked = (inbox.data ?? []).filter(asksForYou);
-  const limit = settings.data?.limit ?? allAsked.length;
+  const inboxPulls = inbox.latest;
+  const openReviews = open.latest;
+  const storedSettings = settings.latest;
+  const allAsked = (inboxPulls ?? []).filter(asksForYou);
+  const limit = storedSettings?.limit ?? allAsked.length;
   const asked = showAll ? allAsked : allAsked.slice(0, limit);
   const hidden = allAsked.length - asked.length;
   const inInbox = new Set(allAsked.map((pull) => pull.url));
-  const others = (open.data ?? []).filter((review) => !inInbox.has(review.url));
+  const others = (openReviews ?? []).filter((review) => !inInbox.has(review.url));
 
   const openPull = async (pull: InboxPullView) => {
     if (pull.reviewId) {
@@ -101,23 +99,11 @@ export function ReviewList({
     }
     const pending = toast.loading(`Checking out #${pull.number}…`);
     try {
-      const review = await reviewsApi.open(pull.url);
+      const review = await actions.open(pull.url);
       toast.dismiss(pending);
       navigate(reviewPath(review.id));
     } catch (error) {
       toast.error(errorMessage(error, "Could not open that pull request."), { id: pending });
-    }
-  };
-
-  const close = async (review: PullReviewView) => {
-    queryClient.setQueryData<PullReviewView[]>(REVIEWS_KEY, (list) =>
-      list?.filter((r) => r.id !== review.id),
-    );
-    try {
-      await reviewsApi.archive(review.id);
-    } catch (error) {
-      toast.error(errorMessage(error, "Could not close the review."));
-      void open.refresh();
     }
   };
 
@@ -126,7 +112,7 @@ export function ReviewList({
       <div className="flex items-center pr-1 pb-1">
         <h2 className="text-muted-foreground flex-1 px-2 text-xs font-medium">Reviews</h2>
         <Link
-          to="/code/settings/reviews"
+          to="/settings/reviews"
           aria-label="Review list filters"
           title="Choose what this list shows"
           className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60 flex size-5 items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -149,7 +135,6 @@ export function ReviewList({
         <PasteLink
           onOpened={(review) => {
             onAdding(false);
-            void open.refresh();
             navigate(reviewPath(review.id));
           }}
         />
@@ -210,7 +195,7 @@ export function ReviewList({
             </Link>
             <button
               type="button"
-              onClick={() => void close(review)}
+              onClick={() => void actions.archive(review)}
               aria-label={`Close review of #${review.number}`}
               title="Close review"
               className="text-muted-foreground hover:text-foreground absolute top-1.5 right-1.5 hidden size-5 items-center justify-center rounded group-hover:flex hover:flex focus-visible:flex [div:hover>&]:flex"
@@ -220,12 +205,12 @@ export function ReviewList({
           </div>
         ))}
       </div>
-      {inbox.loadError && (
+      {inbox.status === "failed" && (
         <p role="status" className="text-muted-foreground px-2 py-1 text-xs">
           {inbox.loadError}
         </p>
       )}
-      {!inbox.loadError && inbox.data && open.data && asked.length + others.length === 0 && (
+      {inbox.status === "ready" && openReviews && asked.length + others.length === 0 && (
         <p className="text-muted-foreground px-2 py-1 text-xs">Nothing waits for your review.</p>
       )}
     </section>
@@ -236,11 +221,10 @@ export function OpenReviewLink() {
   const { owner, repo, number } = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const client = useQueryClient();
+  const openLink = useReviewActions().open;
   const pr = owner && repo && number ? `${owner}/${repo}#${number}` : search.get("pr")?.trim();
   const { mutate: openReview } = useMutation({
-    mutationFn: (link: string) => reviewsApi.open(link),
-    onSuccess: () => client.invalidateQueries({ queryKey: REVIEWS_KEY }),
+    mutationFn: openLink,
     ...RESOURCE_MUTATION,
   });
   useEffect(() => {

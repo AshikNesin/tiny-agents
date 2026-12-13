@@ -20,15 +20,24 @@ export const createSkillSchema = z.object({
   files: files.optional().default([]),
   source: z.enum(["manual", "url"]).optional().default("manual"),
   sourceUrl: z.string().url().max(2000).optional(),
+  allBots: z.boolean().optional(),
   botIds: z.array(z.string()).optional(),
 });
 
-export const updateSkillSchema = z.object({
-  name: name.optional(),
-  description: description.optional(),
-  body: body.optional(),
-  botIds: z.array(z.string()).optional(),
-});
+export const updateSkillSchema = z
+  .object({
+    name: name.optional(),
+    description: description.optional(),
+    body: body.optional(),
+    revision: z.number().int().positive().optional(),
+    allBots: z.boolean().optional(),
+    botIds: z.array(z.string()).optional(),
+  })
+  .refine(
+    (data) =>
+      (data.description === undefined && data.body === undefined) || data.revision !== undefined,
+    { path: ["revision"], message: "Send the revision you loaded when changing the text" },
+  );
 
 export const previewSkillSchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("paste"), content: z.string().min(1).max(60_000) }),

@@ -1,17 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { db, bots, promptRevisions } from "../../db";
-import { chatOwner, ownerTurnOf, type ChatReader } from "./bots.owner";
-import { getAgentRuntime } from "./bots.runtime";
+import { chatOwner } from "./bots.owner";
 import type { InstructionsStore } from "@tiny-agents/agent";
 
 const PROMPT_UPDATE_ATTEMPTS = 5;
 
 class PromptMovedError extends Error {}
 
-export function createInstructionsStore(
-  runtime: () => ChatReader = () => getAgentRuntime(),
-): InstructionsStore {
+export function createInstructionsStore(): InstructionsStore {
   return {
     async read(conversationId) {
       const owner = await chatOwner(conversationId);
@@ -24,17 +21,15 @@ export function createInstructionsStore(
     },
 
     async update(conversationId, input) {
-      const refuse = (status: "disabled" | "unattended" | "shared") => ({ status });
-      const turn = await ownerTurnOf(conversationId, runtime);
-      if (turn.status !== "owner") return refuse(turn.status);
-      const { owner } = turn;
+      const owner = await chatOwner(conversationId);
+      if (!owner) return { status: "disabled" };
 
       for (let attempt = 1; ; attempt++) {
         const bot = await db.query.bots.findFirst({
-          where: and(eq(bots.id, owner.bot.id), eq(bots.conversationId, String(conversationId))),
+          where: and(eq(bots.id, owner.id), eq(bots.conversationId, String(conversationId))),
           columns: { id: true, systemPrompt: true },
         });
-        if (!bot) return refuse("disabled");
+        if (!bot) return { status: "disabled" };
 
         const prompt =
           input.instructions !== undefined

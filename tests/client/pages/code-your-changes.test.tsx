@@ -15,8 +15,8 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { PullDiffs } from "@/pages/code/PullDiffs";
 import { ReviewPanel } from "@/pages/code/ReviewPanel";
 import { OpenInTerminal, YourChangesActions } from "@/pages/code/YourChanges";
-import type { PullReviewView } from "../../../apps/web/src/shared/api/code";
-import type { DiffView } from "@/pages/code/DiffWorkspace";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
+import type { DiffView } from "@/pages/code/use-diff-view";
 import { AppQueryProvider } from "../query-provider";
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
@@ -98,7 +98,6 @@ function showPanel(answers: Record<string, unknown>, review: PullReviewView = RE
             <ConfirmProvider>
               <PullDiffs
                 review={review}
-                refreshKey="1"
                 view={STILL_VIEW}
                 yourChanges={(done) => <YourChangesActions review={review} onChanged={done} />}
               />
@@ -133,7 +132,7 @@ describe("your changes to a PR", () => {
     );
     expect(screen.getByRole("button", { name: "Fold src/a.ts" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Push to PR" }));
-    const dialog = screen.getByRole("dialog", {
+    const dialog = await screen.findByRole("dialog", {
       name: "Push to the pull request",
     });
     expect(dialog).toHaveTextContent("Adds a commit to @maria's branch retry-webhooks.");
@@ -300,7 +299,7 @@ describe("the light editor in a coding thread", () => {
     });
     render(
       <ConfirmProvider>
-        <ReviewPanel threadId="shelley:t1" baseBranch="main" refreshKey="1" page editable />
+        <ReviewPanel threadId="shelley:t1" baseBranch="main" page editable />
       </ConfirmProvider>,
     );
 

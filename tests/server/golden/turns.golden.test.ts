@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe } from "vite-plus/test";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "../../../packages/agent/src/testing";
 import { createTestApp } from "../helpers";
 import { botMessages, tasks } from "../../../apps/web/src/server/db";
-import { startSettledPipeline } from "../../../apps/web/src/server/api/bots/bots.settled";
+import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import {
   authToken,
   closeAppRuntime,
@@ -23,6 +23,21 @@ const textOf = (message: PiContext["messages"][number]): string =>
         .map((b) => (b as { text: string }).text)
         .join("");
 
+function hasDirectTool(context: PiContext, name: string): boolean {
+  if ((context.tools ?? []).some((t) => t.name === name)) return true;
+  const names = new Set<string>();
+  for (const message of context.messages as {
+    role: string;
+    toolsAdded?: { name: string }[];
+    toolsRemoved?: { name: string }[];
+  }[]) {
+    if (message.role !== "system") continue;
+    for (const t of message.toolsRemoved ?? []) names.delete(t.name);
+    for (const t of message.toolsAdded ?? []) names.add(t.name);
+  }
+  return names.has(name);
+}
+
 function script(context: PiContext) {
   const messages = context.messages;
   let userAt = -1;
@@ -37,8 +52,13 @@ function script(context: PiContext) {
   if (result) return fauxAssistantMessage(fauxText(`Tool said: ${textOf(result)}`));
   const tool = /\/tool (\S+) (\{.*\})\s*$/s.exec(text);
   if (tool) {
+    const name = tool[1]!;
+    const args = JSON.parse(tool[2]!);
+    const call = hasDirectTool(context, name)
+      ? fauxToolCall(name, args)
+      : fauxToolCall("call_tool", { name, arguments: args });
     return {
-      ...fauxAssistantMessage(fauxToolCall(tool[1]!, JSON.parse(tool[2]!))),
+      ...fauxAssistantMessage(call),
       stopReason: "toolUse" as const,
     };
   }
@@ -53,7 +73,7 @@ beforeEach(async () => {
   await useFreshTestDatabase();
   token = await authToken("golden-turns@example.com");
   const runtime = await openAppRuntime({ respondWith: script });
-  stopSettled = startSettledPipeline(runtime);
+  stopSettled = turnLifecycle().start(runtime);
   await resetAppTables();
 });
 afterEach(async () => {
@@ -64,12 +84,12 @@ afterEach(async () => {
 const setup = { app, token: () => token };
 const BOT = { description: "", systemPrompt: "Be brief.", modelId: TEST_MODEL };
 
-// oxlint-disable-next-line typescript/no-explicit-any -- list rows
+// oxlint-disable-next-line typescript/no-explicit-any
 async function listRow(botId: string): Promise<any> {
   const response = await app.request("/api/v1/bots", {
     headers: { authorization: `Bearer ${token}` },
   });
-  // oxlint-disable-next-line typescript/no-explicit-any -- list rows
+  // oxlint-disable-next-line typescript/no-explicit-any
   return ((await response.json()) as { data: any[] }).data.find((b) => b.id === botId);
 }
 

@@ -1,5 +1,5 @@
-// Feature: notifications (features/notifications.md). Settings → Notifications with Pushover
-// unconfigured (the off state), the one "Send notifications to" choice, saving preferences, and the in-app "a bot needs you" signals
+// Feature: notifications (features/notifications.md). Settings → Notifications: Phone app by
+// default, Pushover unconfigured (the off state), the one "Send notifications to" choice, saving preferences, and the in-app "a bot needs you" signals
 // (sidebar label, tab title count, badged favicon) while a bot waits on a question.
 import { journey, expect } from "../scripts/lib.mjs";
 
@@ -21,19 +21,23 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     await page.goto("/settings/notifications");
     await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
   });
-  await step("no phone registered: Pushover is the chosen channel", async () => {
+  await step("nothing set up yet: Phone app is the chosen channel", async () => {
     const choice = page.getByRole("radiogroup", { name: "Send notifications to" });
-    await expect(choice.getByRole("radio", { name: "Pushover" })).toBeChecked();
+    await expect(choice.getByRole("radio", { name: "Phone app" })).toBeChecked();
     await expect(choice.getByRole("radio")).toHaveText(["Phone app", "Pushover", "Off"]);
   });
   await step(
-    "off state: Not configured, names the env vars, no test/re-check buttons",
+    "Pushover off state: Not configured, shows the key fields, no test/re-check buttons",
     async () => {
+      await page
+        .getByRole("radiogroup", { name: "Send notifications to" })
+        .getByRole("radio", { name: "Pushover" })
+        .click();
       // The settings screen's own content column, inside the app's main.
       const panel = page.getByRole("main").getByRole("main");
       await expect(panel.getByText("Not configured", { exact: true })).toBeVisible();
-      await expect(panel).toContainText("PUSHOVER_API_TOKEN");
-      await expect(panel).toContainText("PUSHOVER_USER_KEY");
+      await expect(panel.getByLabel("Pushover application token")).toBeVisible();
+      await expect(panel.getByLabel("Pushover user key")).toBeVisible();
       await expect(panel.getByRole("button", { name: "Send test" })).toHaveCount(0);
       await expect(panel.getByRole("button", { name: "Re-check Pushover" })).toHaveCount(0);
       const status = await api.get("/notifications/status");
@@ -57,7 +61,7 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
     expect((await api.get("/notifications/settings")).settings.deliverTo).toBe("off");
     await choice.getByRole("radio", { name: "Phone app" }).click();
     await expect(page.getByText(/No phones yet/)).toBeVisible();
-    await expect(page.getByText("PUSHOVER_API_TOKEN")).toHaveCount(0);
+    await expect(page.getByLabel("Pushover application token")).toHaveCount(0);
     expect((await api.get("/notifications/settings")).settings.deliverTo).toBe("webpush");
   });
   await proof("phone-chosen");

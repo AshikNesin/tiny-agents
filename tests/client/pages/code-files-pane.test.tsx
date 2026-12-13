@@ -7,8 +7,6 @@ import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import { FilesPane } from "@/pages/code/FilesPane";
 import { AppQueryProvider } from "../query-provider";
 
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
-
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
 
@@ -69,7 +67,7 @@ describe("the Files tab", () => {
     render(
       <FilesPane
         threadId="demo:a"
-        refreshKey="1"
+
         editor={{ harness, folder: "/home/exedev/code/acme--web" }}
       />,
     );
@@ -80,7 +78,7 @@ describe("the Files tab", () => {
 
   it("lists the worktree as folders, marking the file the agent changed", async () => {
     stubFetch();
-    render(<FilesPane threadId="demo:a" refreshKey="1" />);
+    render(<FilesPane threadId="demo:a" />);
     const root = await treeRoot();
     expect(root.querySelector('[data-item-path="src/"]')).not.toBeNull();
     expect(root.querySelector('[data-item-path="README.md"]')).not.toBeNull();
@@ -91,7 +89,7 @@ describe("the Files tab", () => {
 
   it("picking a file in the tree opens it beside the tree", async () => {
     stubFetch();
-    render(<FilesPane threadId="demo:a" refreshKey="1" />);
+    render(<FilesPane threadId="demo:a" />);
     const root = await treeRoot();
     fireEvent.click(root.querySelector('[data-item-path="src/app.ts"]')!);
     expect(await screen.findByText("export const app = 1;", { exact: false })).toBeInTheDocument();
@@ -100,7 +98,7 @@ describe("the Files tab", () => {
 
   it("p pressed before the tree has loaded opens its name filter once it draws", async () => {
     stubFetch();
-    render(<FilesPane threadId="demo:a" refreshKey="1" focus={{ which: "name", at: 1 }} />);
+    render(<FilesPane threadId="demo:a" focus={{ which: "name", at: 1 }} />);
     const root = await treeRoot();
     await waitFor(() =>
       expect(
@@ -111,7 +109,7 @@ describe("the Files tab", () => {
 
   it("a closed file opens again when picked again", async () => {
     stubFetch();
-    render(<FilesPane threadId="demo:a" refreshKey="1" />);
+    render(<FilesPane threadId="demo:a" />);
     const root = await treeRoot();
     fireEvent.click(root.querySelector('[data-item-path="src/app.ts"]')!);
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));

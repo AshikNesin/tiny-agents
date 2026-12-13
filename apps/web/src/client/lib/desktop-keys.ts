@@ -1,4 +1,4 @@
-import type { KeyStroke } from "./browser-keys";
+import type { KeyStroke } from "@tiny-agents/live-view";
 
 const KEY = {
   Control: { keysym: 0xffe3, code: "ControlLeft" },

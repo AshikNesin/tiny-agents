@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Slot } from "radix-ui";
+import { useRender } from "@base-ui/react/use-render";
+import { mergeProps } from "@base-ui/react/merge-props";
 
 import { cn } from "./lib/utils";
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
@@ -15,7 +16,7 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
     <ol
       data-slot="breadcrumb-list"
       className={cn(
-        "flex flex-wrap items-center gap-1.5 text-sm wrap-break-word text-muted-foreground",
+        "flex flex-wrap items-center gap-1.5 text-sm [overflow-wrap:anywhere] text-muted-foreground",
         className,
       )}
       {...props}
@@ -33,22 +34,18 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
   );
 }
 
-function BreadcrumbLink({
-  asChild,
-  className,
-  ...props
-}: React.ComponentProps<"a"> & {
-  asChild?: boolean;
-}) {
-  const Comp = asChild ? Slot.Root : "a";
-
-  return (
-    <Comp
-      data-slot="breadcrumb-link"
-      className={cn("transition-colors hover:text-foreground", className)}
-      {...props}
-    />
-  );
+function BreadcrumbLink({ className, render, ...props }: useRender.ComponentProps<"a">) {
+  return useRender({
+    defaultTagName: "a",
+    render,
+    props: mergeProps<"a">(
+      {
+        "data-slot": "breadcrumb-link",
+        className: cn("transition-colors hover:text-foreground", className),
+      } as React.ComponentProps<"a">,
+      props,
+    ),
+  });
 }
 
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
@@ -101,7 +98,7 @@ function crumbLinks(children: BreadcrumbLinks, prefix = ""): React.ReactElement[
         ? crumbLinks(link.props.children, `${prefix}${link.key}`)
         : [
             <BreadcrumbItem key={`${prefix}${link.key}`}>
-              <BreadcrumbLink asChild>{link}</BreadcrumbLink>
+              <BreadcrumbLink render={link} />
             </BreadcrumbItem>,
           ],
     );

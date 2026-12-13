@@ -133,7 +133,7 @@ export function SettingsSearch({
       {!query && (
         <kbd
           aria-hidden
-          className="pointer-events-none absolute right-2 top-1/2 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-md bg-muted px-1 font-sans text-xs text-muted-foreground"
+          className="pointer-events-none absolute right-2 top-1/2 flex h-5 min-w-5 pointer-coarse:hidden -translate-y-1/2 items-center justify-center rounded-md bg-muted px-1 font-sans text-xs text-muted-foreground"
         >
           /
         </kbd>

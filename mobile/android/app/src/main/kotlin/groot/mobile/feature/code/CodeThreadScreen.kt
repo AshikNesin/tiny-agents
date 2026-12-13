@@ -55,6 +55,7 @@ import groot.mobile.data.code.formatTokens
 import groot.mobile.data.code.formatUsd
 import groot.mobile.data.code.groupTools
 import groot.mobile.data.code.lastErrorId
+import groot.mobile.feature.chat.DictationButton
 import groot.mobile.feature.chat.TypingDots
 import groot.mobile.feature.chat.openLink
 import groot.mobile.ui.brand.AppIcons
@@ -442,8 +443,9 @@ fun CodeComposer(
     modifier: Modifier = Modifier,
     placeholder: String = if (working) "Steer the agent" else "Reply",
 ) {
-    val canSend = draft.isNotBlank()
-    val showStop = working && !canSend && canStop
+    var dictating by remember { mutableStateOf(false) }
+    val canSend = draft.isNotBlank() && !dictating
+    val showStop = working && draft.isBlank() && canStop
     Row(
         modifier
             .fillMaxWidth()
@@ -470,6 +472,7 @@ fun CodeComposer(
                 }
             },
         )
+        DictationButton(draft, onDraftChange, enabled = true, onActiveChange = { dictating = it })
         if (working && canSend && canQueue && canSteer) {
             IconBtn(AppIcons.Queue, "Queue for when this turn ends", onClick = { onSend(true) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

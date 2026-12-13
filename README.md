@@ -29,7 +29,7 @@ without asking.
 - **Remember you.** Per-bot memory, and a vault that fills logins and cards
   without the model seeing them.
 - **Connect your tools.** Add any remote MCP server.
-- **Hand off code.** The Code page drives coding agents (Claude Code, Shelley)
+- **Hand off code.** The Code page drives coding agents (Claude Code, Native)
   and their pull requests.
 
 <table>
@@ -68,11 +68,9 @@ runs a built-in test model that echoes you, so no API key is needed.
 
 ## Use a real model
 
-Model keys live in the encrypted vault, so give it a key, then restart
-without the test model:
+Restart without the test model:
 
 ```sh
-echo "SECRETS_KEY=$(openssl rand -base64 32)" >> .env
 pnpm dev
 ```
 
@@ -85,12 +83,18 @@ OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
 - **On your laptop:** `pnpm local` runs the production build and updates
   itself from **Settings → Updates**
   ([guide](docs/guides/local-updates.md)).
-- **On a server:** deploy with Railpack on Coolify or Railway, one replica
-  with a persistent volume ([guide](docs/guides/deploy.md)).
+- **On a server:** `DOMAIN=your.host docker compose --profile https up -d` with the
+  [`compose.yaml`](compose.yaml) here. Basic chat needs about 512 MB of RAM.
+  See [Self-host](docs/guides/self-host.md) for fly.io, Coolify, resources
+  and backups, or deploy on Render or fly.io:
+  [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AshikNesin/tiny-agents)
+  [![Deploy on Fly.io](https://img.shields.io/badge/Deploy%20on-Fly.io-7c3aed)](docs/guides/self-host.md#flyio)
 
 The terminal, the desktop and the live browser view need a sandbox VM; you
-can [run one in Docker](docs/guides/local-sandbox.md). Every setting is in
-[`.env.example`](.env.example) and the [setup guide](docs/setup-guide.md).
+can [run one in Docker](docs/guides/local-sandbox.md). A server needs only a
+few env variables (see [`.env.example`](.env.example) and the
+[setup guide](docs/setup-guide.md)). Optional features, such as web search,
+Pushover and browser limits, are turned on in **Settings**.
 
 ## Android app
 
@@ -101,7 +105,7 @@ It is coming to the Play Store soon; until then,
 ## Contribute
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); guides start at
-[docs/README.md](docs/README.md). Projects that shaped tiny-agents are in
+[docs/quick-start.md](docs/quick-start.md). Projects that shaped tiny-agents are in
 [CREDITS.md](CREDITS.md).
 
 ## License

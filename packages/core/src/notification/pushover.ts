@@ -7,6 +7,7 @@ import type {
 } from "./notifier";
 
 export const PUSHOVER_API = "https://api.pushover.net/1";
+const PUSHOVER_CHANNEL = "pushover";
 const TIMEOUT_MS = 10_000;
 
 export interface PushoverOptions {
@@ -59,7 +60,7 @@ async function readBody(response: Response): Promise<PushoverBody | undefined> {
 }
 
 export function createPushoverChannel(options: PushoverOptions): NotificationChannel {
-  const doFetch = options.fetch ?? fetch;
+  const doFetch: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const credentials = () => {
     const token = options.token()?.trim();
@@ -81,7 +82,7 @@ export function createPushoverChannel(options: PushoverOptions): NotificationCha
   }
 
   return {
-    id: "pushover",
+    id: PUSHOVER_CHANNEL,
 
     configured: () => credentials() !== undefined,
 

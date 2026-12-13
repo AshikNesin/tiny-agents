@@ -1,9 +1,9 @@
+import type { AppContext } from "@groot/core/types";
+import type { ToolImage } from "@tiny-agents/agent";
 import { onModelsChanged } from "../models/models.config";
-import { Hono } from "hono";
-import type { AppEnv } from "@groot/core/types";
-import { ok } from "@groot/core/utils/api-response.utils";
+import { onChatPosted } from "./bots.events";
+import { reply, routes } from "../routes";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
-import { z } from "zod";
 import { Boom } from "@groot/core/errors";
 import { getAgentRuntime } from "./bots.runtime";
 import { getConnectionManager } from "../connections/connections.manager";
@@ -18,26 +18,27 @@ import {
   requireAttachable,
   seesConnections,
 } from "../people/access";
-import type { BotStreamEvent, EventsFeedEvent } from "../../../shared/bot-stream";
-import type {
-  CapabilityList,
-  ClaudeCodeAccount,
-  ClaudeCodeStatus,
-  PastChatListData,
+import {
+  botEndpoints as E,
+  botStreams as S,
+  pastChatToolImage,
+  toolImage,
 } from "../../../shared/api/bots";
-import type { ModelsResponse } from "../../../shared/api/models";
 import {
   answerQuestionsSchema,
   approvalSchema,
   chatHistorySchema,
   createBotSchema,
   pinBotSchema,
+  rewindChatSchema,
   yoloSchema,
   updateBotSchema,
   sendMessageSchema,
+  toolPermissionsSchema,
 } from "./bots.schema";
+import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
 
-const router = new Hono<AppEnv>();
+const router = routes();
 
 function parseTaskId(value: string | undefined): number {
   const taskId = Number(parseStringParam(value, "taskId"));
@@ -45,17 +46,9 @@ function parseTaskId(value: string | undefined): number {
   return taskId;
 }
 
-router.get("/claude-code/status", (c) => {
-  return ok<ClaudeCodeStatus>(c, getAgentRuntime().claudePlan.status());
-});
-
-router.get("/claude-code/account", async (c) => {
-  return ok<ClaudeCodeAccount>(c, await getAgentRuntime().claudePlan.account());
-});
-
-router.get("/models", (c) => {
+router.on(E.models, (c) => {
   const catalog = getAgentRuntime().catalog;
-  return ok<ModelsResponse>(c, {
+  return reply(c, {
     models: catalog.list({ type: "chat" }),
     defaultModelId: catalog.forRole("bot_default")?.id ?? null,
     canAnswer: catalog.canAnswer(),
@@ -63,14 +56,25 @@ router.get("/models", (c) => {
   });
 });
 
-router.get("/capabilities", (c) => {
-  return ok<CapabilityList>(c, { capabilities: getAgentRuntime().listCapabilities() });
+router.on(E.capabilities, (c) => {
+  return reply(c, { capabilities: getAgentRuntime().listCapabilities() });
 });
 
-router.get("/events", (c) => {
+router.on(E.toolPermissions, async (c) => {
+  return reply(c, { permissions: await ownerToolPermissions() });
+});
+
+router.on(E.setToolPermissions, "signedIn", async (c) => {
+  const { permissions } = await parseBody(c, toolPermissionsSchema);
+  const saved = await setOwnerToolPermissions(permissions);
+  await botsService.reconcileAllBots();
+  return reply(c, { permissions: saved });
+});
+
+router.on(S.events, (c) => {
   const viewer = c.get("viewer");
   const follows = (conversation: string) => followsConversation(viewer, conversation);
-  return openSse<EventsFeedEvent>(c, (sse) => {
+  return openSse(c, (sse) => {
     const runtime = getAgentRuntime();
     sse.write({
       type: "activity",
@@ -90,6 +94,11 @@ router.get("/events", (c) => {
       }),
     );
     sse.onClose(onModelsChanged(() => sse.write({ type: "models.changed" })));
+    sse.onClose(
+      onChatPosted((conversation) => {
+        if (follows(conversation)) sse.write({ type: "chat.posted", conversation });
+      }),
+    );
     if (!seesConnections(viewer)) return;
     sse.onClose(
       getConnectionManager().onChange((id, state) => {
@@ -99,120 +108,148 @@ router.get("/events", (c) => {
   });
 });
 
-router.get("/bots/:id/stream", async (c) => {
+router.on(S.chat, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const bot = await botsService.getBot(id);
   const watched = countsAsWatching(c.get("viewer"));
-  return openSse<BotStreamEvent>(
+  return openSse(
     c,
     async (sse) => sse.onClose(await followBotChat(bot, sse, undefined, { watched })),
     { botId: bot.id },
   );
 });
 
-router.post("/bots", async (c) => {
+router.on(E.create, "signedIn", async (c) => {
   const payload = await parseBody(c, createBotSchema);
-  return ok(c, await botsService.createBot(payload), 201);
+  return reply(c, await botsService.createBot(payload), 201);
 });
 
-router.get("/bots", async (c) => {
-  return ok(c, await botsService.listBots(undefined, c.get("viewer")));
+router.on(E.list, async (c) => {
+  return reply(c, await botsService.listBots(undefined, c.get("viewer")));
 });
 
-router.get("/bots/:id", async (c) => {
+router.on(E.get, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  return ok(c, await botsService.getBot(id));
+  return reply(c, await botsService.getBot(id));
 });
 
-router.patch("/bots/:id", async (c) => {
+router.on(E.update, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, updateBotSchema);
-  return ok(c, await botsService.updateBot(id, payload));
+  return reply(c, await botsService.updateBot(id, payload));
 });
 
-router.delete("/bots/:id", async (c) => {
+router.on(E.remove, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  return ok(c, await botsService.deleteBot(id));
+  return reply(c, await botsService.deleteBot(id));
 });
 
-router.get("/bots/:id/messages", async (c) => {
+router.on(E.history, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const query = parseQuery(c, chatHistorySchema);
-  return ok(c, await chatsService.chatHistory(id, query));
+  return reply(c, await chatsService.chatHistory(id, query));
 });
 
-router.post("/bots/:id/messages", async (c) => {
+router.on(E.send, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, sendMessageSchema);
   const viewer = c.get("viewer");
   await requireAttachable(viewer, payload.attachments ?? []);
   await chatsService.sendMessage(id, payload, undefined, viewer);
-  return ok(c, { submitted: true });
+  return reply(c, { submitted: true });
 });
 
-router.delete("/bots/:id/messages/:requestId", async (c) => {
+router.on(E.tools, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await chatsService.botToolChoices(id));
+});
+
+router.on(E.withdraw, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const requestId = parseStringParam(c.req.param("requestId"), "requestId");
-  return ok(c, await chatsService.withdrawMessage(id, { requestId }, c.get("viewer")));
+  return reply(c, await chatsService.withdrawMessage(id, { requestId }, c.get("viewer")));
 });
 
-router.post("/bots/:id/abort", async (c) => {
+router.on(E.abort, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   await chatsService.abortReply(id);
-  return ok(c, { aborted: true });
+  return reply(c, { aborted: true });
 });
 
-router.post("/bots/:id/reset", async (c) => {
+router.on(E.reset, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  return ok(c, await chatsService.resetConversation(id));
+  return reply(c, await chatsService.resetConversation(id));
 });
 
-router.post("/bots/:id/rewind", async (c) => {
+router.on(E.rewind, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  const { at } = await parseBody(c, z.object({ at: z.string().trim().min(1).max(64) }));
-  return ok(c, await chatsService.rewindChat(id, at));
+  const { at } = await parseBody(c, rewindChatSchema);
+  return reply(c, await chatsService.rewindChat(id, at));
 });
 
-router.get("/bots/:id/chats", async (c) => {
+function imageReply(c: AppContext, image: ToolImage) {
+  const bytes = Buffer.from(image.data, "base64");
+  return c.body(bytes, 200, {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Type": image.mimeType,
+    "Cache-Control": "private, max-age=31536000, immutable",
+    "Content-Length": String(bytes.byteLength),
+  });
+}
+
+router.on(toolImage, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  await botsService.getBot(id);
-  return ok<PastChatListData>(c, { chats: await pastChats.listPastChats(id) });
+  const callId = parseStringParam(c.req.param("callId"), "callId");
+  return imageReply(c, await chatsService.toolImage(id, callId));
 });
 
-router.get("/bots/:id/chats/:chatId", async (c) => {
+router.on(pastChatToolImage, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const chatId = parseStringParam(c.req.param("chatId"), "chatId");
-  return ok(c, await pastChats.readPastChat(id, chatId, getAgentRuntime()));
+  const callId = parseStringParam(c.req.param("callId"), "callId");
+  return imageReply(c, await pastChats.pastChatToolImage(id, chatId, callId, getAgentRuntime()));
 });
 
-router.get("/bots/:id/chats/:chatId/messages", async (c) => {
+router.on(E.pastChats, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  await botsService.getBot(id);
+  return reply(c, { chats: await pastChats.listPastChats(id) });
+});
+
+router.on(E.pastChat, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  const chatId = parseStringParam(c.req.param("chatId"), "chatId");
+  return reply(c, await pastChats.readPastChat(id, chatId, getAgentRuntime()));
+});
+
+router.on(E.pastChatHistory, async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const chatId = parseStringParam(c.req.param("chatId"), "chatId");
   const query = parseQuery(c, chatHistorySchema);
-  return ok(c, await pastChats.pastChatPage(id, chatId, query, getAgentRuntime()));
+  return reply(c, await pastChats.pastChatPage(id, chatId, query, getAgentRuntime()));
 });
 
-router.post("/bots/:id/chats/:chatId/continue", async (c) => {
+router.on(E.continuePastChat, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const chatId = parseStringParam(c.req.param("chatId"), "chatId");
-  return ok(c, await chatsService.continuePastChat(id, chatId));
+  return reply(c, await chatsService.continuePastChat(id, chatId));
 });
 
-router.delete("/bots/:id/chats/:chatId", async (c) => {
+router.on(E.deletePastChat, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const chatId = parseStringParam(c.req.param("chatId"), "chatId");
-  return ok(c, await pastChats.deletePastChat(id, chatId));
+  return reply(c, await pastChats.deletePastChat(id, chatId));
 });
 
-router.post("/bots/:id/approvals/:taskId", async (c) => {
+router.on(E.decideApproval, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const taskId = parseTaskId(c.req.param("taskId"));
   const payload = await parseBody(c, approvalSchema);
   await chatsService.decideApproval(id, { taskId, ...payload }, undefined, c.get("viewer"));
-  return ok(c, { decided: payload.decision });
+  return reply(c, { decided: payload.decision });
 });
 
-router.post("/bots/:id/questions/:taskId", async (c) => {
+router.on(E.answerQuestions, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const taskId = parseTaskId(c.req.param("taskId"));
   const payload = await parseBody(c, answerQuestionsSchema);
@@ -222,24 +259,24 @@ router.post("/bots/:id/questions/:taskId", async (c) => {
     undefined,
     c.get("viewer"),
   );
-  return ok(c, payload.answers ? { answered: true } : { dismissed: true });
+  return reply(c, payload.answers ? { answered: true } : { dismissed: true });
 });
 
-router.post("/bots/:id/pin", async (c) => {
+router.on(E.pin, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, pinBotSchema);
-  return ok(c, await botsService.setPinned(id, payload.pinned));
+  return reply(c, await botsService.setPinned(id, payload.pinned));
 });
 
-router.put("/bots/:id/yolo", async (c) => {
+router.on(E.setYolo, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const payload = await parseBody(c, yoloSchema);
-  return ok(c, await chatsService.setYolo(id, payload.on, c.get("viewer").userId));
+  return reply(c, await chatsService.setYolo(id, payload.on, c.get("viewer").userId));
 });
 
-router.post("/bots/:id/read", async (c) => {
+router.on(E.read, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  return ok(c, await botsService.markRead(id, c.get("viewer")));
+  return reply(c, await botsService.markRead(id, c.get("viewer")));
 });
 
-export default router;
+export default router.hono;

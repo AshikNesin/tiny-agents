@@ -1,5 +1,5 @@
-import { Hono } from "hono";
-import type { AppEnv } from "@groot/core/types";
+import { routes } from "../routes";
+import { wellKnown } from "../../../shared/api/system";
 import { appEnv, type AppEnv as AppVars } from "../../env";
 
 const DEFAULT_ANDROID_PACKAGE = "io.nesin.tinyagents";
@@ -7,7 +7,9 @@ const DEFAULT_ANDROID_PACKAGE = "io.nesin.tinyagents";
 function fingerprint(raw: string): string | null {
   const hex = raw.replace(/[:\s]/g, "").toUpperCase();
   if (!/^[0-9A-F]{64}$/.test(hex)) return null;
-  return hex.match(/../g)!.join(":");
+  const pairs = hex.match(/../g);
+  if (!pairs) return null;
+  return pairs.join(":");
 }
 
 interface AssetLinkStatement {
@@ -35,12 +37,12 @@ export function assetLinks(
   ];
 }
 
-const appLinksRouter = new Hono<AppEnv>();
+const appLinksRouter = routes();
 
-appLinksRouter.get("/.well-known/assetlinks.json", (c) => {
+appLinksRouter.on(wellKnown.assetLinks, (c) => {
   const statements = assetLinks();
   if (!statements) return c.json({ error: "Android app links are not set up" }, 404);
   return c.json(statements, 200, { "Cache-Control": "public, max-age=3600" });
 });
 
-export default appLinksRouter;
+export default appLinksRouter.hono;

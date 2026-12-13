@@ -1,15 +1,19 @@
 import {
-  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { useConfirm, type ConfirmOptions } from "@groot/ui/primitives";
 import type { VncHandle, VncState } from "../components/browser/VncView";
+import { sayClipboardReadRefused } from "./clipboard";
 import { errorMessage } from "./errors";
+import { readStored, readStoredJson, writeStored } from "./browser-storage";
+import { useResource } from "../queries/resource";
 
 export type LiveViewKind = "browser" | "computer";
 export type Driver = "agent" | "human";
@@ -49,7 +53,7 @@ export function useFullScreen(
   useEffect(() => {
     if (!fullscreen) return;
     const lock = keyboard();
-    void lock?.lock?.([...keys]).catch(() => undefined);
+    void lock?.lock?.([...keys]).catch(shortcutsStayWithTheBrowser);
     return () => lock?.unlock?.();
   }, [fullscreen, keys]);
 
@@ -64,7 +68,7 @@ export function useFullScreen(
         return;
       }
       setFullscreen(true);
-      ref.current?.requestFullscreen?.().catch(() => undefined);
+      ref.current?.requestFullscreen?.().catch(cssFullscreenStandsIn);
       return;
     }
     const element = ref.current;
@@ -72,10 +76,24 @@ export function useFullScreen(
       toast.error("Full screen is not available in this browser.");
       return;
     }
-    void element.requestFullscreen().catch(() => toast.error("Could not enter full screen."));
+    void element.requestFullscreen().catch(sayFullscreenRefused);
   };
 
   return { fullscreen, toggleFullscreen };
+}
+
+function shortcutsStayWithTheBrowser(error: unknown): void {
+  console.warn("Keyboard lock was refused, so the browser keeps its own shortcuts", error);
+}
+
+function cssFullscreenStandsIn(error: unknown): void {
+  if (error instanceof TypeError) return;
+  console.warn("Native full screen failed for a reason other than a refusal", error);
+}
+
+function sayFullscreenRefused(error: unknown): void {
+  if (!(error instanceof TypeError)) console.warn("Full screen failed", error);
+  toast.error("Could not enter full screen.");
 }
 
 export interface ConnectionInput {
@@ -102,6 +120,12 @@ export function connectionOf(status: ConnectionInput | null, vncState: VncState)
   };
 }
 
+export const keepSize = async () => undefined;
+
+export function displayAspect(display: { width: number; height: number }): number {
+  return Math.min(16 / 9, Math.max(1 / 2, display.width / display.height));
+}
+
 export const MIN_PANEL_WIDTH = 360;
 const RESERVED_WIDTH = 672;
 
@@ -118,12 +142,8 @@ export function clampPanelWidth(value: number, viewport: number): number {
 
 function readPanelWidth(key: string, fallback: number): number {
   const viewport = window.innerWidth;
-  try {
-    const stored = Number(window.localStorage.getItem(key));
-    return clampPanelWidth(stored > 0 ? stored : fallback, viewport);
-  } catch {
-    return clampPanelWidth(fallback, viewport);
-  }
+  const stored = Number(readStored(key));
+  return clampPanelWidth(stored > 0 ? stored : fallback, viewport);
 }
 
 export function usePanelWidth(storageKey: string, defaultWidth: number) {
@@ -144,9 +164,7 @@ export function usePanelWidth(storageKey: string, defaultWidth: number) {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", stop);
       handle.removeEventListener("pointercancel", stop);
-      try {
-        window.localStorage.setItem(storageKey, String(latest));
-      } catch {}
+      writeStored(storageKey, String(latest));
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", stop);
@@ -179,16 +197,14 @@ function clampPipOffset(
 }
 
 function readPipOffset(): PipOffset {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(PIP_KEY) ?? "null");
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      typeof (parsed as PipOffset).right === "number" &&
-      typeof (parsed as PipOffset).bottom === "number"
-    )
-      return { right: (parsed as PipOffset).right, bottom: (parsed as PipOffset).bottom };
-  } catch {}
+  const parsed = readStoredJson(PIP_KEY);
+  if (
+    parsed &&
+    typeof parsed === "object" &&
+    typeof (parsed as PipOffset).right === "number" &&
+    typeof (parsed as PipOffset).bottom === "number"
+  )
+    return { right: (parsed as PipOffset).right, bottom: (parsed as PipOffset).bottom };
   return DEFAULT_PIP_OFFSET;
 }
 
@@ -221,9 +237,7 @@ export function usePipPosition(ref: RefObject<HTMLElement | null>) {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", stop);
       handle.removeEventListener("pointercancel", stop);
-      try {
-        window.localStorage.setItem(PIP_KEY, JSON.stringify(latest));
-      } catch {}
+      writeStored(PIP_KEY, JSON.stringify(latest));
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", stop);
@@ -248,10 +262,10 @@ export function settle<I extends LiveItem>(kind: LiveViewKind, item: I, change: 
   if (change === "started") return { ...item, starting: true, error: null };
   if (change === "reset") {
     return kind === "browser"
-      ? { ...item, active: false, driver: null, mode: null }
+      ? { ...item, active: false, driver: null, mode: null, takeover: null }
       : { ...item, active: false, driver: null, takeover: null };
   }
-  const answered = kind === "computer" && change.driver === "agent" ? { takeover: null } : {};
+  const answered = change.driver === "agent" ? { takeover: null } : {};
   return { ...item, driver: change.driver, ...answered };
 }
 
@@ -281,40 +295,50 @@ export function useLiveView<S, I extends LiveItem>(adapter: LiveViewSource<S, I>
     adapterRef.current = adapter;
   });
 
-  const [status, setStatus] = useState<S | null>(null);
-  const [error, setError] = useState<unknown>(null);
   const [vncState, setVncState] = useState<VncState>("connecting");
   const regionRef = useRef<HTMLDivElement>(null);
   const vncRef = useRef<VncHandle>(null);
   const confirm = useConfirm();
   const { fullscreen, toggleFullscreen } = useFullScreen(regionRef, LOCKED_KEYS[kind]);
 
-  const refresh = useCallback(async () => {
-    try {
-      setStatus(await adapterRef.current.load());
-      setError(null);
-    } catch (err) {
-      setError(err);
-    }
-  }, []);
+  const client = useQueryClient();
+  const statusKey = useMemo(() => ["live-view", kind, source], [kind, source]);
+  const [failure, setFailure] = useState<unknown>(null);
+  const keepFailure = (cause: unknown): never => {
+    setFailure(cause);
+    throw cause;
+  };
+  const resource = useResource<S>(
+    statusKey,
+    () => adapterRef.current.load().catch(keepFailure),
+    "Failed to load the live view",
+    {
+      refetchInterval: (query) => {
+        const latest = query.state.data;
+        if (latest === undefined) return POLL_MS;
+        const current = adapterRef.current;
+        return pollInterval(
+          current.starting?.(latest) ?? Boolean(current.select(latest)?.starting),
+        );
+      },
+    },
+  );
+  const { refresh } = resource;
+  const status = resource.latest ?? null;
+  const error = resource.status === "failed" ? failure : null;
 
   const item = status ? adapter.select(status) : undefined;
-  const starting = status ? (adapter.starting?.(status) ?? Boolean(item?.starting)) : false;
-  const pollMs = pollInterval(starting);
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), pollMs);
-    return () => clearInterval(timer);
-  }, [refresh, pollMs, source]);
 
   const streaming = isStreaming(kind, item);
-  useEffect(() => {
+  const [streamingMark, setStreamingMark] = useState(streaming);
+  if (streamingMark !== streaming) {
+    setStreamingMark(streaming);
     if (!streaming) setVncState("connecting");
-  }, [streaming]);
+  }
 
   const apply = (change: LiveChange) =>
-    setStatus((current) => {
-      if (!current) return current;
+    client.setQueryData<S>(statusKey, (current) => {
+      if (current === undefined) return current;
       const { select, replace } = adapterRef.current;
       const selected = select(current);
       return selected ? replace(current, settle(kind, selected, change)) : current;
@@ -356,9 +380,7 @@ export function useLiveView<S, I extends LiveItem>(adapter: LiveViewSource<S, I>
   };
 
   const paste = () => {
-    void vncRef.current?.paste().catch(() => {
-      toast.error("Could not read the clipboard. Allow clipboard access and try again.");
-    });
+    void vncRef.current?.paste().catch(sayClipboardReadRefused);
   };
 
   return {

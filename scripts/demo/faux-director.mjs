@@ -47,9 +47,7 @@ function evaluate(wsUrl, expression) {
   return new Promise((resolve) => {
     const ws = new WebSocket(wsUrl);
     const done = (value) => {
-      try {
-        ws.close();
-      } catch {}
+      ws.close();
       resolve(value);
     };
     setTimeout(() => done(undefined), 4000);
@@ -241,7 +239,7 @@ const SCENES = [
   {
     match: /run the tests/i,
     steps: [
-      () => toolUse(msg(call("run_command", { command: "cd ~/acme-shop && npm test" }))),
+      () => toolUse(msg(call("exec", { command: "cd ~/acme-shop && npm test" }))),
       () =>
         msg(
           text(

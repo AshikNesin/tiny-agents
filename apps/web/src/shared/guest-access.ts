@@ -17,7 +17,12 @@ const READ: readonly string[] = ["GET", "HEAD"];
 export const GUEST_ACCESS: Record<string, GuestFeature> = {
   account: { page: "/settings", api: [{ methods: READ, path: /^\/people\/me$/ }] },
   app: {
-    api: [{ methods: READ, path: /^\/(models|capabilities|claude-code\/status|events)$/ }],
+    api: [
+      {
+        methods: READ,
+        path: /^\/(models|capabilities|claude-code\/status|events|streams|features)$/,
+      },
+    ],
   },
   chats: {
     page: "/chats",
@@ -29,6 +34,9 @@ export const GUEST_ACCESS: Record<string, GuestFeature> = {
         bot: /^\/(stream|messages(\/[^/]+)?|abort|read|approvals\/\d+|questions\/\d+)$/,
       },
     ],
+  },
+  artifacts: {
+    api: [{ methods: READ, bot: /^\/artifacts\/[^/]+(\/versions\/\d+(\/raw)?)?$/ }],
   },
   liveViews: {
     api: [

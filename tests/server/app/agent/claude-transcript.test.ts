@@ -6,7 +6,7 @@ import {
   userEntry,
   withdrawnEntry,
   type ClaudeRecord,
-} from "../../../../packages/agent/src/engines/claude-code/transcript";
+} from "../../../../packages/claude-code/src/transcript";
 
 const user = (requestId: string, text: string) =>
   claudeRecordOf(userEntry({ requestId, text, createdAt: 1 }))!;

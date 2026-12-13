@@ -96,9 +96,18 @@ describe("gate selection", () => {
       "Migrations are up to date with the schema",
       "Applied migrations unchanged",
     ]);
+    expect(selectGates(["--job", "layout"]).gates?.map((gate) => gate.run)).toEqual([
+      "pnpm check:layout",
+    ]);
     expect(selectGates(["--job", "nope"]).error).toBe(
-      'Unknown gate job "nope". Jobs: typecheck, lint, gates, migrations.',
+      'Unknown gate job "nope". Jobs: typecheck, lint, gates, migrations, layout.',
     );
+  });
+
+  it("puts every gate in exactly one CI job", () => {
+    const inCi = GATE_JOBS.flatMap((job) => selectGates(["--job", job]).gates ?? []);
+    expect(inCi.map((gate) => gate.name).sort()).toEqual(gates.map((gate) => gate.name).sort());
+    expect(new Set(gates.map((gate) => gate.run)).size).toBe(gates.length);
   });
 });
 

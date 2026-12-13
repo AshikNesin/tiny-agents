@@ -5,20 +5,21 @@ Bots use the owner's secrets **without the model ever seeing them** (issue
 A value is resolved at the tool boundary, in the server process, at use
 time, and goes straight into one sink: a browser field (over CDP), an HTTP
 header on a request the server makes, or an MCP connection header. Values live
-in **1Password** (through Connect, which the app can run inside its own
-container) or in the `local` backend, sealed with `SECRETS_KEY`; the item rows
+in **1Password** (read through service accounts with 1Password's SDK) or in
+the `local` backend, sealed with `SECRETS_KEY`; the item rows
 hold references and policy only. Both sit behind one `VaultBackend` port
 (`apps/web/src/server/api/vault/backends/types.ts`).
 
 Code: `packages/agent/src/vault.ts` (the port), `packages/agent/src/redact.ts`,
 `packages/agent/src/toolkits/{vault,browser,web}.ts`,
-`packages/sandbox/src/browser-fill.ts` (the browser sink) and
-`packages/sandbox/src/vault-target.ts` (`SecretValue`), and
+`packages/browser-sdk/src/fill.ts` (the browser sink) and
+`packages/browser-sdk/src/secret.ts` (`SecretValue`), and
 `apps/web/src/server/api/vault/`. UI: `apps/web/src/client/pages/vault/`.
 Decision records: [ADR 0005](../adr/0005-secrets-live-outside-the-app.md),
 amended by [ADR 0017](../adr/0017-local-is-the-only-vault-backend.md),
-[ADR 0019](../adr/0019-vault-values-table.md) and
-[ADR 0027](../adr/0027-1password-connect-runs-inside-the-app.md).
+[ADR 0019](../adr/0019-vault-values-table.md),
+[ADR 0027](../adr/0027-1password-connect-runs-inside-the-app.md) and
+[ADR 0045](../adr/0045-1password-through-service-accounts.md).
 
 ## How a use flows
 
@@ -26,11 +27,13 @@ amended by [ADR 0017](../adr/0017-local-is-the-only-vault-backend.md),
 model ── handle ──▶ sink tool ── gate (tool permission + item policy + approval) ──▶ VaultBroker.use
                                                                                        │
                                                                                        ▼
-                       redactor ◀── value ── backend (1Password Connect | local) ──▶ sink (page / header)
+                       redactor ◀── value ── backend (1Password | local) ──▶ sink (page / header)
 ```
 
-1. **Discover.** `vault_list` returns handles and metadata (label, kind,
-   username, origins/hosts, card brand and last 4, "when to use"). Never a
+1. **Discover.** The `vault` toolkit injects a compact ambient manifest
+   (`vault_manifest`, up to 25 items) straight into the bot's context so common
+   handles require zero discovery tool calls. `vault_list` (with `query`, `tool`,
+   and `origin` filters) remains available to search larger vaults. Never a
    value, a backend id or a token.
 2. **Plan.** Before anything runs, the gate asks the broker for the item's
    policy decision: unknown handle, disabled, wrong tool, wrong origin or
@@ -54,16 +57,16 @@ and "last used … by …".
 
 ## Tools
 
-| Tool                  | Toolkit   | Default | What it does                                                                                                                                                                                                                                                                                        |
-| --------------------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vault_list`          | `vault`   | allow   | Handles + metadata the bot may use, optionally by tool or origin.                                                                                                                                                                                                                                   |
-| `browser_fill_secret` | `browser` | ask     | `{handle, field?, ref?}`: a login's password (or username) or a card's number, expiry, security code and name, on the item's exact origin. The origin is checked when planning, again before resolving, and once more inside the page before the write.                                             |
-| `browser_enter_code`  | `browser` | ask     | 2FA: with a handle whose item has a TOTP seed, the server computes the code (RFC 6238) and fills it; otherwise it opens a credential request for one code.                                                                                                                                          |
-| `request_credentials` | `browser` | allow   | Opens a credential request sheet (below). The owner's submit is the consent.                                                                                                                                                                                                                        |
-| `http_request`        | `web`     | ask     | A request the server makes itself (never through TinyFish), with `auth: <handle>` added as a header only for the item's allowed hosts. Private addresses (also after DNS) are refused, and the request connects only to the addresses checked; the header is dropped on a redirect to another host. |
-| `run_command`         | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                  |
+| Tool                  | Toolkit   | Default | What it does                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vault_list`          | `vault`   | allow   | Handles + metadata the bot may use, optionally filtered by `query`, `tool` or `origin`.                                                                                                                                                                                                                                      |
+| `browser_fill_secret` | `browser` | ask     | `{handle, field?, include_totp?, ref?}`: a login's password, username, atomic `login` (username + password, optionally + TOTP), or a card's number, expiry, security code and name, on the item's exact origin. The origin is checked when planning, again before resolving, and once more inside the page before the write. |
+| `browser_enter_code`  | `browser` | ask     | 2FA: with a handle whose item has a TOTP seed, the server computes the code (RFC 6238) and fills it; otherwise it opens a credential request for one code.                                                                                                                                                                   |
+| `request_credentials` | `browser` | allow   | Opens a credential request sheet (below). The owner's submit is the consent.                                                                                                                                                                                                                                                 |
+| `http_request`        | `web`     | ask     | A request the server makes itself (never through TinyFish), with `auth: <handle>` added as a header only for the item's allowed hosts. Private addresses (also after DNS) are refused, and the request connects only to the addresses checked; the header is dropped on a redirect to another host.                          |
+| `exec`                | `sandbox` | ask     | With `secrets: [{handle, env}]`: each value is set as an env var for that one command. Every such call asks (full command on the card), and the command runs confined to the items' hosts (below).                                                                                                                           |
 
-A chat's [YOLO mode](./yolo-mode.md) never covers a vault use: a call that
+A chat's YOLO mode never covers a vault use: a call that
 carries a vault item always shows its card, and the broker still requires the
 owner's approval before it resolves a value.
 
@@ -71,8 +74,7 @@ An MCP connection's header value is a vault item: its own (`mcp-<slug>`,
 written when the owner enters the value on the connection, no bots, tool
 `mcp`), or one the owner picks (`Connection.secretRef`, set with
 `PATCH /connections/:id { secretRef }`). It is resolved at connect time,
-audited, and needs the item to allow `mcp`. See
-[connections](./connections.md#stored-secrets).
+audited, and needs the item to allow `mcp`.
 
 Tool text tells the model: _"Never type, ask for or repeat a password, card
 number, security code or one-time code yourself."_ `browser_type` points to
@@ -82,17 +84,17 @@ number, security code or one-time code yourself."_ `browser_type` points to
 
 Per item, set in the Vault UI:
 
-| Setting         | Meaning                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| Handle          | The only name bots see; lowercase slug.                                                   |
-| Fills only on   | Exact `scheme://host[:port]` origins (logins, cards). Subdomains never match implicitly.  |
-| Sent only to    | Exact hostnames (API keys), plus the header name and format (`Bearer {value}`).           |
-| Approval        | `every_use`, `per_conversation` (default) or `allowed`. **Cards are always `every_use`.** |
-| Use in routines | Off by default: routine runs and messages from other bots are refused. **Cards: never.**  |
-| Bots            | Every bot, or a list.                                                                     |
-| Tools           | Empty means the kind's default (below).                                                   |
-| When to use     | A hint shown to the bot.                                                                  |
-| On / off        | A kill switch per item.                                                                   |
+| Setting         | Meaning                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handle          | The only name bots see; lowercase slug.                                                                                                                                                                       |
+| Fills only on   | Exact `scheme://host[:port]` origins (logins, cards). Subdomains never match implicitly.                                                                                                                      |
+| Sent only to    | Exact hostnames (API keys), plus the header name and format (`Bearer {value}`).                                                                                                                               |
+| Approval        | `every_use`, `per_conversation` (default) or `allowed`. **Cards are always `every_use`.** Host-bound, read-only (`GET`/`HEAD`) `api_key` calls auto-allow on non-shared turns unless the item is `every_use`. |
+| Use in routines | Off by default: routine runs and messages from other bots are refused. **Cards: never.**                                                                                                                      |
+| Bots            | Every bot, or a list.                                                                                                                                                                                         |
+| Tools           | Empty means the kind's default (below).                                                                                                                                                                       |
+| When to use     | A hint shown to the bot.                                                                                                                                                                                      |
+| On / off        | A kill switch per item.                                                                                                                                                                                       |
 
 | Kind     | Default tools                               |
 | -------- | ------------------------------------------- |
@@ -102,9 +104,11 @@ Per item, set in the Vault UI:
 | api_key  | `http_request`, `mcp`                       |
 
 A turn counts as **unattended** when it runs in a routine's own conversation
-(every routine run, see [routines](./routines.md)) or when the chat's latest
+(every routine run) or when the chat's latest
 user message is a delivery from another bot. When in doubt it counts as
-unattended, which only ever refuses more.
+unattended, which only ever refuses more. A conversation whose bot can't be
+found (`who` in `vault.broker.ts`) counts as unattended and shared, so every
+use there is refused or asks the owner.
 
 ## Audiences
 
@@ -122,11 +126,11 @@ Every item has an audience (ADR 0015):
 
 ## Sandbox commands and the egress allowlist
 
-`run_command` can hand a command vault values as env vars:
+`exec` can hand a command vault values as env vars:
 `secrets: [{handle: "github", env: "GITHUB_TOKEN"}]` (up to 4). This is the
 one sink where model-written code holds the secret, so it is the strictest:
 
-- The item must list `run_command` in its tools (no kind has it by default)
+- The item must list `exec` in its tools (no kind has it by default)
   and name the hosts the key may reach (**Sent only to**).
 - **Every call asks**, whatever the item's approval setting, and the card
   shows the full command, the env vars and the hosts it may reach. Grants
@@ -144,8 +148,9 @@ one sink where model-written code holds the secret, so it is the strictest:
   the allowed names, so there is no DNS to tunnel through. Output is scrubbed
   like every tool result.
 
-**Egress allowlist.** `SANDBOX_EGRESS_ALLOWLIST` (hostnames, IPs or CIDRs,
-comma-separated) confines **every** `run_command` the same way; commands with
+**Egress allowlist.** The sandbox outbound allowlist in **Settings → Tools**
+(hostnames, IPs or CIDRs, comma-separated; env `SANDBOX_EGRESS_ALLOWLIST`
+still wins) confines **every** `exec` the same way; commands with
 secrets may reach their items' hosts plus this list. Unset, only commands with
 secrets are confined. The browser and the terminal are not affected.
 
@@ -162,8 +167,8 @@ the full command. Read it before approving.
 
 When no item exists (or a code arrives by SMS or email), the bot calls
 `request_credentials({title, purpose, fields})`. The server binds the request
-to the page's **current top-level origin** (https only, except hosts in
-`BROWSER_ALLOWED_PRIVATE_HOSTS`), validates the form (1–8 fields, slug keys,
+to the page's **current top-level origin** (https only, except the private hosts the browser may open, set in Settings →
+Tools), validates the form (1–8 fields, slug keys,
 short labels; text, email and select fields need an identifier `autocomplete`
 such as `username`, `email` or `postal-code` — no free text, so the form
 can't become a side channel), and waits like an approval. One request may be
@@ -189,34 +194,37 @@ items not linked yet, and the backend's status. Items can be created
 (login, card, contact, API key), linked, edited, revealed, copied and
 deleted.
 
-Writes, reveals and copies need **step-up**: the owner re-enters their
-password (or uses a passkey) and gets a token valid for 5 minutes, held in
-page memory only and sent as `X-Vault-Step-Up` (which also makes these routes
-CSRF-proof). Revealed values hide after 30 seconds; copied ones are cleared
-from the clipboard after 30 seconds (best effort). Delete and reveal send a
+Reveals, copies, deletes, links, and changes to where a value may go (an
+item's URLs or policy) need **step-up**: the owner re-enters their password
+(or uses a passkey on the web, or a fingerprint on Android) and gets a token valid for 5
+minutes, held in page memory only and sent as `X-Vault-Step-Up`. Adding an
+item, changing its title or values, saving a typed sign-in and moving local
+items to 1Password don't: they hand the vault a value, they never send one
+out, so a stolen session gains nothing from them. Revealed values hide after 30
+seconds; copied ones are cleared from the clipboard after 30 seconds (best effort). Delete and reveal send a
 Pushover alert. Every response is `Cache-Control: no-store`, request bodies
 are never logged, and Sentry drops the bodies of vault requests.
 
-| Method & path                                | Step-up | Does                                                   |
-| -------------------------------------------- | ------- | ------------------------------------------------------ |
-| `GET /api/v1/vault[?refresh=1]`              | —       | Backends, items (metadata + policy), unlinked items    |
-| `GET /api/v1/vault/items/:handle`            | —       | Item, which fields hold a value, audit trail           |
-| `POST /api/v1/vault/step-up[/options]`       | —       | `{password}` or `{passkey}` → `{token, expiresAt}`     |
-| `POST /api/v1/vault/items`                   | yes     | Create in the primary backend + policy row             |
-| `POST /api/v1/vault/links`                   | yes     | Link an existing backend item                          |
-| `PUT /api/v1/vault/items/:handle`            | yes     | Update title, urls, values and/or policy               |
-| `PATCH /api/v1/vault/items/:handle`          | yes     | `{field, value}`: change one value (rotate a password) |
-| `DELETE /api/v1/vault/items/:handle`         | yes     | Unlink; `?purge=true` deletes it in the backend too    |
-| `POST /api/v1/vault/items/:handle/reveal`    | yes     | `{field, purpose: reveal \| copy}` → one value         |
-| `GET /api/v1/vault/requests/:taskId`         | —       | A pending credential request (metadata)                |
-| `POST /api/v1/vault/requests/:taskId/submit` | on save | `{values, save}`: fill, optionally save, resume        |
-| `POST /api/v1/vault/requests/:taskId/cancel` | —       | Cancel the request                                     |
+| Method & path                                | Step-up      | Does                                                   |
+| -------------------------------------------- | ------------ | ------------------------------------------------------ |
+| `GET /api/v1/vault[?refresh=1]`              | —            | Backends, items (metadata + policy), unlinked items    |
+| `GET /api/v1/vault/items/:handle`            | —            | Item, which fields hold a value, audit trail           |
+| `POST /api/v1/vault/step-up[/options]`       | —            | `{password}` or `{passkey}` → `{token, expiresAt}`     |
+| `POST /api/v1/vault/items`                   | —            | Create in the primary backend + policy row             |
+| `POST /api/v1/vault/links`                   | yes          | Link an existing backend item                          |
+| `PUT /api/v1/vault/items/:handle`            | urls, policy | Update title, urls, values and/or policy               |
+| `PATCH /api/v1/vault/items/:handle`          | —            | `{field, value}`: change one value (rotate a password) |
+| `DELETE /api/v1/vault/items/:handle`         | yes          | Unlink; `?purge=true` deletes it in the backend too    |
+| `POST /api/v1/vault/items/:handle/reveal`    | yes          | `{field, purpose: reveal \| copy}` → one value         |
+| `GET /api/v1/vault/requests/:taskId`         | —            | A pending credential request (metadata)                |
+| `POST /api/v1/vault/requests/:taskId/submit` | —            | `{values, save}`: fill, optionally save, resume        |
+| `POST /api/v1/vault/requests/:taskId/cancel` | —            | Cancel the request                                     |
 
 ## Redaction
 
 `secretRedactor` (in `@tiny-agents/agent`) keeps every value resolved in the
 process for 24 hours after its last use, with its base64, base64url,
-URL-encoded and JSON-escaped forms, and card numbers with or without
+hex, URL-encoded and JSON-escaped forms, and card numbers with or without
 separators (values shorter than 4 characters are not scrubbed). The approval
 gate scrubs every tool result (snapshots, API responses, MCP results), the
 transcript view scrubs again, and the app registers the redactor as the
@@ -227,43 +235,40 @@ no code path hands a value to anything but a sink.
 
 ## Backends
 
-### 1Password Connect
+### 1Password
 
-Connect decrypts on a machine you run, so 1Password stays zero-knowledge, and
-its access tokens are scoped to one vault and can expire. Code:
-`apps/web/src/server/api/vault/backends/onepassword-connect.ts` (the REST
-client and scoping guard), `onepassword-mapping.ts` (kinds ↔ categories) and
-`apps/web/src/server/api/vault/connect/` (the bundled server).
+The backend reaches 1Password through **service accounts** with the official
+JavaScript SDK (`@1password/sdk`): items are decrypted in the app's process,
+so 1Password stays zero-knowledge, and each service account is limited to the
+vaults and permissions it was created with. Code:
+`apps/web/src/server/api/vault/backends/onepassword.ts` (the SDK client and
+scoping guard) and `onepassword-mapping.ts` (kinds ↔ categories and fields).
 
 1. In 1Password, create a vault named **tiny-agents** holding only the items
-   bots may use (plus OTP fields where a bot should do 2FA). 1Password never
-   gives Connect the built-in Personal, Private or Employee vaults.
-2. On 1Password.com → Developer → **Connect servers**, create a server with
-   access to **only** that vault and download `1password-credentials.json`.
-3. Issue a token for it, limited to that vault, set to expire. Two tokens keep
-   bots off write access:
-   - `OP_CONNECT_TOKEN`: **read** (bots resolve with it);
-   - `OP_CONNECT_ADMIN_TOKEN`: **read + write** (only the Vault page's routes
-     load it). Without it 1Password items are read-only in the Vault page and
-     new items stay local. With only this token, bots use it too.
-4. Set on the app `OP_CONNECT_CREDENTIALS` to the contents of
-   `1password-credentials.json` (the JSON, or its base64) and the token(s).
-   Redeploy. That is all: the app runs Connect itself (below).
-5. Open **Vault**: the 1Password card says **Ready · Vault "tiny-agents"**.
+   bots may use (plus one-time password fields where a bot should do 2FA).
+   Service accounts can't use the built-in Personal, Private or Employee
+   vaults, so it must be a vault of its own.
+2. On 1Password.com → Developer → **Service accounts**, create two, each with
+   access to **only** that vault. A service account's vaults and permissions
+   are fixed when it is created:
+   - `OP_SERVICE_ACCOUNT_TOKEN`: **read** only (bots resolve with it);
+   - `OP_SERVICE_ACCOUNT_ADMIN_TOKEN`: **read and write** (only the Vault
+     page's routes load it). Without it 1Password items are read-only in the
+     Vault page and new items stay local. With only this token, bots use it
+     too; a separate read-only token keeps bots off write access.
+3. Set the token(s) on the app and redeploy.
+4. Open **Vault**: the 1Password card says **Ready · Vault "tiny-agents"**.
    New items go to 1Password; items made in 1Password show under "Not linked
    yet" to link.
 
-`OP_CONNECT_VAULT_ID` is optional: without it the vault is the one the token
-sees. Without `OP_CONNECT_CREDENTIALS` and `OP_CONNECT_HOST` there is no
-1Password card.
+`OP_VAULT_ID` is optional: without it the vault is the one the token sees.
+Without either token there is no 1Password card.
 
-**Where new items go.** With `OP_CONNECT_ADMIN_TOKEN` set, every new item from
-the Vault page goes to the 1Password vault (the pinned one), and so does a new
-key the app uses itself (a model provider's key, the GitHub App's private key
-and webhook secret). MCP connection secrets stay local. A Connect server can answer a fresh item's
-`GET` with 404 until its sync catches up, so the backend retries and, for ten
-minutes, describes a new item from the `POST` answer. A refused write names the
-step and Connect's own message.
+**Where new items go.** With `OP_SERVICE_ACCOUNT_ADMIN_TOKEN` set, every new
+item from the Vault page goes to the 1Password vault (the pinned one), and so
+does a new key the app uses itself (a model provider's key, the GitHub App's
+private key and webhook secret). MCP connection secrets stay local. A refused
+write names the step and 1Password's own message.
 
 **Moving local items.** The 1Password card shows **Move N local items here**
 when items live in the local vault, the app's own keys included. After step-up it copies each one
@@ -271,77 +276,49 @@ when items live in the local vault, the app's own keys included. After step-up i
 deletes the local value (`POST /vault/move-to-1password`). An item that fails
 stays local and the toast says why. MCP connection secrets are not moved.
 
+**No offline copy.** Every use asks 1Password's servers; nothing is cached
+on disk. When 1Password is unreachable, vault uses fail closed and the rest of
+the app keeps working.
+
 **The app's keys in 1Password.** Bots still can't use them: the vault refuses an
 `app` item to every bot whatever backend holds it. The server keeps each value
-it read for 5 minutes. When Connect fails (still starting after a deploy, or
-down), it serves the last value it read; with none yet it retries for about
-8 seconds, inside GitHub's 10-second webhook timeout, before the call fails.
+it read for 5 minutes. When 1Password fails, it serves the last value it read;
+with none yet it retries for about 8 seconds, inside GitHub's 10-second
+webhook timeout, before the call fails.
 
-**Scoping guard.** The backend calls `GET /v1/vaults` before its first use and
-at least every 6 hours after (the Vault page re-checks when it loads). Unless
-the list is **exactly** the pinned vault, it reports `token_overscoped`, names
-the extra vaults, and refuses every use; the app still boots. Every path is
-pinned to the vault, and an item whose `vault.id` differs is refused.
+**Scoping guard.** The backend lists the token's vaults before its first use
+and at least every 6 hours after (the Vault page re-checks when it loads).
+Unless the list is **exactly** the pinned vault, it reports
+`token_overscoped`, names the extra vaults, and refuses every use; the app
+still boots. Every call names the pinned vault, and an item whose vault
+differs is refused.
+
+**Rate limits.** 1Password limits each service account token per hour (reads
+and writes counted apart) and each account per day, by plan; see 1Password's
+service account rate limits page. A value is read once per approved use, so
+normal use stays far below them. A request over the limit fails that use with
+1Password's message.
 
 **Rotation.** Values: change them in 1Password (or the Vault page); the next
-use picks them up, nothing is cached. Tokens: issue a new one, update the env
-var, redeploy, revoke the old one. The card names a token that expires within
-14 days (when it carries an `exp` claim).
-
-#### The bundled Connect server
-
-Connect is two processes, `connect-api` (the REST API) and `connect-sync`
-(keeps an encrypted copy of the vault current), normally two containers. With
-`OP_CONNECT_CREDENTIALS` set and no `OP_CONNECT_HOST`, the app runs both
-itself, inside its own container, so no second service is deployed:
-
-- **Binaries.** On first start the app pulls 1Password's own `connect-api` and
-  `connect-sync` images from `ghcr.io/1password` (the version and per-CPU
-  manifest digests are pinned in `connect/connect-image.ts`), checks every
-  manifest and layer against its sha256, and keeps only the executables, in
-  `op-connect/bin/<version>/` beside the agent store on the data volume. No
-  Docker daemon is involved. Later starts reuse them; a new pinned version
-  pulls once and removes the old one. Linux on amd64 or arm64 only.
-- **Processes.** `connect/bundled-connect.ts` starts both with `OP_SESSION`
-  (the credentials, in their environment only), `HOME` at
-  `op-connect/home` (Connect's encrypted vault cache) and the bus wired over
-  loopback (`OP_BUS_PORT` / `OP_BUS_PEERS`, the setup 1Password documents
-  where broadcast discovery isn't available). The API listens on port
-  11280, sync on 11281, the bus on 11282 and 11283. A process that exits is
-  restarted with backoff (1 s, doubling to a minute); stopping the app stops
-  both.
-- **Status.** While the first start pulls the binaries, the card says
-  **Starting** with what it is doing; a failure (a bad credentials value, no
-  network to the registry, an unsupported CPU) shows there and in the log.
-  Vault uses fail closed until Connect answers; the rest of the app works.
-- **Exposure.** Connect can't be bound to loopback only, so its ports are open
-  inside the app's container network. Every request needs a token; nothing
-  publishes the ports. The sandbox VM, where model-written commands run, is a
-  different machine and can't reach them, and the bots' browser refuses
-  private addresses unless `BROWSER_ALLOWED_PRIVATE_HOSTS` names them.
-
-This is not a layout 1Password supports (it ships the images, not binaries),
-and it puts the credentials file and the tokens on one host. To keep them
-apart, run Connect elsewhere (the two-container compose file from 1Password's
-docs, on another host reached over the tailnet) and set `OP_CONNECT_HOST` to
-it instead of `OP_CONNECT_CREDENTIALS`.
+use picks them up. Tokens: create a new service account with the same vault
+access, update the env var, redeploy, then delete the old one.
 
 #### Field mapping
 
-| Kind     | Category         | Fields                                                                |
-| -------- | ---------------- | --------------------------------------------------------------------- |
-| login    | `LOGIN`          | purpose `USERNAME` / `PASSWORD` / `NOTES`, an `OTP` field, `urls[]`   |
-| card     | `CREDIT_CARD`    | `ccnum`, `expiry` (MONTH_YEAR, `YYYYMM`), `cvv`, `cardholder`, `type` |
-| identity | `IDENTITY`       | `firstname`, `email`, `defphone`, `address`                           |
-| api_key  | `API_CREDENTIAL` | `credential`, `username`                                              |
+| Kind     | Category         | Fields                                                                                             |
+| -------- | ---------------- | -------------------------------------------------------------------------------------------------- |
+| login    | `Login`          | `username`, `password`, a `Totp` field (in a `tiny-agents` section when the app adds it), websites |
+| card     | `CreditCard`     | `ccnum`, `expiry` (`MonthYear`, `MM/YYYY`), `cvv`, `cardholder`, `type` (read only)                |
+| identity | `Identity`       | `firstname`, `email`, `defphone`, `address` (an `Address` field is read from its parts)            |
+| api_key  | `ApiCredentials` | `credential`, `username`                                                                           |
 
-The Connect reference doesn't document the `CREDIT_CARD` / `IDENTITY` field
-ids; the mapping uses 1Password's template ids with a label fallback, pinned
-in `tests/server/api/vault/vault-units.test.ts`. Edits keep fields the mapping
-doesn't model (read-modify-write of the whole item). A 1Password item's policy
-lives on its row only, unlike a local item's (ADR 0015). The app's own
-credentials (model provider keys, Code's GitHub token) and connection secrets
-stay in the local backend, so chatting never waits on Connect.
+Notes are the item's own notes. The SDK doesn't document the built-in field
+ids of every category; the mapping uses 1Password's template ids with a title
+fallback, pinned in `tests/server/api/vault/vault-units.test.ts`. Websites are
+saved on logins only (the SDK keeps them for `Login` and `Password` items).
+Edits keep fields the mapping doesn't model (read-modify-write of the whole
+item through `items.put`). A 1Password item's policy lives on its row only,
+unlike a local item's (ADR 0015).
 
 ### Local
 
@@ -357,7 +334,10 @@ UI.
   re-seal with its row write), so concurrent writes never lose one another,
   and there is no index to keep (C11).
 - **Keys.** Each purpose (`vault-local`, `connection`) gets its own AES-256-GCM
-  key, derived from `SECRETS_KEY` with HKDF-SHA256. Every write uses a fresh
+  key, derived from `SECRETS_KEY` with HKDF-SHA256. When `SECRETS_KEY` is not
+  set in the environment, startup resolves or stores it through the OS keyring
+  cascade (macOS Keychain, Linux Secret Service, Windows DPAPI; disable with
+  `SECRETS_DISABLE_OS_KEYCHAIN=1`), falling back to `0600` `secrets.json`. Every write uses a fresh
   IV. Values are stored as `v2:<kid>:<iv>:<tag>:<ciphertext>`, where `kid`
   fingerprints the key. `SECRETS_KEY` must hold at least 32 bytes of key
   material (counted after base64 or hex decoding) to seal; a shorter one keeps
@@ -383,8 +363,12 @@ UI.
 - **Wrong key.** Losing or changing `SECRETS_KEY` makes stored values
   unreadable: the item reports "stored under a different SECRETS_KEY" and has
   to be re-entered. Boot is unaffected.
-- **Rotation.** Move the old key to `SECRETS_KEY_PREVIOUS`, set a new
-  `SECRETS_KEY` and run `pnpm secrets:rotate`. It re-seals local items and
+- **Rotation.** Move the old key (the env value, or `SECRETS_KEY` in
+  `secrets.json` beside the database when the app made it) to
+  `SECRETS_KEY_PREVIOUS`, set a new
+  `SECRETS_KEY` in the environment and run `pnpm secrets:rotate`. Keep the
+  new key in the environment afterwards (it wins over `secrets.json`), or
+  write it into `secrets.json`. It re-seals local items and
   connection OAuth state under the new key; then remove `SECRETS_KEY_PREVIOUS`.
   An item it can't read is named and left as it was, and the script exits
   non-zero: keep `SECRETS_KEY_PREVIOUS` until that item is re-entered or

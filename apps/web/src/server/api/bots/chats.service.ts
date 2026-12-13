@@ -1,7 +1,14 @@
+import { ownerToolPermissions, setOwnerToolPermissions } from "./tool-permissions";
 import { eq } from "drizzle-orm";
+import { gatedCall } from "@tiny-agents/agent/wire";
 import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
-import { authoredText, type OwnerAnswer } from "@tiny-agents/agent";
+import {
+  authoredText,
+  type AgentRuntime,
+  type OwnerAnswer,
+  type ToolImage,
+} from "@tiny-agents/agent";
 import { db, botChats, bots } from "../../db";
 import { getAgentRuntime } from "./bots.runtime";
 import {
@@ -21,9 +28,28 @@ import { requireApprovalAnswer, type Viewer } from "../people/access";
 import { authorOf } from "../people/people.service";
 import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
 import type { YoloState } from "../../../shared/api/bots";
+import { withToolPicks } from "../../../shared/tool-picks";
+import type { ToolChoice } from "@tiny-agents/code/contracts";
+import { getConnectionManager } from "../connections/connections.manager";
+import { reachedConnections } from "./bot-reach";
+import { botPermissions } from "./tool-permissions";
+import { checkToolPicks, toolChoices, usableTools } from "./tool-choices";
 
 function runtime(): BotAgentRuntime {
   return getAgentRuntime();
+}
+
+export async function botToolChoices(id: string): Promise<ToolChoice[]> {
+  const bot = await getBot(id);
+  const [rows, owner] = await Promise.all([reachedConnections(bot), ownerToolPermissions()]);
+  return toolChoices(
+    usableTools(rows, botPermissions(owner, bot.toolPermissions), getConnectionManager()),
+  );
+}
+
+async function withPickedTools(id: string, text: string, picks: string[] | undefined) {
+  if (!picks || picks.length === 0) return text;
+  return withToolPicks(text, checkToolPicks(await botToolChoices(id), picks));
 }
 
 export async function sendMessage(
@@ -33,6 +59,7 @@ export async function sendMessage(
     text: string;
     mentions?: string[];
     attachments?: string[];
+    tools?: string[];
     whenBusy?: "steer" | "followUp";
   },
   rt: BotAgentRuntime = runtime(),
@@ -41,7 +68,9 @@ export async function sendMessage(
   const chat = await openBotChat(id, rt);
   const shared = chat.row.guests?.length;
   const author = shared ? await authorOf(viewer.userId) : undefined;
-  const text = author ? authoredText(author.name, input.text) : input.text;
+  const typed = author ? authoredText(author.name, input.text) : input.text;
+  const picked = await withPickedTools(id, input.text, input.tools);
+  const text = author ? authoredText(author.name, picked) : picked;
   const { bot, attachments } = await submitToBot(
     id,
     {
@@ -55,7 +84,7 @@ export async function sendMessage(
   );
   await updateBotRow(id, {
     lastActivityAt: new Date(),
-    lastMessagePreview: previewText(text, attachments),
+    lastMessagePreview: previewText(typed, attachments),
   });
   if (input.mentions && input.mentions.length > 0) {
     const guest = viewer.kind === "guest";
@@ -75,6 +104,17 @@ export async function chatHistory(
   rt: BotAgentRuntime = runtime(),
 ) {
   return (await openBotChat(id, rt)).page(query);
+}
+
+export async function toolImage(
+  id: string,
+  callId: string,
+  rt: BotAgentRuntime & Pick<AgentRuntime, "toolImage"> = getAgentRuntime(),
+): Promise<ToolImage> {
+  const { ref } = await openBotChat(id, rt);
+  const image = await rt.toolImage(ref, callId);
+  if (!image) throw Boom.notFound("No image for this tool call");
+  return image;
 }
 
 export async function abortReply(id: string, rt: BotAgentRuntime = runtime()) {
@@ -186,10 +226,11 @@ export async function decideApproval(
     taskId: number;
     decision: "approved" | "denied";
     alwaysAllow?: string;
+    everyBot?: boolean;
     grant?: boolean;
   },
   rt: BotAgentRuntime = runtime(),
-  viewer?: Viewer,
+  viewer: Viewer,
 ) {
   const chat = await openBotChat(id, rt);
   const { bot } = chat;
@@ -198,7 +239,9 @@ export async function decideApproval(
       .flatMap((message) => message.toolCalls ?? [])
       .find((toolCall) => toolCall.taskId === input.taskId);
   await requireApprovalAnswer(viewer, input, waitingCall);
-  const call = input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
+  const waiting =
+    input.decision === "approved" && input.alwaysAllow ? await waitingCall() : undefined;
+  const call = waiting && { ...waiting, name: gatedCall(waiting).name };
   if (call && call.name !== input.alwaysAllow) {
     throw Boom.badRequest(
       `"Always allow" must name the tool being approved (${call.name})`,
@@ -207,7 +250,12 @@ export async function decideApproval(
     );
   }
   if (call?.vault) throw Boom.badRequest("Vault uses can't be always allowed");
-  if (call) {
+  if (call && input.everyBot) {
+    await setOwnerToolPermissions({ ...(await ownerToolPermissions()), [call.name]: "allow" });
+    const { [call.name]: _own, ...toolPermissions } = bot.toolPermissions;
+    await updateBotRow(id, { toolPermissions: JSON.stringify(toolPermissions) });
+    await reconcileBotConversation(id, rt);
+  } else if (call) {
     const toolPermissions = { ...bot.toolPermissions, [call.name]: "allow" as const };
     await updateBotRow(id, { toolPermissions: JSON.stringify(toolPermissions) });
     await reconcileBotConversation(id, rt);
@@ -231,11 +279,11 @@ export async function answerQuestions(
   id: string,
   input: { taskId: number; answers: OwnerAnswer[] | null },
   rt: BotAgentRuntime = runtime(),
-  viewer?: Viewer,
+  viewer: Viewer,
 ) {
   const chat = await openBotChat(id, rt);
   const answeredBy =
-    viewer?.kind === "guest" && chat.row.guests?.length
+    viewer.kind === "guest" && chat.row.guests?.length
       ? `${(await authorOf(viewer.userId)).name} (guest)`
       : undefined;
   await chat.answerQuestions(input.taskId, input.answers, answeredBy);

@@ -25,7 +25,7 @@ concurrency:
 jobs:
   checks:
     name: Repo checks
-    runs-on: instabox-medium
+    runs-on: tiny-ci
     timeout-minutes: 10
     defaults:
       run:
@@ -52,13 +52,16 @@ jobs:
 
   android:
     name: Android
-    runs-on: instabox-medium
+    runs-on: tiny-ci
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
       - uses: ./mobile/.github/actions/setup-android
+      - uses: ./.github/actions/android-sdk
+      # Gradle (-Xmx4g), Kotlin and the test JVMs outgrow a 4 GB runner.
+      - uses: ./.github/actions/swap
       - name: Lint and unit tests (JUnit, Robolectric, Compose UI)
         working-directory: mobile/android
         run: ./gradlew lintDebug testDebugUnitTest --console=plain

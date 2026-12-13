@@ -13,7 +13,7 @@ Get the app running, sign in, and add your first feature.
 | Files | Storage adapter: local disk                                                            |
 | AI    | Bots on pi-durable with pi-ai models (`packages/agent`)                                |
 | Infra | JSON logger with request context, Sentry seam, rate limiting, health probes            |
-| UI    | Radix + Tailwind component kit, layout shell, API client                               |
+| UI    | Base UI + Tailwind component kit, layout shell, API client                             |
 
 ## 1. Install and run
 
@@ -56,71 +56,20 @@ More recipes in [API requests](./reference/api-requests.md).
 
 ## 3. Add a feature
 
-A feature is a folder under `apps/web/src/server/api/<feature>/` with a Zod
-schema, a service and a Hono router, plus a table in the app schema.
-
-1. **Table** in `apps/web/src/server/db/schema.ts`:
-
-   ```ts
-   export const posts = sqliteTable("posts", {
-     id: integer("id").primaryKey({ autoIncrement: true }),
-     title: text("title").notNull(),
-     ...timestamps,
-   });
-   ```
-
-   Then `pnpm db:generate` and commit the new file in `apps/web/drizzle/`.
-
-2. **Routes** in `post.routes.ts`:
-
-   ```ts
-   import { Hono } from "hono";
-   import type { AppEnv } from "@groot/core/types";
-   import { ok } from "@groot/core/utils/api-response.utils";
-   import { parseBody, parseId } from "@groot/core/utils/controller.utils";
-   import * as service from "./post.service";
-   import { createPostSchema } from "./post.schema";
-
-   const router = new Hono<AppEnv>();
-   router.get("/", async (c) => ok(c, await service.findAll()));
-   router.post("/", async (c) =>
-     ok(c, await service.create(await parseBody(c, createPostSchema)), 201),
-   );
-   router.get("/:id", async (c) => ok(c, await service.findById(parseId(c.req.param("id")))));
-   export default router;
-   ```
-
-3. **Mount** it in `apps/web/src/server/app.ts` next to the other protected routers:
-   `api.route("/posts", postRoutes);`
-
-The service and schema files, tests and background jobs are covered in
-[Development workflow](./guides/development.md); the full pattern in
-[Architecture](./guides/architecture.md).
-
-## 4. Call it from the client
-
-```ts
-import { apiClient } from "@groot/shell/lib/api";
-
-const posts = await apiClient.get<Post[]>("/posts");
-const created = await apiClient.post<Post>("/posts", { title: "Hello" });
-```
-
-`apiClient` is a thin `fetch` client: it prefixes `/api/v1`, sends the session
-cookie, unwraps `data` and throws an `ApiError` on failure. A 401 from the
-session guard (code `SESSION_INVALID`) is reported to the session store, which
-signs the user out. See [Client](./features/client.md).
+Copy the closest feature under `apps/web/src/server/api/` and
+`apps/web/src/client/`. `pnpm routes` lists each guarded endpoint with its access tier
+(`--json` lists every route), and
+`pnpm verify:static` names the fix for each rule a change breaks.
 
 ## Commands
 
-Every `pnpm` script is listed in
-[Development workflow](./guides/development.md#commands).
+`pnpm run` lists every script.
 
 ## Production checklist
 
 - [ ] `NODE_ENV=production`
-- [ ] `JWT_SECRET_KEY` (≥ 32 chars) and `ADMIN_AUTH_KEY` set to random values — in production the server will not start without them
-- [ ] `RP_ID` and `ORIGIN` set to your public domain (also required in production; passkeys use them)
+- [ ] Make the first account from the public URL: the app keeps that URL as `ORIGIN` (passkeys use its host name). Set `ORIGIN` yourself to choose it
+- [ ] The volume that holds the database is kept: the app makes `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY` and `SECRETS_KEY` on first boot and keeps them in `secrets.json` beside `app.db`. To set them yourself, use random values of 32 characters or more (`openssl rand -base64 32`)
 - [ ] Node: a persistent volume at `/data` (the production default is `file:/data/app.db`; `DATA_DIR` moves it) or `DATABASE_URL` pointing at one, and one replica
 - [ ] `CORS_ALLOWED_ORIGINS` set if the API is called from another origin
 - [ ] `SENTRY_DSN` (optional)

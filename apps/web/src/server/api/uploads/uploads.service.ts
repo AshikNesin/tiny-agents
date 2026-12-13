@@ -1,6 +1,9 @@
+import { parseJson } from "@tiny-agents/std";
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
 import { storageService } from "@groot/core/storage";
 import type { AttachmentRef } from "@tiny-agents/agent";
 import { db, uploads } from "../../db";
@@ -14,13 +17,15 @@ import {
   initialExtraction,
   startExtraction,
 } from "./uploads.extraction";
-import { sniffFile, SniffError, TEXT_EXTENSIONS } from "./uploads.sniff";
+import { extensionOf, sniffFile, SniffError, TEXT_EXTENSIONS } from "./uploads.sniff";
 import type { StoredUpload, UploadMeta, UploadStatus } from "../../../shared/api/uploads";
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_IMAGE_SIDE_PX = 30_000;
+const MAX_IMAGE_PIXELS = 400_000_000;
 
-const ALLOWED_EXTENSIONS = new Set([
+const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set([
   "png",
   "jpg",
   "jpeg",
@@ -68,17 +73,22 @@ function sanitizeName(name: string): string {
   return trimmed.slice(0, 200) || "file";
 }
 
-function extensionOf(name: string): string {
-  const dot = name.lastIndexOf(".");
-  return dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
-}
-
 function checkExtension(name: string): void {
   const ext = extensionOf(name);
   if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
     throw Boom.badRequest(
       `Files of type ".${ext || "?"}" are not supported. Images, documents, text and code, archives and media are.`,
     );
+  }
+}
+
+function checkImageSize(size: { width: number; height: number } | undefined): void {
+  if (!size) return;
+  if (size.width > MAX_IMAGE_SIDE_PX || size.height > MAX_IMAGE_SIDE_PX) {
+    throw Boom.badRequest("Images can be at most 30,000 pixels on a side.");
+  }
+  if (size.width * size.height > MAX_IMAGE_PIXELS) {
+    throw Boom.badRequest("Images can hold at most 400 million pixels.");
   }
 }
 
@@ -126,6 +136,7 @@ export async function createUpload(
   const size = imageSize(input.bytes, sniffed!);
   const width = size?.width;
   const height = size?.height;
+  checkImageSize(size);
 
   await storageService.uploadFile({
     filePath: originalKey,
@@ -133,15 +144,20 @@ export async function createUpload(
     contentType: input.mimeType,
   });
   if (isImage) {
-    const prepared = await prepare.image(input.bytes, sniffed!);
-    if (!prepared)
-      throw Boom.badRequest("This image could not be decoded (corrupt or unsupported).");
-    modelKey = `chat/${uploadId}/model`;
-    await storageService.uploadFile({
-      filePath: modelKey,
-      fileData: Buffer.from(prepared.data, "base64"),
-      contentType: prepared.mimeType,
-    });
+    try {
+      const prepared = await prepare.image(input.bytes, sniffed!);
+      if (!prepared)
+        throw Boom.badRequest("This image could not be decoded (corrupt or unsupported).");
+      modelKey = `chat/${uploadId}/model`;
+      await storageService.uploadFile({
+        filePath: modelKey,
+        fileData: Buffer.from(prepared.data, "base64"),
+        contentType: prepared.mimeType,
+      });
+    } catch (error) {
+      await discardUploadedKeys([originalKey, modelKey ?? originalKey], uploadId);
+      throw error;
+    }
   }
 
   const [row] = await db
@@ -185,6 +201,21 @@ function toRef(row: {
   };
 }
 
+const uploadMetaSchema: z.ZodType<UploadMeta> = z.looseObject({
+  format: z.enum(["text", "pdf", "document", "spreadsheet", "slides", "archive"]),
+  pages: z.number().optional(),
+  sheets: z.number().optional(),
+  lines: z.number().optional(),
+  entries: z.number().optional(),
+  chars: z.number(),
+  truncated: z.boolean().optional(),
+  title: z.string().optional(),
+  author: z.string().optional(),
+  valid: z.boolean().optional(),
+  imagePages: z.number().optional(),
+  suspicious: z.string().optional(),
+});
+
 export async function uploadStatus(id: string): Promise<UploadStatus> {
   const found = await findUpload(id);
   if (!found) throw Boom.notFound("Unknown upload");
@@ -193,7 +224,9 @@ export async function uploadStatus(id: string): Promise<UploadStatus> {
     ref: toRef(row),
     status: row.extractStatus,
     ...(row.extractError ? { error: row.extractError } : {}),
-    ...(row.extractMeta ? { meta: JSON.parse(row.extractMeta) as UploadMeta } : {}),
+    ...(row.extractMeta
+      ? { meta: parseJson("An upload's extraction details", row.extractMeta, uploadMetaSchema) }
+      : {}),
   };
 }
 
@@ -235,4 +268,13 @@ export async function deleteUpload(id: string): Promise<void> {
   await storageService.deleteFiles({ filePaths: keys });
   await db.delete(uploads).where(eq(uploads.id, id));
   forgetContent(id);
+}
+
+async function discardUploadedKeys(keys: string[], uploadId: string): Promise<void> {
+  await storageService.deleteFiles({ filePaths: [...new Set(keys)] }).catch((error: unknown) => {
+    logger.warn(
+      { error, uploadId, keys },
+      "Uploads: an image that failed to decode left its bytes in storage",
+    );
+  });
 }

@@ -1,18 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, FileDiff as FileDiffIcon } from "lucide-react";
 import { EmptyState } from "@groot/ui";
-import { SearchSelect } from "../../components/ui/search-select";
+import { SearchSelect } from "@groot/ui/search-select";
 import type { ThreadCommenting } from "../../lib/code/comments";
-import type { PullReviewView } from "../../../shared/api/code";
+import type { PullReviewView } from "../../../shared/api/reviews";
 import type { FileConversations } from "./PullThreads";
-import { DiffWorkspace, type DiffView } from "./DiffWorkspace";
+import { DiffWorkspace } from "./DiffWorkspace";
+import type { DiffView } from "./use-diff-view";
 import { useReviewFiles } from "./use-review-files";
 
 type Scope = "base" | "review" | "mine";
 
 export function PullDiffs({
   review,
-  refreshKey,
   view,
   commenting,
   github,
@@ -21,7 +21,6 @@ export function PullDiffs({
   onAskedAssistant,
 }: {
   review: PullReviewView;
-  refreshKey: unknown;
   view: DiffView;
   commenting?: ThreadCommenting;
   github?: ThreadCommenting;
@@ -36,7 +35,6 @@ export function PullDiffs({
   const { refresh, workspace } = useReviewFiles(
     threadId,
     scope,
-    refreshKey,
     "Saved. It shows under Your changes.",
   );
   const files = workspace.files;

@@ -1,0 +1,25 @@
+name: Android SDK
+description: Installs the Android SDK on a runner that has none (tiny-ci) and sets ANDROID_HOME. Kept in $HOME, so later runs reuse it.
+runs:
+  using: composite
+  steps:
+    - name: Android SDK
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME/platforms" ]; then exit 0; fi
+        sdk="$HOME/android-sdk"
+        tools="$sdk/cmdline-tools/latest/bin"
+        if [ ! -x "$tools/sdkmanager" ]; then
+          tmp=$(mktemp -d)
+          curl -fsSL --retry 3 --retry-all-errors -o "$tmp/tools.zip" \
+            https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          python3 -m zipfile -e "$tmp/tools.zip" "$tmp"
+          mkdir -p "$sdk/cmdline-tools"
+          rm -rf "$sdk/cmdline-tools/latest"
+          mv "$tmp/cmdline-tools" "$sdk/cmdline-tools/latest"
+          chmod +x "$tools"/*
+          rm -rf "$tmp"
+        fi
+        (yes || true) | "$tools/sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
+        echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"

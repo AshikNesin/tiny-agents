@@ -1,3 +1,5 @@
+import { parseJson } from "@tiny-agents/std";
+import { z } from "zod";
 import {
   closeSync,
   cpSync,
@@ -179,6 +181,14 @@ function copyLegacyDatabase(
   return Object.assign(db, { legacyCopyReport: report });
 }
 
+const LEGACY_RUN_STATUS: Record<string, string> = {
+  awaiting: "running",
+  succeeded: "delivered",
+  blocked: "needs_you",
+  missed: "skipped",
+};
+const LEGACY_ROUTINE_TZ = "Asia/Kolkata";
+
 function copyRows(source: Database.Database, target: AppDatabase, report: LegacyCopyReport): void {
   const sourceTables = new Set(
     source
@@ -192,7 +202,12 @@ function copyRows(source: Database.Database, target: AppDatabase, report: Legacy
       if (!sourceTables.has(name)) continue;
       const rows = source.prepare(`SELECT * FROM "${name}"`).all() as Record<string, unknown>[];
       const converted = rows.map((row) => convertRow(table, row));
-      if (table === schema.routines) for (const row of converted) row.pendingJobId = null;
+      if (table === schema.routines) for (const row of converted) row.tz ??= LEGACY_ROUTINE_TZ;
+      if (table === schema.routineRuns) {
+        for (const row of converted) {
+          row.status = LEGACY_RUN_STATUS[row.status as string] ?? row.status;
+        }
+      }
       if (table === schema.bots) for (const row of converted) row.modelId = null;
       for (let i = 0; i < converted.length; i += 200) {
         tx.insert(table)
@@ -230,7 +245,9 @@ function convertRow(table: Table, row: Record<string, unknown>): Record<string, 
     const isJson = column.columnType === "SQLiteTextJson" || mode === "json";
     if (mode === "timestamp_ms" || mode === "timestamp") out[field] = toDate(value);
     else if (mode === "boolean") out[field] = toBoolean(value);
-    else if (isJson) out[field] = typeof value === "string" ? JSON.parse(value) : value;
+    else if (isJson)
+      out[field] =
+        typeof value === "string" ? parseJson("A legacy JSON column", value, z.unknown()) : value;
     else if (sqlType === "blob")
       out[field] = Buffer.isBuffer(value) ? value : Buffer.from(value as Uint8Array);
     else if (sqlType === "integer")
@@ -257,18 +274,29 @@ function toBoolean(value: unknown): boolean {
   return value === true || value === 1 || value === 1n || value === "1" || value === "true";
 }
 
+const keyvEntrySchema = z.looseObject({
+  value: z.unknown().optional(),
+  expires: z.number().nullish(),
+});
+
 export function convertKeyvEntry(entry: {
   key: string;
   value: string;
 }): { key: string; value: string; expiresAt: Date | null } | undefined {
-  let parsed: { value?: unknown; expires?: number | null };
+  let parsed: z.infer<typeof keyvEntrySchema>;
   try {
-    parsed = JSON.parse(entry.value, (_key, value: unknown) => {
-      if (typeof value !== "string" || !value.startsWith(":")) return value;
-      if (value.startsWith(":base64:")) return Buffer.from(value.slice(8), "base64");
-      return value.slice(1);
-    }) as { value?: unknown; expires?: number | null };
-  } catch {
+    parsed = keyvEntrySchema.parse(
+      JSON.parse(entry.value, (_key, value: unknown) => {
+        if (typeof value !== "string" || !value.startsWith(":")) return value;
+        if (value.startsWith(":base64:")) return Buffer.from(value.slice(8), "base64");
+        return value.slice(1);
+      }),
+    );
+  } catch (error) {
+    logger.warn(
+      { error, key: entry.key },
+      "Skipped a keyv entry the old database stored unreadably",
+    );
     return undefined;
   }
   const expires = typeof parsed.expires === "number" ? new Date(parsed.expires) : null;

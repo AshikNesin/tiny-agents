@@ -1,6 +1,6 @@
 # 0026 — Web Push is the push transport; the server holds no provider credentials
 
-- Status: accepted
+- Status: accepted (pipeline-per-channel amended by [0064](0064-one-notification-pipeline.md))
 - Date: 2026-11-17
 - Design: issue #306
 

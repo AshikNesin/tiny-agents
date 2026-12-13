@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
+import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -10,28 +10,38 @@ const MIGRATIONS_DIR = "apps/web/drizzle";
 const incremental = (program) =>
   `--incremental --tsBuildInfoFile node_modules/.cache/tsc/${program}.tsbuildinfo`;
 
-export const GATE_JOBS = ["typecheck", "lint", "gates", "migrations"];
+const GIB = 1024 ** 3;
+
+const DEFAULT_GATE_GIB = 0.25;
+
+const MEMORY_SHARE = 0.75;
+
+export const GATE_JOBS = ["typecheck", "lint", "gates", "migrations", "layout"];
 
 export const gates = [
   {
     name: "Typecheck (server)",
     job: "typecheck",
     run: `pnpm exec tsc --noEmit ${incremental("server")}`,
+    gib: 2.5,
   },
   {
     name: "Typecheck (client)",
     job: "typecheck",
     run: `pnpm typecheck:client ${incremental("client")}`,
+    gib: 2,
   },
   {
     name: "Typecheck (e2e tests)",
     job: "typecheck",
     run: `pnpm typecheck:e2e ${incremental("e2e")}`,
+    gib: 1.25,
   },
   {
     name: "Typecheck kit consumers",
     job: "typecheck",
     run: `pnpm typecheck:kit ${incremental("kit")}`,
+    gib: 0.75,
   },
   {
     name: "Typecheck (app projects)",
@@ -55,18 +65,21 @@ export const gates = [
     run: "pnpm check:merge-main --base origin/${GITHUB_BASE_REF:-main}",
   },
   { name: "Checks coverage", run: "pnpm check:coverage" },
-  { name: "Lint & format check", run: "pnpm check" },
   { name: "Doc references", run: "pnpm check:doc-refs" },
   { name: "Action pinning", run: "pnpm check:action-pinning" },
   { name: "Rule table", run: "pnpm exec tsx scripts/check-rule-table.ts" },
+  { name: "Agent text budget", run: "pnpm exec tsx scripts/check-agent-text.ts" },
   { name: "Dead code", run: "pnpm check:dead" },
   { name: "Design tokens", run: "pnpm check:tokens" },
   { name: "pnpm policy", run: "pnpm check:pnpm-policy" },
   { name: "Old modules", run: "pnpm check:old-modules" },
-  { name: "Comment ratchet", run: "pnpm check:comments --base origin/${GITHUB_BASE_REF:-main}" },
+  { name: "Duplicate functions", run: "pnpm check:duplicates" },
+  { name: "No comments", run: "pnpm check:comments" },
+  { name: "Layout at phone width", job: "layout", exclusive: true, run: "pnpm check:layout" },
+  { name: "Test timeout slack", run: "pnpm check:test-slack" },
   {
-    name: "Silent fallback ratchet",
-    run: "pnpm exec tsx scripts/check-fallback-ratchet.ts --base origin/${GITHUB_BASE_REF:-main}",
+    name: "Endpoint ratchet",
+    run: "pnpm check:endpoints --base origin/${GITHUB_BASE_REF:-main}",
   },
   {
     name: "Migrations are up to date with the schema",
@@ -141,17 +154,37 @@ function runGate(gate) {
   });
 }
 
-async function pool(list, limit, run) {
+export function pool(list, limit, run, memory = Number.POSITIVE_INFINITY) {
   const results = Array.from({ length: list.length });
+  const weight = (item) => (item.gib ?? DEFAULT_GATE_GIB) * GIB;
   let next = 0;
-  const worker = async () => {
-    while (next < list.length) {
-      const at = next++;
-      results[at] = await run(list[at]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
-  return results;
+  let running = 0;
+  let reserved = 0;
+  return new Promise((resolve) => {
+    const fill = () => {
+      if (next === list.length && running === 0) {
+        resolve(results);
+        return;
+      }
+      while (
+        next < list.length &&
+        running < limit &&
+        (running === 0 || reserved + weight(list[next]) <= memory)
+      ) {
+        const at = next++;
+        const cost = weight(list[at]);
+        running++;
+        reserved += cost;
+        Promise.resolve(run(list[at])).then((result) => {
+          results[at] = result;
+          running--;
+          reserved -= cost;
+          fill();
+        });
+      }
+    };
+    fill();
+  });
 }
 
 export function selectGates(argv) {
@@ -161,7 +194,7 @@ export function selectGates(argv) {
   if (!GATE_JOBS.includes(job)) {
     return { error: `Unknown gate job "${job}". Jobs: ${GATE_JOBS.join(", ")}.` };
   }
-  return { gates: gates.filter((gate) => gate.job === job) };
+  return { gates: gates.filter((gate) => (gate.job ?? "gates") === job) };
 }
 
 async function runGates() {
@@ -185,11 +218,16 @@ async function runGates() {
   };
   const together = selected.gates.filter((gate) => !gate.exclusive);
   const alone = selected.gates.filter((gate) => gate.exclusive);
-  const results = await pool(together, availableParallelism(), async (gate) => {
-    const result = await runGate(gate);
-    report(gate, result);
-    return result;
-  });
+  const results = await pool(
+    together,
+    availableParallelism(),
+    async (gate) => {
+      const result = await runGate(gate);
+      report(gate, result);
+      return result;
+    },
+    totalmem() * MEMORY_SHARE,
+  );
   for (const gate of alone) {
     const result = await runGate(gate);
     report(gate, result);

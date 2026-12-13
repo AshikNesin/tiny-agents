@@ -1,14 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { codeApi, type HarnessInfo } from "@/lib/code/api";
+import type { HarnessInfo } from "@/lib/code/api";
 import { useCodeStore } from "@/store/code";
+import { codeStreams } from "../../../apps/web/src/shared/api/code";
+import { ApiFailure, fakeApi } from "../fakes/api";
+import { streamAt } from "../fakes/sse";
 
-const streams = vi.hoisted(() => ({ opened: [] as Array<(event: unknown) => void> }));
-vi.mock("@/lib/sse", () => ({
-  subscribeSse: (_path: string, onEvent: (event: unknown) => void) => {
-    streams.opened.push(onEvent);
-    return { close: () => undefined };
-  },
-}));
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
 const harness = (id: string): HarnessInfo => ({
   id,
@@ -21,6 +18,8 @@ const harness = (id: string): HarnessInfo => ({
 });
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+let api: ReturnType<typeof fakeApi>;
+const statusRequests = () => api.sent("GET", "/code/status");
 let connected = 0;
 const connect = () => {
   connected += 1;
@@ -28,51 +27,49 @@ const connect = () => {
 };
 
 beforeEach(() => {
-  streams.opened.length = 0;
+  api = fakeApi();
   useCodeStore.setState({ harnesses: null, statuses: {}, threads: null });
 });
 afterEach(() => {
   for (; connected > 0; connected--) useCodeStore.getState().disconnect();
-  vi.restoreAllMocks();
 });
 
 describe("U13: the client's harness list", () => {
   it("stays [] after one failed /code/status, while the shell stays mounted", async () => {
-    const status = vi.spyOn(codeApi, "status").mockRejectedValueOnce(new Error("502"));
-    status.mockResolvedValue({ harnesses: [harness("shelley")] });
+    api.get("/code/status", () => {
+      throw new ApiFailure(502, "Bad gateway");
+    });
 
+    connect();
+    await vi.waitFor(() => expect(useCodeStore.getState().harnesses).toEqual([]));
+    expect(streamAt(codeStreams.events).isOpen).toBe(false);
+
+    connect();
     connect();
     await flush();
-    expect(useCodeStore.getState().harnesses).toEqual([]);
-    expect(streams.opened).toHaveLength(0);
-
-    connect();
-    connect();
-    await flush();
-    expect(status).toHaveBeenCalledTimes(1);
+    expect(statusRequests()).toHaveLength(1);
     expect(useCodeStore.getState().harnesses).toEqual([]);
 
+    api.get("/code/status", () => ({ harnesses: [harness("shelley")] }));
     for (; connected > 0; connected--) useCodeStore.getState().disconnect();
     connect();
-    await flush();
-    expect(status).toHaveBeenCalledTimes(2);
-    expect(useCodeStore.getState().harnesses?.map((h) => h.id)).toEqual(["shelley"]);
+    await vi.waitFor(() =>
+      expect(useCodeStore.getState().harnesses?.map((h) => h.id)).toEqual(["shelley"]),
+    );
+    expect(statusRequests()).toHaveLength(2);
   });
 
   it("keeps the boot-time list when the live stream reports a harness added later", async () => {
-    const status = vi
-      .spyOn(codeApi, "status")
-      .mockResolvedValue({ harnesses: [harness("shelley")] });
+    api.get("/code/status", () => ({ harnesses: [harness("shelley")] }));
     connect();
-    await flush();
-    expect(streams.opened).toHaveLength(1);
+    await vi.waitFor(() => expect(streamAt(codeStreams.events).isOpen).toBe(true));
 
-    streams.opened[0]!({
+    streamAt(codeStreams.events).send({
       type: "status",
       instances: { shelley: { state: "connected" }, "claude-code": { state: "connected" } },
     });
     expect(Object.keys(useCodeStore.getState().statuses)).toEqual(["shelley", "claude-code"]);
     expect(useCodeStore.getState().harnesses?.map((h) => h.id)).toEqual(["shelley"]);
-    expect(status).toHaveBeenCalledTimes(1);
+    expect(statusRequests()).toHaveLength(1);
   });
 });

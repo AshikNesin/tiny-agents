@@ -1,9 +1,11 @@
 import type { AppContext } from "@groot/core/types";
 import { requireUser } from "@groot/core/utils/controller.utils";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
 import { holdLiveAccess } from "../people/live-access";
 import type { PingEvent, StreamErrorEvent } from "../../../shared/bot-stream";
 import { app } from "../../app-root";
+import type { StreamReply } from "../routes";
 
 const HEARTBEAT_MS = 25_000;
 const PER_USER_STREAM_LIMIT = 20;
@@ -15,6 +17,11 @@ const SSE_HEADERS = {
   Connection: "keep-alive",
   "X-Accel-Buffering": "no",
 } as const;
+
+function ignoreStreamAlreadyClosed(error: unknown): void {
+  if (error instanceof TypeError) return;
+  logger.warn({ error }, "SSE: could not close a stream");
+}
 
 export interface SseStream<E> {
   write(event: E): void;
@@ -29,7 +36,7 @@ export function openSse<E>(
   c: AppContext,
   start: (sse: SseStream<E>) => void | Promise<void>,
   options: { botId?: string } = {},
-): Response {
+): StreamReply<E> {
   const openStreams = app().openSseStreams;
   const userId = requireUser(c).userId;
   const userStreams = [...openStreams].filter(
@@ -55,7 +62,9 @@ export function openSse<E>(
     for (const listener of listeners.splice(0)) {
       try {
         listener();
-      } catch {}
+      } catch (error) {
+        logger.warn({ error, userId }, "SSE: a close listener threw");
+      }
     }
   };
 
@@ -85,7 +94,9 @@ export function openSse<E>(
         finish();
         try {
           controller?.close();
-        } catch {}
+        } catch (error) {
+          ignoreStreamAlreadyClosed(error);
+        }
       },
     } satisfies SseStream<E | PingEvent | StreamErrorEvent>,
     { userId },
@@ -115,7 +126,7 @@ export function openSse<E>(
 
   void (async () => start(sse))().catch((error: unknown) => endSseOnError(sse, error));
 
-  return new Response(body, { status: 200, headers: SSE_HEADERS });
+  return new Response(body, { status: 200, headers: SSE_HEADERS }) as StreamReply<E>;
 }
 
 function endSseOnError(sse: SseStream<StreamErrorEvent>, error: unknown): void {

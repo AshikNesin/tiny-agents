@@ -1,14 +1,19 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Brain, ChevronDown, Cpu, GitMerge, GitPullRequest, ShieldCheck } from "lucide-react";
+import { Brain, ChevronDown, Cpu, GitMerge, GitPullRequest, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@groot/ui/lib/utils";
 import {
   SearchSelect,
   searchSelectTriggerClass,
   type SearchSelectOption,
-} from "../../components/ui/search-select";
+} from "@groot/ui/search-select";
 import { errorMessage } from "../../lib/errors";
+import { useResource } from "../../queries/resource";
+import { autofixLabels, autofixMachine } from "../../../shared/machines/autofix";
+import type { StatusLabel } from "../../../shared/machines/status-label";
+import { formatTokens } from "../../lib/format";
+import { statusTextClass } from "../../components/MachineStatusBadge";
 import {
   codeApi,
   threadPath,
@@ -17,28 +22,27 @@ import {
   type ThreadSummary,
 } from "../../lib/code/api";
 
-const modelsByHarness = new Map<string, Promise<ModelOption[]>>();
-export function loadModels(instanceId: string): Promise<ModelOption[]> {
-  let promise = modelsByHarness.get(instanceId);
-  if (!promise) {
-    promise = codeApi.models(instanceId).catch((error: unknown) => {
-      modelsByHarness.delete(instanceId);
-      throw error;
-    });
-    modelsByHarness.set(instanceId, promise);
-  }
-  return promise;
+const NO_MODELS: ModelOption[] = [];
+
+export function useHarnessModels(instanceId: string | undefined): ModelOption[] {
+  const models = useResource(
+    ["code", "models", instanceId],
+    () => codeApi.models({ params: { instance: instanceId! } }),
+    "Could not load the models.",
+    { enabled: Boolean(instanceId) },
+  );
+  const loadError = models.loadError;
+  useEffect(() => {
+    if (loadError) toast.error(loadError);
+  }, [loadError]);
+  const listed = models.latest;
+  return (instanceId && listed) || NO_MODELS;
 }
 
 export const DEFAULT = "default";
 
 function modelLabel(model: ModelOption | undefined, fallback = ""): string {
   return model?.label || model?.id || fallback;
-}
-
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M`;
-  return `${Math.round(n / 1000)}k`;
 }
 
 export function ModelPicker({
@@ -174,14 +178,14 @@ const MODE_LABEL: Record<PermissionMode, string> = {
   default: "Ask",
   acceptEdits: "Accept edits",
   plan: "Plan",
-  bypassPermissions: "Bypass",
+  bypassPermissions: "YOLO",
 };
 
 const MODE_HINT: Record<PermissionMode, string> = {
   default: "Ask before edits and commands",
   acceptEdits: "Edit files without asking; ask before commands",
   plan: "Read and plan only; no edits",
-  bypassPermissions: "Never ask (YOLO)",
+  bypassPermissions: "Never ask",
 };
 
 export function composerPermission(settings: {
@@ -217,7 +221,11 @@ export function PermissionPicker({
       contentClassName="w-72"
       data-testid="code-permission"
     >
-      <ShieldCheck className="opacity-70" />
+      {value === "bypassPermissions" ? (
+        <Zap className="text-warning" />
+      ) : (
+        <ShieldCheck className="opacity-70" />
+      )}
       <span className="hidden truncate @[16rem]:inline">{MODE_LABEL[value]}</span>
       <ChevronDown className="opacity-50" />
     </SearchSelect>
@@ -268,7 +276,7 @@ export function useArchive() {
     ) => {
       const { id, title } = row;
       try {
-        const result = await codeApi.archive(id, archive);
+        const result = await codeApi.archive({ params: { id }, body: { archived: archive } });
         const moved = result?.moved?.length ?? 0;
         const what = `“${title}”${moved ? ` and ${moved} ${moved === 1 ? "subagent" : "subagents"}` : ""}`;
         if (archive && options.leave) navigate("/code");
@@ -277,7 +285,7 @@ export function useArchive() {
             label: "Undo",
             onClick: () =>
               void codeApi
-                .archive(id, !archive)
+                .archive({ params: { id }, body: { archived: !archive } })
                 .catch((error: unknown) => toast.error(errorMessage(error, "Could not undo.")))
                 .then(() => {
                   if (archive && options.leave) navigate(threadPath(id));
@@ -294,26 +302,10 @@ export function useArchive() {
   );
 }
 
-export function pullState(loop: string): string | null {
-  switch (loop) {
-    case "needs_input":
-      return "needs you";
-    case "fixing":
-      return "fixing";
-    case "merged":
-      return "merged";
-    case "green":
-      return "checks pass";
-    default:
-      return null;
-  }
+export function pullState(loop: string): StatusLabel | null {
+  if (!autofixMachine.is(loop) || loop === "watching" || loop === "off") return null;
+  return autofixLabels[loop];
 }
-
-const PULL_TONE: Record<string, string> = {
-  needs_input: "text-warning",
-  fixing: "text-foreground",
-  green: "text-success",
-};
 
 export function PullChip({
   pr,
@@ -322,7 +314,7 @@ export function PullChip({
   pr: { number: number; loop: string };
   className?: string;
 }) {
-  const state = pullState(pr.loop);
+  const state = pullState(pr.loop)?.label;
   const Icon = pr.loop === "merged" ? GitMerge : GitPullRequest;
   return (
     <span
@@ -330,7 +322,7 @@ export function PullChip({
       title={`Pull request #${pr.number}${state ? ` (${state})` : ""}`}
       className={cn(
         "bg-muted inline-flex h-5 shrink-0 items-center gap-0.5 rounded-md px-1 text-[11px] font-medium tabular-nums",
-        PULL_TONE[pr.loop] ?? "text-muted-foreground",
+        statusTextClass(pullState(pr.loop)?.tone ?? "neutral"),
         className,
       )}
     >

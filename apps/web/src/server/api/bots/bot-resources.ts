@@ -6,6 +6,8 @@ import type { AgentRuntime } from "@tiny-agents/agent";
 import { z } from "zod";
 import {
   db,
+  artifacts,
+  chatLog,
   botChats,
   botConnections,
   botGuests,
@@ -16,22 +18,25 @@ import {
   codeHandoffs,
   llmCalls,
   memories,
+  memoryPages,
   notificationLog,
   promptRevisions,
+  routineRuns,
   routines,
+  skillRevisions,
   uploads,
   vaultAuditEvents,
   vaultItems,
+  assistants,
 } from "../../db";
 import { revokeLiveAccess } from "../people/live-access";
-import { cancelFireJob } from "../routines/routines.arming";
 import { forgetBotInVault } from "../vault/vault.admin.service";
 import { findBotRow, type BotRow } from "./bots.conversation";
 import { getBrowserSessions } from "./browser.sessions";
 import { browserTargetForBot, ownBrowserProfile, SHARED_BROWSER_PROFILE } from "./browser.targets";
 import { retireConversation } from "./chats.history";
 import { computerProfileForBot, computerSetupHint, getComputerSessions } from "./computer.sessions";
-import { sandboxEndpoint } from "./sandbox-host";
+import { sandboxConfigured } from "../sandbox/sandbox-host";
 import { app } from "../../app-root";
 
 interface ReleaseContext {
@@ -108,9 +113,13 @@ export const BOT_RESOURCES = {
     botSkills.botId,
     botConnections.botId,
     memories.botId,
+    memoryPages.botId,
     promptRevisions.botId,
     botGuests.botId,
     llmCalls.botId,
+    artifacts.botId,
+    chatLog.botId,
+    assistants.botId,
   ),
   chat: released({
     capture: { shape: z.string(), read: (bot) => bot.conversationId },
@@ -119,19 +128,17 @@ export const BOT_RESOURCES = {
   routines: released({
     columns: [routines.botId],
     capture: {
-      shape: z.array(
-        z.object({ pendingJobId: z.string().nullable(), conversationId: z.string().nullable() }),
-      ),
+      shape: z.array(z.object({ conversationId: z.string().nullable() })),
       read: (bot) =>
         db
-          .select({ pendingJobId: routines.pendingJobId, conversationId: routines.conversationId })
-          .from(routines)
-          .where(eq(routines.botId, bot.id)),
+          .select({ conversationId: routineRuns.conversationId })
+          .from(routineRuns)
+          .innerJoin(routines, eq(routines.id, routineRuns.routineId))
+          .where(and(eq(routines.botId, bot.id), eq(routineRuns.status, "running"))),
     },
     release: async (_botId, owned, { rt }) => {
       await Promise.all(
-        owned.map(async ({ pendingJobId, conversationId }) => {
-          await cancelFireJob(pendingJobId);
+        owned.map(async ({ conversationId }) => {
           if (conversationId) await retireConversation(rt, conversationId);
         }),
       );
@@ -156,7 +163,7 @@ export const BOT_RESOURCES = {
     release: async (botId) => {
       const computer = getComputerSessions();
       if (computer) return computer.close(ownBrowserProfile(botId), { wipe: true });
-      if (sandboxEndpoint()) throw new Error(`Desktop not wiped: ${computerSetupHint()}`);
+      if (sandboxConfigured()) throw new Error(`Desktop not wiped: ${computerSetupHint()}`);
     },
   }),
   vaultGrants: released({
@@ -168,6 +175,10 @@ export const BOT_RESOURCES = {
   notificationLog: retained("the record of notifications sent outlives the bot they were about", [
     notificationLog.botId,
   ]),
+  skillHistory: retained(
+    "a skill's revision history keeps naming the bot that wrote each revision after the bot is gone",
+    [skillRevisions.botId],
+  ),
   history: retained(
     "PRD §5.1: conversation history (the current chat, past chats, routines) and the uploads its messages attach stay in agent.db; Phase 2 adds cleanup",
     [uploads.botId],

@@ -13,16 +13,19 @@ import {
   type Echo,
 } from "../lib/chat-session";
 import type { AttachmentRef, BotStreamEvent, ChatPage } from "../lib/chat-types";
-import type { PastChatView } from "../../shared/api/bots";
+import { botStreams, type PastChatView, type SendMessageBody } from "../../shared/api/bots";
 
 export interface OwnerSubmission {
   body: string;
   attachments: AttachmentRef[];
   mentions: string[];
+  tools?: string[];
   whenBusy: "steer" | "followUp";
 }
 
-export type OwnerSendOutcome = "sent" | "restored";
+export type SettledSend = "sent" | "kept";
+
+export type OwnerSendOutcome = SettledSend | { queued: Promise<SettledSend> };
 
 export interface ChatPorts {
   stream(
@@ -33,18 +36,11 @@ export interface ChatPorts {
       onDrop(): void;
     },
   ): { close(): void };
-  send(
-    botId: string,
-    requestId: string,
-    body: string,
-    mentions: string[],
-    attachmentIds: string[],
-    whenBusy: "steer" | "followUp",
-  ): Promise<unknown>;
+  send(botId: string, body: SendMessageBody): Promise<unknown>;
   withdraw(botId: string, requestId: string): Promise<unknown>;
   abort(botId: string): Promise<unknown>;
   setYolo(botId: string, on: boolean): Promise<{ on: boolean }>;
-  history(botId: string, before: string): Promise<ChatPage>;
+  history(botId: string, before: string): Promise<ChatPage | undefined>;
   pastChat(botId: string, chatId: string): Promise<PastChatView>;
   pastChatHistory(botId: string, chatId: string, before: string): Promise<ChatPage>;
   isOnline(): boolean;
@@ -64,6 +60,23 @@ export function pastChatKey(botId: string, chatId: string): string {
 
 export type PastChatOutcome = "open" | "failed" | "closed";
 
+function messageBody(requestId: string, submission: OwnerSubmission): SendMessageBody {
+  const attachments = submission.attachments.map((a) => a.uploadId);
+  const tools = submission.tools ?? [];
+  return {
+    requestId,
+    text: submission.body,
+    ...(submission.mentions.length ? { mentions: submission.mentions } : {}),
+    ...(attachments.length ? { attachments } : {}),
+    ...(tools.length ? { tools } : {}),
+    whenBusy: submission.whenBusy,
+  };
+}
+
+function settled(outcome: OwnerSendOutcome): Promise<SettledSend> {
+  return typeof outcome === "string" ? Promise.resolve(outcome) : outcome.queued;
+}
+
 function unanswered(error: unknown): boolean {
   return !(error instanceof ApiError);
 }
@@ -81,35 +94,36 @@ export function createChatSessions(ports: ChatPorts) {
       return next === session ? state : { sessions: { ...state.sessions, [botId]: next } };
     });
 
+  function retryOnceOnline(
+    botId: string,
+    echo: Echo,
+    submission: OwnerSubmission,
+  ): Promise<SettledSend> {
+    return new Promise<SettledSend>((resolve) => {
+      const stop = ports.whenOnline(() => {
+        stop();
+        dispatch(botId, { type: "echo-retry", requestId: echo.requestId });
+        resolve(attempt(botId, echo, submission).then(settled));
+      });
+    });
+  }
+
   async function attempt(
     botId: string,
     echo: Echo,
     submission: OwnerSubmission,
   ): Promise<OwnerSendOutcome> {
     try {
-      await ports.send(
-        botId,
-        echo.requestId,
-        submission.body,
-        submission.mentions,
-        submission.attachments.map((a) => a.uploadId),
-        submission.whenBusy,
-      );
+      await ports.send(botId, messageBody(echo.requestId, submission));
       return "sent";
     } catch (error) {
       if (unanswered(error) && !ports.isOnline()) {
         dispatch(botId, { type: "echo-offline", requestId: echo.requestId });
-        return new Promise<OwnerSendOutcome>((resolve) => {
-          const stop = ports.whenOnline(() => {
-            stop();
-            dispatch(botId, { type: "echo-retry", requestId: echo.requestId });
-            resolve(attempt(botId, echo, submission));
-          });
-        });
+        return { queued: retryOnceOnline(botId, echo, submission) };
       }
       dispatch(botId, { type: "echo-refused", requestId: echo.requestId });
       ports.notifyError(errorMessage(error, "Failed to send"));
-      return "restored";
+      return "kept";
     }
   }
 
@@ -221,7 +235,7 @@ export function createChatSessions(ports: ChatPorts) {
         const page = past
           ? await ports.pastChatHistory(past.botId, past.chatId, before)
           : await ports.history(key, before);
-        dispatch(key, { type: "older-page", before, page });
+        dispatch(key, page ? { type: "older-page", before, page } : { type: "older-failed" });
       } catch {
         dispatch(key, { type: "older-failed" });
       }
@@ -238,18 +252,22 @@ function whenBrowserOnline(listener: () => void): () => void {
 
 export const chatSessions: ChatSessions = createChatSessions({
   stream: (botId, { onEvent, onOpen, onDrop }) =>
-    subscribeSse(`/api/v1/bots/${botId}/stream`, (event) => onEvent(event as BotStreamEvent), {
+    subscribeSse(botStreams.chat, {
+      params: { id: botId },
+      onEvent,
       onOpen,
       onDrop,
+      onRefused: onDrop,
     }),
-  send: (botId, requestId, body, mentions, attachmentIds, whenBusy) =>
-    botsApi.send(botId, requestId, body, mentions, attachmentIds, whenBusy),
-  withdraw: (botId, requestId) => botsApi.withdraw(botId, requestId),
-  abort: (botId) => botsApi.abort(botId),
-  setYolo: (botId, on) => botsApi.setYolo(botId, on),
-  history: (botId, before) => botsApi.history(botId, before),
-  pastChat: (botId, chatId) => botsApi.pastChat(botId, chatId),
-  pastChatHistory: (botId, chatId, before) => botsApi.pastChatHistory(botId, chatId, before),
+  send: (botId, body) => botsApi.send({ params: { id: botId }, body }),
+  withdraw: (botId, requestId) => botsApi.withdraw({ params: { id: botId, requestId } }),
+  abort: (botId) => botsApi.abort({ params: { id: botId } }),
+  setYolo: (botId, on) => botsApi.setYolo({ params: { id: botId }, body: { on } }),
+  history: (botId, before) =>
+    botsApi.history({ params: { id: botId }, query: { before, limit: 50 } }),
+  pastChat: (botId, chatId) => botsApi.pastChat({ params: { id: botId, chatId } }),
+  pastChatHistory: (botId, chatId, before) =>
+    botsApi.pastChatHistory({ params: { id: botId, chatId }, query: { before, limit: 50 } }),
   isOnline: () => navigator.onLine,
   whenOnline: whenBrowserOnline,
   notifyError: (message) => toast.error(message),

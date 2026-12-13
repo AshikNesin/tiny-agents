@@ -2,63 +2,46 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getRequestListener } from "@hono/node-server";
+import { nodeRequestListener } from "./node-listener";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { bootstrap } from "@groot/core/bootstrap";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
-import { logger, scrubValue } from "@groot/core/logger";
+import { configureLogger, logger, scrubValue } from "@groot/core/logger";
 import { redactSecretPath } from "@groot/core/utils/redact-path";
 import { markShuttingDown } from "@groot/core/app";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
 import { peerClientAddress } from "@groot/core/utils/client-ip";
-import type { ErrorReporter } from "@groot/core/errors";
 import { localStorage, uploadsRoot } from "@groot/core/storage/node";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
-import { AgentRuntime } from "@tiny-agents/agent";
-import { closeAllBrowserSessions } from "@tiny-agents/sandbox/browser";
-import { closeAllComputerSessions } from "@tiny-agents/sandbox/computer";
+import { AgentRuntime, type AgentHooks } from "@tiny-agents/agent";
 import { appConfig } from "./config";
-import { agentDbPath, fauxMode } from "./env";
+import { agentDbPath, appEnv, applyGeneratedSecrets, applySavedOrigin, fauxMode } from "./env";
 import { createWebApp, registerJobHandlers } from "./app";
+import { app as appRoot } from "./app-root";
 import { applyDatabaseDefaults, openNodeAppDatabase } from "./db/open";
 import { createLifecycle } from "./lifecycle";
 import { startNotifications, notifyVaultAlert } from "./api/notifications/notifications.wiring";
 import { extractionSweep } from "./api/uploads/uploads.extraction";
 import { systemStarted } from "./api/notifications/notifications.events";
 import { attachWebPush } from "./api/notifications/push.channel";
-import {
-  closeAgentRuntime,
-  openAgentRuntime,
-  openFauxAgentRuntime,
-  agentRuntimeReady,
-} from "./api/bots/bots.runtime";
+import { closeAgentRuntime, openAgentRuntime, agentRuntimeReady } from "./api/bots/bots.runtime";
 import { endAllSse } from "./api/bots/bots.sse";
-import { getConnectionManager } from "./api/connections/connections.manager";
-import { startSettledPipeline } from "./api/bots/bots.settled";
+import { turnLifecycle } from "./api/bots/bots.settled";
 import { sweepBotReleases } from "./api/bots/bot-resources";
 import { setVaultAlertSink } from "./api/vault/vault.alerts";
 import { importStoredSecrets } from "./api/vault/vault.import";
-import {
-  startBundledConnectFromEnv,
-  stopBundledConnect,
-} from "./api/vault/connect/bundled-connect";
-import { setChatTitler } from "./api/bots/chats.title";
-import { setCodeBranchNamer } from "./api/code/code.naming";
 import { createSideCaller, type SideCaller } from "./api/bots/side-call";
-import { scheduleMemoryTidy, setMemoryTidier } from "./api/bots/memories.tidy";
-import { scheduleReviewPrune } from "./api/code/code.reviews.prune";
-import { attachBrowserVnc } from "./api/bots/browser.vnc";
-import { attachComputerVnc } from "./api/bots/computer.vnc";
-import { closeSandboxConnections } from "./api/bots/sandbox-host";
+import { attachPlugins, pluginHooks, startPlugins, type StartedPlugins } from "./plugins";
+import { closeSandboxConnections, prepareSandboxPlaces } from "./api/sandbox/sandbox-host";
 import { attachTerminalWs } from "./api/terminal/terminal.ws";
-import { startCode } from "./api/code/code.boot";
+import { attachDictationWs } from "./api/dictation/dictation.ws";
+import { seedFeatures } from "./api/options/features";
 import { isAssetRequest } from "./static-assets";
 import { processChannel, startUpdates, SUPERVISED_ENV } from "./api/system/updates.service";
 import { installFixedClock } from "./fixed-clock";
-import { rearmRoutinesOnBoot } from "./api/routines/routines.arming";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 const fixedNow = installFixedClock(process.env);
@@ -67,15 +50,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === "production";
 
 applyDatabaseDefaults();
-
-let captureException: ErrorReporter | undefined;
+applyGeneratedSecrets();
+applySavedOrigin();
 
 bootstrap({
   env: process.env,
   config: appConfig,
   db: (validated) => openNodeAppDatabase(validated, { besideBundle: here }),
   storage: (validated) => localStorage(uploadsRoot(validated)),
-  reportError: (error, context) => captureException?.(error, context),
+  reportError: (error, context) => appRoot().errorReporter?.(error, context),
 });
 
 if (config.sentry.dsn) {
@@ -84,7 +67,8 @@ if (config.sentry.dsn) {
     dsn: config.sentry.dsn,
     release: config.sentry.release,
     environment: env.NODE_ENV,
-    integrations: [Sentry.zodErrorsIntegration()],
+    integrations: [Sentry.zodErrorsIntegration(), Sentry.honoIntegration()],
+    tracesSampleRate: env.NODE_ENV === "production" ? 0.1 : 1.0,
     beforeSend(event) {
       if (event.request?.url?.includes("/vault/")) delete event.request.data;
       if (event.request?.url) event.request.url = redactSecretPath(event.request.url);
@@ -92,9 +76,29 @@ if (config.sentry.dsn) {
     },
     beforeBreadcrumb: (breadcrumb) => scrubValue(breadcrumb),
   });
-  captureException = (error, extra) => Sentry.captureException(error, { extra });
+  appRoot().errorReporter = (error, extra) => Sentry.captureException(error, { extra });
+  configureLogger({
+    forward: (record) => {
+      const { level, time, msg, ...data } = record;
+      const extra = { ...data, time, level };
+      if (level === "error" || level === "fatal") {
+        if (data.err instanceof Error) Sentry.captureException(data.err, { extra });
+        else Sentry.captureMessage(msg, { level: "error", extra });
+        return;
+      }
+      Sentry.addBreadcrumb({
+        category: "log",
+        level:
+          level === "warn" ? "warning" : level === "debug" || level === "trace" ? "debug" : "info",
+        message: msg,
+        data,
+      });
+    },
+  });
 }
 
+seedFeatures(appEnv());
+prepareSandboxPlaces();
 registerJobHandlers();
 const app = createWebApp({
   clientAddress: peerClientAddress((c) => getConnInfo(c).remote.address),
@@ -104,9 +108,10 @@ const app = createWebApp({
 const port = config.app.port;
 const clientRoot = path.resolve(process.cwd(), "apps/web");
 
-async function openRuntime(): Promise<AgentRuntime> {
+async function openRuntime(turnHooks: AgentHooks): Promise<AgentRuntime> {
   mkdirSync(path.dirname(agentDbPath()), { recursive: true });
-  const durableHandlers = {
+  const runtimeOptions = {
+    hooks: () => [...pluginHooks(), turnHooks],
     onFatal: (error: unknown) => {
       logger.error({ error }, "Agent runtime failed; shutting down");
       process.exit(1);
@@ -116,9 +121,12 @@ async function openRuntime(): Promise<AgentRuntime> {
     },
   };
   try {
-    return fauxMode()
-      ? await openFauxAgentRuntime(agentDbPath(), { ...durableHandlers, env: process.env })
-      : await openAgentRuntime({ storePath: agentDbPath(), ...durableHandlers, env: process.env });
+    return await openAgentRuntime({
+      storePath: agentDbPath(),
+      ...runtimeOptions,
+      env: process.env,
+      models: fauxMode() ? "scripted" : "live",
+    });
   } catch (error) {
     logger.error({ error }, "Failed to open agent runtime");
     process.exit(1);
@@ -147,43 +155,18 @@ async function main(): Promise<void> {
     },
   });
 
-  add({
-    name: "1password connect",
-    start: () => startBundledConnectFromEnv(),
-    stop: () => stopBundledConnect(),
-  });
-
+  const turns = turnLifecycle();
   let runtime!: AgentRuntime;
   let sideCaller: SideCaller | undefined;
   add({
     name: "agent runtime",
     needs: ["sandbox connection"],
     start: async () => {
-      runtime = await openRuntime();
+      runtime = await openRuntime(turns.hooks);
       sideCaller = fauxMode() ? undefined : createSideCaller(runtime);
+      appRoot().sideCaller = sideCaller;
     },
     stop: () => closeAgentRuntime(),
-  });
-
-  add({
-    name: "browser sessions",
-    needs: ["agent runtime"],
-    stop: () => closeAllBrowserSessions(),
-  });
-  add({
-    name: "computer sessions",
-    needs: ["agent runtime"],
-    stop: () => closeAllComputerSessions(),
-  });
-
-  add({
-    name: "mcp connections",
-    needs: ["agent runtime"],
-    start: () =>
-      getConnectionManager()
-        .start(runtime)
-        .catch((error: unknown) => logger.error({ error }, "Failed to start MCP connections")),
-    stop: () => getConnectionManager().close(),
   });
 
   let notifications!: ReturnType<typeof startNotifications>;
@@ -225,70 +208,33 @@ async function main(): Promise<void> {
       ),
   });
 
-  let stopSettled = () => {};
+  let plugins: StartedPlugins | undefined;
+  let stopTurns = () => {};
   add({
-    name: "settled conversations",
+    name: "plugins",
     needs: ["agent runtime", "notifications"],
     start: () => {
-      stopSettled = startSettledPipeline(
-        runtime,
-        sideCaller ? { memoryCapture: { sideCaller } } : {},
-      );
+      plugins = startPlugins({ runtime, sideCaller });
+      stopTurns = turns.start(runtime, { listeners: plugins.listeners });
     },
-    stop: () => stopSettled(),
-  });
-
-  add({
-    name: "routine re-arm",
-    needs: ["agent runtime"],
-    start: () => void rearmRoutinesOnBoot(),
-  });
-
-  let stopCode = () => {};
-  add({
-    name: "code",
-    needs: ["agent runtime"],
-    start: () => {
-      stopCode = startCode(runtime);
-      void scheduleReviewPrune().catch((error: unknown) =>
-        logger.warn({ error }, "Scheduling the daily PR review checkout prune failed"),
-      );
-    },
-    stop: () => stopCode(),
-  });
-
-  add({
-    name: "memory tidy",
-    needs: ["agent runtime"],
-    start: () => {
-      setMemoryTidier(sideCaller && { sideCaller });
-      void scheduleMemoryTidy().catch((error: unknown) =>
-        logger.warn({ error }, "Scheduling the weekly memory tidy failed"),
-      );
-    },
-  });
-
-  add({
-    name: "chat titles",
-    needs: ["agent runtime"],
-    start: () => {
-      setChatTitler(sideCaller && { sideCaller });
-      setCodeBranchNamer(sideCaller && { sideCaller });
+    stop: async () => {
+      stopTurns();
+      await plugins?.stop();
     },
   });
 
   let server!: http.Server;
-  let browserVnc!: ReturnType<typeof attachBrowserVnc>;
-  let computerVnc!: ReturnType<typeof attachComputerVnc>;
+  let pluginSockets!: ReturnType<typeof attachPlugins>;
   let terminalWs!: ReturnType<typeof attachTerminalWs>;
+  let dictationWs!: ReturnType<typeof attachDictationWs>;
   add({
     name: "http server",
-    needs: ["agent runtime", "settled conversations", "code"],
+    needs: ["agent runtime", "plugins"],
     start: async () => {
       server = isProduction ? await createProductionServer() : await createDevServer();
-      browserVnc = attachBrowserVnc(server);
-      computerVnc = attachComputerVnc(server);
+      pluginSockets = attachPlugins(server);
       terminalWs = attachTerminalWs(server);
+      dictationWs = attachDictationWs(server);
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, "0.0.0.0", resolve);
@@ -302,16 +248,16 @@ async function main(): Promise<void> {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
       server.closeIdleConnections();
       endAllSse();
-      browserVnc.close();
-      computerVnc.close();
+      pluginSockets.close();
       terminalWs.close();
+      dictationWs.close();
       await closed;
     },
   });
 
   add({
     name: "job workers",
-    needs: ["agent runtime", "routine re-arm"],
+    needs: ["agent runtime", "plugins"],
     start: async () => {
       if (config.jobs.enabled) await startWorkers();
       else logger.info("Job queue disabled (config.jobs.enabled = false)");
@@ -353,6 +299,7 @@ async function createProductionServer(): Promise<http.Server> {
     "/*",
     serveStatic({
       root: path.relative(process.cwd(), clientDist) || ".",
+      precompressed: true,
       onFound: (filePath, c) => {
         c.header(
           "Cache-Control",
@@ -369,13 +316,13 @@ async function createProductionServer(): Promise<http.Server> {
     return c.html(indexHtml, 200, { "Cache-Control": "no-cache" });
   });
 
-  return http.createServer(getRequestListener(app.fetch));
+  return http.createServer(nodeRequestListener(app.fetch));
 }
 
 async function createDevServer(): Promise<http.Server> {
   const { createServer: createViteServer } = await import("vite-plus");
   const server = http.createServer();
-  const api = getRequestListener(app.fetch);
+  const api = nodeRequestListener(app.fetch);
 
   let ws: Record<string, unknown> = { port: port + 1 };
   const tunnel = process.env.VITE_HMR_URL;
@@ -409,6 +356,8 @@ async function createDevServer(): Promise<http.Server> {
     if (
       url.startsWith("/api/") ||
       url.startsWith("/.well-known/") ||
+      url.startsWith("/oauth/") ||
+      url.split("?")[0] === config.mcp.path ||
       url === "/health" ||
       url === "/ready"
     ) {

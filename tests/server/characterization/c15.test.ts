@@ -20,12 +20,16 @@ import { createRoutinesToolkit } from "../../../packages/agent/src/toolkits/rout
 import { createSelfImproveCapability } from "../../../packages/agent/src/toolkits/self-improve";
 import { createInstructionsStore } from "../../../apps/web/src/server/api/bots/self-improve.store";
 import { createRoutineStore } from "../../../apps/web/src/server/api/routines/routines.toolkit-store";
+import { setRoutinesHost } from "../../../apps/web/src/server/api/routines/routines.tick";
 import { bots, db, promptRevisions, routineRuns, routines } from "../../../apps/web/src/server/db";
 import { installFakeRuntime, resetAppTables, seedBot, until } from "../fixtures";
 import { loaded } from "../fixtures/loaded-tools";
 
 beforeEach(resetAppTables);
-afterEach(resetAppTables);
+afterEach(async () => {
+  setRoutinesHost(undefined);
+  await resetAppTables();
+});
 
 function dieOnce() {
   let release!: () => void;
@@ -114,9 +118,7 @@ describe("C15: interrupted tool calls on resume", () => {
     { timeout: 30_000 },
     async () => {
       const death = dieOnce();
-      const real = createInstructionsStore(() => ({
-        readChat: async () => ({ messages: [{ role: "user", text: "do it" }] }) as never,
-      }));
+      const real = createInstructionsStore();
       const capability = () =>
         createSelfImproveCapability({
           read: real.read,
@@ -157,6 +159,18 @@ describe("C15: interrupted tool calls on resume", () => {
     { timeout: 30_000 },
     async () => {
       const app = installFakeRuntime();
+      const posted: string[] = [];
+      setRoutinesHost({
+        runtime: app,
+        channel: {
+          send: async () => ({ conversationId: 1 }),
+          post: async (post) => {
+            posted.push(post.text);
+            return { conversationId: 1 };
+          },
+          startUnattended: async () => ({ conversationId: 2 }),
+        },
+      });
       const death = dieOnce();
       const real = createRoutineStore();
       const capability = () =>
@@ -183,6 +197,7 @@ describe("C15: interrupted tool calls on resume", () => {
             id: "c15-routine",
             botId: bot.id,
             name: "Standup",
+            action: "say",
             prompt: "Post the standup",
             schedule: { kind: "cron", expr: "0 9 * * *" },
           });
@@ -195,42 +210,46 @@ describe("C15: interrupted tool calls on resume", () => {
         where: eq(routineRuns.routineId, "c15-routine"),
       });
       expect(runs.map((run) => run.trigger)).toEqual(["manual", "manual"]);
-      expect(app.submit).toHaveBeenCalledTimes(2);
+      expect(posted).toHaveLength(2);
+      expect(posted[1]).toContain("Post the standup");
       const second = runs.find((run) => run.scheduledFor.getTime() === Date.now())!;
       expect(result).toBe(
-        `Routine c15-routine is running now (run ${second.id}); its reply lands in this chat.`,
+        `Routine c15-routine is running now (run ${second.id}); it posts its message in the owner's ` +
+          "chat when done, or nothing if there is nothing new.",
       );
     },
   );
 
   it(
-    "does not re-run forget: no replay mode, the gate reports it interrupted",
+    "does not re-run memory_delete: no replay mode, the gate reports it interrupted",
     { timeout: 30_000 },
     async () => {
       const death = dieOnce();
-      const forgotten: string[] = [];
+      const deleted: string[] = [];
       const store: MemoryStore = {
-        list: async () => [],
-        forget: async (_id, input) => {
-          forgotten.push(input.text);
+        snapshot: async () => null,
+        deletePage: async (_id, input) => {
+          deleted.push(input.path);
           await death.after();
-          return { status: "forgotten", removed: ["The owner lives in Pune."] };
+          return { status: "deleted", path: input.path };
         },
       };
       const capability = () => createMemoryCapability(store);
-      const forget = capability().extension.tools?.find((tool) => tool.name === "forget");
-      expect(forget).toBeDefined();
-      expect(forget!.replay).toBeUndefined();
+      const del = capability().extension.tools?.find((tool) => tool.name === "memory_delete");
+      expect(del).toBeDefined();
+      expect(del!.replay).toBeUndefined();
 
       const result = await interruptAndResume({
         capability,
-        tool: "forget",
-        args: { text: "Pune" },
+        tool: "memory_delete",
+        args: { path: "topics/pune.md" },
         death,
       });
 
-      expect(forgotten).toEqual(["Pune"]);
-      expect(result).toBe("Tool forget was interrupted by a restart and may have partially run.");
+      expect(deleted).toEqual(["topics/pune.md"]);
+      expect(result).toBe(
+        "Tool memory_delete was interrupted by a restart and may have partially run.",
+      );
     },
   );
 });

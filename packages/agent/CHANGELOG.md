@@ -1,5 +1,155 @@
 # @tiny-agents/agent
 
+## 1.5.0
+
+### Minor Changes
+
+- [#790](https://github.com/AshikNesin/tiny-agents/pull/790) [`f667d36`](https://github.com/AshikNesin/tiny-agents/commit/f667d36d256f2be81a0b51a6637d60ef1663f654) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Routines run on a one-minute tick over `next_run_at` instead of a chain of jobs, and post into the bot's chat (ADR 0086; `apps/web/src/server/api/routines/routines.tick.ts`, `routines.fire.ts`). A routine either says its prompt (no model call) or asks the bot, whose final reply lands in the chat; a reply of `NOTHING_NEW` posts nothing. A routine can watch a URL and runs only when it changed, has its own time zone (existing routines keep Asia/Kolkata), can end after a number of runs or on a date, and pauses after three troubled runs in a row. Created from a chat, an `ask` routine runs once as a test and later runs may use only the tools the test used. The plugin channel gains `post` and `startUnattended` (`packages/plugin/src/index.ts`). Migrations 0051 and 0052 drop the job-chain columns and add the new ones.
+
+## 1.4.0
+
+### Minor Changes
+
+- [#781](https://github.com/AshikNesin/tiny-agents/pull/781) [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Artifacts belong to the bot and the model edits them with three tools instead of five (ADR 0083; `packages/agent/src/toolkits/artifacts.ts`): `artifact_write` creates or replaces, `artifact_edit` applies exact `old_text`/`new_text` edits, saving the ones that match and showing the closest text for any that fail, and `artifact_read` lists the bot's artifacts or reads a window or the lines matching a search. The server issues short ids (`art_…`), derives how an artifact shows from its filename, and tracks what each chat has seen, so a whole write is refused when the owner changed the artifact after the bot last saw it. Migration 0049 carries stored tool permissions over to the new names.
+
+- [#781](https://github.com/AshikNesin/tiny-agents/pull/781) [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `artifact_write` takes `from` instead of `content`: a sandbox path, `attachment:ID` or `artifact:ID@version`, read by the server so the model never retypes a file that already exists, and `artifact_read({id, to})` copies an artifact into the sandbox (`packages/agent/src/toolkits/artifacts.ts`, ADR 0083). Sources that are not UTF-8 text are refused for now.
+
+- [#781](https://github.com/AshikNesin/tiny-agents/pull/781) [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Artifacts hold images and other files: `artifact_write({from})` saves a PNG, PDF or any non-text file from the sandbox or an attachment as an `image` or `file` artifact, stored once per hash in `artifact_blobs` (migration 0050). A raw route, `/api/v1/bots/:id/artifacts/:artifactId/versions/:seq/raw`, serves any version's bytes under a sandboxing CSP; the panel shows images from it and offers files as downloads (`packages/agent/src/toolkits/artifacts.ts`, `apps/web/src/server/api/artifacts/artifacts.routes.ts`, ADR 0083).
+
+- [#781](https://github.com/AshikNesin/tiny-agents/pull/781) [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - HTML artifacts written as fragments get a plain default page, and pages can load Chart.js from `/api/v1/artifact-lib/chart.js` (`apps/web/src/server/api/artifacts/artifacts.frame.ts`). The owner can edit an artifact's source in the panel and save it as a new version (`POST /api/v1/bots/:id/artifacts/:artifactId/versions`), and the bot is told, once per chat that saw it, that the owner changed it (`artifactNotices` in `artifacts.service.ts`, ADR 0083).
+
+- [#764](https://github.com/AshikNesin/tiny-agents/pull/764) [`353ef5c`](https://github.com/AshikNesin/tiny-agents/commit/353ef5c5339c944b4556a79ea2a4760ab723a543) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Collapse the browser toolkit to code-mode `browser_run`, human-in-the-loop `browser_handoff`, and origin-bound vault tools (`browser_fill_secret`, `browser_enter_code`, `browser_save_secret`, `request_credentials`), retiring the 11 single-action browser tools. Upgrade `browser_run` with `readText`, `scroll`, `waitFor`, tabs, inline screenshots, guarded raw `cdp()`, and a per-chat scratch `store`; add `interactive` and topmost-modal snapshot scoping, OS-wide local browser discovery, stale lock cleanup, and blind browser-to-vault secret capture.
+
+- [#782](https://github.com/AshikNesin/tiny-agents/pull/782) [`a618f25`](https://github.com/AshikNesin/tiny-agents/commit/a618f25ff9da5892e62352c65c9fde4c0345098c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Bots hand coding work to outside coding agents as well as the sandbox ones, and the app checks the work before reporting it (ADR 0084).
+  
+  - **Outside workers.** Amp runs a bot's task on its own machines, and T3 Code on your T3 Code server. Add the Amp access token, or the T3 Code server URL and token, under Settings, Projects, Outside workers, and name the Amp project or T3 Code project id in each project's settings. A new worker is one package implementing `CodeWorker` (`packages/code/src/contracts/worker.ts`) and one plugin file.
+  - **The finish.** When a bot-started turn ends, the app runs the project's check command, sends a failure back to the worker (`MAX_CHECK_BOUNCES` in `code.finish.ts`), then pushes and opens the pull request. The bot's report carries the check result and the PR link. Turn the PR off per project with **Open a PR when a bot's task finishes**.
+  - **Bot tools.** The `code` toolkit is now `code_start`, `code_send`, `code_read`, `code_list` and `code_stop`. `code_status`, `code_models`, `code_resolve` and the `project` toolkit are removed; a project chat uses `code`. `code_start` takes a brief (`goal`, `done_when`, `constraints`, `pointers`), and the task id may be left out of the others.
+  - **Projects.** `code_start` accepts `owner/name` or a GitHub URL and adds a repository that is not a project yet. With several projects it uses the one the chat last used.
+  - **Finishes.** Each conversation that asked about a task hears its finish.
+
+- [#774](https://github.com/AshikNesin/tiny-agents/pull/774) [`06a2790`](https://github.com/AshikNesin/tiny-agents/commit/06a27904e4a74e64015b7470622fdae769ab65ba) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A chat stops summarizing itself on its own when that does not help (`packages/agent/src/compaction-guard.ts`). A threshold summary waits until the chat has grown by max(1,024 tokens, 5% of its budget) since the last one, and automatic summarizing turns off for the chat, with one warning to the runtime's report, after two summaries in a row leave it at 70% or more of its budget or two in a row fail. Summaries on overflow and on request always run. The budget is the model's context window, capped by the context ceiling (`packages/agent/src/context-ceiling.ts`).
+
+- [#780](https://github.com/AshikNesin/tiny-agents/pull/780) [`86f2814`](https://github.com/AshikNesin/tiny-agents/commit/86f2814e575763ae6dafb1c1048486beb3f8d4e8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The computer is driven by what is on screen, not by pictures of it (ADR 0082). The fifteen single-action `computer_*` tools are replaced by two: `computer_ax` reads the desktop's accessibility tree as text, with a ref per element, and runs a batch of clicks, fills, keys and window actions in one call, answering with only the lines that changed; `computer_gui` is the screenshot fallback, and its clicks carry the id of the frame their coordinates came from, so nothing is clicked once a window has moved. `computer_fill_secret` and `computer_request_takeover` are unchanged. Reading never asks for approval; closing a window, a closing shortcut and reading the clipboard always ask (`packages/agent/src/toolkits/computer.ts`). An owner who takes over stops a batch that is still running.
+  
+  A small helper script on the VM does the work (`packages/computer-sdk/src/helper-script.ts`); the desktop stack is now `COMPUTER_STACK_VERSION` v2, so a VM installs the accessibility packages listed in `COMPUTER_PACKAGES` (`packages/computer-sdk/src/vm-setup.ts`) on its next start, and the prebuilt sandbox image must be rebuilt. `@tiny-agents/computer-sdk` gains `computer.ax.observe`, `computer.ax.act`, `computer.capture` and `computer.gui`.
+  
+  Screenshots small enough for a many-image request are no longer dropped three at a time: a request keeps them until the ceiling in `packages/agent/src/context-trim.ts`, then retires a batch at once, so a desktop run stops rewriting the cached prompt.
+  
+  The desktop's Chrome now publishes its toolbar and page text, so a page open on the desktop reads as text too. A part of the screen with nothing to read (an icon grid, a canvas) is listed as `pixels only` with the region to zoom into. `computer_ax act` with `recipe: true` returns a confirmed batch aimed by name, ready to run again or to keep with `save_skill`. Fixed: an app started from the desktop tools was given relative config folders, with which Chromium did not open.
+
+- [#777](https://github.com/AshikNesin/tiny-agents/pull/777) [`513a86d`](https://github.com/AshikNesin/tiny-agents/commit/513a86da805ea8fde1e73a0e87ba91feef13f1de) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Rebuild the tools primitive around a byte-frozen `tools[]` surface, durable universal `codemode`, and cache-safe discovery (ADR 0080): replace mutating `tool_search` and sandbox-only `codemode` with the automatic `tools` capability (`codemode`, `find_tools`, `call_tool`), catalog non-core built-in toolkits and all MCP connections via `modelTools` when `tools` is enabled, propagate non-destructive MCP `readOnly` hints, fence/truncate MCP text output, and project nested tool approvals onto parent tool call rows.
+
+- [#761](https://github.com/AshikNesin/tiny-agents/pull/761) [`780e331`](https://github.com/AshikNesin/tiny-agents/commit/780e33141c4e58c915b345615c6208db77fd0879) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Rebuild memory around virtual Markdown pages (`USER.md` and `shared/*.md` shared across all bots, `MEMORY.md` and `topics/*.md` per bot) backed by SQLite FTS5 search, write-time secret redaction, optimistic revision concurrency, revision history with one-click undo, background capture, and Dream consolidation. Removed `MemoryCategory` and the legacy flat-memory tools and CRUD routes; existing active `memories` rows lazily seed each bot's `MEMORY.md` on first read.
+
+- [#779](https://github.com/AshikNesin/tiny-agents/pull/779) [`164f096`](https://github.com/AshikNesin/tiny-agents/commit/164f0965d073e1dd3e0eadcae7b1ad04695afda1) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `AgentRuntime.toolSurface(selection)` gives a caller that is not an engine the same tool surface a harness gets: the tools a selection allows, and `run`, which sends one call through the gate (`packages/agent/src/harness-host.ts`). Each listed tool now also says whether it is `readOnly` and `ownerOnly`. This is the socket an MCP bridge uses to lend a bot's tools to an outside assistant (issue 778).
+
+- [#774](https://github.com/AshikNesin/tiny-agents/pull/774) [`2ebee10`](https://github.com/AshikNesin/tiny-agents/commit/2ebee10456d47d38c1d2e19157804989c41a466c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Skills keep every revision. Each change to a skill's description or instructions bumps `skills.revision` and adds a row to the append-only `skill_revisions` table (migration `0047_skill_revisions` starts existing skills at revision 1). `load_skill` shows the revision, and `save_skill` refuses to update a skill unless it passes the revision it loaded. The owner's text edits carry the revision too (409 when stale), and the Android app sends it when saving a skill. The skill page lists the history with Restore, which writes a new revision with the old text.
+
+- [#769](https://github.com/AshikNesin/tiny-agents/pull/769) [`ad5f8a7`](https://github.com/AshikNesin/tiny-agents/commit/ad5f8a7fd8e9db66b1df9d56a964343f20b2a721) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Rebuild the sandbox toolkit around `exec` (session snapshots, `yield_ms` auto-backgrounding, middle-out truncation, benign/signal exit notes, untrusted output fencing), `process` (`from_offset` cursor reads, wait/list/kill), `read_file` (line-ranged), `edit_file`, atomic `write_file`, and QuickJS `codemode`, sharing read/edit helpers with `coding.ts`. Add a transport-neutral `SandboxRuntime` (`localRuntime` / `sshRuntime`), a local OS-isolated runtime (`bwrap` on Linux / Seatbelt on macOS) wired as the `local` sandbox place plugin, and a fail-closed host-side HTTP/CONNECT egress and credential proxy.
+
+- [#773](https://github.com/AshikNesin/tiny-agents/pull/773) [`5acfd96`](https://github.com/AshikNesin/tiny-agents/commit/5acfd963a59cefb2e239a7fddb711a213ef8fafc) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Add Vault v2 improvements (ADR 0079): an ambient `vault_manifest` prompt section with searchable `vault_list`, atomic `field: "login"` (+ optional `include_totp`) browser autofill, risk-tiered auto-allow for host-bound read-only (`GET`/`HEAD`) `api_key` requests, `bindVaultSecretsToProxy` for zero-custody proxy binding, fail-closed rejection of unrecognized `ta_ph_*` placeholders, and multi-encoding (including hex) secret redaction across both the egress proxy and `secretRedactor`.
+
+- [#776](https://github.com/AshikNesin/tiny-agents/pull/776) [`abb77e4`](https://github.com/AshikNesin/tiny-agents/commit/abb77e46a9b6e7a1685f4f7d7097ab97c548aeec) Thanks [@usehoplite](https://github.com/apps/usehoplite)! - Complete Vault v2 proxy custody, tool consolidation, and master-key storage (ADR 0079):
+  
+  - Add pure-Node X.509 local CA (`generateLocalCa`) and `tlsIntercept: true` HTTPS `CONNECT` credential substitution to `startEgressProxy`, plus host-mediated read-only SSH signing via `startSshAgentProxy` (`SSH_AUTH_SOCK`).
+  - Wire TLS CA trust and `SSH_AUTH_SOCK` into `sandbox` `exec`, and add `vault.ref(handle)` (`⟦vault:handle⟧`) exit substitution to `codemode` `sandbox.fetch`.
+  - Add the consolidated deferred `vault` tool (`search`, `bind`, `fill`, `request`, `capture`) to `createVaultToolkit`.
+  - Add the OS Keychain (macOS) / Secret Service (Linux) / DPAPI (Windows) master-key storage cascade for `SECRETS_KEY` with automatic fallback to `0600` `secrets.json` (`SECRETS_DISABLE_OS_KEYCHAIN=1` to opt out).
+
+### Patch Changes
+
+- [#774](https://github.com/AshikNesin/tiny-agents/pull/774) [`a304067`](https://github.com/AshikNesin/tiny-agents/commit/a3040671f6eb839c8d78359210b1541b8c1e4916) Thanks [@AshikNesin](https://github.com/AshikNesin)! - While the owner holds the browser (they took over in the live view, or `browser_handoff` asked them to), every `browser_run` step that would click, type, navigate, switch or close a tab, or send raw CDP is refused at once with a result saying the owner holds it; reading the page still works. Before, only a script's first such step checked, and it waited inside the 60-second script, so a takeover mid-script was ignored and a step could run late after hand-back. `browser_run` also notes when another chat drove the same tab in the last five minutes (`SHARED_TAB_MS` in `packages/agent/src/toolkits/browser-page.ts`).
+
+- [#785](https://github.com/AshikNesin/tiny-agents/pull/785) [`58abebd`](https://github.com/AshikNesin/tiny-agents/commit/58abebd761cbea6e0bcba9c9e64d0391d562a5e3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - An approval card for a tool the bot runs through `call_tool` names that tool ("wants to update own instructions"), not "call a tool". Its **Always allow** now allows that tool. Before, it saved a permission for `call_tool`, which the gate never checks for the tools it runs, so the bot kept asking.
+
+- [#781](https://github.com/AshikNesin/tiny-agents/pull/781) [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A cataloged tool reached through `call_tool` (`packages/agent/src/tools-primitive.ts`) now keeps its result details, so the artifact card and panel auto-open appear again, and the row shows the owner's approval (approved, denied, yolo) as a direct call does.
+
+- [#779](https://github.com/AshikNesin/tiny-agents/pull/779) [`faefb79`](https://github.com/AshikNesin/tiny-agents/commit/faefb790955bfda4f06e911cfff8be5367edb8ff) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A conversation can now be owned as `outside`: driven by a caller that is not tiny-agents, with the owner still reachable (`ConversationOwner` in `apps/web/src/server/api/bots/bots.owner.ts`). It is never an owner turn, so owner-only tools refuse, and the vault asks on every use. `outsideCallerConfig` (`bots.conversation.ts`) compiles a bot's settings for such a caller, without auto-review and without the `questions` toolkit. Each tool spec on the harness tool surface also says whether it is `chatOnly`. ADR 0081.
+
+- [#774](https://github.com/AshikNesin/tiny-agents/pull/774) [`2e4fb8a`](https://github.com/AshikNesin/tiny-agents/commit/2e4fb8a935977e04851bf2f8910078b6a6c2fc44) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The secret redactor (`packages/agent/src/redact.ts`) now also masks a registered value when it is form-encoded (`URLSearchParams`), `encodeURI`-encoded, or JSON-escaped twice. It masks all values in one longest-first pass, so a short secret no longer masks only the front of a longer one that contains it.
+- Updated dependencies [[`353ef5c`](https://github.com/AshikNesin/tiny-agents/commit/353ef5c5339c944b4556a79ea2a4760ab723a543), [`86f2814`](https://github.com/AshikNesin/tiny-agents/commit/86f2814e575763ae6dafb1c1048486beb3f8d4e8), [`b006df4`](https://github.com/AshikNesin/tiny-agents/commit/b006df458729cc490560a120f222ee909f47756b), [`ad5f8a7`](https://github.com/AshikNesin/tiny-agents/commit/ad5f8a7fd8e9db66b1df9d56a964343f20b2a721), [`abb77e4`](https://github.com/AshikNesin/tiny-agents/commit/abb77e46a9b6e7a1685f4f7d7097ab97c548aeec)]:
+  - @tiny-agents/sandbox@0.4.0
+  - @tiny-agents/models@0.3.0
+
+## 1.3.3
+
+### Patch Changes
+
+- Updated dependencies [[`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7), [`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7)]:
+  - @tiny-agents/sandbox@0.3.2
+
+## 1.3.2
+
+### Patch Changes
+
+- Updated dependencies [[`5f7195d`](https://github.com/AshikNesin/tiny-agents/commit/5f7195d270677a7f6c2f4ac793520dd0a87f3009)]:
+  - @tiny-agents/sandbox@0.3.1
+
+## 1.3.1
+
+### Patch Changes
+
+- [#633](https://github.com/AshikNesin/tiny-agents/pull/633) [`4ec4594`](https://github.com/AshikNesin/tiny-agents/commit/4ec45946efc623a875374f553223d9afb1826c67) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `createSandboxConnection` now takes a `SandboxMachine` instead of an SSH endpoint (ADR 0054). Wrap an existing endpoint with `sshMachine(endpoint)` for the same behaviour as before. A machine can get its host ready before each dial, which is what a sandbox that starts on demand, such as an AWS Lambda MicroVM, needs. The deprecated `@tiny-agents/agent/sandbox` subpath keeps its old signature.
+- Updated dependencies [[`58dc879`](https://github.com/AshikNesin/tiny-agents/commit/58dc879ce89908e77cb4914155a436ebfff1332e), [`4ec4594`](https://github.com/AshikNesin/tiny-agents/commit/4ec45946efc623a875374f553223d9afb1826c67)]:
+  - @tiny-agents/sandbox@0.3.0
+
+## 1.3.0
+
+### Minor Changes
+
+- [#560](https://github.com/AshikNesin/tiny-agents/pull/560) [`a64a13c`](https://github.com/AshikNesin/tiny-agents/commit/a64a13cd4b4fdc8027b9b51dfbe1bf75cacb5541) Thanks [@AshikNesin](https://github.com/AshikNesin)! - New connections and skills now reach every bot, including bots you make later, so you no longer switch them on bot by bot. A bot can still turn one off, and a connection's or skill's page has an **Every bot** switch to narrow it to the bots you tick. Bots shared with guests get them too, and project chats get them only when ticked. Connections every bot shares always load on demand, so each adds one short line to a request. Existing setups keep exactly what each bot had: a connection or skill every bot already used becomes shared.
+
+- [#509](https://github.com/AshikNesin/tiny-agents/pull/509) [`7c34436`](https://github.com/AshikNesin/tiny-agents/commit/7c3443651e369eb579b5aa32c30ff7d90a7e4b45) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Code has a third agent, Native, built on the same runtime the chat bots use. It needs a sandbox and a model that runs on pi, and no other setup. A Native thread reads, writes and edits files and runs commands in its working directory on the sandbox, asks before it changes anything unless its permission mode says otherwise, takes a steer or a queued message while it works, and can be stopped, forked, compacted and continued after an error. Settings → Models has a new default, New Code threads, for the model a Native thread starts on.
+  
+  For developers: `AgentRuntime` gains `cwd` on a conversation's config, `fork`, `compact` and `continueReply`; `@tiny-agents/agent` exports `createCodingToolkit` and `codingSelection`; `@tiny-agents/code/server` exports `createPiHarness` and its `PiPort`; the model catalog has a `code_default` role; and a sandbox `exec` takes an abort `signal`.
+
+- [#586](https://github.com/AshikNesin/tiny-agents/pull/586) [`fbd8ec0`](https://github.com/AshikNesin/tiny-agents/commit/fbd8ec069d5a25b65b3b306cebcb77f9aba60d8d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Typing `/` at the start of a message lists your skills: in a bot chat (the bot's skills) and in a Code thread whose agent takes skills (Native and Shelley). In a chat the pick is written as `/skill-name ...`, and the bot is told that such a message asks for that skill. In a Code thread the pick joins the message's skills like the **+** menu. Native threads now list skills too, the shared ones plus the repo's `.agents/skills` and `.claude/skills`, and a Native agent reads a repo skill's `SKILL.md` when asked for it by name.
+
+### Patch Changes
+
+- [`aa491b1`](https://github.com/AshikNesin/tiny-agents/commit/aa491b10e52ac4c00abafe8a55b5f83548ff606a) Thanks [@ampagent](https://github.com/ampagent)! - Submitting a bot's credential request with **Save to the vault** on now needs the vault step-up token, because the save path can overwrite the login that is already stored for that site (the same re-confirmation every other vault write asks for). Filling the page without saving is unchanged, and both web and Android clients ask for the password confirmation in the dialog before the request goes out.
+  
+  The Claude Code engine now enforces the same 150-tool-calls-per-reply cap as the pi engine, so a looping session is refused and stopped instead of running host-side tools forever.
+  
+  The loopback CDP forwarder that exposes the sandbox browser's DevTools port requires a per-session token header (`x-cdp-token`) generated with Web Crypto at forwarder start: a client without the token gets `403` and its socket closed, so another local process can no longer take over the browser session. The token is known only to the transport that started the forwarder and is passed to its own Playwright connection.
+
+- [#584](https://github.com/AshikNesin/tiny-agents/pull/584) [`2270c83`](https://github.com/AshikNesin/tiny-agents/commit/2270c838920582701bd50ece273b8fef61666b22) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `GateCall.run` is required. An engine that leaves it out no longer compiles, instead of silently skipping the 150-tool-calls-per-reply cap the way the Claude Code engine did before its fix.
+
+- [`493c8d9`](https://github.com/AshikNesin/tiny-agents/commit/493c8d9ea684c2f46bc1ab18ee28be7d7648fad3) Thanks [@ampagent](https://github.com/ampagent)! - Guests stay inside the bots they are shared with when a message names other bots. An @mention from a guest now reaches only the bots that guest can open; the others are dropped without an error, and the mentioned bot reads who actually wrote it (`[From Priya, in Host's chat]`) instead of being told the words are the owner's. A bot whose chat is shared with guests can no longer message, through `message_bot`, a bot those guests cannot see: the send is refused with the reason `shared`, and the roster it is offered lists only the bots every guest of that chat can open. The owner's own chats are unchanged.
+
+- [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac) Thanks [@ampagent](https://github.com/ampagent)! - Security fixes from the audit. A routine's webhook URL token is no longer written to request logs, error reports or Sentry: hook paths log as `/api/v1/routines/hooks/[redacted]` on every outcome, including 404s and oversized deliveries. A tool that throws on the Claude plan engine has its error scrubbed of registered vault secrets before the model reads it. The auto-review classifier state scrubs first and clips after, so a secret straddling the clip limit no longer reaches the classifier. The Claude worker no longer passes its own `CLAUDE_WORKER_TOKEN` or `CLAUDE_WORKER_PORT` into the Claude Code subprocess environment, or into its git subprocesses; the worker keeps its token for authenticating the app's connection.
+
+- [`493c8d9`](https://github.com/AshikNesin/tiny-agents/commit/493c8d9ea684c2f46bc1ab18ee28be7d7648fad3) Thanks [@ampagent](https://github.com/ampagent)! - MCP connections ask before every tool by default. A server's own `readOnlyHint` and `idempotentHint` annotations no longer let a tool run without the owner's approval or mark it safe to replay; the hints still show on a connection's tool pages, and an owner who wants a tool to run unattended allows it by name as before. Two tools whose names differ only in characters the tool name can't carry, or beyond its 64 characters, no longer share one permission. A server whose tool list never ends is read for at most 50 pages and 500 tools. A conversation whose permissions record is missing asks for every tool instead of running them.
+
+- [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac) Thanks [@ampagent](https://github.com/ampagent)! - Memory capture no longer loses the oldest owner turns when a conversation backlog exceeds the 24,000-character window: the window now starts at the watermark and the watermark only advances past what was actually captured, so skipped messages are picked up by the next run.
+  
+  The weekly memory tidy aborts without changing anything if a memory was edited during its model call, instead of overwriting the owner's edit with text derived from the stale snapshot.
+  
+  Two concurrent `update_instructions` calls can no longer lose an append: the prompt revision and the new prompt are written in one transaction guarded by a conditional update, retried when another writer got there first.
+  
+  A resumed `update_instructions` call now reports it was interrupted instead of appending the same lines a second time (its replay policy is `unsafe`, like other side-effecting tools).
+  
+  `list_tasks` now returns only open tasks (`todo` and `in_progress`) when no status filter is passed, matching its description; pass `status: "done"` to see completed tasks.
+  
+  A detached `run_command` under the egress allowlist keeps running past the call: it is started as its own transient systemd unit (egress-restricted, no runtime cap) instead of being killed with the wrapper the moment the call returns. Detached commands never accept secrets, as before.
+  
+  tmux session geometry is validated as integers within the documented ranges before it is interpolated into the shell command, so no caller can smuggle a payload through cols or rows.
+  
+  `search_attachment` with `regex: true` refuses patterns whose alternation under a quantifier is ambiguous (for example `(a|a)*`, `(a|aa)+$`, `((a|a)*)*b`), the classic catastrophic-backtracking shapes the nested-quantifier check missed. Benign alternations like `^(a|b)c$` still work.
+
+- [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac) Thanks [@ampagent](https://github.com/ampagent)! - Vault credentials stay off plaintext http. `http_request` with a vault handle refuses an `http://` URL up front, and a redirect from `https` to `http` on the same host fails before the credential is sent, instead of leaking it to anyone listening on the wire. Plain `http_request` calls without a vault item are unchanged.
+  
+  A vault approval card now shows the whole command `run_command` can run (up to 20,000 characters, matching the tool's limit) instead of a 2,000-character prefix, so the owner approves what actually runs.
+  
+  A guest who answers a bot's `ask_owner` questions is named in the answer the model reads ("Priya (guest) answered your questions"), instead of being presented as the owner's own decision.
+  
+  A vault value filled into a page is no longer handed to frames whose origin the item does not allow: the fill used to serialize the secret into every frame before checking the allowlist, so a cross-origin iframe could read it. It now reaches only the page's own origin and the origins the item names.
+- Updated dependencies [[`aa491b1`](https://github.com/AshikNesin/tiny-agents/commit/aa491b10e52ac4c00abafe8a55b5f83548ff606a), [`54143fb`](https://github.com/AshikNesin/tiny-agents/commit/54143fbd55708fab2684c0f8041189b3e29307df), [`566e80d`](https://github.com/AshikNesin/tiny-agents/commit/566e80df2f2d2ba9ad59d812d5f56170aafd6347), [`dadbaf1`](https://github.com/AshikNesin/tiny-agents/commit/dadbaf1810244339d908e356695882f03b0497f8), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`7c34436`](https://github.com/AshikNesin/tiny-agents/commit/7c3443651e369eb579b5aa32c30ff7d90a7e4b45), [`e88ecdd`](https://github.com/AshikNesin/tiny-agents/commit/e88ecdd64efc79d8f82b504332b61c3cffd29aa6), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac)]:
+  - @tiny-agents/sandbox@0.2.0
+  - @tiny-agents/claude-worker@0.5.0
+  - @tiny-agents/models@0.2.0
+
 ## 1.2.1
 
 ### Patch Changes

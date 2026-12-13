@@ -52,20 +52,22 @@ const SYNC_CONFIG = ".groot/boilerplate-sync.json";
 const syncedFromGroot = (() => {
   if (!fileSet.has(SYNC_CONFIG) || !fileSet.has("package.json")) return () => false;
   const config = JSON.parse(read(SYNC_CONFIG));
-  if (JSON.parse(read("package.json")).name === config.boilerplate?.name) return () => false;
+  const pkg = JSON.parse(read("package.json"));
+  if (pkg.name === config.boilerplate?.name || pkg.docRefs?.checkSyncedDocs) return () => false;
   const exclusions = config.additional_exclusions ?? [];
   return (f) => micromatch.isMatch(f, SYNCED_DOCS) && !micromatch.isMatch(f, exclusions);
 })();
 
+const FULLY_CHECKED_ROOT_DOCS = ["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "PRD.md", "README.md"];
+const isRootDoc = (f) => !f.includes("/");
 const scanned = files.filter(
   (f) =>
     f.endsWith(".md") &&
-    (["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "PRD.md", "README.md"].includes(f) ||
-      f.startsWith("docs/") ||
-      f.startsWith(".agents/skills/")) &&
+    (isRootDoc(f) || f.startsWith("docs/") || f.startsWith(".agents/skills/")) &&
     !syncedFromGroot(f),
 );
-const checksLinksOnly = (md) => md.startsWith("docs/adr/");
+const checksLinksOnly = (md) =>
+  md.startsWith("docs/adr/") || (isRootDoc(md) && !FULLY_CHECKED_ROOT_DOCS.includes(md));
 
 const EXT = /\.(tsx?|m?js|cjs|jsonc?|md|ya?ml|sql|sh|css|html|toml)$/;
 const SKIP = /[*<>{}$|\s…]|\.\.\.|NNNN|slug|^https?:|^@|^-|^\.\w+$|:$/;
@@ -78,7 +80,6 @@ const KNOWN_ABSENT_PATHS = new Set([
   "sync-report.json",
   "users/validate.json",
   "compose.override.yml",
-  "1password-credentials.json",
   "GLOSSARY-MAP.md",
   "API.md",
   "apps/web/drizzle/0001_add_posts.sql",
@@ -92,6 +93,10 @@ const KNOWN_ABSENT_PATHS = new Set([
   ".plan-state.json",
   ".cursor/skills/",
   "../visual-plan/references/canvas.md",
+  "secrets.json",
+  ".tiny-agents/code.json",
+  "layout.json",
+  "SKILL.md",
 ]);
 const SYNC_DOC_ONLY_PATHS = new Set([
   "postcss.config.js",
@@ -167,7 +172,9 @@ for (const md of scanned) {
         }
       }
       if (!inFence)
-        for (const m of line.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g))
+        for (const m of line
+          .replace(/(`+)[\s\S]*?\1/g, "")
+          .matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g))
           reportOnce(missingLink(m[1], md));
     });
 }

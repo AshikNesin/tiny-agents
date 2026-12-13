@@ -19,6 +19,11 @@ describe("config", () => {
     expect(defaultConfig(parseEnv({ LOG_LEVEL: "warn" })).logging.level).toBe("warn");
   });
 
+  it("hashes passwords at full strength outside tests, and cheaply in them", () => {
+    expect(defaultConfig(parseEnv({})).auth.passwordIterations).toBe(600_000);
+    expect(defaultConfig(parseEnv({ NODE_ENV: "test" })).auth.passwordIterations).toBe(2_000);
+  });
+
   it("feeds Sentry from the validated env", () => {
     expect(defaultConfig(parseEnv({})).sentry).toEqual({ dsn: "", release: undefined });
     expect(

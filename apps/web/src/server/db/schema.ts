@@ -1,4 +1,4 @@
-import { relations, sql } from "drizzle-orm";
+import { relations } from "drizzle-orm";
 import {
   index,
   integer,
@@ -11,30 +11,20 @@ import {
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 import { timestamps, users } from "@groot/core/database/schema";
-import { createId } from "@groot/core/utils/id.utils";
 import type { ExtractStatus } from "../../shared/machines/extraction";
-import type { AutofixStatus } from "../../shared/machines/autofix";
-import type { AutofixPassStatus } from "../../shared/machines/autofix-pass";
-import type { RunStatus } from "../../shared/machines/run";
-import type { HandoffStatus } from "../../shared/machines/handoff";
 import type { MemoryStatus } from "../../shared/machines/memory";
 import type { PushSubscriptionStatus } from "../../shared/machines/push-subscription";
 import type { RoutineRunStatus } from "../../shared/machines/routine-run";
 import type { TaskStatus } from "../../shared/machines/task";
-import type { RoutineTrigger } from "../../shared/api/routines";
+import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
 
-const id = () =>
-  text("id")
-    .primaryKey()
-    .$defaultFn(() => createId());
+import { bool, createdAt, id, ms } from "./schema.columns";
+import { codeProjects } from "./schema.code";
 
-const createdAt = () =>
-  integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .$defaultFn(() => new Date());
-
-const ms = (name: string) => integer(name, { mode: "timestamp_ms" });
-const bool = (name: string) => integer(name, { mode: "boolean" });
+export * from "./schema.code";
+export * from "./schema.artifacts";
+export * from "./schema.past-chats";
+export * from "./schema.assistants";
 
 export const tasks = sqliteTable(
   "tasks",
@@ -119,8 +109,30 @@ export const skills = sqliteTable("skills", {
   files: text("files").notNull().default("[]"),
   source: text("source").notNull().default("manual"),
   sourceUrl: text("source_url"),
+  allBots: bool("all_bots").notNull().default(true),
+  revision: integer("revision").notNull().default(1),
   ...timestamps,
 });
+
+export const skillRevisions = sqliteTable(
+  "skill_revisions",
+  {
+    id: id(),
+    skillId: text("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    source: text("source").notNull(),
+    botId: text("bot_id"),
+    reason: text("reason").notNull().default(""),
+    description: text("description").notNull(),
+    body: text("body").notNull(),
+    createdAt: ms("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [uniqueIndex("skill_revisions_skill_id_revision_idx").on(t.skillId, t.revision)],
+);
 
 export const botMessages = sqliteTable(
   "bot_messages",
@@ -148,304 +160,6 @@ export const botMessages = sqliteTable(
   ],
 );
 
-export const codeThreads = sqliteTable(
-  "code_threads",
-  {
-    id: text("id").primaryKey(),
-    instanceId: text("instance_id").notNull(),
-    nativeId: text("native_id").notNull(),
-    title: text("title").notNull().default(""),
-    cwd: text("cwd"),
-    parentNativeId: text("parent_native_id"),
-    model: text("model"),
-    effort: text("effort"),
-    permissionMode: text("permission_mode"),
-    archived: bool("archived").notNull().default(false),
-    followed: bool("followed").notNull().default(false),
-    seenCursor: integer("seen_cursor").notNull().default(0),
-    data: text("data").notNull().default("{}"),
-    projectId: text("project_id").references((): AnySQLiteColumn => codeProjects.id, {
-      onDelete: "set null",
-    }),
-    branch: text("branch"),
-    baseSha: text("base_sha"),
-    worktree: text("worktree"),
-    role: text("role").$type<"work" | "review">().notNull().default("work"),
-    attention: text("attention"),
-    createdAt: createdAt(),
-    updatedAt: ms("updated_at")
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (t) => [
-    index("code_threads_instance_idx").on(t.instanceId, t.updatedAt),
-    index("code_threads_project_idx").on(t.projectId),
-    uniqueIndex("code_threads_native_idx").on(t.instanceId, t.nativeId),
-  ],
-);
-
-export const codeRuns = sqliteTable(
-  "code_runs",
-  {
-    id: id(),
-    threadId: text("thread_id")
-      .notNull()
-      .references((): AnySQLiteColumn => codeThreads.id, { onDelete: "cascade" }),
-    seq: integer("seq").notNull(),
-    trigger: text("trigger").$type<"owner" | "workflow" | "bot">().notNull(),
-    workflow: text("workflow"),
-    event: text("event").notNull().default("{}"),
-    status: text("status").$type<RunStatus>().notNull(),
-    checkpointSeq: integer("checkpoint_seq"),
-    report: text("report"),
-    costUsd: real("cost_usd"),
-    startedAt: ms("started_at")
-      .notNull()
-      .$defaultFn(() => new Date()),
-    endedAt: ms("ended_at"),
-  },
-  (t) => [uniqueIndex("code_runs_seq_idx").on(t.threadId, t.seq)],
-);
-
-export const codeProjects = sqliteTable(
-  "code_projects",
-  {
-    id: id(),
-    name: text("name").notNull(),
-    repoOwner: text("repo_owner").notNull(),
-    repoName: text("repo_name").notNull(),
-    transport: text("transport").$type<"gh" | "app">().notNull().default("gh"),
-    baseBranch: text("base_branch").notNull(),
-    checkoutPath: text("checkout_path").notNull(),
-    installationId: integer("installation_id"),
-    defaultInstanceId: text("default_instance_id"),
-    defaultModel: text("default_model"),
-    settings: text("settings").notNull().default("{}"),
-    createdAt: createdAt(),
-    updatedAt: ms("updated_at")
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (t) => [uniqueIndex("code_projects_repo_idx").on(t.repoOwner, t.repoName)],
-);
-
-export const codePullRequests = sqliteTable(
-  "code_pull_requests",
-  {
-    id: id(),
-    threadId: text("thread_id").notNull(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => codeProjects.id, { onDelete: "cascade" }),
-    number: integer("number").notNull(),
-    url: text("url").notNull(),
-    title: text("title").notNull().default(""),
-    headRef: text("head_ref").notNull(),
-    headSha: text("head_sha"),
-    baseRef: text("base_ref").notNull(),
-    state: text("state").$type<"open" | "closed" | "merged">().notNull().default("open"),
-    draft: bool("draft").notNull().default(true),
-    snapshot: text("snapshot"),
-    syncedAt: ms("synced_at"),
-    autofix: bool("autofix").notNull().default(false),
-    loopStatus: text("loop_status").$type<AutofixStatus>().notNull().default("off"),
-    loopReason: text("loop_reason"),
-    loopChangedAt: ms("loop_changed_at"),
-    loopHeadSha: text("loop_head_sha"),
-    passesWithoutOwner: integer("passes_without_owner").notNull().default(0),
-    ownerInputAt: ms("owner_input_at"),
-    pendingJobId: text("pending_job_id"),
-    stalledNotifiedSha: text("stalled_notified_sha"),
-    yoloMethod: text("yolo_method").$type<"merge" | "squash" | "rebase">(),
-    yoloWaiting: text("yolo_waiting"),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    uniqueIndex("code_pull_requests_number_idx").on(t.projectId, t.number),
-    uniqueIndex("code_pull_requests_open_idx")
-      .on(t.threadId)
-      .where(sql`state = 'open'`),
-    index("code_pull_requests_thread_idx").on(t.threadId, t.createdAt),
-  ],
-);
-
-export const codePrComments = sqliteTable("code_pr_comments", {
-  id: integer("id").primaryKey(),
-  pullId: text("pull_id")
-    .notNull()
-    .references(() => codePullRequests.id, { onDelete: "cascade" }),
-  passId: text("pass_id"),
-  createdAt: createdAt(),
-});
-
-export const codeAutofixPasses = sqliteTable(
-  "code_autofix_passes",
-  {
-    id: id(),
-    pullId: text("pull_id")
-      .notNull()
-      .references(() => codePullRequests.id, { onDelete: "cascade" }),
-    trigger: text("trigger").notNull(),
-    stateHash: text("state_hash").notNull(),
-    items: text("items").notNull().default("[]"),
-    status: text("status").$type<AutofixPassStatus>().notNull(),
-    startSha: text("start_sha"),
-    pushedSha: text("pushed_sha"),
-    startCostUsd: real("start_cost_usd"),
-    costUsd: real("cost_usd"),
-    outcome: text("outcome"),
-    detail: text("detail"),
-    createdAt: createdAt(),
-    startedAt: ms("started_at"),
-    finishedAt: ms("finished_at"),
-  },
-  (t) => [
-    uniqueIndex("code_autofix_passes_hash_idx").on(t.pullId, t.stateHash),
-    index("code_autofix_passes_pull_idx").on(t.pullId, t.createdAt),
-  ],
-);
-
-export const codeCheckpoints = sqliteTable(
-  "code_checkpoints",
-  {
-    id: id(),
-    threadId: text("thread_id").notNull(),
-    seq: integer("seq").notNull(),
-    sha: text("sha").notNull(),
-    headSha: text("head_sha").notNull(),
-    reason: text("reason").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("code_checkpoints_seq_idx").on(t.threadId, t.seq)],
-);
-
-export const codePrEvents = sqliteTable("code_pr_events", {
-  deliveryId: text("delivery_id").primaryKey(),
-  event: text("event").notNull(),
-  pullId: text("pull_id"),
-  receivedAt: createdAt(),
-});
-
-export const codeReviewViewed = sqliteTable(
-  "code_review_viewed",
-  {
-    threadId: text("thread_id").notNull(),
-    path: text("path").notNull(),
-    contentHash: text("content_hash").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [primaryKey({ columns: [t.threadId, t.path] })],
-);
-
-export const codeReviewDrafts = sqliteTable(
-  "code_review_drafts",
-  {
-    id: id(),
-    threadId: text("thread_id").notNull(),
-    path: text("path").notNull(),
-    side: text("side").$type<"old" | "new">().notNull().default("new"),
-    startLine: integer("start_line").notNull(),
-    endLine: integer("end_line").notNull(),
-    quote: text("quote").notNull().default(""),
-    body: text("body").notNull(),
-    target: text("target").$type<"agent" | "github">().notNull().default("agent"),
-    createdAt: createdAt(),
-    sentAt: ms("sent_at"),
-  },
-  (t) => [index("code_review_drafts_thread_idx").on(t.threadId, t.sentAt)],
-);
-
-export const codeFindings = sqliteTable(
-  "code_findings",
-  {
-    id: id(),
-    reviewId: text("review_id")
-      .notNull()
-      .references((): AnySQLiteColumn => codeReviews.id, { onDelete: "cascade" }),
-    severity: text("severity").$type<"bug" | "test" | "nit" | "question">().notNull(),
-    title: text("title").notNull(),
-    body: text("body").notNull(),
-    path: text("path").notNull(),
-    line: integer("line").notNull(),
-    state: text("state").$type<"open" | "added" | "dismissed">().notNull().default("open"),
-    headSha: text("head_sha").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [index("code_findings_review_idx").on(t.reviewId, t.state)],
-);
-
-export const codeReviews = sqliteTable(
-  "code_reviews",
-  {
-    id: id(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => codeProjects.id, { onDelete: "cascade" }),
-    number: integer("number").notNull(),
-    url: text("url").notNull(),
-    title: text("title").notNull().default(""),
-    author: text("author").notNull().default(""),
-    headRef: text("head_ref").notNull(),
-    baseRef: text("base_ref").notNull(),
-    headSha: text("head_sha").notNull(),
-    fromFork: bool("from_fork").notNull().default(false),
-    mine: bool("mine").notNull().default(false),
-    reviewedSha: text("reviewed_sha"),
-    worktree: text("worktree"),
-    threadId: text("thread_id"),
-    brief: text("brief"),
-    reviewingSince: ms("reviewing_since"),
-    archivedAt: ms("archived_at"),
-    createdAt: createdAt(),
-    updatedAt: ms("updated_at")
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (t) => [
-    uniqueIndex("code_reviews_pull_idx").on(t.projectId, t.number),
-    index("code_reviews_thread_idx").on(t.threadId),
-  ],
-);
-
-export const codeHandoffs = sqliteTable(
-  "code_handoffs",
-  {
-    id: id(),
-    botId: text("bot_id")
-      .notNull()
-      .references(() => bots.id, { onDelete: "cascade" }),
-    threadId: text("thread_id"),
-    title: text("title"),
-    task: text("task").notNull(),
-    cwd: text("cwd"),
-    conversationId: text("conversation_id"),
-    idempotencyKey: text("idempotency_key").notNull().unique(),
-    status: text("status").$type<HandoffStatus>().notNull(),
-    createdAt: createdAt(),
-    finishedAt: ms("finished_at"),
-  },
-  (t) => [
-    index("code_handoffs_thread_idx").on(t.threadId),
-    index("code_handoffs_bot_idx").on(t.botId, t.createdAt),
-  ],
-);
-
-export const codeHandoffFinishes = sqliteTable(
-  "code_handoff_finishes",
-  {
-    id: id(),
-    handoffId: text("handoff_id")
-      .notNull()
-      .references(() => codeHandoffs.id, { onDelete: "cascade" }),
-    requestId: text("request_id").notNull().unique(),
-    harness: text("harness").notNull(),
-    text: text("text").notNull(),
-    createdAt: createdAt(),
-    deliveredAt: ms("delivered_at"),
-  },
-  (t) => [index("code_handoff_finishes_delivered_idx").on(t.deliveredAt)],
-);
-
 export const botSkills = sqliteTable(
   "bot_skills",
   {
@@ -455,6 +169,7 @@ export const botSkills = sqliteTable(
     skillId: text("skill_id")
       .notNull()
       .references(() => skills.id, { onDelete: "cascade" }),
+    enabled: bool("enabled").notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
@@ -477,6 +192,7 @@ export const connections = sqliteTable("connections", {
   disabledTools: text("disabled_tools").notNull().default("[]"),
   secretRef: text("secret_ref"),
   secretItemId: text("secret_item_id"),
+  allBots: bool("all_bots").notNull().default(true),
   ...timestamps,
 });
 
@@ -489,6 +205,7 @@ export const botConnections = sqliteTable(
     connectionId: text("connection_id")
       .notNull()
       .references(() => connections.id, { onDelete: "cascade" }),
+    enabled: bool("enabled").notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
@@ -638,15 +355,23 @@ export const routines = sqliteTable(
       .references(() => bots.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     prompt: text("prompt").notNull(),
+    action: text("action").$type<RoutineAction>().notNull().default("ask"),
+    request: text("request"),
     schedule: text("schedule", { mode: "json" }).$type<unknown>().notNull(),
+    tz: text("tz"),
+    ends: text("ends", { mode: "json" }).$type<unknown>(),
+    runCount: integer("run_count").notNull().default(0),
+    check: text("check", { mode: "json" }).$type<unknown>(),
+    checkState: text("check_state", { mode: "json" }).$type<unknown>(),
+    tools: text("tools", { mode: "json" }).$type<string[]>(),
+    model: text("model"),
     enabled: bool("enabled").notNull().default(true),
     nextRunAt: ms("next_run_at"),
-    pendingJobId: text("pending_job_id").unique(),
     sourceKey: text("source_key").unique(),
-    conversationId: text("conversation_id").unique(),
     blockedStreak: integer("blocked_streak").notNull().default(0),
     pausedReason: text("paused_reason"),
     hookTokenHash: text("hook_token_hash").unique(),
+    hookSecretEnc: text("hook_secret_enc"),
     progress: text("progress"),
     ...timestamps,
   },
@@ -671,6 +396,50 @@ export const memories = sqliteTable(
     ...timestamps,
   },
   (t) => [index("memories_bot_id_status_category_idx").on(t.botId, t.status, t.category)],
+);
+
+export const memoryPages = sqliteTable(
+  "memory_pages",
+  {
+    id: id(),
+    scope: text("scope").notNull(),
+    scopeKey: text("scope_key").notNull(),
+    botId: text("bot_id").references(() => bots.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    summary: text("summary").notNull().default(""),
+    content: text("content").notNull().default(""),
+    revision: integer("revision").notNull().default(1),
+    lastSource: text("last_source").notNull().default("user"),
+    lastConversationId: text("last_conversation_id"),
+    deletedAt: ms("deleted_at"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("memory_pages_scope_key_path_unique").on(t.scopeKey, t.path),
+    index("memory_pages_bot_id_deleted_idx").on(t.botId, t.deletedAt),
+  ],
+);
+
+export const memoryRevisions = sqliteTable(
+  "memory_revisions",
+  {
+    id: id(),
+    pageId: text("page_id")
+      .notNull()
+      .references(() => memoryPages.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    source: text("source").notNull(),
+    reason: text("reason").notNull().default(""),
+    previousContent: text("previous_content").notNull().default(""),
+    content: text("content").notNull().default(""),
+    previousSummary: text("previous_summary").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    conversationId: text("conversation_id"),
+    createdAt: ms("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index("memory_revisions_page_id_revision_idx").on(t.pageId, t.revision)],
 );
 
 export const promptRevisions = sqliteTable(
@@ -698,14 +467,13 @@ export const routineRuns = sqliteTable(
     status: text("status").$type<RoutineRunStatus>().notNull(),
     trigger: text("trigger").$type<RoutineTrigger>().notNull().default("schedule"),
     requestId: text("request_id").notNull().unique(),
-    submittedAt: ms("submitted_at"),
     startedAt: ms("started_at"),
     finishedAt: ms("finished_at"),
     output: text("output"),
     error: text("error"),
     conversationId: text("conversation_id"),
     tokens: integer("tokens"),
-    messages: integer("messages"),
+    checkState: text("check_state", { mode: "json" }).$type<unknown>(),
   },
   (t) => [
     unique("routine_runs_routine_id_scheduled_for_unique").on(t.routineId, t.scheduledFor),
@@ -897,6 +665,15 @@ export const memoriesRelations = relations(memories, ({ one, many }) => ({
   superseding: many(memories, { relationName: "supersession" }),
 }));
 
+export const memoryPagesRelations = relations(memoryPages, ({ one, many }) => ({
+  bot: one(bots, { fields: [memoryPages.botId], references: [bots.id] }),
+  revisions: many(memoryRevisions),
+}));
+
+export const memoryRevisionsRelations = relations(memoryRevisions, ({ one }) => ({
+  page: one(memoryPages, { fields: [memoryRevisions.pageId], references: [memoryPages.id] }),
+}));
+
 export type Task = typeof tasks.$inferSelect;
 export type Bot = typeof bots.$inferSelect;
 export type BotChat = typeof botChats.$inferSelect;
@@ -911,18 +688,11 @@ export type VaultValue = typeof vaultValues.$inferSelect;
 export type Upload = typeof uploads.$inferSelect;
 export type Routine = typeof routines.$inferSelect;
 export type Memory = typeof memories.$inferSelect;
+export type MemoryPageRow = typeof memoryPages.$inferSelect;
+export type MemoryRevisionRow = typeof memoryRevisions.$inferSelect;
+export type SkillRevisionRow = typeof skillRevisions.$inferSelect;
 export type RoutineRun = typeof routineRuns.$inferSelect;
 export type LlmCall = typeof llmCalls.$inferSelect;
-export type CodeThreadRow = typeof codeThreads.$inferSelect;
-export type CodeRunRow = typeof codeRuns.$inferSelect;
-export type CodeFindingRow = typeof codeFindings.$inferSelect;
-export type CodeHandoff = typeof codeHandoffs.$inferSelect;
-export type CodeProjectRow = typeof codeProjects.$inferSelect;
-export type CodeReviewRow = typeof codeReviews.$inferSelect;
-export type CodePullRow = typeof codePullRequests.$inferSelect;
-export type CodeAutofixPass = typeof codeAutofixPasses.$inferSelect;
-export type CodeReviewDraft = typeof codeReviewDrafts.$inferSelect;
-export type CodeCheckpoint = typeof codeCheckpoints.$inferSelect;
 export type BotGuest = typeof botGuests.$inferSelect;
 export type ProviderRow = typeof providers.$inferSelect;
 export type ModelRowRecord = typeof models.$inferSelect;

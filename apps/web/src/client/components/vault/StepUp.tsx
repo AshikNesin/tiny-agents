@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { KeyRound } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -62,6 +70,8 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     return undefined;
   }, []);
 
+  const stepUp = useMemo(() => ({ run }), [run]);
+
   const confirm = async (how: "password" | "passkey") => {
     setBusy(true);
     try {
@@ -76,7 +86,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <StepUpContext.Provider value={{ run }}>
+    <StepUpContext.Provider value={stepUp}>
       {children}
       <Dialog open={open} onOpenChange={(next) => !next && settle(false)}>
         <DialogContent className="sm:max-w-sm">

@@ -5,7 +5,7 @@ import groot.mobile.data.api.ToolStatus
 
 enum class ToolPhase { Pending, Running, Waiting, Done, Failed }
 
-enum class ToolCard { Approval, VaultApproval, Credentials, Takeover, Question, AskedQuestions, BotHandoff, CodeHandoff }
+enum class ToolCard { Approval, VaultApproval, Credentials, Takeover, Question, AskedQuestions, BotHandoff, CodeHandoff, Artifact }
 
 data class ToolCallView(
     val phase: ToolPhase,
@@ -46,6 +46,7 @@ private fun cardOf(call: ToolCall, readOnly: Boolean): ToolCard? {
     }
     if (call.name == "message_bot") return ToolCard.BotHandoff
     if (call.code != null) return ToolCard.CodeHandoff
+    if (call.artifact != null && call.status == ToolStatus.Done) return ToolCard.Artifact
     return null
 }
 

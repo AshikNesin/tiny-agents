@@ -12,7 +12,6 @@ import {
   UserIcon,
   WrenchIcon,
 } from "lucide-react";
-import { Streamdown } from "streamdown";
 import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Button } from "@groot/ui/button";
 import { Checkbox } from "@groot/ui/checkbox";
@@ -27,7 +26,7 @@ import type {
   TraceSessionDetail,
   TraceTurn,
 } from "../../../shared/api/traces";
-import { markdownComponents } from "../../lib/markdown";
+import { Markdown } from "../../lib/markdown";
 import { stepTitle, type ToolLabelCatalog } from "../../lib/tool-call-text";
 import { useToolLabels } from "../../lib/use-tool-labels";
 import {
@@ -41,7 +40,8 @@ import {
 } from "../../components/ui/trace";
 import { useTraceSession } from "../../queries/traces";
 import { countEvents, shows, toolDisplayName, type FilterKey } from "./filters";
-import { formatCost, formatDuration, formatTime, formatTokens, dayLabel } from "./format";
+import { formatCost, formatDuration, formatTokens } from "../../lib/format";
+import { formatTime, dayLabel } from "./format";
 import { HARNESS_LABEL, KIND_LABEL } from "./Traces";
 
 function chatLink(session: TraceSession): string | undefined {
@@ -254,7 +254,7 @@ function EventRow({ event, labels }: { event: TraceEvent; labels: ToolLabelCatal
     case "response":
       return (
         <div className="chat-md min-w-0 py-1 text-sm" data-testid="trace-response">
-          <Streamdown components={markdownComponents}>{event.text}</Streamdown>
+          <Markdown>{event.text}</Markdown>
         </div>
       );
     case "thinking":
@@ -391,7 +391,8 @@ function SessionTrace({ detail }: { detail: TraceSessionDetail }) {
 
 export function TraceDetailPage() {
   const { id = "" } = useParams();
-  const { data, loadError, refresh } = useTraceSession(id);
+  const resource = useTraceSession(id);
+  const data = resource.latest;
   const session = data?.session;
   const link = session ? chatLink(session) : undefined;
   const breadcrumb = (
@@ -420,25 +421,25 @@ export function TraceDetailPage() {
       }
       actions={
         link ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link to={link}>Open chat</Link>
+          <Button variant="outline" size="sm" render={<Link to={link} />}>
+            Open chat
           </Button>
         ) : undefined
       }
     >
-      {loadError ? (
+      {resource.status === "failed" ? (
         <ErrorState
-          title={loadError}
+          title={resource.loadError}
           action={
-            <Button variant="outline" onClick={() => void refresh()}>
+            <Button variant="outline" onClick={() => void resource.refresh()}>
               Try again
             </Button>
           }
         />
-      ) : !data ? (
+      ) : resource.status === "loading" ? (
         <SkeletonList />
       ) : (
-        <SessionTrace detail={data} />
+        <SessionTrace detail={resource.data} />
       )}
     </PageLayout>
   );

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { db, botSkills, bots, routines, skills } from "../../../../apps/web/src/server/db";
+import { db, botSkills, bots, skills } from "../../../../apps/web/src/server/db";
+import { seedRoutineRun } from "../../fixtures";
 import {
   chatOwner,
   conversationOwner,
-  isRoutineConversation,
   isUnattended,
 } from "../../../../apps/web/src/server/api/bots/bots.owner";
 import { browserTargetForConversation } from "../../../../apps/web/src/server/api/bots/browser.targets";
@@ -30,16 +30,15 @@ async function seed() {
     })
     .returning();
   botIds.push(bot!.id);
-  const [routine] = await db
-    .insert(routines)
-    .values({
+  const routine = await seedRoutineRun(
+    {
       botId: bot!.id,
       name: "digest",
       prompt: "Do it.",
       schedule: { kind: "interval", minutes: 60 },
-      conversationId: String(chat + 1),
-    })
-    .returning();
+    },
+    chat + 1,
+  );
   return { bot: bot!, routine: routine!, chat, routineConversation: chat + 1 };
 }
 
@@ -68,8 +67,6 @@ describe("conversationOwner", () => {
     expect(await conversationOwner(chat + 2)).toBeUndefined();
     expect(await chatOwner(chat)).toEqual(fields);
     expect(await chatOwner(routineConversation)).toBeUndefined();
-    expect(await isRoutineConversation(chat)).toBe(false);
-    expect(await isRoutineConversation(routineConversation)).toBe(true);
   });
 });
 
@@ -84,6 +81,18 @@ describe("isUnattended", () => {
     expect(await isUnattended(chat, reader({ text: "hi", peer: { kind: "message" } }))).toBe(true);
     const known = await conversationOwner(routineConversation);
     expect(await isUnattended(routineConversation, owner, known)).toBe(true);
+  });
+});
+
+describe("a conversation driven by an outside caller", () => {
+  it("is attended, though nobody has written a message in it", async () => {
+    const { chat } = await seed();
+    const bot = (await conversationOwner(chat))!.bot;
+    const nobodyWrote = { readChat: vi.fn(async () => ({ messages: [] }) as never) };
+    expect(await isUnattended(chat + 2, nobodyWrote, { kind: "chat", bot })).toBe(true);
+    expect(
+      await isUnattended(chat + 2, nobodyWrote, { kind: "outside", bot, caller: "api_key:1" }),
+    ).toBe(false);
   });
 });
 

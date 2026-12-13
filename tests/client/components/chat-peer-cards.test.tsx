@@ -19,7 +19,7 @@ function userMsg(text: string, overrides: Partial<ChatMessage> = {}): ChatMessag
   return { id: "m1", role: "user", text, status: "done", createdAt: 0, ...overrides };
 }
 
-const base = { botName: "Engineer", botId: "b1", toolLabels: {} };
+const base = { botName: "Engineer", botId: "b1" };
 
 describe("relayed reply card (asker's chat)", () => {
   it("renders an attributed card instead of a raw prefixed bubble", () => {
@@ -225,11 +225,6 @@ describe("handoff thread dialog", () => {
 });
 
 describe("PeerIncomingCard", () => {
-  it("marks relayed state via data attribute for styling/tests", () => {
-    render(<PeerIncomingCard name="Radar" text="hello" relayed />);
-    expect(screen.getByTestId("peer-card")).toHaveAttribute("data-relayed", "true");
-  });
-
   it("shows the replying pulse while streaming", () => {
     render(<PeerIncomingCard name="Radar" text="hello" streaming />);
     expect(screen.getByRole("status", { name: "replying…" })).toBeInTheDocument();

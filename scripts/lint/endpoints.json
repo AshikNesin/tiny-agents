@@ -1,0 +1,51 @@
+{
+  "$comment": "The endpoint ratchet (docs/adr/0056-an-endpoint-is-declared-once.md). `converted` lists each feature whose endpoints are descriptors, with the paths lint R26 (scripts/lint/repo-plugin.mjs, scoped in scripts/lint/boundaries.ts) holds to routes().on() and client(). `exceptions` names each hand-written registration that stays one, by file and site, with the reason routes().on() does not fit it; R26 and `pnpm check:endpoints` (scripts/check-endpoint-ratchet.ts) allow those and fail an exception the code no longer has or one without a reason. `unconverted` lists any other hand-written registration or apiClient call left; the check fails a site not listed in either, an entry the code no longer has, and an `unconverted` total that grows against the base branch.",
+  "converted": {
+    "artifacts": [
+      "apps/web/src/server/api/artifacts/**",
+      "apps/web/src/client/lib/artifacts-api.ts"
+    ],
+    "routines": ["apps/web/src/server/api/routines/**", "apps/web/src/client/lib/routines-api.ts"],
+    "memories": ["apps/web/src/server/api/memories/**", "apps/web/src/client/lib/memories-api.ts"],
+    "people": ["apps/web/src/server/api/people/**", "apps/web/src/client/lib/people-api.ts"],
+    "push": [
+      "apps/web/src/server/api/notifications/push.routes.ts",
+      "apps/web/src/client/lib/push-api.ts"
+    ],
+    "uploads": ["apps/web/src/server/api/uploads/**", "apps/web/src/client/lib/uploads-api.ts"],
+    "traces": ["apps/web/src/server/api/traces/**", "apps/web/src/client/lib/traces-api.ts"],
+    "models": ["apps/web/src/server/api/models/**", "apps/web/src/client/lib/models-api.ts"],
+    "skills": ["apps/web/src/server/api/skills/**", "apps/web/src/client/lib/skills-api.ts"],
+    "tasks": ["apps/web/src/server/api/tasks/**", "apps/web/src/client/lib/tasks-api.ts"],
+    "dictation": [
+      "apps/web/src/server/api/dictation/**",
+      "apps/web/src/client/lib/dictation-api.ts"
+    ],
+    "system": ["apps/web/src/server/api/system/**", "apps/web/src/client/lib/updates-api.ts"],
+    "terminal": ["apps/web/src/server/api/terminal/**", "apps/web/src/client/lib/terminal-api.ts"],
+    "live": ["apps/web/src/server/api/live/**", "apps/web/src/client/lib/live-api.ts"],
+    "connections": [
+      "apps/web/src/server/api/connections/**",
+      "apps/web/src/client/lib/connections-api.ts"
+    ],
+    "vault": ["apps/web/src/server/api/vault/**", "apps/web/src/client/lib/vault-api.ts"],
+    "bots": ["apps/web/src/server/api/bots/**", "apps/web/src/client/lib/bots-api.ts"],
+    "code": [
+      "apps/web/src/server/api/code/code.routes.ts",
+      "apps/web/src/server/api/code/code.webhook.ts",
+      "apps/web/src/client/lib/code/api.ts"
+    ],
+    "code projects": [
+      "apps/web/src/server/api/code/code.projects.routes.ts",
+      "apps/web/src/client/lib/code/projects.ts"
+    ],
+    "pulls": ["apps/web/src/server/api/pulls/**", "apps/web/src/client/lib/pulls-api.ts"],
+    "reviews": ["apps/web/src/server/api/reviews/**", "apps/web/src/client/lib/reviews-api.ts"]
+  },
+  "exceptions": {
+    "apps/web/src/server/api/bots/bots.streams.ts": {
+      "GET \"/streams\"": "A tab's streams over one connection is an SSE stream: it answers with text/event-stream, which the client reads through subscribeSse, not a JSON reply (ADR 0061)."
+    }
+  },
+  "unconverted": {}
+}

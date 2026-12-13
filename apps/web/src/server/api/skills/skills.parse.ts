@@ -1,10 +1,28 @@
+import { parseEach, parseJson } from "@tiny-agents/std";
+import { z } from "zod";
 import { SKILL_NAME } from "@tiny-agents/agent";
 import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
 import type { ParsedSkill, SkillFile } from "../../../shared/api/skills";
 
 export const MAX_FILES = 50;
 export const MAX_FILE_BYTES = 200_000;
 const MAX_TOTAL_BYTES = 1_000_000;
+const skillFileSchema: z.ZodType<SkillFile> = z.object({ path: z.string(), content: z.string() });
+
+export function skillFiles(raw: string): SkillFile[] {
+  try {
+    return parseEach(
+      parseJson("A skill's stored files", raw, z.array(z.unknown())),
+      skillFileSchema,
+      (_value, problem) =>
+        logger.warn({ problem }, "Skipped a skill file that does not fit its shape"),
+    );
+  } catch {
+    return [];
+  }
+}
+
 const SCRIPT = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|bat|exe)$/i;
 
 function frontmatter(raw: string): { fields: Record<string, string>; body: string } {
@@ -25,6 +43,13 @@ function frontmatter(raw: string): { fields: Record<string, string>; body: strin
     fields[k] = v.replace(/^(['"])([\s\S]*)\1$/, "$2");
   }
   return { fields, body: match[2] };
+}
+
+export function skillHeading(raw: string): { name: string; description: string } | undefined {
+  const { fields } = frontmatter(raw);
+  const name = fields.name?.trim() ?? "";
+  const description = fields.description?.trim() ?? "";
+  return SKILL_NAME.test(name) && description ? { name, description } : undefined;
 }
 
 export function parseSkillMarkdown(raw: string, files: SkillFile[] = []): ParsedSkill {

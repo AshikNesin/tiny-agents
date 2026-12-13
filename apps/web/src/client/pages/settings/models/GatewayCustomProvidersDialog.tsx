@@ -39,11 +39,9 @@ function savedProviders(account: Account): CustomProvider[] {
 export function GatewayCustomProvidersDialog({
   account,
   onClose,
-  onChanged,
 }: {
   account: Account;
   onClose: () => void;
-  onChanged: () => void;
 }) {
   const { run } = useStepUp();
   const { updateConnection, addModel } = useModelMutations();
@@ -70,7 +68,6 @@ export function GatewayCustomProvidersDialog({
         }),
       );
       if (!saved) return;
-      onChanged();
       const { available } = await refresh.mutateAsync(account.id);
       const slugs = customProviders.map((p) => `${p.slug}/`);
       const custom = available.filter((m) => slugs.some((slug) => m.upstreamId.startsWith(slug)));
@@ -100,7 +97,6 @@ export function GatewayCustomProvidersDialog({
         ),
       );
       toast.success(`Added ${chosen.size} model${chosen.size === 1 ? "" : "s"}`);
-      onChanged();
       onClose();
     } catch (error) {
       toast.error(errorMessage(error, "Couldn't add the models"));

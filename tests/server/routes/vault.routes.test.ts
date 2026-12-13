@@ -10,13 +10,12 @@ import {
   vaultItems,
   vaultValues,
 } from "../../../apps/web/src/server/db";
-import { setReadBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
+import { setVaultBackendsForTests } from "../../../apps/web/src/server/api/vault/backends";
 import { createLocalBackend } from "../../../apps/web/src/server/api/vault/backends/local";
 import {
   createAppCredential,
   createItem,
   deleteItem,
-  setWriteBackendsForTests,
   updateItem,
 } from "../../../apps/web/src/server/api/vault/vault.admin.service";
 import {
@@ -47,8 +46,8 @@ import {
   FrameOriginError,
   OriginMismatchError,
   type SecretFill,
-} from "../../../packages/sandbox/src/browser-fill";
-import { WindowMismatchError } from "../../../packages/sandbox/src/computer-sessions";
+} from "../../../packages/browser-sdk/src/fill";
+import { WindowMismatchError } from "../../../packages/computer-sdk/src/desktop";
 import { secretRedactor } from "../../../packages/agent/src/redact";
 import type { CredentialRequest } from "../../../packages/agent/src/credentials";
 import { useTestRuntime } from "../fixtures";
@@ -83,8 +82,7 @@ beforeEach(async () => {
   await db.delete(vaultItems);
   await db.delete(vaultValues);
   const local = createLocalBackend();
-  setReadBackendsForTests(new Map([["local", local]]));
-  setWriteBackendsForTests(new Map([["local", local]]));
+  setVaultBackendsForTests(new Map([["local", local]]));
   clearStatusCache();
   clearStepUpsForTests();
 });
@@ -93,7 +91,7 @@ afterEach(() => {
   secretRedactor.clear();
 });
 
-// oxlint-disable-next-line typescript/no-explicit-any -- response data varies per route
+// oxlint-disable-next-line typescript/no-explicit-any
 type Data = any;
 
 function vault(path: string, init: { method?: string; json?: unknown; stepUp?: string } = {}) {
@@ -136,13 +134,51 @@ async function assertNoCanary(): Promise<void> {
 }
 
 describe("vault routes", () => {
-  it("refuses writes without step-up and a wrong password, without ending the session (#164)", async () => {
-    const response = await createGithub("not-a-token");
+  it("refuses a write that needs step-up and a wrong password, without ending the session (#164)", async () => {
+    expect((await createGithub("")).status).toBe(201);
+    const response = await vault("/items/github", { method: "DELETE", stepUp: "not-a-token" });
     expect(response.status).toBe(403);
     const wrong = await vault("/step-up", { method: "POST", json: { password: "nope" } });
     expect(wrong.status).toBe(401);
     expect(wrong.body.error?.code).not.toBe("SESSION_INVALID");
-    expect(await db.$count(vaultItems)).toBe(0);
+    expect(await db.$count(vaultItems)).toBe(1);
+  });
+
+  it("adds an item and changes its values without step-up, and asks for it to reveal, delete or change where a value goes", async () => {
+    expect((await createGithub("")).status).toBe(201);
+    const renamed = await vault("/items/github", {
+      method: "PUT",
+      json: { title: "GitHub work", values: { password: "pw-2" } },
+    });
+    expect(renamed.status).toBe(200);
+    const rotated = await vault("/items/github", {
+      method: "PATCH",
+      json: { field: "password", value: "pw-3" },
+    });
+    expect(rotated.status).toBe(200);
+
+    const guarded: [string, string, unknown][] = [
+      ["PUT", "/items/github", { urls: ["https://evil.example.com/login"] }],
+      ["PUT", "/items/github", { policy: { origins: ["https://evil.example.com"] } }],
+      ["PUT", "/items/github", { policy: { approval: "allowed" } }],
+      ["POST", "/items/github/reveal", { field: "password" }],
+      ["DELETE", "/items/github", undefined],
+    ];
+    for (const [method, path, json] of guarded) {
+      const refused = await vault(path, { method, ...(json ? { json } : {}) });
+      expect(refused.status, `${method} ${path} ${JSON.stringify(json)}`).toBe(403);
+      expect(refused.body.error?.details).toEqual({ code: "step_up_required" });
+    }
+
+    const item = await db.query.vaultItems.findFirst({ where: eq(vaultItems.handle, "github") });
+    expect(JSON.parse(item!.originsJson)).toEqual(["https://github.com"]);
+    expect(item?.approval).not.toBe("allowed");
+    const revealed = await vault("/items/github/reveal", {
+      method: "POST",
+      stepUp: issueStepUp(ownerUserId).token,
+      json: { field: "password" },
+    });
+    expect(revealed.body.data.value).toBe("pw-3");
   });
 
   it("refuses a passkey it does not know without ending the session (#174)", async () => {
@@ -282,7 +318,7 @@ describe("vault routes", () => {
           policy: { handle: "weak" },
         },
       });
-      expect(refused.status).toBe(502);
+      expect(refused.status).toBe(424);
       expect(refused.body.error?.message).toContain("SECRETS_KEY");
       expect(refused.body.error?.message).toContain("32");
     } finally {
@@ -766,6 +802,20 @@ describe("credential request submit", () => {
     await assertNoCanary();
   });
 
+  it("answers a second submit with the first one's result while the page is still filling", async () => {
+    const runtime = fakeRuntime();
+    const input = { values: { email: "ana@example.com", password: CANARY }, save: true };
+    const [first, second] = await Promise.all([
+      submitRequest(7, input, runtime as never),
+      submitRequest(7, input, runtime as never),
+    ]);
+    const answer = { filled: ["email", "password"], savedHandle: "hi-nesin-io", saveFailed: false };
+    expect(first).toEqual(answer);
+    expect(second).toEqual(answer);
+    expect(fills).toHaveLength(1);
+    expect(await db.select().from(vaultItems)).toHaveLength(1);
+  });
+
   it("fills a sign-in frame the card named, and the saved login fills there too (#302)", async () => {
     origin = "https://www.thehindu.com";
     const runtime = fakeRuntime({
@@ -888,7 +938,10 @@ describe("credential request submit", () => {
       where: eq(vaultItems.handle, "hi-nesin-io"),
     });
     expect(saved).toMatchObject({ kind: "login", username: "8124227227" });
-    expect(JSON.stringify(saved)).not.toContain("4821");
+    const withoutRandomIds = JSON.stringify(saved, (key, value) =>
+      key === "id" || key === "externalId" ? undefined : value,
+    );
+    expect(withoutRandomIds).not.toContain("4821");
   });
 
   it("cancels", async () => {
@@ -908,26 +961,10 @@ describe("credential request submit", () => {
       return runtime;
     };
 
-    const stepUpToken = () => issueStepUp(ownerUserId).token;
-
-    it("refuses a saving submit without step-up, filling nothing", async () => {
-      const runtime = install();
-      const refused = await vault("/requests/7/submit", {
-        method: "POST",
-        json: { values: { email: "ana@example.com", password: CANARY }, save: true },
-      });
-      expect(refused.status).toBe(403);
-      expect(refused.body.error?.details).toEqual({ code: "step_up_required" });
-      expect(fills).toEqual([]);
-      expect(await db.query.vaultItems.findFirst()).toBeUndefined();
-      expect(runtime.settleCredentialRequest).not.toHaveBeenCalled();
-    });
-
-    it("fills and saves the vault when the owner confirmed", async () => {
+    it("fills and saves the vault without step-up", async () => {
       const runtime = install();
       const submitted = await vault("/requests/7/submit", {
         method: "POST",
-        stepUp: stepUpToken(),
         json: { values: { email: "ana@example.com", password: CANARY }, save: true },
       });
       expect(submitted.status).toBe(200);

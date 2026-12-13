@@ -1,5 +1,6 @@
 import type { HarnessKind, InstanceId, ThreadId } from "./ids";
 import type { TranscriptItem } from "./items";
+import type { WorkPlace } from "./worker";
 
 export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";
 
@@ -96,6 +97,7 @@ export interface CreateThreadInput {
   effort?: string;
   permissionMode?: PermissionMode;
   attachments?: string[];
+  work?: WorkPlace;
 }
 
 export interface SendInput {
@@ -108,6 +110,13 @@ export interface SendInput {
 export interface Skill {
   name: string;
   description?: string;
+}
+
+export interface ToolChoice {
+  name: string;
+  label: string;
+  description: string;
+  connection: { slug: string; name: string };
 }
 
 export interface SlashCommand {

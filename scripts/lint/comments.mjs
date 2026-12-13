@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import micromatch from "micromatch";
 
-export const BASELINE_PATH = "scripts/lint/comment-baseline.json";
-
 const COMMENT_FILES = /\.(?:[cm]?[jt]sx?|kts?|css)$/;
 
 export const OUT_OF_SCOPE = [
@@ -17,7 +15,6 @@ export const OUT_OF_SCOPE = [
   "mobile/.groot/**",
   "site/demos/kit/**",
   "site/assets/**",
-  "apps/web/src/client/components/fluid/**",
   "packages/ui/src/command-menu.tsx",
   "mobile/android/kit/**",
   "mobile/android/build-logic/**",
@@ -30,7 +27,9 @@ export const OUT_OF_SCOPE = [
 const KEPT =
   /^[\s*!]*(?:eslint-|oxlint-|@ts-|biome-ignore|prettier-ignore|istanbul |c8 |v8 |@vite-ignore|webpack[A-Z]|[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__|<reference |@jsx|@license|@preserve|SPDX-|Copyright |@vitest-environment|react-doctor-disable|@suppress|noinspection|ktlint-disable|detekt:|language=|@formatter:|@tailwind |stylelint-|gitleaks:allow|Adapted from |Ported from |@deprecated)/i;
 
-export const isKeptComment = (value) => KEPT.test(value);
+const DIRECTIVE_REASON = /^[\s*]*(?:eslint|oxlint)-[\w-]+.*\s--\s/;
+
+export const isKeptComment = (value) => KEPT.test(value) && !DIRECTIVE_REASON.test(value);
 
 export const inScope = (file) =>
   COMMENT_FILES.test(file) && !micromatch.isMatch(file, OUT_OF_SCOPE);
@@ -123,8 +122,4 @@ async function commentValues(file, source = readFileSync(file, "utf8")) {
 
 export async function countComments(file, source) {
   return (await commentValues(file, source)).filter((value) => !isKeptComment(value)).length;
-}
-
-export function readBaseline(text = readFileSync(BASELINE_PATH, "utf8")) {
-  return JSON.parse(text);
 }

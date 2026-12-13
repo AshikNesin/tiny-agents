@@ -124,6 +124,8 @@ data class ToolCall(
     val code: CodeThread? = null,
     val questions: List<OwnerQuestion>? = null,
     val answers: List<OwnerAnswer>? = null,
+    val image: Boolean = false,
+    val artifact: ArtifactRef? = null,
 ) {
     companion object {
         fun from(json: JSONObject) = ToolCall(
@@ -134,6 +136,8 @@ data class ToolCall(
             output = json.stringOrNull("output"),
             durationMs = json.longOrNull("durationMs"),
             waitedMs = json.longOrNull("waitedMs"),
+            image = json.bool("image"),
+            artifact = json.objOrNull("artifact")?.let(ArtifactRef::from),
             taskId = json.intOrNull("taskId"),
             approval = json.stringOrNull("approval"),
             expiresAt = json.longOrNull("expiresAt"),
@@ -171,23 +175,15 @@ data class ToolCall(
             code = json.objOrNull("code")?.let {
                 CodeThread(it.string("threadId"), it.string("harness"), it.stringOrNull("title"), it.stringOrNull("cwd"), it.string("url"))
             },
-            questions = if (json.has("questions") && !json.isNull("questions")) {
-                json.arr("questions").mapObjects { q ->
-                    OwnerQuestion(
-                        question = q.string("question"),
-                        description = q.stringOrNull("description"),
-                        options = q.arr("options").mapObjects { o -> QuestionOption(o.string("label"), o.stringOrNull("description")) },
-                        multiple = q.bool("multiple"),
-                    )
-                }
-            } else {
-                null
+            questions = json.arrOrNull("questions")?.mapObjects { q ->
+                OwnerQuestion(
+                    question = q.string("question"),
+                    description = q.stringOrNull("description"),
+                    options = q.arr("options").mapObjects { o -> QuestionOption(o.string("label"), o.stringOrNull("description")) },
+                    multiple = q.bool("multiple"),
+                )
             },
-            answers = if (json.has("answers") && !json.isNull("answers")) {
-                json.arr("answers").mapObjects { a -> OwnerAnswer(a.arr("selected").strings(), a.stringOrNull("text")) }
-            } else {
-                null
-            },
+            answers = json.arrOrNull("answers")?.mapObjects { a -> OwnerAnswer(a.arr("selected").strings(), a.stringOrNull("text")) },
         )
     }
 }
@@ -209,6 +205,7 @@ data class ChatMessage(
     val marker: String? = null,
     val quiet: Boolean = false,
     val sent: List<String> = emptyList(),
+    val startedAt: Long? = null,
 ) {
     companion object {
         fun from(json: JSONObject) = ChatMessage(
@@ -219,11 +216,11 @@ data class ChatMessage(
                 else -> MessageRole.Assistant
             },
             text = json.string("text"),
-            attachments = json.arr("attachments").mapObjects(AttachmentRef::from),
+            attachments = json.arrOrNull("attachments")?.mapObjects(AttachmentRef::from).orEmpty(),
             requestId = json.stringOrNull("requestId"),
             peer = json.objOrNull("peer")?.let { ChatPeer(it.string("kind"), it.stringOrNull("name") ?: it.string("hostName")) },
             author = json.objOrNull("author")?.let { ChatAuthor(it.int("id"), it.string("name")) },
-            toolCalls = json.arr("toolCalls").mapObjects(ToolCall::from),
+            toolCalls = json.arrOrNull("toolCalls")?.mapObjects(ToolCall::from).orEmpty(),
             reasoning = json.stringOrNull("reasoning")?.takeIf { it.isNotEmpty() },
             status = when (json.string("status")) {
                 "streaming" -> MessageStatus.Streaming
@@ -236,8 +233,8 @@ data class ChatMessage(
             model = json.stringOrNull("model"),
             createdAt = json.long("createdAt"),
             marker = json.stringOrNull("marker"),
-            quiet = json.bool("quiet"),
-            sent = json.arr("sent").strings(),
+            quiet = json.boolOrNull("quiet") ?: false,
+            sent = json.arrOrNull("sent")?.strings().orEmpty(),
         )
     }
 }
@@ -349,11 +346,8 @@ sealed interface FeedEvent {
     companion object {
         fun from(json: JSONObject): FeedEvent? = when (json.string("type")) {
             "activity" ->
-                if (json.has("conversation")) {
-                    Activity(json.string("conversation"), json.bool("busy"), json.int("approvals"), json.int("questions"))
-                } else {
-                    BusySnapshot(json.arr("busy").strings().toSet())
-                }
+                json.stringOrNull("conversation")?.let { Activity(it, json.bool("busy"), json.int("approvals"), json.int("questions")) }
+                    ?: BusySnapshot(json.arr("busy").strings().toSet())
             "connection" -> Connection(json.string("id"), json.string("status"), json.stringOrNull("error"))
             "models.changed" -> ModelsChanged
             else -> null

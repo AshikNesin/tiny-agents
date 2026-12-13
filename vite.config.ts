@@ -4,9 +4,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { boundaryOverrides } from "./scripts/lint/boundaries";
+import { MODULE_MOCK_OR_FAKE_TIMERS, suitesMatching } from "./tests/isolated-suites";
 import { DurationSequencer } from "./tests/sequencer";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +27,10 @@ function getSentryRelease() {
     return undefined;
   }
 }
+
+const CLIENT_ISOLATED_SUITES = suitesMatching("tests/client", MODULE_MOCK_OR_FAKE_TIMERS).map(
+  (file) => `../../${file}`,
+);
 
 const release = getSentryRelease();
 const authToken = process.env.SENTRY_AUTH_TOKEN;
@@ -45,6 +51,20 @@ const aliases = [
   {
     find: "@tiny-agents/code/contracts",
     replacement: path.resolve(packagesDir, "code/src/contracts/index.ts"),
+  },
+  {
+    find: /^@novnc\/novnc$/,
+    replacement: createRequire(path.resolve(packagesDir, "live-view/package.json")).resolve(
+      "@novnc/novnc",
+    ),
+  },
+  {
+    find: "@tiny-agents/live-view/react",
+    replacement: path.resolve(packagesDir, "live-view/src/react/index.tsx"),
+  },
+  {
+    find: /^@tiny-agents\/live-view$/,
+    replacement: path.resolve(packagesDir, "live-view/src/index.ts"),
   },
   { find: "@", replacement: clientSrc },
 ];
@@ -90,6 +110,9 @@ export default defineConfig({
           ) {
             return "react-vendor";
           }
+          if (/node_modules\/(?:motion|motion-dom|motion-utils|framer-motion)\//.test(id)) {
+            return "motion";
+          }
         },
       },
     },
@@ -133,8 +156,6 @@ export default defineConfig({
       "dist/**",
       "node_modules/**",
       "mobile/**",
-      ".agents/skills/stageshow/**",
-      ".claude/skills/stageshow/**",
       "site/demos/kit/**",
       "site/assets/**",
       "scripts/demo/launch/assets/**",
@@ -215,7 +236,7 @@ export default defineConfig({
           "apps/web/src/client/components/Attachments.tsx",
           "apps/web/src/client/components/ChatComposer.tsx",
           "apps/web/src/client/components/chat-message/ToolRow.tsx",
-          "apps/web/src/client/components/fluid/ask-user-questions.tsx",
+          "packages/ui/vendor/fluid/ask-user-questions.tsx",
           "apps/web/src/client/components/ui/code-block.tsx",
           "apps/web/src/client/components/vault/PolicyForm.tsx",
           "apps/web/src/client/pages/code/CodeSettings.tsx",
@@ -251,8 +272,6 @@ export default defineConfig({
     ignorePatterns: [
       "**/CHANGELOG.md",
       "mobile/**",
-      ".agents/skills/stageshow/**",
-      ".claude/skills/stageshow/**",
       "site/demos/kit/**",
       "site/assets/**",
       "scripts/demo/launch/assets/**",
@@ -264,10 +283,26 @@ export default defineConfig({
 
   test: {
     sequence: { shuffle: true, sequencer: DurationSequencer },
-    include: ["../../tests/client/**/*.test.{ts,tsx}"],
-    exclude: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     setupFiles: ["../../tests/client/setup.ts"],
     alias: aliases,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "client",
+          include: ["../../tests/client/**/*.test.{ts,tsx}"],
+          exclude: CLIENT_ISOLATED_SUITES,
+          isolate: false,
+          unstubGlobals: true,
+          unstubEnvs: true,
+          setupFiles: [path.resolve(rootDir, "tests/client/shared-setup.ts")],
+        },
+      },
+      {
+        extends: true,
+        test: { name: "client:isolated", include: CLIENT_ISOLATED_SUITES },
+      },
+    ],
   },
 });

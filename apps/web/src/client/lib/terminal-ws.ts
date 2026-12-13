@@ -1,5 +1,5 @@
 import { ApiError } from "@groot/shell/lib/api";
-import { reconnectingSocket, type SocketState } from "./reconnecting-socket";
+import { reconnectingSocket, type SocketState } from "@tiny-agents/live-view";
 import { terminalApi } from "./terminal-api";
 
 export type TerminalConnectionState = SocketState;
@@ -59,7 +59,7 @@ export function connectTerminal(
 
   const socket = reconnectingSocket<{ path: string }, WebSocket>(
     {
-      ticket: () => terminalApi.ticket(name),
+      ticket: () => terminalApi.ticket({ params: { name } }),
       open: (ticket, events) => {
         const ws = new WebSocket(wsUrl(ticket.path, handlers.size?.() ?? null));
         ws.binaryType = "arraybuffer";
@@ -84,9 +84,7 @@ export function connectTerminal(
           ws.onmessage = null;
           ws.onclose = null;
           ws.onerror = null;
-          try {
-            ws.close();
-          } catch {}
+          ws.close();
           events.dropped();
         };
         const probe = () => {

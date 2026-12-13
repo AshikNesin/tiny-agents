@@ -4,6 +4,7 @@ import type { AgentRuntime } from "../../../packages/agent/src/index";
 import { app as appRoot } from "../../../apps/web/src/server/app-root";
 import { db, botGuests, bots, guests, uploads } from "../../../apps/web/src/server/db";
 import { isBotWatched } from "../../../apps/web/src/server/api/bots/bots.viewers";
+import { botChannel } from "../../../apps/web/src/server/api/bots/bots.channel";
 import { api, createTestApp } from "../helpers";
 import {
   authToken,
@@ -23,7 +24,7 @@ const guestToken = await authToken("access-guest@example.com", GUEST_ID);
 
 const app = createTestApp();
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 type Init = { method?: string; json?: unknown };
@@ -384,6 +385,31 @@ describe("live follows", () => {
       "models.changed",
     );
     expect(seen.map((event) => event.type)).toEqual(["activity", "models.changed"]);
+  });
+
+  it("tells a guest when a message is posted into a chat they follow, and only then", async () => {
+    const shared = await seedBot();
+    const hidden = await seedBot();
+    await share(shared.id);
+    const channel = botChannel(rt);
+    const post = (botId: string) =>
+      channel.post({
+        botId,
+        requestId: `post-${botId}`,
+        text: "**Digest**\n\nNew items.",
+        context: "",
+      });
+    const seen = await readSse(
+      "/api/v1/events",
+      guestToken,
+      () => {
+        void post(hidden.id).then(() => post(shared.id));
+      },
+      "chat.posted",
+    );
+    expect(seen.filter((event) => event.type === "chat.posted")).toEqual([
+      { type: "chat.posted", conversation: shared.conversationId },
+    ]);
   });
 
   it("counts only the owner's open chat as watched (S2)", async () => {

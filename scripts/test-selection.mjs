@@ -5,9 +5,10 @@ import { pathToFileURL } from "node:url";
 
 export const RUN_EVERYTHING = [
   /^tests\/server\/setup\.ts$/,
-  /^tests\/client\/setup\.ts$/,
+  /^tests\/client\/(shared-)?setup\.ts$/,
   /^tests\/test-clock\.ts$/,
   /^tests\/sequencer\.ts$/,
+  /^tests\/isolated-suites\.ts$/,
   /^tests\/server\/fixtures\//,
   /^tests\/server\/helpers\.ts$/,
   /(^|\/)vitest\.config[^/]*\.ts$/,
@@ -23,11 +24,21 @@ export const RUN_EVERYTHING = [
   /^scripts\/test-selection\.mjs$/,
 ];
 
-export function selection({ event, mergeBase, changedFiles }) {
+const REPO_TYPECHECK_INPUTS = [
+  ...RUN_EVERYTHING,
+  /^scripts\//,
+  /(^|\/)tsconfig[^/]*\.json$/,
+  /^tests\/kit-consumers\//,
+  /^packages\/ui\/src\/breadcrumb\.tsx$/,
+];
+
+const SUITES = { tests: RUN_EVERYTHING, "repo-typecheck": REPO_TYPECHECK_INPUTS };
+
+export function selection({ event, mergeBase, changedFiles, suite = "tests" }) {
   if (event !== "pull_request") {
     return { args: [], reason: `Full run: a ${event} event runs every test.` };
   }
-  const trigger = changedFiles.find((file) => RUN_EVERYTHING.some((pattern) => pattern.test(file)));
+  const trigger = changedFiles.find((file) => SUITES[suite].some((pattern) => pattern.test(file)));
   if (trigger) {
     return {
       args: [],
@@ -41,6 +52,11 @@ export function selection({ event, mergeBase, changedFiles }) {
 }
 
 function main() {
+  const suite = process.argv[2] ?? "tests";
+  if (!Object.hasOwn(SUITES, suite)) {
+    console.error(`Usage: test-selection.mjs [${Object.keys(SUITES).join(" | ")}]`);
+    process.exit(2);
+  }
   const event = process.env.GITHUB_EVENT_NAME ?? "local";
   let mergeBase = "";
   let changedFiles = [];
@@ -49,7 +65,7 @@ function main() {
     mergeBase = git("merge-base", `origin/${process.env.GITHUB_BASE_REF}`, "HEAD");
     changedFiles = git("diff", "--name-only", mergeBase, "HEAD").split("\n").filter(Boolean);
   }
-  const { args, reason } = selection({ event, mergeBase, changedFiles });
+  const { args, reason } = selection({ event, mergeBase, changedFiles, suite });
   console.error(reason);
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${reason}\n`);

@@ -10,15 +10,13 @@ export {
 } from "./feed";
 export {
   HarnessError,
-  badGateway,
+  upstreamFailed,
   badRequest,
   capabilityMissing,
   notFound,
   unavailable,
 } from "./errors";
-export * as shelley from "../drivers/shelley";
-export { createShelleyHarness, type ShelleyHarness } from "../drivers/shelley";
-export { createClaudeCodeHarness } from "../drivers/claude-code";
+export { createClaudeCodeHarness, type AppToolPort } from "../drivers/claude-code";
 export {
   createPiHarness,
   type PiChatEvent,
@@ -26,3 +24,9 @@ export {
   type PiPort,
   type PiThreadConfig,
 } from "../drivers/pi";
+export {
+  createWorkerHarness,
+  workOf,
+  type WorkerHarness,
+  type WorkerHarnessOptions,
+} from "./worker-harness";

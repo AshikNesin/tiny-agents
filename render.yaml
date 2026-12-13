@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: tiny-agents
+    runtime: image
+    image:
+      url: ghcr.io/ashiknesin/tiny-agents:latest
+    plan: starter
+    numInstances: 1
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "3000"
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1

@@ -7,22 +7,14 @@ import { Input } from "@groot/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { monoClass } from "@groot/ui/typography";
 import type { CredentialRequestView } from "../../../shared/api/vault";
+import { hostOf } from "../../lib/format";
 import { apiError } from "../../lib/vault-api";
 import { useVaultMutations } from "../../queries/vault";
-import { useStepUp } from "./StepUp";
-import { Switch } from "../ui/switch";
+import { Switch } from "@groot/ui/switch";
 import { SecretInput } from "./SecretInput";
 
 const MASKED = new Set(["password", "otp", "card_number", "cvc"]);
 const IDENTIFIERS = new Set(["username", "email", "tel"]);
-
-function hostOf(origin: string): string {
-  try {
-    return new URL(origin).host;
-  } catch {
-    return origin;
-  }
-}
 
 function minutesLeft(expiresAt: number): string {
   const minutes = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60_000));
@@ -39,7 +31,6 @@ export function CredentialRequestForm({
   onSettled?: () => void;
 }) {
   const mutations = useVaultMutations();
-  const { run: runWithStepUp } = useStepUp();
   const [values, setValues] = useState<Record<string, string>>({});
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -64,16 +55,7 @@ export function CredentialRequestForm({
     setBusy(true);
     const sending = save && canSave;
     try {
-      const result = await (sending
-        ? runWithStepUp(() =>
-            mutations.submitRequest.mutateAsync({
-              taskId,
-              values,
-              save: sending,
-            }),
-          )
-        : mutations.submitRequest.mutateAsync({ taskId, values, save: false }));
-      if (!result) return;
+      const result = await mutations.submitRequest.mutateAsync({ taskId, values, save: sending });
       setValues({});
       toast.success(
         result.savedHandle ? `Filled and saved as ${result.savedHandle}` : "Filled into the page",
@@ -149,11 +131,17 @@ export function CredentialRequestForm({
               ) : (
                 <Input
                   id={id}
-                  type={field.type === "email" ? "email" : "text"}
+                  type="text"
                   value={values[field.key] ?? ""}
                   onChange={(event) => set(event.target.value)}
                   autoComplete={field.autocomplete}
-                  inputMode={field.type === "expiry" ? "numeric" : undefined}
+                  inputMode={
+                    field.type === "expiry"
+                      ? "numeric"
+                      : field.type === "email"
+                        ? "email"
+                        : undefined
+                  }
                 />
               )}
             </Field>
@@ -181,7 +169,7 @@ export function CredentialRequestForm({
 
         <div className="flex flex-col gap-2">
           <Button type="submit" disabled={!canContinue}>
-            Continue
+            {busy ? "Filling\u2026" : "Continue"}
           </Button>
           <Button type="button" variant="ghost" disabled={busy} onClick={() => void cancel()}>
             Cancel

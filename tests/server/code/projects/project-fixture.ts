@@ -8,6 +8,7 @@ import { bareRepo, localExec, type LocalExec } from "./local-exec";
 export interface ProjectFixture {
   project: CodeProjectRow;
   local: LocalExec;
+  bare: string;
   github: FakeGitHub;
   cleanup(): void;
 }
@@ -37,9 +38,10 @@ export async function seedProject(defaultInstanceId: string): Promise<ProjectFix
   return {
     project,
     local,
+    bare,
     github,
     cleanup() {
-      installAppForTests({ codeGitHub: undefined, codeBranchNamer: undefined });
+      installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
       local.cleanup();
     },
   };

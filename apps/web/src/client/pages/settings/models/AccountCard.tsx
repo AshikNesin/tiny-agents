@@ -8,11 +8,14 @@ import { Text } from "@groot/ui/typography";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import { useStepUp } from "../../../components/vault/StepUp";
 import { errorMessage } from "../../../lib/errors";
+import { BACKEND_LABEL } from "../../../lib/vault-api";
 import type { Account, AccountModel } from "../../../../shared/api/models";
 import { useModelDiscovery, useModelMutations } from "../../../queries/models";
 import { ClaudePlanStatus } from "../../../components/ClaudePlanStatus";
+import { usePluginOn } from "../../../queries/options";
 import { GatewayCustomProvidersDialog } from "./GatewayCustomProvidersDialog";
-import { accountStatus, hostOf, KIND_LABEL } from "./model-labels";
+import { hostOf } from "../../../lib/format";
+import { accountStatus, KIND_LABEL } from "./model-labels";
 import { AccountActions } from "./AccountActions";
 import { AddModel } from "./AddModel";
 import { ClaudePlanFallback, ClaudePlanMaxTurns } from "./ClaudePlanSettings";
@@ -35,9 +38,9 @@ function basePathWarning(account: Account, upstreamId: string): string | undefin
 function accountSummary(account: Account, accounts: Account[]): string {
   const via = account.viaProviderId
     ? `through ${accounts.find((a) => a.id === account.viaProviderId)?.name ?? "a gateway"}`
-    : hostOf(account.baseUrl);
+    : account.baseUrl && hostOf(account.baseUrl);
   const key = account.credential
-    ? `${account.credential.hint ?? "key"} · ${account.credential.backend}`
+    ? `${account.credential.hint ?? "key"} · ${BACKEND_LABEL[account.credential.backend]}`
     : undefined;
   const count = `${account.models.length} model${account.models.length === 1 ? "" : "s"}`;
   const checked = account.checkedAt
@@ -55,12 +58,10 @@ interface Moving {
 export function AccountCard({
   account,
   accounts,
-  onChanged,
   onEdit,
 }: {
   account: Account;
   accounts: Account[];
-  onChanged: () => void;
   onEdit: () => void;
 }) {
   const { run } = useStepUp();
@@ -68,6 +69,7 @@ export function AccountCard({
   const mutations = useModelMutations();
   const discovery = useModelDiscovery();
   const [open, setOpen] = useState(false);
+  const claudeOn = usePluginOn("claude-code");
   const [moving, setMoving] = useState<Moving | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const status = accountStatus(account);
@@ -78,7 +80,6 @@ export function AccountCard({
   const act = async (work: () => Promise<unknown>, failed: string): Promise<boolean> => {
     try {
       await work();
-      onChanged();
       return true;
     } catch (error) {
       toast.error(errorMessage(error, failed));
@@ -92,7 +93,7 @@ export function AccountCard({
     failed: string,
   ) => {
     try {
-      if (await attempt()) onChanged();
+      await attempt();
     } catch (error) {
       const users = inUseText(error);
       if (!users) return toast.error(errorMessage(error, failed));
@@ -184,7 +185,13 @@ export function AccountCard({
       </CardHeader>
       {open && (
         <CardContent className="space-y-4">
-          {account.kind === "claude-plan" && (
+          {account.kind === "claude-plan" && claudeOn === false && (
+            <Text variant="meta" className="block" data-testid="claude-plugin-off">
+              The claude-code plugin is off, so this plan's models cannot run. Add claude-code to
+              PLUGINS and restart to use them.
+            </Text>
+          )}
+          {account.kind === "claude-plan" && claudeOn && (
             <ClaudePlanStatus
               key={String(account.enabled)}
               onCheckModels={() =>
@@ -195,7 +202,7 @@ export function AccountCard({
               }
             />
           )}
-          {account.kind === "claude-plan" && (
+          {account.kind === "claude-plan" && claudeOn && (
             <ClaudePlanFallback
               account={account}
               options={others}
@@ -207,7 +214,7 @@ export function AccountCard({
               }
             />
           )}
-          {account.kind === "claude-plan" && (
+          {account.kind === "claude-plan" && claudeOn && (
             <ClaudePlanMaxTurns
               key={String(account.settings.maxTurns ?? "")}
               account={account}
@@ -261,11 +268,7 @@ export function AccountCard({
         </CardContent>
       )}
       {customizing && (
-        <GatewayCustomProvidersDialog
-          account={account}
-          onClose={() => setCustomizing(false)}
-          onChanged={onChanged}
-        />
+        <GatewayCustomProvidersDialog account={account} onClose={() => setCustomizing(false)} />
       )}
       {moving && (
         <MoveDialog

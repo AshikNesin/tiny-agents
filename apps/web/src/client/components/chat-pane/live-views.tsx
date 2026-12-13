@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Globe, Monitor, type LucideIcon } from "lucide-react";
 import type { Bot } from "../../../shared/api/bots";
 import type { ChatMessage } from "../../lib/chat-types";
-import { botsApi } from "../../lib/bots-api";
 import { browserInUse, computerInUse, useLiveLayout } from "../../lib/browser-panel";
-import { SHOW_COMPUTER_EVENT } from "../../lib/owner-actions";
+import { showLiveEvent } from "../../lib/owner-actions";
+import { useComputerStatus } from "../../queries/bots";
 
 function usePanel(onOpen: () => void) {
   const [open, setOpen] = useState(false);
@@ -23,19 +23,8 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
   const browser = usePanel(useCallback(() => setFront("browser"), []));
   const computer = usePanel(useCallback(() => setFront("computer"), []));
   const [layout, setLayout] = useLiveLayout();
-  const [computerConfigured, setComputerConfigured] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.resolve()
-      .then(() => botsApi.computerStatus(bot.id))
-      .then((status) => {
-        if (!cancelled) setComputerConfigured(Boolean(status?.configured));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [bot.id]);
+  const computerStatus = useComputerStatus(bot.id);
+  const computerConfigured = computerStatus.latest?.configured === true;
   const showBrowser = browser.open && (!computer.open || front === "browser");
   const showComputer = computer.open && (!browser.open || front === "computer");
   const hasComputer = computerConfigured || computer.open || computerActive;
@@ -67,15 +56,24 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
       onComputer={computer.show}
     />
   ) : undefined;
+  const showBrowserPanel = browser.show;
   const showComputerPanel = computer.show;
   useEffect(() => {
-    const onShow = () => {
+    const onBrowser = () => {
+      setLayout("docked");
+      showBrowserPanel();
+    };
+    const onComputer = () => {
       setLayout("docked");
       showComputerPanel();
     };
-    window.addEventListener(SHOW_COMPUTER_EVENT, onShow);
-    return () => window.removeEventListener(SHOW_COMPUTER_EVENT, onShow);
-  }, [showComputerPanel, setLayout]);
+    window.addEventListener(showLiveEvent("browser"), onBrowser);
+    window.addEventListener(showLiveEvent("computer"), onComputer);
+    return () => {
+      window.removeEventListener(showLiveEvent("browser"), onBrowser);
+      window.removeEventListener(showLiveEvent("computer"), onComputer);
+    };
+  }, [showBrowserPanel, showComputerPanel, setLayout]);
 
   return {
     showBrowser,

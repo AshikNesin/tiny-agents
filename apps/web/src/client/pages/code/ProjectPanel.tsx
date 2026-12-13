@@ -14,7 +14,7 @@ import {
 import { monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
-import { botsApi } from "../../lib/bots-api";
+import { memoriesApi } from "../../lib/memories-api";
 import { relativeTime } from "../../lib/bot-groups";
 import { codeApi, threadPath, type ThreadSummary } from "../../lib/code/api";
 import {
@@ -27,9 +27,12 @@ import {
 } from "../../lib/code/list";
 import type { ProjectView } from "../../../shared/api/code";
 import { useResource } from "../../queries/resource";
-import { harnessOf, useCodeStore } from "../../store/code";
+import { useCodeStore } from "../../store/code";
+import { useThreadRow } from "../../lib/code/use-thread";
+import { codeKeys } from "../../lib/code/keys";
 import { PullChip, pullState } from "./controls";
 import { ThreadView } from "./ThreadView";
+import { projectSettingsPath } from "./CodeSettings";
 
 type Tab = "threads" | "context";
 
@@ -227,11 +230,12 @@ function Archived({ projectId, onThread }: { projectId: string; onThread(id: str
 }
 
 function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id: string): void }) {
-  const { data } = useResource(
-    ["code", "threads", "archived"],
-    () => codeApi.list("archived"),
+  const archived = useResource(
+    codeKeys.archived(),
+    () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
+  const data = archived.latest;
   if (!data) return <Spinner className="mx-2 my-1 size-3.5" />;
   const rows = projectThreads(data, projectId, "");
   if (rows.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">None.</p>;
@@ -239,18 +243,7 @@ function ArchivedRows({ projectId, onThread }: { projectId: string; onThread(id:
 }
 
 function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
-  const threads = useCodeStore((s) => s.threads);
-  const harnesses = useCodeStore((s) => s.harnesses);
-  const rows = threads ?? [];
-  const listed = rows.find((row) => row.id === id);
-  const unlisted = useResource(
-    ["code", "thread", id],
-    async () => (await codeApi.get(id)).thread,
-    "Could not open this thread.",
-    { enabled: threads !== null && !listed },
-  );
-  const row = listed ?? unlisted.data ?? undefined;
-  const harness = row ? harnessOf(harnesses, row.instanceId) : undefined;
+  const { row, harness, error: loadError } = useThreadRow(id);
   return (
     <>
       <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
@@ -280,16 +273,15 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
           <ThreadView
             id={id}
             harness={harness}
-            rows={rows}
             header={false}
             insert={null}
             branch={row.branch}
             pr={row.pr ?? null}
             composerTop={<PullBar row={row} />}
           />
-        ) : unlisted.loadError || (row && !harness) ? (
+        ) : loadError || (row && !harness) ? (
           <p className="text-muted-foreground p-6 text-center text-sm">
-            {unlisted.loadError ?? "This thread's coding agent is not connected to this server."}
+            {loadError ?? "This thread's coding agent is not connected to this server."}
           </p>
         ) : (
           <div className="flex h-full items-center justify-center">
@@ -330,7 +322,7 @@ function PullBar({ row }: { row: ThreadSummary }) {
       <PullChip pr={row.pr} className="bg-transparent px-0" />
       {branch}
       <span className="text-muted-foreground ml-auto shrink-0">
-        {pullState(row.pr.loop) ?? "open"}
+        {pullState(row.pr.loop)?.label ?? "Open"}
       </span>
       <ExternalLink className="text-muted-foreground size-3 shrink-0" aria-hidden />
     </a>
@@ -369,7 +361,7 @@ function ContextTab({ project }: { project: ProjectView | undefined }) {
         title="Instructions"
         action={
           <Link
-            to={`/code/settings/projects/${encodeURIComponent(project.id)}`}
+            to={projectSettingsPath(project.id)}
             className="text-muted-foreground hover:text-foreground text-xs"
           >
             Edit
@@ -410,23 +402,30 @@ function ContextBlock({
 }
 
 function Memories({ botId }: { botId: string }) {
-  const { data } = useResource(
+  const saved = useResource(
     ["bots", botId, "memories", "active"],
-    () => botsApi.listMemories(botId, false),
+    () => memoriesApi.listPages(),
     "Could not load the project's memory.",
   );
-  const memories = data?.memories ?? null;
+  const pages = saved.latest
+    ? [...saved.latest.ownerPages, ...(saved.latest.botPages[botId] ?? [])].filter(
+        (page) => page.content.trim().length > 0,
+      )
+    : null;
   return (
     <ContextBlock title="Memory">
-      {memories === null ? (
+      {pages === null ? (
         <Spinner className="size-3.5" />
-      ) : memories.length === 0 ? (
+      ) : pages.length === 0 ? (
         <p className="text-muted-foreground">Nothing saved yet.</p>
       ) : (
         <ul className="space-y-1.5">
-          {memories.map((memory) => (
-            <li key={memory.id} className="border-border border-l-2 pl-2.5">
-              {memory.text}
+          {pages.map((page) => (
+            <li key={page.id} className="border-border border-l-2 pl-2.5">
+              <p className="font-mono text-xs font-medium">{page.path}</p>
+              <p className="text-muted-foreground line-clamp-3 whitespace-pre-wrap text-xs">
+                {page.summary || page.content}
+              </p>
             </li>
           ))}
         </ul>

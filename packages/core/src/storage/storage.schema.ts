@@ -66,6 +66,10 @@ export const createFolderSchema = z.object({
   folderPath: requiredFolderPathSchema,
 });
 
+export const downloadFolderSchema = z.object({
+  folderPath: folderPathSchema.default(""),
+});
+
 export const deleteFolderSchema = z.object({
   folderPath: requiredFolderPathSchema,
 });

@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 import { SubmitReviewButton } from "@/pages/code/SubmitReview";
 import type { ThreadCommenting } from "@/lib/code/comments";
-import type { PullReviewView, ReviewVerdict } from "../../../apps/web/src/shared/api/code";
+import type { PullReviewView, ReviewVerdict } from "../../../apps/web/src/shared/api/reviews";
 
 const REVIEW: PullReviewView = {
   id: "rv1",
@@ -114,10 +114,10 @@ describe("Submit review", () => {
     await user.click(screen.getByRole("button", { name: "Request changes" }));
     await user.clear(summary);
     expect(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Submit review" }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Submit review" }),
     ).toBeDisabled();
     await user.type(summary, "One thing");
-    const dialog = screen.getByRole("dialog", { name: "Submit review" });
+    const dialog = await screen.findByRole("dialog", { name: "Submit review" });
     await user.click(within(dialog).getByRole("button", { name: "Submit review" }));
 
     const call = fetch.mock.calls.find(([url]) => String(url).endsWith("/reviews/rv1/submit"));

@@ -25,7 +25,7 @@ import {
 const app = createTestApp();
 const ownerToken = await authToken("sharing-owner@example.com", 990_001);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 function asOwner(path: string, init: { method?: string; json?: unknown } = {}) {
@@ -124,6 +124,43 @@ describe("shared bots", () => {
     for (const id of made.splice(0)) await db.delete(users).where(eq(users.id, id));
     vi.restoreAllMocks();
     await closeAppRuntime();
+  });
+
+  it("gives a guest one connection for the streams of bots shared with them, and only those", async () => {
+    const guest = await addGuest();
+    made.push(guest.id);
+    const shared = await createBot("Shared");
+    const other = await createBot("Not shared");
+    await asOwner(`/api/v1/bots/${shared.id}`, { method: "PATCH", json: { guestIds: [guest.id] } });
+    const query = new URLSearchParams([
+      ["path", `/api/v1/bots/${shared.id}/stream`],
+      ["path", `/api/v1/bots/${other.id}/stream`],
+      ["path", "/api/v1/code/events"],
+    ]);
+
+    const response = await app.request(`/api/v1/streams?${query}`, {
+      headers: bearer(guest.token),
+    });
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    const expected = [
+      '"stream":0,"event":{"type":"snapshot"',
+      '"stream":1,"refused":404',
+      '"stream":2,"refused":403',
+    ];
+    try {
+      while (!expected.every((line) => text.includes(line))) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      await reader.cancel();
+    }
+
+    expect(response.status).toBe(200);
+    for (const line of expected) expect(text).toContain(line);
   });
 
   it("lets a guest see and use only the bots shared with them", async () => {

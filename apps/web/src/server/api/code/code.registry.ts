@@ -10,23 +10,28 @@ import {
   type BotAgentConfig,
 } from "@tiny-agents/agent";
 import {
-  createClaudeCodeHarness,
   createPiHarness,
-  createShelleyHarness,
+  createWorkerHarness,
   HarnessError,
-  shelley,
   type HarnessHost,
   type HarnessInstance,
-  type InstanceStatus,
   type PiPort,
   type PiThreadConfig,
 } from "@tiny-agents/code/server";
 import type { ModelOption } from "@tiny-agents/code/contracts";
 import { appEnv, type AppEnv } from "../../env";
-import { sharedClaudeWorkerLocator } from "../bots/claude-worker";
+import { TOOLS_TOOLKIT } from "../bots/bot-toolkits";
+import { ownerToolPermissions } from "../bots/tool-permissions";
 import { agentRuntimeReady, getAgentRuntime } from "../bots/bots.runtime";
-import { sandboxConnection } from "../bots/sandbox-host";
+import { sandboxConnection } from "../sandbox/sandbox-host";
+import type { SandboxConnection } from "@tiny-agents/sandbox";
 import { threadIndex } from "./code.store";
+import { codeToolChoices, nativeSkills, sharedConnectionToolkits } from "./code.tools";
+import { pluginCodeHarnesses, pluginCodeWorkers, type CodeHarnessInput } from "../../plugins";
+import { workerSetting } from "../options/worker-settings";
+import { reachedSkills } from "../bots/bot-reach";
+
+const SKILLS_TOOLKIT = "skills";
 
 function harnessHost(): HarnessHost {
   return {
@@ -40,60 +45,10 @@ function harnessHost(): HarnessHost {
   };
 }
 
-function shelleyUrl(env: AppEnv = appEnv()): string | undefined {
-  return shelley.trimUrl(env.SHELLEY_URL);
-}
-
 export interface RegistryOptions {
   env?: AppEnv;
   host?: HarnessHost;
   extra?: HarnessInstance[];
-}
-
-function claudeCodeHarness(env: AppEnv, host: HarnessHost): HarnessInstance | undefined {
-  if (!agentRuntimeReady() || !getAgentRuntime().catalog.claudePlan()?.enabled) return undefined;
-  const locator = sharedClaudeWorkerLocator(env);
-  if (!locator) return undefined;
-  let hint: InstanceStatus | undefined;
-  const readLogin = () =>
-    void locator
-      .account()
-      .then((account) => {
-        hint =
-          account.state === "ready" && !account.subscription
-            ? {
-                state: "reconnecting",
-                detail: "Sign Claude Code in: Settings → Models → Claude plan → Sign in.",
-              }
-            : account.state === "installing"
-              ? { state: "connecting", detail: "Setting up Claude Code on the sandbox…" }
-              : account.state === "error"
-                ? { state: "reconnecting", detail: account.detail }
-                : undefined;
-      })
-      .catch(() => undefined);
-  readLogin();
-  setInterval(readLogin, 5 * 60_000).unref?.();
-  return createClaudeCodeHarness({
-    host,
-    resolveWorker: () => locator.resolve(),
-    status: () => hint ?? { state: "connected" },
-    models: claudePlanModels,
-  });
-}
-
-function claudePlanModels(): ModelOption[] {
-  if (!agentRuntimeReady()) return [];
-  return getAgentRuntime()
-    .catalog.list({ type: "chat", enabledOnly: true })
-    .filter((model) => model.providerKind === "claude-plan" && model.available)
-    .map((model) => ({
-      id: model.upstreamId,
-      label: model.name,
-      contextWindow: model.contextWindow,
-      supportsReasoning: model.reasoning,
-      supportsImages: model.vision,
-    }));
 }
 
 function nativeModels(runtime: AgentRuntime): ModelOption[] {
@@ -113,12 +68,26 @@ function nativeModels(runtime: AgentRuntime): ModelOption[] {
     .sort((a, b) => Number(b.isDefault ?? false) - Number(a.isDefault ?? false));
 }
 
-function nativeConfig(config: PiThreadConfig): BotAgentConfig {
+async function nativeConfig(config: PiThreadConfig): Promise<BotAgentConfig> {
+  const [shared, skills, owner] = await Promise.all([
+    sharedConnectionToolkits(),
+    reachedSkills("code-thread"),
+    ownerToolPermissions(),
+  ]);
+  const coding = codingSelection(config.permissionMode);
   return {
     systemPrompt: "",
     modelId: config.modelId,
     cwd: config.cwd,
-    capabilities: codingSelection(config.permissionMode),
+    capabilities: {
+      enabled: [
+        ...coding.enabled,
+        ...(skills.length > 0 ? [SKILLS_TOOLKIT] : []),
+        ...shared,
+        ...(shared.length > 0 || skills.length > 0 ? [TOOLS_TOOLKIT] : []),
+      ],
+      permissions: { ...owner, ...coding.permissions, save_skill: "off" },
+    },
   };
 }
 
@@ -136,12 +105,22 @@ function asHarnessError(error: unknown): never {
   throw error;
 }
 
-export function agentRuntimePort(runtime: () => AgentRuntime): PiPort {
+export function agentRuntimePort(
+  runtime: () => AgentRuntime,
+  sandbox: () => SandboxConnection | undefined,
+): PiPort {
   return {
     models: () => nativeModels(runtime()),
-    create: (config) => runtime().createConversation(nativeConfig(config)).catch(asHarnessError),
-    configure: (ref, config) =>
-      runtime().configure(ref, nativeConfig(config)).catch(asHarnessError),
+    skills: (cwd) => nativeSkills(cwd, sandbox()),
+    tools: () => codeToolChoices(),
+    create: async (config) =>
+      runtime()
+        .createConversation(await nativeConfig(config))
+        .catch(asHarnessError),
+    configure: async (ref, config) =>
+      runtime()
+        .configure(ref, await nativeConfig(config))
+        .catch(asHarnessError),
     submit: (ref, input) => runtime().submit(ref, input),
     abort: (ref) => runtime().abort(ref),
     withdraw: (ref, requestId) => runtime().withdraw(ref, requestId),
@@ -160,21 +139,26 @@ export function agentRuntimePort(runtime: () => AgentRuntime): PiPort {
   };
 }
 
-function nativeHarness(env: AppEnv, host: HarnessHost): HarnessInstance | undefined {
+export function nativeHarness({ env, host }: CodeHarnessInput): HarnessInstance | undefined {
   if (!agentRuntimeReady() || !sandboxConnection(env)) return undefined;
-  return createPiHarness({ host, port: agentRuntimePort(getAgentRuntime) });
+  return createPiHarness({
+    host,
+    port: agentRuntimePort(getAgentRuntime, () => sandboxConnection(env)),
+  });
+}
+
+function workerHarnesses(env: AppEnv, host: HarnessHost): HarnessInstance[] {
+  return pluginCodeWorkers(env).map((offer) =>
+    createWorkerHarness({ worker: offer.create({ setting: workerSetting(offer, env) }), host }),
+  );
 }
 
 export function buildHarnesses(options: RegistryOptions = {}): HarnessInstance[] {
   const env = options.env ?? appEnv();
   const host = options.host ?? harnessHost();
-  const instances: HarnessInstance[] = [];
-  const url = shelleyUrl(env);
-  if (url) instances.push(createShelleyHarness({ url, host }));
-  const claude = claudeCodeHarness(env, host);
-  if (claude) instances.push(claude);
-  const native = nativeHarness(env, host);
-  if (native) instances.push(native);
-  instances.push(...(options.extra ?? []));
-  return instances;
+  return [
+    ...pluginCodeHarnesses({ env, host }),
+    ...workerHarnesses(env, host),
+    ...(options.extra ?? []),
+  ];
 }

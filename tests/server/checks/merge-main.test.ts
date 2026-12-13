@@ -94,6 +94,7 @@ describe("check-merge-main", () => {
     const { status, out } = runGate({ branch: { [ACTIVITY]: "class Main {}\n" } });
     expect(status).toBe(1);
     expect(out).toContain("VERSION_CODE is 16, the same as origin/main's 16. Set it to 17");
+    expect(out).toContain('run pnpm mobile:bump <minor|patch> "what changed"');
   });
 
   it("passes an Android change that bumps VERSION_CODE and VERSION_NAME together", () => {

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
 import { Button, Input, Label, monoClass } from "@groot/ui";
 import {
   Dialog,
@@ -10,8 +9,8 @@ import {
   DialogTitle,
 } from "@groot/ui/dialog";
 import { cn } from "@groot/ui/lib/utils";
-import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
-import { copyText } from "../../lib/clipboard";
+import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
+import { CopyButton } from "../../components/CopyButton";
 import type { HarnessInfo } from "../../lib/code/api";
 import {
   EDITORS,
@@ -23,29 +22,6 @@ import {
   suggestedHost,
   type EditorId,
 } from "../../lib/code/editor";
-
-function CopyButton({ text, label, wide }: { text: string; label: string; wide?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size={wide ? "sm" : "icon-sm"}
-      aria-label={label}
-      title={label}
-      onClick={() =>
-        void copyText(text).then((ok) => {
-          if (!ok) return;
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        })
-      }
-    >
-      {copied ? <Check /> : <Copy />}
-      {wide && (copied ? "Copied" : label)}
-    </Button>
-  );
-}
 
 export function OpenInEditor({
   open,
@@ -91,7 +67,6 @@ export function OpenInEditor({
           }}
         >
           <ToggleGroup
-            type="single"
             variant="outline"
             size="sm"
             spacing={0}

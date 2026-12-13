@@ -1,6 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { BASELINE_PATH, isGenerated, isKeptComment } from "./comments.mjs";
+import { isGenerated, isKeptComment } from "./comments.mjs";
+import { endpointSite, HAND_WRITTEN_ENDPOINT_MESSAGE } from "./endpoints.mjs";
 
 const jsxName = (node) =>
   node.type === "JSXElement" && node.openingElement.name.type === "JSXIdentifier"
@@ -52,7 +51,7 @@ const renderedElements = (node) => {
 };
 
 const LOAD_IN_EFFECT_MESSAGE =
-  "R15: load request/response data with useResource from apps/web/src/client/queries/resource.ts (writes: useMutation), not a fetch in useEffect. A hand-rolled load needs its own cancel flag, busy reset and refresh after a change, and agents kept missing one (issue #412). A live stream or socket is not a resource: list the file in R15's except in scripts/lint/boundaries.ts with the reason.";
+  "R15: load request/response data with useResource from apps/web/src/client/queries/resource.ts (writes: useMutation), not a fetch, an `xxxApi.` call or a `load…`/`fetch…` helper in useEffect. A hand-rolled load needs its own cancel flag, busy reset and refresh after a change, and agents kept missing one (issue #412). A poll is `refetchInterval` on the resource. A live stream subscribes with subscribeSse to a `stream()` descriptor from apps/web/src/shared/api/<area>.ts; that is not a load.";
 
 const EFFECT_HOOKS = new Set(["useEffect", "useLayoutEffect"]);
 
@@ -74,14 +73,74 @@ const isLoadCall = (node) => {
   return (
     callee.type === "MemberExpression" &&
     callee.object.type === "Identifier" &&
-    callee.object.name.endsWith("Api")
+    callee.object.name.endsWith("Api") &&
+    !(callee.property.type === "Identifier" && /(Path|Url)$/.test(callee.property.name))
   );
+};
+
+const LOADER_NAME = /^(load|fetch)[A-Z]/;
+
+const loaderName = (node) => {
+  const callee = node.callee;
+  if (callee.type === "Identifier") return LOADER_NAME.test(callee.name) ? callee.name : null;
+  if (callee.type === "MemberExpression" && callee.property.type === "Identifier") {
+    return LOADER_NAME.test(callee.property.name) ? callee.property.name : null;
+  }
+  return null;
 };
 
 const CASTS = new Set(["TSAsExpression", "TSTypeAssertion"]);
 
 const unparenthesized = (node) =>
   node.type === "ParenthesizedExpression" ? unparenthesized(node.expression) : node;
+
+const MAX_SOURCE_LINES = 800;
+
+const FILE_TOO_LONG_MESSAGE = (lines) =>
+  `R24: this file has ${lines} lines; the limit is ${MAX_SOURCE_LINES}. Long files are where agents kept adding one more thing and where review findings clustered. Move a group of functions or components that change together into a sibling module named for what it does (a server feature uses <feature>.<role>.ts), and keep the entry point here.`;
+
+const CLIENT_INTERVAL_MESSAGE =
+  "R23: re-read server data with `refetchInterval` on useResource (apps/web/src/client/queries/resource.ts), which stops with the component and pauses in a hidden tab. A hand-rolled setInterval poll outlived its component more than once.";
+
+const JSON_PARSE_CAST_MESSAGE =
+  "R22: JSON.parse returns whatever was stored or sent, and a cast compiles any shape. Read it with `parseJson(what, text, schema)` from @tiny-agents/std, and a list of rows with `parseEach`, so a wrong shape fails where it is read.";
+
+const isJsonParse = (node) =>
+  node?.type === "CallExpression" &&
+  node.callee.type === "MemberExpression" &&
+  node.callee.object.type === "Identifier" &&
+  node.callee.object.name === "JSON" &&
+  node.callee.property.type === "Identifier" &&
+  node.callee.property.name === "parse";
+
+const RAW_OUTBOUND_MESSAGE =
+  "R28: a request to a URL a user, bot or model gave must go through outboundFetch (packages/agent/src/node/outbound.ts) or guardedGet (apps/web/src/server/api/models/models.fetch.ts). They refuse private addresses, pin the resolved address against DNS rebinding and check every redirect hop. pinnedFetch pins the address but lets undici follow a redirect to an IP literal unchecked. Requests that skipped them shipped SSRF holes six times (2677cc6, e88ecdd, 47e38a4, 787fb8a, e5397e7, 4e526b1). Only a constant URL the app owns may use fetch directly: add its file to R28's except list in scripts/lint/boundaries.ts.";
+
+const OUTBOUND_MODULES = new Set(["undici", "node:http", "node:https", "http", "https"]);
+const OUTBOUND_CALLS = new Set(["fetch", "request", "get"]);
+
+const POPUP_READ_MESSAGE =
+  "R29: Base UI opens options, menus, listboxes and dialogs a tick after the click, so a synchronous getBy*Role read of one passes on a fast run and fails on a slow one. Flaky reads like this were fixed one by one (efb249f, and #586, #587 and #588 in 067e9dc). Use `await screen.findByRole(...)` / `findAllByRole(...)`, or read it inside waitFor().";
+
+const POPUP_ROLES = new Set([
+  "option",
+  "listbox",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "menu",
+  "dialog",
+  "alertdialog",
+  "tooltip",
+]);
+
+const JOURNEY_CLOCK_MESSAGE =
+  "R30: a journey's dates must follow the frozen clock the verify run sets (TA_VERIFY_FIXED_NOW), or a golden or a due date drifts with the day it runs, as dueAt did in ca13a11. Use `now()` from .agents/skills/verify-tiny-agents/scripts/lib.mjs. Date.now() for a deadline or an elapsed time is fine.";
+
+const ENV_UNQUOTE_MESSAGE =
+  "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
+
+const QUOTE_STRIP = /\(\[(['"]){2}\]\)[\s\S]*\\1/;
 
 const DOUBLE_CAST_MESSAGE =
   "R6: a cast through unknown compiles any shape, so a wrong stored value surfaces later as a wrong value. Use packages/agent/src/durable-json.ts: `durableMemo(key, schema)` to read and keep a task memo, `parseStored(key, value, schema)` for a document field, `toJson(value)` to store one. For anything else, type it so it compiles: a typed list, a `Pick` of the api.";
@@ -93,7 +152,7 @@ const RAW_ENV_MESSAGE =
   "R3: read the validated env, not process.env. In the app call `appEnv()` from apps/web/src/server/env.ts, or read `env` from @groot/core/env, and add the key to that schema if it is missing. Packages take the env as a parameter from the app.";
 
 const TRANSACTION_MESSAGE =
-  "R7: no transactions in packages/ (AGENTS.md). Use one statement with RETURNING, a compare-and-set update (WHERE on the expected old value), or an idempotent retry. An app that needs a transaction runs a sync db.transaction() in apps/ and passes the tx in.";
+  "R7: no transactions in packages/. Use one statement with RETURNING, a compare-and-set update (WHERE on the expected old value), or an idempotent retry. An app that needs a transaction runs a sync db.transaction() in apps/ and passes the tx in.";
 
 const DB_NAMES = ["db", "tx"];
 const DATABASE_MODULE = /(^|\/)database(\/index)?(\.[cm]?[jt]s)?$|^drizzle-orm(\/|$)/;
@@ -135,24 +194,9 @@ const staticString = (node, lookup) => {
 };
 
 const NO_COMMENTS_MESSAGE =
-  "R16: code carries no comments (ADR 0028). Say it in a name, a type or a test; record a decision in docs/adr/. The ratchet in scripts/lint/comment-baseline.json lets old comments stay until they go, and only shrinks.";
+  "R16: code carries no comments (ADR 0028). Say it in a name, a type or a test; record a decision in docs/adr/.";
 
-const baselines = new Map();
-
-const allowedBy = (baselinePath) => (cwd, file) => {
-  const key = `${cwd}\0${baselinePath}`;
-  if (!baselines.has(key)) {
-    const baseline = path.join(cwd, baselinePath);
-    baselines.set(key, existsSync(baseline) ? JSON.parse(readFileSync(baseline, "utf8")) : {});
-  }
-  return baselines.get(key)[path.relative(cwd, file).replaceAll("\\", "/")] ?? 0;
-};
-
-const allowedComments = allowedBy(BASELINE_PATH);
-
-export const SILENT_FALLBACK_BASELINE = "scripts/lint/silent-fallback-baseline.json";
-
-const allowedSilentFallbacks = allowedBy(SILENT_FALLBACK_BASELINE);
+const fallbackSite = (text) => text.replace(/\s+/g, " ").trim();
 
 const SILENT_FALLBACK_MESSAGE =
   "R17: this drops the error and carries on as if the call worked. Agents shipped this three times: a DNS lookup failure let the browser through (#445), an auto-dismiss failure left a question pending (#469), and a slow `chromium --version` sent a HeadlessChrome user agent (#494). Handle the failure, rethrow it, or catch into a function whose name says why ignoring it is safe (`.catch(ignoreClosedSocket)`).";
@@ -169,24 +213,78 @@ const calledMethod = (node) =>
     ? node.callee.property.name
     : null;
 
-const silentFallbacks = (node) => {
-  if (node.type === "CatchClause") return node.body.body.length === 0 ? [node] : [];
+const silentFallbacks = (node, text) => {
+  if (node.type === "CatchClause") {
+    return node.body.body.length === 0 ? [{ node, site: "catch {}" }] : [];
+  }
   if (node.type !== "CallExpression") return [];
   const method = calledMethod(node);
   const handler =
     method === "catch" ? node.arguments[0] : method === "then" ? node.arguments[1] : undefined;
-  return ignoresError(handler) ? [handler] : [];
+  return ignoresError(handler)
+    ? [{ node: handler, site: fallbackSite(`.${method}(${text(handler)})`) }]
+    : [];
 };
+
+const RACE_MESSAGE =
+  "R19: another request can insert between this read and the insert below it, because an `await` sits between them. Agents shipped this race four times in e511da5 (task idempotency key, skill name, passkey register, singleton jobs). Put a unique index on the key and insert with `.onConflictDoNothing()` or `.onConflictDoUpdate()`, then read the row back; or do the read and the insert in one sync `db.transaction()` in apps/.";
+
+const READ_METHODS = new Set(["findFirst", "findMany"]);
+
+const readTable = (node) => {
+  if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return null;
+  const { object, property, computed } = node.callee;
+  if (computed) return null;
+  if (property.name === "from" && node.arguments[0]?.type === "Identifier") {
+    return node.arguments[0].name;
+  }
+  if (
+    READ_METHODS.has(property.name) &&
+    object.type === "MemberExpression" &&
+    !object.computed &&
+    object.object.type === "MemberExpression" &&
+    !object.object.computed &&
+    object.object.property.name === "query"
+  ) {
+    return object.property.name;
+  }
+  return null;
+};
+
+const guardedByConflict = (call) => {
+  for (let node = call; node.parent; node = node.parent) {
+    const { parent } = node;
+    if (parent.type === "MemberExpression" && parent.object === node) {
+      if (!parent.computed && parent.property.name.startsWith("onConflict")) return true;
+    } else if (!(parent.type === "CallExpression" && parent.callee === node)) {
+      return false;
+    }
+  }
+  return false;
+};
+
+const insertTable = (node) =>
+  node.type === "CallExpression" &&
+  calledMethod(node) === "insert" &&
+  node.arguments.length === 1 &&
+  node.arguments[0].type === "Identifier" &&
+  !guardedByConflict(node)
+    ? node.arguments[0].name
+    : null;
 
 const MODULE_SCOPES = new Set(["module", "global"]);
 
 const MODULE_STATE_MESSAGE =
-  "R12: module state belongs in the App root (apps/web/src/server/app-root.ts); see docs/rewrite/DECISIONS.md D8";
+  "R12: module state belongs in the App root (apps/web/src/server/app-root.ts): add a field to App and read it through app(). A constant lookup is declared `const NAME: ReadonlySet<T> = new Set([...])` (or ReadonlyMap).";
 
 const COLLECTIONS = new Set(["Map", "Set", "WeakMap", "WeakSet"]);
+const READONLY_COLLECTIONS = new Set(["ReadonlySet", "ReadonlyMap"]);
+
+const declaredReadonly = (id) =>
+  READONLY_COLLECTIONS.has(id?.typeAnnotation?.typeAnnotation?.typeName?.name);
 
 const API_TYPE_EXPORT_MESSAGE =
-  "R13: an API's request and response types live once, in apps/web/src/shared/api/<area>.ts, where the server's handlers use them too (docs/rewrite/README.md §4.5). Declare the type there and import it here; its other readers import it from there as well.";
+  "R13: an API's request and response types live once, in apps/web/src/shared/api/<area>.ts, where the server's handlers use them too (ADR 0051). Declare the type there and import it here; its other readers import it from there as well.";
 
 const TYPE_DECLARATIONS = new Set(["TSInterfaceDeclaration", "TSTypeAliasDeclaration"]);
 
@@ -209,26 +307,23 @@ const isCollection = (node) => {
   );
 };
 
-const boundNames = (pattern) => {
-  switch (pattern?.type) {
-    case "Identifier":
-      return [pattern.name];
-    case "ObjectPattern":
-      return pattern.properties.flatMap((p) =>
-        boundNames(p.type === "RestElement" ? p.argument : p.value),
-      );
-    case "ArrayPattern":
-      return pattern.elements.flatMap(boundNames);
-    case "RestElement":
-      return boundNames(pattern.argument);
-    case "AssignmentPattern":
-      return boundNames(pattern.left);
-    default:
-      return [];
-  }
-};
-
 const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
+
+const FIRST_PARTY_MOCK_MESSAGE =
+  "R21: fake the network with fakeApi() from tests/client/fakes/api.ts and render the real module; a mocked first-party module skips the envelope, the error mapping and the real `*-api.ts`, store or component, so the test passes whether or not they work (docs/guides/testing.md). Only a third-party package, or a transport jsdom cannot run that R21's allow in scripts/lint/boundaries.ts lists, is mocked.";
+
+const FIRST_PARTY_SPECIFIER = /^(@\/|@groot\/|@tiny-agents\/|\.)/;
+const CLIENT_ALIAS = "@/";
+const CLIENT_ROOT = "/apps/web/src/client/";
+
+const mockAllowed = (specifier, allow) =>
+  allow.some(
+    (entry) =>
+      specifier === entry ||
+      (specifier.startsWith(".") &&
+        entry.startsWith(CLIENT_ALIAS) &&
+        specifier.endsWith(CLIENT_ROOT + entry.slice(CLIENT_ALIAS.length))),
+  );
 
 export default {
   meta: { name: "repo" },
@@ -252,18 +347,51 @@ export default {
         };
       },
     },
-    "no-module-state": {
+    "no-first-party-mock": {
       meta: { schema: [{ type: "object" }] },
       create(context) {
-        const file = context.filename.replaceAll("\\", "/");
-        const allowed = new Set(
-          (context.options[0]?.allow ?? []).flatMap((entry) => {
-            const at = entry.lastIndexOf(":");
-            return file === entry.slice(0, at) || file.endsWith(`/${entry.slice(0, at)}`)
-              ? [entry.slice(at + 1)]
-              : [];
-          }),
-        );
+        const allow = context.options[0]?.allow ?? [];
+        const firstParty = (specifier) =>
+          typeof specifier === "string" &&
+          FIRST_PARTY_SPECIFIER.test(specifier) &&
+          !mockAllowed(specifier, allow);
+        const imported = new Set();
+        const viCall = (node) =>
+          node.callee.type === "MemberExpression" &&
+          node.callee.object.type === "Identifier" &&
+          node.callee.object.name === "vi" &&
+          node.callee.property.type === "Identifier"
+            ? node.callee.property.name
+            : undefined;
+        const rootName = (node) => {
+          let root = node;
+          while (root?.type === "MemberExpression") root = root.object;
+          return root?.type === "Identifier" ? root.name : undefined;
+        };
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === "type" || !firstParty(node.source.value)) return;
+            for (const specifier of node.specifiers) {
+              if (specifier.importKind !== "type") imported.add(specifier.local.name);
+            }
+          },
+          CallExpression(node) {
+            const called = viCall(node);
+            const [target] = node.arguments;
+            const mocksModule =
+              (called === "mock" || called === "doMock") &&
+              target?.type === "Literal" &&
+              firstParty(target.value);
+            const spiesOnImport = called === "spyOn" && imported.has(rootName(target));
+            if (mocksModule || spiesOnImport) {
+              context.report({ node, message: FIRST_PARTY_MOCK_MESSAGE });
+            }
+          },
+        };
+      },
+    },
+    "no-module-state": {
+      create(context) {
         return {
           VariableDeclaration(node) {
             const parent =
@@ -271,7 +399,7 @@ export default {
             if (parent.type !== "Program") return;
             for (const declarator of node.declarations) {
               if (node.kind === "const" && !isCollection(declarator.init)) continue;
-              if (boundNames(declarator.id).every((name) => allowed.has(name))) continue;
+              if (node.kind === "const" && declaredReadonly(declarator.id)) continue;
               context.report({ node: declarator, message: MODULE_STATE_MESSAGE });
             }
           },
@@ -286,8 +414,7 @@ export default {
             const comments = context.sourceCode
               .getAllComments()
               .filter((comment) => comment.type !== "Shebang" && !isKeptComment(comment.value));
-            const allowed = allowedComments(context.cwd ?? process.cwd(), context.filename);
-            for (const comment of comments.slice(allowed)) {
+            for (const comment of comments) {
               context.report({ loc: comment.loc, message: NO_COMMENTS_MESSAGE });
             }
           },
@@ -297,21 +424,54 @@ export default {
     "no-silent-fallback": {
       create(context) {
         const found = [];
-        const collect = (node) => found.push(...silentFallbacks(node));
+        const text = (node) => context.sourceCode.getText(node);
+        const collect = (node) => found.push(...silentFallbacks(node, text));
         return {
           CatchClause: collect,
           CallExpression: collect,
-          "Program:exit"(program) {
-            const allowed = allowedSilentFallbacks(context.cwd ?? process.cwd(), context.filename);
-            for (const node of found.slice(allowed)) {
-              context.report({ node, message: SILENT_FALLBACK_MESSAGE });
+          "Program:exit"() {
+            for (const { node, site } of found) {
+              context.report({ node, message: `${SILENT_FALLBACK_MESSAGE} Site: \`${site}\`` });
             }
-            if (found.length < allowed) {
-              context.report({
-                node: program,
-                message: `R17: ${SILENT_FALLBACK_BASELINE} allows ${allowed} silent fallbacks here but the file has ${found.length}. Lower its count to ${found.length} to lock in the cut; the baseline only shrinks.`,
-              });
-            }
+          },
+        };
+      },
+    },
+    "no-check-then-insert": {
+      create(context) {
+        const frames = [];
+        const enter = () => frames.push({ reads: [], inserts: [], awaits: [] });
+        const exit = () => {
+          const { reads, inserts, awaits } = frames.pop();
+          for (const insert of inserts) {
+            const raced = reads.some(
+              (read) =>
+                read.table === insert.table &&
+                awaits.some((resumed) => resumed >= read.end && resumed <= insert.start),
+            );
+            if (raced) context.report({ node: insert.node, message: RACE_MESSAGE });
+          }
+        };
+        return {
+          Program: enter,
+          "Program:exit": exit,
+          FunctionDeclaration: enter,
+          "FunctionDeclaration:exit": exit,
+          FunctionExpression: enter,
+          "FunctionExpression:exit": exit,
+          ArrowFunctionExpression: enter,
+          "ArrowFunctionExpression:exit": exit,
+          AwaitExpression(node) {
+            frames.at(-1).awaits.push(node.end ?? node.range[1]);
+          },
+          CallExpression(node) {
+            const frame = frames.at(-1);
+            const start = node.start ?? node.range[0];
+            const end = node.end ?? node.range[1];
+            const read = readTable(node);
+            if (read) frame.reads.push({ table: read, end });
+            const insert = insertTable(node);
+            if (insert) frame.inserts.push({ table: insert, start, node });
           },
         };
       },
@@ -472,6 +632,173 @@ export default {
         };
       },
     },
+    "max-source-lines": {
+      create(context) {
+        return {
+          Program(node) {
+            const lines = context.sourceCode.lines.length;
+            if (lines > MAX_SOURCE_LINES) {
+              context.report({ node, message: FILE_TOO_LONG_MESSAGE(lines) });
+            }
+          },
+        };
+      },
+    },
+    "no-client-interval": {
+      create(context) {
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            const name =
+              callee.type === "Identifier"
+                ? callee.name
+                : callee.type === "MemberExpression" && callee.property.type === "Identifier"
+                  ? callee.property.name
+                  : null;
+            if (name === "setInterval") context.report({ node, message: CLIENT_INTERVAL_MESSAGE });
+          },
+        };
+      },
+    },
+    "no-json-parse-cast": {
+      create(context) {
+        const check = (node) => {
+          const inner = unparenthesized(node.expression);
+          const parsed = inner.type === "AwaitExpression" ? inner.argument : inner;
+          if (isJsonParse(parsed)) context.report({ node, message: JSON_PARSE_CAST_MESSAGE });
+        };
+        return { TSAsExpression: check, TSTypeAssertion: check };
+      },
+    },
+    "no-hand-written-endpoint": {
+      meta: { schema: [{ type: "object" }] },
+      create(context) {
+        const allow = new Set(context.options[0]?.allow ?? []);
+        const text = (node) => context.sourceCode.getText(node);
+        return {
+          CallExpression(node) {
+            const site = endpointSite(node, text);
+            if (site && !allow.has(site)) {
+              context.report({
+                node,
+                message: `${HAND_WRITTEN_ENDPOINT_MESSAGE} Site: \`${site}\``,
+              });
+            }
+          },
+        };
+      },
+    },
+    "no-raw-outbound": {
+      create(context) {
+        const report = (node) => context.report({ node, message: RAW_OUTBOUND_MESSAGE });
+        const moduleBindings = new Set(["http", "https", "undici"]);
+        const nameOf = (spec) => spec.imported.name ?? spec.imported.value;
+        const notAValue = (node) => {
+          const parent = node.parent;
+          if (parent.type === "MemberExpression")
+            return parent.property === node && !parent.computed;
+          if (parent.type === "Property" || parent.type === "PropertyDefinition") {
+            return parent.key === node && !parent.shorthand;
+          }
+          return /^TS|Specifier$|MethodDefinition/.test(parent.type);
+        };
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === "type") return;
+            const outbound = OUTBOUND_MODULES.has(String(node.source.value));
+            for (const spec of node.specifiers) {
+              if (spec.type !== "ImportSpecifier") {
+                if (outbound) moduleBindings.add(spec.local.name);
+                continue;
+              }
+              if (spec.importKind === "type") continue;
+              if (
+                nameOf(spec) === "pinnedFetch" ||
+                (outbound && OUTBOUND_CALLS.has(nameOf(spec)))
+              ) {
+                report(spec);
+              }
+            }
+          },
+          Identifier(node) {
+            if (node.name === "fetch" && !notAValue(node)) report(node);
+          },
+          MemberExpression(node) {
+            if (node.computed || node.object.type !== "Identifier") return;
+            const object = node.object.name;
+            const property = node.property.name;
+            if (
+              ((object === "globalThis" || object === "global") && property === "fetch") ||
+              (moduleBindings.has(object) && OUTBOUND_CALLS.has(property))
+            ) {
+              report(node);
+            }
+          },
+        };
+      },
+    },
+    "await-popups": {
+      create(context) {
+        const insideWaitFor = (node) => {
+          for (let up = node.parent; up?.parent; up = up.parent) {
+            const call = up.parent;
+            if (
+              (up.type === "ArrowFunctionExpression" || up.type === "FunctionExpression") &&
+              call.type === "CallExpression" &&
+              call.arguments[0] === up &&
+              call.callee.type === "Identifier" &&
+              call.callee.name === "waitFor"
+            ) {
+              return true;
+            }
+          }
+          return false;
+        };
+        return {
+          CallExpression(node) {
+            const { callee } = node;
+            const [role] = node.arguments;
+            if (
+              callee.type === "MemberExpression" &&
+              !callee.computed &&
+              (callee.property.name === "getByRole" || callee.property.name === "getAllByRole") &&
+              role?.type === "Literal" &&
+              POPUP_ROLES.has(role.value) &&
+              !insideWaitFor(node)
+            ) {
+              context.report({ node, message: POPUP_READ_MESSAGE });
+            }
+          },
+        };
+      },
+    },
+    "journey-clock": {
+      create(context) {
+        return {
+          NewExpression(node) {
+            if (
+              node.callee.type === "Identifier" &&
+              node.callee.name === "Date" &&
+              node.arguments.length === 0
+            ) {
+              context.report({ node, message: JOURNEY_CLOCK_MESSAGE });
+            }
+          },
+        };
+      },
+    },
+    "no-env-unquote": {
+      create(context) {
+        if (!/\bappEnv\b|\bprocess\.env\b/.test(context.sourceCode.text)) return {};
+        return {
+          Literal(node) {
+            if (node.regex && QUOTE_STRIP.test(node.regex.pattern)) {
+              context.report({ node, message: ENV_UNQUOTE_MESSAGE });
+            }
+          },
+        };
+      },
+    },
     "no-double-cast": {
       create(context) {
         const check = (node) => {
@@ -500,7 +827,13 @@ export default {
     "no-load-in-effect": {
       create(context) {
         const held = [];
+        const loaders = [];
+        const localNames = new Set();
         const effectNames = new Set();
+        const insideEffect = (node) => {
+          for (let p = node.parent; p; p = p.parent) if (isEffectCall(p)) return true;
+          return false;
+        };
         const isFunction = (n) =>
           n?.type === "ArrowFunctionExpression" ||
           n?.type === "FunctionExpression" ||
@@ -546,7 +879,12 @@ export default {
               collectNames(node.arguments[0]);
               return;
             }
-            if (!isLoadCall(node)) return;
+            if (!isLoadCall(node)) {
+              const name = loaderName(node);
+              if (name && insideEffect(node))
+                loaders.push({ node, name, member: node.callee.type === "MemberExpression" });
+              return;
+            }
             for (let p = node.parent; p; p = p.parent) {
               if (isEffectCall(p)) {
                 context.report({ node, message: LOAD_IN_EFFECT_MESSAGE });
@@ -555,9 +893,20 @@ export default {
             }
             held.push({ node, names: holderNames(node) });
           },
+          FunctionDeclaration(node) {
+            if (node.id) localNames.add(node.id.name);
+          },
+          VariableDeclarator(node) {
+            if (node.id.type === "Identifier") localNames.add(node.id.name);
+          },
           "Program:exit"() {
             for (const { node, names } of held) {
               if (names.some((n) => effectNames.has(n))) {
+                context.report({ node, message: LOAD_IN_EFFECT_MESSAGE });
+              }
+            }
+            for (const { node, name, member } of loaders) {
+              if (member || !localNames.has(name)) {
                 context.report({ node, message: LOAD_IN_EFFECT_MESSAGE });
               }
             }

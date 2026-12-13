@@ -1,17 +1,26 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vite-plus/test";
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "@groot/core/utils/password.utils";
 import { createNamespaceKv } from "@groot/core/kv";
 import { FIXED_NOW } from "../../../test-clock";
 import { api, createTestApp } from "../../helpers";
-import { authToken, eventually, resetAppTables } from "../../fixtures";
+import { authToken, eventually, resetAppTables, seedBot } from "../../fixtures";
 import {
   bots,
   codeAutofixPasses,
   codeHandoffFinishes,
+  codePullRequests,
   codeThreads,
   db,
   jobs,
@@ -21,22 +30,29 @@ import { installAppForTests } from "../../../../apps/web/src/server/app-root";
 import {
   codeHub,
   createCodeHub,
+  holdSendLock,
   setCodeHub,
 } from "../../../../apps/web/src/server/api/code/code.hub";
 import { createWorkspace } from "../../../../apps/web/src/server/api/code/code.workspace";
-import { onTurnEnded } from "../../../../apps/web/src/server/api/code/code.pulls";
+import {
+  onTurnEnded,
+  readThreadChanges,
+} from "../../../../apps/web/src/server/api/pulls/pulls.service";
+import { pullsPlugin } from "../../../../apps/web/src/server/api/pulls/pulls.plugin";
+import type { PluginHost } from "../../../../apps/web/src/server/plugins";
 import { runsOf } from "../../../../apps/web/src/server/api/code/code.runs";
-import { recordHandoff, threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
+import { recordHandoff } from "../../../../apps/web/src/server/api/code/code.handoffs";
+import { threadIndex } from "../../../../apps/web/src/server/api/code/code.store";
+import { codeStore } from "../../../../apps/web/src/server/api/code/code.bots";
 import { threadIdOf } from "@tiny-agents/code/server";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import type {
-  CheckLogView,
   CheckpointView,
   GitHubStatus,
   ProjectView,
   ReviewFile,
-  ThreadPullsView,
 } from "../../../../apps/web/src/shared/api/code";
+import type { CheckLogView, ThreadPullsView } from "../../../../apps/web/src/shared/api/pulls";
 import type { SideCallRequest } from "../../../../apps/web/src/server/api/bots/side-call";
 import { fakeHarness, type FakeHarness } from "../fake-harness";
 import { bareRepo, localExec, sh, type LocalExec } from "./local-exec";
@@ -118,12 +134,14 @@ beforeEach(async () => {
       requiresCwd: true,
     },
   });
-  setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+  const hub = setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!;
+  readThreadChanges(hub);
+  hub.start();
 });
 
 afterEach(() => {
   setCodeHub(undefined);
-  installAppForTests({ codeGitHub: undefined, codeBranchNamer: undefined });
+  installAppForTests({ codeGitHub: undefined, sideCaller: undefined });
   local.cleanup();
 });
 
@@ -301,6 +319,31 @@ describe("the light editor", () => {
       .data!;
     expect(files.map((f) => f.path)).toEqual(["README.md"]);
   });
+
+  it("sends each changed file with the same content hash its row in the list has", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    const key = encodeURIComponent(thread.id);
+    await sh(local, `cd ${thread.worktree} && printf 'one\\ntwo\\n' > notes.txt`);
+
+    const files = (
+      await call<Array<{ path: string; hash: string }>>("GET", `/threads/${key}/review/files`)
+    ).body.data!;
+    const file = (
+      await call<{ newContent: string; hash: string }>(
+        "GET",
+        `/threads/${key}/review/file?path=notes.txt`,
+      )
+    ).body.data!;
+
+    expect(files.find((f) => f.path === "notes.txt")?.hash).toBe(
+      "814f4a422927b82f5f8a43f8fab6d3839e3983f2",
+    );
+    expect(file).toMatchObject({
+      newContent: "one\ntwo\n",
+      hash: "814f4a422927b82f5f8a43f8fab6d3839e3983f2",
+    });
+  });
 });
 
 describe("branch names", () => {
@@ -316,12 +359,10 @@ describe("branch names", () => {
   it("asks the naming model what the task is about, and keeps its answer clean", async () => {
     const asked: SideCallRequest[] = [];
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: {
-          complete: async (request) => {
-            asked.push(request);
-            return "Branch: `fix/google-callback`";
-          },
+      sideCaller: {
+        complete: async (request) => {
+          asked.push(request);
+          return "Branch: `fix/google-callback`";
         },
       },
     });
@@ -334,12 +375,10 @@ describe("branch names", () => {
   it("names the thread with a short title from the same call", async () => {
     const asked: SideCallRequest[] = [];
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: {
-          complete: async (request) => {
-            asked.push(request);
-            return 'title: "Fix Google sign-in callback."\nbranch: fix-google-callback';
-          },
+      sideCaller: {
+        complete: async (request) => {
+          asked.push(request);
+          return 'title: "Fix Google sign-in callback."\nbranch: fix-google-callback';
         },
       },
     });
@@ -375,7 +414,7 @@ describe("branch names", () => {
 
   it("falls back to the task's own words when the model gives no usable name", async () => {
     installAppForTests({
-      codeBranchNamer: { sideCaller: { complete: async () => undefined } },
+      sideCaller: { complete: async () => undefined },
     });
     const project = await newProject();
     const thread = await newThread(project.id, task);
@@ -464,6 +503,24 @@ describe("publish and the PR tab", () => {
     );
   });
 
+  it("commits nothing, rather than commit under a made-up name, when GitHub does not say who is publishing", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    const enc = encodeURIComponent(thread.id);
+    await sh(local, `cd ${thread.worktree} && printf 'fixed\\n' > src/login.ts`);
+    const head = await sh(local, `git -C ${thread.worktree} rev-parse HEAD`);
+    github.viewer = async () => {
+      throw new Error("GitHub is down");
+    };
+
+    const published = await call("POST", `/threads/${enc}/publish`, { commit: true });
+
+    expect(published.status).toBe(424);
+    expect(published.body.error?.message).toContain("GitHub is down");
+    expect(await sh(local, `git -C ${thread.worktree} rev-parse HEAD`)).toBe(head);
+    expect(github.pulls).toEqual([]);
+  });
+
   it("once its PR is squash-merged, counts only commits made after it, so Create PR does not come back", async () => {
     const project = await newProject();
     await call("PATCH", `/projects/${project.id}`, { settings: { archiveOnMerge: false } });
@@ -527,6 +584,37 @@ describe("publish and the PR tab", () => {
     off();
   });
 
+  it("archives the thread and frees its worktree when its PR is closed without merging", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "src/login.ts");
+    await call("POST", `/threads/${encodeURIComponent(thread.id)}/publish`, {});
+
+    github.pull(1).state = "closed";
+    await pr(thread.id);
+
+    const row = (await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, thread.id) }))!;
+    expect([row.archived, row.worktree]).toEqual([true, null]);
+    expect(existsSync(thread.worktree)).toBe(false);
+    const listed = await call<Array<{ id: string }>>("GET", "/threads");
+    expect(listed.body.data!.map((listedThread) => listedThread.id)).not.toContain(thread.id);
+  });
+
+  it("keeps the worktree of a closed PR's thread that has uncommitted changes", async () => {
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "src/login.ts");
+    await call("POST", `/threads/${encodeURIComponent(thread.id)}/publish`, {});
+    await sh(local, `echo follow-up > ${thread.worktree}/notes.txt`);
+
+    github.pull(1).state = "closed";
+    await pr(thread.id);
+
+    const row = (await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, thread.id) }))!;
+    expect(row.worktree).toBe(thread.worktree);
+    expect(await sh(local, `cat ${thread.worktree}/notes.txt`)).toBe("follow-up");
+  });
+
   it("tells the project chat that started a thread when its PR opens and merges", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
@@ -562,12 +650,10 @@ describe("publish and the PR tab", () => {
     const thread = await newThread(project.id);
     await commit(thread.worktree, "src/login.ts");
     installAppForTests({
-      codeBranchNamer: {
-        sideCaller: {
-          complete: async (request) => {
-            asked.push(request);
-            return "`feat: Keep the session when the login token refreshes.`";
-          },
+      sideCaller: {
+        complete: async (request) => {
+          asked.push(request);
+          return "`feat: Keep the session when the login token refreshes.`";
         },
       },
     });
@@ -649,6 +735,32 @@ describe("publish and the PR tab", () => {
     );
 
     expect((await pr(thread.id)).active?.number).toBe(1);
+  });
+
+  it("links a PR the agent opened once its turn ends, through the pulls plugin", async () => {
+    const started = pullsPlugin.start!({} as PluginHost);
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${thread.worktree} push --quiet ${bare} HEAD:refs/heads/${thread.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: thread.branch, base: "main", title: "By agent", body: "", draft: false },
+    );
+
+    harness.endTurn(thread.nativeId);
+
+    await eventually(async () => {
+      const [linked] = await db
+        .select()
+        .from(codePullRequests)
+        .where(eq(codePullRequests.threadId, thread.id));
+      expect(linked?.number).toBe(1);
+    });
+    started?.stop?.();
   });
 
   it("links a PR the agent opened from a branch it switched the worktree to", async () => {
@@ -879,6 +991,88 @@ describe("Auto-fix", () => {
     expect((await pr(thread.id)).active?.loop.status).toBe("watching");
   });
 
+  it("records a pass that ran too long as stopped once its turn ends", async () => {
+    const thread = await publishedThread();
+    harness.endTurn(thread.nativeId);
+    await eventually(async () =>
+      expect((await runsOf(thread.id)).map((r) => r.status)).toEqual(["done"]),
+    );
+    github.pull(1).checks = [failing()];
+    expect((await pr(thread.id)).active?.loop.status).toBe("fixing");
+    harness.outcomes.set(thread.nativeId, {
+      working: true,
+      title: "t",
+      cwd: null,
+      text: "",
+      failed: false,
+      cursor: 1,
+    });
+    await db
+      .update(codeAutofixPasses)
+      .set({ startedAt: new Date(Date.now() - 25 * 60_000) })
+      .where(eq(codeAutofixPasses.status, "running"));
+
+    expect((await pr(thread.id)).active?.loop.status).toBe("needs_input");
+    harness.outcomes.delete(thread.nativeId);
+    harness.endTurn(thread.nativeId);
+
+    await eventually(async () =>
+      expect((await runsOf(thread.id)).at(-1)).toMatchObject({
+        workflow: "fix_ci",
+        status: "stopped",
+      }),
+    );
+  });
+
+  it("syncs and sends a pass only once the thread's send lock is free", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    const order: string[] = [];
+    const send = harness.send.bind(harness);
+    harness.send = async (nativeId, input) => {
+      order.push("pass sent");
+      return send(nativeId, input);
+    };
+    const rewind = holdSendLock(codeHub(), thread.id, async () => {
+      await eventually(async () =>
+        expect(await db.select().from(codeAutofixPasses)).toHaveLength(1),
+      );
+      await eventually(() => expect(order).toContain("pass sent"), 1_000).catch(() => undefined);
+      order.push("rewind done");
+    });
+
+    const view = await pr(thread.id);
+    await rewind;
+
+    expect(view.active?.loop.status).toBe("fixing");
+    expect(order).toEqual(["rewind done", "pass sent"]);
+  });
+
+  it("keeps a sent pass running when its run cannot be recorded", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    const send = harness.send.bind(harness);
+    harness.send = async (nativeId, input) => {
+      const result = await send(nativeId, input);
+      db.run(
+        sql.raw(
+          "CREATE TEMP TRIGGER refuse_code_runs_insert BEFORE INSERT ON code_runs BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END",
+        ),
+      );
+      return result;
+    };
+
+    try {
+      expect((await pr(thread.id)).active?.loop.status).toBe("fixing");
+    } finally {
+      db.run(sql.raw("DROP TRIGGER IF EXISTS temp.refuse_code_runs_insert"));
+    }
+
+    const passes = await db.select().from(codeAutofixPasses);
+    expect(passes.map((p) => [p.status, p.outcome])).toEqual([["running", null]]);
+    expect(harness.sent.at(-1)?.message).toContain("----- BEGIN UNTRUSTED PR DATA -----");
+  });
+
   const openThread = (id: string) => ({
     id,
     path: "src/login.ts",
@@ -939,6 +1133,16 @@ describe("Auto-fix", () => {
     p.checks = [{ ...failing(), state: "success" }];
     await pr(thread.id);
     expect(github.merged).toEqual([]);
+  });
+
+  it("merges with the repository's own method when none is picked", async () => {
+    const thread = await publishedThread();
+    github.pull(1).mergeMethods = ["rebase"];
+
+    const merged = await call("POST", `/threads/${encodeURIComponent(thread.id)}/pr/merge`, {});
+
+    expect(merged.status).toBe(200);
+    expect(github.merged).toEqual([{ number: 1, method: "rebase" }]);
   });
 
   it("YOLO Merge refuses a method the repository does not allow", async () => {
@@ -1007,6 +1211,26 @@ describe("Auto-fix", () => {
     expect((await pr(thread.id)).active?.loop.status).toBe("watching");
   });
 
+  it("goes on when the owner sends line comments instead of a message", async () => {
+    const thread = await publishedThread();
+    github.pull(1).checks = [failing()];
+    await pr(thread.id);
+    await agentFinishes(thread, "I could not reproduce it.");
+    expect((await pr(thread.id)).active?.loop.status).toBe("needs_input");
+    const enc = encodeURIComponent(thread.id);
+    const draft = await call("POST", `/threads/${enc}/review/drafts`, {
+      path: "a.txt",
+      startLine: 1,
+      endLine: 1,
+      body: "Log the retry count here",
+    });
+    expect(draft.status).toBe(201);
+
+    const sent = await call("POST", `/threads/${enc}/review/send`);
+    expect(sent.status).toBe(200);
+    expect((await pr(thread.id)).active?.loop.status).toBe("watching");
+  });
+
   it("ignores comments from authors it does not trust, and says so in the tab", async () => {
     const thread = await publishedThread();
     github.pull(1).threads = [
@@ -1058,37 +1282,97 @@ describe("Auto-fix", () => {
 });
 
 describe("thread lifecycle", () => {
-  it("removes the worktree on archive and turns Auto-fix off; the branch stays", async () => {
+  it("removes the worktree on archive and turns Auto-fix off; revert and publish refuse alike; the branch stays", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
-    const { onThreadArchived } =
-      await import("../../../../apps/web/src/server/api/code/code.pulls");
+    const { archiveCodeThread } =
+      await import("../../../../apps/web/src/server/api/code/code.lifecycle");
     await commit(thread.worktree, "a.txt");
-    await onThreadArchived(thread.id, true);
+    await archiveCodeThread(thread.id, true);
     expect(existsSync(thread.worktree)).toBe(false);
     const enc = encodeURIComponent(thread.id);
     const [start] = (await call<CheckpointView[]>("GET", `/threads/${enc}/checkpoints`)).body.data!;
     const revert = await call("POST", `/threads/${enc}/checkpoints/${start!.id}/revert`);
-    expect([revert.status, revert.body.error?.message]).toEqual([
+    const publish = await call("POST", `/threads/${enc}/publish`, {});
+    const archivedWorktree = [
       404,
-      "Its worktree went when the thread was archived. Unarchive it to see the changes.",
-    ]);
+      "Its worktree went when the thread was archived. Unarchive it first.",
+    ];
+    expect([revert.status, revert.body.error?.message]).toEqual(archivedWorktree);
+    expect([publish.status, publish.body.error?.message]).toEqual(archivedWorktree);
     expect(
       await sh(local, `git -C ${project.checkoutPath} rev-parse --verify ${thread.branch}`),
     ).toMatch(/^[0-9a-f]{40}$/);
 
-    await onThreadArchived(thread.id, false);
+    await archiveCodeThread(thread.id, false);
     expect(existsSync(join(thread.worktree, "a.txt"))).toBe(true);
+  });
+
+  it("drops a deleted thread's PR link and its reconcile job, so another thread can link the PR", async () => {
+    harness.remove = async () => {};
+    const project = await newProject();
+    const first = await newThread(project.id);
+    const second = await newThread(project.id, "Take over the login fix");
+    await commit(first.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${first.worktree} push --quiet ${bare} HEAD:refs/heads/${first.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: first.branch, base: "main", title: "Login fix", body: "", draft: false },
+    );
+    expect((await pr(first.id)).active?.number).toBe(1);
+    const waiting = async () =>
+      (await db.select().from(jobs)).filter((job) => job.state === "created").length;
+    expect(await waiting()).toBeGreaterThan(0);
+
+    const removed = await call("DELETE", `/threads/${encodeURIComponent(first.id)}`);
+    expect(removed.status).toBe(200);
+    expect(await waiting()).toBe(0);
+
+    const linked = await call<ThreadPullsView>(
+      "POST",
+      `/threads/${encodeURIComponent(second.id)}/pr/link`,
+      { number: 1 },
+    );
+    expect([linked.status, linked.body.data?.active?.number]).toEqual([201, 1]);
+  });
+
+  it("drops a deleted thread's PR link through the pulls plugin's hub listener", async () => {
+    setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+    const started = pullsPlugin.start!({} as PluginHost);
+    harness.remove = async () => {};
+    const project = await newProject();
+    const thread = await newThread(project.id);
+    await commit(thread.worktree, "a.txt");
+    await sh(
+      local,
+      `git -C ${thread.worktree} push --quiet ${bare} HEAD:refs/heads/${thread.branch}`,
+    );
+    await github.createPull(
+      { owner: "acme", name: "web" },
+      { head: thread.branch, base: "main", title: "Login fix", body: "", draft: false },
+    );
+    expect((await pr(thread.id)).active?.number).toBe(1);
+
+    const removed = await call("DELETE", `/threads/${encodeURIComponent(thread.id)}`);
+    started?.stop?.();
+
+    expect(removed.status).toBe(200);
+    expect(
+      await db.select().from(codePullRequests).where(eq(codePullRequests.threadId, thread.id)),
+    ).toEqual([]);
   });
 });
 
 describe("the reconcile chain", () => {
   it("re-arms itself from its own link only, and boot repairs a broken chain", async () => {
-    const { registerCodeJobs, rearmReconcilers, RECONCILE_JOB } =
-      await import("../../../../apps/web/src/server/api/code/code.pulls");
+    const { registerPullJobs, rearmReconcilers, RECONCILE_JOB } =
+      await import("../../../../apps/web/src/server/api/pulls/pulls.reconcile");
     const { getJobHandler } = await import("@groot/jobs/server/worker");
     const { codePullRequests, jobs } = await import("../../../../apps/web/src/server/db");
-    registerCodeJobs();
+    registerPullJobs();
     const project = await newProject();
     const thread = await newThread(project.id);
     await commit(thread.worktree, "a.txt");
@@ -1204,6 +1488,16 @@ describe("the files of a thread's worktree", () => {
   });
 });
 
+const turnEnds = (nativeId: string) =>
+  new Promise<void>((heard) => {
+    const off = codeHub()!.onEvent(({ event }) => {
+      if (event.type !== "turn_ended" || event.nativeId !== nativeId) return;
+      off();
+      heard();
+    });
+    harness.endTurn(nativeId);
+  });
+
 describe("editing an earlier turn", () => {
   const ended = { working: false, title: "t", cwd: null, text: "Done.", failed: false, cursor: 1 };
 
@@ -1217,12 +1511,10 @@ describe("editing an earlier turn", () => {
     const thread = await newThread(project.id);
     const enc = encodeURIComponent(thread.id);
     await sh(local, `cd ${thread.worktree} && printf 'one\\n' > notes.txt`);
-    harness.endTurn(thread.nativeId);
-    await onTurnEnded(thread.id, { ...ended, endedAt: NOW });
+    await turnEnds(thread.nativeId);
     await call("POST", `/threads/${enc}/messages`, { message: "now the second thing" });
     await sh(local, `cd ${thread.worktree} && printf 'two\\n' > notes.txt`);
-    harness.endTurn(thread.nativeId);
-    await onTurnEnded(thread.id, { ...ended, endedAt: NOW + 1 });
+    await turnEnds(thread.nativeId);
     await eventually(async () =>
       expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(["done", "done"]),
     );
@@ -1265,6 +1557,50 @@ describe("editing an earlier turn", () => {
     expect(listed.body.data!.map((row) => row.id)).toEqual([thread.id]);
   });
 
+  it("sends a bot's message that waited on the edit to the new conversation", async () => {
+    const { thread, enc } = await twoTurns();
+    const bot = await seedBot();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let forking = false;
+    harness.forkBefore = async (nativeId, at) => {
+      forking = true;
+      await held;
+      return { nativeId: `${nativeId}-before-${at}` };
+    };
+
+    const hub = codeHub()!;
+    const serial = hub.serial.bind(hub);
+    let queued = 0;
+    hub.serial = (key, work) => {
+      if (key === `send:${thread.id}`) queued += 1;
+      return serial(key, work);
+    };
+
+    const rewound = call("POST", `/threads/${enc}/rewind`, {
+      at: "u2",
+      turn: 1,
+      turns: 2,
+      text: "do the second thing differently",
+    });
+    await eventually(() => expect(forking).toBe(true));
+    const sent = codeStore.send({
+      conversationId: Number(bot.conversationId),
+      idempotencyKey: "after-edit",
+      task: thread.id,
+      message: "and add a test",
+    });
+    await eventually(() => expect(queued).toBe(2));
+    release();
+
+    expect((await rewound).status).toBe(200);
+    expect(await sent).toEqual({ status: "accepted", task: thread.id });
+    expect(harness.sent.at(-1)).toMatchObject({
+      nativeId: `${thread.nativeId}-before-u2`,
+      message: "and add a test",
+    });
+  });
+
   it("undoes the edit: the old conversation and the files it had come back", async () => {
     const { thread, enc } = await twoTurns();
     const rewound = await call<{ replaced: string }>("POST", `/threads/${enc}/rewind`, {
@@ -1282,6 +1618,38 @@ describe("editing an earlier turn", () => {
     expect(await sh(local, `cat ${thread.worktree}/notes.txt`)).toBe("two");
     const row = (await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, thread.id) }))!;
     expect(row.nativeId).toBe(thread.nativeId);
+  });
+
+  it("records the edited turn as the owner's run, and undo ends it stopped, as the fork's late turn end cannot", async () => {
+    const { thread, enc } = await twoTurns();
+    const interrupted: string[] = [];
+    harness.interrupt = async (nativeId) => {
+      interrupted.push(nativeId);
+    };
+    const rewound = await call<{ replaced: string }>("POST", `/threads/${enc}/rewind`, {
+      at: "u2",
+      turn: 1,
+      turns: 2,
+      text: "differently",
+    });
+    expect((await runsOf(thread.id)).map((run) => [run.trigger, run.status])).toEqual([
+      ["owner", "done"],
+      ["owner", "done"],
+      ["owner", "running"],
+    ]);
+
+    await call("POST", `/threads/${enc}/rewind/undo`, { replaced: rewound.body.data!.replaced });
+
+    expect(interrupted).toEqual([`${thread.nativeId}-before-u2`]);
+    const stopped = ["done", "done", "stopped"];
+    expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(stopped);
+    expect(
+      await db.query.codeThreads.findFirst({
+        where: eq(codeThreads.id, rewound.body.data!.replaced),
+      }),
+    ).toBeUndefined();
+    await turnEnds(`${thread.nativeId}-before-u2`);
+    expect((await runsOf(thread.id)).map((run) => run.status)).toEqual(stopped);
   });
 
   it("refuses while the agent works, and for an agent that cannot go back", async () => {
@@ -1308,26 +1676,16 @@ describe("the Thread-Id trailer and per-turn checkpoints", () => {
     ).toBe(thread.id);
   });
 
-  it("checkpoints each turn, shows what the turn changed, and reverts to it without rewriting history", async () => {
+  it("checkpoints each turn of a thread with no pull request, before the hub's listeners hear it ended, and reverts to it without rewriting history", async () => {
     const project = await newProject();
     const thread = await newThread(project.id);
     const enc = encodeURIComponent(thread.id);
-    const turnEnds = async () =>
-      onTurnEnded(thread.id, {
-        working: false,
-        title: "t",
-        cwd: null,
-        text: "Done.",
-        failed: false,
-        endedAt: NOW,
-        cursor: 1,
-      });
 
     await sh(local, `cd ${thread.worktree} && printf 'turn one\\n' > notes.txt`);
-    await turnEnds();
+    await turnEnds(thread.nativeId);
     await commit(thread.worktree, "notes.txt", "turn two");
-    await turnEnds();
-    await turnEnds();
+    await turnEnds(thread.nativeId);
+    await turnEnds(thread.nativeId);
 
     const list = (await call<CheckpointView[]>("GET", `/threads/${enc}/checkpoints`)).body.data!;
     expect(list.map((c) => [c.seq, c.reason])).toEqual([
@@ -1376,23 +1734,17 @@ describe("the Thread-Id trailer and per-turn checkpoints", () => {
 });
 
 describe("GitHub credential changes", () => {
-  it("requires step-up to set a PAT, start App setup, or disconnect the App", async () => {
-    const step = await stepUpToken();
-    const denied = await Promise.all([
+  it("sets a PAT and starts App setup without step-up, but disconnecting the App needs it", async () => {
+    const [pat, manifest, install, disconnect] = await Promise.all([
       call("PUT", "/github", { token: "ghp_notasteup1234567890" }),
       call("POST", "/github/app/manifest", {}),
       call("POST", "/github/app/install", undefined),
       call("DELETE", "/github/app", undefined),
     ]);
-    expect(denied.map((r) => r.status)).toEqual([403, 403, 403, 403]);
-
-    const granted = await api<GitHubStatus>(app, "/api/v1/code/github", {
-      method: "PUT",
-      token,
-      stepUp: step,
-      json: { token: "ghp_withasteup1234567890" },
-    });
-    expect(granted.status).toBe(200);
+    expect(pat.status).toBe(200);
+    expect(manifest.status).not.toBe(403);
+    expect(install.status).not.toBe(403);
+    expect(disconnect.status).toBe(403);
   });
 });
 
@@ -1566,7 +1918,9 @@ describe("the GitHub App", () => {
     });
   });
 
-  it("takes a signed delivery as a hint to look now, once, and refuses a bad signature", async () => {
+  it("takes a signed delivery as a hint for the pulls plugin to look now, once, and refuses a bad signature", async () => {
+    const started = pullsPlugin.start!({} as PluginHost);
+    onTestFinished(() => started?.stop?.());
     await createApp();
     const project = await newProject();
     const thread = await newThread(project.id);

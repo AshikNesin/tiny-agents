@@ -1,5 +1,7 @@
 import type { McpCallResult, McpTransportKind } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
+import type { Deleted } from "./common";
+import { endpoint, page } from "./endpoint";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "needs_auth";
 
@@ -23,6 +25,7 @@ export interface ConnectionData {
   hasSecret: boolean;
   secretRef: string | null;
   tools: ConnectionTool[];
+  allBots: boolean;
   botIds: string[];
   status: ConnectionStatus;
   error?: string;
@@ -69,6 +72,7 @@ export interface ConnectionCreateBody {
   secret?: string;
   clientId?: string;
   clientSecret?: string;
+  allBots?: boolean;
   botIds?: string[];
 }
 
@@ -78,6 +82,7 @@ export interface ConnectionUpdateBody {
   headerName?: string;
   secret?: string;
   secretRef?: string | null;
+  allBots?: boolean;
   botIds?: string[];
 }
 
@@ -95,3 +100,28 @@ export interface ConnectionToolUpdateBody {
 export interface ConnectionToolCallBody {
   arguments?: Record<string, unknown>;
 }
+
+export const connectionOAuthPages = {
+  clientMetadata: page("/connections/oauth/client-metadata.json"),
+  callback: page("/connections/oauth/callback"),
+};
+
+export const connectionEndpoints = {
+  list: endpoint<Connection[]>()("get", "/connections"),
+  test: endpoint<ConnectionTestResult, ConnectionTestBody>()("post", "/connections/test"),
+  create: endpoint<Connection, ConnectionCreateBody>()("post", "/connections"),
+  get: endpoint<Connection>()("get", "/connections/:id"),
+  update: endpoint<Connection, ConnectionUpdateBody>()("patch", "/connections/:id"),
+  remove: endpoint<Deleted>()("delete", "/connections/:id"),
+  reconnect: endpoint<Connection>()("post", "/connections/:id/reconnect"),
+  authorize: endpoint<ConnectionAuthorization>()("post", "/connections/:id/authorize"),
+  getTool: endpoint<ConnectionToolDetail>()("get", "/connections/:id/tools/:tool"),
+  updateTool: endpoint<ConnectionToolDetail, ConnectionToolUpdateBody>()(
+    "patch",
+    "/connections/:id/tools/:tool",
+  ),
+  callTool: endpoint<ToolCallResult, ConnectionToolCallBody>()(
+    "post",
+    "/connections/:id/tools/:tool/call",
+  ),
+};

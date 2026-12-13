@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Hand, KeyRound } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "../../lib/chat-types";
 import {
   approvalText,
@@ -8,11 +9,10 @@ import {
   vaultApprovalText,
   type ToolLabelCatalog,
 } from "../../lib/tool-call-text";
-import { type OwnerActions, showComputerPanel, useOwnerDecision } from "../../lib/owner-actions";
+import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/owner-actions";
 import { useCredentialRequest } from "../../queries/vault";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
-import { StepUpProvider } from "../vault/StepUp";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@groot/ui/item";
 
 export function ApprovalCard({
   call,
@@ -27,8 +27,13 @@ export function ApprovalCard({
 }) {
   const { busy, run } = useOwnerDecision("Failed to answer");
   const [showFull, setShowFull] = useState(false);
-  const decide = (decision: "approved" | "denied", alwaysAllow?: string) =>
-    run(() => actions.decideApproval(call.taskId, decision, { alwaysAllow }));
+  const decide = (decision: "approved" | "denied", alwaysAllow?: string, everyBot?: boolean) =>
+    run(() =>
+      actions.decideApproval(call.taskId, decision, {
+        alwaysAllow,
+        ...(everyBot ? { everyBot } : {}),
+      }),
+    );
   const text = approvalText(call, botName, labels);
   return (
     <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg">
@@ -74,10 +79,19 @@ export function ApprovalCard({
           size="xs"
           variant="ghost"
           disabled={busy}
-          onClick={() => decide("approved", call.name)}
+          onClick={() => decide("approved", gatedCall(call).name)}
           title={text.alwaysAllowHint}
         >
           Always allow
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => decide("approved", gatedCall(call).name, true)}
+          title={text.allowEveryBotHint}
+        >
+          Allow for every bot
         </Button>
       </ItemActions>
     </Item>
@@ -145,7 +159,8 @@ export function CredentialRequestCard({
   botName: string;
 }) {
   const text = credentialRequestText(call, botName);
-  const { data: request, loadError } = useCredentialRequest(call.taskId);
+  const resource = useCredentialRequest(call.taskId);
+  const request = resource.latest ?? null;
   return (
     <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg" data-testid="credential-card">
       <ItemContent className="gap-3">
@@ -155,11 +170,11 @@ export function CredentialRequestCard({
         </ItemTitle>
         <ItemDescription>{call.credentials.purpose}</ItemDescription>
         {request ? (
-          <StepUpProvider>
-            <CredentialRequestForm taskId={call.taskId} request={request} />
-          </StepUpProvider>
+          <CredentialRequestForm taskId={call.taskId} request={request} />
         ) : (
-          <ItemDescription>{loadError ?? "Loading…"}</ItemDescription>
+          <ItemDescription>
+            {resource.status === "failed" ? resource.loadError : "Loading…"}
+          </ItemDescription>
         )}
       </ItemContent>
     </Item>
@@ -189,7 +204,7 @@ export function TakeoverCard({
         </ItemDescription>
       </ItemContent>
       <ItemActions className="flex flex-col items-stretch gap-1.5">
-        <Button size="xs" onClick={showComputerPanel}>
+        <Button size="xs" onClick={() => showLivePanel("computer")}>
           Open computer
         </Button>
         {actions.handBackComputer && (

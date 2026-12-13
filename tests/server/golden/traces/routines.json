@@ -46,7 +46,7 @@
         "code": "VALIDATION_ERROR",
         "message": "Validation failed",
         "details": {
-          "schedule.minutes": ["Interval must be at least 15 minutes"]
+          "schedule.minutes": ["Interval must be at least 5 minutes"]
         }
       }
     }
@@ -64,11 +64,15 @@
         "botName": "Routiner",
         "name": "Hourly check",
         "prompt": "Check the weather",
+        "action": "ask",
+        "request": null,
         "schedule": {
           "kind": "interval",
           "minutes": 60
         },
         "scheduleDescription": "Every hour",
+        "tz": null,
+        "timeZone": "Asia/Kolkata",
         "enabled": true,
         "nextRunAt": "2026-11-06T07:30:00.000Z",
         "done": false,
@@ -76,7 +80,12 @@
         "pausedReason": null,
         "hasHook": false,
         "progress": null,
-        "messageRate": null,
+        "check": null,
+        "lastCheckedAt": null,
+        "tools": null,
+        "model": null,
+        "ends": null,
+        "runCount": 0,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "nextFireTimes": [
@@ -101,11 +110,15 @@
           "botName": "Routiner",
           "name": "Hourly check",
           "prompt": "Check the weather",
+          "action": "ask",
+          "request": null,
           "schedule": {
             "kind": "interval",
             "minutes": 60
           },
           "scheduleDescription": "Every hour",
+          "tz": null,
+          "timeZone": "Asia/Kolkata",
           "enabled": true,
           "nextRunAt": "2026-11-06T07:30:00.000Z",
           "done": false,
@@ -113,7 +126,12 @@
           "pausedReason": null,
           "hasHook": false,
           "progress": null,
-          "messageRate": null,
+          "check": null,
+          "lastCheckedAt": null,
+          "tools": null,
+          "model": null,
+          "ends": null,
+          "runCount": 0,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }
@@ -133,11 +151,15 @@
         "botName": "Routiner",
         "name": "Hourly check",
         "prompt": "Check the weather",
+        "action": "ask",
+        "request": null,
         "schedule": {
           "kind": "interval",
           "minutes": 60
         },
         "scheduleDescription": "Every hour",
+        "tz": null,
+        "timeZone": "Asia/Kolkata",
         "enabled": true,
         "nextRunAt": "2026-11-06T07:30:00.000Z",
         "done": false,
@@ -145,7 +167,12 @@
         "pausedReason": null,
         "hasHook": false,
         "progress": null,
-        "messageRate": null,
+        "check": null,
+        "lastCheckedAt": null,
+        "tools": null,
+        "model": null,
+        "ends": null,
+        "runCount": 0,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z"
       }
@@ -164,11 +191,15 @@
         "botName": "Routiner",
         "name": "Hourly check",
         "prompt": "Check the weather",
+        "action": "ask",
+        "request": null,
         "schedule": {
           "kind": "interval",
           "minutes": 60
         },
         "scheduleDescription": "Every hour",
+        "tz": null,
+        "timeZone": "Asia/Kolkata",
         "enabled": false,
         "nextRunAt": null,
         "done": false,
@@ -176,7 +207,12 @@
         "pausedReason": null,
         "hasHook": false,
         "progress": null,
-        "messageRate": null,
+        "check": null,
+        "lastCheckedAt": null,
+        "tools": null,
+        "model": null,
+        "ends": null,
+        "runCount": 0,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z"
       }
@@ -195,11 +231,15 @@
         "botName": "Routiner",
         "name": "Hourly check",
         "prompt": "Check the weather",
+        "action": "ask",
+        "request": null,
         "schedule": {
           "kind": "interval",
           "minutes": 60
         },
         "scheduleDescription": "Every hour",
+        "tz": null,
+        "timeZone": "Asia/Kolkata",
         "enabled": true,
         "nextRunAt": "2026-11-06T07:30:00.000Z",
         "done": false,
@@ -207,7 +247,12 @@
         "pausedReason": null,
         "hasHook": false,
         "progress": null,
-        "messageRate": null,
+        "check": null,
+        "lastCheckedAt": null,
+        "tools": null,
+        "model": null,
+        "ends": null,
+        "runCount": 0,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z"
       }
@@ -226,11 +271,15 @@
         "botName": "Routiner",
         "name": "Morning check",
         "prompt": "Check the weather",
+        "action": "ask",
+        "request": null,
         "schedule": {
           "kind": "cron",
           "expr": "0 9 * * *"
         },
-        "scheduleDescription": "At 09:00",
+        "scheduleDescription": "At 09:00 (Asia/Kolkata)",
+        "tz": null,
+        "timeZone": "Asia/Kolkata",
         "enabled": true,
         "nextRunAt": "2026-11-07T03:30:00.000Z",
         "done": false,
@@ -238,7 +287,12 @@
         "pausedReason": null,
         "hasHook": false,
         "progress": null,
-        "messageRate": null,
+        "check": null,
+        "lastCheckedAt": null,
+        "tools": null,
+        "model": null,
+        "ends": null,
+        "runCount": 0,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "nextFireTimes": [
@@ -284,17 +338,15 @@
             "id": "<id3>",
             "routineId": "<id2>",
             "scheduledFor": "2026-11-06T06:30:00.000Z",
-            "status": "succeeded",
+            "status": "delivered",
             "trigger": "manual",
             "requestId": "routine:<id2>:2026-11-06T06:30:00.000Z",
-            "submittedAt": "2026-11-06T06:30:00.000Z",
             "startedAt": "2026-11-06T06:30:00.000Z",
             "finishedAt": "2026-11-06T06:30:00.000Z",
-            "output": "Echo: **Routine \"Morning check\" (scheduled Fri, 06 Nov 2026, 12:00 IST):** Check the weather",
+            "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
             "error": null,
             "conversationId": "9",
-            "tokens": 2453,
-            "messages": 0
+            "tokens": 4635
           }
         ]
       }
@@ -313,11 +365,15 @@
         "botName": "Routiner",
         "name": "Soon",
         "prompt": "Say good morning",
+        "action": "ask",
+        "request": null,
         "schedule": {
           "kind": "once",
           "at": "2026-11-06T06:31:00.000Z"
         },
         "scheduleDescription": "Once, Fri, 06 Nov 2026, 12:01 IST",
+        "tz": null,
+        "timeZone": "Asia/Kolkata",
         "enabled": true,
         "nextRunAt": "2026-11-06T06:31:00.000Z",
         "done": false,
@@ -325,7 +381,12 @@
         "pausedReason": null,
         "hasHook": false,
         "progress": null,
-        "messageRate": null,
+        "check": null,
+        "lastCheckedAt": null,
+        "tools": null,
+        "model": null,
+        "ends": null,
+        "runCount": 0,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "nextFireTimes": ["Fri, 06 Nov 2026, 12:01 IST"]
@@ -335,7 +396,7 @@
   {
     "note": "tick",
     "value": {
-      "scheduled": 0,
+      "scheduled": 1,
       "claimed": 1,
       "completed": 1,
       "retried": 0,
@@ -355,17 +416,15 @@
             "id": "<id5>",
             "routineId": "<id4>",
             "scheduledFor": "2026-11-06T06:31:00.000Z",
-            "status": "succeeded",
+            "status": "delivered",
             "trigger": "schedule",
             "requestId": "routine:<id4>:2026-11-06T06:31:00.000Z",
-            "submittedAt": "2026-11-06T06:32:00.000Z",
             "startedAt": "2026-11-06T06:32:00.000Z",
             "finishedAt": "2026-11-06T06:32:00.000Z",
-            "output": "Echo: **Routine \"Soon\" (scheduled Fri, 06 Nov 2026, 12:01 IST) (late by 1m):** Say good morning",
+            "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
             "error": null,
-            "conversationId": "21",
-            "tokens": 2455,
-            "messages": 0
+            "conversationId": "23",
+            "tokens": 4615
           }
         ]
       }
@@ -384,17 +443,15 @@
             "id": "<id5>",
             "routineId": "<id4>",
             "scheduledFor": "2026-11-06T06:31:00.000Z",
-            "status": "succeeded",
+            "status": "delivered",
             "trigger": "schedule",
             "requestId": "routine:<id4>:2026-11-06T06:31:00.000Z",
-            "submittedAt": "2026-11-06T06:32:00.000Z",
             "startedAt": "2026-11-06T06:32:00.000Z",
             "finishedAt": "2026-11-06T06:32:00.000Z",
-            "output": "Echo: **Routine \"Soon\" (scheduled Fri, 06 Nov 2026, 12:01 IST) (late by 1m):** Say good morning",
+            "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
             "error": null,
-            "conversationId": "21",
-            "tokens": 2455,
-            "messages": 0,
+            "conversationId": "23",
+            "tokens": 4615,
             "routineName": "Soon",
             "botName": "Routiner"
           },
@@ -402,17 +459,15 @@
             "id": "<id3>",
             "routineId": "<id2>",
             "scheduledFor": "2026-11-06T06:30:00.000Z",
-            "status": "succeeded",
+            "status": "delivered",
             "trigger": "manual",
             "requestId": "routine:<id2>:2026-11-06T06:30:00.000Z",
-            "submittedAt": "2026-11-06T06:30:00.000Z",
             "startedAt": "2026-11-06T06:30:00.000Z",
             "finishedAt": "2026-11-06T06:30:00.000Z",
-            "output": "Echo: **Routine \"Morning check\" (scheduled Fri, 06 Nov 2026, 12:00 IST):** Check the weather",
+            "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
             "error": null,
             "conversationId": "9",
-            "tokens": 2453,
-            "messages": 0,
+            "tokens": 4635,
             "routineName": "Morning check",
             "botName": "Routiner"
           }
@@ -434,11 +489,15 @@
           "botName": "Routiner",
           "name": "Morning check",
           "prompt": "Check the weather",
+          "action": "ask",
+          "request": null,
           "schedule": {
             "kind": "cron",
             "expr": "0 9 * * *"
           },
-          "scheduleDescription": "At 09:00",
+          "scheduleDescription": "At 09:00 (Asia/Kolkata)",
+          "tz": null,
+          "timeZone": "Asia/Kolkata",
           "enabled": true,
           "nextRunAt": "2026-11-07T03:30:00.000Z",
           "done": false,
@@ -446,10 +505,12 @@
           "pausedReason": null,
           "hasHook": false,
           "progress": null,
-          "messageRate": {
-            "runs": 1,
-            "messaged": 0
-          },
+          "check": null,
+          "lastCheckedAt": null,
+          "tools": null,
+          "model": null,
+          "ends": null,
+          "runCount": 1,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         },
@@ -459,11 +520,15 @@
           "botName": "Routiner",
           "name": "Soon",
           "prompt": "Say good morning",
+          "action": "ask",
+          "request": null,
           "schedule": {
             "kind": "once",
             "at": "2026-11-06T06:31:00.000Z"
           },
           "scheduleDescription": "Once, Fri, 06 Nov 2026, 12:01 IST",
+          "tz": null,
+          "timeZone": "Asia/Kolkata",
           "enabled": false,
           "nextRunAt": null,
           "done": false,
@@ -471,10 +536,12 @@
           "pausedReason": null,
           "hasHook": false,
           "progress": null,
-          "messageRate": {
-            "runs": 1,
-            "messaged": 0
-          },
+          "check": null,
+          "lastCheckedAt": null,
+          "tools": null,
+          "model": null,
+          "ends": null,
+          "runCount": 1,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:32:00.000Z"
         }
@@ -490,18 +557,26 @@
           "botId": "<id1>",
           "name": "Morning check",
           "prompt": "Check the weather",
+          "action": "ask",
+          "request": null,
           "schedule": {
             "kind": "cron",
             "expr": "0 9 * * *"
           },
+          "tz": null,
+          "ends": null,
+          "runCount": 1,
+          "check": null,
+          "checkState": null,
+          "tools": null,
+          "model": null,
           "enabled": true,
           "nextRunAt": "2026-11-07T03:30:00.000Z",
-          "pendingJobId": "<id6>",
           "sourceKey": null,
-          "conversationId": "9",
           "blockedStreak": 0,
           "pausedReason": null,
           "hookTokenHash": null,
+          "hookSecretEnc": null,
           "progress": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
@@ -511,18 +586,26 @@
           "botId": "<id1>",
           "name": "Soon",
           "prompt": "Say good morning",
+          "action": "ask",
+          "request": null,
           "schedule": {
             "kind": "once",
             "at": "2026-11-06T06:31:00.000Z"
           },
+          "tz": null,
+          "ends": null,
+          "runCount": 1,
+          "check": null,
+          "checkState": null,
+          "tools": null,
+          "model": null,
           "enabled": false,
           "nextRunAt": null,
-          "pendingJobId": null,
           "sourceKey": null,
-          "conversationId": "21",
           "blockedStreak": 0,
           "pausedReason": null,
           "hookTokenHash": null,
+          "hookSecretEnc": null,
           "progress": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:32:00.000Z"
@@ -533,33 +616,31 @@
           "id": "<id3>",
           "routineId": "<id2>",
           "scheduledFor": "2026-11-06T06:30:00.000Z",
-          "status": "succeeded",
+          "status": "delivered",
           "trigger": "manual",
           "requestId": "routine:<id2>:2026-11-06T06:30:00.000Z",
-          "submittedAt": "2026-11-06T06:30:00.000Z",
           "startedAt": "2026-11-06T06:30:00.000Z",
           "finishedAt": "2026-11-06T06:30:00.000Z",
-          "output": "Echo: **Routine \"Morning check\" (scheduled Fri, 06 Nov 2026, 12:00 IST):** Check the weather",
+          "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
           "error": null,
           "conversationId": "9",
-          "tokens": 2453,
-          "messages": 0
+          "tokens": 4635,
+          "checkState": null
         },
         {
           "id": "<id5>",
           "routineId": "<id4>",
           "scheduledFor": "2026-11-06T06:31:00.000Z",
-          "status": "succeeded",
+          "status": "delivered",
           "trigger": "schedule",
           "requestId": "routine:<id4>:2026-11-06T06:31:00.000Z",
-          "submittedAt": "2026-11-06T06:32:00.000Z",
           "startedAt": "2026-11-06T06:32:00.000Z",
           "finishedAt": "2026-11-06T06:32:00.000Z",
-          "output": "Echo: **Routine \"Soon\" (scheduled Fri, 06 Nov 2026, 12:01 IST) (late by 1m):** Say good morning",
+          "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
           "error": null,
-          "conversationId": "21",
-          "tokens": 2455,
-          "messages": 0
+          "conversationId": "23",
+          "tokens": 4615,
+          "checkState": null
         }
       ]
     }

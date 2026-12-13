@@ -112,12 +112,10 @@ describe("ShellConfig", () => {
     renderLayout(CONFIG);
     await user.click(screen.getAllByRole("button", { name: /demo user/i })[0]!);
     const menu = await screen.findByRole("menu");
-    const rows = within(menu)
-      .getAllByRole("menuitem")
-      .map((row) => row.textContent);
+    const rows = (await within(menu).findAllByRole("menuitem")).map((row) => row.textContent);
     expect(rows).toEqual(["Log out", "Command paletteCtrl K", "Storage", "SettingsCtrl ,"]);
     expect(within(menu).queryByRole("menuitem", { name: "Theme" })).not.toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Log out" })).not.toHaveAttribute(
+    expect(await within(menu).findByRole("menuitem", { name: "Log out" })).not.toHaveAttribute(
       "data-variant",
       "destructive",
     );
@@ -143,23 +141,25 @@ describe("ShellConfig", () => {
     expect(await screen.findByText("settings page")).toBeInTheDocument();
   });
 
-  it("shows a destination's shortcut in ⌘K too", () => {
+  it("shows a destination's shortcut in ⌘K too", async () => {
     useCommandPaletteStore.setState({ open: true });
     renderLayout(CONFIG);
-    const settings = within(screen.getByRole("dialog")).getByRole("option", { name: /Settings/ });
+    const settings = await within(await screen.findByRole("dialog")).findByRole("option", {
+      name: /Settings/,
+    });
     expect(settings).toHaveTextContent("Ctrl,");
   });
-  it("lists every destination in ⌘K, and keeps Theme and Log out next to app groups", () => {
+  it("lists every destination in ⌘K, and keeps Theme and Log out next to app groups", async () => {
     useCommandPaletteStore.setState({ open: true });
     renderLayout(CONFIG, {
       commandGroups: [
         { heading: "Actions", items: [{ label: "Star", icon: Star, onSelect() {} }] },
       ],
     });
-    const palette = screen.getByRole("dialog");
+    const palette = await screen.findByRole("dialog");
     for (const name of ["Todos", "Storage", "Settings", "Star", "Dark theme", "Log out"]) {
       expect(
-        within(palette).getByRole("option", { name: new RegExp(`^${name}`) }),
+        await within(palette).findByRole("option", { name: new RegExp(`^${name}`) }),
       ).toBeInTheDocument();
     }
   });
@@ -169,8 +169,8 @@ describe("ShellConfig", () => {
     renderLayout({});
     await user.click(screen.getAllByRole("button", { name: /demo user/i })[0]!);
     expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Command palette" })).toBeInTheDocument();
-    expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+    expect(await screen.findByRole("menuitem", { name: "Command palette" })).toBeInTheDocument();
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
   });
 
   describe("an adminOnly destination", () => {
@@ -192,13 +192,13 @@ describe("ShellConfig", () => {
 
       await user.click(screen.getAllByRole("button", { name: /demo user/i })[0]!);
       const menu = await screen.findByRole("menu");
-      expect(within(menu).getByRole("menuitem", { name: "Storage" })).toBeInTheDocument();
+      expect(await within(menu).findByRole("menuitem", { name: "Storage" })).toBeInTheDocument();
       expect(within(menu).queryByRole("menuitem", { name: /Jobs/ })).not.toBeInTheDocument();
 
       await user.keyboard("{Escape}");
       useCommandPaletteStore.setState({ open: true });
       const palette = await screen.findByRole("dialog");
-      expect(within(palette).getByRole("option", { name: /^Storage/ })).toBeInTheDocument();
+      expect(await within(palette).findByRole("option", { name: /^Storage/ })).toBeInTheDocument();
       expect(within(palette).queryByRole("option", { name: /^Jobs/ })).not.toBeInTheDocument();
     });
 
@@ -207,7 +207,7 @@ describe("ShellConfig", () => {
 
       useCommandPaletteStore.setState({ open: true });
       const palette = await screen.findByRole("dialog");
-      expect(within(palette).getByRole("option", { name: /^Jobs/ })).toBeInTheDocument();
+      expect(await within(palette).findByRole("option", { name: /^Jobs/ })).toBeInTheDocument();
     });
 
     const adminPage = (

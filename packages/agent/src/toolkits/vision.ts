@@ -1,8 +1,9 @@
-import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { Type } from "typebox";
 import type { Capability } from "../capabilities";
 import { defineToolkit, tool } from "../toolkit";
 import type { Transcriber } from "./vision-transcribe";
+import { fail, ok } from "./result";
+import { errorText } from "../tool-text";
 
 export interface VisionStore {
   image(
@@ -14,12 +15,6 @@ export interface VisionStore {
 }
 
 export { createTranscriber, type Transcriber } from "./vision-transcribe";
-
-const ok = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
-const fail = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  isError: true,
-});
 
 export function createVisionToolkit(store: VisionStore, transcriber: Transcriber): Capability {
   const seeImage = tool({
@@ -71,7 +66,7 @@ export function createVisionToolkit(store: VisionStore, transcriber: Transcriber
         return ok(answer || "(the vision model returned an empty description)");
       } catch (error) {
         return fail(
-          `Could not see the image: ${error instanceof Error ? error.message : String(error)}. ` +
+          `Could not see the image: ${errorText(error)}. ` +
             "Tell the owner you cannot see images right now.",
         );
       }

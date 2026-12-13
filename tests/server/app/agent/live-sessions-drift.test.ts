@@ -2,15 +2,19 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createBrowserSessions,
   type BrowserClock,
-  type BrowserSession,
-  type BrowserTransport,
 } from "../../../../packages/sandbox/src/browser-sessions";
+import type {
+  BrowserSession,
+  BrowserTransport,
+} from "../../../../packages/browser-sdk/src/session";
 import {
   createComputerSessions,
   OwnerDrivingError,
+} from "../../../../packages/sandbox/src/computer-sessions";
+import {
   type ComputerDesktop,
   type ComputerTransport,
-} from "../../../../packages/sandbox/src/computer-sessions";
+} from "../../../../packages/computer-sdk/src/desktop";
 import { fakeComputer } from "./computer-fakes";
 
 const TARGET = { profile: "p1", tab: "t1" };
@@ -584,7 +588,7 @@ describe("live sessions drift: where the driver is checked", () => {
         start: 6,
         readTurn: 6,
         actionTurn: 6,
-        takeOver: 1,
+        takeOver: 3,
         handBack: 2,
         closeTab: 3,
         close: 4,
@@ -662,6 +666,19 @@ function fakeDesktop(): ComputerDesktop {
     clipboardGet: async () => "",
     clipboardSet: none,
     typeSecret: none,
+    actions: async (list) => ({ applied: list.length }),
+    observe: async () => ({ text: "", windows: 0, nodes: 0, truncated: false }),
+    act: async (list) => ({
+      applied: list.length,
+      effect: "confirmed",
+      diff: "",
+      changes: 0,
+      active: "",
+      focus: "",
+    }),
+    capture: async () => ({ frame: "f1", image: Buffer.alloc(0), unchanged: false }),
+    gui: async (_frame, list) => ({ applied: list.length }),
+    interrupt: none,
     close: none,
   };
 }

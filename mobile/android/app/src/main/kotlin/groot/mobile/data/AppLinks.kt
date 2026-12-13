@@ -3,6 +3,7 @@ package groot.mobile.data
 import groot.mobile.navigation.Routes
 import java.net.URI
 import java.net.URLDecoder
+import java.net.URLEncoder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +44,9 @@ fun parseAppLink(url: String, serverUrl: String?): AppLink? {
         segments.size == 3 && segments[0] == "vault" && segments[1] == "items" -> AppLink.Screen(Routes.vaultItem(segments[2]))
         segments == listOf("routines") -> AppLink.Screen(Routes.ROUTINES)
         segments == listOf("tasks") -> AppLink.Screen(Routes.TASKS)
+        segments == listOf("artifacts") -> AppLink.Screen(Routes.ARTIFACTS)
+        segments.size == 3 && segments[0] == "artifacts" ->
+            AppLink.Screen(Routes.artifact(segments[1], segments[2], query["v"]?.toIntOrNull()))
         segments == listOf("code") -> AppLink.Screen(Routes.CODE)
         segments == listOf("code", "new") -> AppLink.Screen(Routes.CODE_NEW)
         segments == listOf("code", "reviews") -> AppLink.Screen(Routes.CODE_REVIEWS)
@@ -51,6 +55,9 @@ fun parseAppLink(url: String, serverUrl: String?): AppLink? {
         else -> null
     }
 }
+
+fun artifactLink(botId: String, artifactId: String, seq: Int): String =
+    "/artifacts/${URLEncoder.encode(botId, UTF_8)}/${URLEncoder.encode(artifactId, UTF_8)}?v=$seq"
 
 data class ChatFocus(val botId: String, val taskId: Int)
 

@@ -3,7 +3,7 @@
 // Verify runs have no Claude plan account, so this proves the engine-off
 // state the owner sees and that nothing Claude-Code-only is offered; the signed-in
 // paths are recorded as unreachable in the feature file.
-import { journey, expect, caps, DEMO } from "../scripts/lib.mjs";
+import { journey, expect, DEMO } from "../scripts/lib.mjs";
 
 // The full load event can wait on a third-party embed; the SPA is usable at DOMContentLoaded.
 const LOADED = { waitUntil: "domcontentloaded" };
@@ -62,18 +62,13 @@ await journey(
     );
     await proof("settings-engine-off");
 
-    await step("/code offers no Claude Code harness", async () => {
-      if (!caps.has("shelley")) {
-        // Neither harness configured: the sidebar has no Chat/Code switch at all.
-        await expect(page.getByRole("navigation", { name: "Mode" })).toHaveCount(0);
-        return;
-      }
+    await step("/code offers Native, and no Claude Code harness", async () => {
       await page.goto("/code/new", LOADED);
       await expect(page.getByRole("textbox", { name: /^Message / })).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.getByTestId("code-harness")).toHaveCount(0);
-      expect((await api.get("/code/status")).harnesses.map((h) => h.id)).toEqual(["shelley"]);
+      expect((await api.get("/code/status")).harnesses.map((h) => h.id)).toEqual(["pi"]);
     });
     await proof("code-no-claude-harness");
 
@@ -86,5 +81,5 @@ await journey(
       await expect(engine).not.toContainText("No sandbox is configured");
     });
   },
-  { requires: ["sandbox"] },
+  { requires: ["sandbox", "plugin:claude-code"] },
 );

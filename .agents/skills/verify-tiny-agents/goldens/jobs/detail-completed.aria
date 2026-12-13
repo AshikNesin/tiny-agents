@@ -1,35 +1,35 @@
-# http://localhost:<port>/jobs/routine-fire/<id1>
+# http://localhost:<port>/jobs/code-review-prune/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /chats
-  - button "Search"
-  - button "Collapse sidebar"
   - navigation "Primary":
+    - button "Search"
     - link "Tasks":
       - /url: /tasks
-    - link "Terminal":
-      - /url: /terminal
-    - link "Computer":
-      - /url: /computer
-    - link "Browser":
-      - /url: /browser
+    - link "Code":
+      - /url: /code
   - region "Bots":
-    - heading "Bots" [level=2]
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
     - button "New bot"
-    - list:
-      - listitem:
-        - link "Jobs Bot fixed":
-          - /url: /chats/<id2>
-        - button "Jobs Bot fixed actions"
+    - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
+  - link "Terminal":
+    - /url: /terminal
+  - link "Computer":
+    - /url: /computer
+  - link "Browser":
+    - /url: /browser
+  - link "Settings":
+    - /url: /settings
 - main:
   - navigation "breadcrumb":
     - list:
       - listitem:
         - link "Jobs":
           - /url: /jobs
-      - listitem: routine-fire
-  - heading "routine-fire" [level=1]
+      - listitem: code-review-prune
+  - heading "code-review-prune" [level=1]
   - text: Completed <id1>
   - button "Re-run"
   - button "Delete"
@@ -53,12 +53,12 @@
   - heading "Data" [level=3]
   - textbox
   - heading "Logs" [level=3]
-  - text: "[11/6/2026, 6:30:00 AM] Starting job routine-fire"
+  - text: "[11/6/2026, 6:30:00 AM] Starting job code-review-prune"
   - tree:
     - 'treeitem "▶ {data: Object, attempt: 1}"':
       - text: "▶ {data: Object, attempt: 1}"
       - group
-  - text: "[11/6/2026, 6:30:00 AM] Job routine-fire completed"
+  - text: "[11/6/2026, 6:30:00 AM] Job code-review-prune completed"
   - tree:
     - 'treeitem "▶ {duration: \"0ms\"}"':
       - text: "▶ {duration: \"0ms\"}"

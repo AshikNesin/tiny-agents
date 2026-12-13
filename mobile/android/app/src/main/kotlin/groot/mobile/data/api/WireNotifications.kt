@@ -17,7 +17,7 @@ data class NotificationEventDef(
             description = json.string("description"),
             category = json.string("category"),
             defaultEnabled = json.bool("defaultEnabled"),
-            locked = json.bool("locked"),
+            locked = json.boolOrNull("locked") ?: false,
         )
     }
 }
@@ -71,7 +71,7 @@ data class NotificationPrefs(
             val events = json.objOrNull("events") ?: JSONObject()
             return NotificationPrefs(
                 deliverTo = json.string("deliverTo", "auto"),
-                events = events.keys().asSequence().associateWith { events.optBoolean(it) },
+                events = events.keys().asSequence().associateWith { events.bool(it) },
                 quietHours = QuietHours(
                     enabled = quiet.bool("enabled"),
                     start = quiet.string("start", "22:00"),

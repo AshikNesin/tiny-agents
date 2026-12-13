@@ -44,11 +44,11 @@ describe("U9: continuing a past chat", () => {
       .values({
         routineId: routine!.id,
         scheduledFor: new Date(start + 20 * MINUTE),
-        status: "succeeded",
+        status: "failed",
         trigger: "schedule",
         requestId: "u9-run-1",
         finishedAt: new Date(start + 20 * MINUTE),
-        output: "Standup posted",
+        error: "The standup channel could not be reached.",
       })
       .returning();
     expect(

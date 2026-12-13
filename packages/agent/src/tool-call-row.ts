@@ -5,6 +5,7 @@ import { takeoverOf } from "@tiny-agents/sandbox/computer";
 import { codingResultOf } from "./toolkits/coding";
 import { questionsOf } from "./toolkits/questions";
 import type { ChatToolCall, ChatToolStatus } from "./types";
+import { record } from "@tiny-agents/std";
 
 export type ToolCallRow = Omit<ChatToolCall, "id" | "name" | "args">;
 
@@ -38,6 +39,7 @@ export function finishedToolRow(outcome: ToolOutcome): ToolCallRow {
   const approval = approved?.state;
   const sources = sourcesOf(details);
   const code = codeOf(details);
+  const artifact = artifactOf(details);
   const { questions, answers } = questionsOf(details);
   const credentials = credentialsOf(details);
   const takeover = takeoverOf(approved?.result ?? details);
@@ -60,6 +62,7 @@ export function finishedToolRow(outcome: ToolOutcome): ToolCallRow {
       : {}),
     ...(sources ? { sources } : {}),
     ...(code ? { code } : {}),
+    ...(artifact && !outcome.isError ? { artifact } : {}),
     ...(questions ? { questions } : {}),
     ...(answers ? { answers } : {}),
     ...(credentials ? { credentials } : {}),
@@ -121,12 +124,6 @@ function finishedStatus(
   return outcome.isError ? "error" : "done";
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 function clip(raw: string): string {
   const text = secretRedactor.scrub(raw);
   return text.length > MAX_TOOL_OUTPUT ? `${text.slice(0, MAX_TOOL_OUTPUT)}…` : text;
@@ -165,6 +162,22 @@ function codeOf(details: unknown): ChatToolCall["code"] {
     cwd: typeof legacy.cwd === "string" ? legacy.cwd : null,
     url: legacy.url,
   };
+}
+
+function artifactOf(details: unknown): ChatToolCall["artifact"] {
+  const artifact = record(record(details)?.artifact);
+  if (
+    !artifact ||
+    typeof artifact.id !== "string" ||
+    typeof artifact.slug !== "string" ||
+    typeof artifact.title !== "string" ||
+    typeof artifact.kind !== "string" ||
+    typeof artifact.seq !== "number"
+  ) {
+    return undefined;
+  }
+  const { id, slug, title, kind, seq } = artifact;
+  return { id, slug, title, kind, seq };
 }
 
 function credentialExpiry(details: unknown): number | undefined {

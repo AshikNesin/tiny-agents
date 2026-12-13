@@ -11,7 +11,7 @@ import {
   issueVncTicket,
   redeemVncTicket,
   resetVncTicketsForTests,
-} from "../../../apps/web/src/server/api/bots/browser.vnc";
+} from "../../../apps/web/src/server/api/live/browser.vnc";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
 import { holdLiveAccess } from "../../../apps/web/src/server/api/people/live-access";
 import { openSse } from "../../../apps/web/src/server/api/bots/bots.sse";
@@ -33,7 +33,7 @@ import {
 const app = createTestApp();
 const ownerToken = await authToken("live-access-owner@example.com", 990_101);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 const asOwner = (path: string, init: { method?: string; json?: unknown } = {}) =>
@@ -292,6 +292,24 @@ describe("revoking a guest's access", () => {
         : null;
     if (ticket)
       expect(redeemVncTicket(ticket, bot), "ticket minted after the unshare").toBeUndefined();
+  });
+
+  it("lets a guest open a bot and hold its live view by the same rule: the bot is shared with them", async () => {
+    const guest = await addGuest();
+    made.push(guest.id);
+    const shared = await createBot("Shared helper", [guest.id]);
+    const unshared = await createBot("Private helper", []);
+
+    const opened = async (bot: string, token: string) => {
+      const closed = vi.fn();
+      const release = holdLiveAccess({ userId: guest.id, botId: bot }, closed);
+      release();
+      const route = await api<Data>(app, `/api/v1/bots/${bot}`, { token });
+      return { route: route.status, live: closed.mock.calls.length === 0 };
+    };
+
+    expect(await opened(shared, guest.token)).toEqual({ route: 200, live: true });
+    expect(await opened(unshared, guest.token)).toEqual({ route: 404, live: false });
   });
 
   it("closes a live connection registered after its access is gone", async () => {

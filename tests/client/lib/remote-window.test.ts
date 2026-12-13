@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { MIN_REMOTE_WIDTH, remoteWindowSize } from "@/lib/remote-window";
+import { MIN_REMOTE_WIDTH, remoteWindowSize } from "@tiny-agents/live-view";
 
 describe("remoteWindowSize", () => {
   it("gives a viewer that is wide enough exactly its own size", () => {

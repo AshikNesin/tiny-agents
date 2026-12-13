@@ -5,7 +5,7 @@
  * Ctrl shortcuts, and Cmd+Arrow becomes the Linux line/page motion.
  */
 import { describe, expect, it } from "vite-plus/test";
-import { keysymFor, remapMetaChord } from "@/lib/browser-keys";
+import { keysymFor, remapMetaChord } from "@tiny-agents/live-view";
 
 const CONTROL_L = 0xffe3;
 const SHIFT_L = 0xffe1;

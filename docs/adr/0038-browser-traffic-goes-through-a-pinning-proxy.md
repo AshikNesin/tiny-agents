@@ -25,9 +25,9 @@ the exact address it checked, so there is no second lookup to rebind.
 in the guard.
 
 - The local transport runs it in the server process
-  (`packages/sandbox/src/egress-proxy.ts`), with the resolver the guard uses.
+  (`packages/browser-sdk/src/egress-proxy.ts`), with the resolver the guard uses.
 - The VM transport writes a Python 3 version
-  (`packages/sandbox/src/egress-proxy-vm.ts`) into the profile at each launch
+  (`packages/browser-sdk/src/sandbox/egress-proxy-vm.ts`) into the profile at each launch
   and starts it before Chrome, so names resolve where Chrome runs. Python 3
   is already a VM requirement.
 - A refused plain-http request answers 403 with `x-tiny-agents-refused`; a

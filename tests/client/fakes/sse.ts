@@ -1,22 +1,32 @@
 import { act } from "@testing-library/react";
+import { botStreams } from "../../../apps/web/src/shared/api/bots";
+import {
+  fillPath,
+  type Endpoint,
+  type EventStream,
+  type PathParams,
+  type StreamEvent,
+} from "../../../apps/web/src/shared/api/endpoint";
 import type { BotStreamEvent } from "../../../apps/web/src/client/lib/chat-types";
 
 interface OpenStream {
   onEvent(event: unknown): void;
   onOpen?(): void;
   onDrop?(): void;
+  onRefused?(status: number): void;
 }
+
+type AnyStream = Endpoint<"get", string, EventStream<unknown>>;
+type Params = Readonly<Record<string, string | number>>;
 
 const open = new Map<string, OpenStream>();
 export const openedPaths: string[] = [];
 
+const keyOf = (route: AnyStream, params: Params = {}) => fillPath(route.path, params);
+
 export const sseModule = {
-  subscribeSse(
-    path: string,
-    onEvent: (event: unknown) => void,
-    opts: { onOpen?: () => void; onDrop?: () => void } = {},
-  ) {
-    const stream: OpenStream = { onEvent, ...opts };
+  subscribeSse(route: AnyStream, { params, ...stream }: OpenStream & { params?: Params }) {
+    const path = keyOf(route, params);
     open.set(path, stream);
     openedPaths.push(path);
     return {
@@ -27,41 +37,55 @@ export const sseModule = {
   },
 };
 
-export function botStream(botId: string) {
-  const path = `/api/v1/bots/${botId}/stream`;
+export function streamAt<S extends AnyStream>(
+  route: S,
+  ...params: S extends Endpoint<"get", infer P, EventStream<unknown>>
+    ? [keyof PathParams<P>] extends [never]
+      ? []
+      : [PathParams<P>]
+    : never
+): {
+  readonly isOpen: boolean;
+  send(...events: StreamEvent<S>[]): void;
+  drop(): void;
+  refuse(status: number): void;
+} {
+  const path = keyOf(route, (params as Params[])[0]);
   const current = () => {
     const stream = open.get(path);
-    if (!stream) throw new Error(`No open stream for bot ${botId}`);
+    if (!stream) throw new Error(`No open stream at ${path}`);
     return stream;
   };
   return {
     get isOpen() {
       return open.has(path);
     },
-    send(...events: BotStreamEvent[]) {
+    send(...events) {
       act(() => {
         const stream = current();
-        stream.onOpen?.();
-        for (const event of events) stream.onEvent(event);
-      });
-    },
-  };
-}
-
-export function streamAt(path: string) {
-  return {
-    get isOpen() {
-      return open.has(path);
-    },
-    send(...events: unknown[]) {
-      act(() => {
-        const stream = open.get(path);
-        if (!stream) throw new Error(`No open stream at ${path}`);
         for (const event of events) stream.onEvent(event);
       });
     },
     drop() {
       act(() => open.get(path)?.onDrop?.());
     },
+    refuse(status) {
+      act(() => current().onRefused?.(status));
+    },
+  };
+}
+
+export function botStream(botId: string) {
+  const path = keyOf(botStreams.chat, { id: botId });
+  const stream = streamAt(botStreams.chat, { id: botId });
+  return {
+    get isOpen() {
+      return stream.isOpen;
+    },
+    send(...events: BotStreamEvent[]) {
+      act(() => open.get(path)?.onOpen?.());
+      stream.send(...events);
+    },
+    refuse: stream.refuse,
   };
 }

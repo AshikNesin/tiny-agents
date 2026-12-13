@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
-import { botMessages, bots, db, routines } from "../../../apps/web/src/server/db";
+import { botMessages, bots, db } from "../../../apps/web/src/server/db";
 import { createDeliveries } from "../../../apps/web/src/server/api/bots/bots.delivery";
 import { createBotMessagingStore } from "../../../apps/web/src/server/api/bots/bots.messaging";
 import {
@@ -9,6 +9,7 @@ import {
   resetAppTables,
   seedBot,
   type FakeRuntime,
+  seedRoutineRun,
 } from "../fixtures";
 
 const ASKING_CHAT = 9601;
@@ -70,14 +71,16 @@ describe("C9: where a relayed answer lands", () => {
   it("gives a routine run's send no relay at all, though the row is answered", async () => {
     const sender = await seedBot({ name: "Sender", conversationId: String(ASKING_CHAT) });
     await seedBot({ name: "Target", conversationId: String(TARGET_CHAT) });
-    await db.insert(routines).values({
-      botId: sender.id,
-      name: "digest",
-      prompt: "Ask Target.",
-      schedule: { kind: "interval", minutes: 60 },
-      enabled: false,
-      conversationId: String(ROUTINE_CHAT),
-    });
+    await seedRoutineRun(
+      {
+        botId: sender.id,
+        name: "digest",
+        prompt: "Ask Target.",
+        schedule: { kind: "interval", minutes: 60 },
+        enabled: false,
+      },
+      String(ROUTINE_CHAT),
+    );
     const store = createBotMessagingStore(runtime);
     expect(
       await store.deliver({

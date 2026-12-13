@@ -1,8 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Archive,
   ArchiveRestore,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   GitPullRequest,
@@ -23,7 +24,9 @@ import {
 import { useConfirm } from "@groot/ui/primitives";
 import { errorMessage } from "../../lib/errors";
 import { Spinner } from "../../components/ui/spinner";
-import { SidebarTop } from "../../components/shell/ModeSwitch";
+import { waitingCount } from "../../lib/attention";
+import { useBotsStore } from "../../store/bots";
+import { useUiStore } from "../../store/ui";
 import {
   codeApi,
   projectChatPath,
@@ -32,6 +35,7 @@ import {
   type ThreadSummary,
 } from "../../lib/code/api";
 import { STATUS_DOT, starterOf, statusSections, type StatusSection } from "../../lib/code/list";
+import { codeKeys } from "../../lib/code/keys";
 import type { ProjectView } from "../../../shared/api/code";
 import { useResource } from "../../queries/resource";
 import { PullChip, useArchive } from "./controls";
@@ -54,13 +58,14 @@ function ThreadMenu({
   row: ThreadSummary;
   active: boolean;
   harness?: HarnessInfo;
-  children: ReactNode;
+  children: ReactElement;
 }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const archive = useArchive();
   const can = harness?.capabilities.threads;
   const title = row.title || "Untitled";
+  const pr = row.pr;
   const remove = async () => {
     const yes = await confirm({
       title: `Delete “${title}”?`,
@@ -70,7 +75,7 @@ function ThreadMenu({
     });
     if (!yes) return;
     try {
-      await codeApi.remove(row.id);
+      await codeApi.remove({ params: { id: row.id } });
       if (active) navigate("/code");
       toast.success(`Deleted “${title}”`);
     } catch (error) {
@@ -79,14 +84,18 @@ function ThreadMenu({
   };
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger render={children} />
       <ContextMenuContent>
-        {row.pr && (
-          <ContextMenuItem asChild>
-            <a href={row.pr.url} target="_blank" rel="noreferrer">
-              <GitPullRequest />
-              Open PR #{row.pr.number}
-            </a>
+        {pr && (
+          <ContextMenuItem
+            render={(linkProps) => (
+              <a {...linkProps} href={pr.url} target="_blank" rel="noreferrer">
+                {linkProps.children}
+              </a>
+            )}
+          >
+            <GitPullRequest />
+            Open PR #{pr.number}
           </ContextMenuItem>
         )}
         {can?.archive && (
@@ -181,11 +190,12 @@ function Archived({ activeId, harnesses }: { activeId?: string; harnesses: Harne
 }
 
 function ArchivedRows({ activeId, harnesses }: { activeId?: string; harnesses: HarnessInfo[] }) {
-  const { data } = useResource(
-    ["code", "threads", "archived"],
-    () => codeApi.list("archived"),
+  const archived = useResource(
+    codeKeys.archived(),
+    () => codeApi.list({ query: { view: "archived" } }),
     "Could not load archived threads.",
   );
+  const data = archived.latest;
   if (!data) return <Spinner className="mx-2 my-1 size-3.5" />;
   const rows = data.filter((row) => !row.parentId && !row.review);
   if (rows.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">None.</p>;
@@ -204,24 +214,17 @@ function ArchivedRows({ activeId, harnesses }: { activeId?: string; harnesses: H
   );
 }
 
-function ProjectChats({ projects, activeChat }: { projects: ProjectView[]; activeChat?: string }) {
+function ProjectChats({ projects }: { projects: ProjectView[] }) {
   if (projects.length === 0) return null;
   return (
     <section aria-label="Project chats" className="space-y-px pt-2">
       {projects.map((project) => {
-        const active = project.id === activeChat;
         return (
           <Link
             key={project.id}
             to={projectChatPath(project.id)}
-            aria-current={active ? "page" : undefined}
             data-testid="code-project-chat"
-            className={cn(
-              "flex h-8 items-center gap-2 rounded-lg px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              active
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-sidebar-foreground hover:bg-sidebar-accent/60",
-            )}
+            className="text-sidebar-foreground hover:bg-sidebar-accent/60 flex h-8 items-center gap-2 rounded-lg px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <MessagesSquare className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
@@ -234,12 +237,34 @@ function ProjectChats({ projects, activeChat }: { projects: ProjectView[]; activ
   );
 }
 
+function BackToChats() {
+  const to = useUiStore((s) => s.lastPath.chat);
+  const waiting = useBotsStore((s) => waitingCount(s.bots));
+  return (
+    <div className="flex h-14 shrink-0 items-center px-2">
+      <Link
+        to={to}
+        aria-label={waiting > 0 ? `Back to chats, ${waiting} waiting on you` : "Back to chats"}
+        data-testid="code-back"
+        className="text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground flex h-8 items-center gap-1.5 rounded-lg pr-2.5 pl-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <ChevronLeft className="size-4" />
+        Chats
+        {waiting > 0 && (
+          <span className="bg-primary text-primary-foreground ml-1 flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs">
+            {waiting}
+          </span>
+        )}
+      </Link>
+    </div>
+  );
+}
+
 export function ThreadList({
   threads,
   harnesses,
   projects,
   activeId,
-  activeChat,
   onNew,
   addingReview,
   onAddingReview,
@@ -248,7 +273,6 @@ export function ThreadList({
   harnesses: HarnessInfo[];
   projects?: ProjectView[] | null;
   activeId?: string;
-  activeChat?: string;
   onNew(): void;
   addingReview: boolean;
   onAddingReview(open: boolean): void;
@@ -259,7 +283,7 @@ export function ThreadList({
   const offline = harnesses.filter((h) => h.status.state !== "connected");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SidebarTop />
+      <BackToChats />
       <div className="px-2 pb-1">
         <button
           type="button"
@@ -273,7 +297,7 @@ export function ThreadList({
         </button>
       </div>
       <nav aria-label="Threads" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        <ProjectChats projects={projects ?? []} activeChat={activeChat} />
+        <ProjectChats projects={projects ?? []} />
         {threads === null ? (
           <Spinner className="mx-2 my-2 size-4" />
         ) : sections.length === 0 ? (
@@ -325,7 +349,7 @@ export function ThreadList({
       ))}
       <div className="border-sidebar-border flex items-center gap-1 border-t p-2">
         <Link
-          to="/code/settings"
+          to="/settings/projects"
           data-testid="code-settings"
           className="text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground flex h-8 items-center gap-2 rounded-lg px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >

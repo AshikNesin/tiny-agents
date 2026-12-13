@@ -35,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.ChatMessage
 import groot.mobile.data.api.MessageRole
+import groot.mobile.data.api.Skill
 import groot.mobile.data.api.ToolCall
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.chat.ChatHealth
@@ -70,7 +72,10 @@ import groot.mobile.data.chat.ChatView
 import groot.mobile.data.chat.TimelineItem
 import groot.mobile.data.chat.ToolPhase
 import groot.mobile.data.chat.viewOf
+import groot.mobile.feature.live.LiveBrowserTarget
 import groot.mobile.feature.live.LivePipWindow
+import groot.mobile.feature.live.LocalLiveBrowser
+import groot.mobile.feature.live.liveBrowserCall
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
@@ -79,7 +84,6 @@ import groot.mobile.ui.components.BotAvatar
 import groot.mobile.ui.components.MenuRow
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.StatusDot
-import groot.mobile.ui.components.rememberStepUpGate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -112,6 +116,8 @@ fun ChatPane(
     val view by viewModel.view.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val staged by viewModel.staged.collectAsStateWithLifecycle()
+    val skills by viewModel.skills.collectAsStateWithLifecycle()
+    LaunchedEffect(bots.role) { viewModel.loadSkills() }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -142,7 +148,7 @@ fun ChatPane(
     val pipChosen by container.appPreferences.livePip.collectAsStateWithLifecycle(false)
     val watch: (String) -> Unit = { surface -> if (pipChosen) container.livePip.open(surface, bot.id) else onOpenLive(surface) }
 
-    val actions = remember(bot.name, bots.labels, bots.capabilities) {
+    val actions = remember(bot.id, bot.name, bots.labels, bots.capabilities) {
         ChatActions(
             botName = bot.name,
             labels = bots.labels,
@@ -155,10 +161,20 @@ fun ChatPane(
             onCancelCredentials = { viewModel.cancelCredentials(it) },
             onOpenComputer = { onOpenLive("computer") },
             onOpenLink = { openCardLink(container, context, it) },
+            onAllowEveryBot = { taskId, tool -> viewModel.decide(taskId, true, tool, everyBot = true) },
+            toolImages = ToolImageSource(bot.id),
         )
     }
 
+    val owner = bots.role == ViewerRole.Owner
+    val pipShowsBrowser = pip?.let { it.botId == bot.id && it.surface == "browser" } == true
+    val liveCall = if (owner && !pipShowsBrowser) liveBrowserCall(view.messages, view.busy) else null
+    val liveBrowser = remember(liveCall, bot.id) {
+        liveCall?.let { LiveBrowserTarget(it, container, bot.id, onOpen = { onOpenLive("browser") }) }
+    }
+
     Box(modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalLiveBrowser provides liveBrowser) {
     ChatContent(
         bot = bot,
         view = view,
@@ -171,6 +187,7 @@ fun ChatPane(
         onDraftChange = viewModel::setDraft,
         mentionCandidates = remember(bots.bots, bot.id) { viewModel.mentionCandidates },
         onInsertMention = viewModel::insertMention,
+        skills = skills,
         onAttach = { attachMenu = true },
         onRemoveStaged = viewModel::removeStaged,
         onSend = { whenBusy ->
@@ -186,6 +203,7 @@ fun ChatPane(
         onOpenLive = watch,
         onYoloOff = { viewModel.setYolo(false) },
     )
+    }
     pip?.takeIf { it.botId == bot.id }?.let { target ->
         LivePipWindow(
             container = container,
@@ -217,19 +235,14 @@ fun ChatPane(
         ImageViewer(ref, onSave = { viewModel.save(ref) {} }, onDismiss = { viewer = null })
     }
     credentials?.let { call ->
-        val gate = rememberStepUpGate()
+        val filling by viewModel.fillingCredentials.collectAsStateWithLifecycle()
         CredentialSheet(
             call = call,
             botName = bot.name,
+            filling = filling,
             onSubmit = { values, save ->
                 call.taskId?.let { taskId ->
-                    if (save) {
-                        gate.run { token ->
-                            viewModel.submitCredentials(taskId, values, save, token) { credentials = null }
-                        }
-                    } else {
-                        viewModel.submitCredentials(taskId, values, save, null) { credentials = null }
-                    }
+                    viewModel.submitCredentials(taskId, values, save) { credentials = null }
                 }
             },
             onDismiss = { credentials = null },
@@ -262,6 +275,7 @@ fun ChatContent(
     modifier: Modifier = Modifier,
     mentionCandidates: List<MentionCandidate> = emptyList(),
     onInsertMention: ((MentionToken, Int, MentionCandidate) -> MentionInsert)? = null,
+    skills: List<Skill> = emptyList(),
 ) {
     Column(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -309,6 +323,7 @@ fun ChatContent(
                 modifier = Modifier.widthIn(max = Dims.contentMaxWidth),
                 mentionCandidates = mentionCandidates,
                 onInsertMention = onInsertMention,
+                skills = skills,
             )
         }
     }
@@ -324,7 +339,7 @@ private fun ChatNotices(view: ChatView, canAnswer: Boolean, guest: Boolean, onOp
         NoticePill(icon = true, text = "YOLO mode: tools run without asking", action = if (guest) null else "Turn off", onAction = onYoloOff)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-        if (browserInUse(view.messages)) NoticePill(text = "Browser is live", dot = Accents.success, action = "Watch", onAction = { onOpenLive("browser") })
+        if (guest && browserInUse(view.messages)) NoticePill(text = "Browser is live", dot = Accents.success, action = "Watch", onAction = { onOpenLive("browser") })
         if (computerInUse(view.messages)) NoticePill(text = "Computer is live", dot = Accents.success, action = "Watch", onAction = { onOpenLive("computer") })
     }
 }

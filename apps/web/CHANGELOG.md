@@ -1,5 +1,96 @@
 # @groot/web
 
+## 0.5.14
+
+### Patch Changes
+
+- Updated dependencies [[`f667d36`](https://github.com/AshikNesin/tiny-agents/commit/f667d36d256f2be81a0b51a6637d60ef1663f654)]:
+  - @tiny-agents/agent@1.5.0
+  - @tiny-agents/plugin@0.2.0
+  - @tiny-agents/claude-code@0.1.3
+
+## 0.5.13
+
+### Patch Changes
+
+- Updated dependencies [[`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8), [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8), [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8), [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8), [`353ef5c`](https://github.com/AshikNesin/tiny-agents/commit/353ef5c5339c944b4556a79ea2a4760ab723a543), [`a304067`](https://github.com/AshikNesin/tiny-agents/commit/a3040671f6eb839c8d78359210b1541b8c1e4916), [`58abebd`](https://github.com/AshikNesin/tiny-agents/commit/58abebd761cbea6e0bcba9c9e64d0391d562a5e3), [`5ec78c0`](https://github.com/AshikNesin/tiny-agents/commit/5ec78c06c90eeac02633eeef7649ec1d71bb4ff8), [`8385fb3`](https://github.com/AshikNesin/tiny-agents/commit/8385fb3634d8aa89fa9e35e7e37b6d77329e9c9c), [`a618f25`](https://github.com/AshikNesin/tiny-agents/commit/a618f25ff9da5892e62352c65c9fde4c0345098c), [`06a2790`](https://github.com/AshikNesin/tiny-agents/commit/06a27904e4a74e64015b7470622fdae769ab65ba), [`86f2814`](https://github.com/AshikNesin/tiny-agents/commit/86f2814e575763ae6dafb1c1048486beb3f8d4e8), [`b006df4`](https://github.com/AshikNesin/tiny-agents/commit/b006df458729cc490560a120f222ee909f47756b), [`513a86d`](https://github.com/AshikNesin/tiny-agents/commit/513a86da805ea8fde1e73a0e87ba91feef13f1de), [`780e331`](https://github.com/AshikNesin/tiny-agents/commit/780e33141c4e58c915b345615c6208db77fd0879), [`faefb79`](https://github.com/AshikNesin/tiny-agents/commit/faefb790955bfda4f06e911cfff8be5367edb8ff), [`2e4fb8a`](https://github.com/AshikNesin/tiny-agents/commit/2e4fb8a935977e04851bf2f8910078b6a6c2fc44), [`164f096`](https://github.com/AshikNesin/tiny-agents/commit/164f0965d073e1dd3e0eadcae7b1ad04695afda1), [`2ebee10`](https://github.com/AshikNesin/tiny-agents/commit/2ebee10456d47d38c1d2e19157804989c41a466c), [`f8b4f94`](https://github.com/AshikNesin/tiny-agents/commit/f8b4f94e5cdcadf14bef888b316af19982af5490), [`9f6094d`](https://github.com/AshikNesin/tiny-agents/commit/9f6094d187a642a400869786f904b6f8f901ac57), [`ad5f8a7`](https://github.com/AshikNesin/tiny-agents/commit/ad5f8a7fd8e9db66b1df9d56a964343f20b2a721), [`5acfd96`](https://github.com/AshikNesin/tiny-agents/commit/5acfd963a59cefb2e239a7fddb711a213ef8fafc), [`abb77e4`](https://github.com/AshikNesin/tiny-agents/commit/abb77e46a9b6e7a1685f4f7d7097ab97c548aeec)]:
+  - @tiny-agents/agent@1.4.0
+  - @tiny-agents/sandbox@0.4.0
+  - @tiny-agents/code@0.5.0
+  - @tiny-agents/amp@0.2.0
+  - @tiny-agents/t3code@0.2.0
+  - @tiny-agents/github@0.2.0
+  - @tiny-agents/models@0.3.0
+  - @tiny-agents/sandbox-sdk@0.2.0
+  - @tiny-agents/claude-code@0.1.2
+  - @tiny-agents/plugin@0.1.2
+
+## 0.5.12
+
+### Patch Changes
+
+- Updated dependencies [[`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7), [`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7), [`08571b9`](https://github.com/AshikNesin/tiny-agents/commit/08571b99e741580b39d5c167461311482d623df7)]:
+  - @tiny-agents/code@0.4.1
+  - @tiny-agents/sandbox@0.3.2
+  - @tiny-agents/agent@1.3.3
+  - @tiny-agents/claude-code@0.1.1
+  - @tiny-agents/plugin@0.1.1
+
+## 0.5.11
+
+### Patch Changes
+
+- Updated dependencies [[`cd24d2d`](https://github.com/AshikNesin/tiny-agents/commit/cd24d2d07a908a4b68047cb0f201902bb643b462)]:
+  - @groot/core@2.5.1
+  - @groot/jobs@3.0.7
+  - @groot/shell@3.3.1
+
+## 0.5.10
+
+### Patch Changes
+
+- Updated dependencies [[`c095e87`](https://github.com/AshikNesin/tiny-agents/commit/c095e87f609504129ba08c16b49ac428a5394734), [`5a711bf`](https://github.com/AshikNesin/tiny-agents/commit/5a711bfbb3a0cd8fa6958c92d92729d05f214bde)]:
+  - @groot/core@2.5.0
+  - @groot/shell@3.3.0
+  - @groot/jobs@3.0.6
+
+## 0.5.9
+
+### Patch Changes
+
+- Updated dependencies [[`5f7195d`](https://github.com/AshikNesin/tiny-agents/commit/5f7195d270677a7f6c2f4ac793520dd0a87f3009)]:
+  - @tiny-agents/sandbox@0.3.1
+  - @tiny-agents/agent@1.3.2
+
+## 0.5.8
+
+### Patch Changes
+
+- Updated dependencies [[`58dc879`](https://github.com/AshikNesin/tiny-agents/commit/58dc879ce89908e77cb4914155a436ebfff1332e), [`4ec4594`](https://github.com/AshikNesin/tiny-agents/commit/4ec45946efc623a875374f553223d9afb1826c67)]:
+  - @tiny-agents/sandbox@0.3.0
+  - @tiny-agents/agent@1.3.1
+
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies [[`3d5b044`](https://github.com/AshikNesin/tiny-agents/commit/3d5b04442d27ae96146fc10f6968def874d87a99)]:
+  - @tiny-agents/code@0.4.0
+
+## 0.5.6
+
+### Patch Changes
+
+- Updated dependencies [[`aa491b1`](https://github.com/AshikNesin/tiny-agents/commit/aa491b10e52ac4c00abafe8a55b5f83548ff606a), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`54143fb`](https://github.com/AshikNesin/tiny-agents/commit/54143fbd55708fab2684c0f8041189b3e29307df), [`e874110`](https://github.com/AshikNesin/tiny-agents/commit/e8741106e6aebff234095f90e704adf4cf3314a9), [`a64a13c`](https://github.com/AshikNesin/tiny-agents/commit/a64a13cd4b4fdc8027b9b51dfbe1bf75cacb5541), [`566e80d`](https://github.com/AshikNesin/tiny-agents/commit/566e80df2f2d2ba9ad59d812d5f56170aafd6347), [`dadbaf1`](https://github.com/AshikNesin/tiny-agents/commit/dadbaf1810244339d908e356695882f03b0497f8), [`2270c83`](https://github.com/AshikNesin/tiny-agents/commit/2270c838920582701bd50ece273b8fef61666b22), [`493c8d9`](https://github.com/AshikNesin/tiny-agents/commit/493c8d9ea684c2f46bc1ab18ee28be7d7648fad3), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`493c8d9`](https://github.com/AshikNesin/tiny-agents/commit/493c8d9ea684c2f46bc1ab18ee28be7d7648fad3), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`7c34436`](https://github.com/AshikNesin/tiny-agents/commit/7c3443651e369eb579b5aa32c30ff7d90a7e4b45), [`e88ecdd`](https://github.com/AshikNesin/tiny-agents/commit/e88ecdd64efc79d8f82b504332b61c3cffd29aa6), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`e511da5`](https://github.com/AshikNesin/tiny-agents/commit/e511da53df9f14db7849c0cdf861c34e2689baac), [`fbd8ec0`](https://github.com/AshikNesin/tiny-agents/commit/fbd8ec069d5a25b65b3b306cebcb77f9aba60d8d)]:
+  - @tiny-agents/agent@1.3.0
+  - @tiny-agents/sandbox@0.2.0
+  - @groot/core@2.4.2
+  - @groot/jobs@3.0.5
+  - @tiny-agents/code@0.3.0
+  - @groot/ui@2.0.0
+  - @tiny-agents/models@0.2.0
+  - @groot/shell@3.2.2
+
 ## 0.5.5
 
 ### Patch Changes

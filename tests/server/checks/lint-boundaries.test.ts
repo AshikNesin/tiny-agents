@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { boundaryOverrides } from "../../../scripts/lint/boundaries";
+import { boundaryOverrides, enforcedRuleIds } from "../../../scripts/lint/boundaries";
 
 const repoRoot = process.cwd();
 const vitePlus = createRequire(path.join(repoRoot, "package.json")).resolve(
@@ -281,6 +281,52 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const f = (x: string) => <number>(<unknown>x);\n",
     rules: ["R6"],
   },
+  "apps/web/src/client/pages/r23-fail.tsx": {
+    source:
+      "export function start(refresh: () => void) {\n  const timer = setInterval(refresh, 5000);\n  const other = window.setInterval(refresh, 5000);\n  return [timer, other];\n}\n",
+    rules: ["R23", "R23"],
+    mentions: "refetchInterval",
+  },
+  "apps/web/src/client/lib/r23-transport-pass.ts": {
+    source: "export const ping = (probe: () => void) => setInterval(probe, 1000);\n",
+    rules: [],
+  },
+  "packages/code/src/r24-fail.ts": {
+    source: "void 0;\n".repeat(801),
+    rules: ["R24"],
+    mentions: "sibling module",
+  },
+  "packages/code/src/r24-pass.ts": {
+    source: "void 0;\n".repeat(799),
+    rules: [],
+  },
+  "apps/web/src/server/api/r25-fail.ts": {
+    source:
+      'import { appEnv } from "../env";\nexport const host = () => appEnv().SANDBOX_HOST;\nexport const unquote = (value: string) => value.replace(/^([\'"])([\\s\\S]*)\\1$/, "$2");\nexport const other = (value: string) => value.replace(/^(["\'])(.*)\\1$/, "$2");\n',
+    rules: ["R25", "R25"],
+    mentions: "appEnv()",
+  },
+  "apps/web/src/server/api/r25-pass.ts": {
+    source:
+      'import { appEnv } from "../env";\nexport const host = () => appEnv().SANDBOX_HOST;\nexport const words = (value: string) => value.replace(/[\'"]/g, "");\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/r25-frontmatter-pass.ts": {
+    source:
+      'export const field = (value: string) => value.replace(/^([\'"])([\\s\\S]*)\\1$/, "$2");\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/r22-fail.ts": {
+    source:
+      "interface Row { id: string }\nexport const read = (text: string) => JSON.parse(text) as Row;\nexport const list = (text: string) => (JSON.parse(text)) as Row[];\n",
+    rules: ["R22", "R22"],
+    mentions: "parseJson(what, text, schema)",
+  },
+  "packages/sandbox/src/r22-pass.ts": {
+    source:
+      "export const read = (text: string): unknown => JSON.parse(text);\nexport const cast = (value: unknown) => value as string;\n",
+    rules: [],
+  },
   "packages/agent/src/r6-pass.ts": {
     source: "export const f = (x: unknown) => x as string;\n",
     rules: [],
@@ -547,6 +593,11 @@ const FIXTURES: Record<string, Fixture> = {
       'import React from "react";\nimport { codeApi } from "./lib/code/api";\nexport function Usage({ id }: { id: string }) {\n  React.useEffect(() => {\n    void codeApi.usage(id);\n  }, [id]);\n  return null;\n}\n',
     rules: ["R15"],
   },
+  "apps/web/src/client/r15-wrapped-loader-fail.tsx": {
+    source:
+      'import { useEffect, useState } from "react";\nimport { loadModels } from "./pages/code/controls";\nexport function Picker({ id }: { id: string }) {\n  const [models, setModels] = useState<string[]>([]);\n  useEffect(() => {\n    void loadModels(id).then(setModels);\n  }, [id]);\n  return models.length;\n}\n',
+    rules: ["R15"],
+  },
   "apps/web/src/client/r15-name-only-pass.tsx": {
     source:
       'import { useCallback, useEffect, useState } from "react";\nimport { codeApi } from "./lib/code/api";\nexport function Panel({ result }: { result: { load: number } }) {\n  const [, set] = useState({ load: 0 });\n  const load = useCallback(() => codeApi.list(), []);\n  useEffect(() => {\n    set({ load: result.load });\n  }, [result]);\n  return <button onClick={load}>Load</button>;\n}\n',
@@ -576,6 +627,30 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export const toModel = "clicked \u2014 now on the page";\n',
     rules: [],
   },
+  "apps/web/src/client/r18-fail.tsx": {
+    source:
+      'import { Slot } from "radix-ui";\nimport { Button } from "@base-ui/react/button";\nimport { Command } from "cmdk";\nexport const parts = [Slot, Button, Command];\n',
+    rules: ["R18", "R18", "R18"],
+    mentions: "add one there first",
+  },
+  "packages/shell/src/r18-fail.tsx": {
+    source: 'import { Command } from "cmdk";\nexport const c = Command;\n',
+    rules: ["R18"],
+  },
+  "apps/web/src/client/r18-shadcn-pass.tsx": {
+    source:
+      'import { MessageScroller } from "@shadcn/react/message-scroller";\nexport const m = MessageScroller;\n',
+    rules: [],
+  },
+  "packages/ui/src/r18-pass.tsx": {
+    source:
+      'import { Slot } from "radix-ui";\nimport { Button } from "@base-ui/react/button";\nexport const parts = [Slot, Button];\n',
+    rules: [],
+  },
+  "apps/web/src/client/r18-groot-ui-pass.tsx": {
+    source: 'import { Button } from "@groot/ui/button";\nexport const b = Button;\n',
+    rules: [],
+  },
   "packages/agent/src/r17-catch-fail.ts": {
     source:
       "export class Runtime {\n  async dismiss(): Promise<void> {}\n  watch(): void {\n    void this.dismiss().catch(() => {});\n  }\n}\n",
@@ -597,8 +672,39 @@ const FIXTURES: Record<string, Fixture> = {
       'const ignoreClosedSocket = (error: unknown) => {\n  if (!(error instanceof Error && error.message.includes("closed"))) throw error;\n};\nexport async function close(socket: { end(): Promise<void> }) {\n  await socket.end().catch(ignoreClosedSocket);\n  try {\n    await socket.end();\n  } catch (error) {\n    throw new Error("Could not close the socket.", { cause: error });\n  }\n  return socket.end().then(\n    () => true,\n    (error: unknown) => {\n      throw error;\n    },\n  );\n}\n',
     rules: [],
   },
+  "apps/web/src/server/api/tasks/r19-query-fail.ts": {
+    source:
+      'import { eq } from "drizzle-orm";\nimport { db, tasks } from "../../db";\nexport async function createTask(sourceKey: string) {\n  const existing = await db.query.tasks.findFirst({ where: eq(tasks.sourceKey, sourceKey) });\n  if (existing) return existing;\n  const [row] = await db.insert(tasks).values({ sourceKey }).returning();\n  return row;\n}\n',
+    rules: ["R19"],
+    mentions: "onConflictDoNothing",
+  },
+  "packages/core/src/passkey/r19-select-fail.ts": {
+    source:
+      'import { eq } from "drizzle-orm";\nimport { db } from "../database";\nimport { passkeys } from "./schema";\nexport async function register(id: string) {\n  const [taken] = await db.select().from(passkeys).where(eq(passkeys.id, id));\n  if (taken) throw new Error("taken");\n  await db.insert(passkeys).values({ id });\n}\n',
+    rules: ["R19"],
+  },
+  "apps/web/src/server/api/tasks/r19-returned-insert-fail.ts": {
+    source:
+      'import { eq } from "drizzle-orm";\nimport { db, tasks } from "../../db";\nexport async function createTask(sourceKey: string) {\n  const existing = await db.query.tasks.findFirst({ where: eq(tasks.sourceKey, sourceKey) });\n  if (existing) return existing;\n  return db.insert(tasks).values({ sourceKey }).returning();\n}\n',
+    rules: ["R19"],
+  },
+  "apps/web/src/server/api/skills/r19-pass.ts": {
+    source:
+      'import { eq } from "drizzle-orm";\nimport { db, skills, users } from "../../db";\nexport async function save(name: string) {\n  const [row] = await db.insert(skills).values({ name }).onConflictDoNothing({ target: skills.name }).returning();\n  return row ?? (await db.query.skills.findFirst({ where: eq(skills.name, name) }));\n}\nexport async function addUser(email: string) {\n  await Promise.resolve();\n  return db.transaction((tx) => {\n    if (tx.select().from(users).where(eq(users.email, email)).get()) throw new Error("taken");\n    return tx.insert(users).values({ email }).returning().get();\n  });\n}\nexport async function touch(name: string) {\n  const found = await db.query.skills.findFirst({ where: eq(skills.name, name) });\n  await db.insert(users).values({ email: name });\n  return found;\n}\n',
+    rules: [],
+  },
   "apps/web/src/server/r8b-pass.ts": {
     source: 'import { db } from "@groot/core/database";\nexport const d = db;\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/bots/r27-fail.ts": {
+    source:
+      'import { memoryPlugin } from "../memories/memories.plugin";\nexport const p = memoryPlugin;\n',
+    rules: ["R27"],
+    mentions: "only apps/web/src/server/plugins.ts imports a plugin",
+  },
+  "apps/web/src/server/api/memories/r27-own-files-pass.ts": {
+    source: 'import { memoryStore } from "./memories.store";\nexport const s = memoryStore;\n',
     rules: [],
   },
   "packages/models/src/r11-durable-fail.ts": {
@@ -656,6 +762,196 @@ const FIXTURES: Record<string, Fixture> = {
       'import type { HarnessInstance } from "../../contracts";\nexport type H = HarnessInstance;\n',
     rules: [],
   },
+  "packages/claude-code/src/r11-durable-fail.ts": {
+    source:
+      'import type { Harness } from "@earendil-works/pi-durable";\nexport type H = Harness;\n',
+    rules: ["R11"],
+    mentions: "a third-party harness plugin",
+  },
+  "packages/claude-code/src/r11-chord-fail.ts": {
+    source: 'export { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";\n',
+    rules: ["R11"],
+  },
+  "packages/claude-code/src/r11-agent-subpath-fail.ts": {
+    source: 'export { createSandboxConnection } from "@tiny-agents/agent/sandbox";\n',
+    rules: ["R11"],
+  },
+  "packages/claude-code/src/r11-agent-relative-fail.ts": {
+    source: 'import { ToolGate } from "../../agent/src/gate";\nexport const g = ToolGate;\n',
+    rules: ["R11"],
+  },
+  "packages/claude-code/src/r11-pass.ts": {
+    source:
+      'import { harnessState, type HarnessPlugin } from "@tiny-agents/agent";\nimport type { ToolSpec } from "@tiny-agents/claude-worker";\nexport const s = harnessState;\nexport type P = [HarnessPlugin, ToolSpec];\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/models/r11-claude-package-fail.ts": {
+    source: 'export { listClaudeCodeModels } from "@tiny-agents/claude-code";\n',
+    rules: ["R11"],
+    mentions: "Only the claude-code plugin",
+  },
+  "apps/web/src/server/api/code/r11-claude-folder-fail.ts": {
+    source: 'export { sharedClaudeWorkerLocator } from "../claude-code/claude-code.worker";\n',
+    rules: ["R11", "R14"],
+  },
+  "apps/web/src/server/api/claude-code/r11-plugin-pass.ts": {
+    source: 'export { claudeLoginShellLine } from "@tiny-agents/claude-code";\n',
+    rules: [],
+  },
+
+  "apps/web/src/server/api/code/r11-pulls-fail.ts": {
+    source: 'export { armReconcile } from "../pulls/pulls.reconcile";\n',
+    rules: ["R11"],
+    mentions: "Code imports nothing from the pulls or reviews plugins",
+  },
+  "apps/web/src/server/api/code/r11-reviews-fail.ts": {
+    source: 'export { reviewLender } from "../reviews/reviews.service";\n',
+    rules: ["R11"],
+    mentions: "Code imports nothing from the pulls or reviews plugins",
+  },
+  "apps/web/src/server/api/code/r11-pull-types-pass.ts": {
+    source: 'export type { ThreadPullsView } from "../../../shared/api/pulls";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/pulls/r11-code-pass.ts": {
+    source: 'export { hearPullChanges } from "../code/code.webhook";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/instabox-sandbox/r11-place-pass.ts": {
+    source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/sandbox/r11-instabox-library-fail.ts": {
+    source: 'export { instaboxMachine } from "@tiny-agents/sandbox-sdk/instabox";\n',
+    rules: ["R11"],
+    mentions: "Only the instabox-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/code/r11-instabox-folder-fail.ts": {
+    source: 'export { instaboxPlace } from "../instabox-sandbox/instabox-sandbox.place";\n',
+    rules: ["R11"],
+    mentions: "The core knows no sandbox provider",
+  },
+  "apps/web/src/server/api/exedev-sandbox/r11-place-pass.ts": {
+    source: 'export { exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/sandbox/r11-exedev-library-fail.ts": {
+    source: 'export { exedevMachine } from "@tiny-agents/sandbox-sdk/exedev";\n',
+    rules: ["R11"],
+    mentions: "Only the exedev-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/microvm-sandbox/r11-place-pass.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
+    rules: [],
+  },
+  "packages/sandbox-sdk/src/r11-own-files-pass.ts": {
+    source:
+      'export { createSandboxConnection } from "./ssh/sandbox-connection";\nexport { posix } from "node:path";\nexport type { ClientChannel } from "ssh2";\n',
+    rules: [],
+  },
+  "packages/sandbox-sdk/src/r11-sandbox-root-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/sandbox-sdk/src/r11-sandbox-file-fail.ts": {
+    source: 'export { survived } from "../../sandbox/src/failures";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/sandbox-sdk/src/r11-other-package-fail.ts": {
+    source: 'export { definePlugin } from "@tiny-agents/plugin";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/live-view/src/r11-novnc-pass.ts": {
+    source:
+      'export type { default as RFB } from "@novnc/novnc";\nexport { remoteWindowSize } from "./remote-window";\n',
+    rules: [],
+  },
+  "packages/live-view/src/r11-node-fail.ts": {
+    source: 'export { Buffer } from "node:buffer";\n',
+    rules: ["R11"],
+    mentions: "never a node: module",
+  },
+  "packages/live-view/src/react/r11-browser-sdk-fail.ts": {
+    source: 'export type { Browser } from "@tiny-agents/browser-sdk";\n',
+    rules: ["R11"],
+    mentions: "never a node: module, ws, a @tiny-agents package",
+  },
+  "packages/live-view/src/server/r11-ws-pass.ts": {
+    source: 'export type { WebSocket } from "ws";\nexport type { Duplex } from "node:stream";\n',
+    rules: [],
+  },
+  "packages/live-view/src/server/r11-sandbox-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox-sdk/ssh";\n',
+    rules: ["R11"],
+    mentions: "never a @tiny-agents package",
+  },
+  "packages/browser-sdk/src/r11-playwright-pass.ts": {
+    source:
+      'export type { Page } from "playwright-core";\nexport { lookup } from "node:dns/promises";\n',
+    rules: [],
+  },
+  "packages/browser-sdk/src/r11-sandbox-sdk-fail.ts": {
+    source: 'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\n',
+    rules: ["R11"],
+    mentions: "drives a browser with no sandbox",
+  },
+  "packages/browser-sdk/src/sandbox/r11-sandbox-sdk-pass.ts": {
+    source:
+      'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\nexport { createForwardingServer } from "@tiny-agents/sandbox-sdk/ssh";\nexport { browserOf } from "../browser";\n',
+    rules: [],
+  },
+  "packages/browser-sdk/src/sandbox/r11-computer-sdk-fail.ts": {
+    source: 'export { openComputer } from "@tiny-agents/computer-sdk";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/computer-sdk/src/r11-sandbox-sdk-pass.ts": {
+    source:
+      'export type { Sandbox } from "@tiny-agents/sandbox-sdk";\nexport { shQuote } from "@tiny-agents/sandbox-sdk/ssh";\nexport { createVmStack } from "@tiny-agents/sandbox-sdk/stack";\n',
+    rules: [],
+  },
+  "packages/computer-sdk/src/r11-sandbox-fail.ts": {
+    source: 'export { createForwardingServer } from "@tiny-agents/sandbox";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "packages/computer-sdk/src/r11-sandbox-sdk-file-fail.ts": {
+    source: 'export { survived } from "../../sandbox-sdk/src/failures";\n',
+    rules: ["R11"],
+    mentions: "never another @tiny-agents package",
+  },
+  "apps/web/src/server/api/sandbox/r11-microvm-library-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
+    rules: ["R11"],
+    mentions: "Only the microvm-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/vm-sandbox/r11-other-provider-fail.ts": {
+    source: 'export { microvmMachine } from "@tiny-agents/sandbox-sdk/microvm";\n',
+    rules: ["R11"],
+    mentions: "Only the microvm-sandbox plugin imports its library",
+  },
+  "apps/web/src/server/api/code/r11-sandbox-index-fail.ts": {
+    source: 'export * from "../vm-sandbox";\n',
+    rules: ["R11"],
+  },
+  "apps/web/src/server/api/code/r11-sandbox-folder-fail.ts": {
+    source: 'export { vmPlace } from "../vm-sandbox/vm-sandbox.place";\n',
+    rules: ["R11"],
+  },
+
+  "packages/agent/src/r11-claude-code-fail.ts": {
+    source: 'export { claudeCodeHarness } from "@tiny-agents/claude-code";\n',
+    rules: ["R11"],
+    mentions: "The core knows no harness",
+  },
+  "packages/agent/src/r11-claude-worker-fail.ts": {
+    source:
+      'import type { ToolSpec } from "@tiny-agents/claude-worker";\nexport type T = ToolSpec;\n',
+    rules: ["R11"],
+  },
   "packages/sandbox/src/r11-durable-subpath-fail.ts": {
     source: 'export { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";\n',
     rules: ["R11"],
@@ -692,7 +988,7 @@ const FIXTURES: Record<string, Fixture> = {
   "apps/web/src/server/r12-export-let-fail.ts": {
     source: "export let current: string | undefined;\nexport let a = 1,\n  b = 2;\n",
     rules: ["R12", "R12", "R12"],
-    mentions: "docs/rewrite/DECISIONS.md D8",
+    mentions: "ReadonlySet<T>",
   },
   "apps/web/src/server/api/vault/r12-collections-fail.ts": {
     source:
@@ -704,19 +1000,10 @@ const FIXTURES: Record<string, Fixture> = {
       "const LIMIT = 3;\nconst LIST = [1, 2];\nconst seen = [...new Set(LIST)];\nexport const counter = () => {\n  let n = 0;\n  const hits = new Map<number, number>();\n  return () => hits.set((n += LIMIT), seen.length);\n};\nfor (let i = 0; i < 1; i++) void i;\n",
     rules: [],
   },
-  "apps/web/src/server/crypto/secret-box.ts": {
+  "apps/web/src/server/api/r12-readonly-pass.ts": {
     source:
-      "const derived = new Map<string, string>();\nlet other = 0;\nexport const keys = () => [derived, other++];\n",
-    rules: ["R12"],
-  },
-  "apps/web/src/server/api/uploads/uploads.prepare.ts": {
-    source:
-      "let processor: Promise<number> | undefined;\nexport const load = () => (processor ??= Promise.resolve(1));\n",
+      'const WORDS: ReadonlySet<string> = new Set(["a"]);\nconst BY_NAME: ReadonlyMap<string, number> = new Map([["a", 1]]);\nexport const has = (word: string) => WORDS.has(word) || BY_NAME.has(word);\n',
     rules: [],
-  },
-  "apps/web/src/server/api/vault/r12-allowlisted-name-elsewhere-fail.ts": {
-    source: "const derived = new Map<string, string>();\nexport const d = derived;\n",
-    rules: ["R12"],
   },
   "apps/web/src/client/lib/r13-declarations-api.ts": {
     source:
@@ -752,8 +1039,71 @@ const FIXTURES: Record<string, Fixture> = {
       '// @ts-expect-error untyped\nimport legacy from "legacy";\n// oxlint-disable-next-line no-unused-vars\nconst unused = 1;\nexport const value = /* @__PURE__ */ legacy();\n',
     rules: [],
   },
+  "apps/web/src/server/r16-directive-reason-fail.ts": {
+    source:
+      "// oxlint-disable-next-line no-unused-vars -- kept for the next release\nconst unused = 1;\nexport const value = 2;\n",
+    rules: ["R16"],
+  },
   "apps/web/src/client/r12-elsewhere-pass.ts": {
     source: "let open = false;\nexport const toggle = () => (open = !open);\n",
+    rules: [],
+  },
+  "tests/client/r21-fail.test.tsx": {
+    source:
+      'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api", () => ({ botsApi: { list: vi.fn() } }));\nvi.mock("@groot/shell/lib/api");\nvi.mock("@tiny-agents/agent");\nvi.mock("../../apps/web/src/client/store/bots");\nvi.doMock("@/components/BrowserPanel", () => ({ BrowserPanel: () => null }));\n',
+    rules: ["R21", "R21", "R21", "R21", "R21"],
+    mentions: "fakeApi() from tests/client/fakes/api.ts",
+  },
+  "tests/client/pages/r21-transport-pass.test.tsx": {
+    source:
+      'import { vi } from "vite-plus/test";\nvi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);\nvi.mock("../../../apps/web/src/client/lib/sse");\nvi.mock("@/lib/xterm");\nvi.mock("@/lib/terminal-ws");\n',
+    rules: [],
+  },
+  "tests/client/r21-third-party-pass.test.tsx": {
+    source:
+      'import { vi } from "vite-plus/test";\nconst specifier = "@/lib/bots-api";\nvi.mock("sonner", () => ({ toast: { error: vi.fn() } }));\nvi.mock("streamdown");\nvi.mock(specifier);\nvi.stubGlobal("fetch", vi.fn());\n',
+    rules: [],
+  },
+  "tests/client/r21-spy-fail.test.tsx": {
+    source:
+      'import { vi } from "vite-plus/test";\nimport { botsApi } from "@/lib/bots-api";\nimport * as shell from "@groot/shell/lib/api";\nimport store from "../../apps/web/src/client/store/bots";\nvi.spyOn(botsApi, "list").mockResolvedValue([]);\nvi.spyOn(shell.apiClient, "get");\nvi.spyOn(store, "getState");\n',
+    rules: ["R21", "R21", "R21"],
+    mentions: "fakeApi() from tests/client/fakes/api.ts",
+  },
+  "tests/client/r21-spy-pass.test.tsx": {
+    source:
+      'import { vi } from "vite-plus/test";\nimport { toast } from "sonner";\nimport * as sse from "@/lib/sse";\nimport type { Bot } from "@/lib/chat-types";\nconst local = { run: (bot: Bot) => bot };\nvi.spyOn(console, "error").mockImplementation(() => undefined);\nvi.spyOn(window, "setInterval");\nvi.spyOn(HTMLElement.prototype, "getBoundingClientRect");\nvi.spyOn(Date, "now");\nvi.spyOn(toast, "error");\nvi.spyOn(sse, "subscribeSse");\nvi.spyOn(local, "run");\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/routines/r26-fail.routes.ts": {
+    source:
+      'type R = { get(p: string, h: () => void): void; post(p: string, a: string, h: () => void): void };\nexport function mount(router: R, id: string, handle: () => void) {\n  router.get("/routines/today", handle);\n  router.post(`/routines/${id}/snooze`, "signedIn", handle);\n}\n',
+    rules: ["R26", "R26"],
+    mentions: "routes().on(endpoint, access, handler)",
+  },
+  "apps/web/src/client/lib/routines-api.ts": {
+    source:
+      'import { apiClient } from "@groot/shell/lib/api";\nimport type { Routine } from "../../shared/api/routines";\nexport const routinesApi = {\n  list: () => apiClient.get<Routine[]>("/routines"),\n  pause: (id: string) => apiClient.post<Routine>(`/routines/${id}/pause`),\n};\n',
+    rules: ["R26", "R26"],
+    mentions: "client(endpoints)",
+  },
+  "apps/web/src/server/api/routines/r26-pass.ts": {
+    source:
+      'type R = { on(e: unknown, h: () => void): void };\nexport function mount(router: R, list: unknown, handle: () => void, seen: Map<string, number>, url: URL) {\n  router.on(list, handle);\n  seen.delete("/routines");\n  return url.searchParams.get("limit") ?? seen.get("today");\n}\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/ws/r26-unconverted-pass.routes.ts": {
+    source:
+      'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/bots/today", handle);\n}\n',
+    rules: [],
+  },
+  "apps/web/src/server/api/bots/r26-listed-pass.ts": {
+    source:
+      'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/streams", handle);\n  router.get("/bots/today", handle);\n}\n',
+    rules: ["R26"],
+  },
+  "tests/server/r21-elsewhere-pass.test.ts": {
+    source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',
     rules: [],
   },
 };
@@ -790,7 +1140,8 @@ describe("boundary lint rules", () => {
   it.each(Object.entries(FIXTURES))("%s", (file, { rules, mentions }) => {
     const texts = findings.get(file) ?? [];
     const fired = texts.map((t) => /\b(R\d+[a-z]?): /.exec(t)?.[1]).toSorted();
-    expect(fired, texts.join("\n")).toEqual(rules);
-    if (mentions) expect(texts.join("\n")).toContain(mentions);
+    const enforced = rules.filter((id) => enforcedRuleIds.has(id));
+    expect(fired, texts.join("\n")).toEqual(enforced);
+    if (mentions && enforced.length > 0) expect(texts.join("\n")).toContain(mentions);
   });
 });

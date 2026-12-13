@@ -1,6 +1,9 @@
+import { survived } from "@tiny-agents/sandbox-sdk/ssh";
+import { callerSeesRejection } from "@tiny-agents/sandbox-sdk/ssh";
+
 export type LiveDriver = "agent" | "human";
 
-export type LivePhase = "installing" | "starting";
+type LivePhase = "installing" | "starting";
 
 export type LiveOpenState =
   | { opening: true; phase: LivePhase }
@@ -32,7 +35,7 @@ export const realClock: LiveClock = {
 
 export interface LiveEntry {
   driver: LiveDriver;
-  lastActivity: number;
+  readonly lastActivity: number;
   idleMs: number;
   ownerInputAt?: number;
 }
@@ -78,6 +81,8 @@ export interface LiveSessions<S extends LiveEntry> {
   driver(profile: string): LiveDriver | undefined;
   takeOver(profile: string): S | undefined;
   ownerInput(profile: string): void;
+  ownerTouch(profile: string): void;
+  agentTouch(entry: S): void;
   handBack(profile: string, wake?: boolean): S | undefined;
   release(entry: S): void;
   read<T = S>(profile: string, turn: LiveTurn<S, T> & { allowWhileHuman: boolean }): Promise<T>;
@@ -113,6 +118,10 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
   const handBacks = new WeakMap<S, Set<() => void>>();
   let sweeper: unknown;
 
+  function stamp(entry: { lastActivity: number }) {
+    entry.lastActivity = clock.now();
+  }
+
   function ensureSweeper() {
     if (sweeper !== undefined) return;
     sweeper = clock.setInterval(() => {
@@ -129,7 +138,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
           void options
             .surfaceOf(entry)
             .close()
-            .catch(() => {});
+            .catch(survived(`closing the idle session ${key}`));
         }
       }
     }, IDLE_SWEEP_MS);
@@ -167,7 +176,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     void options
       .surfaceOf(entry)
       .close()
-      .catch(() => {});
+      .catch(survived(`closing the dropped session ${profile}`));
   }
 
   function dispose(profile: string, entry: S): Promise<void> {
@@ -175,14 +184,16 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     release(entry);
     if (live.get(profile) === entry) live.delete(profile);
     const closed = options.surfaceOf(entry).close();
-    return options.closeErrors === "swallow" ? closed.catch(() => {}) : settle(closed);
+    return options.closeErrors === "swallow"
+      ? closed.catch(survived(`closing the session ${profile}`))
+      : settle(closed);
   }
 
   async function closeProfile(profile: string, wipe: boolean): Promise<void> {
     const pending = opening.get(profile);
     if (pending) {
       pending.cancel(wipe);
-      await pending.promise.catch(() => undefined);
+      await pending.promise.catch(callerSeesRejection());
     }
     const entry = live.get(profile);
     if (entry) await dispose(profile, entry);
@@ -192,7 +203,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
 
   async function closeTracked(profile: string, wipe: boolean): Promise<void> {
     const done = closeProfile(profile, wipe);
-    const settled = done.catch(() => undefined);
+    const settled = done.catch(callerSeesRejection());
     closing.set(profile, settled);
     try {
       await done;
@@ -212,7 +223,7 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
     ensureSweeper();
     const entry = live.get(profile);
     if (entry) {
-      if (options.touchOnOpen) entry.lastActivity = clock.now();
+      if (options.touchOnOpen) stamp(entry);
       return Promise.resolve(entry);
     }
     let pending = opening.get(profile);
@@ -228,9 +239,13 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
       const promise = launched
         .then(async (surface) => {
           if (cancelled) {
-            await surface.close().catch(() => {});
+            await surface
+              .close()
+              .catch(survived(`closing the session ${profile} cancelled while opening`));
             if (options.wipeCancelledOpen && cancelled.wipe) {
-              await options.wipe(profile).catch(() => {});
+              await options
+                .wipe(profile)
+                .catch(survived(`wiping ${profile} after its open was cancelled`));
             }
             throw new Error(options.closedWhileOpening);
           }
@@ -280,20 +295,25 @@ export function createLiveSessions<U extends LiveSurface, S extends LiveEntry>(
       const entry = live.get(profile);
       if (!entry) return undefined;
       entry.driver = "human";
-      entry.lastActivity = clock.now();
+      stamp(entry);
       return entry;
     },
     ownerInput(profile) {
       const entry = live.get(profile);
       if (entry?.driver === "human") entry.ownerInputAt = clock.now();
     },
+    ownerTouch(profile) {
+      const entry = live.get(profile);
+      if (entry) stamp(entry);
+    },
+    agentTouch: stamp,
     handBack(profile, wake = true) {
       const entry = live.get(profile);
       if (!entry) return undefined;
       const released = entry.driver === "human";
       entry.driver = "agent";
       entry.ownerInputAt = undefined;
-      if (options.touchOnHandBack) entry.lastActivity = clock.now();
+      if (options.touchOnHandBack) stamp(entry);
       if (!released) return undefined;
       if (wake) release(entry);
       return entry;

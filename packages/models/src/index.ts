@@ -14,12 +14,18 @@ export {
 } from "./kinds";
 export { testClassifierCall, testModelCall, testUnsavedModel, type TestResult } from "./test-call";
 export {
+  claudePlanModels,
+  detectEndpoint,
   discoverModels,
   DiscoveryError,
   PROVIDER_TEMPLATES,
   resolveCapabilities,
+  type DetectedEndpoint,
   type DiscoveredModel,
+  type DiscoverInput,
   type DiscoveryGet,
+  type ProviderKindRules,
   type ProviderTemplate,
 } from "./discovery";
 export type * from "./types";
+export type { Provider as ModelProvider } from "@earendil-works/pi-ai/models";

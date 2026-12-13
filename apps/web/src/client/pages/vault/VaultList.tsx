@@ -55,12 +55,10 @@ function lastUsed(item: VaultItem): string | undefined {
 }
 
 function MoveLocalItems({ count, onMoved }: { count: number; onMoved: () => void }) {
-  const { run } = useStepUp();
   const { moveToOnePassword } = useVaultMutations();
   const move = async () => {
     try {
-      const result = await run(() => moveToOnePassword.mutateAsync());
-      if (!result) return;
+      const result = await moveToOnePassword.mutateAsync();
       if (result.failed.length === 0) {
         toast.success(
           `Moved ${result.moved.length} item${result.moved.length === 1 ? "" : "s"} to 1Password`,
@@ -97,24 +95,13 @@ function BackendCard({
 }) {
   const states = [backend.read, backend.write].filter(Boolean);
   const problem = states.find((s) => s!.state !== "ready");
-  const starting = problem?.code === "starting";
   return (
     <Card size="sm">
       <CardContent className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium text-foreground">{BACKEND_LABEL[backend.name]}</p>
-          <Badge
-            variant={
-              !backend.configured || starting ? "outline" : problem ? "destructive" : "secondary"
-            }
-          >
-            {!backend.configured
-              ? "Not set up"
-              : starting
-                ? "Starting"
-                : problem
-                  ? "Error"
-                  : "Ready"}
+          <Badge variant={!backend.configured ? "outline" : problem ? "destructive" : "secondary"}>
+            {!backend.configured ? "Not set up" : problem ? "Error" : "Ready"}
           </Badge>
         </div>
         {backend.configured && (
@@ -249,7 +236,9 @@ function AppItemsSection({ items }: { items: VaultItem[] }) {
 
 export function VaultList() {
   const navigate = useNavigate();
-  const { data: overview, loadError, reload } = useVaultOverview();
+  const resource = useVaultOverview();
+  const { reload } = resource;
+  const overview = resource.latest ?? null;
   const [picker, setPicker] = useState(false);
   const [linking, setLinking] = useState<UnlinkedItem | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -309,11 +298,11 @@ export function VaultList() {
         </>
       }
     >
-      {loadError ? (
+      {resource.status === "failed" ? (
         <EmptyState
           icon={KeyRound}
           title="Couldn't load the vault"
-          description={loadError}
+          description={resource.loadError}
           variant="destructive"
           action={
             <Button variant="outline" onClick={() => void refresh()}>
@@ -331,7 +320,7 @@ export function VaultList() {
                 <BackendCard
                   key={backend.name}
                   backend={backend}
-                  {...(backend.name === "onepassword-connect"
+                  {...(backend.name === "onepassword"
                     ? { movable: overview.movableToOnePassword, onMoved: () => void reload(true) }
                     : {})}
                 />

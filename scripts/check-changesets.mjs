@@ -15,6 +15,7 @@ const MANAGED_PREFIXES = [
   "packages/*/vendor",
   "packages/*/package.json",
   "apps/web/drizzle",
+  "apps/web/src",
   ".groot",
 ];
 
@@ -61,7 +62,7 @@ function readPkgJsonAt(rootDir, file) {
 }
 
 function packageNameFor(file, rootDir) {
-  if (file.startsWith("apps/web/drizzle") || file.startsWith(".groot/")) {
+  if (file.startsWith("apps/") || file.startsWith(".groot/")) {
     return readPackageName(rootDir);
   }
   const scopeDir = file.split("/")[1];
@@ -225,7 +226,7 @@ export function evaluate(state) {
         state.unknownReleases
           .map((line) => `changesets: ${line}; packages are: ${packages}\n`)
           .join("") +
-        `  use "${state.workspacePackages[0]}" for apps/web/drizzle and .groot changes\n`,
+        `  use "${state.workspacePackages[0]}" for apps/web/src, apps/web/drizzle and .groot changes\n`,
     };
   }
   if (state.managedPackages.length === 0) {
@@ -233,7 +234,7 @@ export function evaluate(state) {
       status: 0,
       out:
         "changesets: no managed package surface changed; nothing to cover\n" +
-        `  managed: packages/*/src and packages/*/package.json (that package), apps/web/drizzle and .groot ("${state.workspacePackages[0] ?? "the root package"}")\n`,
+        `  managed: packages/*/src and packages/*/package.json (that package), apps/web/src, apps/web/drizzle and .groot ("${state.workspacePackages[0] ?? "the root package"}")\n`,
     };
   }
   if (state.reason) {

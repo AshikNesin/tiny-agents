@@ -5,6 +5,7 @@ import type {
   ToolExecutionApi,
   ToolExecutionResult,
   ToolPark,
+  ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { z } from "zod";
 import {
@@ -26,6 +27,7 @@ import {
   type GateUserMessage,
 } from "./policy";
 import { secretRedactor } from "./redact";
+import { toolHooksAfter, toolHooksBefore, type ToolHooks } from "./tool-hooks";
 import { ownerMessages, type Reviewer, type ReviewVerdict } from "./reviewer";
 import {
   isParked,
@@ -39,12 +41,13 @@ export interface GateCall {
   readonly name: string;
   readonly args: unknown;
   readonly replaySafe: boolean;
+  readonly ownerOnly: boolean;
   readonly hooks: GateHooks<unknown> | undefined;
   readonly api: ToolExecutionApi;
   readonly context: Context;
   readonly answers: "document" | "memory";
   userMessages(): Promise<readonly GateUserMessage[]>;
-  run?(): Promise<string | undefined>;
+  run(): Promise<string | undefined>;
   instructions(): Promise<string | undefined>;
 }
 
@@ -61,10 +64,13 @@ export interface GateStore {
 
 export interface ToolGateOptions {
   approvals: WaitTracker;
+  isOwnerTurn: (conversation: number) => Promise<boolean>;
   stop?: (conversation: number) => void;
   reviewer?: Reviewer;
   ownerUserId?: () => Promise<number | undefined>;
   store?: GateStore;
+  report?: (error: unknown) => void;
+  toolHooks?: () => readonly ToolHooks[];
 }
 
 interface HeldAnswer {
@@ -72,6 +78,20 @@ interface HeldAnswer {
   grant?: string;
   settle(decision: ApprovalDecision | "expired"): void;
   abandon(): void;
+}
+
+type OwnerOnlyRegistration = ToolRegistration & { readonly ownerOnly?: true };
+
+export function ownerOnlyOf(tool: ToolRegistration): boolean {
+  return (tool as OwnerOnlyRegistration).ownerOnly === true;
+}
+
+function ownerOnlyRefusal(name: string): string {
+  return (
+    `${name} did not run: only the owner can use it, in their own turn, not in a chat shared ` +
+    `with guests, a routine run or another bot's message. Nothing was changed. ` +
+    `Ask the owner to do it from one of their own chats.`
+  );
 }
 
 const text = (value: string) => [{ type: "text" as const, text: value }];
@@ -85,6 +105,10 @@ const noStore: GateStore = {
   },
   grant: async () => undefined,
 };
+
+function warnGateFailure(error: unknown): void {
+  console.warn("Tool gate:", error);
+}
 
 const heldKey = (conversation: number, taskId: number) => `${conversation}:${taskId}`;
 
@@ -116,6 +140,9 @@ export class ToolGate {
   readonly #ownerUserId: () => Promise<number | undefined>;
   readonly #store: GateStore;
   readonly #stop: ((conversation: number) => void) | undefined;
+  readonly #report: (error: unknown) => void;
+  readonly #toolHooks: () => readonly ToolHooks[];
+  readonly #isOwnerTurn: (conversation: number) => Promise<boolean>;
   readonly #held = new Map<string, HeldAnswer>();
   readonly #runCalls = new Map<string, number>();
 
@@ -125,6 +152,9 @@ export class ToolGate {
     this.#reviewer = options.reviewer;
     this.#ownerUserId = options.ownerUserId ?? (async () => undefined);
     this.#store = options.store ?? noStore;
+    this.#report = options.report ?? warnGateFailure;
+    this.#toolHooks = options.toolHooks ?? (() => []);
+    this.#isOwnerTurn = options.isOwnerTurn;
   }
 
   waiting(conversation: number): number {
@@ -132,12 +162,12 @@ export class ToolGate {
   }
 
   async run(
-    call: GateCall,
-    execute: (api: ToolExecutionApi) => Promise<ToolExecutionResult | ToolPark>,
+    asked: GateCall,
+    execute: (api: ToolExecutionApi, args: unknown) => Promise<ToolExecutionResult | ToolPark>,
   ): Promise<ToolExecutionResult | ToolPark> {
-    const { name, args, api, context, hooks } = call;
+    const { name, api, context, hooks } = asked;
     const resumed = resumedInner(api.checkpoint);
-    const overBudget = await this.#overBudget(call);
+    const overBudget = await this.#overBudget(asked);
     if (overBudget) {
       return {
         output: text(budgetRefusal(name, overBudget.used, overBudget.budget)),
@@ -145,20 +175,31 @@ export class ToolGate {
         details: { budget: { used: overBudget.used, limit: overBudget.budget } },
       };
     }
-    if (await this.#overRunCap(call)) {
+    if (await this.#overRunCap(asked)) {
       return {
         output: text(runCapRefusal(name)),
         isError: true,
         details: { runCap: { limit: RUN_TOOL_CALL_LIMIT } },
       };
     }
+    if (asked.ownerOnly && !(await this.#ownerTurn(asked))) {
+      return { output: text(ownerOnlyRefusal(name)), isError: true, details: { refused: true } };
+    }
+    const toolHooks = this.#toolHooks();
+    const view = { name, args: asked.args, conversationId: Number(api.conversationId) };
+    const before = await toolHooksBefore(toolHooks, view, api, context, this.#report);
+    if (before.deny) {
+      return { output: text(before.deny), isError: true, details: { refused: true } };
+    }
+    const call = "args" in before ? { ...asked, args: before.args } : asked;
+    const { args } = call;
     const plan = hooks ? await planOnce(call, hooks) : undefined;
     if (plan?.refuse) {
       return { output: text(plan.refuse), isError: true, details: { refused: true } };
     }
     const ask = await api.memo(
       "gate:ask",
-      plan ? plan.ask : await mustAsk(name, api, context),
+      (plan ? plan.ask : await mustAsk(name, api, context)) || before.ask,
       context,
     );
     if (ask && (await unattendedOnce(api, context))) {
@@ -180,7 +221,13 @@ export class ToolGate {
       if (typeof decision !== "string") return decision;
       waitedMs = await api.memo("gate:waited", Date.now() - waitStarted, context);
       if (decision !== "approved") {
-        await hooks?.settled?.(args, api, context, decision).catch(() => undefined);
+        try {
+          await hooks?.settled?.(args, api, context, decision);
+        } catch (error) {
+          this.#report(
+            new Error(`${name} was ${decision}, but its settled hook failed`, { cause: error }),
+          );
+        }
         return declinedResult(name, decision, waitedMs);
       }
       await api.memo("gate:approved", true, context);
@@ -201,9 +248,11 @@ export class ToolGate {
       }
       await api.memo(effect, true, context);
     }
-    const ran = await execute(resumed ? { ...api, checkpoint: resumed.inner } : api);
+    const ran = await execute(resumed ? { ...api, checkpoint: resumed.inner } : api, args);
     if (isParked(ran)) return parkInner(ran, (resumed?.parks ?? 0) + 1);
-    const result = scrubResult(ran);
+    const result = scrubResult(
+      await toolHooksAfter(toolHooks, { ...view, args }, scrubResult(ran), this.#report),
+    );
     if (!ask) return result;
     return {
       ...result,
@@ -235,9 +284,19 @@ export class ToolGate {
     return decided;
   }
 
+  async #ownerTurn(call: GateCall): Promise<boolean> {
+    const { api, context } = call;
+    const decided = await api.memo<boolean>("gate:owner-turn", context);
+    if (decided !== undefined) return decided;
+    return api.memo(
+      "gate:owner-turn",
+      await this.#isOwnerTurn(Number(api.conversationId)),
+      context,
+    );
+  }
+
   async #overRunCap(call: GateCall): Promise<boolean> {
     const { api, context } = call;
-    if (!call.run) return false;
     const decided = await api.memo<boolean>("gate:run-cap", context);
     if (decided !== undefined) return decided;
     const key = await call.run();
@@ -289,7 +348,13 @@ export class ToolGate {
       try {
         await this.#store.approveForYolo(conversation, taskId);
         approved.push(taskId);
-      } catch {}
+      } catch (error) {
+        if (!(error instanceof ApprovalNotPendingError)) {
+          this.#report(
+            new Error(`Could not approve waiting tool call ${taskId} for yolo`, { cause: error }),
+          );
+        }
+      }
     }
     return approved;
   }

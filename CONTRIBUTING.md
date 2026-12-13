@@ -9,7 +9,7 @@ tiny-agents is a personal project, but fixes and ideas are welcome.
    are installed.
 3. Follow the rules in [AGENTS.md](AGENTS.md). Most are enforced by lint and
    by `pnpm verify:static`. A new test must fail before your change and pass
-   after it; see [docs/guides/testing.md](docs/guides/testing.md).
+   after it.
 4. If you change a published package, a migration or `.groot/`, add a
    changeset with `pnpm changeset` (or a `.no-release/` note explaining why
    none is needed). `pnpm check:changesets` tells you when one is missing.

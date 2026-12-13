@@ -23,24 +23,20 @@ import {
   describeBrowserError,
   parseExemptHosts,
   type BrowserSession,
-  type BrowserSessions,
-  type BrowserTarget,
-  type LiveBrowserTab,
   type SecretFill,
   type SecretFillField,
 } from "@tiny-agents/sandbox/browser";
+import type { BrowserPage } from "./browser-page";
+import { createBrowserSaveSecretTool } from "./browser-save-secret";
 import { safeMessage, vaultUseFromSink, vaultGatePlan } from "./vault";
+import { fail } from "./result";
+import { errorText } from "../tool-text";
 
 export interface BrowserVaultOptions {
   vault?: VaultBroker;
   ownerWaits?: WaitTracker;
   allowedPrivateHosts?: string;
 }
-
-const fail = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  isError: true,
-});
 
 async function currentOrigin(session: BrowserSession): Promise<string> {
   if (!session.origin || !session.fillSecret) {
@@ -49,7 +45,7 @@ async function currentOrigin(session: BrowserSession): Promise<string> {
   return session.origin();
 }
 
-type FillableField = "password" | "username" | "card";
+type FillableField = "login" | "password" | "username" | "card";
 
 function expiryParts(value: SecretValue, wrap: (v: string) => SecretValue) {
   const [month = "", year = ""] = value.reveal().split("/");
@@ -201,7 +197,15 @@ async function frameOriginOf(
   const frames = new Set<string>();
   for (const field of request.fields) {
     if (!field.ref) continue;
-    const origin = await session.refOrigin(field.ref).catch(() => request.origin);
+    let origin: string;
+    try {
+      origin = await session.refOrigin(field.ref);
+    } catch (error) {
+      throw new Error(
+        `Could not check which site field "${field.key}" (${field.ref}) sits on: ${errorText(error)} Take a new snapshot and use a current ref.`,
+        { cause: error },
+      );
+    }
     if (origin !== request.origin) frames.add(origin);
   }
   if (frames.size > 1) {
@@ -228,11 +232,7 @@ async function frameOriginOf(
   return url.origin;
 }
 
-export function createBrowserVaultTools(
-  options: BrowserVaultOptions,
-  sessions: BrowserSessions,
-  targetOf: (conversationId: number) => Promise<BrowserTarget>,
-) {
+export function createBrowserVaultTools(options: BrowserVaultOptions, page: BrowserPage) {
   const broker = options.vault;
   const tracker = options.ownerWaits;
   const openRequests = new Map<number, number>();
@@ -249,11 +249,8 @@ export function createBrowserVaultTools(
     tracker?.remove(conversation, taskId);
   };
 
-  const peek = async (conversationId: number): Promise<LiveBrowserTab | undefined> =>
-    sessions.peek(await targetOf(conversationId));
-
-  const plannedOrigin = async (conversationId: number): Promise<string | undefined> => {
-    const tab = await peek(conversationId);
+  const plannedOrigin = async (api: ToolExecutionApi): Promise<string | undefined> => {
+    const tab = await page.peek(api);
     if (!tab) return undefined;
     const origin = await currentOrigin(tab.session);
     return /^https?:\/\//.test(origin) ? origin : undefined;
@@ -275,12 +272,16 @@ export function createBrowserVaultTools(
           "Nobody can fill credentials here: this is a scheduled routine run. Use a saved vault item, or say in your reply what is needed.",
         );
       }
-      const tab = await peek(conversation);
-      const normalized = normalizeCredentialRequest(
-        args,
-        tab ? await currentOrigin(tab.session).catch(() => "null") : "null",
-        options.allowedPrivateHosts,
-      );
+      const tab = await page.peek(api);
+      let pageOrigin = "null";
+      if (tab) {
+        try {
+          pageOrigin = await currentOrigin(tab.session);
+        } catch (error) {
+          return fail(`Could not read which site the browser is on: ${errorText(error)}`);
+        }
+      }
+      const normalized = normalizeCredentialRequest(args, pageOrigin, options.allowedPrivateHosts);
       if (typeof normalized === "string") return fail(normalized);
       let frameOrigin: string | undefined;
       try {
@@ -301,12 +302,22 @@ export function createBrowserVaultTools(
           "Too many credential requests this hour. Ask the owner to take over the browser.",
         );
       }
+      let saved: { savedHandle?: string } = {};
+      if (broker) {
+        try {
+          saved = await broker.requested({
+            conversation,
+            taskId,
+            origin: normalized.origin,
+            title: normalized.title,
+          });
+        } catch (error) {
+          return fail(
+            `Could not check the vault for a saved login, so nothing was asked: ${errorText(error)}`,
+          );
+        }
+      }
       recentRequests.set(conversation, [...recent, Date.now()]);
-      const saved = broker
-        ? await broker
-            .requested({ conversation, taskId, origin: normalized.origin, title: normalized.title })
-            .catch(() => ({ savedHandle: undefined }))
-        : { savedHandle: undefined };
       request = {
         ...normalized,
         ...(frameOrigin ? { frameOrigin } : {}),
@@ -367,17 +378,29 @@ export function createBrowserVaultTools(
       vault: true,
       description:
         "Fill a vault item into the current page without seeing its value: a login's password " +
-        "(or username), or a card's number, expiry, security code and name. Find the handle with " +
-        "vault_list. Only fills on the item's exact origins. Pass `ref` from the last snapshot " +
-        "for a single field; otherwise the fields are found by their form markup. Type the " +
-        "username yourself with browser_type if you prefer. " +
+        "(or username, or `login` for username + password together), or a card's number, expiry, " +
+        'security code and name. Pass `include_totp: true` with `field: "login"` when a 2FA code ' +
+        "box is on the same form. Only fills on the item's exact origins. Pass `ref` from the last " +
+        "snapshot for a single field; otherwise the fields are found by their form markup. " +
         VAULT_RULE,
       parameters: Type.Object({
         handle: Type.String({ minLength: 1, maxLength: 64 }),
         field: Type.Optional(
-          Type.Union([Type.Literal("password"), Type.Literal("username"), Type.Literal("card")], {
-            description: "Default: password for logins, card for cards",
-          }),
+          Type.Union(
+            [
+              Type.Literal("login"),
+              Type.Literal("password"),
+              Type.Literal("username"),
+              Type.Literal("card"),
+            ],
+            {
+              description:
+                "Default: password for logins, card for cards; use login for username+password atomically",
+            },
+          ),
+        ),
+        include_totp: Type.Optional(
+          Type.Boolean({ description: "With field: 'login', also fill a TOTP code if present" }),
         ),
         ref: Type.Optional(Type.String({ minLength: 2, maxLength: 32 })),
       }),
@@ -385,7 +408,7 @@ export function createBrowserVaultTools(
       execute: async (args, api, context) => {
         try {
           if (args.ref) assertRefShape(args.ref);
-          const s = await sessions.actionTurn(await targetOf(Number(api.conversationId)));
+          const s = await page.actionTurn(api);
           const origin = await currentOrigin(s.session);
           let chosen = "password" as FillableField;
           const result = await vaultUseFromSink(
@@ -403,6 +426,12 @@ export function createBrowserVaultTools(
               if (chosen === "card") {
                 if (item.kind !== "card") return [];
                 return ["card_number", "card_expiry", "card_cvc", "card_holder"];
+              }
+              if (chosen === "login") {
+                if (item.kind !== "login") return [];
+                return args.include_totp && item.hasTotp
+                  ? ["username", "password", "totp"]
+                  : ["username", "password"];
               }
               return item.kind === "login" ? [chosen] : [];
             },
@@ -443,6 +472,28 @@ export function createBrowserVaultTools(
                     value: values.card_holder,
                   });
                 }
+              } else if (chosen === "login") {
+                if (values.username) {
+                  fields.push({
+                    key: "username",
+                    autocomplete: "username",
+                    value: values.username,
+                  });
+                }
+                if (values.password) {
+                  fields.push({
+                    key: "password",
+                    autocomplete: "current-password",
+                    value: values.password,
+                  });
+                }
+                if (values.totp) {
+                  fields.push({
+                    key: "code",
+                    autocomplete: "one-time-code",
+                    value: values.totp,
+                  });
+                }
               } else {
                 const value = values[chosen];
                 if (value) {
@@ -463,6 +514,7 @@ export function createBrowserVaultTools(
             },
             ORIGIN_MOVED,
           );
+          await s.settle();
           const filled = [
             ...new Set(result.filled.map((key) => key.replace(/_(month|year)$/, ""))),
           ];
@@ -484,7 +536,7 @@ export function createBrowserVaultTools(
         }
       },
       gate: vaultGatePlan(broker, true, async (args: { handle: string }, api) => {
-        const origin = await plannedOrigin(Number(api.conversationId));
+        const origin = await plannedOrigin(api);
         if (!origin) return { refuse: OPEN_PAGE_FIRST };
         return {
           handle: args.handle,
@@ -539,7 +591,7 @@ export function createBrowserVaultTools(
             const asked = await api.snapshot(CredentialRequestDoc, api.taskId, context);
             if (asked?.request) return await askOwner();
           }
-          const s = await sessions.actionTurn(await targetOf(Number(api.conversationId)));
+          const s = await page.actionTurn(api);
           const origin = await currentOrigin(s.session);
           let hasSeed = true;
           const result = await vaultUseFromSink(
@@ -572,6 +624,7 @@ export function createBrowserVaultTools(
                 : { filled: [] },
             ORIGIN_MOVED,
           );
+          await s.settle();
           if (!hasSeed) return await askOwner();
           if (result.filled.length === 0) {
             return fail(
@@ -596,7 +649,7 @@ export function createBrowserVaultTools(
         replaySafe: (args: { handle?: string }) => !args.handle,
         ...vaultGatePlan(broker, false, async (args: { handle?: string }, api) => {
           if (!args.handle) return undefined;
-          const origin = await plannedOrigin(Number(api.conversationId));
+          const origin = await plannedOrigin(api);
           if (!origin) return { refuse: "Open the page asking for the code first." };
           return {
             handle: args.handle,
@@ -643,5 +696,7 @@ export function createBrowserVaultTools(
       cancel: cancelRequest,
     });
 
-  return [fillSecret, enterCode, credentials];
+  const saveSecret = createBrowserSaveSecretTool(options, page, plannedOrigin);
+
+  return [fillSecret, enterCode, saveSecret, credentials];
 }

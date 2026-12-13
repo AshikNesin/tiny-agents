@@ -138,12 +138,12 @@ data class CodeThreadSummary(
             archived = json.bool("archived"),
             cursor = json.int("cursor"),
             preview = json.stringOrNull("preview"),
-            queuedCount = json.int("queuedCount"),
-            turnInterrupted = json.bool("turnInterrupted"),
+            queuedCount = json.intOrNull("queuedCount") ?: 0,
+            turnInterrupted = json.boolOrNull("turnInterrupted") ?: false,
             repoRoot = json.stringOrNull("repoRoot"),
             permissionMode = json.stringOrNull("permissionMode"),
             externalUrl = json.stringOrNull("externalUrl"),
-            unread = json.bool("unread"),
+            unread = json.boolOrNull("unread") ?: false,
             projectId = json.stringOrNull("projectId"),
             pr = json.objOrNull("pr")?.let { ThreadPr(it.int("number"), it.string("loop")) },
             branch = json.stringOrNull("branch"),
@@ -208,7 +208,7 @@ sealed interface ApprovalRequest {
                 name = json.string("name"),
                 summary = json.string("summary"),
                 reason = json.stringOrNull("reason"),
-                input = inputText(json.opt("input")),
+                input = inputText(json.anyOrNull("input")),
             )
         }
     }
@@ -288,9 +288,9 @@ sealed interface TranscriptItem {
                         name = json.string("name"),
                         summary = json.string("summary"),
                         status = json.string("status", "done"),
-                        input = inputText(json.opt("input")),
+                        input = inputText(json.anyOrNull("input")),
                         output = json.stringOrNull("output"),
-                        live = json.bool("live"),
+                        live = json.boolOrNull("live") ?: false,
                         durationMs = json.longOrNull("durationMs"),
                         diff = diff?.stringOrNull("diff"),
                         diffPath = diff?.stringOrNull("path"),
@@ -364,7 +364,7 @@ sealed interface CodeThreadEvent {
             "state" -> State(
                 working = json.bool("working"),
                 context = json.objOrNull("context")?.let(CodeContext::from),
-                queued = if (json.has("queued") && !json.isNull("queued")) json.arr("queued").mapObjects(CodeQueuedMessage::from) else null,
+                queued = json.arrOrNull("queued")?.mapObjects(CodeQueuedMessage::from),
                 settings = json.objOrNull("settings")?.let(ThreadSettings::from),
                 costUsd = json.doubleOrNull("costUsd"),
             )
@@ -384,7 +384,7 @@ sealed interface CodeListEvent {
         fun from(json: JSONObject): CodeListEvent? = when (json.string("type")) {
             "status" -> {
                 val instances = json.objOrNull("instances") ?: JSONObject()
-                Status(instances.keys().asSequence().associateWith { instances.optJSONObject(it)?.string("state").orEmpty() })
+                Status(instances.keys().asSequence().associateWith { instances.objOrNull(it)?.string("state").orEmpty() })
             }
             "list" -> Threads(json.arr("threads").mapObjects(CodeThreadSummary::from))
             "error" -> Error(json.string("message"))
@@ -399,7 +399,7 @@ data class CodeModel(val id: String, val label: String, val isDefault: Boolean, 
             json.string("id"),
             json.stringOrNull("label")?.takeIf { it.isNotBlank() } ?: json.string("id"),
             json.bool("isDefault"),
-            json.bool("ready", true),
+            json.boolOrNull("ready") ?: true,
         )
     }
 }
@@ -444,7 +444,7 @@ data class ChangedFile(
             generated = json.bool("isGenerated"),
             hash = json.stringOrNull("hash"),
             viewed = json.bool("viewed"),
-            binary = json.bool("binary"),
+            binary = json.boolOrNull("binary") ?: false,
         )
     }
 }
@@ -518,7 +518,7 @@ data class PullView(
                 }.orEmpty(),
                 threads = snapshot?.arr("threads")?.mapObjects { thread ->
                     if (thread.bool("resolved")) return@mapObjects null
-                    val first = thread.arr("comments").optJSONObject(0) ?: JSONObject()
+                    val first = thread.arr("comments").mapObjects { it }.firstOrNull() ?: JSONObject()
                     PullThread(
                         id = thread.string("id"),
                         path = thread.string("path"),

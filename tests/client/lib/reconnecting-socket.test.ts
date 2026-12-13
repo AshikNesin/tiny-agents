@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  reconnectingSocket,
-  type SocketState,
-  type TransportEvents,
-} from "@/lib/reconnecting-socket";
+import { reconnectingSocket, type SocketState, type TransportEvents } from "@tiny-agents/live-view";
 
 interface FakeHandle {
   id: number;

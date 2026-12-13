@@ -102,7 +102,7 @@ function computer(options: { vault?: VaultBroker } = {}) {
   const fake = fakeComputer();
   const sessions = createComputerSessions({ transport: fake.transport });
   managers.push(sessions);
-  const toolkit = createComputerToolkit({ sessions, settleMs: 0, vault: options.vault });
+  const toolkit = createComputerToolkit({ sessions, vault: options.vault });
   return { fake, sessions, toolkit };
 }
 
@@ -154,9 +154,8 @@ function loginBroker() {
 }
 
 const allowAll: Record<string, ToolPermission> = {
-  computer_key: "allow",
-  computer_close_window: "allow",
-  computer_click: "allow",
+  computer_ax: "allow",
+  computer_gui: "allow",
   computer_fill_secret: "allow",
 };
 
@@ -165,56 +164,104 @@ describe("computer tools behind the gate", () => {
     const { fake, toolkit } = computer();
     const { runtime, ref, events } = await openWith(
       toolkit,
-      callThenReport("computer_key", { keys: "ctrl+s" }),
+      callThenReport("computer_ax", { op: "act", actions: [{ do: "key", keys: "ctrl+s" }] }),
       allowAll,
     );
     await runtime.submit(ref, { requestId: "r1", text: "save" });
     await until(() => results(events).length === 1, "result");
-    expect(fake.log.find((e) => e.method === "key")?.args).toEqual({
-      chords: ["ctrl+s"],
-      repeat: 1,
-    });
+    expect(fake.log.find((e) => e.method === "act")?.args).toEqual([
+      { do: "key", keys: ["ctrl+s"] },
+    ]);
   }, 20_000);
 
-  it("asks for a closing shortcut even under always-allow", async () => {
+  it("reads the screen without asking, though the tool is set to ask", async () => {
     const { fake, toolkit } = computer();
     const { runtime, ref, events } = await openWith(
       toolkit,
-      callThenReport("computer_key", { keys: "alt+F4" }),
-      allowAll,
+      callThenReport("computer_ax", { op: "observe" }),
+      { computer_ax: "ask" },
     );
-    await runtime.submit(ref, { requestId: "r1", text: "close it" });
+    await runtime.submit(ref, { requestId: "r1", text: "what is open?" });
+    await until(() => results(events).length === 1, "result");
+    expect(results(events)[0]).toContain('w1:r1 menu "File"');
+    expect(fake.log.map((e) => e.method)).toEqual(["observe"]);
+  }, 20_000);
+
+  it("asks before acting when the tool is set to ask", async () => {
+    const { fake, toolkit } = computer();
+    const { runtime, ref, events } = await openWith(
+      toolkit,
+      callThenReport("computer_gui", {
+        op: "act",
+        frame: "f1",
+        actions: [{ do: "click", x: 5, y: 5 }],
+      }),
+      { computer_gui: "ask" },
+    );
+    await runtime.submit(ref, { requestId: "r1", text: "click it" });
     const waiting = await until(
       () =>
-        lastCall(events, "computer_key")?.status === "awaiting_approval"
-          ? lastCall(events, "computer_key")
+        lastCall(events, "computer_gui")?.status === "awaiting_approval"
+          ? lastCall(events, "computer_gui")
           : undefined,
       "approval",
     );
-    expect(fake.log.filter((e) => e.method === "key")).toEqual([]);
+    expect(fake.log).toEqual([]);
     await runtime.decideApproval(ref, waiting.taskId!, "denied");
     await until(() => results(events).length === 1, "result");
-    expect(fake.log.filter((e) => e.method === "key")).toEqual([]);
+    expect(fake.log).toEqual([]);
   }, 20_000);
+
+  for (const [tool, args] of [
+    ["computer_ax", { op: "act", actions: [{ do: "key", keys: "alt+F4" }] }],
+    ["computer_gui", { op: "act", frame: "f1", actions: [{ do: "key", keys: "alt+F4" }] }],
+    ["computer_ax", { op: "clipboard" }],
+  ] as const) {
+    it(`asks for ${tool} ${JSON.stringify(args)} even under always-allow`, async () => {
+      const { fake, toolkit } = computer();
+      const { runtime, ref, events } = await openWith(
+        toolkit,
+        callThenReport(tool, args),
+        allowAll,
+      );
+      await runtime.submit(ref, { requestId: "r1", text: "do it" });
+      const waiting = await until(
+        () =>
+          lastCall(events, tool)?.status === "awaiting_approval"
+            ? lastCall(events, tool)
+            : undefined,
+        "approval",
+      );
+      expect(fake.log).toEqual([]);
+      await runtime.decideApproval(ref, waiting.taskId!, "denied");
+      await until(() => results(events).length === 1, "result");
+      expect(fake.log).toEqual([]);
+    }, 20_000);
+  }
 
   it("asks before closing a window even when the owner chose allow", async () => {
     const { fake, toolkit } = computer();
     const { runtime, ref, events } = await openWith(
       toolkit,
-      callThenReport("computer_close_window", { window_id: "0x02200003" }),
+      callThenReport("computer_ax", {
+        op: "act",
+        actions: [{ do: "close_window", window: "w1" }],
+      }),
       allowAll,
     );
     await runtime.submit(ref, { requestId: "r1", text: "close mousepad" });
     const waiting = await until(
       () =>
-        lastCall(events, "computer_close_window")?.status === "awaiting_approval"
-          ? lastCall(events, "computer_close_window")
+        lastCall(events, "computer_ax")?.status === "awaiting_approval"
+          ? lastCall(events, "computer_ax")
           : undefined,
       "approval",
     );
     await runtime.decideApproval(ref, waiting.taskId!, "approved");
     await until(() => results(events).length === 1, "result");
-    expect(fake.log.find((e) => e.method === "closeWindow")?.args).toEqual({ id: "0x02200003" });
+    expect(fake.log.find((e) => e.method === "act")?.args).toEqual([
+      { do: "close_window", window: "w1" },
+    ]);
   }, 20_000);
 
   it("shows a takeover request as its own card until the owner hands back", async () => {

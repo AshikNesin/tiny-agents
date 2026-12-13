@@ -13,25 +13,15 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
-import type { Bot } from "../../../apps/web/src/shared/api/bots";
+import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
+import { AppQueryProvider } from "../query-provider";
+import { chatBackend } from "./chat-backend";
 
-const sendMock = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
-vi.mock("@/lib/bots-api", () => ({
-  botsApi: {
-    send: (...args: unknown[]) => sendMock(...args),
-    abort: vi.fn(),
-    reset: vi.fn(),
-    read: vi.fn(),
-    capabilities: vi.fn().mockResolvedValue([]),
-    pastChats: vi.fn().mockResolvedValue([]),
-  },
-}));
-
-vi.mock("@/lib/sse", () => ({
-  subscribeSse: vi.fn(() => ({ close: () => undefined })),
-}));
+let api: ReturnType<typeof chatBackend>;
+const sends = () => api.sent<SendMessageBody>("POST", "/bots/host/messages");
 
 const model: CatalogModel = {
   id: "test-model",
@@ -91,6 +81,7 @@ function seedStore(bots: Array<{ id: string; name: string; description: string }
       approvals: 0,
       questions: 0,
       pinnedAt: null,
+      projectId: null,
     })),
     canAnswer: true,
   });
@@ -98,9 +89,11 @@ function seedStore(bots: Array<{ id: string; name: string; description: string }
 
 function renderPane() {
   render(
-    <BrowserRouter>
-      <ChatPane bot={HOST} models={[model]} canAnswer onEditBot={() => {}} />
-    </BrowserRouter>,
+    <AppQueryProvider>
+      <BrowserRouter>
+        <ChatPane bot={HOST} models={[model]} canAnswer onEditBot={() => {}} />
+      </BrowserRouter>
+    </AppQueryProvider>,
   );
   return screen.getByRole("textbox") as HTMLTextAreaElement;
 }
@@ -108,7 +101,7 @@ function renderPane() {
 const user = userEvent.setup();
 
 beforeEach(() => {
-  sendMock.mockClear();
+  api = chatBackend(HOST);
   localStorage.clear();
 });
 
@@ -121,8 +114,8 @@ describe("ChatPane mention wiring", () => {
     const composer = renderPane();
 
     await user.type(composer, "hey @ad");
-    expect(screen.getByRole("listbox")).toBeInTheDocument();
-    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    expect(await screen.findAllByRole("option")).toHaveLength(1);
 
     await user.type(composer, "{Enter}");
     expect(composer.value).toBe("hey @Ada ");
@@ -144,9 +137,23 @@ describe("ChatPane mention wiring", () => {
     ]);
     const composer = renderPane();
     await user.type(composer, "@");
-    const rows = screen.getAllByRole("option");
+    const rows = await screen.findAllByRole("option");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Ada");
+  });
+
+  it("lists only the bots whose name starts with what was typed, and none for no match", async () => {
+    seedStore([
+      { id: "host", name: "Host Bot", description: "" },
+      { id: "b1", name: "Ada", description: "" },
+      { id: "b2", name: "Grace", description: "" },
+    ]);
+    const composer = renderPane();
+    await user.type(composer, "@gR");
+    expect((await screen.findAllByRole("option")).map((row) => row.textContent)).toEqual(["Grace"]);
+    await user.clear(composer);
+    await user.type(composer, "@zz");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
   it("sends the mentioned bot ids and not the host", async () => {
@@ -160,10 +167,9 @@ describe("ChatPane mention wiring", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     await user.type(composer, "{Enter}");
 
-    await waitFor(() => expect(sendMock).toHaveBeenCalled());
-    expect(sendMock.mock.calls[0]![0]).toBe("host");
-    expect(sendMock.mock.calls[0]![2]).toBe("@Ada ask @Grace too");
-    expect(sendMock.mock.calls[0]![3]).toEqual(["b1", "b2"]);
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.body.text).toBe("@Ada ask @Grace too");
+    expect(sends()[0]!.body.mentions).toEqual(["b1", "b2"]);
   });
 
   const twins = [
@@ -175,12 +181,12 @@ describe("ChatPane mention wiring", () => {
     seedStore(twins);
     const composer = renderPane();
     await user.type(composer, "@Ech");
-    await user.click(screen.getByRole("option", { name: /Echoes back/ }));
+    await user.click(await screen.findByRole("option", { name: /Echoes back/ }));
     await user.type(composer, "ping{Enter}");
 
-    await waitFor(() => expect(sendMock).toHaveBeenCalled());
-    expect(sendMock.mock.calls[0]![2]).toBe("@Echo ping");
-    expect(sendMock.mock.calls[0]![3]).toEqual(["e2"]);
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.body.text).toBe("@Echo ping");
+    expect(sends()[0]!.body.mentions).toEqual(["e2"]);
   });
 
   it("holds a typed name several bots share and asks to pick one", async () => {
@@ -191,7 +197,7 @@ describe("ChatPane mention wiring", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       'More than one bot is named "Echo". Type @ and pick the one you mean from the list.',
     );
-    expect(sendMock).not.toHaveBeenCalled();
+    expect(sends()).toHaveLength(0);
     expect(composer.value).toBe("@Echo ping");
   });
 });

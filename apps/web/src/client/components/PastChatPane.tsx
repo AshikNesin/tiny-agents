@@ -56,7 +56,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
   const continueChat = async () => {
     setBusy(true);
     try {
-      adoptBot(await botsApi.continuePastChat(bot.id, chatId));
+      adoptBot(await botsApi.continuePastChat({ params: { id: bot.id, chatId } }));
       navigate(`/chats/${bot.id}`, { replace: true });
       toast.success("Chat continued. The one you left is in Chat history.");
     } catch (error) {
@@ -74,7 +74,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
     });
     if (!ok) return;
     try {
-      await botsApi.deletePastChat(bot.id, chatId);
+      await botsApi.deletePastChat({ params: { id: bot.id, chatId } });
       navigate(`/chats/${bot.id}`, { replace: true });
       toast.success("Chat deleted");
     } catch (error) {
@@ -128,17 +128,19 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
             activeChatId={chatId}
           />
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:text-foreground"
-                aria-label="Past chat actions"
-                title="More"
-                disabled={!chat}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground hover:text-foreground"
+                  aria-label="Past chat actions"
+                  title="More"
+                  disabled={!chat}
+                />
+              }
+            >
+              <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => void continueChat()} disabled={busy}>
@@ -152,7 +154,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
         </div>
       </header>
 
-      <ChatSessionTranscript bot={bot} chat={session} mode={PAST_CHAT} />
+      <ChatSessionTranscript bot={bot} chatId={chatId} chat={session} mode={PAST_CHAT} />
 
       <footer className="mx-auto w-full max-w-3xl shrink-0 px-2.5 pb-4 sm:px-5">
         <div

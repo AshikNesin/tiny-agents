@@ -1,0 +1,63 @@
+{
+  "harnesses": [
+    {
+      "id": "fake",
+      "kind": "fake",
+      "label": "Fake",
+      "status": {
+        "state": "connected"
+      },
+      "capabilities": {
+        "turns": {
+          "interrupt": false,
+          "steer": false,
+          "queue": false,
+          "manageQueue": false,
+          "recovery": [],
+          "compact": false
+        },
+        "threads": {
+          "fork": false,
+          "rewind": false,
+          "archive": false,
+          "delete": false,
+          "rename": false,
+          "changeCwd": false,
+          "subagents": false,
+          "search": false,
+          "discover": false
+        },
+        "settings": {
+          "modelSwitch": false,
+          "effortLevels": [],
+          "permissionModes": []
+        },
+        "approvals": {
+          "tools": false,
+          "questions": false
+        },
+        "workspace": {
+          "diffs": false,
+          "findFiles": false,
+          "uploads": false,
+          "skills": false,
+          "browse": false,
+          "worktrees": false,
+          "requiresCwd": false
+        },
+        "extras": {
+          "jobs": false,
+          "usageReport": false,
+          "commands": false
+        }
+      },
+      "commands": [],
+      "ssh": {
+        "host": "sandbox.example.com",
+        "user": "exedev",
+        "port": null,
+        "keyFile": null
+      }
+    }
+  ]
+}

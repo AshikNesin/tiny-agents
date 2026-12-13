@@ -31,10 +31,10 @@ function renderPalette() {
   );
 }
 
-const options = () =>
-  within(screen.getByRole("listbox"))
-    .getAllByRole("option")
-    .map((option) => option.textContent);
+const options = async () =>
+  (await within(await screen.findByRole("listbox")).findAllByRole("option")).map(
+    (option) => option.textContent,
+  );
 
 afterEach(() => useCommandPaletteStore.setState({ open: false }));
 
@@ -46,15 +46,15 @@ describe("CommandPaletteDialog", () => {
     expect(tabs).toHaveLength(4);
     expect(tabs[1]).toHaveTextContent("Recent");
     expect(tabs[2]).toHaveTextContent("Recent");
-    expect(options()).toHaveLength(3);
+    expect(await options()).toHaveLength(3);
 
     await user.click(tabs[1]!);
-    expect(options()).toEqual([expect.stringContaining("Buy milk")]);
+    expect(await options()).toEqual([expect.stringContaining("Buy milk")]);
 
     await user.click(tabs[2]!);
-    expect(options()).toEqual([expect.stringContaining("report job")]);
+    expect(await options()).toEqual([expect.stringContaining("report job")]);
 
     await user.click(tabs[3]!);
-    expect(options()).toEqual([expect.stringContaining("Clear cache")]);
+    expect(await options()).toEqual([expect.stringContaining("Clear cache")]);
   });
 });

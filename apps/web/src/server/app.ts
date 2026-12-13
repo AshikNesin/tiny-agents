@@ -2,81 +2,51 @@ import { Hono } from "hono";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
 import type { AppEnv } from "@groot/core/types";
 import { requireSession } from "@groot/core/session";
-import authRoutes from "@groot/core/auth/auth.routes";
-import passkeyRoutes from "@groot/core/passkey/passkey.routes";
-import storageRoutes from "@groot/core/storage/storage.routes";
-import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
-import notificationRoutes from "@groot/core/notification/notification.routes";
-import { jobRoutes } from "@groot/jobs/server/routes";
-import tasksRoutes from "./api/tasks/task.routes";
-import routinesRoutes from "./api/routines/routines.routes";
-import { hookRouter as routineHookRoutes } from "./api/routines/routines.hooks";
-import botsRoutes from "./api/bots/bots.routes";
-import memoriesRoutes from "./api/bots/memories.routes";
-import tracesRoutes from "./api/traces/traces.routes";
-import liveRoutes from "./api/live/live.routes";
-import terminalRoutes from "./api/terminal/terminal.routes";
-import uploadsRoutes from "./api/uploads/uploads.routes";
-import skillsRoutes from "./api/skills/skills.routes";
-import connectionsRoutes, { publicConnectionsRouter } from "./api/connections/connections.routes";
-import vaultRoutes, { vaultNoStore } from "./api/vault/vault.routes";
-import modelsRoutes from "./api/models/models.routes";
-import codeRoutes from "./api/code/code.routes";
-import codeProjectRoutes from "./api/code/code.projects.routes";
-import codeWebhookRoutes from "./api/code/code.webhook";
-import { registerCodeJobs } from "./api/code/code.pulls";
-import peopleRoutes from "./api/people/people.routes";
-import updatesRoutes from "./api/system/updates.routes";
+import { vaultNoStore } from "./api/vault/vault.routes";
 import appLinksRouter from "./api/system/app-links";
+import oidcRouter from "./api/system/oidc";
 import { guestGuard } from "./api/people/guest.guard";
-import pushRoutes from "./api/notifications/push.routes";
-import { registerRoutineJobs } from "./api/routines/routines.jobs";
-import { registerMemoryTidyJob } from "./api/bots/memories.tidy";
-import { registerReviewPruneJob } from "./api/code/code.reviews.prune";
+import { FEATURES } from "./api/features";
+import { plugins } from "./plugins";
+import { readPushoverCredentials } from "@groot/core/notification/notification.service";
+import { option } from "./api/options/options";
+import { streamsRoutes } from "./api/bots/bots.streams";
+import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
+import { createMcpServer } from "./mcp/server";
 
 export function registerJobHandlers(): void {
-  registerRoutineJobs();
-  registerMemoryTidyJob();
-  registerCodeJobs();
-  registerReviewPruneJob();
+  for (const feature of FEATURES) feature.jobs?.();
+  for (const plugin of plugins()) plugin.surface?.jobs?.();
 }
 
 export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
+  readPushoverCredentials(() => ({
+    token: option("pushoverApiToken"),
+    user: option("pushoverUserKey"),
+  }));
   return createApp({
     ...options,
+    openCorsPaths: [...MCP_OPEN_CORS_PATHS, ...(options.openCorsPaths ?? [])],
     routes(app) {
-      app.route("/api/v1/auth", authRoutes);
-      app.route("/api/v1/passkey", passkeyRoutes);
-      app.route("/api/v1", publicConnectionsRouter);
-      app.route("/api/v1", codeWebhookRoutes);
-      app.route("/api/v1", routineHookRoutes);
-      app.route("/", appLinksRouter);
-
+      app.route("/", createMcpRoutes({ server: createMcpServer }));
       const api = new Hono<AppEnv>();
       api.use(requireSession);
       api.use(guestGuard());
-      api.route("/", peopleRoutes);
-      api.route("/", botsRoutes);
-      api.route("/", memoriesRoutes);
-      api.route("/", tracesRoutes);
-      api.route("/", liveRoutes);
-      api.route("/", terminalRoutes);
-      api.route("/", uploadsRoutes);
-      api.route("/", tasksRoutes);
-      api.route("/", routinesRoutes);
-      api.route("/", skillsRoutes);
-      api.route("/", connectionsRoutes);
-      api.route("/", codeRoutes);
-      api.route("/", codeProjectRoutes);
-      api.route("/", modelsRoutes);
-      api.route("/", updatesRoutes);
       api.use("/vault/*", vaultNoStore);
-      api.route("/", vaultRoutes);
-      api.route("/jobs", jobRoutes);
-      api.route("/storage", storageRoutes);
-      api.route("/settings", appSettingsRoutes);
-      api.route("/", pushRoutes);
-      api.route("/notifications", notificationRoutes);
+      api.route(
+        "/",
+        streamsRoutes((request, env) => app.fetch(request, env as AppEnv["Bindings"])),
+      );
+      for (const feature of FEATURES) {
+        if (feature.open) app.route(`/api/v1${feature.openAt ?? ""}`, feature.open);
+        if (feature.routes) api.route(feature.at ?? "/", feature.routes);
+      }
+      for (const { surface } of plugins()) {
+        if (surface?.open) app.route(`/api/v1${surface.openAt ?? ""}`, surface.open);
+        for (const routes of [surface?.routes ?? []].flat()) api.route(surface?.at ?? "/", routes);
+      }
+      app.route("/", appLinksRouter);
+      app.route("/", oidcRouter);
       app.route("/api/v1", api);
     },
   });

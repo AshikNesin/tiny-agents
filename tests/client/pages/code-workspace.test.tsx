@@ -1,4 +1,5 @@
 import React from "react";
+import userEvent from "@testing-library/user-event";
 import {
   act,
   fireEvent,
@@ -12,11 +13,30 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
 import { CodeWorkspace } from "@/pages/code/Workspace";
+import { OpenProjectChat } from "@/pages/code/ProjectChat";
 import { useCodeStore } from "@/store/code";
 import { useUiStore } from "@/store/ui";
-import type { HarnessInfo, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
+import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
+import type { HarnessInfo, ModelOption, ThreadSnapshot, ThreadSummary } from "@/lib/code/api";
+import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import {
+  codeStreams,
+  type CheckpointView,
+  type ProjectView,
+  type ReviewFile,
+  type ReviewTerminal,
+} from "../../../apps/web/src/shared/api/code";
+import type { ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
+import type {
+  InboxPullView,
+  PullReviewView,
+  ReviewInboxSettings,
+} from "../../../apps/web/src/shared/api/reviews";
+import type { Deleted } from "../../../apps/web/src/shared/api/common";
+import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { streamAt } from "../fakes/sse";
+import { toast } from "sonner";
 
 const render = (ui: Parameters<typeof renderBare>[0]) =>
   renderBare(ui, { wrapper: AppQueryProvider });
@@ -32,50 +52,66 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
 
-const posts = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);
-const deletes = vi.hoisted(() => [] as string[]);
-const asked = vi.hoisted(() => [] as unknown[]);
-const openReviews = vi.hoisted(() => [] as unknown[]);
-const inboxLimit = vi.hoisted(() => ({ value: 10 }));
-vi.mock("@groot/shell/lib/api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@groot/shell/lib/api")>();
-  return {
-    ...original,
-    apiClient: Object.assign(Object.create(original.apiClient) as typeof original.apiClient, {
-      get: async (path: string) =>
-        path === "/code/projects"
-          ? [project]
-          : path === "/code/reviews/inbox"
-            ? asked
-            : path === "/code/reviews"
-              ? openReviews
-              : path === "/code/reviews/settings"
-                ? {
-                    repos: "all",
-                    direct: true,
-                    drafts: false,
-                    bots: false,
-                    mute: [],
-                    limit: inboxLimit.value,
-                  }
-                : [],
-      delete: async (path: string) => {
-        deletes.push(path);
-        return { deleted: true };
-      },
-      post: async (path: string, body: unknown) => {
-        posts.push({ path, body });
-        if (path === "/code/reviews") return { id: "rv9" };
-        if (path === "/code/projects/p1/chat") return projectBot;
-        if (path.endsWith("/suggest")) {
-          const typed = (body as { typed?: string }).typed;
-          return { suggestion: typed ? `${typed} the tests first` : "Get it merged to main" };
-        }
-        return path === "/code/threads" ? { threadId: "new1" } : { status: "accepted" };
-      },
-    }),
-  };
-});
+let api: ReturnType<typeof fakeApi>;
+const asked: InboxPullView[] = [];
+const openReviews: PullReviewView[] = [];
+const inboxLimit = { value: 10 };
+const more: { projects: ProjectView[]; creating: Promise<{ threadId: string }> | null } = {
+  projects: [],
+  creating: null,
+};
+const posts = () =>
+  api.requests
+    .filter((request) => request.method === "POST")
+    .map(({ path, body }) => ({ path, body }));
+const deletes = () =>
+  api.requests.filter((request) => request.method === "DELETE").map((request) => request.path);
+
+function serve() {
+  api = fakeApi();
+  api.get("/code/projects", () => [project, ...more.projects]);
+  api.get("/code/reviews/inbox", () => asked);
+  api.get("/code/reviews", () => openReviews);
+  api.get("/code/reviews/settings", (): ReviewInboxSettings => ({
+    repos: "all",
+    direct: true,
+    drafts: false,
+    bots: false,
+    mute: [],
+    limit: inboxLimit.value,
+  }));
+  api.get("/bots", (): BotListEntry[] => []);
+  api.get("/code/harnesses/:instanceId/models", (): ModelOption[] => []);
+  api.get("/code/threads/:id", ({ params }) =>
+    snapshot({ ...thread(params.id!), id: decodeURIComponent(params.id!) }),
+  );
+  api.get("/code/threads/:id/checkpoints", (): CheckpointView[] => []);
+  api.get("/code/threads/:id/review/files", (): ReviewFile[] => []);
+  api.get("/code/threads/:id/files", (): string[] => []);
+  api.get("/code/threads/:id/pr", (): ThreadPullsView => ({
+    project,
+    branch: "ta/fix",
+    active: null,
+    earlier: [],
+    ahead: 0,
+    uncommitted: 0,
+    landed: null,
+  }));
+  api.post("/code/threads/:id/seen", () => ({ status: "accepted" }));
+  api.post("/code/threads/:id/interrupt", () => ({ status: "accepted" }));
+  api.post("/code/threads/:id/archive", ({ params }) => ({
+    moved: [decodeURIComponent(params.id!)],
+  }));
+  api.post("/code/threads/:id/terminal", (): ReviewTerminal => ({ name: "ta-term-1" }));
+  api.delete("/code/threads/:id", (): Deleted => ({ deleted: true }));
+  api.post("/code/reviews", () => review("rv9", 9));
+  api.post("/code/projects/p1/chat", () => projectBot);
+  api.post("/code/threads/:id/suggest", ({ body }) => {
+    const typed = (body as { typed?: string }).typed;
+    return { suggestion: typed ? `${typed} the tests first` : "Get it merged to main" };
+  });
+  api.post("/code/threads", () => more.creating ?? { threadId: "new1" });
+}
 
 const agent: HarnessInfo = {
   id: "demo",
@@ -134,7 +170,8 @@ const renderAt = (path: string) =>
           <Route path="/code" element={<CodeWorkspace />} />
           <Route path="/code/new" element={<CodeWorkspace />} />
           <Route path="/code/t/:threadId" element={<CodeWorkspace />} />
-          <Route path="/code/p/:chatProjectId" element={<CodeWorkspace />} />
+          <Route path="/code/p/:projectId" element={<OpenProjectChat />} />
+          <Route path="/chats/:botId" element={<p>Bot chat page</p>} />
           <Route path="/code/reviews/:id" element={<p>Review page</p>} />
         </Routes>
       </MemoryRouter>
@@ -147,7 +184,7 @@ const press = (key: string, init: KeyboardEventInit = {}) =>
     fireEvent.keyDown(document.body, { key, ...init });
   });
 const open = (summary: ThreadSummary) =>
-  streamAt(`/api/v1/code/threads/${encodeURIComponent(summary.id)}/events`).send({
+  streamAt(codeStreams.threadEvents, { id: summary.id }).send({
     type: "snapshot",
     snapshot: snapshot(summary),
   });
@@ -162,20 +199,39 @@ const reviewed = thread("ccc", {
   status: { group: "review", reason: null },
 });
 const done = thread("dddd", { status: { group: "done", reason: null } });
-const project = {
+const project: ProjectView = {
   id: "p1",
   name: "web",
   repo: { owner: "acme", name: "web" },
-  transport: "gh" as const,
+  transport: "gh",
   baseBranch: "main",
   checkoutPath: "/code/acme--web/checkout",
   defaultInstanceId: "demo",
   defaultModel: null,
-  settings: {},
+  chatBotId: null,
+  settings: {
+    scripts: {},
+    archiveOnMerge: true,
+    draftPulls: true,
+    autoPublish: true,
+    workers: {},
+    branchPrefix: "ta/",
+    protectedPaths: [],
+    workflowInstructions: "",
+    instructions: "",
+    autofix: {
+      triggers: { checks: true, reviews: true, conflicts: true },
+      trustedBots: [],
+      hourlyLimit: 6,
+      noOwnerLimit: 10,
+      passMinutes: 20,
+      onByDefault: false,
+    },
+  },
   createdAt: "2026-11-05T00:00:00Z",
 };
 
-const projectBot = vi.hoisted(() => ({
+const projectBot: Bot = {
   id: "lead",
   conversationId: "c-lead",
   name: "web",
@@ -200,9 +256,40 @@ const projectBot = vi.hoisted(() => ({
   connectionCapabilities: [],
   createdAt: "2026-11-05T00:00:00Z",
   updatedAt: "2026-11-05T00:00:00Z",
-}));
+};
 
-const pull = (number: number, over: Record<string, unknown> = {}) => ({
+const review = (
+  id: string,
+  number: number,
+  over: Partial<PullReviewView> = {},
+): PullReviewView => ({
+  id,
+  key: `acme/web#${number}`,
+  projectId: "p1",
+  repo: "acme/web",
+  number,
+  url: `https://github.com/acme/web/pull/${number}`,
+  title: `PR ${number}`,
+  author: "maria",
+  headRef: "feature",
+  baseRef: "main",
+  headSha: "abc",
+  fromFork: false,
+  mine: false,
+  reviewedSha: null,
+  threadId: null,
+  codingThreadId: null,
+  worktreeThreadId: null,
+  assistant: null,
+  archived: false,
+  updatedAt: "2026-11-17T09:00:00Z",
+  brief: null,
+  reviewing: false,
+  findings: [],
+  ...over,
+});
+
+const pull = (number: number, over: Partial<InboxPullView> = {}): InboxPullView => ({
   section: "needs",
   repo: "acme/web",
   number,
@@ -219,12 +306,18 @@ const pull = (number: number, over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
-  posts.length = 0;
-  deletes.length = 0;
+  serve();
   asked.length = 0;
   openReviews.length = 0;
   inboxLimit.value = 10;
-  useUiStore.setState({ codeSidebarOpen: true, codePane: null, lastCodePane: "changes" });
+  useUiStore.setState({
+    codeSidebarOpen: true,
+    codePane: null,
+    lastCodePane: "changes",
+    draftsSending: [],
+  });
+  more.projects = [];
+  more.creating = null;
   useCodeStore.setState({
     harnesses: [agent],
     statuses: {},
@@ -249,18 +342,11 @@ describe("the Code workspace", () => {
     ]);
   });
 
-  it("opens the project's chat inside Code from the sidebar", async () => {
+  it("opens the project's chat on the bot chat page from the sidebar", async () => {
     renderAt("/code");
     fireEvent.click(await screen.findByRole("link", { name: "Project chat" }));
-    expect(where()).toBe("/code/p/p1");
-    await waitFor(() => expect(posts.map((p) => p.path)).toContain("/code/projects/p1/chat"));
-    expect(await screen.findByPlaceholderText("Message web")).toBeInTheDocument();
-  });
-
-  it("the project chat's menu button goes back to the thread list", async () => {
-    renderAt("/code/p/p1");
-    fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
-    expect(where()).toBe("/code");
+    expect(await screen.findByText("Bot chat page")).toBeInTheDocument();
+    expect(where()).toBe("/chats/lead");
   });
 
   it("j and k walk the list in the order it is shown", () => {
@@ -303,7 +389,7 @@ describe("the Code workspace", () => {
     open(running);
     press("Escape");
     await waitFor(() =>
-      expect(posts.map((post) => post.path)).toContain("/code/threads/demo%3Abb/interrupt"),
+      expect(posts().map((post) => post.path)).toContain("/code/threads/demo%3Abb/interrupt"),
     );
   });
 
@@ -311,7 +397,7 @@ describe("the Code workspace", () => {
     renderAt("/code/t/demo%3Adddd");
     open(done);
     press("Escape");
-    expect(posts.filter((post) => post.path.endsWith("/interrupt"))).toEqual([]);
+    expect(posts().filter((post) => post.path.endsWith("/interrupt"))).toEqual([]);
   });
 
   it("1 opens the Changes pane and backslash closes it", async () => {
@@ -348,6 +434,23 @@ describe("the Code workspace", () => {
     vi.unstubAllGlobals();
   });
 
+  it("names the agent's default model in a thread that never picked one", async () => {
+    const switching = {
+      ...agent,
+      capabilities: {
+        ...agent.capabilities,
+        settings: { ...agent.capabilities.settings, modelSwitch: true },
+      },
+    };
+    useCodeStore.setState({ harnesses: [switching] });
+    api.get("/code/harnesses/:instanceId/models", (): ModelOption[] => [
+      { id: "sonnet", label: "Sonnet", isDefault: true, ready: true },
+    ]);
+    renderAt("/code/t/demo%3Adddd");
+    open(done);
+    expect(await screen.findByTestId("code-model")).toHaveTextContent("Sonnet");
+  });
+
   it("the composer says what Enter does while the agent works", () => {
     renderAt("/code/t/demo%3Abb");
     open(running);
@@ -356,16 +459,162 @@ describe("the Code workspace", () => {
     );
   });
 
-  it("n opens the new thread dialog; Enter starts the thread in the remembered project", async () => {
+  it("with no thread open, the page is the new thread box, as a new chat is", async () => {
     renderAt("/code");
+    expect(
+      await screen.findByRole("textbox", { name: "What should the agent do?" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No thread open")).toBeNull();
+  });
+
+  it("keeps an unsent task while you look at another thread", async () => {
+    renderAt("/code");
+    const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
+    fireEvent.change(box, { target: { value: "Fix the login callback" } });
+    fireEvent.click(document.querySelector('[data-thread="demo:a"]')!);
+    await waitFor(() => expect(where()).toBe("/code/t/demo%3Aa"));
     press("n");
-    expect(where()).toBe("/code/new");
+    expect(await screen.findByRole("textbox", { name: "What should the agent do?" })).toHaveValue(
+      "Fix the login callback",
+    );
+  });
+
+  it("keeps the project picked for an unsent task too", async () => {
+    more.projects = [{ ...project, id: "p2", name: "api", repo: { owner: "acme", name: "api" } }];
+    renderAt("/code");
+    const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
+    await userEvent.click(await screen.findByRole("button", { name: "Project" }));
+    await userEvent.click(await screen.findByRole("option", { name: /api/ }));
+    fireEvent.change(box, { target: { value: "Fix the login callback" } });
+    fireEvent.click(document.querySelector('[data-thread="demo:a"]')!);
+    await waitFor(() => expect(where()).toBe("/code/t/demo%3Aa"));
+    press("n");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Project" })).toHaveTextContent("api"),
+    );
+  });
+
+  it("is just the box and its chips, with no heading, explainer or key hints", async () => {
+    renderAt("/code");
+    await screen.findByRole("textbox", { name: "What should the agent do?" });
+    expect(screen.queryByRole("heading", { name: "New thread" })).toBeNull();
+    expect(screen.queryByText(/own worktree/)).toBeNull();
+    expect(screen.queryByText(/starts it/)).toBeNull();
+  });
+
+  it("keeps the project it picked for you when another project's thread updates", async () => {
+    more.projects = [
+      { ...project, id: "p2", name: "api", repo: { owner: "acme", name: "api" } },
+      { ...project, id: "p3", name: "docs", repo: { owner: "acme", name: "docs" } },
+    ];
+    useCodeStore.setState({ threads: [thread("a", { projectId: "p3" })] });
+    renderAt("/code");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Project" })).toHaveTextContent("docs"),
+    );
+    act(() => {
+      useCodeStore.setState({
+        threads: [
+          thread("a", { projectId: "p3" }),
+          thread("b", { projectId: "p2", updatedAt: "2026-11-06T00:00:00Z" }),
+        ],
+      });
+    });
+    expect(screen.getByRole("button", { name: "Project" })).toHaveTextContent("docs");
+  });
+
+  it("searches projects, with the ones you worked in lately under Recent and picked first", async () => {
+    more.projects = [
+      { ...project, id: "p2", name: "api", repo: { owner: "acme", name: "api" } },
+      { ...project, id: "p3", name: "docs", repo: { owner: "acme", name: "docs" } },
+    ];
+    useCodeStore.setState({ threads: [thread("a", { projectId: "p3" })] });
+    renderAt("/code");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Project" })).toHaveTextContent("docs"),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Project" }));
+    const search = await screen.findByPlaceholderText("Choose a project…");
+    expect(
+      await within(screen.getByRole("group", { name: "Recent" })).findByRole("option"),
+    ).toHaveTextContent("docs");
+    expect(
+      (await within(screen.getByRole("group", { name: "Projects" })).findAllByRole("option")).map(
+        (o) => o.textContent,
+      ),
+    ).toEqual(["webacme/web", "apiacme/api"]);
+    await userEvent.type(search, "api");
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
+      "apiacme/api",
+    ]);
+  });
+
+  it("keeps a task in the box while it starts, and leaving and coming back cannot send it twice", async () => {
+    more.creating = new Promise(() => {});
+    renderAt("/code");
     const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
     await screen.findByText("web");
     fireEvent.change(box, { target: { value: "Fix the login callback" } });
     fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() =>
+      expect(posts().filter((post) => post.path === "/code/threads")).toHaveLength(1),
+    );
+    fireEvent.click(document.querySelector('[data-thread="demo:a"]')!);
+    await waitFor(() => expect(where()).toBe("/code/t/demo%3Aa"));
+    press("n");
+    const again = await screen.findByRole("textbox", { name: "What should the agent do?" });
+    expect(again).toHaveValue("Fix the login callback");
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    fireEvent.keyDown(again, { key: "Enter" });
+    expect(posts().filter((post) => post.path === "/code/threads")).toHaveLength(1);
+  });
+
+  it("keeps an unsent task on the project it was written for when another project becomes the latest", async () => {
+    more.projects = [
+      { ...project, id: "p2", name: "api", repo: { owner: "acme", name: "api" } },
+      { ...project, id: "p3", name: "docs", repo: { owner: "acme", name: "docs" } },
+    ];
+    useCodeStore.setState({ threads: [thread("a", { projectId: "p3" })] });
+    renderAt("/code");
+    const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Project" })).toHaveTextContent("docs"),
+    );
+    fireEvent.change(box, { target: { value: "Fix the login callback" } });
+    fireEvent.click(document.querySelector('[data-thread="demo:a"]')!);
+    await waitFor(() => expect(where()).toBe("/code/t/demo%3Aa"));
+    act(() => {
+      useCodeStore.setState({
+        threads: [
+          thread("a", { projectId: "p3" }),
+          thread("b", { projectId: "p2", updatedAt: "2026-11-06T00:00:00Z" }),
+        ],
+      });
+    });
+    press("n");
+    const again = await screen.findByRole("textbox", { name: "What should the agent do?" });
+    expect(again).toHaveValue("Fix the login callback");
+    fireEvent.keyDown(again, { key: "Enter" });
+    await waitFor(() =>
+      expect(posts().find((post) => post.path === "/code/threads")?.body).toMatchObject({
+        projectId: "p3",
+        message: "Fix the login callback",
+      }),
+    );
+  });
+
+  it("n focuses the new thread box, not a dialog; Enter starts the thread in the remembered project", async () => {
+    renderAt("/code");
+    press("n");
+    expect(where()).toBe("/code/new");
+    const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await screen.findByText("web");
+    fireEvent.change(box, { target: { value: "Fix the login callback" } });
+    fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(where()).toBe("/code/t/new1"));
-    expect(posts.find((post) => post.path === "/code/threads")?.body).toMatchObject({
+    expect(posts().find((post) => post.path === "/code/threads")?.body).toMatchObject({
       projectId: "p1",
       instanceId: "demo",
       message: "Fix the login callback",
@@ -440,45 +689,108 @@ describe("the Code workspace", () => {
     expect(thread).not.toHaveAttribute("hidden");
   });
 
-  it(": opens a menu of the page's commands; picking one runs it", async () => {
-    renderAt("/code/t/demo%3Adddd");
-    open(done);
-    await screen.findByText("web /");
-    press(":", { shiftKey: true });
-    const menu = await screen.findByRole("dialog", { name: "Commands" });
-    expect(menu).toHaveTextContent("Pull request");
-    fireEvent.click(within(menu).getByText("Files"));
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /Files/ })).toHaveAttribute("aria-selected", "true"),
+  it("a merge started with M disables the PR tab's Merge button until it ends", async () => {
+    const pull = (state: "open" | "merged"): ThreadPullsView => ({
+      project,
+      branch: "ta/fix",
+      ahead: 0,
+      uncommitted: 0,
+      landed: null,
+      earlier: [],
+      active: {
+        id: "pr12",
+        number: 12,
+        url: "https://x/12",
+        title: "Fix the login",
+        state,
+        draft: false,
+        headRef: "ta/fix",
+        baseRef: "main",
+        syncedAt: null,
+        autofix: false,
+        loop: { status: "off", reason: null },
+        yolo: null,
+        stalled: [],
+        ignored: [],
+        passes: [],
+        snapshot: {
+          id: "n12",
+          number: 12,
+          url: "https://x/12",
+          title: "Fix the login",
+          body: "",
+          state,
+          draft: false,
+          headRef: "ta/fix",
+          headSha: "abc",
+          baseRef: "main",
+          fromFork: false,
+          headRepo: { owner: "acme", name: "web" },
+          maintainerCanModify: false,
+          mergeable: "mergeable",
+          mergeMethods: ["squash"],
+          inMergeQueue: false,
+          queueRemovals: [],
+          author: "ada",
+          checks: [],
+          reviews: [],
+          threads: [],
+          comments: [],
+        },
+      },
+    });
+    let finish: (view: ThreadPullsView) => void = () => undefined;
+    api.get("/code/threads/:id/pr", () => pull("open"));
+    api.post(
+      "/code/threads/:id/pr/merge",
+      () => new Promise<ThreadPullsView>((resolve) => (finish = resolve)),
     );
+    useUiStore.setState({ codePane: "pr" });
+    renderAt(`/code/t/${encodeURIComponent(reviewed.id)}`);
+    open(reviewed);
+    const mergeButton = await screen.findByRole("button", { name: "Merge" });
+    expect(mergeButton).toBeEnabled();
+
+    press("M", { shiftKey: true });
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Merge" }));
+
+    await waitFor(() =>
+      expect(posts().map((post) => post.path)).toContain("/code/threads/demo%3Accc/pr/merge"),
+    );
+    expect(mergeButton).toBeDisabled();
+    expect(within(mergeButton).getByRole("status", { name: "Loading" })).toBeInTheDocument();
+
+    await act(async () => finish(pull("merged")));
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Merged #12");
   });
 
-  it(": jumps to a thread by its title", async () => {
+  it(": opens the app's command palette, the one menu for every command", async () => {
+    useCommandPaletteStore.setState({ open: false });
     renderAt("/code/t/demo%3Adddd");
     open(done);
     await screen.findByText("web /");
     press(":", { shiftKey: true });
-    const menu = await screen.findByRole("dialog", { name: "Commands" });
-    fireEvent.click(within(menu).getByText("Thread a"));
-    await waitFor(() => expect(where()).toBe("/code/t/demo%3Aa"));
+    expect(useCommandPaletteStore.getState().open).toBe(true);
+    expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
   });
 
   it("right-clicking a thread offers Open PR, Archive and Delete", async () => {
     renderAt("/code");
     fireEvent.contextMenu(document.querySelector('[data-thread="demo:ccc"]')!);
     const menu = await screen.findByRole("menu");
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Open PR #12", "Archive", "Delete"]);
-    expect(within(menu).getByRole("menuitem", { name: "Open PR #12" })).toHaveAttribute(
+    expect((await within(menu).findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Open PR #12",
+      "Archive",
+      "Delete",
+    ]);
+    expect(await within(menu).findByRole("menuitem", { name: "Open PR #12" })).toHaveAttribute(
       "href",
       "https://x/12",
     );
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Archive" }));
+    fireEvent.click(await within(menu).findByRole("menuitem", { name: "Archive" }));
     await waitFor(() =>
-      expect(posts).toContainEqual({
+      expect(posts()).toContainEqual({
         path: "/code/threads/demo%3Accc/archive",
         body: { archived: true },
       }),
@@ -487,14 +799,14 @@ describe("the Code workspace", () => {
     fireEvent.contextMenu(document.querySelector('[data-thread="demo:a"]')!);
     const second = await screen.findByRole("menu");
     expect(within(second).queryByRole("menuitem", { name: /Open PR/ })).toBeNull();
-    fireEvent.click(within(second).getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await within(second).findByRole("menuitem", { name: "Delete" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(deletes).toEqual(["/code/threads/demo%3Aa"]));
+    await waitFor(() => expect(deletes()).toEqual(["/code/threads/demo%3Aa"]));
   });
 
   it("suggests the next message after a turn, Tab takes it, and typing asks for a completion", async () => {
     renderAt("/code/t/demo%3Adddd");
-    streamAt(`/api/v1/code/threads/${encodeURIComponent(done.id)}/events`).send({
+    streamAt(codeStreams.threadEvents, { id: done.id }).send({
       type: "snapshot",
       snapshot: {
         ...snapshot(done),
@@ -506,7 +818,7 @@ describe("the Code workspace", () => {
     });
     const ghost = await screen.findByTestId("code-composer-suggestion");
     expect(ghost).toHaveTextContent("Get it merged to main");
-    const suggested = posts.find((post) => post.path.endsWith("/suggest"));
+    const suggested = posts().find((post) => post.path.endsWith("/suggest"));
     expect(suggested?.body).toEqual({
       user: "Add a thread menu",
       agent: "Pushed. Want me to open the PR and merge it?",
@@ -526,7 +838,7 @@ describe("the Code workspace", () => {
         ),
       { timeout: 3000 },
     );
-    expect(posts.filter((post) => post.path.endsWith("/suggest"))).toHaveLength(2);
+    expect(posts().filter((post) => post.path.endsWith("/suggest"))).toHaveLength(2);
   });
 
   it("a thread link lands on the thread", () => {
@@ -545,22 +857,12 @@ describe("reviews in the thread list", () => {
       pull(5, { repo: "other/lib", url: "https://github.com/other/lib/pull/5", projectId: null }),
     );
     openReviews.push(
-      {
-        id: "rv1",
-        number: 1,
-        title: "PR 1",
-        repo: "acme/web",
-        author: "maria",
-        url: "https://github.com/acme/web/pull/1",
-      },
-      {
-        id: "rv8",
-        number: 8,
-        title: "PR 8",
+      review("rv1", 1),
+      review("rv8", 8, {
         repo: "acme/api",
         author: "li",
         url: "https://github.com/acme/api/pull/8",
-      },
+      }),
     );
     renderAt("/code");
 
@@ -580,7 +882,7 @@ describe("reviews in the thread list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review #2 PR 2" }));
 
     expect(await screen.findByText("Review page")).toBeInTheDocument();
-    expect(posts).toEqual([
+    expect(posts()).toEqual([
       { path: "/code/reviews", body: { pr: "https://github.com/acme/web/pull/2" } },
     ]);
   });
@@ -596,7 +898,7 @@ describe("reviews in the thread list", () => {
     expect(rows()).toBe(2);
     expect(screen.getByRole("link", { name: "Review list filters" })).toHaveAttribute(
       "href",
-      "/code/settings/reviews",
+      "/settings/reviews",
     );
 
     fireEvent.click(more);
@@ -615,6 +917,6 @@ describe("reviews in the thread list", () => {
     fireEvent.submit(link);
 
     expect(await screen.findByText("Review page")).toBeInTheDocument();
-    expect(posts).toEqual([{ path: "/code/reviews", body: { pr: "acme/web#7" } }]);
+    expect(posts()).toEqual([{ path: "/code/reviews", body: { pr: "acme/web#7" } }]);
   });
 });

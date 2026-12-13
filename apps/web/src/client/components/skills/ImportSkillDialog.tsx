@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -16,11 +16,11 @@ import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@groot/ui/tabs";
 import { DataField, DataFields } from "@groot/ui/display";
-import { Streamdown } from "streamdown";
 import type { Skill, SkillPreview } from "../../../shared/api/skills";
 import { useSkillMutations } from "../../queries/skills";
 import { SkillFileList } from "./SkillFileList";
 import { errorMessage } from "../../lib/errors";
+import { Markdown } from "../../lib/markdown";
 
 type Mode = "paste" | "github";
 
@@ -48,7 +48,9 @@ export function ImportSkillDialog({
   const [installing, setInstalling] = useState(false);
   const mutations = useSkillMutations();
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setMode("paste");
       setContent("");
@@ -57,7 +59,7 @@ export function ImportSkillDialog({
       setLoading(false);
       setInstalling(false);
     }
-  }, [open]);
+  }
 
   const submit = async () => {
     setLoading(true);
@@ -121,7 +123,7 @@ export function ImportSkillDialog({
               <div className="max-h-64 space-y-2 overflow-y-auto">
                 <div className="rounded-lg border p-4 text-sm">
                   {preview.body.trim() ? (
-                    <Streamdown>{preview.body}</Streamdown>
+                    <Markdown>{preview.body}</Markdown>
                   ) : (
                     <p className="text-muted-foreground text-sm">No instructions body.</p>
                   )}

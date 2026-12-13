@@ -1,45 +1,28 @@
-import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Suspense, use } from "react";
 
-type ParagraphProps = ComponentProps<"p"> & { node?: unknown };
-
-function tagOf(child: ReactNode): string | undefined {
-  if (!isValidElement(child)) return undefined;
-  const node = (child.props as { node?: { tagName?: string } }).node;
-  return node?.tagName;
+function markdownStaysPlain(error: unknown): undefined {
+  console.error("The markdown renderer failed to load; showing plain text", error);
+  return undefined;
 }
 
-function MarkdownParagraph({ node: _node, children, ...props }: ParagraphProps) {
-  const items = Children.toArray(children);
-  const tags = items.map(tagOf);
-  if (items.length === 1 && tags[0] === "img") return <>{children}</>;
-  if (
-    items.length === 1 &&
-    tags[0] === "code" &&
-    isValidElement(items[0]) &&
-    "data-block" in (items[0].props as object)
-  ) {
-    return <>{children}</>;
-  }
-  if (tags.includes("img")) return <div {...props}>{children}</div>;
-  return <p {...props}>{children}</p>;
+const loading = import("./markdown-view")
+  .then((module) => module.renderMarkdown)
+  .catch(markdownStaysPlain);
+void loading.then((value) => Object.assign(loading, { status: "fulfilled", value }));
+
+function PlainText({ children }: { children: string }) {
+  return <div className="whitespace-pre-wrap break-words">{children}</div>;
 }
 
-type AnchorProps = ComponentProps<"a"> & { node?: unknown };
+function LoadedMarkdown({ children, streaming }: { children: string; streaming?: boolean }) {
+  const render = use(loading);
+  return render ? render(children, streaming) : <PlainText>{children}</PlainText>;
+}
 
-function MarkdownAnchor({ node: _node, href, children, ...props }: AnchorProps) {
-  if (typeof href === "string" && href.startsWith("/")) {
-    return (
-      <Link to={href} {...props}>
-        {children}
-      </Link>
-    );
-  }
+export function Markdown({ children, streaming }: { children: string; streaming?: boolean }) {
   return (
-    <a href={href} {...props}>
-      {children}
-    </a>
+    <Suspense fallback={<PlainText>{children}</PlainText>}>
+      <LoadedMarkdown streaming={streaming}>{children}</LoadedMarkdown>
+    </Suspense>
   );
 }
-
-export const markdownComponents = { p: MarkdownParagraph, a: MarkdownAnchor };

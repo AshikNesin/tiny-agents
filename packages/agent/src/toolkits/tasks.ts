@@ -1,11 +1,12 @@
 import { ProviderDoc } from "@earendil-works/pi-durable";
-import type { Extension, ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
+import type { Extension, ToolExecutionApi } from "@earendil-works/pi-durable";
 import type { Context } from "@earendil-works/chord/context";
 import { Type } from "typebox";
 import { z } from "zod";
 import type { Capability } from "../capabilities";
 import { durableMemo } from "../durable-json";
 import { defineToolkit, tool } from "../toolkit";
+import { fail, ok } from "./result";
 
 type TaskStatus = "todo" | "in_progress" | "done";
 type TaskPriority = "low" | "medium" | "high" | "urgent";
@@ -21,15 +22,19 @@ export interface TaskRecord {
 }
 
 export interface TaskStore {
-  create(input: {
-    idempotencyKey: string;
-    title: string;
-    description?: string;
-    priority?: TaskPriority;
-    dueAt?: string | null;
-  }): Promise<TaskRecord>;
-  list(filter?: { status?: TaskStatus }): Promise<TaskRecord[]>;
+  create(
+    conversationId: number,
+    input: {
+      idempotencyKey: string;
+      title: string;
+      description?: string;
+      priority?: TaskPriority;
+      dueAt?: string | null;
+    },
+  ): Promise<TaskRecord>;
+  list(conversationId: number, filter?: { status?: TaskStatus }): Promise<TaskRecord[]>;
   update(
+    conversationId: number,
     id: string,
     input: {
       title?: string;
@@ -39,7 +44,7 @@ export interface TaskStore {
       dueAt?: string | null;
     },
   ): Promise<TaskRecord | undefined>;
-  remove(id: string): Promise<boolean>;
+  remove(conversationId: number, id: string): Promise<boolean>;
 }
 
 const titleSchema = Type.String({ minLength: 1, maxLength: 300 });
@@ -64,14 +69,6 @@ function present(t: TaskRecord): string {
   return `[${t.id}] ${bits.join(" · ")}`;
 }
 
-const ok = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-});
-const fail = (text: string): ToolExecutionResult => ({
-  output: [{ type: "text", text }],
-  isError: true,
-});
-
 const startedMemo = durableMemo("delete_task:started", z.boolean());
 const removedMemo = durableMemo("delete_task:removed", z.boolean());
 
@@ -83,6 +80,7 @@ export async function toolIdempotencyKey(api: ToolExecutionApi, context: Context
 export function createTasksToolkit(store: TaskStore): Capability {
   const createTask = tool({
     name: "create_task",
+    ownerOnly: true,
     label: "Added task",
     askLabel: "add a task",
     summary: "Create a task",
@@ -103,13 +101,14 @@ export function createTasksToolkit(store: TaskStore): Capability {
     replay: "safe",
     execute: async (args, api, context) => {
       const idempotencyKey = await toolIdempotencyKey(api, context);
-      const task = await store.create({ idempotencyKey, ...args });
+      const task = await store.create(Number(api.conversationId), { idempotencyKey, ...args });
       return ok(`Created task ${present(task)}`);
     },
   });
 
   const listTasks = tool({
     name: "list_tasks",
+    ownerOnly: true,
     label: "Listed tasks",
     askLabel: "list tasks",
     summary: "List tasks",
@@ -118,13 +117,14 @@ export function createTasksToolkit(store: TaskStore): Capability {
     policy: { readOnly: true },
     parameters: Type.Object({ status: Type.Optional(statusSchema) }),
     replay: "safe",
-    execute: async (args) => {
+    execute: async (args, api) => {
+      const conversationId = Number(api.conversationId);
       const tasks = args.status
-        ? await store.list({ status: args.status })
+        ? await store.list(conversationId, { status: args.status })
         : (
             await Promise.all([
-              store.list({ status: "todo" }),
-              store.list({ status: "in_progress" }),
+              store.list(conversationId, { status: "todo" }),
+              store.list(conversationId, { status: "in_progress" }),
             ])
           ).flat();
       return ok(tasks.length === 0 ? "No tasks." : tasks.map(present).join("\n"));
@@ -133,6 +133,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
 
   const updateTask = tool({
     name: "update_task",
+    ownerOnly: true,
     label: "Updated task",
     askLabel: "update a task",
     summary: "Update a task",
@@ -147,23 +148,24 @@ export function createTasksToolkit(store: TaskStore): Capability {
       dueAt: Type.Optional(Type.Union([isoDateSchema, Type.Null()])),
     }),
     replay: "safe",
-    execute: async (args) => {
+    execute: async (args, api) => {
       const { id, ...input } = args;
-      const task = await store.update(id, input);
+      const task = await store.update(Number(api.conversationId), id, input);
       return task ? ok(`Updated task ${present(task)}`) : fail(`No task with id "${id}".`);
     },
   });
 
   const completeTask = tool({
     name: "complete_task",
+    ownerOnly: true,
     label: "Completed task",
     askLabel: "complete a task",
     summary: "Mark a task done",
     description: "Mark a task done by id.",
     parameters: Type.Object({ id: Type.String() }),
     replay: "safe",
-    execute: async (args) => {
-      const task = await store.update(args.id, { status: "done" });
+    execute: async (args, api) => {
+      const task = await store.update(Number(api.conversationId), args.id, { status: "done" });
       return task ? ok(`Completed "${task.title}".`) : fail(`No task with id "${args.id}".`);
     },
   });
@@ -172,6 +174,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
     removed ? ok(`Deleted task ${id}.`) : fail(`No task with id "${id}".`);
   const deleteTask = tool({
     name: "delete_task",
+    ownerOnly: true,
     label: "Deleted task",
     askLabel: "delete a task",
     summary: "Delete a task",
@@ -184,7 +187,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
       if (outcome === undefined) {
         const resumed = (await startedMemo.read(api, context)) === true;
         await startedMemo.keep(api, true, context);
-        const removed = (await store.remove(args.id)) || resumed;
+        const removed = (await store.remove(Number(api.conversationId), args.id)) || resumed;
         return report(args.id, await removedMemo.keep(api, removed, context));
       }
       return report(args.id, outcome);
@@ -193,6 +196,7 @@ export function createTasksToolkit(store: TaskStore): Capability {
 
   return defineToolkit({
     id: "tasks",
+    cataloged: true,
     name: "Tasks",
     description: "Create and manage your tasks",
     tools: [createTask, listTasks, updateTask, completeTask, deleteTask],

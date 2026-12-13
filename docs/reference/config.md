@@ -36,37 +36,46 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 
 ## Settings
 
-| Path                        | Default                                             | Source                                         |
-| --------------------------- | --------------------------------------------------- | ---------------------------------------------- |
-| `app.name`                  | `"Groot"`                                           | app override                                   |
-| `app.port`                  | `3000`                                              | `PORT`                                         |
-| `cors.origins`              | `[]` (reflect the requesting origin)                | `CORS_ALLOWED_ORIGINS` (comma-separated)       |
-| `trustedProxies`            | loopback and private networks (`PRIVATE_NETWORKS`)  | `TRUSTED_PROXIES` (comma-separated, or `none`) |
-| `auth.jwtExpiresIn`         | `"30d"`                                             |                                                |
-| `auth.passwordIterations`   | `600_000` — PBKDF2 iterations (Node has no cap)     |                                                |
-| `jobs.enabled`              | `true` (`false` when `NODE_ENV=test`)               |                                                |
-| `jobs.pollIntervalSeconds`  | `5` — Node poller interval                          |                                                |
-| `jobs.batchSize`            | `10` — max jobs claimed per tick                    |                                                |
-| `jobs.retryLimit`           | `3`                                                 |                                                |
-| `jobs.retryDelaySeconds`    | `60` — base delay, doubles per attempt (max 24 h)   |                                                |
-| `jobs.activeTimeoutSeconds` | `300` — an `active` job older than this times out   |                                                |
-| `jobs.keepCompletedDays`    | `7` — completed/cancelled jobs + logs deleted after |                                                |
-| `jobs.runInline`            | `true` — a job queued due runs a tick right away    |                                                |
-| `logging.level`             | `debug` dev / `info` prod / `silent` test           | `LOG_LEVEL`                                    |
-| `passkey.rpName`            | `"Groot"`                                           | `RP_NAME`                                      |
-| `passkey.rpId`              | `"localhost"`                                       | `RP_ID`                                        |
-| `passkey.origin`            | `"http://localhost:3000"`                           | `ORIGIN`                                       |
-| `rateLimits.auth`           | 20 requests / 15 min per IP                         | tiny-agents: `AUTH_RATE_LIMIT_MAX` (max only)  |
-| `rateLimits.admin`          | 10 requests / 15 min per IP (user management)       |                                                |
-| `rateLimits.storage`        | 100 requests / 15 min per IP                        |                                                |
-| `rateLimits.upload`         | 50 requests / 15 min per IP                         |                                                |
-| `rateLimits.adminKey`       | 10 failed keys / 15 min per IP                      |                                                |
-| `sentry.dsn`                | `""` — both entries start Sentry only when set      | `SENTRY_DSN`                                   |
-| `sentry.release`            | unset                                               | `SENTRY_RELEASE`                               |
+| Path                            | Default                                                                           | Source                                         |
+| ------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `app.name`                      | `"Groot"`                                                                         | app override                                   |
+| `app.port`                      | `3000`                                                                            | `PORT`                                         |
+| `cors.origins`                  | `[]` (reflect the requesting origin)                                              | `CORS_ALLOWED_ORIGINS` (comma-separated)       |
+| `trustedProxies`                | loopback and private networks (`PRIVATE_NETWORKS`)                                | `TRUSTED_PROXIES` (comma-separated, or `none`) |
+| `auth.jwtExpiresIn`             | `"30d"`                                                                           |                                                |
+| `auth.passwordIterations`       | `600_000` — PBKDF2 iterations (Node has no cap)                                   |                                                |
+| `jobs.enabled`                  | `true` (`false` when `NODE_ENV=test`)                                             |                                                |
+| `jobs.pollIntervalSeconds`      | `5` — Node poller interval                                                        |                                                |
+| `jobs.batchSize`                | `10` — max jobs claimed per tick                                                  |                                                |
+| `jobs.retryLimit`               | `3`                                                                               |                                                |
+| `jobs.retryDelaySeconds`        | `60` — base delay, doubles per attempt (max 24 h)                                 |                                                |
+| `jobs.activeTimeoutSeconds`     | `300` — an `active` job older than this times out                                 |                                                |
+| `jobs.keepCompletedDays`        | `7` — completed/cancelled jobs + logs deleted after                               |                                                |
+| `jobs.runInline`                | `true` — a job queued due runs a tick right away                                  |                                                |
+| `logging.level`                 | `debug` dev / `info` prod / `silent` test                                         | `LOG_LEVEL`                                    |
+| `passkey.rpName`                | `"Groot"` (tiny-agents: `"Tiny Agents"`)                                          | `RP_NAME`                                      |
+| `passkey.rpId`                  | the host name of `ORIGIN`                                                         | `RP_ID`                                        |
+| `passkey.origin`                | `"http://localhost:3000"`                                                         | `ORIGIN`                                       |
+| `rateLimits.auth`               | 20 requests / 15 min per IP                                                       | tiny-agents: `AUTH_RATE_LIMIT_MAX` (max only)  |
+| `rateLimits.admin`              | 10 requests / 15 min per IP (user management)                                     |                                                |
+| `rateLimits.storage`            | 100 requests / 15 min per IP                                                      |                                                |
+| `rateLimits.upload`             | 50 requests / 15 min per IP                                                       |                                                |
+| `rateLimits.adminKey`           | 10 failed keys / 15 min per IP                                                    |                                                |
+| `rateLimits.oauth`              | 60 requests / 15 min per IP — the MCP OAuth endpoints                             |                                                |
+| `mcp.path`                      | `"/mcp"` — the MCP endpoint; its URL on `ORIGIN` is the OAuth resource            |                                                |
+| `mcp.legacyClients`             | `true` — also serve 2025-era MCP clients (stateless Streamable HTTP)              |                                                |
+| `mcp.allowedOrigins`            | `[]` — browser origins allowed to call `/mcp` besides `ORIGIN` and `cors.origins` |                                                |
+| `mcp.dynamicClientRegistration` | `true` — offer RFC 7591 `/oauth/register`                                         |                                                |
+| `mcp.clientIdMetadataDocuments` | `true` — accept HTTPS-URL client ids (Client ID Metadata Documents)               |                                                |
+| `mcp.accessTokenTtlSeconds`     | `3600`                                                                            |                                                |
+| `mcp.refreshTokenTtlSeconds`    | 30 days — restarts on every refresh                                               |                                                |
+| `sentry.dsn`                    | `""` — both entries start Sentry only when set                                    | `SENTRY_DSN`                                   |
+| `sentry.release`                | unset                                                                             | `SENTRY_RELEASE`                               |
 
 The rate limits count in the app's `RateLimitStore`, in memory on Node
-(`memoryRateLimitStore()` in `entry.node.ts`). See
-[Rate limits and client addresses](../guides/architecture.md#rate-limits-and-client-addresses).
+(`memoryRateLimitStore()` in `entry.node.ts`). `TRUSTED_PROXIES`
+in the [setup guide](../setup-guide.md) says which proxies may name the client
+address they count by.
 
 ## Env vs config
 
@@ -90,23 +99,11 @@ not at module top level (module-level reads see the development defaults).
 ## Claude plan engine
 
 The engine's switch and fallback are the Claude plan account in Settings →
-Models, not env ([Models](../features/models.md)). These tune the worker
+Models, not env. These tune the worker
 connection. See [Use your Claude subscription](../claude-subscription.md).
 
-| Variable                         | Default    | What it does                                                   |
-| -------------------------------- | ---------- | -------------------------------------------------------------- |
-| `CLAUDE_WORKER_PING_MS`          | `20000`    | Heartbeat interval.                                            |
-| `CLAUDE_WORKER_SILENCE_MS`       | `60000`    | Close the socket after this much silence.                      |
-| `CLAUDE_WORKER_RECONNECT_MIN_MS` | `1000`     | First reconnect delay. Doubles until the max.                  |
-| `CLAUDE_WORKER_RECONNECT_MAX_MS` | `30000`    | Cap on reconnect delay.                                        |
-| `CLAUDE_WORKER_TOOL_TIMEOUT_MS`  | `120000`   | Error result after this. Each 30s owner-wait ping restarts it. |
-| `CLAUDE_WORKER_IDLE_MS`          | `900000`   | Evict an idle Claude process (15 minutes).                     |
-| `CLAUDE_WORKER_MAX_AGE_MS`       | `21600000` | Recycle a process older than 6 hours.                          |
-| `CLAUDE_WORKER_MAX_PROCESSES`    | `2`        | Live Claude processes.                                         |
-| `CLAUDE_WORKER_MAX_TURNS`        | `1`        | Running turns.                                                 |
-| `CLAUDE_WORKER_EVENT_BUFFER`     | `1000`     | Events kept per session for resume.                            |
-| `CLAUDE_WORKER_QUERY_MAX_TURNS`  | `100`      | `maxTurns` when the Claude plan account sets no Max turns.     |
-| `CLAUDE_WORKER_PORT`             | `8765`     | Worker only. Bind stays `127.0.0.1`.                           |
+Each `CLAUDE_WORKER_*` variable and its default is read in
+`packages/claude-worker/src/protocol.ts`.
 
 The worker also refuses `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
 `ANTHROPIC_BASE_URL`, and the Bedrock, Vertex, and Foundry switches.

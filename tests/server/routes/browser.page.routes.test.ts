@@ -8,7 +8,7 @@ import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bot
 import {
   redeemBrowserPageVncTicket,
   resetVncTicketsForTests,
-} from "../../../apps/web/src/server/api/bots/browser.vnc";
+} from "../../../apps/web/src/server/api/live/browser.vnc";
 import {
   createBrowserSessions,
   type BrowserSession,
@@ -17,7 +17,7 @@ import {
 
 const token = await authToken("browser-page@example.com");
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- response data varies per route
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = any;
 
 const agentRuntime = {
@@ -168,7 +168,9 @@ describe("browser page routes", () => {
     vi.stubEnv("SANDBOX_HOST", "");
     const res = await call("/api/v1/browser");
     expect(res.body.data.liveView).toBe(false);
-    expect(res.body.data.setupHint).toMatch(/SANDBOX_HOST/);
+    expect(res.body.data.setupHint).toBe(
+      "Bots browse headless on this server, so there is nothing to show. For a live browser on the sandbox: Set the sandbox host in Settings → Features.",
+    );
   });
 
   it("opens a browser on the owner's own tab, and refuses profiles no bot has", async () => {

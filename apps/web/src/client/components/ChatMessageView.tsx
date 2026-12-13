@@ -1,25 +1,23 @@
-import type { ChatMessage } from "../lib/chat-types";
-import type { ToolLabels } from "../lib/tool-call-text";
+import type { TimelineMessage } from "../lib/chat-timeline";
+import { NO_TOOL_LABELS, type ToolLabelCatalog } from "../lib/tool-call-text";
 import { ownerText } from "../lib/attachment-notes";
 import { stripPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
-import { assistantView } from "./chat-message/AssistantMessage";
+import { AssistantMessage } from "./chat-message/AssistantMessage";
 import { PeerCard } from "./chat-message/PeerCard";
 import { UserMessage } from "./chat-message/UserMessage";
 
 export { PeerIncomingCard } from "./chat-message/PeerCard";
 
 export interface ChatMessageViewProps {
-  message: ChatMessage;
+  message: TimelineMessage;
   botName: string;
-  toolLabels?: ToolLabels;
-  toolAskLabels?: ToolLabels;
+  labels?: ToolLabelCatalog;
 }
 
 export function ChatMessageView({
   message,
   botName,
-  toolLabels = {},
-  toolAskLabels = {},
+  labels = NO_TOOL_LABELS,
 }: ChatMessageViewProps) {
   if (message.role === "marker") {
     return (
@@ -50,5 +48,5 @@ export function ChatMessageView({
     return <UserMessage message={message} text={text} failed={failed} />;
   }
 
-  return assistantView(message, { botName, toolLabels, toolAskLabels });
+  return <AssistantMessage message={message} botName={botName} labels={labels} />;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { CodeChanges, type ChangeEvent } from "../../../apps/web/src/server/api/code/code.changes";
+import { CodeChanges } from "../../../apps/web/src/server/api/code/code.changes";
+import type { ChangeEvent } from "../../../apps/web/src/shared/api/code";
 import { until } from "../fixtures/until";
 
 const intervals = { activeMs: 5, idleMs: 5, quietAfterMs: 1_000 };

@@ -1,12 +1,12 @@
 /**
  * `ta-verify up --demo-agent`: a coding agent with no model, for driving the
  * Code workspace in a verify run. It is a real `HarnessInstance`: the app sees
- * it exactly as it sees Shelley or Claude Code. Each turn follows a small
+ * it exactly as it sees Native or Claude Code. Each turn follows a small
  * script chosen by words in the message:
  *
  *   (anything)  thinks, runs `ls`, edits a file in the thread's directory,
  *               answers. About three seconds.
- *   slow        the same over fifteen seconds, to steer, queue or stop it.
+ *   slow        the same over about forty seconds, to steer, queue or stop it.
  *   commit      also commits what it edited, so Publish has a commit.
  *   ask         stops on an approval card until it is answered.
  *   fail        ends with a retryable error.
@@ -143,7 +143,7 @@ export function createDemoAgent(): HarnessInstance {
     const started = Date.now();
     const live = () => thread.turn === turn && thread.summary.working;
     const cue = message.replace(/----- BEGIN[\s\S]*----- END[^\n]*/, "");
-    const step = /\bslow\b/i.test(cue) ? 3000 : 600;
+    const step = /\bslow\b/i.test(cue) ? 8000 : 600;
     put(thread, { kind: "user", id: `u-${++row}`, text: message, attachments: [] });
     setWorking(thread, true);
 
