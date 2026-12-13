@@ -110,7 +110,7 @@ afterEach(async () => {
 const call = <T>(path: string, init: { method?: string; json?: unknown } = {}) =>
   api<T>(app, `/api/v1${path}`, { ...init, token });
 
-async function bot(name: string, autonomy: "ask" | "look" | "prepare") {
+async function bot(name: string, autonomy: "ask" | "look" | "prepare" | "act") {
   const made = await call<{ id: string }>("/bots", {
     method: "POST",
     json: { name, modelId: TEST_MODEL, autonomy, systemPrompt: "You run marketing." },
@@ -225,6 +225,54 @@ describe("a bot's check-in", () => {
 
     expect(asked).toEqual([]);
     expect(await listed()).toEqual([]);
+  });
+
+  it("stops asking for the day after three check-ins found nothing", async () => {
+    await open(() => "NOTHING");
+    const marketing = await bot("Marketing", "look");
+    const at = (time: string) => new Date(`2026-12-${time}:05:00Z`);
+    const more = (title: string) => db.insert(tasks).values({ title, botId: marketing.id });
+
+    expect((await check(marketing, at("14T08"))).outcome).toBe("nothing");
+    await more("One");
+    expect((await check(marketing, at("14T11"))).outcome).toBe("nothing");
+    await more("Two");
+    expect((await check(marketing, at("14T14"))).outcome).toBe("nothing");
+    await more("Three");
+    expect((await check(marketing, at("14T17"))).outcome).toBe("backed_off");
+    expect(asked).toHaveLength(3);
+
+    expect((await check(marketing, at("15T08"))).outcome).toBe("nothing");
+    expect(asked).toHaveLength(4);
+  });
+
+  it("still follows up for a bot that works only when asked", async () => {
+    await open(
+      () => "NOTHING",
+      (text) =>
+        text.startsWith("Check-in:")
+          ? "Still nothing from Priya.\n\nWAITING ON: Priya to send the invoice"
+          : "I asked for the invoice.\n\nWAITING ON: Priya to send the invoice",
+    );
+    const books = await bot("Books", "ask");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Get the March invoice", botId: books.id },
+    });
+    const id = handed.body.data!.task.id;
+    await until(async () => (await listed())[0]?.state === "waiting", "the task to wait");
+    await db
+      .update(tasks)
+      .set({ updatedAt: new Date("2026-12-13T12:00:00Z") })
+      .where(eq(tasks.id, id));
+
+    await tickCheckins(tasksHost(), NOON, "UTC");
+
+    await until(async () => {
+      const read = (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!;
+      return read.messages.at(-1)?.text === "Still nothing from Priya." ? read : undefined;
+    }, "the bot's follow-up reply");
+    expect(asked).toEqual([]);
   });
 
   it("asks a bot to look again at a task that has waited a day", async () => {

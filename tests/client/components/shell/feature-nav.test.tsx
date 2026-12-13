@@ -1,11 +1,12 @@
 /**
  * @vitest-environment jsdom
  *
- * The chat sidebar links to Terminal, Computer and Browser only while their
+ * The account menu lists Terminal, Computer and Browser only while their
  * feature is on in Settings → Features: each is opt-in.
  */
 import React from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
@@ -56,6 +57,7 @@ function renderSidebar() {
         <MemoryRouter initialEntries={["/chats"]}>
           <Routes>
             <Route path="/chats/*" element={<AppSidebar />} />
+            <Route path="/terminal" element={<p>terminal page</p>} />
           </Routes>
         </MemoryRouter>
       </ConfirmProvider>
@@ -70,33 +72,46 @@ beforeEach(() => {
 });
 afterEach(() => window.localStorage.clear());
 
-describe("feature links in the sidebar", () => {
-  it("hides Terminal, Computer and Browser while their features are off", async () => {
+async function menu() {
+  await userEvent.setup().click(screen.getByRole("button", { name: "Account and navigation" }));
+  return (await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim());
+}
+
+describe("the tool pages in the account menu", () => {
+  it("leaves out Terminal, Computer and Browser while their features are off", async () => {
     serve({});
     renderSidebar();
     await loaded();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
+    expect(await menu()).toEqual([
+      "Log out",
+      "Routines",
+      "Skills",
+      "Memory",
+      "Traces",
+      "Connections",
+      "Vault",
+      "Settings",
+      "Send feedback",
+    ]);
     expect(screen.queryByRole("link", { name: "Terminal" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Computer" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Browser" })).toBeNull();
   });
 
-  it("shows each one once its feature is on", async () => {
+  it("lists each one once its feature is on, and opens it", async () => {
     serve({ sandbox: true, browser: true, computer: true });
     renderSidebar();
-    expect(await screen.findByRole("link", { name: "Browser" })).toHaveAttribute(
-      "href",
-      "/browser",
-    );
-    expect(screen.getByRole("link", { name: "Terminal" })).toHaveAttribute("href", "/terminal");
-    expect(screen.getByRole("link", { name: "Computer" })).toHaveAttribute("href", "/computer");
+    await loaded();
+    expect((await menu()).slice(1, 4)).toEqual(["Terminal", "Computer", "Browser"]);
+    expect(screen.queryByRole("link", { name: "Terminal" })).toBeNull();
+
+    await userEvent.setup().click(await screen.findByRole("menuitem", { name: "Terminal" }));
+
+    expect(await screen.findByText("terminal page")).toBeTruthy();
   });
 
-  it("shows Browser alone when only Browser is on", async () => {
+  it("lists Browser alone when only Browser is on", async () => {
     serve({ browser: true });
     renderSidebar();
-    expect(await screen.findByRole("link", { name: "Browser" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Terminal" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Computer" })).toBeNull();
+    await loaded();
+    expect((await menu()).slice(1, 3)).toEqual(["Browser", "Routines"]);
   });
 });

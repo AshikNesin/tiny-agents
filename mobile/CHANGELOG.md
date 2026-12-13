@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.6
+
+### Patch Changes
+
+- Bots can be set to do it and tell you, and tasks can move between bots
+
 ## 0.26.5
 
 ### Patch Changes

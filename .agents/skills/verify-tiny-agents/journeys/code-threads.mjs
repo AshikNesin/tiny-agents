@@ -81,12 +81,10 @@ await journey(
     await proof("desktop-thread");
     await shot(page, "desktop-thread");
 
-    await step("desktop: Code in the sidebar opens the Code list", async () => {
+    await step("desktop: Code in the account menu opens the Code list", async () => {
       await page.goto("/chats", LOADED);
-      await page
-        .getByRole("complementary", { name: "Sidebar" })
-        .getByRole("link", { name: "Code" })
-        .click();
+      await page.getByRole("button", { name: "Account and navigation" }).click();
+      await page.getByRole("menuitem", { name: "Code" }).click();
       await expect(page).toHaveURL(/\/code(\/new)?$/);
       await expect(page.locator(`[data-thread="${threads[2]}"]`)).toBeVisible({ timeout: 20_000 });
     });

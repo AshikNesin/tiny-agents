@@ -6,7 +6,7 @@ import type { AgentRuntime, ChatState, OwnerAnswer } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { Channel } from "@tiny-agents/plugin";
 import { app } from "../../app-root";
-import { bots, codeProjects, db } from "../../db";
+import { bots, codeProjects, db, tasks } from "../../db";
 import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../../../shared/api/tasks";
 import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared/checkin";
 import { WAITING_MARK, splitWaitingLine } from "../../../shared/task-state";
@@ -15,6 +15,7 @@ import { conversationRef, startBotConversation, submitToBot } from "../bots/bots
 import { complexWorker } from "../code/code.bots";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import { createBot } from "../bots/bots.service";
+import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
 import { routeRequest, type RouteCandidate } from "./tasks.router";
 import {
@@ -62,7 +63,7 @@ export function tasksHost(): TasksHost {
   return host;
 }
 
-export const HOME_BOT_NAME = "Home";
+const HOME_BOT_NAME = "Home";
 const HOME_BOT_DESCRIPTION = "Takes anything that no other bot covers.";
 const TITLE_CHARS = 120;
 const DESCRIPTION_CHARS = 2_000;
@@ -103,20 +104,19 @@ async function candidates(): Promise<RouteCandidate[]> {
       repoName: codeProjects.repoName,
     })
     .from(bots)
-    .leftJoin(codeProjects, eq(codeProjects.id, bots.projectId));
-  return rows
-    .filter((row) => row.name !== HOME_BOT_NAME)
-    .map((row) => ({
-      id: row.id,
-      name: row.name,
-      description: row.description,
-      ...(row.repoOwner && row.repoName ? { repo: `${row.repoOwner}/${row.repoName}` } : {}),
-    }));
+    .leftJoin(codeProjects, eq(codeProjects.id, bots.projectId))
+    .where(eq(bots.home, false));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    ...(row.repoOwner && row.repoName ? { repo: `${row.repoOwner}/${row.repoName}` } : {}),
+  }));
 }
 
 async function homeBot(rt: TaskWorkRuntime): Promise<string> {
   const existing = await db.query.bots.findFirst({
-    where: eq(bots.name, HOME_BOT_NAME),
+    where: eq(bots.home, true),
     columns: { id: true },
   });
   if (existing) return existing.id;
@@ -124,18 +124,29 @@ async function homeBot(rt: TaskWorkRuntime): Promise<string> {
   if (!model) {
     throw Boom.badRequest("No model is set up yet. Add one in Settings → Models, then try again.");
   }
+  const taken = new Set((await db.select({ name: bots.name }).from(bots)).map((row) => row.name));
+  let name = HOME_BOT_NAME;
+  for (let n = 2; taken.has(name); n += 1) name = `${HOME_BOT_NAME} ${n}`;
   const bot = await createBot({
-    name: HOME_BOT_NAME,
+    name,
     description: HOME_BOT_DESCRIPTION,
     systemPrompt: "",
     modelId: model.id,
   });
+  await db.update(bots).set({ home: true }).where(eq(bots.id, bot.id));
   return bot.id;
 }
 
 async function start(host: TasksHost, row: TaskRow, botId: string, text: string): Promise<void> {
   try {
     const conversationId = await startBotConversation(botId, host.runtime);
+    const bot = await db.query.bots.findFirst({
+      where: eq(bots.id, botId),
+      columns: { autonomy: true },
+    });
+    if (bot?.autonomy === "act") {
+      await host.runtime.setYolo(conversationRef(conversationId), true, await ownerUserId());
+    }
     await recordTaskWork(row.id, { conversationId });
     await submitToBot(botId, { requestId: `task:${row.id}`, text }, host.runtime, {
       ownConversationId: conversationId,
@@ -248,7 +259,8 @@ async function reportFinding(watch: TaskRow & { botId: string }, finding: string
     ...(await dismissedTitles(watch.botId)),
   ];
   if (known.some((other) => sameTitle(other, title))) return;
-  const rest = finding.trim().slice(title.length).trim();
+  const [first = "", ...more] = finding.trim().split("\n");
+  const rest = first.trim() === title ? more.join("\n").trim() : finding.trim();
   await createTask({
     title,
     description: (rest || `Found by the watch "${watch.title}"`).slice(0, DESCRIPTION_CHARS),
@@ -288,6 +300,30 @@ export async function followUp(host: TasksHost, id: string, now: Date): Promise<
     { ownConversationId: row.conversationId },
   );
   announceTasksChanged();
+}
+
+export async function moveTask(host: TasksHost, id: string, botId: string): Promise<TaskData> {
+  const row = await requireTask(id);
+  if (row.botId === null) throw Boom.conflict("Only a task a bot holds can be moved");
+  if (row.botId === botId) throw Boom.conflict("That bot already has this task");
+  const target = await db.query.bots.findFirst({
+    where: eq(bots.id, botId),
+    columns: { id: true },
+  });
+  if (!target) throw Boom.notFound("Bot not found");
+  const earlier = row.result
+    ? `\n\nAnother bot worked on this before you and reported:\n\n${row.result}`
+    : "";
+  await db
+    .update(tasks)
+    .set({ botId, conversationId: null, result: null, trouble: null, waitingFor: null })
+    .where(eq(tasks.id, id));
+  if (row.conversationId !== null) {
+    if (row.status === "done") await updateTask(id, { status: "in_progress" });
+    await start(host, row, botId, `${requestOf(row)}${earlier}`);
+  }
+  announceTasksChanged();
+  return viewTask(await requireTask(id), host.runtime);
 }
 
 async function delegated(id: string): Promise<TaskRow & { botId: string; conversationId: string }> {

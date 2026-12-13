@@ -22,7 +22,7 @@ import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { useCodeAvailable } from "../../store/code";
-import { PRIMARY_NAV, SECONDARY_NAV, featureNav, guestNav } from "./nav";
+import { PRIMARY_NAV, SECONDARY_NAV, TOOL_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BotRail, BotsSection } from "./BotsSection";
@@ -115,8 +115,7 @@ export function AppSidebar() {
   const features = useFeatureFlags();
   const primaryNav = featureNav(restricted ? guestNav(PRIMARY_NAV) : PRIMARY_NAV, features);
   const { needsYou } = useTaskInbox(owner);
-  const topNav = primaryNav.filter((item) => item.to === "/tasks");
-  const toolNav = primaryNav.filter((item) => item.to !== "/tasks");
+  const toolNav = featureNav(restricted ? guestNav(TOOL_NAV) : TOOL_NAV, features);
   const secondaryNav = restricted ? [] : SECONDARY_NAV;
 
   const feedbackRequested = useRef(false);
@@ -134,12 +133,13 @@ export function AppSidebar() {
   const codeAvailable = useCodeAvailable();
   const codePath = useUiStore((s) => s.lastPath.code);
   const showCode = codeAvailable && !restricted;
-  const tools = [
+  const menuNav = [
     ...(showCode ? [{ label: "Code", icon: Code2, to: codePath, root: "/code" }] : []),
     ...toolNav.map((item) => ({ ...item, root: item.to })),
+    ...secondaryNav.map((item) => ({ ...item, root: item.to })),
     { label: "Settings", icon: SettingsIcon, to: "/settings", root: "/settings" },
   ];
-  const inMenuPage = [...SECONDARY_NAV.map((item) => item.to), "/settings"].some(isActive);
+  const inMenuPage = menuNav.some((item) => isActive(item.root));
   const activeBotId = matchPath("/chats/:botId", pathname)?.params.botId ?? null;
   const rail = collapsed;
   const closeDrawer = () => setMobileOpen(false);
@@ -197,7 +197,7 @@ export function AppSidebar() {
               toggleCommandPalette();
             }}
           />
-          {(rail ? primaryNav : topNav).map((item) => (
+          {primaryNav.map((item) => (
             <NavRow
               key={item.to}
               icon={item.icon}
@@ -209,9 +209,6 @@ export function AppSidebar() {
               onClick={closeDrawer}
             />
           ))}
-          {rail && showCode && (
-            <NavRow icon={Code2} label="Code" rail={rail} to={codePath} onClick={closeDrawer} />
-          )}
         </nav>
 
         <div className={cn("min-h-0 flex-1 overflow-y-auto pt-3", rail && "md:hidden")}>
@@ -272,21 +269,19 @@ export function AppSidebar() {
                 <LogOut className="size-4" /> Log out
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {[...secondaryNav, { label: "Settings", icon: SettingsIcon, to: "/settings" }].map(
-                (item) => (
-                  <DropdownMenuItem
-                    key={item.to}
-                    onSelect={() => {
-                      closeDrawer();
-                      navigate(item.to);
-                    }}
-                    aria-current={isActive(item.to) ? "page" : undefined}
-                    className={cn(isActive(item.to) && "bg-accent")}
-                  >
-                    <item.icon className="size-4" /> {item.label}
-                  </DropdownMenuItem>
-                ),
-              )}
+              {menuNav.map((item) => (
+                <DropdownMenuItem
+                  key={item.root}
+                  onSelect={() => {
+                    closeDrawer();
+                    navigate(item.to);
+                  }}
+                  aria-current={isActive(item.root) ? "page" : undefined}
+                  className={cn(isActive(item.root) && "bg-accent")}
+                >
+                  <item.icon className="size-4" /> {item.label}
+                </DropdownMenuItem>
+              ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => {
@@ -298,25 +293,6 @@ export function AppSidebar() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {tools.map((item) => (
-            <Link
-              key={item.root}
-              to={item.to}
-              onClick={closeDrawer}
-              aria-label={item.label}
-              title={item.label}
-              aria-current={isActive(item.root) ? "page" : undefined}
-              className={cn(
-                "text-muted-foreground hover:text-foreground focus-visible:ring-sidebar-ring flex size-9 items-center justify-center rounded-xl outline-none focus-visible:ring-1",
-                isActive(item.root)
-                  ? "bg-sidebar-accent text-foreground"
-                  : "hover:bg-sidebar-accent",
-                rail && "md:hidden",
-              )}
-            >
-              <item.icon className="size-[18px]" />
-            </Link>
-          ))}
         </div>
       </aside>
     </>

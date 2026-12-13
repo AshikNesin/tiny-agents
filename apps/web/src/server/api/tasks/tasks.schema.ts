@@ -34,6 +34,8 @@ export const handOverSchema = z.object({
   watch: z.boolean().optional(),
 });
 
+export const moveSchema = z.object({ botId: z.string().min(1).max(64) });
+
 export const replySchema = z.object({
   text: z.string().trim().min(1, "A reply needs some text").max(8000),
 });

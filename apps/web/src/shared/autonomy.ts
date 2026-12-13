@@ -1,4 +1,4 @@
-export const AUTONOMY_LEVELS = ["ask", "look", "prepare"] as const;
+export const AUTONOMY_LEVELS = ["ask", "look", "prepare", "act"] as const;
 export type Autonomy = (typeof AUTONOMY_LEVELS)[number];
 
 export const DEFAULT_AUTONOMY: Autonomy = "prepare";
@@ -13,4 +13,11 @@ export const autonomyLabels: Record<Autonomy, { label: string; hint: string }> =
     label: "Do the safe part",
     hint: "It starts the work it suggests. Tools set to Ask still wait for you.",
   },
+  act: {
+    label: "Do it, tell me",
+    hint: "In its tasks it also runs tools set to Ask without asking, then reports. Tools set to Ask (always) and vault use still wait for you.",
+  },
 };
+
+export const startsItsWork = (autonomy: Autonomy): boolean =>
+  autonomy === "prepare" || autonomy === "act";

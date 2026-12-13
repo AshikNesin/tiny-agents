@@ -32,6 +32,11 @@ export interface TaskCodeRun {
   threadId: string;
   title: string;
   running: boolean;
+  attention: string | null;
+}
+
+export interface TaskMoveBody {
+  botId: string;
 }
 
 export interface TaskBotRef {
@@ -106,6 +111,7 @@ export const taskEndpoints = {
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
   start: endpoint<Task>()("post", "/tasks/:id/start"),
   dismiss: endpoint<Deleted>()("post", "/tasks/:id/dismiss"),
+  move: endpoint<Task, TaskMoveBody>()("post", "/tasks/:id/move"),
   decide: endpoint<{ decided: TaskApprovalBody["decision"] }, TaskApprovalBody>()(
     "post",
     "/tasks/:id/approvals/:taskId",

@@ -1,22 +1,24 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Code2, RotateCcw, Send, ShieldQuestion, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Code2, RotateCcw, Send, Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Textarea } from "@groot/ui/textarea";
 import { cn } from "@groot/ui/lib/utils";
-import type { Task, TaskWait } from "../../../shared/api/tasks";
+import type { Task } from "../../../shared/api/tasks";
 import { taskStateLabels } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
-import { QuestionCard } from "../../components/QuestionCard";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
-import { type OwnerActions, useOwnerDecision } from "../../lib/owner-actions";
 import { toolLabel } from "../../lib/tool-call-text";
 import { useToolLabels } from "../../lib/use-tool-labels";
 import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
+import { chatBots, useBotsStore } from "../../store/bots";
+import { originLine } from "../../lib/task-inbox";
 import { TaskCode } from "./TaskCode";
+import { TaskWaits } from "./TaskWaits";
 
 const THREAD = "thread";
 
@@ -62,6 +64,18 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
     }
   };
 
+  const allBots = useBotsStore((state) => state.bots);
+  const others = chatBots(allBots, true).filter((bot) => bot.id !== task.bot?.id);
+  const move = async (botId: string) => {
+    try {
+      const moved = await mutations.move.mutateAsync({ id: task.id, botId });
+      await onChanged();
+      toast.success(`Moved to ${moved.bot?.name ?? "the other bot"}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to move the task"));
+    }
+  };
+
   const remove = async () => {
     try {
       await mutations.remove.mutateAsync(task.id);
@@ -92,8 +106,23 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
               </Link>
             )}
             {task.waitingFor && <span>Waiting on {task.waitingFor}</span>}
+            <span>{originLine(task)}</span>
           </p>
         </div>
+        {task.bot && others.length > 0 && (
+          <Select value="" onValueChange={(botId: string) => void move(botId)}>
+            <SelectTrigger aria-label="Move to another bot" className="h-8 w-auto text-xs">
+              <SelectValue placeholder="Move to…" />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-72">
+              {others.map((bot) => (
+                <SelectItem key={bot.id} value={bot.id}>
+                  {bot.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -120,12 +149,13 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
           aria-label="Parts of this task"
           className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5"
         >
-          {[{ key: THREAD, label: "Thread", running: false }]
+          {[{ key: THREAD, label: "Thread", running: false, attention: null as string | null }]
             .concat(
               task.code.map((code) => ({
                 key: code.threadId,
                 label: code.title,
                 running: code.running,
+                attention: code.attention,
               })),
             )
             .map((part) => (
@@ -144,7 +174,13 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
               >
                 {part.key !== THREAD && <Code2 className="size-3.5 shrink-0" aria-hidden />}
                 <span className="truncate">{part.label}</span>
-                {part.running && <span className="text-info shrink-0">Running</span>}
+                {part.attention ? (
+                  <span className="text-warning shrink-0" title={part.attention}>
+                    Needs you
+                  </span>
+                ) : (
+                  part.running && <span className="text-info shrink-0">Running</span>
+                )}
               </button>
             ))}
         </div>
@@ -174,20 +210,6 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
   const changed = async () => {
     await Promise.all([refresh(), onChanged()]);
   };
-
-  const actions = useMemo<OwnerActions>(
-    () => ({
-      decideApproval: (taskId, decision) =>
-        mutations.decide.mutateAsync({ id: task.id, taskId, decision }),
-      answerQuestions: (taskId, answers) =>
-        mutations.answer.mutateAsync({
-          id: task.id,
-          taskId,
-          ...(answers ? { answers } : { dismissed: true }),
-        }),
-    }),
-    [mutations.decide, mutations.answer, task.id],
-  );
 
   const send = async () => {
     const text = reply.trim();
@@ -247,37 +269,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
             ),
           )
         )}
-        {waits.map((wait) =>
-          wait.kind === "approval" ? (
-            <ApprovalCard
-              key={wait.taskId}
-              wait={wait}
-              botName={botName}
-              actions={actions}
-              onDecided={changed}
-            />
-          ) : (
-            <QuestionCard
-              key={wait.taskId}
-              botName={botName}
-              actions={{
-                ...actions,
-                answerQuestions: async (taskId, answers) => {
-                  await actions.answerQuestions(taskId, answers);
-                  await changed();
-                },
-              }}
-              call={{
-                id: `wait-${wait.taskId}`,
-                name: "ask_user",
-                args: {},
-                status: "awaiting_answer",
-                taskId: wait.taskId,
-                questions: wait.questions,
-              }}
-            />
-          ),
-        )}
+        <TaskWaits task={task} waits={waits} onChanged={changed} />
         {thread.latest?.busy && waits.length === 0 && (
           <p className="text-muted-foreground text-sm" aria-live="polite">
             {botName} is working…
@@ -311,49 +303,6 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
           </Button>
         </form>
       )}
-    </div>
-  );
-}
-
-function ApprovalCard({
-  wait,
-  botName,
-  actions,
-  onDecided,
-}: {
-  wait: Extract<TaskWait, { kind: "approval" }>;
-  botName: string;
-  actions: OwnerActions;
-  onDecided: () => Promise<void>;
-}) {
-  const { busy, run } = useOwnerDecision("Failed to send your decision", { settle: false });
-  const decide = (decision: "approved" | "denied") =>
-    run(async () => {
-      await actions.decideApproval(wait.taskId, decision);
-      await onDecided();
-    }, decision);
-  return (
-    <div
-      role="group"
-      aria-label={`${botName} asks to use ${wait.tool}`}
-      aria-busy={busy || undefined}
-      className="bg-warning/10 flex flex-col gap-2 rounded-xl border p-3"
-    >
-      <p className="flex items-center gap-1.5 text-sm font-medium">
-        <ShieldQuestion className="size-4 shrink-0" aria-hidden />
-        {botName} asks to use {wait.tool}
-      </p>
-      <pre className="text-muted-foreground max-h-32 overflow-auto text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {wait.preview}
-      </pre>
-      <div className="flex gap-2">
-        <Button size="sm" disabled={busy} onClick={() => void decide("approved")}>
-          Approve
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide("denied")}>
-          Deny
-        </Button>
-      </div>
     </div>
   );
 }

@@ -117,7 +117,7 @@ export function taskLine(task: Task): string {
     case "needs_you":
       return task.waits.approvals + task.waits.questions > 0
         ? waitsText(task.waits.approvals, task.waits.questions)
-        : (task.trouble ?? "");
+        : (task.trouble ?? task.code.find((run) => run.attention)?.attention ?? "");
     case "review":
     case "done":
       return firstLine(task.result ?? task.description);
@@ -156,6 +156,21 @@ export function briefOf(tasks: readonly Task[], now: number): string {
     watches === 1 ? "1 watch" : watches > 1 ? `${watches} watches` : "",
   ].filter(Boolean);
   return parts.join(" · ");
+}
+
+export function originLine(task: Task): string {
+  switch (task.origin) {
+    case "suggestion":
+      return `Suggested by ${task.bot?.name ?? "a bot"}`;
+    case "watch":
+      return "A watch you set";
+    case "bot":
+      return "Found by a watch";
+    case "schedule":
+      return "Started by a schedule";
+    case "you":
+      return "Started by you";
+  }
 }
 
 export function reviewLine(review: PullReviewView): string {

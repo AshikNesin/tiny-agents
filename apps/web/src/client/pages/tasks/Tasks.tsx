@@ -38,12 +38,15 @@ import {
   type InboxSection,
 } from "../../lib/task-inbox";
 import { parseQuickTask } from "../../lib/task-quick-add";
+import { useRoutineList } from "../../queries/routines";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { TaskEditor } from "./TaskEditor";
+import { TaskScheduled, scheduledFor } from "./TaskScheduled";
+import { TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
 
-type Tab = "inbox" | "done";
+type Tab = "inbox" | "scheduled" | "done";
 
 const ANY_BOT = "any";
 
@@ -100,6 +103,7 @@ export function Tasks() {
     if (task && (task.bot || task.conversationId)) navigate(`/tasks/${id}`);
     else setOpenId(id);
   };
+  const scheduled = scheduledFor(useRoutineList().latest, only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   const handOver = async () => {
@@ -293,6 +297,7 @@ export function Tasks() {
         {(
           [
             ["inbox", "Inbox", inboxCount],
+            ["scheduled", "Scheduled", scheduled.length],
             ["done", "Done", done.length],
           ] as const
         ).map(([key, label, count]) => (
@@ -329,6 +334,8 @@ export function Tasks() {
         />
       ) : resource.status === "loading" ? (
         <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>
+      ) : tab === "scheduled" ? (
+        <TaskScheduled routines={scheduled} />
       ) : tab === "done" ? (
         done.length === 0 ? (
           <EmptyState
@@ -358,6 +365,9 @@ export function Tasks() {
             section={section}
             onOpen={show}
             onToggle={toggle}
+            onChanged={async () => {
+              await refresh();
+            }}
             suggestions={suggestions}
           />
         ))
@@ -385,11 +395,13 @@ function InboxGroup({
   section,
   onOpen,
   onToggle,
+  onChanged,
   suggestions,
 }: {
   section: InboxSection;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
 }) {
   const headingId = `tasks-${section.state}`;
@@ -413,6 +425,7 @@ function InboxGroup({
               row={row}
               onOpen={onOpen}
               onToggle={onToggle}
+              onChanged={onChanged}
               suggestions={suggestions}
             />
           ))}
@@ -426,15 +439,27 @@ function InboxItem({
   row,
   onOpen,
   onToggle,
+  onChanged,
   suggestions,
 }: {
   row: InboxRow;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
 }) {
   if (row.kind === "task" && row.task.state === "suggested") {
     return <SuggestionRow task={row.task} {...suggestions} />;
+  }
+  if (row.kind === "task" && row.task.state === "needs_you") {
+    return (
+      <>
+        <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />
+        <li className="list-none">
+          <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
+        </li>
+      </>
+    );
   }
   if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
   const link =

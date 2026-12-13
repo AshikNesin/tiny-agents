@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
@@ -8,13 +8,16 @@ import { botCheckins, bots, db } from "../../db";
 import {
   FOLLOW_UPS_PER_CHECKIN,
   FOLLOW_UP_AFTER_MS,
+  QUIET_AFTER,
   SUGGESTIONS_PER_DAY,
   checkinDue,
+  latestSlot,
   parseVerdict,
   sameTitle,
   startOfLocalDay,
   type CheckinOutcome,
 } from "../../../shared/checkin";
+import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
 import { conversationRef } from "../bots/bots.conversation";
 import { ownerTimeZone } from "../routines/routines.schedule";
 import {
@@ -26,7 +29,7 @@ import {
   type TaskRow,
 } from "./tasks.service";
 import { viewTasks } from "./tasks.view";
-import { HOME_BOT_NAME, followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
+import { followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
 
 const CHECKIN_JOB = "tasks-checkin";
 const EVERY_TEN_MINUTES = "*/10 * * * *";
@@ -51,7 +54,7 @@ interface CheckinBot {
   systemPrompt: string;
   modelId: string | null;
   conversationId: string;
-  autonomy: "look" | "prepare";
+  autonomy: Exclude<Autonomy, "ask">;
 }
 
 interface Gathered {
@@ -106,16 +109,30 @@ function judgePrompt(bot: CheckinBot, gathered: Gathered): string {
   ].join("\n\n");
 }
 
-async function record(botId: string, digest: string, outcome: CheckinOutcome, now: Date) {
+async function record(
+  botId: string,
+  digest: string,
+  outcome: CheckinOutcome,
+  quiet: number,
+  now: Date,
+) {
   await db
     .insert(botCheckins)
-    .values({ botId, digest, outcome, checkedAt: now })
-    .onConflictDoUpdate({ target: botCheckins.botId, set: { digest, outcome, checkedAt: now } });
+    .values({ botId, digest, outcome, quiet, checkedAt: now })
+    .onConflictDoUpdate({
+      target: botCheckins.botId,
+      set: { digest, outcome, quiet, checkedAt: now },
+    });
+}
+
+function quietAfter(outcome: CheckinOutcome, before: number): number {
+  if (outcome === "nothing") return before + 1;
+  return outcome === "suggested" ? 0 : before;
 }
 
 async function followThrough(
   host: TasksHost,
-  bot: CheckinBot,
+  bot: Pick<CheckinBot, "id">,
   now: Date,
   dayStart: Date,
 ): Promise<number> {
@@ -156,11 +173,14 @@ export async function checkIn(
   const gathered = await gather(host, bot, now);
   const digest = digestOf(gathered);
   const done = async (outcome: CheckinOutcome, kept = digest): Promise<CheckinResult> => {
-    await record(bot.id, kept, outcome, now);
+    await record(bot.id, kept, outcome, quietAfter(outcome, last?.quiet ?? 0), now);
     return { outcome, followedUp };
   };
   if (last?.digest === digest) return done("unchanged");
   const unseen = last?.digest ?? "";
+  if (last && last.quiet >= QUIET_AFTER && last.checkedAt >= dayStart) {
+    return done("backed_off", unseen);
+  }
   if ((await suggestionsSince(dayStart)) >= SUGGESTIONS_PER_DAY) {
     return done("over_budget", unseen);
   }
@@ -177,7 +197,7 @@ export async function checkIn(
   if (verdict.kind === "nothing") return done("nothing");
   const known = [...gathered.open.map((task) => task.title), ...gathered.dismissed];
   if (known.some((title) => sameTitle(title, verdict.title))) return done("repeat");
-  const start = bot.autonomy === "prepare" && (await mayStartItself(dayStart));
+  const start = startsItsWork(bot.autonomy) && (await mayStartItself(dayStart));
   await suggestTask(host, { botId: bot.id, title: verdict.title, why: verdict.why, start });
   if (start) await recordSelfStart(bot.id, "suggestion", now);
   return done("suggested", digestOf(await gather(host, bot, now)));
@@ -222,12 +242,18 @@ export async function tickCheckins(
       modelId: bots.modelId,
       conversationId: bots.conversationId,
       autonomy: bots.autonomy,
+      home: bots.home,
     })
     .from(bots)
-    .where(and(ne(bots.autonomy, "ask"), ne(bots.name, HOME_BOT_NAME), isNotNull(bots.modelId)));
+    .where(isNotNull(bots.modelId));
   for (const row of rows) {
-    if (row.autonomy === "ask") continue;
     try {
+      if (row.home || row.autonomy === "ask") {
+        if (latestSlot(now, timeZone) !== null) {
+          await followThrough(host, row, now, startOfLocalDay(now, timeZone));
+        }
+        continue;
+      }
       await checkIn(host, { ...row, autonomy: row.autonomy }, now, timeZone);
     } catch (error) {
       logger.warn({ error, botId: row.id }, "A bot's check-in failed");
