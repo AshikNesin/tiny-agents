@@ -77,7 +77,7 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
             <RunDetail key={run.id} run={run} showName={names.size > 1} />
           ))}
           <Link to={SCHEDULED_PATH} className="text-muted-foreground hover:text-foreground block">
-            Open routines
+            Open schedules
           </Link>
         </div>
       )}

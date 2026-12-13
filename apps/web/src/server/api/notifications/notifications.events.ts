@@ -319,7 +319,7 @@ export function routineTrouble(
     title,
     message: scrubText(reason) ?? fallback,
     path: SCHEDULED_PATH,
-    urlTitle: "Open routines",
+    urlTitle: "Open schedules",
     priority: 0,
     dedupeKey: `routine:${run.runId}:${trouble}`,
     botId: run.bot.id,

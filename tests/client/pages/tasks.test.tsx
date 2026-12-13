@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
 import { useBotsStore } from "@/store/bots";
@@ -80,6 +80,10 @@ function bot(id: string, name: string, overrides: Partial<BotListEntry> = {}): B
 
 const tasksAre = (tasks: Task[]) => api.get("/tasks", () => tasks);
 
+function Search() {
+  return <output data-testid="search">{useLocation().search}</output>;
+}
+
 function TaskPageStub() {
   return <p>task page {useParams().id}</p>;
 }
@@ -93,6 +97,7 @@ function mount(at = "/tasks") {
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/tasks/:id" element={<TaskPageStub />} />
           </Routes>
+          <Search />
         </GrootUIProvider>
       </MemoryRouter>
     </AppQueryProvider>,
@@ -325,6 +330,20 @@ describe("Tasks page", () => {
     mount("/tasks?tab=scheduled");
 
     expect(await screen.findByText("Nothing is scheduled")).toBeInTheDocument();
+  });
+
+  it("keeps the open tab and the picked bot in the address, so a reload stays there", async () => {
+    tasksAre([handed({ id: "t2", state: "done", status: "done", completedAt: "2026-10-02" })]);
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Books")] });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("tab", { name: /^Done/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=done");
+    await user.click(screen.getByRole("radio", { name: "Books" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=done&bot=b2");
+    await user.click(screen.getByRole("tab", { name: /^Inbox/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?bot=b2");
   });
 
   it("opens a handed task on its own page", async () => {

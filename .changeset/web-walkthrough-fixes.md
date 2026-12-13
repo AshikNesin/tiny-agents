@@ -16,3 +16,7 @@ Fixes from a walk through the web app as a new owner would use it:
 - A task a schedule started links to the Scheduled tab, and ⌘K offers "Scheduled".
 - Settings → People no longer says guests can use Code.
 - A task that went wrong no longer leaves an empty row under it on Home.
+- Home keeps the open tab and the picked bot in the address, so Back and a reload return to them.
+- On a coding thread, Escape leaves the reply box and then stops the working agent, as its hint says.
+- A schedule's run card in a bot's chat and its push link say "Open schedules".
+- The faux test model reaches artifacts, past chats and Code through call_tool, so its /artifact, /recall and /code commands work again.

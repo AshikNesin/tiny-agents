@@ -48,4 +48,20 @@ describe("the faux model's commands for cataloged tools", () => {
     expect(calls.some((call) => call.name === "call_tool")).toBe(true);
     expect(calls.some((call) => call.status === "awaiting_approval")).toBe(true);
   });
+
+  it("/artifact saves the page through call_tool", async () => {
+    const turn = await fauxWith("artifacts");
+
+    const calls = await turn("/artifact markdown");
+
+    expect(calls.map((call) => [call.name, call.status])).toEqual([["call_tool", "done"]]);
+  });
+
+  it("/recall searches past chats through call_tool", async () => {
+    const turn = await fauxWith("past-chats");
+
+    const calls = await turn("/recall the trip");
+
+    expect(calls.map((call) => [call.name, call.status])).toEqual([["call_tool", "done"]]);
+  });
 });
