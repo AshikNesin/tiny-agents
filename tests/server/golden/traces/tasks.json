@@ -38,6 +38,7 @@
         "trouble": null,
         "waitingFor": null,
         "closeProposed": false,
+        "codeEngine": "auto",
         "bot": null,
         "waits": {
           "approvals": 0,
@@ -71,6 +72,7 @@
         "trouble": null,
         "waitingFor": null,
         "closeProposed": false,
+        "codeEngine": "auto",
         "bot": null,
         "waits": {
           "approvals": 0,
@@ -105,6 +107,7 @@
           "trouble": null,
           "waitingFor": null,
           "closeProposed": false,
+          "codeEngine": "auto",
           "bot": null,
           "waits": {
             "approvals": 0,
@@ -129,6 +132,7 @@
           "trouble": null,
           "waitingFor": null,
           "closeProposed": false,
+          "codeEngine": "auto",
           "bot": null,
           "waits": {
             "approvals": 0,
@@ -163,6 +167,7 @@
         "trouble": null,
         "waitingFor": null,
         "closeProposed": false,
+        "codeEngine": "auto",
         "bot": null,
         "waits": {
           "approvals": 0,
@@ -196,6 +201,7 @@
         "trouble": null,
         "waitingFor": null,
         "closeProposed": false,
+        "codeEngine": "auto",
         "bot": null,
         "waits": {
           "approvals": 0,
@@ -229,6 +235,7 @@
         "trouble": null,
         "waitingFor": null,
         "closeProposed": false,
+        "codeEngine": "auto",
         "bot": null,
         "waits": {
           "approvals": 0,
@@ -262,6 +269,7 @@
         "trouble": null,
         "waitingFor": null,
         "closeProposed": false,
+        "codeEngine": "auto",
         "bot": null,
         "waits": {
           "approvals": 0,
@@ -322,6 +330,7 @@
           "closeProposed": false,
           "held": false,
           "rank": 0,
+          "codeEngine": "auto",
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

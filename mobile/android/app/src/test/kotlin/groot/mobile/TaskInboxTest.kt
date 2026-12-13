@@ -8,6 +8,9 @@ import groot.mobile.data.api.TaskHandOver
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.tasks.AUTONOMY_LEVELS
+import groot.mobile.data.tasks.CODE_ENGINES
+import groot.mobile.data.tasks.codeEngineLabel
+import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.handedLine
 import groot.mobile.data.tasks.needsYouCount
 import groot.mobile.data.tasks.originLine
@@ -25,7 +28,7 @@ class TaskInboxTest {
         {"id":"t9","title":"Rework billing","description":"","status":"in_progress","priority":"medium",
          "dueAt":null,"completedAt":null,"createdAt":"2026-10-01T00:00:00.000Z","updatedAt":"2026-10-01T00:00:00.000Z",
          "bot":{"id":"b1","name":"Website"},"conversationId":"7","origin":"suggestion","state":"needs_you",
-         "result":null,"trouble":null,"waitingFor":null,"closeProposed":true,"waits":{"approvals":1,"questions":2},
+         "result":null,"trouble":null,"waitingFor":null,"closeProposed":true,"codeEngine":"t3","waits":{"approvals":1,"questions":2},
          "code":[{"threadId":"t3code:42","title":"Rework billing","running":true,"attention":"Approve the migration?"}]}
     """.trimIndent()
 
@@ -40,7 +43,26 @@ class TaskInboxTest {
         assertEquals(1, task.approvals)
         assertEquals(2, task.questions)
         assertEquals(true, task.closeProposed)
+        assertEquals("t3", task.codeEngine)
+        assertEquals("7", task.conversationId)
         assertEquals(listOf(TaskCodeRun("t3code:42", "Rework billing", running = true, attention = "Approve the migration?")), task.code)
+    }
+
+    @Test
+    fun `the code engines match the server's and fall back to the bot's pick`() {
+        assertEquals(listOf("auto", "here", "t3"), CODE_ENGINES.map { it.key })
+        assertEquals("T3 Code", codeEngineLabel("t3"))
+        assertEquals("Bot picks", codeEngineLabel("cloud"))
+    }
+
+    @Test
+    fun `the reply box says what a reply does`() {
+        val task = OwnerTask.from(JSONObject(handed))
+        val wentWrong = task.copy(conversationId = null, trouble = "The disk is full.")
+
+        assertEquals("Reply on this task", replyHint(task))
+        assertEquals("Tell Website what to do about it", replyHint(wentWrong))
+        assertEquals("Reply to reopen it with Website", replyHint(task.copy(status = "done")))
     }
 
     @Test

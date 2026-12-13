@@ -33,6 +33,7 @@ function handed(overrides: Partial<Task> = {}): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
+    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
@@ -199,6 +200,57 @@ describe("a task's page", () => {
       ]),
     );
     expect(await screen.findByText("Moved to Money")).toBeInTheDocument();
+  });
+
+  it("lets the owner say where code for this task runs", async () => {
+    api.get("/tasks", () => [handed()]);
+    threadIs({ messages: [], waits: [], busy: true });
+    api.patch("/tasks/:id", () => handed({ codeEngine: "t3" }));
+    const user = userEvent.setup();
+    mount();
+
+    const engine = await screen.findByRole("combobox", { name: "Where code runs" });
+    expect(engine).toHaveTextContent("Code: bot picks");
+    await user.click(engine);
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Code: bot picks",
+      "Code: here",
+      "Code: T3 Code",
+    ]);
+    await user.click(await screen.findByRole("option", { name: "Code: T3 Code" }));
+
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
+        { codeEngine: "t3" },
+      ]),
+    );
+  });
+
+  it("lets the owner tell the bot what to do about a task that went wrong before it ran", async () => {
+    api.get("/tasks", () => [
+      handed({
+        title: 'Routine "Backups" went wrong',
+        conversationId: null,
+        origin: "schedule",
+        state: "needs_you",
+        trouble: "The disk is full.",
+      }),
+    ]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.post("/tasks/:id/reply", () => handed());
+    const user = userEvent.setup();
+    mount();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full.");
+    const box = await screen.findByLabelText("Reply on this task");
+    expect(box).toHaveAttribute("placeholder", "Tell Travel what to do about it");
+    await user.type(box, "Clear old snapshots{Enter}");
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
+        { text: "Clear old snapshots" },
+      ]),
+    );
   });
 
   it("marks the task done and goes back to Home", async () => {

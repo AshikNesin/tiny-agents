@@ -35,7 +35,10 @@ import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.TaskMessage
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
+import groot.mobile.data.tasks.CODE_ENGINES
+import groot.mobile.data.tasks.codeEngineLabel
 import groot.mobile.data.tasks.originLine
+import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.taskLine
 import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
@@ -81,6 +84,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     val state by resource.state.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
+    var choosingEngine by remember { mutableStateOf(false) }
     val page = (state as? Loadable.Ready)?.value
     val busy = page?.thread?.busy == true || page?.task?.state == "working"
     LaunchedEffect(busy) {
@@ -114,15 +118,30 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     if (menu && task != null) {
         TaskMenuSheet(
             canMove = bots.bots.any { it.id != task.botId },
+            engine = task.codeEngine.takeIf { task.botId != null },
             onMove = {
                 menu = false
                 moving = true
+            },
+            onEngine = {
+                menu = false
+                choosingEngine = true
             },
             onDelete = {
                 menu = false
                 resource.act("Could not delete the task.", done = onBack) { container.api.deleteTask(taskId) }
             },
             onDismiss = { menu = false },
+        )
+    }
+    if (choosingEngine && task != null) {
+        EngineSheet(
+            current = task.codeEngine,
+            onPick = { engine ->
+                choosingEngine = false
+                resource.act("Could not change where code runs.") { container.api.updateTask(taskId, codeEngine = engine) }
+            },
+            onDismiss = { choosingEngine = false },
         )
     }
     if (moving && task != null) {
@@ -141,10 +160,32 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
 }
 
 @Composable
-private fun TaskMenuSheet(canMove: Boolean, onMove: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+private fun TaskMenuSheet(
+    canMove: Boolean,
+    engine: String?,
+    onMove: () -> Unit,
+    onEngine: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     Sheet(onDismiss = onDismiss, title = "Task") {
         if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, summary = "It starts over, knowing what was done")
+        if (engine != null) MenuRow(AppIcons.Code, "Where code runs", onClick = onEngine, summary = codeEngineLabel(engine))
         MenuRow(AppIcons.Trash, "Delete task", onClick = onDelete, destructive = true)
+    }
+}
+
+@Composable
+private fun EngineSheet(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    Sheet(onDismiss = onDismiss, title = "Where code runs") {
+        for (engine in CODE_ENGINES) {
+            MenuRow(
+                if (engine.key == current) AppIcons.Check else AppIcons.Code,
+                engine.label,
+                onClick = { onPick(engine.key) },
+                summary = engine.hint,
+            )
+        }
     }
 }
 
@@ -216,7 +257,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
             Field(
                 value = reply,
                 onValueChange = { reply = it },
-                placeholder = "Reply on this task",
+                placeholder = replyHint(task),
                 modifier = Modifier.weight(1f),
                 singleLine = false,
                 maxLines = 4,

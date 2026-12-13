@@ -32,6 +32,7 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
+    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,

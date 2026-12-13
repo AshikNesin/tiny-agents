@@ -63,6 +63,25 @@ fun handedLine(botName: String?, routed: String): String {
 
 val DISMISS_REASONS = listOf("Not relevant", "Already done", "Not now")
 
+data class CodeEngine(val key: String, val label: String, val hint: String)
+
+val CODE_ENGINES = listOf(
+    CodeEngine("auto", "Bot picks", "Small changes here, big ones in T3 Code."),
+    CodeEngine("here", "Here", "Every code change for this task runs here."),
+    CodeEngine("t3", "T3 Code", "Every code change runs in T3 Code, or here when it cannot be reached."),
+)
+
+fun codeEngineLabel(key: String): String = CODE_ENGINES.firstOrNull { it.key == key }?.label ?: "Bot picks"
+
+fun replyHint(task: OwnerTask): String {
+    val bot = task.botName ?: "the bot"
+    return when {
+        task.status == "done" -> "Reply to reopen it with $bot"
+        task.conversationId == null && task.trouble != null -> "Tell $bot what to do about it"
+        else -> "Reply on this task"
+    }
+}
+
 data class AutonomyLevel(val key: String, val label: String, val hint: String)
 
 val AUTONOMY_LEVELS = listOf(

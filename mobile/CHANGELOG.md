@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0
+
+### Minor Changes
+
+- Choose where a task's code runs, and reply on a task that went wrong to start the bot on it.
+
 ## 0.28.0
 
 ### Minor Changes

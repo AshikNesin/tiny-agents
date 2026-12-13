@@ -9,6 +9,7 @@ import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-c
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { eq } from "drizzle-orm";
 import { bots, codeHandoffs, codeThreads, db } from "../../../../apps/web/src/server/db";
+import { routineWentWrong } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -414,6 +415,68 @@ describe("handing a task over", () => {
       task: { bot: { id: docs.id, name: "Docs" } },
       alternative: { id: site.id, name: "Website" },
     });
+  });
+
+  it("starts a bot on a task that went wrong before it ran when the owner replies", async () => {
+    await open({ reply: (text) => `Looked: ${text}` });
+    const ops = await bot("Ops");
+    await routineWentWrong({
+      routineId: "r1",
+      routineName: "Backups",
+      botId: ops.id,
+      reason: "The disk is full.",
+    });
+    const [listed] = (await call<Task[]>("/tasks")).body.data!;
+    expect(listed).toMatchObject({ state: "needs_you", conversationId: null });
+
+    const replied = await call<Task>(`/tasks/${listed!.id}/reply`, {
+      method: "POST",
+      json: { text: "Clear old snapshots" },
+    });
+
+    expect(replied.status).toBe(200);
+    const done = await inState(listed!.id, "review");
+    expect(done.trouble).toBeNull();
+    expect(done.result).toBe(
+      'Looked: Routine "Backups" went wrong\n\nYour routine "Backups" did not finish. Find out ' +
+        "why, and fix it if you can.\n\nWhat went wrong: The disk is full.\n\nThe owner says: " +
+        "Clear old snapshots",
+    );
+  });
+
+  it("tells the bot where the owner wants code changes for this task done", async () => {
+    const prompts: string[] = [];
+    await open({
+      respondWith: (context: PiContext) => {
+        prompts.push(JSON.stringify(context));
+        return fauxAssistantMessage([fauxText("Done.")]);
+      },
+    });
+    const dev = await bot("Dev");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Fix the login bug", botId: dev.id },
+    });
+    const id = handed.body.data!.task.id;
+    await inState(id, "review");
+    expect(prompts.at(-1)).not.toContain("the owner wants");
+
+    const here = await call<Task>(`/tasks/${id}`, {
+      method: "PATCH",
+      json: { codeEngine: "here" },
+    });
+    expect(here.body.data!.codeEngine).toBe("here");
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Again" } });
+    await until(async () => prompts.length === 2, "the second turn");
+    expect(prompts[1]).toContain("keep the default worker: the owner wants this one done here.");
+
+    await call(`/tasks/${id}`, { method: "PATCH", json: { codeEngine: "t3" } });
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Once more" } });
+    await until(async () => prompts.length === 3, "the third turn");
+    expect(prompts[2]).toContain("T3 Code cannot be reached now");
+    expect(
+      (await call(`/tasks/${id}`, { method: "PATCH", json: { codeEngine: "cloud" } })).status,
+    ).toBe(400);
   });
 
   it("refuses a reply on a to-do no bot holds", async () => {

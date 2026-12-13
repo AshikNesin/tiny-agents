@@ -2,6 +2,7 @@ import { z } from "zod";
 import { taskMachine } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
 import { DISMISS_REASONS } from "../../../shared/checkin";
+import { CODE_ENGINES } from "../../../shared/task-state";
 
 const TASK_STATUSES = taskMachine.states;
 const TASK_PRIORITIES = [
@@ -26,6 +27,7 @@ export const updateTaskSchema = z
     status: z.enum(TASK_STATUSES).optional(),
     priority: z.enum(TASK_PRIORITIES).optional(),
     dueAt: z.coerce.date().nullish(),
+    codeEngine: z.enum(CODE_ENGINES).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "No fields to update" });
 

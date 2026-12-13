@@ -7,6 +7,7 @@ import { UNATTENDED_TOKEN_BUDGET } from "../bots/bots.conversation";
 import { notifyRoutineRun } from "../notifications/notifications.wiring";
 import type { RoutineRunRef } from "../notifications/notifications.events";
 import type { RoutineTrigger } from "../../../shared/api/routines";
+import { routineRanFine, routineWentWrong } from "../tasks/tasks.work";
 import { announceTrouble } from "./routines.cards";
 import {
   composeCheckSection,
@@ -229,7 +230,7 @@ async function say(
     return;
   }
   await settleRun(run.id, "delivered", { output: preview(text, OUTPUT_PREVIEW_CHARS) });
-  await clearTrouble(routine.id);
+  await recovered(routine);
   if (checkState !== undefined) await saveCheckState(routine.id, checkState);
   notifyRoutineRun(refOf(run.id, routine), { status: "delivered", text });
 }
@@ -244,6 +245,19 @@ async function trouble(
   const ref = refOf(runId, routine);
   notifyRoutineRun(ref, { status, reason, first, pausedReason });
   announceTrouble(runId);
+  await routineWentWrong({
+    routineId: routine.id,
+    routineName: routine.name,
+    botId: routine.botId,
+    reason: pausedReason ?? reason,
+  }).catch((error: unknown) => logger.warn({ error }, "Opening a task for routine trouble failed"));
+}
+
+async function recovered(routine: RoutineRow): Promise<void> {
+  await clearTrouble(routine.id);
+  await routineRanFine(routine.id, new Date()).catch((error: unknown) =>
+    logger.warn({ error }, "Closing the routine trouble task failed"),
+  );
 }
 
 type RunningRow = {
@@ -328,7 +342,7 @@ async function settleAnswered(
   if (run.checkState !== null && run.checkState !== undefined) {
     await saveCheckState(routine.id, run.checkState);
   }
-  await clearTrouble(routine.id);
+  await recovered(routine);
 
   if (verdict.status === "quiet") {
     if (!(await settleRun(run.id, "quiet", spent))) return true;
