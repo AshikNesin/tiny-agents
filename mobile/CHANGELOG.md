@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.3
+
+### Patch Changes
+
+- Wire fixtures match the server's draft-pull default
+
 ## 0.26.2
 
 ### Patch Changes
