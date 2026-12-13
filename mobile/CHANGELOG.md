@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.5
+
+### Patch Changes
+
+- Wire test fixtures know a bot's new autonomy setting and the two new task endpoints
+
 ## 0.26.4
 
 ### Patch Changes

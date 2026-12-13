@@ -12,6 +12,8 @@ test.describe("Chats", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 
     const emptyCta = page.getByRole("button", { name: /create your first bot/i });
@@ -48,6 +50,8 @@ test.describe("Chats", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 
     const hasBot = await hasBotNamed(page, /echo bot/i);
@@ -68,6 +72,8 @@ test.describe("Chats — new chat", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 
     const hasBot = await hasBotNamed(page, /reset bot/i);
@@ -103,6 +109,8 @@ test.describe("Chats — past chats (issue #101)", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 
     const name = `History Bot ${Date.now()}`;
@@ -162,6 +170,8 @@ test.describe("Chats — attachments (issue #17)", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 
     const hasBot = await hasBotNamed(page, /attach bot/i);
@@ -210,6 +220,8 @@ test.describe("Chats — attachments (issue #17)", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
     const hasBot = await hasBotNamed(page, /attach bot/i);
     if (!hasBot) {
@@ -249,6 +261,8 @@ test.describe("Chats — steering (issue #9)", () => {
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/chats");
     await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 
     const hasBot = await hasBotNamed(page, /steer bot/i);
