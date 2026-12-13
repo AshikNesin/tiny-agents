@@ -29,8 +29,6 @@
   - heading "Past Bot fixed menu" [level=1]:
     - button "Past Bot fixed menu": Past Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today
@@ -57,4 +55,4 @@
   - button "Send message" [disabled]
 - region "Notifications alt+T":
   - list:
-    - listitem: Chat continued. The one you left is in Chat history.
+    - listitem: Chat continued. Find the one you left with ⌘K.

@@ -33,8 +33,6 @@
   - heading "Perm Bot fixed menu" [level=1]:
     - button "Perm Bot fixed menu": Perm Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

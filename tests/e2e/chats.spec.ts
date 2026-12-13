@@ -66,45 +66,8 @@ test.describe("Chats", () => {
   });
 });
 
-test.describe("Chats — new chat", () => {
-  test("starting a new chat clears the current transcript", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await expect(page).toHaveURL(/\/tasks$/);
-    await page.goto("/chats");
-    await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
-
-    const hasBot = await hasBotNamed(page, /reset bot/i);
-    if (!hasBot) {
-      await page.getByRole("button", { name: /new bot/i }).click();
-      await page.getByLabel("Name").fill("Reset Bot");
-      await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
-        timeout: 15_000,
-      });
-      await page.getByRole("button", { name: /create bot/i }).click();
-      await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
-    }
-    await page
-      .getByRole("link", { name: /reset bot/i })
-      .first()
-      .click();
-
-    const composer = page.getByPlaceholder(/(?:ask|message) reset bot/i);
-    await composer.fill("old message");
-    await composer.press("Enter");
-    await expect(page.getByText("old message").first()).toBeVisible();
-    await expect(page.getByText(/Echo: old message/i).first()).toBeVisible({ timeout: 20_000 });
-
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expect(page.getByText("old message")).toHaveCount(0);
-    await expect(page.getByText(/Echo: old message/i)).toHaveCount(0);
-  });
-});
-
 test.describe("Chats — past chats (issue #101)", () => {
-  test("read, continue and delete a chat that New chat left behind", async ({ page }) => {
+  test("find a past chat in the palette, read, continue and delete it", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
@@ -129,11 +92,23 @@ test.describe("Chats — past chats (issue #101)", () => {
       timeout: 20_000,
     });
 
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expect(page.getByText(/Echo: plan the goa trip/i)).toHaveCount(0);
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    await page.getByTestId("past-chat-item").filter({ hasText: "plan the goa trip" }).click();
+    const botId = new URL(page.url()).pathname.split("/")[2];
+    const startOver = async () => {
+      expect((await page.request.post(`/api/v1/bots/${botId}/reset`)).ok()).toBe(true);
+      await page.reload();
+    };
+    const palette = page.getByRole("dialog", { name: "Command menu" });
+    const pastChats = palette.getByRole("group", { name: "Past chats" }).getByRole("option");
+    const search = async (words: string) => {
+      await page.keyboard.press("Control+k");
+      await palette.getByRole("combobox").fill(words);
+    };
+
+    await expect(page.getByRole("button", { name: "Start a new chat" })).toHaveCount(0);
+    await startOver();
+    await expect(page.getByText(/Echo: plan the goa trip/i)).toHaveCount(0, { timeout: 15_000 });
+    await search("Echo: plan the goa");
+    await pastChats.filter({ hasText: "plan the goa trip" }).click();
 
     await expect(page).toHaveURL(/\/history\//);
     await expect(page.getByText(/Echo: plan the goa trip/i).first()).toBeVisible();
@@ -149,18 +124,16 @@ test.describe("Chats — past chats (issue #101)", () => {
     await composer.press("Enter");
     await expect(page.getByText(/Echo: and hotels/i).first()).toBeVisible({ timeout: 20_000 });
 
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    await page.getByTestId("past-chat-item").first().click();
+    await startOver();
+    await search("and hotels");
+    await pastChats.filter({ hasText: "plan the goa trip" }).click();
     await page.getByRole("button", { name: "Past chat actions" }).click();
     await page.getByRole("menuitem", { name: "Delete chat" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page).not.toHaveURL(/\/history\//);
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    await expect(page.getByText("No past chats yet.", { exact: false })).toBeVisible();
-    await expect(page.getByTestId("past-chat-item")).toHaveCount(0);
+    await search(name);
+    await expect(palette.getByRole("option", { name: new RegExp(name) })).toHaveCount(1);
+    await expect(pastChats).toHaveCount(0);
   });
 });
 

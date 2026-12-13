@@ -46,8 +46,8 @@ Accounts and shell
 
 Chats
 
-- [Chats with bots](./chats.md): create a bot, streamed reply, reload, New chat, Chat history.
-- [Past chats](./past-chats.md): titles, read-only view, continue, delete.
+- [Chats with bots](./chats.md): create a bot, streamed reply, reload, no New chat, past chats in the palette.
+- [Past chats](./past-chats.md): titles, palette search, read-only view, continue, delete.
 - [Chat search](./chat-search.md): a bot finds a message from an earlier chat, not from a deleted one, not with memory off.
 - [Message paging](./message-paging.md): older messages load on scroll-back in live and past chats, in order, no duplicates.
 - [Chat attachments](./chat-attachments.md): images and text files, image-only sends, refused uploads.
@@ -56,7 +56,7 @@ Chats
 - [Assistants](./assistants.md): an outside MCP client borrows a bot's tools; pick its bot and approve in Settings → MCP.
 - [Bot settings](./bot-settings.md): edit dialog, unique names, pin, delete.
 - [Tool permissions](./tool-permissions.md): Allow/Ask/Off, approval cards, always allow.
-- [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on New chat.
+- [YOLO mode](./yolo.md): confirm, banner, auto-approval, off on a new chat.
 - [Artifacts](./artifacts.md): a bot's document or page in the side panel, the sandboxed frame, versions and restore.
 - [Self-improvement](./self-improve.md): `/improve` approval, Read more, the prompt really changes.
 - [Bot builder](./bot-builder.md): `/newbot` approval card with the whole new bot, deny creates nothing, approve creates the bot.

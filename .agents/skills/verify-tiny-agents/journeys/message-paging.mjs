@@ -127,9 +127,10 @@ await journey("message-paging", async ({ page, step, proof, cleanup, api, stamp 
 
   await step("live transcript: 60 exchanges once each, oldest first", expectCompleteTranscript);
 
-  await step("New chat: the long conversation becomes a 120-message past chat", async () => {
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expect(userBubbles).toHaveCount(0);
+  await step("a new chat: the long conversation becomes a 120-message past chat", async () => {
+    await api.post(`/bots/${botId}/reset`);
+    await page.reload();
+    await expect(userBubbles).toHaveCount(0, { timeout: 15_000 });
     const { chats } = await api.get(`/bots/${botId}/chats`);
     expect(chats).toHaveLength(1);
     expect(chats[0].title).toBe(text(1));
@@ -137,13 +138,17 @@ await journey("message-paging", async ({ page, step, proof, cleanup, api, stamp 
     chatId = chats[0].id;
   });
 
-  await step("open it from Chat history: again only the newest 60 messages", async () => {
+  await step("open it from the palette: again only the newest 60 messages", async () => {
     pages.length = 0;
-    await page.getByRole("button", { name: `${name} menu` }).click();
-    await page.getByRole("menuitem", { name: "Chat history" }).click();
-    const item = page.getByTestId("past-chat-item").filter({ hasText: text(1) });
-    await expect(item).toContainText(`${2 * EXCHANGES} messages`);
-    await item.click();
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: "Command menu" });
+    await palette.getByRole("combobox").fill(text(1));
+    await palette
+      .getByRole("group", { name: "Past chats" })
+      .getByRole("option")
+      .filter({ hasText: text(1) })
+      .first()
+      .click();
     await expect(page).toHaveURL(new RegExp(`/history/${chatId}$`));
     await expect(page.getByTestId("past-chat-footer")).toBeVisible();
     await expect(echo(EXCHANGES)).toBeVisible({

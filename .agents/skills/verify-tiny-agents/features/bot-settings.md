@@ -1,6 +1,6 @@
 # Bot settings
 
-A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` dialog has Profile, Tools, Skills and Sharing tabs; on Profile they change the name, description, model and system prompt, and a name another bot already has is refused under the Name field. The sidebar row's actions menu pins and unpins the bot, opens the same editor, and opens Chat history. Deleting the bot asks for an inline confirmation and removes it from the sidebar.
+A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` dialog has Profile, Tools, Skills and Sharing tabs; on Profile they change the name, description, model and system prompt, and a name another bot already has is refused under the Name field. The sidebar row's actions menu pins and unpins the bot, and opens the same editor. Deleting the bot asks for an inline confirmation and removes it from the sidebar.
 
 ## Sub-features
 
@@ -15,7 +15,7 @@ A user manages a bot from its chat header or its sidebar row. The `Edit <bot>` d
 ## How to get to it (user POV)
 
 - In a bot's chat: the bot's name in the header (`<bot> menu`) → `Bot settings`.
-- Sidebar region `Bots`: hover the bot's row → `<bot> actions` → `Pin`/`Unpin`, `Edit bot`, `Chat history`.
+- Sidebar region `Bots`: hover the bot's row → `<bot> actions` → `Pin`/`Unpin`, `Edit bot`.
 
 ## Driving it with ta-verify
 

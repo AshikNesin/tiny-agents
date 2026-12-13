@@ -34,8 +34,6 @@
   - heading "Steer Bot fixed menu" [level=1]:
     - button "Steer Bot fixed menu": Steer Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

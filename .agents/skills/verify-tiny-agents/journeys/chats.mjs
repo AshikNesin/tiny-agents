@@ -1,5 +1,6 @@
 // Feature: chats (features/chats.md). Create bot, streamed faux reply, a folded reply, Run again
-// and Edit on the last message, the key list, Needs you in the sidebar, reload, new chat, history.
+// and Edit on the last message, the key list, Needs you in the sidebar, reload, the header with no New chat,
+// and an old chat found in the palette.
 import { journey, expect } from "../scripts/lib.mjs";
 
 await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
@@ -131,14 +132,25 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
       timeout: 15_000,
     });
   });
-  await step("New chat clears the transcript", async () => {
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i"))).toHaveCount(0);
+  await step("the header has no New chat or Past chats, and n leaves the chat alone", async () => {
+    await expect(page.getByRole("button", { name: "Start a new chat" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Past chats" })).toHaveCount(0);
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("n");
+    await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i")).first()).toBeVisible();
   });
-  await step("old chat is readable from Chat history", async () => {
-    await page.getByRole("button", { name: "Past chats" }).click();
-    await page
-      .getByTestId("past-chat-item")
+  await step("a chat started elsewhere leaves the old one findable in the palette", async () => {
+    await api.post(`/bots/${botId}/reset`);
+    await page.reload();
+    await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i"))).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: "Command menu" });
+    await palette.getByRole("combobox").fill(`hello ${stamp}`);
+    await palette
+      .getByRole("group", { name: "Past chats" })
+      .getByRole("option")
       .filter({ hasText: `hello ${stamp}` })
       .first()
       .click();

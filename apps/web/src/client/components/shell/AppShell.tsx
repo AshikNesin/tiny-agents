@@ -27,6 +27,9 @@ import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
 import { codeThreadGroup } from "./code-thread-commands";
+import { pastChatGroup } from "./past-chat-commands";
+import { usePastChatsByBot } from "../../queries/bots";
+import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
@@ -61,6 +64,12 @@ export function AppShell() {
   }, [connectCode, disconnectCode]);
 
   const restricted = viewerRole(useViewer()) !== "owner";
+  const paletteOpen = useCommandPaletteStore((s) => s.open);
+  const searchable = useMemo(() => (restricted ? [] : chatBots(bots, true)), [bots, restricted]);
+  const pastChats = usePastChatsByBot(
+    useMemo(() => searchable.map((bot) => bot.id), [searchable]),
+    paletteOpen,
+  );
   useEffect(() => {
     void loadBots();
     void loadModels();
@@ -141,6 +150,7 @@ export function AppShell() {
       ...codeActions,
       ...botGroup,
       ...codeGroup,
+      ...pastChatGroup(searchable, pastChats, navigate),
       {
         heading: "Navigation",
         items: [
@@ -203,6 +213,8 @@ export function AppShell() {
     features,
     restricted,
     pathname,
+    searchable,
+    pastChats,
   ]);
 
   const onSaved = (bot: BotRow) => {

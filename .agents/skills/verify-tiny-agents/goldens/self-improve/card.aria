@@ -33,8 +33,6 @@
   - heading "Improve Bot fixed menu" [level=1]:
     - button "Improve Bot fixed menu": Improve Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today
