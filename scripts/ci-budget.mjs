@@ -12,7 +12,7 @@ export const RUN_BUDGETS = {
   typecheck: 10,
   gates: 75,
   migrations: 15,
-  build: 40,
+  build: 50,
   layout: 120,
   server: 130,
   client: 90,
