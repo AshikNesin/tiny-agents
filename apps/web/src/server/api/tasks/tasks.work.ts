@@ -9,7 +9,7 @@ import { app } from "../../app-root";
 import { bots, codeProjects, db, tasks } from "../../db";
 import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../../../shared/api/tasks";
 import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared/checkin";
-import { WAITING_MARK, splitWaitingLine } from "../../../shared/task-state";
+import { CLOSE_MARK, WAITING_MARK, splitReply } from "../../../shared/task-state";
 import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { complexWorker } from "../code/code.bots";
@@ -17,11 +17,11 @@ import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.
 import { createBot } from "../bots/bots.service";
 import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
-import { routeRequest, type RouteCandidate } from "./tasks.router";
+import { routeRequest, type RecentTask, type RouteCandidate } from "./tasks.router";
 import {
   createTask,
   dismissTask,
-  dismissedTitles,
+  dismissedSuggestions,
   findTaskByConversation,
   listTasks,
   recordTaskWork,
@@ -79,7 +79,7 @@ export function onTasksChanged(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-function announceTasksChanged(): void {
+export function announceTasksChanged(): void {
   for (const listener of Array.from(app().taskListeners)) {
     try {
       listener();
@@ -112,6 +112,17 @@ async function candidates(): Promise<RouteCandidate[]> {
     description: row.description,
     ...(row.repoOwner && row.repoName ? { repo: `${row.repoOwner}/${row.repoName}` } : {}),
   }));
+}
+
+const RECENT_ROUTED = 8;
+
+async function recentTasks(options: readonly RouteCandidate[]): Promise<RecentTask[]> {
+  const names = new Map(options.map((option) => [option.id, option.name]));
+  return (await listTasks())
+    .filter((row) => row.origin === "you" && row.botId !== null && names.has(row.botId))
+    .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, RECENT_ROUTED)
+    .map((row) => ({ title: row.title, bot: names.get(row.botId ?? "") ?? "" }));
 }
 
 async function homeBot(rt: TaskWorkRuntime): Promise<string> {
@@ -165,6 +176,7 @@ export async function handOver(
 ): Promise<TaskHandOverData> {
   const text = input.text.trim();
   let routed: TaskHandOverData["routed"] = "chosen";
+  let alternative: TaskHandOverData["alternative"] = null;
   let botId = input.botId;
   if (botId) {
     const chosen = await db.query.bots.findFirst({
@@ -173,9 +185,12 @@ export async function handOver(
     });
     if (!chosen) throw Boom.notFound("Bot not found");
   } else {
-    botId = await routeRequest(text, await candidates(), host.sideCaller);
-    routed = botId ? "matched" : "fallback";
-    botId ??= await homeBot(host.runtime);
+    const options = await candidates();
+    const route = await routeRequest(text, options, host.sideCaller, await recentTasks(options));
+    routed = route ? "matched" : "fallback";
+    botId = route?.botId ?? (await homeBot(host.runtime));
+    const other = options.find((option) => option.id === route?.alternativeId);
+    if (other) alternative = { id: other.id, name: other.name };
   }
   const title = taskTitle(text);
   const row = await createTask({
@@ -187,7 +202,7 @@ export async function handOver(
   });
   await start(host, row, botId, input.watch ? `${FIRST_LOOK_TEXT}\n\n${text}` : text);
   announceTasksChanged();
-  return { task: await viewTask(await requireTask(row.id), host.runtime), routed };
+  return { task: await viewTask(await requireTask(row.id), host.runtime), routed, alternative };
 }
 
 const SUGGESTION_KEY = "suggestion";
@@ -198,7 +213,7 @@ function requestOf(row: Pick<TaskRow, "title" | "description">): string {
 
 export async function suggestTask(
   host: TasksHost,
-  input: { botId: string; title: string; why: string; start: boolean },
+  input: { botId: string; title: string; why: string; rank: number; start: boolean; held: boolean },
 ): Promise<TaskRow> {
   const row = await createTask({
     title: input.title,
@@ -206,6 +221,8 @@ export async function suggestTask(
     status: input.start ? "in_progress" : "todo",
     botId: input.botId,
     origin: SUGGESTION_KEY,
+    rank: input.rank,
+    held: input.held,
   });
   if (input.start) await start(host, row, input.botId, requestOf(row));
   announceTasksChanged();
@@ -223,9 +240,9 @@ export async function startSuggested(host: TasksHost, id: string): Promise<TaskD
   return viewTask(await requireTask(id), host.runtime);
 }
 
-export async function dismissSuggestion(id: string): Promise<void> {
+export async function dismissSuggestion(id: string, reason: string | null): Promise<void> {
   await requireTask(id);
-  if (!(await dismissTask(id))) {
+  if (!(await dismissTask(id, reason))) {
     throw Boom.conflict("Only a suggestion that has not started can be dismissed");
   }
   announceTasksChanged();
@@ -256,7 +273,7 @@ async function reportFinding(watch: TaskRow & { botId: string }, finding: string
   const title = taskTitle(finding);
   const known = [
     ...(await listTasks()).filter((row) => row.botId === watch.botId).map((row) => row.title),
-    ...(await dismissedTitles(watch.botId)),
+    ...(await dismissedSuggestions(watch.botId, new Date())).map((item) => item.title),
   ];
   if (known.some((other) => sameTitle(other, title))) return;
   const [first = "", ...more] = finding.trim().split("\n");
@@ -316,7 +333,14 @@ export async function moveTask(host: TasksHost, id: string, botId: string): Prom
     : "";
   await db
     .update(tasks)
-    .set({ botId, conversationId: null, result: null, trouble: null, waitingFor: null })
+    .set({
+      botId,
+      conversationId: null,
+      result: null,
+      trouble: null,
+      waitingFor: null,
+      closeProposed: false,
+    })
     .where(eq(tasks.id, id));
   if (row.conversationId !== null) {
     if (row.status === "done") await updateTask(id, { status: "in_progress" });
@@ -337,7 +361,7 @@ async function delegated(id: string): Promise<TaskRow & { botId: string; convers
 export async function replyToTask(host: TasksHost, id: string, text: string): Promise<TaskData> {
   const row = await delegated(id);
   if (row.status === "done") await updateTask(id, { status: "in_progress" });
-  await recordTaskWork(id, { trouble: null, waitingFor: null });
+  await recordTaskWork(id, { trouble: null, waitingFor: null, closeProposed: false });
   await submitToBot(
     row.botId,
     { requestId: `task:${id}:${createId()}`, text: text.trim(), whenBusy: "steer" },
@@ -396,7 +420,7 @@ export async function readTaskThread(host: TasksHost, id: string): Promise<TaskT
     .slice(-THREAD_MESSAGES)
     .map((message) =>
       message.role === "assistant" && !message.failed
-        ? { ...message, text: splitWaitingLine(message.text).text }
+        ? { ...message, text: splitReply(message.text).text }
         : message,
     );
   return { messages, waits: waitsIn(state), busy: state.busy };
@@ -451,8 +475,8 @@ export async function settleTask(
     }
     return;
   }
-  const { text, waitingFor } = splitWaitingLine(last.text);
-  await recordTaskWork(task.id, { result: text || null, trouble: null, waitingFor });
+  const { text, waitingFor, closeProposed } = splitReply(last.text);
+  await recordTaskWork(task.id, { result: text || null, trouble: null, waitingFor, closeProposed });
   announceTasksChanged();
   const waiting =
     host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
@@ -518,6 +542,8 @@ export async function taskContext(conversationId: number): Promise<string | unde
     `owner. When you finish, reply with a short result the owner can check, and say how you ` +
     `checked it. Ask the owner only for what you cannot find out or decide yourself. If the ` +
     `task now waits on someone other than the owner, end your reply with a last line that ` +
-    `starts with "${WAITING_MARK}" and says what you wait for and from whom.${codeGuidance()}`
+    `starts with "${WAITING_MARK}" and says what you wait for and from whom. If instead the ` +
+    `task is finished, you checked the result, and nothing is left for the owner to decide, ` +
+    `end your reply with a last line that is exactly "${CLOSE_MARK}".${codeGuidance()}`
   );
 }

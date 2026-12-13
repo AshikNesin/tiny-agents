@@ -4,6 +4,7 @@ export type CheckinOutcome =
   | "suggested"
   | "repeat"
   | "over_budget"
+  | "held"
   | "no_model"
   | "backed_off";
 
@@ -12,6 +13,18 @@ export const SUGGESTIONS_PER_DAY = 3;
 export const FOLLOW_UP_AFTER_MS = 20 * 60 * 60 * 1000;
 export const FOLLOW_UPS_PER_CHECKIN = 2;
 export const QUIET_AFTER = 3;
+export const HELD_MAX = 6;
+export const DISMISS_REASONS = ["Not relevant", "Already done", "Not now"] as const;
+export type DismissReason = (typeof DISMISS_REASONS)[number];
+const NOT_NOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function offerAgain(reason: string | null, dismissedAt: Date | null, now: Date): boolean {
+  return (
+    reason === "Not now" &&
+    dismissedAt !== null &&
+    now.getTime() - dismissedAt.getTime() >= NOT_NOW_MS
+  );
+}
 const SELF_STARTS_PER_DAY = 20;
 const SELF_STARTS_MAX = 500;
 
@@ -68,7 +81,11 @@ export function startOfLocalDay(now: Date, timeZone: string): Date {
   return new Date(now.getTime() - hour * 3_600_000 - intoHourMs);
 }
 
-export type Verdict = { kind: "nothing" } | { kind: "suggest"; title: string; why: string };
+export type Verdict =
+  | { kind: "nothing" }
+  | { kind: "suggest"; title: string; why: string; rank: number };
+
+const RANKS: Record<string, number> = { low: 0, normal: 1, high: 2 };
 
 const TITLE_CHARS = 120;
 const WHY_CHARS = 300;
@@ -81,7 +98,13 @@ export function parseVerdict(reply: string): Verdict {
   const title = /^SUGGEST:\s*(.+)$/i.exec(lines[0] ?? "")?.[1]?.trim();
   if (!title) return { kind: "nothing" };
   const why = /^WHY:\s*(.+)$/i.exec(lines[1] ?? "")?.[1]?.trim() ?? "";
-  return { kind: "suggest", title: title.slice(0, TITLE_CHARS), why: why.slice(0, WHY_CHARS) };
+  const urgency = /^URGENCY:\s*(\w+)/i.exec(lines[2] ?? "")?.[1]?.toLowerCase() ?? "normal";
+  return {
+    kind: "suggest",
+    title: title.slice(0, TITLE_CHARS),
+    why: why.slice(0, WHY_CHARS),
+    rank: RANKS[urgency] ?? 1,
+  };
 }
 
 export function sameTitle(a: string, b: string): boolean {

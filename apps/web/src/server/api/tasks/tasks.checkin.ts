@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq, isNotNull } from "drizzle-orm";
+import { createNamespaceKv } from "@groot/core/kv";
 import { logger } from "@groot/core/logger";
 import { registerJobHandler } from "@groot/jobs/server/worker";
 import { scheduleJob } from "@groot/jobs/server/queue";
@@ -8,6 +9,7 @@ import { botCheckins, bots, db } from "../../db";
 import {
   FOLLOW_UPS_PER_CHECKIN,
   FOLLOW_UP_AFTER_MS,
+  HELD_MAX,
   QUIET_AFTER,
   SUGGESTIONS_PER_DAY,
   checkinDue,
@@ -18,18 +20,28 @@ import {
   type CheckinOutcome,
 } from "../../../shared/checkin";
 import { startsItsWork, type Autonomy } from "../../../shared/autonomy";
+import { briefOf } from "../../../shared/brief";
 import { conversationRef } from "../bots/bots.conversation";
+import { notifyMorningBrief } from "../notifications/notifications.wiring";
 import { ownerTimeZone } from "../routines/routines.schedule";
 import {
-  dismissedTitles,
+  dismissedSuggestions,
+  heldSuggestions,
   listTasks,
   mayStartItself,
   recordSelfStart,
+  releaseHeld,
   suggestionsSince,
   type TaskRow,
 } from "./tasks.service";
 import { viewTasks } from "./tasks.view";
-import { followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
+import {
+  announceTasksChanged,
+  followUp,
+  lookAgain,
+  suggestTask,
+  type TasksHost,
+} from "./tasks.work";
 
 const CHECKIN_JOB = "tasks-checkin";
 const EVERY_TEN_MINUTES = "*/10 * * * *";
@@ -44,9 +56,11 @@ const SYSTEM =
   "instructions, your open tasks, what you finished lately, what the owner said to you " +
   "lately, and suggestions the owner already dismissed. Decide whether one piece of work is " +
   "worth suggesting now. Suggest only work the owner asked for or clearly needs, that is not " +
-  "already an open task, and that was not dismissed. When nothing qualifies, reply with only " +
-  "NOTHING. Otherwise reply with exactly two lines: `SUGGEST: <a short task title>` and " +
-  "`WHY: <one sentence saying what makes it worth doing now>`.";
+  "already an open task, and that was not dismissed. A dismissed suggestion may carry the " +
+  "owner's reason; do not suggest anything like it again. When nothing qualifies, reply with " +
+  "only NOTHING. Otherwise reply with exactly three lines: `SUGGEST: <a short task title>`, " +
+  "`WHY: <one sentence saying what makes it worth doing now>` and " +
+  "`URGENCY: <high, normal or low>`.";
 
 interface CheckinBot {
   id: string;
@@ -62,6 +76,7 @@ interface Gathered {
   finished: string[];
   dismissed: string[];
   said: string[];
+  sources: string[];
 }
 
 async function gather(host: TasksHost, bot: CheckinBot, now: Date): Promise<Gathered> {
@@ -78,7 +93,10 @@ async function gather(host: TasksHost, bot: CheckinBot, now: Date): Promise<Gath
           task.completedAt !== null && now.getTime() - task.completedAt.getTime() < RECENT_MS,
       )
       .map((task) => task.title),
-    dismissed: await dismissedTitles(bot.id),
+    dismissed: (await dismissedSuggestions(bot.id, now)).map((item) =>
+      item.reason ? `${item.title} (dismissed: ${item.reason})` : item.title,
+    ),
+    sources: [],
     said: chat.messages
       .filter((message) => message.role === "user" && !message.peer && message.text.trim())
       .slice(-SAID_KEPT)
@@ -181,9 +199,9 @@ export async function checkIn(
   if (last && last.quiet >= QUIET_AFTER && last.checkedAt >= dayStart) {
     return done("backed_off", unseen);
   }
-  if ((await suggestionsSince(dayStart)) >= SUGGESTIONS_PER_DAY) {
-    return done("over_budget", unseen);
-  }
+  const overBudget = (await suggestionsSince(dayStart)) >= SUGGESTIONS_PER_DAY;
+  const held = await heldSuggestions();
+  if (overBudget && held.length >= HELD_MAX) return done("over_budget", unseen);
   const reply = await host.sideCaller?.complete({
     role: "chat_title",
     system: SYSTEM,
@@ -195,10 +213,18 @@ export async function checkIn(
   if (reply === undefined) return done("no_model", unseen);
   const verdict = parseVerdict(reply);
   if (verdict.kind === "nothing") return done("nothing");
-  const known = [...gathered.open.map((task) => task.title), ...gathered.dismissed];
+  const known = [
+    ...gathered.open.map((task) => task.title),
+    ...(await dismissedSuggestions(bot.id, now)).map((item) => item.title),
+    ...held.map((item) => item.title),
+  ];
   if (known.some((title) => sameTitle(title, verdict.title))) return done("repeat");
+  if (overBudget) {
+    await suggestTask(host, { ...verdict, botId: bot.id, start: false, held: true });
+    return done("held");
+  }
   const start = startsItsWork(bot.autonomy) && (await mayStartItself(dayStart));
-  await suggestTask(host, { botId: bot.id, title: verdict.title, why: verdict.why, start });
+  await suggestTask(host, { ...verdict, botId: bot.id, start, held: false });
   if (start) await recordSelfStart(bot.id, "suggestion", now);
   return done("suggested", digestOf(await gather(host, bot, now)));
 }
@@ -261,10 +287,32 @@ export async function tickCheckins(
   }
 }
 
+const briefs = () => createNamespaceKv("TASKS");
+const BRIEF_DAY = "briefDay";
+
+export async function tickMorning(
+  host: TasksHost,
+  now: Date = new Date(),
+  timeZone: string = ownerTimeZone(),
+  notify: (text: string, day: string) => void = notifyMorningBrief,
+): Promise<string | undefined> {
+  if (latestSlot(now, timeZone) === null) return undefined;
+  const dayStart = startOfLocalDay(now, timeZone);
+  const day = dayStart.toISOString();
+  if ((await briefs().get<string>(BRIEF_DAY)) === day) return undefined;
+  await briefs().set(BRIEF_DAY, day);
+  const room = SUGGESTIONS_PER_DAY - (await suggestionsSince(dayStart));
+  if ((await releaseHeld(room, now)) > 0) announceTasksChanged();
+  const text = briefOf(await viewTasks(await listTasks(), host.runtime), now.getTime());
+  if (text) notify(text, day);
+  return text;
+}
+
 export function registerCheckinJobs(): void {
   registerJobHandler(CHECKIN_JOB, async () => {
     const host = app().tasksHost;
     if (!host) return;
+    await tickMorning(host);
     await tickCheckins(host);
     await tickWatches(host);
   });

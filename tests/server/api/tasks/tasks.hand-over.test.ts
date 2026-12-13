@@ -368,6 +368,54 @@ describe("handing a task over", () => {
     expect(flagged).toEqual([{ id: fallback.id }]);
   });
 
+  it("marks a finished task as proposed to close, until the owner replies on it", async () => {
+    await open({
+      reply: (text) =>
+        text === "Renew the domain" ? "Renewed it until 2028.\n\nREADY TO CLOSE" : "Looking again.",
+    });
+    const ops = await bot("Ops");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Renew the domain", botId: ops.id },
+    });
+    const id = handed.body.data!.task.id;
+
+    const finished = await until(async () => {
+      const row = await task(id);
+      return row.result ? row : undefined;
+    }, "the task to report");
+    expect(finished).toMatchObject({
+      state: "review",
+      result: "Renewed it until 2028.",
+      closeProposed: true,
+    });
+    expect((await thread(id)).messages.at(-1)!.text).toBe("Renewed it until 2028.");
+
+    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Check the invoice too" } });
+    const again = await until(async () => {
+      const row = await task(id);
+      return row.result === "Looking again." ? row : undefined;
+    }, "the second report");
+    expect(again.closeProposed).toBe(false);
+  });
+
+  it("offers the router's second pick as the other bot the task could move to", async () => {
+    await open({ reply: () => "On it." }, "2,1");
+    const site = await bot("Website", "Maintains the site");
+    const docs = await bot("Docs", "Writes the documentation");
+
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Fix the typo on the pricing page" },
+    });
+
+    expect(handed.body.data).toMatchObject({
+      routed: "matched",
+      task: { bot: { id: docs.id, name: "Docs" } },
+      alternative: { id: site.id, name: "Website" },
+    });
+  });
+
   it("refuses a reply on a to-do no bot holds", async () => {
     await open({});
     const made = await call<Task>("/tasks", { method: "POST", json: { title: "Buy milk" } });

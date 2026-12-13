@@ -61,6 +61,8 @@ fun handedLine(botName: String?, routed: String): String {
     }
 }
 
+val DISMISS_REASONS = listOf("Not relevant", "Already done", "Not now")
+
 data class AutonomyLevel(val key: String, val label: String, val hint: String)
 
 val AUTONOMY_LEVELS = listOf(

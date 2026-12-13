@@ -39,6 +39,7 @@ function task(overrides: Partial<Task>): Task {
     result: null,
     trouble: null,
     waitingFor: null,
+    closeProposed: false,
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
@@ -108,7 +109,11 @@ describe("Tasks page", () => {
 
   it("hands what you typed to a bot and lets the server pick which", async () => {
     tasksAre([]);
-    api.post("/tasks/hand-over", () => ({ task: handed({}), routed: "matched" }));
+    api.post("/tasks/hand-over", () => ({
+      task: handed({}),
+      routed: "matched",
+      alternative: null,
+    }));
     const user = userEvent.setup();
     mount();
 
@@ -341,6 +346,83 @@ describe("Tasks page", () => {
     expect(api.sent("POST", "/tasks/t5/start")).toHaveLength(1);
   });
 
+  it("dismisses a suggestion with a reason the bot keeps", async () => {
+    tasksAre([
+      handed({
+        id: "t6",
+        title: "Chase the invoice",
+        status: "todo",
+        conversationId: null,
+        origin: "suggestion",
+        state: "suggested",
+      }),
+    ]);
+    api.post("/tasks/t6/dismiss", () => ({ deleted: true }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: 'Dismiss "Chase the invoice" with a reason' }),
+    );
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Not relevant",
+      "Already done",
+      "Not now",
+    ]);
+    await user.click(await screen.findByRole("menuitem", { name: "Already done" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t6/dismiss").map((request) => request.body)).toEqual([
+        { reason: "Already done" },
+      ]),
+    );
+  });
+
+  it("closes in one tap a task its bot proposed to close", async () => {
+    tasksAre([
+      handed({ state: "review", result: "Renewed until 2028", closeProposed: true }),
+      handed({ id: "t2", title: "Compare laptops", state: "review", result: "The 14 inch one" }),
+    ]);
+    api.patch("/tasks/:id", () => handed({ status: "done", state: "done" }));
+    const user = userEvent.setup();
+    mount();
+
+    const review = await section("Ready for review");
+    expect(within(review).queryByRole("button", { name: 'Close "Compare laptops"' })).toBeNull();
+    await user.click(within(review).getByRole("button", { name: 'Close "Book my flight"' }));
+
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
+        { status: "done" },
+      ]),
+    );
+  });
+
+  it("offers to move a routed task to the other bot that fit", async () => {
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({}),
+      routed: "matched",
+      alternative: { id: "b2", name: "Books" },
+    }));
+    api.post("/tasks/:id/move", () => handed({ bot: { id: "b2", name: "Books" } }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.type(
+      await screen.findByLabelText("What do you want done?"),
+      "Book my flight{Enter}",
+    );
+    await user.click(await screen.findByRole("button", { name: "Move to Books" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/move").map((request) => request.body)).toEqual([
+        { botId: "b2" },
+      ]),
+    );
+    expect(await screen.findByText("Moved to Books")).toBeInTheDocument();
+  });
+
   it("opens with a brief of where things stand", async () => {
     tasksAre([
       handed({ id: "t1", state: "needs_you", waits: { approvals: 1, questions: 0 } }),
@@ -399,6 +481,7 @@ describe("Tasks page", () => {
     api.post("/tasks/hand-over", () => ({
       task: handed({ origin: "watch", title: "New invoices in the inbox" }),
       routed: "matched",
+      alternative: null,
     }));
     const user = userEvent.setup();
     mount();

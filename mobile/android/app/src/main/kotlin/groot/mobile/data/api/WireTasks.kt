@@ -29,6 +29,7 @@ data class OwnerTask(
     val result: String? = null,
     val trouble: String? = null,
     val waitingFor: String? = null,
+    val closeProposed: Boolean = false,
     val approvals: Int = 0,
     val questions: Int = 0,
     val code: List<TaskCodeRun> = emptyList(),
@@ -54,6 +55,7 @@ data class OwnerTask(
                 result = json.stringOrNull("result"),
                 trouble = json.stringOrNull("trouble"),
                 waitingFor = json.stringOrNull("waitingFor"),
+                closeProposed = json.bool("closeProposed"),
                 approvals = waits?.int("approvals") ?: 0,
                 questions = waits?.int("questions") ?: 0,
                 code = json.arr("code").mapObjects(TaskCodeRun::from),
@@ -62,11 +64,14 @@ data class OwnerTask(
     }
 }
 
-data class TaskHandOver(val task: OwnerTask, val routed: String) {
+data class TaskBotRef(val id: String, val name: String)
+
+data class TaskHandOver(val task: OwnerTask, val routed: String, val alternative: TaskBotRef? = null) {
     companion object {
         fun from(json: JSONObject) = TaskHandOver(
             task = OwnerTask.from(json.objOrNull("task") ?: JSONObject()),
             routed = json.string("routed", "chosen"),
+            alternative = json.objOrNull("alternative")?.let { TaskBotRef(it.string("id"), it.string("name")) },
         )
     }
 }

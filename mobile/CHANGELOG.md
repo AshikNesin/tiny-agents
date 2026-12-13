@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0
+
+### Minor Changes
+
+- Close a finished task in one tap, dismiss with a reason, and move a task to the other bot that fits
+
 ## 0.27.0
 
 ### Minor Changes

@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
+import { createNamespaceKv } from "@groot/core/kv";
 import { bots, db, tasks } from "../../../../apps/web/src/server/db";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
-import { checkIn, tickCheckins } from "../../../../apps/web/src/server/api/tasks/tasks.checkin";
+import {
+  checkIn,
+  tickCheckins,
+  tickMorning,
+} from "../../../../apps/web/src/server/api/tasks/tasks.checkin";
 import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import {
   checkinDue,
@@ -60,7 +65,13 @@ describe("the check-in verdict", () => {
       kind: "suggest",
       title: "Draft the launch post",
       why: "You asked for it last week.",
+      rank: 1,
     });
+    expect(parseVerdict("SUGGEST: Renew the domain\nWHY: It lapses.\nURGENCY: high")).toMatchObject(
+      {
+        rank: 2,
+      },
+    );
   });
 
   it("takes anything else as nothing to do", () => {
@@ -90,6 +101,7 @@ async function open(
 ) {
   const runtime = await openAppRuntime({ reply: model });
   await resetAppTables();
+  await createNamespaceKv("TASKS").delete("briefDay");
   asked = [];
   const sideCaller: SideCaller = {
     complete: async (request) => {
@@ -200,7 +212,127 @@ describe("a bot's check-in", () => {
     expect(await listed()).toEqual([]);
   });
 
-  it("stops suggesting after three suggestions in a day, without asking a model", async () => {
+  it("holds a suggestion past the day's three, and offers the most urgent held ones next morning", async () => {
+    let reply = "SUGGEST: Tidy the changelog\nWHY: It is out of date.\nURGENCY: low";
+    await open(() => reply);
+    const marketing = await bot("Marketing", "look");
+    await db.insert(tasks).values(
+      ["One", "Two", "Three"].map((title) => ({
+        title,
+        botId: marketing.id,
+        origin: "suggestion" as const,
+        createdAt: new Date("2026-12-14T09:00:00Z"),
+      })),
+    );
+
+    expect((await check(marketing, NOON)).outcome).toBe("held");
+    reply = "SUGGEST: Renew the domain\nWHY: It lapses on Friday.\nURGENCY: high";
+    await db.insert(tasks).values({
+      title: "Changed",
+      botId: marketing.id,
+      status: "done",
+      completedAt: new Date("2026-12-10T09:00:00Z"),
+    });
+    expect((await check(marketing, AFTERNOON)).outcome).toBe("held");
+    expect((await listed()).map((row) => row.title).sort()).toEqual([
+      "Changed",
+      "One",
+      "Three",
+      "Two",
+    ]);
+
+    await db.delete(tasks).where(eq(tasks.title, "One"));
+    await db.delete(tasks).where(eq(tasks.title, "Two"));
+    const pushed: string[] = [];
+    const brief = await tickMorning(tasksHost(), new Date("2026-12-15T08:05:00Z"), "UTC", (text) =>
+      pushed.push(text),
+    );
+
+    expect(brief).toBe("3 suggested");
+    expect(pushed).toEqual(["3 suggested"]);
+    expect(
+      (await listed()).filter((row) => row.state === "suggested").map((row) => row.title),
+    ).toEqual(expect.arrayContaining(["Renew the domain", "Tidy the changelog", "Three"]));
+    expect(
+      await tickMorning(tasksHost(), new Date("2026-12-15T09:00:00Z"), "UTC", (text) =>
+        pushed.push(text),
+      ),
+    ).toBeUndefined();
+    expect(pushed).toHaveLength(1);
+  });
+
+  it("releases only as many held suggestions as the day has room for, most urgent first", async () => {
+    await open(() => "NOTHING");
+    const marketing = await bot("Marketing", "look");
+    await db.insert(tasks).values(
+      [
+        ["Low", 0],
+        ["High", 2],
+        ["Normal A", 1],
+        ["Normal B", 1],
+      ].map(([title, rank], index) => ({
+        title: String(title),
+        rank: Number(rank),
+        held: true,
+        botId: marketing.id,
+        origin: "suggestion" as const,
+        createdAt: new Date(Date.UTC(2026, 11, 14, 9, index)),
+      })),
+    );
+
+    await tickMorning(tasksHost(), new Date("2026-12-15T08:05:00Z"), "UTC", () => {});
+
+    expect((await listed()).map((row) => row.title).sort()).toEqual([
+      "High",
+      "Normal A",
+      "Normal B",
+    ]);
+  });
+
+  it("sends no brief on a day with nothing to say, and none before the morning", async () => {
+    await open(() => "NOTHING");
+    const pushed: string[] = [];
+    const push = (text: string) => pushed.push(text);
+
+    expect(
+      await tickMorning(tasksHost(), new Date("2026-12-15T03:00:00Z"), "UTC", push),
+    ).toBeUndefined();
+    expect(await tickMorning(tasksHost(), new Date("2026-12-15T08:05:00Z"), "UTC", push)).toBe("");
+    expect(pushed).toEqual([]);
+  });
+
+  it("remembers why a suggestion was dismissed, and offers a 'Not now' one again after a week", async () => {
+    await open(() => SUGGESTION);
+    const marketing = await bot("Marketing", "look");
+    await check(marketing, NOON);
+    const [suggested] = await listed();
+
+    const dismissed = await call(`/tasks/${suggested!.id}/dismiss`, {
+      method: "POST",
+      json: { reason: "Not now" },
+    });
+
+    expect(dismissed.status).toBe(200);
+    await db
+      .update(tasks)
+      .set({ dismissedAt: new Date("2026-12-14T12:30:00Z") })
+      .where(eq(tasks.id, suggested!.id));
+    expect((await check(marketing, AFTERNOON)).outcome).toBe("repeat");
+    expect(asked[1]).toContain(
+      "Dismissed suggestions:\n- Draft the launch post (dismissed: Not now)",
+    );
+    await db
+      .update(tasks)
+      .set({ dismissedAt: new Date("2026-12-01T00:00:00Z") })
+      .where(eq(tasks.id, suggested!.id));
+    expect((await check(marketing, new Date("2026-12-14T17:05:00Z"))).outcome).toBe("suggested");
+    expect(
+      (await call(`/tasks/${suggested!.id}/dismiss`, { method: "POST", json: { reason: "Bad" } }))
+        .status,
+    ).toBe(400);
+  });
+
+  it("stops suggesting once six suggestions are held, without asking a model", async () => {
     await open(() => SUGGESTION);
     const marketing = await bot("Marketing", "look");
     await db.insert(tasks).values(
@@ -209,6 +341,14 @@ describe("a bot's check-in", () => {
         botId: marketing.id,
         origin: "suggestion" as const,
         createdAt: new Date("2026-12-14T09:00:00Z"),
+      })),
+    );
+    await db.insert(tasks).values(
+      ["H1", "H2", "H3", "H4", "H5", "H6"].map((title) => ({
+        title,
+        held: true,
+        botId: marketing.id,
+        origin: "suggestion" as const,
       })),
     );
 
