@@ -8,6 +8,7 @@ import {
   Circle,
   Code2,
   Flag,
+  GitPullRequest,
   Lightbulb,
   ListTodo,
   MessageSquare,
@@ -25,8 +26,16 @@ import { taskStateLabels } from "../../../shared/task-state";
 import { statusTextClass } from "../../components/MachineStatusBadge";
 import { threadPath } from "../../lib/code/api";
 import { statusLine } from "../../lib/code/list";
+import { reviewPath } from "../../lib/code/projects";
 import { errorMessage } from "../../lib/errors";
-import { botLine, briefOf, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
+import {
+  botLine,
+  briefOf,
+  reviewLine,
+  taskLine,
+  type InboxRow,
+  type InboxSection,
+} from "../../lib/task-inbox";
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
@@ -416,13 +425,21 @@ function InboxItem({
           line: botLine(row.bot),
           where: "Chat",
         }
-      : {
-          to: threadPath(row.thread.id),
-          icon: Code2,
-          title: row.thread.title,
-          line: statusLine(row.thread),
-          where: "Code",
-        };
+      : row.kind === "review"
+        ? {
+            to: reviewPath(row.review.id),
+            icon: GitPullRequest,
+            title: row.review.title,
+            line: reviewLine(row.review),
+            where: "Review",
+          }
+        : {
+            to: threadPath(row.thread.id),
+            icon: Code2,
+            title: row.thread.title,
+            line: statusLine(row.thread),
+            where: "Code",
+          };
   return (
     <li>
       <Link to={link.to} className={ROW}>

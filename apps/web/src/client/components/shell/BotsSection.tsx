@@ -54,7 +54,7 @@ function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
   return null;
 }
 
-export function BotRow({
+function BotRow({
   bot,
   active,
   onNavigate,
@@ -138,7 +138,7 @@ export function BotRow({
   );
 }
 
-export function GroupLabel({ children }: { children: string }) {
+function GroupLabel({ children }: { children: string }) {
   return <p className="text-fg-tertiary px-1.5 pt-1.5 pb-1 text-[11px] select-none">{children}</p>;
 }
 

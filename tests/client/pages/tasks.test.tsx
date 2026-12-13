@@ -7,7 +7,9 @@ import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
 import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
+import type { HarnessInfo } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type {
   Task,
   TaskCreateBody,
@@ -100,7 +102,7 @@ describe("Tasks page", () => {
   beforeEach(() => {
     api = fakeApi();
     useBotsStore.setState({ bots: [bot("b1", "Travel")] });
-    useCodeStore.setState({ threads: null });
+    useCodeStore.setState({ threads: null, harnesses: null });
   });
 
   it("hands what you typed to a bot and lets the server pick which", async () => {
@@ -272,5 +274,45 @@ describe("Tasks page", () => {
     expect(await screen.findByLabelText("Brief")).toHaveTextContent(
       "1 need you · 1 ready for review · 1 waiting on someone else",
     );
+  });
+
+  it("lists a pull request review beside the tasks and opens it in Code", async () => {
+    tasksAre([]);
+    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
+    api.get("/code/reviews", (): PullReviewView[] => [
+      {
+        id: "r1",
+        key: "acme/site#12",
+        projectId: "p1",
+        repo: "acme/site",
+        number: 12,
+        url: "https://example.test/acme/site/pull/12",
+        title: "Fix the checkout total",
+        author: "priya",
+        headRef: "fix",
+        baseRef: "main",
+        headSha: "abc",
+        fromFork: false,
+        mine: false,
+        reviewedSha: null,
+        threadId: null,
+        codingThreadId: null,
+        worktreeThreadId: null,
+        assistant: null,
+        archived: false,
+        updatedAt: "2026-10-01T00:00:00.000Z",
+        brief: null,
+        reviewing: false,
+        findings: [],
+      },
+    ]);
+    mount();
+
+    const review = await section("Ready for review");
+    expect(within(review).getByRole("link", { name: /^Fix the checkout total/ })).toHaveAttribute(
+      "href",
+      "/code/reviews/r1",
+    );
+    expect(within(review).getByText("acme/site#12 by priya")).toBeInTheDocument();
   });
 });
