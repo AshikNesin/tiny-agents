@@ -1,98 +1,48 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ListTree, Pencil, RefreshCw } from "lucide-react";
 import { Button, Checkbox, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
-import {
-  parseDiffFromFile,
-  type CodeViewDiffItem,
-  type DiffLineAnnotation,
-  type FileDiffMetadata,
-  type SelectedLineRange,
-} from "@pierre/diffs";
+import { parseDiffFromFile, type CodeViewDiffItem, type FileDiffMetadata } from "@pierre/diffs";
 import { CodeView, type CodeViewHandle, type CodeViewReactOptions } from "@pierre/diffs/react";
 import { Spinner } from "../../components/ui/spinner";
-import { fileCommenting, type ThreadCommenting } from "../../lib/code/comments";
 import type { ReviewFileDiff } from "../../../shared/api/code";
-import type { FileConversations } from "./PullThreads";
-import { FileListPane } from "./ResizablePane";
 import { LightEditor } from "./LightEditor";
-import {
-  Composer,
-  SavedComment,
-  SIDE,
-  UNSHOWABLE_TEXT,
-  rowsOf,
-  toSelection,
-  useBaseOptions,
-  type CommentTarget,
-  type LineComment,
-  type LineSelection,
-  type Row,
-} from "./UnifiedDiff";
-import { CommentList, DiffStats, Sidebar } from "./DiffSidebar";
+import { UNSHOWABLE_TEXT, useBaseOptions } from "./UnifiedDiff";
+import { DiffStats, Sidebar } from "./DiffSidebar";
 import { Tree } from "./DiffTree";
-import type { CollapseAll, DiffStyle } from "./use-diff-view";
 import { ids, useFileDiffs } from "./use-file-diffs";
 import type { FileStatus, WorkspaceFile } from "./workspace-file";
-
-type Note =
-  | { kind: "comment"; comment: LineComment }
-  | { kind: "composer" }
-  | { kind: "note"; id: string };
 
 export function DiffWorkspace<F extends WorkspaceFile>({
   files,
   error,
   scopeKey,
   read,
-  layout,
-  diffStyle,
-  collapse = null,
   onViewed,
   canEdit,
   onSave,
-  commenting,
-  github,
-  conversations,
-  onAskedAssistant,
   scope,
   actions,
   empty,
   onRefresh,
-  drawer: outerDrawer,
-  testId = "code-review",
 }: {
   files: F[] | null;
   error?: string | null;
   scopeKey: string;
   read(path: string): Promise<ReviewFileDiff>;
-  layout: "page" | "panel";
-  diffStyle: DiffStyle;
-  collapse?: CollapseAll;
   onViewed?: (file: F, viewed: boolean) => void;
   canEdit?: (file: F) => boolean;
   onSave?: (path: string, original: string, content: string) => Promise<void>;
-  commenting?: ThreadCommenting;
-  github?: ThreadCommenting;
-  conversations?: (path: string) => FileConversations;
-  onAskedAssistant?: () => void;
   scope?: ReactNode;
   actions?: ReactNode;
   empty: ReactNode;
   onRefresh(): void;
-  drawer?: { open: boolean; onOpenChange(open: boolean): void };
-  testId?: string;
 }) {
-  const [ownDrawer, setOwnDrawer] = useState(false);
-  const drawer = useMemo(
-    () => outerDrawer ?? { open: ownDrawer, onOpenChange: setOwnDrawer },
-    [outerDrawer, ownDrawer],
-  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const viewable = Boolean(onViewed);
-  const [tab, setTab] = useState<"files" | "comments">("files");
   const [hidden, setHidden] = useState<Set<FileStatus>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
-  const view = useRef<CodeViewHandle<Note, undefined>>(null);
+  const view = useRef<CodeViewHandle<undefined, undefined>>(null);
 
   const listed = useMemo(() => (files ?? []).filter((f) => !hidden.has(f.status)), [files, hidden]);
 
@@ -102,11 +52,6 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     [folded, viewable],
   );
   const fold = (path: string, value: boolean) => setFolded((m) => new Map(m).set(path, value));
-  useEffect(() => {
-    if (!collapse || !files) return;
-    setFolded(new Map(files.map((f) => [f.path, collapse.all])));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapse]);
 
   const diffs = useFileDiffs(scopeKey, listed, isFolded, read);
 
@@ -116,133 +61,33 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     onViewed?.(file, viewed);
   };
 
-  const jump = useCallback(
-    (path: string, line?: { side: "old" | "new"; line: number }) => {
-      setFolded((m) => (m.get(path) === false ? m : new Map(m).set(path, false)));
-      drawer.onOpenChange(false);
-      requestAnimationFrame(() =>
-        view.current?.scrollTo(
-          line
-            ? {
-                type: "line",
-                id: path,
-                lineNumber: line.line,
-                side: SIDE[line.side],
-                align: "center",
-              }
-            : { type: "item", id: path, align: "start" },
-        ),
-      );
-    },
-    [drawer],
-  );
+  const jump = useCallback((path: string) => {
+    setFolded((m) => (m.get(path) === false ? m : new Map(m).set(path, false)));
+    setDrawerOpen(false);
+    requestAnimationFrame(() => view.current?.scrollTo({ type: "item", id: path, align: "start" }));
+  }, []);
 
-  const [selection, setSelection] = useState<{
-    path: string;
-    lines: LineSelection;
-  } | null>(null);
-  const [selectionScope, setSelectionScope] = useState(scopeKey);
-  if (selectionScope !== scopeKey) {
-    setSelectionScope(scopeKey);
-    setSelection(null);
-  }
-  const [dragging, setDragging] = useState(false);
-  const [draft, setDraft] = useState("");
-  const current = useRef(selection);
-  useEffect(() => {
-    current.current = selection;
-  }, [selection]);
-  const rows = useRef(new WeakMap<ReviewFileDiff, Row[] | null>());
-  const rowsFor = useCallback(
-    (path: string): Row[] | null => {
-      const d = diffs.get(path);
-      if (!d) return null;
-      if (!rows.current.has(d)) rows.current.set(d, rowsOf(d.oldContent, d.newContent));
-      return rows.current.get(d) ?? null;
-    },
-    [diffs],
-  );
-
-  const takes = Boolean(commenting);
   const base = useBaseOptions();
-  const options = useMemo<CodeViewReactOptions<Note, undefined>>(() => {
-    const take = (range: SelectedLineRange | null, path: string) => {
-      if (!range) return;
-      const r = rowsFor(path);
-      if (!r) return;
-      const next = toSelection(range, r);
-      const prev = current.current;
-      const widened =
-        prev &&
-        prev.path === path &&
-        prev.lines.side === next.side &&
-        next.from <= prev.lines.from &&
-        next.to >= prev.lines.to;
-      if (!widened) setDraft("");
-      current.current = { path, lines: next };
-      setSelection({ path, lines: next });
-    };
-    type Context = { item: { id: string } };
-    return {
+  const options = useMemo<CodeViewReactOptions<undefined, undefined>>(
+    () => ({
       theme: base.theme,
       themeType: base.themeType,
-      diffStyle,
-      overflow: diffStyle === "split" ? "scroll" : "wrap",
+      diffStyle: "unified",
+      overflow: "wrap",
       lineDiffType: "word",
       hunkSeparators: "line-info",
       stickyHeaders: true,
       lineHoverHighlight: "number",
       layout: { paddingTop: 0, gap: 1, paddingBottom: 0 },
       unsafeCSS: `${base.unsafeCSS}\n${DIFF_CSS}`,
-      ...(takes
-        ? {
-            enableLineSelection: true,
-            enableGutterUtility: true,
-            onGutterUtilityClick: (range: SelectedLineRange, context: Context) =>
-              take(range, context.item.id),
-            onLineSelectionStart: () => setDragging(true),
-            onLineSelectionChange: (range: SelectedLineRange | null, context: Context) =>
-              take(range, context.item.id),
-            onLineSelectionEnd: (range: SelectedLineRange | null, context: Context) => {
-              take(range, context.item.id);
-              setDragging(false);
-            },
-          }
-        : {}),
-    };
-  }, [base, diffStyle, takes, rowsFor]);
-
-  const perFile = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof fileCommenting>>();
-    for (const f of listed) {
-      const d = diffs.get(f.path);
-      map.set(
-        f.path,
-        fileCommenting(
-          commenting,
-          {
-            path: f.path,
-            oldContent: d?.oldContent ?? "",
-            newContent: d?.newContent ?? "",
-          },
-          github,
-        ),
-      );
-    }
-    return map;
-  }, [listed, diffs, commenting, github]);
-
-  const noteNodes = useMemo(() => {
-    const map = new Map<string, ReactNode>();
-    for (const f of listed)
-      for (const n of conversations?.(f.path).notes ?? []) map.set(n.id, n.node);
-    return map;
-  }, [listed, conversations]);
+    }),
+    [base],
+  );
 
   const versions = useRef(new Map<string, { sig: string; version: number }>());
   const parsed = useRef(new WeakMap<ReviewFileDiff, FileDiffMetadata>());
   const items = useMemo(() => {
-    return listed.map((f): CodeViewDiffItem<Note> => {
+    return listed.map((f): CodeViewDiffItem<undefined> => {
       const d = diffs.get(f.path);
       const folded = isFolded(f);
       const showable = d && !d.unshowable;
@@ -255,36 +100,7 @@ export function DiffWorkspace<F extends WorkspaceFile>({
         if (showable) parsed.current.set(d, fileDiff);
       }
       const key = showable ? `${ids.get(d)}` : "empty";
-      const annotations: DiffLineAnnotation<Note>[] = [];
-      if (showable) {
-        for (const n of conversations?.(f.path).notes ?? [])
-          annotations.push({
-            side: SIDE[n.side],
-            lineNumber: n.line,
-            metadata: { kind: "note", id: n.id },
-          });
-        for (const c of perFile.get(f.path)?.comments ?? [])
-          annotations.push({
-            side: SIDE[c.side],
-            lineNumber: c.endLine,
-            metadata: { kind: "comment", comment: c },
-          });
-        if (selection?.path === f.path && !dragging)
-          annotations.push({
-            side: SIDE[selection.lines.side],
-            lineNumber: selection.lines.to,
-            metadata: { kind: "composer" },
-          });
-      }
-      const sig = `${key}|${folded}|${annotations
-        .map((a) =>
-          a.metadata.kind === "comment"
-            ? `c${a.metadata.comment.id}`
-            : a.metadata.kind === "note"
-              ? `n${a.metadata.id}:${String(noteNodes.has(a.metadata.id))}`
-              : `s${a.lineNumber}`,
-        )
-        .join(",")}`;
+      const sig = `${key}|${folded}`;
       const seen = versions.current.get(f.path);
       const version = !seen ? 0 : seen.sig === sig ? seen.version : seen.version + 1;
       versions.current.set(f.path, { sig, version });
@@ -292,12 +108,11 @@ export function DiffWorkspace<F extends WorkspaceFile>({
         id: f.path,
         type: "diff",
         fileDiff,
-        annotations,
         collapsed: folded || !showable,
         version,
       };
     });
-  }, [listed, diffs, isFolded, conversations, perFile, selection, dragging, noteNodes]);
+  }, [listed, diffs, isFolded]);
 
   const byPath = useMemo(() => new Map(listed.map((f) => [f.path, f])), [listed]);
 
@@ -309,22 +124,11 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     }),
     { add: 0, del: 0, viewed: 0 },
   );
-  const commentCount =
-    (commenting?.comments.length ?? 0) +
-    (github?.comments.length ?? 0) +
-    listed.reduce((n, f) => n + (conversations?.(f.path).notes.length ?? 0), 0);
-
-  const panel = layout === "panel";
   const sidebar = (
     <Sidebar
-      tab={tab}
-      onTab={setTab}
-      commentCount={commentCount}
       hidden={hidden}
       onHidden={setHidden}
-      onClose={drawer.open ? () => drawer.onOpenChange(false) : undefined}
-      scopePicker={panel ? null : scope}
-      actions={panel ? null : actions}
+      onClose={drawerOpen ? () => setDrawerOpen(false) : undefined}
       footer={
         files && (
           <DiffStats
@@ -337,15 +141,11 @@ export function DiffWorkspace<F extends WorkspaceFile>({
         )
       }
     >
-      {tab === "files" ? (
-        files && listed.length > 0 ? (
-          <Tree files={listed} viewable={viewable} onOpen={(path) => jump(path)} />
-        ) : files && files.length > 0 ? (
-          <p className="text-muted-foreground p-4 text-xs">No files match the filter.</p>
-        ) : null
-      ) : (
-        <CommentList files={listed} perFile={perFile} conversations={conversations} onJump={jump} />
-      )}
+      {files && listed.length > 0 ? (
+        <Tree files={listed} viewable={viewable} onOpen={(path) => jump(path)} />
+      ) : files && files.length > 0 ? (
+        <p className="text-muted-foreground p-4 text-xs">No files match the filter.</p>
+      ) : null}
     </Sidebar>
   );
 
@@ -365,23 +165,11 @@ export function DiffWorkspace<F extends WorkspaceFile>({
       ) : files.length === 0 ? (
         empty
       ) : (
-        <CodeView<Note, undefined>
+        <CodeView<undefined, undefined>
           ref={view}
           items={items}
           options={options}
           className="min-h-0 flex-1 overflow-auto"
-          selectedLines={
-            selection
-              ? {
-                  id: selection.path,
-                  range: {
-                    start: selection.lines.from,
-                    end: selection.lines.to,
-                    side: SIDE[selection.lines.side],
-                  },
-                }
-              : null
-          }
           renderHeaderPrefix={(item) => {
             const f = byPath.get(item.id);
             if (!f) return null;
@@ -436,45 +224,9 @@ export function DiffWorkspace<F extends WorkspaceFile>({
                       onCheckedChange={() => toggleViewed(f)}
                       aria-label={`Viewed ${f.path}`}
                     />
-                    <span className={panel ? "hidden" : "hidden sm:inline"}>Viewed</span>
                   </label>
                 )}
               </span>
-            );
-          }}
-          renderAnnotation={(annotation, _fileDiff, item) => {
-            const { metadata } = annotation;
-            const path = item.id;
-            if (metadata.kind === "note") return noteNodes.get(metadata.id);
-            const file = perFile.get(path);
-            if (metadata.kind === "comment")
-              return <SavedComment comment={metadata.comment} onRemove={file?.onRemoveComment} />;
-            const sel = selection;
-            const d = diffs.get(path);
-            if (!sel || sel.path !== path || !file?.onComment || !d) return null;
-            return (
-              <Composer
-                path={path}
-                selection={sel.lines}
-                body={draft}
-                setBody={setDraft}
-                onCancel={() => setSelection(null)}
-                reviewing={file.reviewing}
-                selected={
-                  sel.lines.side === "new"
-                    ? d.newContent
-                        .split("\n")
-                        .slice(sel.lines.from - 1, sel.lines.to)
-                        .join("\n")
-                    : undefined
-                }
-                onSubmit={async (text: string, target: CommentTarget) => {
-                  await file.onComment!(sel.lines, text, target);
-                  setSelection(null);
-                  setDraft("");
-                  if (target === "agent") onAskedAssistant?.();
-                }}
-              />
             );
           }}
         />
@@ -496,85 +248,63 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     </div>
   );
 
-  if (panel) {
-    return (
-      <div className="relative flex min-h-0 flex-1 flex-col" data-testid={testId}>
-        <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground shrink-0"
-            aria-label="Files"
-            title="Files"
-            aria-expanded={drawer.open}
-            disabled={!files || files.length === 0}
-            onClick={() => drawer.onOpenChange(!drawer.open)}
-          >
-            <ListTree />
-          </Button>
-          <div className="min-w-0 shrink">{scope}</div>
-          {actions}
-          <span className="flex-1" />
-          {files && files.length > 0 && (
-            <span className="text-muted-foreground shrink-0 px-1 text-xs tabular-nums">
-              {viewable
-                ? `${totals.viewed}/${files.length} viewed `
-                : `${files.length === 1 ? "1 file" : `${files.length} files`} `}
-              <span className="text-success">+{totals.add}</span>{" "}
-              <span className="text-destructive">−{totals.del}</span>
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onRefresh}
-            aria-label="Refresh changes"
-            title="Refresh changes"
-            className="text-muted-foreground shrink-0"
-          >
-            <RefreshCw />
-          </Button>
-        </div>
-        <div className="relative flex min-h-0 flex-1">
-          {column}
-          {drawer.open && (
-            <div className="absolute inset-0 z-30 flex">
-              <nav
-                aria-label="Changed files"
-                className="bg-background border-border flex w-[85%] max-w-sm flex-col border-r shadow-lg"
-              >
-                {sidebar}
-              </nav>
-              <button
-                type="button"
-                aria-label="Close files"
-                className="bg-background/60 flex-1"
-                onClick={() => drawer.onOpenChange(false)}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative flex min-h-0 flex-1" data-testid={testId}>
-      <FileListPane className="hidden md:flex">{sidebar}</FileListPane>
-      {drawer.open && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div className="bg-background border-border flex w-[85%] max-w-sm flex-col border-r shadow-lg">
-            {sidebar}
+    <div className="relative flex min-h-0 flex-1 flex-col" data-testid="code-review">
+      <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground shrink-0"
+          aria-label="Files"
+          title="Files"
+          aria-expanded={drawerOpen}
+          disabled={!files || files.length === 0}
+          onClick={() => setDrawerOpen(!drawerOpen)}
+        >
+          <ListTree />
+        </Button>
+        <div className="min-w-0 shrink">{scope}</div>
+        {actions}
+        <span className="flex-1" />
+        {files && files.length > 0 && (
+          <span className="text-muted-foreground shrink-0 px-1 text-xs tabular-nums">
+            {viewable
+              ? `${totals.viewed}/${files.length} viewed `
+              : `${files.length === 1 ? "1 file" : `${files.length} files`} `}
+            <span className="text-success">+{totals.add}</span>{" "}
+            <span className="text-destructive">−{totals.del}</span>
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onRefresh}
+          aria-label="Refresh changes"
+          title="Refresh changes"
+          className="text-muted-foreground shrink-0"
+        >
+          <RefreshCw />
+        </Button>
+      </div>
+      <div className="relative flex min-h-0 flex-1">
+        {column}
+        {drawerOpen && (
+          <div className="absolute inset-0 z-30 flex">
+            <nav
+              aria-label="Changed files"
+              className="bg-background border-border flex w-[85%] max-w-sm flex-col border-r shadow-lg"
+            >
+              {sidebar}
+            </nav>
+            <button
+              type="button"
+              aria-label="Close files"
+              className="bg-background/60 flex-1"
+              onClick={() => setDrawerOpen(false)}
+            />
           </div>
-          <button
-            type="button"
-            aria-label="Close files"
-            className="bg-background/60 flex-1"
-            onClick={() => drawer.onOpenChange(false)}
-          />
-        </div>
-      )}
-      {column}
+        )}
+      </div>
     </div>
   );
 }

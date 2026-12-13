@@ -33,7 +33,7 @@ OUT=data/verify-evidence/full-pass-$TAG
 
 GROUP_A="auth account-shell app-phone command-palette settings notifications passkeys tasks claude-plugin-off"
 GROUP_B="chats past-chats chat-search chat-attachments artifacts message-steering questions bot-settings memory message-paging"
-GROUP_C="tool-permissions yolo self-improve bot-builder auto-review bot-to-bot shared-bots routines layout"
+GROUP_C="tool-permissions self-improve bot-builder bot-to-bot shared-bots routines layout"
 GROUP_D="skills connections vault models storage jobs jobs-admin"
 # The two scheduled-routine journeys each wait ~2 min for a fire: their own group.
 GROUP_E="vault-passkey routine-schedule workflow-e2e"

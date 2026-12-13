@@ -11,11 +11,7 @@ import { useCodeStore } from "@/store/code";
 import type { HarnessInfo } from "@/lib/code/api";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { GitHubStatus, ProjectView } from "../../../apps/web/src/shared/api/code";
-import type {
-  InboxPullView,
-  PullReviewView,
-  ReviewInboxSettings,
-} from "../../../apps/web/src/shared/api/reviews";
+import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import { FIXED_NOW } from "../../test-clock";
 import { ApiFailure, fakeApi } from "../fakes/api";
@@ -30,7 +26,6 @@ const render = (ui: Parameters<typeof renderBare>[0]) =>
 
 let api: ReturnType<typeof fakeApi>;
 const patches = () => api.sent("PATCH", "/code/projects/p1").map((request) => request.body);
-const puts = () => api.sent("PUT", "/code/reviews/settings").map((request) => request.body);
 const posts = () =>
   api.requests.filter((request) => request.method === "POST").map((request) => request.path);
 
@@ -64,15 +59,6 @@ const project: ProjectView = {
     },
   },
   createdAt: "2026-11-01T10:00:00Z",
-};
-
-const inbox: ReviewInboxSettings = {
-  repos: "all",
-  direct: true,
-  drafts: false,
-  bots: false,
-  mute: [],
-  limit: 10,
 };
 
 const model: CatalogModel = {
@@ -209,17 +195,11 @@ beforeEach(() => {
   api.get("/code/projects", () => [project]);
   api.get("/code/github", () => github);
   api.get("/code/github/app/repositories", () => []);
-  api.get("/code/reviews/settings", () => inbox);
-  api.get("/code/reviews/inbox", (): InboxPullView[] => []);
   api.get("/code/reviews", (): PullReviewView[] => []);
   api.get("/bots", (): BotListEntry[] => []);
   api.post("/code/projects", (): ProjectView => ({ ...project, id: "p2" }));
   api.post("/code/projects/p2/chat", () => projectChat);
   api.patch("/code/projects/:id", () => project);
-  api.put("/code/reviews/settings", ({ body }): ReviewInboxSettings => ({
-    ...inbox,
-    ...(body as Partial<ReviewInboxSettings>),
-  }));
   useCodeStore.setState({ harnesses: [shelley], statuses: {}, threads: [] });
 });
 
@@ -227,7 +207,7 @@ describe("Code settings", () => {
   it("lives in the app's Settings, beside its other sections", async () => {
     renderAt("/settings/projects");
     const nav = await screen.findByRole("navigation", { name: /settings/i });
-    for (const name of ["Models", "Projects", "GitHub", "Reviews"]) {
+    for (const name of ["Models", "Projects", "GitHub"]) {
       expect(within(nav).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
     }
   });
@@ -500,25 +480,5 @@ describe("Code settings", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "GitHub App installed. Its repositories are ready for projects.",
     );
-  });
-});
-
-describe("Review list settings", () => {
-  it("saves what the sidebar's Reviews list leaves out", async () => {
-    renderAt("/settings/reviews");
-
-    const direct = await screen.findByRole("switch", { name: "Only requests to you" });
-    expect(direct).toBeChecked();
-    await userEvent.click(direct);
-    await waitFor(() => expect(puts().at(-1)).toEqual({ direct: false }));
-
-    await userEvent.click(screen.getByRole("switch", { name: "Only project repositories" }));
-    await waitFor(() => expect(puts().at(-1)).toEqual({ repos: "projects" }));
-
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "Hide PRs matching" }),
-      "back-merge, @release-bot{Enter}",
-    );
-    await waitFor(() => expect(puts().at(-1)).toEqual({ mute: ["back-merge", "@release-bot"] }));
   });
 });

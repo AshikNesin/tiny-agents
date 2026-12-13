@@ -127,8 +127,8 @@ then everything since the merge base with the base branch, committed or not,
 new files included. Every changed file sits in one scrolling column, drawn
 by @pierre/diffs, with a file tree behind **Files**.
 
-- It stays live while open: the server watches the worktree and the view
-  re-reads in place when files move (ADR 0025).
+- It re-reads after the thread's own writes (a save, a revert); **Refresh
+  changes** reads it again.
 - **Viewed** folds a file; the mark comes off when the agent changes the
   file again. **Edit** opens the light editor (`LightEditor.tsx`); ⌘S saves.
   A save is refused when the file changed since it was opened, and for
@@ -136,10 +136,10 @@ by @pierre/diffs, with a file tree behind **Files**.
 - The scope picker shows what any one turn changed. **Revert to here** puts
   the files back as they were after that turn, as uncommitted changes.
   Commits, and anything pushed, stay.
-- **Comments.** Click a line number, or drag a range, to comment. Comments
-  wait above the composer and go with your next message, ahead of your
-  words; **Send now** sends them on their own. They are kept per thread on
-  the server.
+- **Comments** left on lines from the Android app wait above the composer
+  and go with your next message, ahead of your words; **Send now** sends
+  them on their own. They are kept per thread on the server. The web view
+  has no line comments (ADR 0098).
 
 ### Open in editor
 
@@ -274,10 +274,6 @@ An open PR for the thread's branch, or for the branch its worktree has
 checked out, links on its own when a turn ends or the tab opens
 (`linkByBranch` in `pulls.service.ts`). **Link an existing PR**, in the tab's
 menu, is for a PR from some other branch.
-
-**Next steps.** When a turn ends, the thread shows the same states as
-buttons above the composer (`NextSteps.tsx`): Create PR and Review changes,
-Commit and push or Merge on an open PR, Push main, and Archive.
 
 **The tab.** The PR's number, state, title and `branch → base`, then:
 
@@ -456,12 +452,12 @@ project names where the worker does its work (the project's settings,
 **Outside workers**; `settings.workers`). Such a task has no worktree: the
 app picks a branch that is free on GitHub and tells the worker to push it.
 
-Changes and Files show that branch once the worker has pushed it.
+Changes shows that branch once the worker has pushed it.
 `threadView` (`code.worktrees.ts`) fetches it into the project's checkout
 (`fetchBranch`) and checks it out detached under `workers/<thread id>`, as a
 pull request review does. The copy is read-only: its range has
-`writable: false`, so editing a file is refused, and the terminal and every
-other action that writes say the worker works on its own machine. Until the
+`writable: false`, so editing a file is refused, and every other action
+that writes says the worker works on its own machine. Until the
 worker pushes, Changes says it has not pushed the branch yet.
 
 Each worker card shows whether its settings work, not just whether they are
@@ -595,8 +591,9 @@ points to the thread for the rest.
   on its own when a review is requested.
 - Review requests from GitHub have no list in the web app; a review opens
   from a link or a thread's Pull request tab.
-- A review's diff, line comments, replies to GitHub conversations, and
-  pushing or suggesting changes from the review's checkout have no page.
+- A review's diff, line comments and replies to GitHub conversations have
+  no web page (the Android app has them); pushing or suggesting changes
+  from the review's checkout is gone.
 - The Android app has no terminal or file editor; it lists, steers,
   edits and retries threads, shows Changes and the pull request, runs
   workflows, and reviews PRs with the agent's brief and findings.
@@ -681,12 +678,9 @@ points to the thread for the rest.
   - `code.checkpoints.ts`: per-turn checkpoints and revert.
   - `code.review.ts`: line comments, viewed marks and file saves for the
     Changes pane and a PR review.
-  - `code.changes.ts`: the live Changes pane (ADR 0025): while one
-    is open, one poll per directory reads its change stamp and
-    `GET /code/threads/:id/changes` pushes a version when it moves.
   - `code.webhook.ts`: the GitHub App's signed webhook (public).
   - `code.projects.routes.ts`: `/api/v1/code/{projects,github}` and a
-    thread's `checkpoints`, `review`, `files` and `terminal` routes.
+    thread's `checkpoints` and `review` routes.
     `rewind` is in `code.routes.ts`.
 - **Pulls:** `apps/web/src/server/api/pulls/`, its own feature:
   - `pulls.routes.ts`: a thread's `pr`, `publish`, `push-base` and
@@ -705,11 +699,10 @@ points to the thread for the rest.
     /code/threads/:id/pr/checks/:job/log`, only for the open PR's checks).
 - **Reviews:** `apps/web/src/server/api/reviews/`, its own feature:
   - `reviews.routes.ts`: `/api/v1/code/reviews`.
-  - `reviews.service.ts`: PR reviews (open, the assistant's first question,
+  - `reviews.service.ts`: PR reviews (open, the agent's review turn,
     pending GitHub comments, submit, the PR's conversations, close).
   - `reviews.findings.ts`: the agent's review of a PR and its findings.
-  - `reviews.inbox.ts`: the review list; `reviews.prune.ts`: frees idle
-    review checkouts.
+  - `reviews.prune.ts`: frees idle review checkouts.
   - Reviews lends its worktrees to Code's resolver (`worktreeOf` and
     `lendWorktrees` in `code.worktrees.ts`), which answers a thread's or a
     `review:<id>`'s diff range and comments, and lets go of a thread's
@@ -731,13 +724,12 @@ points to the thread for the rest.
 - **Client:**
   - `lib/code/`: API, live thread hook, the status-grouped list, tool
     folding. `reviews.ts` owns a PR review's reads and writes: open,
-    close, update, the agent's review, deciding a finding and the Reviews
-    list settings.
+    close, the agent's review and deciding a finding.
   - `store/code.ts`: the app-wide list stream.
   - `pages/tasks/`: a thread's page (`CodeThreadPage.tsx`) and a review's
     page (`ReviewTask.tsx`). `pages/code/` holds the views they share;
     `CodeSettings.tsx` holds
-    the Projects, GitHub and Reviews sections of `/settings`.
+    the Projects and GitHub sections of `/settings`.
 
 - **Git reads:** `@tiny-agents/git` (`packages/git`), one module for both
   panels and every harness (ADR 0025): the project workspace runs it over

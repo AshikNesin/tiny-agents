@@ -68,36 +68,6 @@ data class CodeReview(
     }
 }
 
-data class InboxPull(
-    val section: String,
-    val repo: String,
-    val number: Int,
-    val title: String,
-    val url: String,
-    val author: String,
-    val draft: Boolean,
-    val updatedAt: Long,
-    val decision: String?,
-    val projectId: String?,
-    val reviewId: String?,
-) {
-    companion object {
-        fun from(json: JSONObject) = InboxPull(
-            section = json.string("section"),
-            repo = json.string("repo"),
-            number = json.int("number"),
-            title = json.string("title"),
-            url = json.string("url"),
-            author = json.string("author"),
-            draft = json.bool("draft"),
-            updatedAt = json.instant("updatedAt"),
-            decision = json.stringOrNull("decision"),
-            projectId = json.stringOrNull("projectId"),
-            reviewId = json.stringOrNull("reviewId"),
-        )
-    }
-}
-
 data class PullComment(val id: String, val author: String, val bot: Boolean, val body: String, val createdAt: Long) {
     companion object {
         fun from(json: JSONObject) = PullComment(

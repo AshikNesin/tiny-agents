@@ -70,7 +70,6 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
     await page.goto(`/chats/${ids[shared]}`);
     await page.getByRole("button", { name: `${shared} menu` }).click({ timeout: 15_000 });
     await page.getByRole("menuitem", { name: "Bot settings" }).click();
-    await editDialog.getByRole("tab", { name: "Sharing" }).click();
     const share = editDialog.getByRole("switch", { name: `Share with ${guest.name}` });
     await expect(share).toHaveAttribute("aria-checked", "false");
     await share.click();
@@ -137,7 +136,6 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
     ).toBeVisible();
     await expect(guestPage.getByRole("heading", { level: 1, name: shared })).toBeVisible();
     await expect(guestPage.getByRole("button", { name: `${shared} menu` })).toHaveCount(0);
-    await expect(guestPage.getByTestId("yolo-chip")).toHaveCount(0);
     await expect(guestPage.getByRole("button", { name: "Start a new chat" })).toHaveCount(0);
   });
   await guestProof("guest-view");
@@ -184,7 +182,6 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
     await page.goto(`/chats/${ids[shared]}`);
     await page.getByRole("button", { name: `${shared} menu` }).click({ timeout: 15_000 });
     await page.getByRole("menuitem", { name: "Bot settings" }).click();
-    await editDialog.getByRole("tab", { name: "Sharing" }).click();
     await editDialog.getByRole("switch", { name: `Share with ${guest.name}` }).click();
     await editDialog.getByRole("button", { name: "Save changes" }).click();
     await expect(editDialog).not.toBeVisible({ timeout: 15_000 });

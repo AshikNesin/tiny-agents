@@ -17,7 +17,6 @@ import type { CodeGitHub } from "./api/code/code.github";
 import type { CodeHub } from "./api/code/code.hub";
 import type { HarnessInstance } from "@tiny-agents/code/server";
 import type { ProviderKindOwner } from "./plugins";
-import type { CodeChanges } from "./api/code/code.changes";
 import type { WorktreeLender } from "./api/code/code.worktrees";
 import type { WorkerSignInAttempt } from "./api/code/worker-sign-in";
 import type { CodeReviewRow } from "./db";
@@ -49,7 +48,6 @@ export interface App {
   codeHub?: CodeHub;
   codeHarnesses?: HarnessInstance[];
   codePublisher?: (threadId: string) => Promise<{ url: string; draft: boolean } | undefined>;
-  codeChanges?: CodeChanges;
   codeGitHub?: CodeGitHub;
   codeGitHubApp?: { key: string; auth: AppAuth };
   sideCaller?: SideCaller;

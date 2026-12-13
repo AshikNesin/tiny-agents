@@ -24,7 +24,6 @@ import groot.mobile.data.api.Connection
 import groot.mobile.data.api.FeedEvent
 import groot.mobile.data.api.FileContents
 import groot.mobile.data.api.Guest
-import groot.mobile.data.api.InboxPull
 import groot.mobile.data.api.JsonReadListener
 import groot.mobile.data.api.JsonReads
 import groot.mobile.data.api.LiveProfileList
@@ -190,16 +189,17 @@ class WireFixturesTest {
     fun `models and capabilities parse`() {
         val models = parsed<ModelsResponse>("get-models")
         assertEquals(listOf("test-model", "test-model-2"), models.models.map { it.id })
-        assertEquals("Faux", models.models[0].providerName)
-        assertTrue(models.models[0].reasoning)
+        assertEquals("Test Model", models.models[0].name)
         assertEquals("test-model", models.defaultModelId)
-        assertEquals(2, models.providers.single().modelCount)
+        assertTrue(models.canAnswer)
 
         val capabilities = parsed<List<Capability>>("get-capabilities")
         val questions = capabilities.first { it.id == "questions" }
-        assertEquals("toolkit", questions.kind)
-        assertTrue(questions.tools.first { it.name == "ask_owner" }.readOnly)
-        assertTrue(capabilities.first { it.id == "tools" }.auto)
+        assertEquals("Questions", questions.name)
+        val askOwner = questions.tools.first { it.name == "ask_owner" }
+        assertEquals("Asked you questions", askOwner.label)
+        assertEquals("ask you questions", askOwner.askLabel)
+        assertTrue(capabilities.first { it.id == "tasks" }.tools.first { it.name == "delete_task" }.askOnly)
     }
 
     @Test
@@ -360,10 +360,6 @@ class WireFixturesTest {
         assertEquals("src/retry.ts", conversation.path)
         assertEquals(listOf("Why 3?"), conversation.comments.map { it.body })
 
-        val inbox = parsed<List<InboxPull>>("get-code-reviews-inbox").single()
-        assertEquals("needs", inbox.section)
-        assertEquals(review.id, inbox.reviewId)
-
         val files = parsed<List<ChangedFile>>("get-code-threads-id-review-files")
         assertEquals(listOf("src/a.ts" to "modified", "src/retry.ts" to "added"), files.map { it.path to it.status })
         assertEquals(false, files[0].binary)
@@ -486,7 +482,6 @@ class WireFixturesTest {
             "get-code-reviews" to list(CodeReview::from),
             "get-code-reviews-id" to obj(CodeReview::from),
             "get-code-reviews-id-threads" to obj { it.arr("threads").mapObjects(PullConversation::from) },
-            "get-code-reviews-inbox" to list(InboxPull::from),
             "get-code-threads-id-pr" to obj(ThreadPulls::from),
             "get-code-threads-id-review-drafts-github" to list(ReviewDraft::from),
             "get-code-threads-id-review-file" to obj(FileContents::from),
@@ -522,7 +517,11 @@ class WireFixturesTest {
             "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-stream" to setOf("$.state.cursor"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
-            "get-capabilities" to setOf("$.capabilities[].cataloged", "$.capabilities[].tools[].chatOnly", "$.capabilities[].tools[].prepare"),
+            "get-capabilities" to setOf(
+                "$.capabilities[].auto", "$.capabilities[].cataloged", "$.capabilities[].description", "$.capabilities[].kind",
+                "$.capabilities[].tools[].allowByDefault", "$.capabilities[].tools[].chatOnly", "$.capabilities[].tools[].description",
+                "$.capabilities[].tools[].prepare", "$.capabilities[].tools[].readOnly", "$.capabilities[].tools[].unattendedOnly",
+            ),
             "get-code-events" to setOf("$[].threads[].followed", "$[].threads[].nativeId", "$[].threads[].offline", "$[].threads[].role"),
             "get-code-projects" to setOf(
                 "$[].chatBotId", "$[].checkoutPath", "$[].createdAt", "$[].defaultModel", "$[].settings", "$[].transport",
@@ -535,7 +534,6 @@ class WireFixturesTest {
                 "$.archived", "$.assistant", "$.codingThreadId", "$.fromFork", "$.projectId", "$.threadId", "$.worktreeThreadId",
             ),
             "get-code-reviews-id-threads" to setOf("$.headSha", "$.threads[].side"),
-            "get-code-reviews-inbox" to setOf("$[].lastReviewAt"),
             "get-code-status" to setOf(
                 "$.harnesses[].capabilities.approvals", "$.harnesses[].capabilities.extras", "$.harnesses[].capabilities.workspace",
                 "$.harnesses[].capabilities.threads.changeCwd", "$.harnesses[].capabilities.threads.discover",
@@ -566,8 +564,9 @@ class WireFixturesTest {
             "get-connections" to setOf("$[].createdAt", "$[].hasSecret", "$[].headerName", "$[].secretRef", "$[].slug", "$[].transport"),
             "get-connections-id" to setOf("$.createdAt", "$.hasSecret", "$.headerName", "$.secretRef", "$.slug", "$.transport"),
             "get-models" to setOf(
-                "$.models[].contextWindow", "$.models[].engine", "$.models[].maxOutputTokens",
-                "$.models[].providerId", "$.models[].providerKind", "$.models[].type",
+                "$.models[].available", "$.models[].contextWindow", "$.models[].enabled", "$.models[].engine", "$.models[].maxOutputTokens",
+                "$.models[].providerId", "$.models[].providerKind", "$.models[].providerName", "$.models[].reasoning", "$.models[].type",
+                "$.models[].upstreamId", "$.models[].vision", "$.providers",
             ),
             "get-notifications-settings" to setOf("$.settings.throttle"),
             "get-notifications-status" to setOf("$.channel"),

@@ -5,14 +5,11 @@ import { shQuote } from "@tiny-agents/sandbox";
 import type { ExecPort, ExecResult, RepoRef } from "@tiny-agents/github";
 import type { GitFile, GitFileDiff } from "@tiny-agents/code/contracts";
 import {
-  changeStamp,
   changedFiles,
-  fileHunks,
   fileSides,
   isGenerated,
   type ChangedFile,
   type GitReadPort,
-  type Hunk,
 } from "@tiny-agents/git";
 
 const q = shQuote;
@@ -93,7 +90,6 @@ export interface Workspace {
   uncommitted(path: string): Promise<string[]>;
   files(path: string, from: string, to?: string): Promise<Array<GitFile & { hash: string }>>;
   file(path: string, file: string, from: string, to?: string): Promise<FileContents>;
-  changeStamp(path: string): Promise<string>;
   commitsAhead(path: string, base: string): Promise<Array<{ sha: string; subject: string }>>;
   commitsSince(path: string, sha: string): Promise<number>;
   landedIn(path: string, base: string): Promise<"github" | "local" | null>;
@@ -108,17 +104,6 @@ export interface Workspace {
     expected: string,
     content: string,
   ): Promise<"written" | "outside" | "changed">;
-  listFiles(path: string): Promise<string[]>;
-  readText(path: string, file: string): Promise<{ content: string } | "outside" | "unshowable">;
-  search(path: string, query: string): Promise<Array<{ path: string; line: number; text: string }>>;
-  discard(path: string, sha: string): Promise<void>;
-  hunks(
-    path: string,
-    file: string,
-    from: string,
-    to: string | null,
-    context?: number,
-  ): Promise<Hunk[]>;
   readScripts(path: string): Promise<ProjectScripts>;
   runScript(path: string, script: string): Promise<{ ok: boolean; output: string }>;
   installTrailer(path: string, hooksDir: string, trailer: string): Promise<void>;
@@ -127,10 +112,6 @@ export interface Workspace {
 }
 
 type FileContents = Omit<GitFileDiff, "path">;
-
-const MAX_LISTED_FILES = 20_000;
-const MAX_TEXT_BYTES = 2 * 1024 * 1024;
-const MAX_SEARCH_HITS = 200;
 
 const HOOK_NAMES = [
   "applypatch-msg",
@@ -434,9 +415,6 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       const start = await resolveFrom(path, from);
       return fileSides(reads(path), file, { rev: start }, to ? { rev: to } : { worktree: true });
     },
-    async changeStamp(path) {
-      return changeStamp(reads(path));
-    },
     async commitsAhead(path, base) {
       const out = await must(
         `${git(path)} log --format=%H%x09%s ${q(`origin/${base}..HEAD`)}`,
@@ -547,56 +525,6 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
       if (result.exitCode !== 0)
         throw new WorkspaceError(`Could not save ${file}: ${tail(result)}`);
       return "written";
-    },
-    async listFiles(path) {
-      const out = await must(
-        `${git(path)} ls-files -z --cached --others --exclude-standard`,
-        "Could not list the files",
-      );
-      return out.split("\0").filter(Boolean).slice(0, MAX_LISTED_FILES).sort();
-    },
-    async readText(path, file) {
-      const script = [
-        `cd ${q(path)}`,
-        `root=$(pwd -P)`,
-        `real=$(realpath -- ${q(file)}) || exit 3`,
-        `case "$real" in "$root"/.git|"$root"/.git/*) exit 3;; "$root"/*) ;; *) exit 3;; esac`,
-        `[ -f "$real" ] || exit 3`,
-        `[ "$(wc -c < "$real")" -le ${MAX_TEXT_BYTES} ] || exit 5`,
-        `if [ -s "$real" ] && ! grep -Iq . "$real"; then exit 5; fi`,
-        `cat -- "$real"`,
-      ].join(" && ");
-      const result = await exec(`bash -c ${q(script)}`, { timeoutMs: 30_000 });
-      if (result.exitCode === 3) return "outside";
-      if (result.exitCode === 5) return "unshowable";
-      if (result.exitCode !== 0)
-        throw new WorkspaceError(`Could not read ${file}: ${tail(result)}`);
-      return { content: result.stdout };
-    },
-    async search(path, query) {
-      const result = await run(
-        `${git(path)} grep -n -I --untracked --fixed-strings --ignore-case --max-count=20 -e ${q(query)}`,
-        30_000,
-      );
-      if (result.exitCode > 1) throw new WorkspaceError(`Could not search: ${tail(result)}`);
-      const hits: Array<{ path: string; line: number; text: string }> = [];
-      for (const row of result.stdout.split("\n")) {
-        const match = /^([^:]+):(\d+):(.*)$/.exec(row);
-        if (!match) continue;
-        hits.push({ path: match[1]!, line: Number(match[2]), text: match[3]!.slice(0, 300) });
-        if (hits.length >= MAX_SEARCH_HITS) break;
-      }
-      return hits;
-    },
-    async discard(path, sha) {
-      if (!/^[0-9a-f]{40}$/.test(sha)) throw new WorkspaceError("Not a commit sha");
-      await must(
-        `${git(path)} reset --hard --quiet ${q(sha)} && ${git(path)} clean -fdq`,
-        "Could not discard the changes",
-      );
-    },
-    async hunks(path, file, from, to, context = 0) {
-      return fileHunks(reads(path), file, await resolveFrom(path, from), to, context);
     },
     async installTrailer(path, hooksDir, trailer) {
       const original = await must(

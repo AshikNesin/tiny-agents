@@ -261,15 +261,7 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
       </div>
       <div className="min-h-0 flex-1">
         {row && harness ? (
-          <ThreadView
-            id={id}
-            harness={harness}
-            header={false}
-            insert={null}
-            branch={row.branch}
-            pr={row.pr ?? null}
-            composerTop={<PullBar row={row} />}
-          />
+          <ThreadView id={id} harness={harness} insert={null} composerTop={<PullBar row={row} />} />
         ) : loadError || (row && !harness) ? (
           <p className="text-muted-foreground p-6 text-center text-sm">
             {loadError ?? "This thread's coding agent is not connected to this server."}

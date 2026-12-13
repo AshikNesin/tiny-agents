@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { nextSteps, pullStage } from "@/lib/code/pull-stage";
+import { pullStage } from "@/lib/code/pull-stage";
 import type { PullView, ThreadPullsView } from "../../../apps/web/src/shared/api/pulls";
 
 const project = { baseBranch: "main" } as ThreadPullsView["project"];
@@ -83,44 +83,5 @@ describe("work that reached main without a PR", () => {
 
   it("asks to push main when the agent merged into the machine's main", () => {
     expect(pullStage(view({ landed: "local", ahead: 1 }))).toEqual({ kind: "local", base: "main" });
-  });
-});
-
-describe("next steps after a finished turn", () => {
-  const ids = (stage: Parameters<typeof nextSteps>[0]) => nextSteps(stage).map((step) => step.id);
-
-  it("leads with the step that moves the work on, and always offers Archive", () => {
-    expect(ids({ kind: "create", commits: 0, uncommitted: 2 })).toEqual([
-      "create-pr",
-      "review",
-      "archive",
-    ]);
-    expect(nextSteps({ kind: "create", commits: 0, uncommitted: 2 })[0]).toMatchObject({
-      label: "Commit and create PR",
-      primary: true,
-    });
-    expect(ids({ kind: "open", number: 7, uncommitted: 1, ready: false })).toEqual([
-      "push",
-      "open-pr",
-      "archive",
-    ]);
-    expect(ids({ kind: "open", number: 7, uncommitted: 0, ready: true })).toEqual([
-      "merge",
-      "open-pr",
-      "archive",
-    ]);
-    expect(ids({ kind: "merged", number: 7, url: "u", title: "t" })).toEqual(["archive"]);
-    expect(nextSteps({ kind: "merged", number: 7, url: "u", title: "t" })[0]).toMatchObject({
-      primary: true,
-    });
-    expect(ids({ kind: "nothing" })).toEqual(["archive"]);
-    expect(ids({ kind: "landed" })).toEqual(["archive"]);
-    expect(nextSteps({ kind: "landed" })[0]).toMatchObject({ primary: true });
-    expect(ids({ kind: "local", base: "main" })).toEqual(["push-main", "create-pr", "archive"]);
-    expect(nextSteps({ kind: "local", base: "main" })[0]).toMatchObject({
-      label: "Push main",
-      primary: true,
-    });
-    expect(ids({ kind: "none" })).toEqual([]);
   });
 });

@@ -99,99 +99,43 @@ data class BotDraft(
     )
 }
 
-data class CatalogModel(
-    val id: String,
-    val name: String,
-    val providerName: String,
-    val upstreamId: String,
-    val vision: Boolean,
-    val reasoning: Boolean,
-    val enabled: Boolean,
-    val available: Boolean,
-    val unavailableReason: String?,
-    val note: String?,
-) {
+data class CatalogModel(val id: String, val name: String) {
     companion object {
-        fun from(json: JSONObject) = CatalogModel(
-            id = json.string("id"),
-            name = json.string("name"),
-            providerName = json.string("providerName"),
-            upstreamId = json.string("upstreamId"),
-            vision = json.bool("vision"),
-            reasoning = json.bool("reasoning"),
-            enabled = json.bool("enabled", true),
-            available = json.bool("available", true),
-            unavailableReason = json.stringOrNull("unavailableReason"),
-            note = json.stringOrNull("note"),
-        )
+        fun from(json: JSONObject) = CatalogModel(id = json.string("id"), name = json.string("name"))
     }
 }
-
-data class ProviderSummary(val id: String, val name: String, val kind: String, val status: String, val enabled: Boolean, val modelCount: Int)
 
 data class ModelsResponse(
     val models: List<CatalogModel>,
     val defaultModelId: String?,
     val canAnswer: Boolean,
-    val providers: List<ProviderSummary>,
 ) {
     companion object {
-        val Empty = ModelsResponse(emptyList(), null, true, emptyList())
+        val Empty = ModelsResponse(emptyList(), null, true)
 
         fun from(json: JSONObject) = ModelsResponse(
             models = json.arr("models").mapObjects(CatalogModel::from),
             defaultModelId = json.stringOrNull("defaultModelId"),
             canAnswer = json.bool("canAnswer", true),
-            providers = json.arr("providers").mapObjects {
-                ProviderSummary(it.string("id"), it.string("name"), it.string("kind"), it.string("status"), it.bool("enabled", true), it.int("modelCount"))
-            },
         )
     }
 }
 
-data class ToolInfo(
-    val name: String,
-    val label: String,
-    val askLabel: String?,
-    val description: String,
-    val readOnly: Boolean,
-    val allowByDefault: Boolean,
-    val askOnly: Boolean,
-    val unattendedOnly: Boolean,
-) {
-    val defaultPermission: String
-        get() = if (askOnly) "ask" else if (readOnly || allowByDefault) "allow" else "ask"
-}
+data class ToolInfo(val name: String, val label: String, val askLabel: String?, val askOnly: Boolean)
 
-data class Capability(
-    val id: String,
-    val kind: String,
-    val name: String,
-    val description: String,
-    val tools: List<ToolInfo>,
-    val setupHint: String?,
-    val auto: Boolean,
-) {
+data class Capability(val id: String, val name: String, val tools: List<ToolInfo>) {
     companion object {
         fun from(json: JSONObject) = Capability(
             id = json.string("id"),
-            kind = json.string("kind"),
             name = json.string("name"),
-            description = json.string("description"),
             tools = json.arr("tools").mapObjects { t ->
                 ToolInfo(
                     name = t.string("name"),
                     label = t.string("label"),
                     askLabel = t.stringOrNull("askLabel"),
-                    description = t.string("description"),
-                    readOnly = t.boolOrNull("readOnly") ?: false,
-                    allowByDefault = t.boolOrNull("allowByDefault") ?: false,
                     askOnly = t.boolOrNull("askOnly") ?: false,
-                    unattendedOnly = t.boolOrNull("unattendedOnly") ?: false,
                 )
             },
-            setupHint = json.stringOrNull("setupHint"),
-            auto = json.boolOrNull("auto") ?: false,
         )
     }
 }

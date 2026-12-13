@@ -184,12 +184,6 @@ fun formatTokens(tokens: Long): String = when {
     else -> tokens.toString()
 }
 
-fun shortPath(path: String?): String {
-    if (path.isNullOrBlank()) return ""
-    val parts = path.split('/').filter { it.isNotEmpty() }
-    return if (parts.size <= 2) path else "…/" + parts.takeLast(2).joinToString("/")
-}
-
 data class CodeStatusSection(val group: String, val label: String, val rows: List<CodeThreadSummary>)
 
 private val STATUS_SECTIONS = listOf(

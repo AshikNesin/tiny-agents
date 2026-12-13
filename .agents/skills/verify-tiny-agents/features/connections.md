@@ -9,7 +9,7 @@ A user connects remote MCP servers on `/connections` so bots get their tools. Th
 - `connections-add` saves with auth `None`, `API key or header` (Header name, default `x-api-key`, and a masked `Secret`) or `Sign in (OAuth)`; toast `Connection added`, opens the detail page.
 - `connections-auth-secret` is write-only: the API only says `hasSecret`; the value never appears in API reads or the page. It is stored as the connection's own vault item `mcp-<slug>` ("MCP connection: <name>" under Vault → API keys), deleted with the connection. Another vault API key can supply the header instead (`secretRef`, API only, no UI yet).
 - `connections-tools` lists tools with switch `Let bots use <tool>`; off tools stay listed (`N tools · N off`) but are withdrawn from the bots' `mcp:<slug>` capability.
-- `connections-bots` links bots via checkbox `Use <connection> tools in <bot>`, or switch `Enable <connection>` in the bot's `Edit <bot>` → `Tools` tab.
+- `connections-bots` links bots via checkbox `Use <connection> tools in <bot>`, or switch `Enable <connection>` under `What it can reach` in the bot's `Edit <bot>` dialog.
 - `connections-tool-page` (`/connections/:id/tools/:tool`): description, server and bot-facing names, behavior badges, input/output schema, switch `Available to bots` (alert `Off for every bot` when off).
 - `connections-playground` runs the tool on the live server (`Run tool` → `Success` + content). Tools without a read-only hint ask first (dialog `Run <tool>?` → `Run`); off-for-bots tools still run here.
 - `connections-reconnect` (`Reconnect`, toast `Reconnect started`) and `connections-remove` (dialog `Remove connection?`, `N bot will lose these tools`, toast `Connection removed`).
@@ -18,7 +18,7 @@ A user connects remote MCP servers on `/connections` so bots get their tools. Th
 
 - Sidebar button `Account and navigation` → menuitem `Connections` (`/connections`); also the ⌘K palette.
 - A connection: its row link (`/connections/<id>`); a tool: its link in the `Tools` list.
-- From a bot: `<bot> actions` → `Edit bot` → tab `Tools` → `Connections` block at the bottom.
+- From a bot: `<bot> actions` → `Edit bot` → `What it can reach`.
 
 ## Driving it with ta-verify
 

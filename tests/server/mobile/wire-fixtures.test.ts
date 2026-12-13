@@ -466,23 +466,6 @@ async function recordPulls(r: Recorder): Promise<string> {
       "get-code-threads-id-review-drafts-github",
       `${reviewThread}/review/drafts?target=github`,
     );
-    github.inbox = [
-      {
-        reason: "requested",
-        repo: { owner: "acme", name: "web" },
-        number: 7,
-        title: "Retry webhooks with backoff",
-        url: "https://github.com/acme/web/pull/7",
-        author: "maria",
-        draft: false,
-        updatedAt: "2026-11-06T06:00:00Z",
-        headSha: "head7",
-        decision: null,
-        lastReview: null,
-        bot: false,
-      },
-    ];
-    await r.http("get-code-reviews-inbox", "/api/v1/code/reviews/inbox");
     return local.home;
   } finally {
     installAppForTests({ codeGitHub: undefined });

@@ -150,7 +150,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(screen.getByText("manual")).toBeTruthy();
   });
 
-  it("renders a recent run's markdown output and links to its trace", async () => {
+  it("renders a recent run's markdown output with no link to the retired Traces page", async () => {
     loadPage(
       [routine],
       [
@@ -169,7 +169,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
       "https://board.test/x",
     );
     expect(screen.queryByText(/\*\*3 new\*\*/)).toBeNull();
-    expect(screen.getByRole("link", { name: "View trace" })).toHaveAttribute("href", "/traces/42");
+    expect(screen.queryByRole("link", { name: "View trace" })).toBeNull();
   });
 
   const webhook: Routine = {

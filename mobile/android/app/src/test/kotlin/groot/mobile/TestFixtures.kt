@@ -11,7 +11,6 @@ import groot.mobile.data.api.AttachmentRef
 import groot.mobile.data.api.Bot
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.BotStreamEvent
-import groot.mobile.data.api.Capability
 import groot.mobile.data.api.CatalogModel
 import groot.mobile.data.api.ChatMessage
 import groot.mobile.data.api.ChatState
@@ -36,7 +35,6 @@ import groot.mobile.data.api.CredentialField
 import groot.mobile.data.api.CredentialRequest
 import groot.mobile.data.api.VaultUse
 import groot.mobile.data.api.ToolCall
-import groot.mobile.data.api.ToolInfo
 import groot.mobile.data.api.ToolStatus
 import groot.mobile.data.chat.ChatAction
 import groot.mobile.data.chat.ChatSession
@@ -110,10 +108,9 @@ val sampleBotsState = BotsState(
     bots = sampleBots,
     loading = false,
     models = ModelsResponse(
-        models = listOf(CatalogModel("m1", "Claude Sonnet 5.5", "Anthropic", "claude-sonnet-5-5", vision = true, reasoning = true, enabled = true, available = true, unavailableReason = null, note = null)),
+        models = listOf(CatalogModel("m1", "Claude Sonnet 5.5")),
         defaultModelId = "m1",
         canAnswer = true,
-        providers = emptyList(),
     ),
     labels = sampleLabels,
     role = ViewerRole.Owner,
@@ -312,15 +309,6 @@ const val SAMPLE_TERMINAL_OUTPUT =
         "\u001b[33mwarn\u001b[0m 2 tests were skipped\r\n" +
         "\u001b[1;32mexedev@sandbox\u001b[0m:\u001b[1;34m~/project\u001b[0m$ "
 
-private fun toolInfo(name: String, label: String, askLabel: String, readOnly: Boolean = false, askOnly: Boolean = false) =
-    ToolInfo(name, label, askLabel, "", readOnly = readOnly, allowByDefault = false, askOnly = askOnly, unattendedOnly = false)
-
-val sampleCapabilities = listOf(
-    Capability("web", "toolkit", "Web", "Search the web and read pages", listOf(toolInfo("web_search", "Searched the web", "search the web", readOnly = true), toolInfo("web_fetch", "Read a page", "read a page", readOnly = true)), setupHint = null, auto = false),
-    Capability("browser", "toolkit", "Browser", "Use its own Chrome on the sandbox", listOf(toolInfo("browser_open", "Opened a page", "open a page"), toolInfo("browser_click", "Clicked", "click on a page")), setupHint = null, auto = false),
-    Capability("sandbox", "toolkit", "Sandbox", "Run commands on the sandbox VM", listOf(toolInfo("run_command", "Ran a command", "run a command", askOnly = true)), setupHint = "Set SANDBOX_HOST on the server to use it.", auto = false),
-)
-
 val sampleEditorBot = Bot(
     id = "b1",
     name = "Travel Planner",
@@ -347,8 +335,6 @@ val sampleEditorData = BotEditorData(
     connections = listOf(Connection("k1", "Google Calendar", "https://mcp.example.com/calendar", "oauth", "connected", null, emptyList(), emptyList())),
     guests = listOf(Guest(2, "priya@example.com", "Priya", listOf("b1")), Guest(3, "sam@example.com", null, emptyList())),
 )
-
-val sampleEditorBotsState = sampleBotsState.copy(capabilities = sampleCapabilities)
 
 fun fakeAvatarStore(): AvatarStore = AvatarStore(
     cacheDir = null,

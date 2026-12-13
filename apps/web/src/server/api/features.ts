@@ -6,7 +6,6 @@ import notificationRoutes from "@groot/core/notification/notification.routes";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
 import botsRoutes from "./bots/bots.routes";
-import tracesRoutes from "./traces/traces.routes";
 import liveRoutes from "./live/live.routes";
 import terminalRoutes from "./terminal/terminal.routes";
 import dictationRoutes from "./dictation/dictation.routes";
@@ -44,7 +43,6 @@ export const FEATURES: readonly Feature[] = [
   { name: "passkey", open: kitRoutes(passkeyRoutes, PASSKEY_ACCESS), openAt: "/passkey" },
   { name: "people", routes: peopleRoutes },
   { name: "bots", routes: botsRoutes },
-  { name: "traces", routes: tracesRoutes },
   { name: "live", routes: liveRoutes },
   { name: "terminal", routes: terminalRoutes },
   { name: "dictation", routes: dictationRoutes },

@@ -1,12 +1,9 @@
 import { z } from "zod";
 import { GitHubError, type GitHubApi } from "./api";
-import { inboxPulls, inboxSchemaOf, inboxSearches, INBOX_QUERY } from "./inbox";
 import { each, type ReportInvalid } from "./parse";
 import { repoSlug } from "./repo";
 import { rawSnapshotSchema, SNAPSHOT_QUERY, toSnapshot } from "./snapshot";
 import type {
-  InboxFilter,
-  InboxPull,
   JobProgress,
   JobStep,
   MergeMethod,
@@ -125,7 +122,6 @@ export interface GitHubClient {
   resolveThread(threadId: string): Promise<void>;
   comment(repo: RepoRef, number: number, body: string): Promise<{ databaseId: number }>;
   issue(repo: RepoRef, number: number): Promise<{ title: string; body: string; author: string }>;
-  reviewInbox(filter?: InboxFilter): Promise<InboxPull[]>;
   submitReview(
     repo: RepoRef,
     number: number,
@@ -150,15 +146,6 @@ export function createGitHubClient(api: GitHubApi, report: ReportInvalid): GitHu
     async viewer() {
       const data = await api.graphql(viewerSchema, `query { viewer { login } }`);
       return { login: data.viewer.login };
-    },
-    async reviewInbox(filter = {}) {
-      const { viewer } = await api.graphql(viewerSchema, `query { viewer { login } }`);
-      const login = viewer.login;
-      const data = await api.graphql(inboxSchemaOf(report), INBOX_QUERY, {
-        login,
-        ...inboxSearches(filter),
-      });
-      return inboxPulls(data, filter);
     },
     async repository(repo) {
       const data = await api.graphql(

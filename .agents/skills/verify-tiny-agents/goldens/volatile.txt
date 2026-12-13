@@ -12,7 +12,6 @@ questions/dismissed
 self-improve/read-more
 chats/history
 tool-permissions/denied
-yolo/auto-approved
 # The sidebar's unread badge, the "New messages" divider or a relay landing
 # races the snapshot.
 bot-to-bot/menu-mention

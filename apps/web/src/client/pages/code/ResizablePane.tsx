@@ -22,14 +22,6 @@ interface PanelLimits {
   keep: number;
 }
 
-const FILE_LIST: PanelLimits = {
-  key: "code:files-width",
-  side: "left",
-  min: 200,
-  max: 640,
-  keep: 360,
-};
-
 const PROJECT_PANEL: PanelLimits = {
   key: "code:project-panel-width",
   side: "right",
@@ -93,37 +85,6 @@ export function ProjectSidePane({
       >
         {children}
       </aside>
-    </>
-  );
-}
-
-export function FileListPane({ children, className }: { children: ReactNode; className?: string }) {
-  const [width, setWidth] = useStoredWidth(FILE_LIST.key);
-  const panelRef = useRef<HTMLElement>(null);
-  return (
-    <>
-      <nav
-        ref={panelRef}
-        id="code-review-files"
-        aria-label="Changed files"
-        className={cn(
-          "border-border flex max-h-56 min-h-0 shrink-0 flex-col border-b md:max-h-none md:border-b-0",
-          width === null ? "md:w-72" : "md:w-(--files-width)",
-          className,
-        )}
-        style={width === null ? undefined : ({ "--files-width": `${width}px` } as CSSProperties)}
-      >
-        {children}
-      </nav>
-      <PanelResizer
-        limits={FILE_LIST}
-        label="Resize file list"
-        controls="code-review-files"
-        className="md:block"
-        panelRef={panelRef}
-        width={width}
-        onWidth={setWidth}
-      />
     </>
   );
 }

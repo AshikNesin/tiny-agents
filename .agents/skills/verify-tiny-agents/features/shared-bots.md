@@ -5,8 +5,8 @@ The owner adds guests (accounts they hand a password to) and shares individual b
 ## Sub-features
 
 - `share-add-guest` Settings → `People` → card `Add a guest` (`Name`, `Email`, `Password`) → `Add guest`; toast `Guest added`; `data-testid=guest-row` reads `No bots shared` / `Shared: <bots>`.
-- `share-toggle` `Edit <bot>` → tab `Sharing` → switch `Share with <guest name>` → `Save changes`; the header shows `Shared`.
-- `share-guest-view` guest sidebar lists only shared bots, no `New bot`, no row actions, no Tasks/Terminal/Computer/Browser; chat header has the bot name as plain text (no `<bot> menu`, so no settings, history or YOLO), no New chat.
+- `share-toggle` `Edit <bot>` → `Sharing` → switch `Share with <guest name>` → `Save changes`; the header shows `Shared`.
+- `share-guest-view` guest sidebar lists only shared bots, no `New bot`, no row actions, no Tasks/Terminal/Computer/Browser; chat header has the bot name as plain text (no `<bot> menu`, so no settings).
 - `share-live-chat` the guest sees the existing history; each side sees the other's messages labeled with the sender's name, live, and the bot's replies.
 - `share-guards` owner pages (`/tasks`, `/memory`) redirect a guest to `/chats`; guest Settings has only the Appearance and Security sections; the API answers 403 for owner routes and 404 for unshared bots.
 - `share-unshare` switching sharing off removes the bot from the guest (`Nothing shared with you yet.`).
@@ -25,7 +25,7 @@ Preconditions:
 - The guest uses a second browser context (`page.context().browser().newContext({ baseURL })`); its login is a second sign-in (the run's auth rate limit is lifted, `AUTH_RATE_LIMIT_MAX`).
 
 - **Add guest.** `/settings/people`: fill `Name` / `Email` / `Password` (exact names), `Add guest` → toast, row `No bots shared`; `GET /people` lists them.
-- **Share.** Sharing tab switch → `Save changes` → `Shared` in the header; `GET /bots/:id` `guestIds: [guestId]`; People row `Shared: <bot>`.
+- **Share.** Sharing switch → `Save changes` → `Shared` in the header; `GET /bots/:id` `guestIds: [guestId]`; People row `Shared: <bot>`.
 - **Owner message.** Send `owner hello <stamp>` → `Echo: Demo User: owner hello <stamp>`.
 - **Guest.** Sign in; sidebar has only the shared bot; open it: the owner's message is labeled `Demo User` (`[data-author="Demo User"]`); no owner controls.
 - **Live.** Guest sends `guest hello <stamp>` → the owner's page shows it under `[data-author="Guest <stamp>"]` without a reload; both see `Echo: Guest <stamp>: guest hello <stamp>`.
@@ -35,7 +35,7 @@ Preconditions:
 
 ## Gotchas
 
-- Create guests through `People` (or `POST /people`). An account from `POST /api/v1/auth/users` has no `guests` row, so it is a second **owner**, not a guest, and never appears in the Sharing tab.
+- Create guests through `People` (or `POST /people`). An account from `POST /api/v1/auth/users` has no `guests` row, so it is a second **owner**, not a guest, and never appears under Sharing.
 - The FeedbackBee embed adds an `Email (optional)` field: use `getByRole("textbox", { name: "Email", exact: true })`. The embed loads from a third-party host and can hold the `load` event for 30 s+; navigate the guest with `waitUntil: "domcontentloaded"`.
 - The bot reads shared-chat messages as `Name: message`, so the faux echo is `Echo: <Name>: <message>`. Anchor echo regexes (`^Echo: …$`): unanchored, they match the whole transcript before the reply exists.
 - The guest's sidebar has none of the owner's tool pages.

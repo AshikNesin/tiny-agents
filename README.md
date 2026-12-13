@@ -20,17 +20,18 @@ without asking.
 
 ## What a bot can do
 
-- **Ask before acting.** Set each tool to Allow, Ask or Off. Approve from the
-  web app, a push notification or the Android app.
+- **Ask before acting.** Set how far each bot may go on its own, from only
+  when asked to "Do it, tell me". Approve from the web app, a push notification
+  or the Android app.
 - **Use a real browser and computer.** A bot drives its own Chrome and, on a
   sandbox VM, a full desktop. You can watch live and take over.
-- **Run on a schedule.** Routines run a bot's prompt once, daily, weekly or on
-  an interval, and report back.
+- **Run on a schedule.** Routines, in the Scheduled tab of Tasks, run a bot's
+  prompt once, daily, weekly or on an interval, and report back.
 - **Remember you.** Per-bot memory, and a vault that fills logins and cards
   without the model seeing them.
 - **Connect your tools.** Add any remote MCP server.
-- **Hand off code.** The Code page drives coding agents (Claude Code, Native)
-  and their pull requests.
+- **Hand off code.** A task hands code to coding agents (Claude Code, Native),
+  and each thread and pull request review opens on its own page.
 
 <table>
   <tr>

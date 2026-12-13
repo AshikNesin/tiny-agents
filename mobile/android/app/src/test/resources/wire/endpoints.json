@@ -289,14 +289,6 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/code/reviews/inbox"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/reviews/settings"
-  },
-  {
-    "method": "GET",
     "path": "/api/v1/code/status"
   },
   {
@@ -309,27 +301,11 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/code/threads/:id/changes"
-  },
-  {
-    "method": "GET",
     "path": "/api/v1/code/threads/:id/checkpoints"
   },
   {
     "method": "GET",
     "path": "/api/v1/code/threads/:id/events"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/files"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/files/content"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/code/threads/:id/files/search"
   },
   {
     "method": "GET",
@@ -569,26 +545,6 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/tool-permissions"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/sessions"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/sessions/:id"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/side-calls"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/traces/summary"
-  },
-  {
-    "method": "GET",
     "path": "/api/v1/uploads/:id"
   },
   {
@@ -809,35 +765,11 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/code/reviews/:review/ask"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/comments/to-thread"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/discard"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/code/reviews/:review/findings/:finding"
   },
   {
     "method": "POST",
-    "path": "/api/v1/code/reviews/:review/push"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/code/reviews/:review/submit"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/suggestions"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/reviews/:review/terminal"
   },
   {
     "method": "POST",
@@ -950,10 +882,6 @@
   {
     "method": "POST",
     "path": "/api/v1/code/threads/:id/suggest"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/code/threads/:id/terminal"
   },
   {
     "method": "POST",
@@ -1201,6 +1129,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/tasks/:id/stop"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/tasks/hand-over"
   },
   {
@@ -1265,10 +1197,6 @@
   },
   {
     "method": "PUT",
-    "path": "/api/v1/code/reviews/settings"
-  },
-  {
-    "method": "PUT",
     "path": "/api/v1/code/threads/:id/review/file"
   },
   {
@@ -1302,10 +1230,6 @@
   {
     "method": "PUT",
     "path": "/api/v1/storage/files/rename"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/tool-permissions"
   },
   {
     "method": "PUT",

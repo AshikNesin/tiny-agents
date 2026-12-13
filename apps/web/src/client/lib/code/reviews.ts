@@ -6,26 +6,9 @@ import { reviewsApi } from "../reviews-api";
 import { useResource } from "../../queries/resource";
 import { githubCommentsKey, useCommentStore } from "./comments";
 import { codeKeys } from "./keys";
-import type { FindingView, PullReviewView, ReviewInboxSettings } from "../../../shared/api/reviews";
+import type { FindingView, PullReviewView } from "../../../shared/api/reviews";
 
 const REVIEWING_POLL_MS = 3000;
-
-export function useReviewInboxSettings() {
-  return useResource(
-    codeKeys.reviewInboxSettings(),
-    () => reviewsApi.settings(),
-    "Could not read your review list settings.",
-  );
-}
-
-export function useReviewThreads(reviewId: string | undefined) {
-  return useResource(
-    codeKeys.reviewThreads(reviewId),
-    () => reviewsApi.threads({ params: { review: reviewId! } }),
-    "",
-    { enabled: Boolean(reviewId) },
-  );
-}
 
 export function useReviewActions() {
   const client = useQueryClient();
@@ -58,72 +41,25 @@ export function useReviewActions() {
     [client],
   );
 
-  const saveInboxSettings = useCallback(
-    async (change: Partial<ReviewInboxSettings>) => {
-      try {
-        client.setQueryData(
-          codeKeys.reviewInboxSettings(),
-          await reviewsApi.saveSettings({ body: change }),
-        );
-        void client.invalidateQueries({ queryKey: codeKeys.reviewInbox() });
-      } catch (error) {
-        toast.error(errorMessage(error, "Could not save the review list settings."));
-      }
-    },
-    [client],
-  );
-
-  return { open, archive, saveInboxSettings };
+  return { open, archive };
 }
 
 export function usePullReview(reviewId: string) {
   const client = useQueryClient();
-  const detailKey = codeKeys.reviewDetail(reviewId);
   const loaded = useResource(
-    detailKey,
+    codeKeys.reviewDetail(reviewId),
     () => reviewsApi.get({ params: { review: reviewId } }),
     "Could not open the review.",
     { refetchInterval: (query) => (query.state.data?.reviewing ? REVIEWING_POLL_MS : false) },
   );
   const review = loaded.latest ?? null;
-  const actions = useReviewActions();
   const loadComments = useCommentStore((s) => s.load);
-  const [updating, setUpdating] = useState(false);
   const [deciding, setDeciding] = useState(false);
 
-  const setReview = useCallback(
-    (next: PullReviewView) => client.setQueryData(codeKeys.reviewDetail(reviewId), next),
-    [client, reviewId],
-  );
   const refresh = useCallback(
     () => client.invalidateQueries({ queryKey: codeKeys.reviewDetail(reviewId) }),
     [client, reviewId],
   );
-  const rereadThreads = useCallback(
-    () => client.invalidateQueries({ queryKey: codeKeys.reviewThreads(reviewId) }),
-    [client, reviewId],
-  );
-
-  const setHead = (headSha: string) => {
-    if (!review) return;
-    setReview({ ...review, headSha });
-    void rereadThreads();
-  };
-
-  const update = async () => {
-    if (!review) return;
-    setUpdating(true);
-    try {
-      const next = await actions.open(review.url);
-      void rereadThreads();
-      void client.invalidateQueries({ queryKey: codeKeys.reviewFiles(next.key) });
-      if (next.headSha !== review.headSha) toast.success("Moved to the PR's latest commit.");
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not update the review."));
-    } finally {
-      setUpdating(false);
-    }
-  };
 
   const runAgentReview = useCallback(() => {
     if (!review || review.reviewing) return;
@@ -151,18 +87,5 @@ export function usePullReview(reviewId: string) {
     [review, refresh, loadComments],
   );
 
-  const close = () => (review ? actions.archive(review) : Promise.resolve(false));
-
-  return {
-    review,
-    error: loaded.loadError,
-    setReview,
-    setHead,
-    updating,
-    update,
-    deciding,
-    runAgentReview,
-    decide,
-    close,
-  };
+  return { review, error: loaded.loadError, deciding, runAgentReview, decide };
 }
