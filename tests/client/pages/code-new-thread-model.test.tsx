@@ -13,7 +13,10 @@ import { NO_CAPABILITIES } from "../../../packages/code/src/contracts/capabiliti
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
-const models: ModelOption[] = [{ id: "pi-opus", label: "Opus", ready: true }];
+const models: ModelOption[] = [
+  { id: "pi-opus", label: "Opus", ready: true },
+  { id: "pi-flash", label: "Flash", ready: true },
+];
 
 const harness = (id: string, label: string, modelSwitch: boolean) =>
   ({
@@ -67,6 +70,41 @@ describe("Code new thread", () => {
       projectId: "p1",
       instanceId: "claude-code",
       message: "fix it",
+    });
+  });
+
+  it("keeps the picked agent and model when the lists refresh", async () => {
+    const api = fakeApi();
+    api.get("/code/harnesses/:instanceId/models", () => models);
+    api.post("/code/threads", () => ({ threadId: "t1" }));
+    const user = userEvent.setup();
+    const withFreshLists = () => (
+      <AppQueryProvider>
+        <MemoryRouter>
+          <NewThread
+            focused={false}
+            projects={[{ ...project }]}
+            harnesses={[harness("pi", "Native", true), harness("claude-code", "Claude Code", true)]}
+          />
+        </MemoryRouter>
+      </AppQueryProvider>
+    );
+    const { rerender } = render(withFreshLists());
+
+    await user.click(screen.getByRole("button", { name: "Agent" }));
+    await user.click(await screen.findByText("Claude Code"));
+    await user.click(await screen.findByRole("button", { name: "Model" }));
+    await user.click(await screen.findByText("Flash"));
+    rerender(withFreshLists());
+    rerender(withFreshLists());
+    await user.type(screen.getByTestId("code-new-message"), "fix it{Enter}");
+
+    await waitFor(() => expect(api.sent("POST", "/code/threads")).toHaveLength(1));
+    expect(api.sent("POST", "/code/threads")[0]!.body).toEqual({
+      projectId: "p1",
+      instanceId: "claude-code",
+      message: "fix it",
+      model: "pi-flash",
     });
   });
 
