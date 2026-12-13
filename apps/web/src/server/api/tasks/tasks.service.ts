@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { botSelfStarts, db, tasks } from "../../db";
-import { SELF_STARTS_PER_DAY, type SelfStartKind } from "../../../shared/checkin";
+import { selfStartLimit, type SelfStartKind } from "../../../shared/checkin";
+import { option } from "../options/options";
 import type { TaskStatus } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
 import type { TaskOrigin } from "../../../shared/task-state";
@@ -92,9 +93,8 @@ export async function suggestionsSince(since: Date): Promise<number> {
 }
 
 export async function mayStartItself(since: Date): Promise<boolean> {
-  return (
-    (await db.$count(botSelfStarts, gte(botSelfStarts.createdAt, since))) < SELF_STARTS_PER_DAY
-  );
+  const limit = selfStartLimit(option("selfStartsPerDay"));
+  return (await db.$count(botSelfStarts, gte(botSelfStarts.createdAt, since))) < limit;
 }
 
 export async function recordSelfStart(botId: string, kind: SelfStartKind, at: Date): Promise<void> {

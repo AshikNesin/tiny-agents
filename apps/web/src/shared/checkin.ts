@@ -10,7 +10,20 @@ const CHECKIN_HOURS = [8, 11, 14, 17, 20] as const;
 export const SUGGESTIONS_PER_DAY = 3;
 export const FOLLOW_UP_AFTER_MS = 20 * 60 * 60 * 1000;
 export const FOLLOW_UPS_PER_CHECKIN = 2;
-export const SELF_STARTS_PER_DAY = 20;
+const SELF_STARTS_PER_DAY = 20;
+const SELF_STARTS_MAX = 500;
+
+export function selfStartsProblem(value: string): string | undefined {
+  return /^\d+$/.test(value) && Number(value) <= SELF_STARTS_MAX
+    ? undefined
+    : `Give a whole number from 0 to ${SELF_STARTS_MAX}. 0 stops bots starting anything on their own.`;
+}
+
+export function selfStartLimit(setting: string | undefined): number {
+  return setting !== undefined && selfStartsProblem(setting) === undefined
+    ? Number(setting)
+    : SELF_STARTS_PER_DAY;
+}
 export const NOTHING_NEW = "NOTHING NEW";
 export const NEXT_LOOK = "its next look";
 

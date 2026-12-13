@@ -28,7 +28,7 @@ turns bots started without being asked.
   bot; Dismiss is how the owner says "seen". A finding whose title
   matches an open or dismissed task of that bot is not added again.
 - **The watch ends when the owner marks it done.**
-- **Self-started turns have a daily limit** (`SELF_STARTS_PER_DAY` in
+- **Self-started turns have a daily limit** (`selfStartLimit` in
   `shared/checkin.ts`). Looks, follow-ups and suggestions a bot starts
   itself are counted in `bot_self_starts`. At the limit, looks and
   follow-ups are skipped until the owner's next day, and a suggestion
@@ -39,7 +39,9 @@ turns bots started without being asked.
 - The limit counts turns, not money. A turn's cost is known only as a
   running total per conversation, so a daily money figure for
   self-started work cannot be read without new bookkeeping.
-- The limit is one number for all bots and is not a setting yet.
+- The limit is one number for all bots. The owner sets it in Settings
+  (the option `selfStartsPerDay`); 0 stops bots starting anything on
+  their own.
 - A watch is only as good as the bot's tools: a bot with no connection
   to the inbox cannot watch the inbox.
 - Looks happen at the check-in times, a few times a day. A watch is not

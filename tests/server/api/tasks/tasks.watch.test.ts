@@ -173,6 +173,25 @@ describe("the daily limit on turns bots start themselves", () => {
     expect(await tickWatches(tasksHost(), new Date("2026-12-15T12:00:00Z"), "UTC")).toBe(1);
   });
 
+  it("follows the limit the owner set, and refuses one that is not a number", async () => {
+    await open();
+    const botId = await bot("Books");
+    await watch(botId);
+    await spend(botId, 3);
+
+    const saved = await call("/options/selfStartsPerDay", { method: "PUT", json: { value: "3" } });
+    expect(saved.status).toBe(200);
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(0);
+
+    const refused = await call("/options/selfStartsPerDay", {
+      method: "PUT",
+      json: { value: "lots" },
+    });
+    expect(refused.status).toBe(400);
+    await call("/options/selfStartsPerDay", { method: "PUT", json: { value: "" } });
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(1);
+  });
+
   it("counts each look it starts", async () => {
     await open();
     const botId = await bot("Books");

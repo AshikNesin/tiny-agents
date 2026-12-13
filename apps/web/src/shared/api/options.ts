@@ -11,6 +11,7 @@ export const OPTION_KEYS = [
   "computerDesktopSize",
   "computerExtraPackages",
   "timeZone",
+  "selfStartsPerDay",
 ] as const;
 
 export type OptionKey = (typeof OPTION_KEYS)[number];
