@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import { useConfirm } from "@groot/ui/primitives";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +43,19 @@ export function TaskEditor({
     priority: "medium" as Task["priority"],
     due: "",
   });
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirm = useConfirm();
+  const askToDelete = async () => {
+    if (!task) return;
+    const confirmed = await confirm({
+      title: `Delete "${task.title}"?`,
+      description: "The task is permanently deleted.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    onClose();
+    await onDelete(task.id);
+  };
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { update } = useTaskMutations();
@@ -82,7 +95,7 @@ export function TaskEditor({
 
   return (
     <>
-      <Dialog open={!!task && !confirmDelete} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={!!task} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Edit task</DialogTitle>
@@ -156,11 +169,7 @@ export function TaskEditor({
             </div>
           </div>
           <DialogFooter className="sm:justify-between">
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
+            <Button variant="ghost" className="text-destructive" onClick={() => void askToDelete()}>
               <Trash2 className="size-4" /> Delete
             </Button>
             <div className="flex gap-2">
@@ -171,30 +180,6 @@ export function TaskEditor({
                 Save
               </Button>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Delete task?</DialogTitle>
-            <DialogDescription>"{task?.title}" will be permanently deleted.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (task) void onDelete(task.id);
-                setConfirmDelete(false);
-                onClose();
-              }}
-            >
-              Delete
-            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

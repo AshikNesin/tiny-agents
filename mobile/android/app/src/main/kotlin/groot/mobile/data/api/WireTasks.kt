@@ -82,13 +82,17 @@ data class TaskHandOver(val task: OwnerTask, val routed: String, val alternative
 
 data class TaskMessage(val id: String, val fromOwner: Boolean, val text: String, val failed: Boolean, val tools: List<String>) {
     companion object {
-        fun from(json: JSONObject) = TaskMessage(
-            id = json.string("id"),
-            fromOwner = json.string("role") == "user",
-            text = json.string("text"),
-            failed = json.bool("failed"),
-            tools = json.arr("tools").strings(),
-        )
+        fun from(json: JSONObject): TaskMessage {
+            val failed = json.bool("failed")
+            val text = json.string("text")
+            return TaskMessage(
+                id = json.string("id"),
+                fromOwner = json.string("role") == "user",
+                text = if (failed && text.isBlank()) json.stringOrNull("error") ?: "The model failed." else text,
+                failed = failed,
+                tools = json.arr("tools").strings(),
+            )
+        }
     }
 }
 

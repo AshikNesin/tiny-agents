@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogBody,
 } from "@groot/ui/dialog";
+import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
@@ -281,10 +282,10 @@ export function AddConnectionDialog({
               </>
             )}
             {testError && (
-              <div className="space-y-1 rounded-lg bg-destructive/10 p-3" role="alert">
-                <p className="text-xs font-medium text-destructive">Test failed</p>
-                <p className="text-xs text-muted-foreground">{testError}</p>
-              </div>
+              <Alert variant="destructive">
+                <AlertTitle>Test failed</AlertTitle>
+                <AlertDescription>{testError}</AlertDescription>
+              </Alert>
             )}
             {testResult && (
               <div className="space-y-1.5 rounded-lg bg-muted/50 p-3">

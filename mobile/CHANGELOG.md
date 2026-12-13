@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.1
+
+### Patch Changes
+
+- A failed reply on a task's thread shows the model's error
+
 ## 0.30.0
 
 ### Minor Changes

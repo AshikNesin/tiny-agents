@@ -50,7 +50,9 @@ export function SkeletonList({
   secondaryLine = false,
   trailing = true,
   className,
+  label = "Loading",
 }: {
+  label?: string;
   rows?: number;
   leading?: "square" | "circle" | "none";
   secondaryLine?: boolean;
@@ -58,7 +60,7 @@ export function SkeletonList({
   className?: string;
 }) {
   return (
-    <div className={cn("divide-y divide-border/40", className)}>
+    <div role="status" aria-label={label} className={cn("divide-y divide-border/40", className)}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={`skeleton-list-row-${i}`} className="flex items-center gap-3 px-4 py-3">
           {leading === "square" && <Skeleton className="size-4 shrink-0 rounded-sm" />}

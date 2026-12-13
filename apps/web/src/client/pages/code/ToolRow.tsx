@@ -62,7 +62,7 @@ function SubagentResult({
     return <Output title={live ? "Output (live)" : "Output"} value={result} destructive={failed} />;
   }
   return (
-    <div className="bg-muted/40 max-h-96 overflow-y-auto overscroll-contain rounded-lg px-3 py-2 text-sm">
+    <div className="bg-muted/40 chat-md code-md max-h-96 min-w-0 overflow-y-auto overscroll-contain rounded-lg px-3 py-2">
       <Markdown>{result}</Markdown>
     </div>
   );

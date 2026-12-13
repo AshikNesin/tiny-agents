@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bot, Menu } from "lucide-react";
 import { Button } from "@groot/ui/button";
+import { EmptyState } from "@groot/ui/empty-state";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
 import { useViewer, viewerRole } from "../../queries/viewer";
@@ -112,22 +113,23 @@ export function ChatWorkspace() {
             </div>
           )}
           {noBots && (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-              <div className="bg-muted text-foreground flex size-14 items-center justify-center rounded-2xl">
-                <Bot className="size-7" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold">Create your first bot</h2>
-                <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+            <EmptyState
+              icon={Bot}
+              title="No bots yet"
+              description={
+                <span className="mx-auto block max-w-sm">
                   Every contact here is an AI agent you chat with. Pick a persona and a model, and
                   it remembers the whole conversation.
-                </p>
-              </div>
-              <Button onClick={openCreateBot}>
-                <Bot className="size-4" />
-                Create your first bot
-              </Button>
-            </div>
+                </span>
+              }
+              action={
+                <Button onClick={openCreateBot}>
+                  <Bot className="size-4" />
+                  Create your first bot
+                </Button>
+              }
+              className="min-h-0 flex-1"
+            />
           )}
         </div>
       )}

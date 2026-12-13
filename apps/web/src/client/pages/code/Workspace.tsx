@@ -21,6 +21,7 @@ import { useThreadRow } from "../../lib/code/use-thread";
 import { useCodeStore } from "../../store/code";
 import { useUiStore, type CodePane } from "../../store/ui";
 import { PageKeys, Kbd, useKeyCommands, type KeyCommand } from "../../components/keys";
+import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import type { FilesFocus } from "./FilesPane";
 import { NewThread } from "./NewThread";
 import { TerminalPane } from "./TerminalPane";
@@ -88,32 +89,18 @@ function PaneHeader({
 }) {
   const WideIcon = wide ? Minimize2 : Maximize2;
   return (
-    <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
-      <div
-        role="tablist"
-        aria-label="Work pane"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-      >
-        {PANES.filter((entry) => entry.id !== "pr" || hasPull).map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={pane === entry.id}
-            onClick={() => onPane(entry.id)}
-            data-testid={`code-pane-${entry.id}`}
-            className={cn(
-              "flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              pane === entry.id
-                ? "bg-muted text-foreground font-medium"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {entry.label}
-            <Kbd keys={entry.keys} className="max-sm:hidden" />
-          </button>
-        ))}
-      </div>
+    <PaneBar>
+      <PaneTabs
+        label="Work pane"
+        value={pane}
+        onChange={onPane}
+        tabs={PANES.filter((entry) => entry.id !== "pr" || hasPull).map((entry) => ({
+          key: entry.id,
+          label: entry.label,
+          trail: <Kbd keys={entry.keys} className="max-sm:hidden" />,
+          testId: `code-pane-${entry.id}`,
+        }))}
+      />
       <button
         type="button"
         onClick={onWide}
@@ -135,7 +122,7 @@ function PaneHeader({
         <Kbd keys="\" className="max-sm:hidden" />
         <X className="size-3.5 lg:hidden" />
       </button>
-    </div>
+    </PaneBar>
   );
 }
 

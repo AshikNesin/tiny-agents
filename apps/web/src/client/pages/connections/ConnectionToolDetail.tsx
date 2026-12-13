@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Play, Wrench } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Badge } from "@groot/ui/badge";
@@ -16,7 +16,8 @@ import {
   DialogTitle,
 } from "@groot/ui/dialog";
 import { DataField, DataFields } from "@groot/ui/display";
-import { EmptyState } from "@groot/ui/empty-state";
+import { ErrorState } from "@groot/ui/empty-state";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
@@ -464,11 +465,9 @@ export function ConnectionToolDetail({ id, tool: serverName }: { id: string; too
   if (resource.status === "failed") {
     return (
       <PageLayout title="Tool" maxWidth="4xl" backTo={backTo}>
-        <EmptyState
-          icon={Wrench}
+        <ErrorState
           title="Couldn't load tool"
           description={resource.loadError}
-          variant="destructive"
           action={
             <>
               <Button variant="outline" render={<Link to={backTo} />}>
@@ -486,7 +485,7 @@ export function ConnectionToolDetail({ id, tool: serverName }: { id: string; too
   if (tool === null) {
     return (
       <PageLayout title="Tool" maxWidth="4xl" backTo={backTo}>
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        <SkeletonList />
       </PageLayout>
     );
   }

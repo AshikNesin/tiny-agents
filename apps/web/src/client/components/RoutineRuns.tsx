@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarClock, ChevronDown } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
-import { markdownToPlainText } from "../lib/plain-text";
+import { Markdown } from "../lib/markdown";
 import { DEFAULT_TIME_ZONE, formatIn, isTimeZone } from "../../shared/routines-schedule";
 import { routineRunLabels } from "../../shared/machines/routine-run";
 import { MachineStatusBadge } from "./MachineStatusBadge";
@@ -81,7 +81,6 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
 }
 
 function RunDetail({ run, showName }: { run: RoutineRunCard; showName: boolean }) {
-  const output = run.output ? markdownToPlainText(run.output) : "";
   return (
     <div className="space-y-1" data-testid="routine-run" data-status={run.status}>
       <p className="text-muted-foreground">
@@ -91,7 +90,11 @@ function RunDetail({ run, showName }: { run: RoutineRunCard; showName: boolean }
         <MachineStatusBadge plain status={run.status} labels={routineRunLabels} />
         {run.trigger === "manual" ? " · run now" : ""}
       </p>
-      {output && <p className="text-foreground text-sm whitespace-pre-wrap">{output}</p>}
+      {run.output && (
+        <div className="chat-md text-foreground min-w-0">
+          <Markdown>{run.output}</Markdown>
+        </div>
+      )}
       {run.error && (
         <p className={blockedRun(run) ? "text-warning" : "text-destructive"}>{run.error}</p>
       )}

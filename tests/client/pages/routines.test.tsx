@@ -146,6 +146,28 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(screen.getByText("manual")).toBeTruthy();
   });
 
+  it("renders a recent run's markdown output and links to its trace", async () => {
+    loadPage(
+      [routine],
+      [
+        {
+          ...run,
+          output: "**3 new** issues, see [the board](https://board.test/x)",
+          conversationId: "42",
+        },
+      ],
+    );
+    mount();
+
+    expect(await screen.findByText("3 new")).toHaveAttribute("data-streamdown", "strong");
+    expect(screen.getByRole("link", { name: "the board" })).toHaveAttribute(
+      "href",
+      "https://board.test/x",
+    );
+    expect(screen.queryByText(/\*\*3 new\*\*/)).toBeNull();
+    expect(screen.getByRole("link", { name: "View trace" })).toHaveAttribute("href", "/traces/42");
+  });
+
   const webhook: Routine = {
     ...routine,
     id: "r9",

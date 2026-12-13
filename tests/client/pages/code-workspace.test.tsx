@@ -700,7 +700,7 @@ describe("the Code workspace", () => {
     await screen.findByText("web /");
     press("4");
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Changes1", "Pull request2", "Files3", "Terminal4"]);
+    expect(tabs).toEqual(["Changes 1", "Pull request 2", "Files 3", "Terminal 4"]);
     expect(screen.getByRole("tab", { name: /Terminal/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("code-pane")).toContainElement(screen.getByTestId("code-terminal"));
   });

@@ -6,6 +6,7 @@ import type {
   TaskApprovalBody,
   TaskCreateBody,
   TaskHandOverBody,
+  TaskReplyBody,
   TaskUpdateBody,
 } from "../../shared/api/tasks";
 import { tasksApi } from "../lib/tasks-api";
@@ -80,16 +81,17 @@ export function useTaskMutations() {
     ...RESOURCE_MUTATION,
   });
   const reply = useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) =>
-      tasksApi.reply({ params: { id }, body: { text } }),
+    mutationFn: ({ id, ...body }: { id: string } & TaskReplyBody) =>
+      tasksApi.reply({ params: { id }, body }),
+    ...RESOURCE_MUTATION,
+  });
+  const stop = useMutation({
+    mutationFn: (id: string) => tasksApi.stop({ params: { id } }),
     ...RESOURCE_MUTATION,
   });
   const decide = useMutation({
-    mutationFn: (input: { id: string; taskId: number } & TaskApprovalBody) =>
-      tasksApi.decide({
-        params: { id: input.id, taskId: input.taskId },
-        body: { decision: input.decision },
-      }),
+    mutationFn: ({ id, taskId, ...body }: { id: string; taskId: number } & TaskApprovalBody) =>
+      tasksApi.decide({ params: { id, taskId }, body }),
     ...RESOURCE_MUTATION,
   });
   const answer = useMutation({
@@ -111,5 +113,5 @@ export function useTaskMutations() {
       tasksApi.move({ params: { id }, body: { botId } }),
     ...RESOURCE_MUTATION,
   });
-  return { create, update, remove, handOver, reply, decide, answer, start, dismiss, move };
+  return { create, update, remove, handOver, reply, stop, decide, answer, start, dismiss, move };
 }

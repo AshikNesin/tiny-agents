@@ -7,8 +7,9 @@ import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
-import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type { Task, TaskThread } from "../../../apps/web/src/shared/api/tasks";
+import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
+import type { Task, TaskThread, TaskThreadMessage } from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
@@ -59,6 +60,51 @@ function bot(id: string, name: string): BotListEntry {
   };
 }
 
+const MODEL = {
+  id: "m",
+  name: "Model",
+  providerId: "faux",
+  providerName: "Faux",
+  providerKind: "faux",
+  upstreamId: "m",
+  type: "chat",
+  engine: "pi",
+  maxOutputTokens: 16_384,
+  enabled: true,
+  available: true,
+  reasoning: false,
+  contextWindow: 128_000,
+  vision: false,
+} as CatalogModel;
+
+const TRAVEL = {
+  ...bot("b1", "Travel"),
+  systemPrompt: "",
+  toolPermissions: {},
+  skillIds: [],
+  connectionIds: [],
+  memoryEnabled: true,
+  autoReview: false,
+  autonomy: "prepare",
+  yoloByDefault: false,
+  browserProfile: "shared",
+  guestIds: [],
+  chatStartedAt: "2026-10-01T00:00:00.000Z",
+  memoryCapturedThrough: null,
+  connectionCapabilities: [],
+  createdAt: "2026-10-01T00:00:00.000Z",
+  updatedAt: "2026-10-01T00:00:00.000Z",
+} as unknown as Bot;
+
+function said(
+  role: "user" | "assistant",
+  id: string,
+  text: string,
+  extra: Partial<TaskThreadMessage> = {},
+): TaskThreadMessage {
+  return { id, role, text, status: "done", createdAt: 1, failed: false, tools: [], ...extra };
+}
+
 const threadIs = (thread: TaskThread) => api.get("/tasks/:id/thread", () => thread);
 
 function mount(path = "/tasks/t9") {
@@ -82,25 +128,36 @@ describe("a task's page", () => {
     api.get("/capabilities", () => ({
       capabilities: [{ name: "Web", tools: [{ name: "web_search", label: "Searched the web" }] }],
     }));
-    useBotsStore.setState({ bots: [] });
+    api.get("/bots/:id/tools", () => []);
+    api.get("/skills", () => []);
+    useBotsStore.setState({
+      bots: [],
+      fullBots: { b1: TRAVEL },
+      models: [MODEL],
+      canAnswer: true,
+    });
     useCodeStore.setState({ threads: null });
   });
 
-  it("answers a bot's approval on the task, with the steps the bot took", async () => {
+  it("answers a bot's approval on the task with the chat's own card", async () => {
     api.get("/tasks", () => [
       handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } }),
     ]);
     threadIs({
       messages: [
-        { id: "m1", role: "user", text: "Book my flight", createdAt: 1, failed: false, tools: [] },
-        {
-          id: "m2",
-          role: "assistant",
-          text: "I found a fare.",
-          createdAt: 2,
-          failed: false,
-          tools: ["web_search"],
-        },
+        said("user", "m1", "Book my flight"),
+        said("assistant", "m2", "I found a fare.", {
+          tools: ["pay_invoice"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "pay_invoice",
+              args: { amount: 120 },
+              status: "awaiting_approval",
+              taskId: 4,
+            },
+          ],
+        }),
       ],
       waits: [{ kind: "approval", taskId: 4, tool: "pay_invoice", preview: '{"amount":120}' }],
       busy: true,
@@ -109,16 +166,71 @@ describe("a task's page", () => {
     const user = userEvent.setup();
     mount();
 
-    const card = await screen.findByRole("group", { name: "Travel asks to use pay_invoice" });
-    expect(screen.getByText("I found a fare.")).toBeInTheDocument();
-    expect(await screen.findByText("Searched the web")).toBeInTheDocument();
-    await user.click(within(card).getByRole("button", { name: "Approve" }));
+    const thread = await screen.findByTestId("task-thread");
+    expect(within(thread).getByText("I found a fare.")).toBeInTheDocument();
+    await user.click(await within(thread).findByRole("button", { name: "Approve" }));
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
         { decision: "approved" },
       ]),
     );
+  });
+
+  it("shows the code run a bot started as the Code hand-off card", async () => {
+    api.get("/tasks", () => [handed()]);
+    threadIs({
+      messages: [
+        said("assistant", "m1", "Started it.", {
+          tools: ["code_start"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "code_start",
+              args: {},
+              status: "done",
+              code: {
+                threadId: "t3code:42",
+                harness: "Native",
+                title: "Remove user ID",
+                cwd: null,
+                url: "/code/t/t3code%3A42",
+              },
+            },
+          ],
+        }),
+      ],
+      waits: [],
+      busy: false,
+    });
+    mount();
+
+    const card = await screen.findByTestId("code-handoff");
+    expect(card).toHaveTextContent("Remove user ID");
+    expect(within(card).getByRole("link", { name: /Open in Code/ })).toHaveAttribute(
+      "href",
+      "/code/t/t3code%3A42",
+    );
+  });
+
+  it("shows a reply delivered from GitHub as a reply card with its links", async () => {
+    api.get("/tasks", () => [handed()]);
+    threadIs({
+      messages: [
+        said("user", "m1", "[PR #813](https://github.com/o/r/pull/813) opened.", {
+          peer: { kind: "reply", name: "GitHub" },
+        }),
+      ],
+      waits: [],
+      busy: false,
+    });
+    mount();
+
+    expect(await screen.findByRole("link", { name: "PR #813" })).toHaveAttribute(
+      "href",
+      "https://github.com/o/r/pull/813",
+    );
+    expect(screen.queryByText(/\[PR #813\]/)).not.toBeInTheDocument();
   });
 
   it("sends a reply on the task's own thread", async () => {
@@ -128,11 +240,45 @@ describe("a task's page", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.type(await screen.findByLabelText("Reply on this task"), "Make it the 11am{Enter}");
+    await user.type(
+      await screen.findByPlaceholderText("Reply to Travel"),
+      "Make it the 11am{Enter}",
+    );
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
-        { text: "Make it the 11am" },
+        { text: "Make it the 11am", whenBusy: "steer" },
+      ]),
+    );
+  });
+
+  it("sends a file with the reply", async () => {
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.post("/uploads", () => ({
+      ref: {
+        uploadId: "a".repeat(24),
+        kind: "file",
+        name: "ticket.pdf",
+        mimeType: "application/pdf",
+        size: 3,
+      },
+    }));
+    api.post("/tasks/:id/reply", () => handed());
+    const user = userEvent.setup();
+    mount();
+
+    const box = await screen.findByPlaceholderText("Reply to Travel");
+    await user.upload(
+      screen.getByLabelText("Attach files"),
+      new File(["pdf"], "ticket.pdf", { type: "application/pdf" }),
+    );
+    await waitFor(() => expect(api.sent("POST", "/uploads")).toHaveLength(1));
+    await user.type(box, "Here is the ticket{Enter}");
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
+        { text: "Here is the ticket", attachments: ["a".repeat(24)], whenBusy: "steer" },
       ]),
     );
   });
@@ -153,7 +299,7 @@ describe("a task's page", () => {
         .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]),
     ).toEqual([
       ["Thread", "true"],
-      ["Rework billingRunning", "false"],
+      ["Rework billing Running", "false"],
     ]);
   });
 
@@ -177,7 +323,7 @@ describe("a task's page", () => {
 
     expect(await screen.findByText("Suggested by Travel")).toBeInTheDocument();
     const parts = screen.getByRole("tablist", { name: "Parts of this task" });
-    expect(within(parts).getAllByRole("tab")[1]).toHaveTextContent("Rework billingNeeds you");
+    expect(within(parts).getAllByRole("tab")[1]).toHaveTextContent("Rework billing Needs you");
   });
 
   it("moves the task to another bot", async () => {
@@ -242,13 +388,12 @@ describe("a task's page", () => {
     mount();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full.");
-    const box = await screen.findByLabelText("Reply on this task");
-    expect(box).toHaveAttribute("placeholder", "Tell Travel what to do about it");
+    const box = await screen.findByPlaceholderText("Tell Travel what to do about it");
     await user.type(box, "Clear old snapshots{Enter}");
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
-        { text: "Clear old snapshots" },
+        { text: "Clear old snapshots", whenBusy: "steer" },
       ]),
     );
   });
@@ -291,6 +436,41 @@ describe("a task's page", () => {
     expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([
       { status: "done" },
     ]);
+  });
+
+  it("asks before deleting the task", async () => {
+    api.get("/tasks", () => [handed()]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.delete("/tasks/:id", () => ({ deleted: true }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Delete task" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent('Delete "Book my flight"?');
+    expect(api.sent("DELETE", "/tasks/t9")).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("home")).toBeInTheDocument();
+    expect(api.sent("DELETE", "/tasks/t9")).toHaveLength(1);
+  });
+
+  it("offers a retry when the tasks fail to load, instead of saying the task is gone", async () => {
+    let fail = true;
+    api.get("/tasks", () => {
+      if (fail) throw new Error("offline");
+      return [handed()];
+    });
+    threadIs({ messages: [], waits: [], busy: false });
+    const user = userEvent.setup();
+    mount();
+
+    expect(await screen.findByText("Couldn't load this task")).toBeInTheDocument();
+    expect(screen.queryByText("This task is gone")).toBeNull();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("heading", { name: "Book my flight" })).toBeInTheDocument();
   });
 
   it("says so when the task no longer exists", async () => {

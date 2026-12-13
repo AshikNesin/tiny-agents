@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import type { ToolPermission } from "../../shared/api/bots";
 import { errorMessage } from "../lib/errors";
 import {
@@ -23,7 +24,7 @@ export function ToolDefaultsSettings() {
     return <p className="text-muted-foreground py-6 text-center text-sm">{saved.loadError}</p>;
   }
   if (toolkits.status === "loading" || saved.status === "loading") {
-    return <p className="text-muted-foreground py-6 text-center text-sm">Loading…</p>;
+    return <SkeletonList label="Loading tools" rows={4} leading="square" trailing />;
   }
   const permissions = saved.data.permissions;
   const groups = toolkits.data.filter((toolkit) => !toolkit.auto);

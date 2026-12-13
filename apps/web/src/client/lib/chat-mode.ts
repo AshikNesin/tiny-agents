@@ -35,3 +35,16 @@ export const PAST_CHAT: ChatMode = {
   loadingSpinner: "immediate",
   contentTestId: "past-chat-transcript",
 };
+
+export const TASK_THREAD: ChatMode = {
+  ownerActions: true,
+  openAt: "end",
+  autoScroll: true,
+  scrollAnchors: false,
+  unreadDivider: false,
+  emptyState: false,
+  typing: true,
+  streamHealth: false,
+  loadingSpinner: "immediate",
+  contentTestId: "task-thread",
+};

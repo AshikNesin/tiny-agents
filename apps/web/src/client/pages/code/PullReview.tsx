@@ -206,14 +206,14 @@ export function PullReview({
   return (
     <div className="flex h-dvh min-h-0 flex-col" data-testid="code-pull-review">
       <PageKeys commands={commands} />
-      <header className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-2 sm:px-3">
+      <header className="border-border flex h-13 shrink-0 items-center gap-1 border-b px-2 sm:px-3">
         <Button
           variant="ghost"
           size="icon-sm"
           className="shrink-0"
-          render={
-            <Link to="/code" aria-label="Back to the thread list" title="Back to the thread list" />
-          }
+          aria-label="All threads"
+          title="All threads"
+          render={<Link to="/code" />}
         >
           <ArrowLeft />
         </Button>

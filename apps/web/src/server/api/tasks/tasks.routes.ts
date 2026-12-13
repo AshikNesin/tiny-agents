@@ -23,6 +23,7 @@ import {
   moveTask,
   readTaskThread,
   replyToTask,
+  stopTask,
   startSuggested,
   tasksHost,
 } from "./tasks.work";
@@ -69,8 +70,14 @@ router.on(E.thread, async (c) => {
 
 router.on(E.reply, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  const { text } = await parseBody(c, replySchema);
-  return reply(c, await replyToTask(tasksHost(), id, text));
+  const body = await parseBody(c, replySchema);
+  return reply(c, await replyToTask(tasksHost(), id, body));
+});
+
+router.on(E.stop, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  await stopTask(tasksHost(), id);
+  return reply(c, { stopped: true as const });
 });
 
 router.on(E.start, "signedIn", async (c) => {
@@ -98,9 +105,9 @@ router.on(E.dismiss, "signedIn", async (c) => {
 
 router.on(E.decide, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  const { decision } = await parseBody(c, taskApprovalSchema);
-  await decideTaskApproval(tasksHost(), id, parseWaitId(c.req.param("taskId")), decision);
-  return reply(c, { decided: decision });
+  const choice = await parseBody(c, taskApprovalSchema);
+  await decideTaskApproval(tasksHost(), id, parseWaitId(c.req.param("taskId")), choice);
+  return reply(c, { decided: choice.decision });
 });
 
 router.on(E.answer, "signedIn", async (c) => {

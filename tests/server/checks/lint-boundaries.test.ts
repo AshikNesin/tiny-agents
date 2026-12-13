@@ -1102,6 +1102,17 @@ const FIXTURES: Record<string, Fixture> = {
       'type R = { get(p: string, h: () => void): void };\nexport function mount(router: R, handle: () => void) {\n  router.get("/streams", handle);\n  router.get("/bots/today", handle);\n}\n',
     rules: ["R26"],
   },
+  "apps/web/src/client/pages/r31-own-tabs.tsx": {
+    source:
+      'export const Tabs = ({ on }: { on: string }) => (\n  <div role="tablist" aria-label="Views">\n    <button type="button" role="tab" aria-selected={on === "a"}>A</button>\n  </div>\n);\n',
+    rules: ["R31"],
+    mentions: "PaneTabs",
+  },
+  "apps/web/src/client/components/PaneTabs.tsx": {
+    source:
+      'export const PaneTabs = () => (\n  <div role="tablist" aria-label="Views">\n    <button type="button" role="tab">A</button>\n  </div>\n);\n',
+    rules: [],
+  },
   "tests/server/r21-elsewhere-pass.test.ts": {
     source: 'import { vi } from "vite-plus/test";\nvi.mock("@/lib/bots-api");\n',
     rules: [],

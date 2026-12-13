@@ -777,6 +777,17 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R31",
+    kind: "plugin",
+    scope: "apps/web/src/client/**",
+    rule: "repo/one-tab-strip",
+    except: [
+      "apps/web/src/client/components/PaneTabs.tsx",
+      "apps/web/src/client/components/live/LivePageTabs.tsx",
+    ],
+    enabled: true,
+  },
+  {
     id: "R21",
     kind: "plugin",
     scope: "tests/client/**",

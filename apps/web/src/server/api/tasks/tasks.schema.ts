@@ -3,6 +3,7 @@ import { taskMachine } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
 import { DISMISS_REASONS } from "../../../shared/checkin";
 import { CODE_ENGINES } from "../../../shared/task-state";
+import { approvalSchema, sendMessageSchema } from "../bots/bots.schema";
 
 const TASK_STATUSES = taskMachine.states;
 const TASK_PRIORITIES = [
@@ -41,11 +42,19 @@ export const dismissSchema = z.object({ reason: z.enum(DISMISS_REASONS).optional
 
 export const moveSchema = z.object({ botId: z.string().min(1).max(64) });
 
-export const replySchema = z.object({
-  text: z.string().trim().min(1, "A reply needs some text").max(8000),
-});
+export const replySchema = z
+  .object({
+    text: z.string().trim().max(8000),
+    attachments: sendMessageSchema.shape.attachments,
+    tools: sendMessageSchema.shape.tools,
+    whenBusy: z.enum(["steer", "followUp"]).optional(),
+  })
+  .refine((data) => data.text.length > 0 || (data.attachments?.length ?? 0) > 0, {
+    message: "A reply needs some text or a file",
+    path: ["text"],
+  });
 
-export const taskApprovalSchema = z.object({ decision: z.enum(["approved", "denied"]) });
+export const taskApprovalSchema = approvalSchema;
 
 export type CreateTaskDTO = z.infer<typeof createTaskSchema>;
 export type UpdateTaskDTO = z.infer<typeof updateTaskSchema>;

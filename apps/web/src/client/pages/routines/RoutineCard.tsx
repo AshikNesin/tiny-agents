@@ -1,12 +1,25 @@
 import { Link2, Pencil, Play, Repeat, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
-import { StatusBadge } from "@groot/ui/status-badge";
 import { cn } from "@groot/ui/lib/utils";
 import { Switch } from "@groot/ui/switch";
 import type { Routine } from "../../../shared/api/routines";
 import { formatIn } from "../../../shared/routines-schedule";
-import { ROUTINE_NEEDS_ATTENTION, routineState } from "../../../shared/machines/routine";
+import {
+  ROUTINE_NEEDS_ATTENTION,
+  routineState,
+  type RoutineState,
+} from "../../../shared/machines/routine";
+import type { StatusLabels } from "../../../shared/machines/status-label";
+import { MachineStatusBadge } from "../../components/MachineStatusBadge";
+
+const routineStateLabels: StatusLabels<RoutineState> = {
+  scheduled: { label: "Scheduled", tone: "neutral" },
+  struggling: { label: "Needs attention", tone: "warning" },
+  auto_paused: { label: "Needs attention", tone: "warning" },
+  done: { label: "Done", tone: "neutral" },
+  paused: { label: "Paused", tone: "neutral" },
+};
 
 export function RoutineCard({
   routine,
@@ -39,7 +52,7 @@ export function RoutineCard({
             <Repeat className="size-4 shrink-0 text-muted-foreground" />
             <p className="truncate text-sm font-medium">{routine.name}</p>
             {ROUTINE_NEEDS_ATTENTION.has(state) && (
-              <StatusBadge status="warning" label="Needs attention" className="shrink-0" />
+              <MachineStatusBadge status={state} labels={routineStateLabels} className="shrink-0" />
             )}
           </div>
           <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">

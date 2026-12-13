@@ -1,4 +1,4 @@
-import type { OwnerAnswer, OwnerQuestion } from "@tiny-agents/agent";
+import type { ChatMessage, OwnerAnswer, OwnerQuestion } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
 import type { DismissReason } from "../checkin";
@@ -67,14 +67,11 @@ export interface TaskDismissBody {
 
 export type TaskHandOver = Jsonified<TaskHandOverData>;
 
-interface TaskThreadMessage {
-  id: string;
+export type TaskThreadMessage = ChatMessage & {
   role: "user" | "assistant";
-  text: string;
-  createdAt: number;
   failed: boolean;
   tools: string[];
-}
+};
 
 export type TaskWait =
   | { kind: "approval"; taskId: number; tool: string; preview: string }
@@ -88,10 +85,16 @@ export interface TaskThread {
 
 export interface TaskReplyBody {
   text: string;
+  attachments?: string[];
+  tools?: string[];
+  whenBusy?: "steer" | "followUp";
 }
 
 export interface TaskApprovalBody {
   decision: "approved" | "denied";
+  alwaysAllow?: string;
+  everyBot?: boolean;
+  grant?: boolean;
 }
 
 export interface TaskAnswerBody {
@@ -128,6 +131,7 @@ export const taskEndpoints = {
   handOver: endpoint<TaskHandOver, TaskHandOverBody>()("post", "/tasks/hand-over"),
   thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
+  stop: endpoint<{ stopped: true }>()("post", "/tasks/:id/stop"),
   start: endpoint<Task>()("post", "/tasks/:id/start"),
   dismiss: endpoint<Deleted, TaskDismissBody>()("post", "/tasks/:id/dismiss"),
   move: endpoint<Task, TaskMoveBody>()("post", "/tasks/:id/move"),

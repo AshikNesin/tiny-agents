@@ -243,10 +243,11 @@ export function NewThread({
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="code-new-thread">
-      <header className="flex h-13 shrink-0 items-center px-2 lg:hidden">
+      <header className="flex h-13 shrink-0 items-center gap-1 px-2 sm:px-3 lg:hidden">
         <Button
           variant="ghost"
           size="icon-sm"
+          className="shrink-0"
           aria-label="All threads"
           render={<Link to="/code" />}
         >

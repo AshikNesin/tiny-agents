@@ -1,5 +1,6 @@
+import { PaneTabs } from "../PaneTabs";
 import { useCallback, useEffect, useState } from "react";
-import { Globe, Monitor, type LucideIcon } from "lucide-react";
+import { Globe, Monitor } from "lucide-react";
 import type { Bot } from "../../../shared/api/bots";
 import type { ChatMessage } from "../../lib/chat-types";
 import { browserInUse, computerInUse, useLiveLayout } from "../../lib/browser-panel";
@@ -113,39 +114,35 @@ function LiveViewTabs({
   onBrowser: () => void;
   onComputer: () => void;
 }) {
-  const tab = (
-    key: "browser" | "computer",
-    label: string,
-    Icon: LucideIcon,
-    busy: boolean,
-    onClick: () => void,
-  ) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={front === key}
-      onClick={onClick}
-      className="relative inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
-      data-testid={`live-view-tab-${key}`}
-    >
-      <Icon className="size-3.5" aria-hidden />
-      <span className="@max-lg:sr-only">{label}</span>
-      {busy && (
-        <>
-          <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden />
-          <span className="sr-only">, in use</span>
-        </>
-      )}
-    </button>
-  );
+  const busyDot = (busy: boolean) =>
+    busy ? (
+      <>
+        <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden />
+        <span className="sr-only">, in use</span>
+      </>
+    ) : undefined;
   return (
-    <div
-      role="tablist"
-      aria-label="Live view"
-      className="inline-flex shrink-0 items-center rounded-lg bg-muted p-0.5"
-    >
-      {tab("browser", "Browser", Globe, browserBusy, onBrowser)}
-      {tab("computer", "Computer", Monitor, computerBusy, onComputer)}
-    </div>
+    <PaneTabs
+      label="Live view"
+      value={front}
+      onChange={(key) => (key === "browser" ? onBrowser() : onComputer())}
+      className="flex-none"
+      tabs={[
+        {
+          key: "browser",
+          label: <span className="@max-lg:sr-only">Browser</span>,
+          lead: <Globe className="size-3.5" aria-hidden />,
+          trail: busyDot(browserBusy),
+          testId: "live-view-tab-browser",
+        },
+        {
+          key: "computer",
+          label: <span className="@max-lg:sr-only">Computer</span>,
+          lead: <Monitor className="size-3.5" aria-hidden />,
+          trail: busyDot(computerBusy),
+          testId: "live-view-tab-computer",
+        },
+      ]}
+    />
   );
 }

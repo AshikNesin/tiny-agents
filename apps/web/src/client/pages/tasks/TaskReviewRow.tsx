@@ -1,3 +1,5 @@
+import { listRowClass } from "@groot/ui/list-row";
+import { cn } from "@groot/ui/lib/utils";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -19,7 +21,7 @@ import { errorMessage } from "../../lib/errors";
 import { reviewsApi } from "../../lib/reviews-api";
 import { reviewLine } from "../../lib/task-inbox";
 
-const ROW = "flex items-start gap-3 px-4 py-3";
+const ROW = cn(listRowClass, "items-start");
 
 const SENT: Record<Exclude<ReviewVerdict, "COMMENT">, string> = {
   APPROVE: "Approved on GitHub.",
@@ -58,9 +60,7 @@ export function TaskReviewRow({ review }: { review: PullReviewView }) {
       <Link to={reviewPath(review.id)} className="flex min-w-0 flex-1 items-start gap-3">
         <GitPullRequest className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">
-            {review.title}
-          </span>
+          <span className="block text-sm leading-6 [overflow-wrap:anywhere]">{review.title}</span>
           <span className="text-muted-foreground block truncate text-xs">{reviewLine(review)}</span>
         </span>
       </Link>

@@ -1,8 +1,10 @@
 import { Suspense, lazy, useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink } from "lucide-react";
-import { cn } from "@groot/ui/lib/utils";
-import { LoadingSpinner } from "@groot/ui/loading-spinner";
+import { ArrowUpRight, Code2, ExternalLink } from "lucide-react";
+import { Button } from "@groot/ui/button";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { PaneBar, PaneTabs } from "../../components/PaneTabs";
+import { Spinner } from "../../components/ui/spinner";
 import { threadPath } from "../../lib/code/api";
 import { useProjects } from "../../lib/code/projects";
 import { useThreadRow } from "../../lib/code/use-thread";
@@ -30,59 +32,59 @@ export function TaskCode({ threadId }: { threadId: string }) {
   const panes = PANES.filter((item) => item.key === "work" || project);
   const shown = panes.some((item) => item.key === pane) ? pane : "work";
 
-  if (!row || !harness) {
+  if (!row) {
+    return error ? (
+      <ErrorState icon={Code2} title="This code run did not load" description={error} />
+    ) : (
+      <div className="flex h-full items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  if (!harness) {
     return (
-      <p className="text-muted-foreground p-6 text-center text-sm">
-        {error ??
-          (row
-            ? "This thread's coding agent is not connected to this server."
-            : "Loading the code…")}
-      </p>
+      <EmptyState
+        icon={Code2}
+        title="Its coding agent is not connected"
+        description="This run's coding agent is not connected to this server."
+      />
     );
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b px-3 py-1.5">
-        <div role="tablist" aria-label="Code views" className="flex flex-1 items-center gap-1">
-          {panes.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={shown === item.key}
-              onClick={() => setPane(item.key)}
-              className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium",
-                shown === item.key
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <span className="text-muted-foreground text-xs">Runs in {harness.label}</span>
+      <PaneBar>
+        <PaneTabs
+          label="Code views"
+          value={shown}
+          onChange={setPane}
+          tabs={panes.map((item) => ({ key: item.key, label: item.label }))}
+        />
+        <span className="text-muted-foreground text-xs max-sm:hidden">Runs in {harness.label}</span>
         {row.externalUrl && (
-          <a
-            href={row.externalUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
+          <Button
+            variant="ghost"
+            size="sm"
+            render={
+              <a
+                href={row.externalUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open in ${harness.label}`}
+              />
+            }
           >
-            Open in {harness.label} <ExternalLink className="size-3" aria-hidden />
-          </a>
+            Open in {harness.label}
+            <ExternalLink />
+          </Button>
         )}
-        <Link
-          to={threadPath(threadId)}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
-        >
-          Files and terminal <ExternalLink className="size-3" aria-hidden />
-        </Link>
-      </div>
+        <Button variant="ghost" size="sm" render={<Link to={threadPath(threadId)} />}>
+          Files and terminal
+          <ArrowUpRight />
+        </Button>
+      </PaneBar>
       <div className="min-h-0 flex-1">
-        <Suspense fallback={<LoadingSpinner />}>
+        <Suspense fallback={<Spinner />}>
           {shown === "changes" && project ? (
             <ReviewPanel threadId={threadId} baseBranch={project.baseBranch} editable />
           ) : shown === "pull" ? (

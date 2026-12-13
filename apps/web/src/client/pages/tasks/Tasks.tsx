@@ -11,12 +11,15 @@ import {
   Eye,
   Flag,
   Lightbulb,
-  ListTodo,
   MessageSquare,
 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Textarea } from "@groot/ui/textarea";
-import { EmptyState } from "@groot/ui/empty-state";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { listRowClass } from "@groot/ui/list-row";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
+import { Section } from "@groot/shell/components/layout/Section";
 import { Card } from "@groot/ui/card";
 import {
   DropdownMenu,
@@ -29,8 +32,6 @@ import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { Task, TaskHandOver } from "../../../shared/api/tasks";
-import { taskStateLabels } from "../../../shared/task-state";
-import { statusTextClass } from "../../components/MachineStatusBadge";
 import { threadPath } from "../../lib/code/api";
 import { statusLine } from "../../lib/code/list";
 import { errorMessage } from "../../lib/errors";
@@ -41,6 +42,7 @@ import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useRoutineList } from "../../queries/routines";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
+import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import { TaskEditor } from "./TaskEditor";
 import { TaskReviewRow } from "./TaskReviewRow";
 import { TaskScheduled, scheduledFor } from "./TaskScheduled";
@@ -71,7 +73,8 @@ function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[]
   });
 }
 
-const ROW = "hover:bg-muted/40 flex items-start gap-3 px-4 py-3";
+const ROW = cn(listRowClass, "items-start");
+const ALL_BOTS = "all";
 
 export function Tasks() {
   const [params, setParams] = useSearchParams();
@@ -292,59 +295,48 @@ export function Tasks() {
       )}
 
       {bots.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show one bot">
-          {[{ id: null as string | null, name: "All bots" }, ...bots].map((bot) => (
-            <button
-              key={bot.id ?? "all"}
-              type="button"
-              aria-pressed={only === bot.id}
-              onClick={() => setParams(bot.id ? { bot: bot.id } : {}, { replace: true })}
-              className={cn(
-                "rounded-full border px-2.5 py-0.5 text-xs",
-                only === bot.id
-                  ? "bg-foreground text-background border-transparent"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={1}
+          className="flex-wrap"
+          aria-label="Show one bot"
+          value={only ?? ALL_BOTS}
+          onValueChange={(value) =>
+            setParams(value && value !== ALL_BOTS ? { bot: value } : {}, { replace: true })
+          }
+        >
+          {[{ id: ALL_BOTS, name: "All bots" }, ...bots].map((bot) => (
+            <ToggleGroupItem key={bot.id} value={bot.id} className="px-2.5">
               {bot.name}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       )}
 
-      <div role="tablist" aria-label="Task filters" className="bg-muted flex gap-1 rounded-lg p-1">
-        {(
-          [
-            ["inbox", "Inbox", inboxCount],
-            ["scheduled", "Scheduled", scheduled.length],
-            ["done", "Done", done.length],
-          ] as const
-        ).map(([key, label, count]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "flex-1 rounded-md px-3 py-1.5 text-sm font-medium",
-              tab === key
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-            <span className="text-muted-foreground ml-1.5 text-xs">{count}</span>
-          </button>
-        ))}
-      </div>
+      <PaneBar className="px-0">
+        <PaneTabs
+          label="Task filters"
+          value={tab}
+          onChange={setTab}
+          tabs={(
+            [
+              ["inbox", "Inbox", inboxCount],
+              ["scheduled", "Scheduled", scheduled.length],
+              ["done", "Done", done.length],
+            ] as const
+          ).map(([key, label, count]) => ({
+            key,
+            label,
+            trail: <span className="text-muted-foreground text-xs font-normal">{count}</span>,
+          }))}
+        />
+      </PaneBar>
 
       {resource.status === "failed" && !tasks ? (
-        <EmptyState
-          icon={ListTodo}
+        <ErrorState
           title="Couldn't load tasks"
           description={resource.loadError}
-          variant="destructive"
           action={
             <Button variant="outline" onClick={() => void refresh()}>
               Retry
@@ -352,7 +344,7 @@ export function Tasks() {
           }
         />
       ) : resource.status === "loading" ? (
-        <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>
+        <SkeletonList rows={4} secondaryLine />
       ) : tab === "scheduled" ? (
         <TaskScheduled routines={scheduled} />
       ) : tab === "done" ? (
@@ -423,33 +415,24 @@ function InboxGroup({
   onChanged: () => Promise<void>;
   suggestions: SuggestionActions;
 }) {
-  const headingId = `tasks-${section.state}`;
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-1.5">
-      <h2
-        id={headingId}
-        className={cn(
-          "px-1 text-xs font-medium",
-          statusTextClass(taskStateLabels[section.state].tone),
-        )}
-      >
-        {section.label}
-        <span className="text-muted-foreground ml-1.5">{section.rows.length}</span>
-      </h2>
-      <Card className="overflow-hidden p-0">
-        <ul role="list" className="divide-y">
-          {section.rows.map((row) => (
-            <InboxItem
-              key={row.key}
-              row={row}
-              onOpen={onOpen}
-              onToggle={onToggle}
-              onChanged={onChanged}
-              suggestions={suggestions}
-            />
-          ))}
-        </ul>
-      </Card>
+    <section aria-label={section.label}>
+      <Section title={section.label} meta={section.rows.length}>
+        <Card className="overflow-hidden p-0">
+          <ul role="list" className="divide-y">
+            {section.rows.map((row) => (
+              <InboxItem
+                key={row.key}
+                row={row}
+                onOpen={onOpen}
+                onToggle={onToggle}
+                onChanged={onChanged}
+                suggestions={suggestions}
+              />
+            ))}
+          </ul>
+        </Card>
+      </Section>
     </section>
   );
 }
@@ -503,7 +486,7 @@ function InboxItem({
       <Link to={link.to} className={ROW}>
         <link.icon className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">{link.title}</span>
+          <span className="block text-sm leading-6 [overflow-wrap:anywhere]">{link.title}</span>
           <span className="text-muted-foreground block truncate text-xs">{link.line}</span>
         </span>
         <span className="text-muted-foreground mt-1 shrink-0 text-xs">{link.where}</span>
@@ -523,7 +506,7 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
     <li className={ROW}>
       <Lightbulb className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">{task.title}</span>
+        <span className="block text-sm leading-6 [overflow-wrap:anywhere]">{task.title}</span>
         <span className="text-muted-foreground block text-xs [overflow-wrap:anywhere]">
           {taskLine(task)}
           {task.bot ? ` · ${task.bot.name}` : ""}
@@ -601,7 +584,7 @@ function TaskRow({
       <button type="button" onClick={() => onOpen(task.id)} className="min-w-0 flex-1 text-left">
         <span
           className={cn(
-            "block text-[15px] leading-6 [overflow-wrap:anywhere]",
+            "block text-sm leading-6 [overflow-wrap:anywhere]",
             isDone && "text-muted-foreground line-through",
           )}
         >

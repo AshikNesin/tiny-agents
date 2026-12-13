@@ -137,6 +137,9 @@ const POPUP_ROLES = new Set([
 const JOURNEY_CLOCK_MESSAGE =
   "R30: a journey's dates must follow the frozen clock the verify run sets (TA_VERIFY_FIXED_NOW), or a golden or a due date drifts with the day it runs, as dueAt did in ca13a11. Use `now()` from .agents/skills/verify-tiny-agents/scripts/lib.mjs. Date.now() for a deadline or an elapsed time is fine.";
 
+const OWN_TABLIST_MESSAGE =
+  "R31: a strip of view tabs is drawn by PaneTabs (apps/web/src/client/components/PaneTabs.tsx), so a tab looks and behaves the same on every page. The task page once built its own and drifted from the Code workspace's. Render <PaneTabs label tabs value onChange />, inside <PaneBar> for a pane header.";
+
 const ENV_UNQUOTE_MESSAGE =
   "R25: appEnv() in apps/web/src/server/env.ts already strips the quotes an env file wraps around a value, for every key. Read `appEnv().KEY` as it is. A second unquote helper is how a quoted AGENT_DB_PATH once put agent.db off the data volume: one path read through it and another did not.";
 
@@ -767,6 +770,21 @@ export default {
               !insideWaitFor(node)
             ) {
               context.report({ node, message: POPUP_READ_MESSAGE });
+            }
+          },
+        };
+      },
+    },
+    "one-tab-strip": {
+      create(context) {
+        return {
+          JSXAttribute(node) {
+            if (
+              node.name.name === "role" &&
+              node.value?.type === "Literal" &&
+              node.value.value === "tablist"
+            ) {
+              context.report({ node, message: OWN_TABLIST_MESSAGE });
             }
           },
         };

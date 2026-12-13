@@ -94,6 +94,9 @@ interface ChatComposerProps {
   onNewChat?: () => boolean;
   yolo?: boolean;
   onYoloChange?: (on: boolean) => void;
+  draftKey?: string;
+  placeholder?: string;
+  mentions?: boolean;
 }
 
 function YoloChip({ on, onChange }: { on: boolean; onChange?: (on: boolean) => void }) {
@@ -202,11 +205,14 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     onNewChat,
     yolo,
     onYoloChange,
+    draftKey,
+    placeholder,
+    mentions: mentionsOn = true,
   },
   ref,
 ) {
   const composer = useComposer<AttachmentRef>({
-    draftKey: chatDraftKey(bot.id),
+    draftKey: draftKey ?? chatDraftKey(bot.id),
     uploads: {
       upload: async (file) => {
         const form = new FormData();
@@ -229,7 +235,10 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const mentionFromMenu = useRef(false);
 
   const roster = useBotsStore((s) => s.bots);
-  const mentionCandidates = useMemo(() => mentionableBots(roster, bot.id), [roster, bot.id]);
+  const mentionCandidates = useMemo(
+    () => (mentionsOn ? mentionableBots(roster, bot.id) : []),
+    [mentionsOn, roster, bot.id],
+  );
   const [mentionTipSeen, setMentionTipSeen] = useState(readMentionTipSeen);
   const mentionTip = !mentionTipSeen && mentionCandidates.length > 0;
   useEffect(() => {
@@ -508,7 +517,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                 void send(e.altKey ? "followUp" : "steer");
               }
             }}
-            placeholder={`Message ${bot.name}`}
+            placeholder={placeholder ?? `Message ${bot.name}`}
             rows={1}
             disabled={!enabled}
             readOnly={dictation.active}
