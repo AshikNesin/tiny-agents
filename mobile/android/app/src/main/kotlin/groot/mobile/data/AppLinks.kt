@@ -42,8 +42,10 @@ fun parseAppLink(url: String, serverUrl: String?): AppLink? {
         segments.size == 3 && segments[0] == "vault" && segments[1] == "requests" -> segments[2].toIntOrNull()?.let { AppLink.CredentialRequest(it) }
         segments == listOf("vault") -> AppLink.Screen(Routes.VAULT)
         segments.size == 3 && segments[0] == "vault" && segments[1] == "items" -> AppLink.Screen(Routes.vaultItem(segments[2]))
-        segments == listOf("routines") -> AppLink.Screen(Routes.TASKS)
+        segments == listOf("routines") -> AppLink.Screen(Routes.tasks(Routes.SCHEDULED_TAB))
+        segments == listOf("tasks") && query["tab"] == Routes.SCHEDULED_TAB -> AppLink.Screen(Routes.tasks(Routes.SCHEDULED_TAB))
         segments == listOf("tasks") -> AppLink.Screen(Routes.TASKS)
+        segments.firstOrNull() == "traces" && segments.size <= 2 -> AppLink.Screen(Routes.TASKS)
         segments.size == 2 && segments[0] == "tasks" -> AppLink.Screen(Routes.task(segments[1]))
         segments == listOf("artifacts") -> AppLink.Screen(Routes.ARTIFACTS)
         segments.size == 3 && segments[0] == "artifacts" ->

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -23,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -92,10 +95,10 @@ data class TaskListActions(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
+fun TasksRoute(container: AppContainer, initialTab: TasksTab, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
     val resource = rememberResource("tasks") { container.api.tasks() }
     val bots by container.bots.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(TasksTab.Open) }
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
     val routines = rememberResource("routines") { container.api.routines() }
     val routinesState by routines.state.collectAsStateWithLifecycle()
     var routineSheet by remember { mutableStateOf<RoutineSheetState?>(null) }
@@ -105,6 +108,7 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
     var alternative by remember { mutableStateOf<Pair<OwnerTask, TaskBotRef>?>(null) }
     var dismissing by remember { mutableStateOf<OwnerTask?>(null) }
     val state by resource.state.collectAsStateWithLifecycle()
+    LaunchedEffect(bots.tasksVersion) { resource.refresh() }
     val waiting = (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "needs_you" && it.approvals + it.questions > 0 }
     val waits by produceState(emptyMap<String, List<TaskWait>>(), waiting.map { Triple(it.id, it.approvals, it.questions) }) {
         value = waiting.associate { task -> task.id to runCatching { container.api.taskThread(task.id).waits }.getOrDefault(emptyList()) }
@@ -199,25 +203,46 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
         }
     }
     editing?.let { task ->
-        var editTitle by remember(task.id) { mutableStateOf(task.title) }
-        var description by remember(task.id) { mutableStateOf(task.description) }
-        var priority by remember(task.id) { mutableStateOf(task.priority) }
-        Sheet(onDismiss = { editing = null }, title = "Task") {
-            Field(editTitle, { editTitle = it }, label = "Title")
-            Field(description, { description = it }, label = "Notes", singleLine = false, minLines = 2)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                for (option in PRIORITIES) Chip(option.replaceFirstChar { it.uppercase() }, selected = priority == option, onClick = { priority = option })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                PrimaryButton("Save", enabled = editTitle.isNotBlank(), onClick = {
-                    editing = null
-                    resource.act("Could not save the task.") { container.api.updateTask(task.id, title = editTitle.trim(), description = description.trim(), priority = priority) }
-                })
-                SecondaryButton("Delete", destructive = true, onClick = {
-                    editing = null
-                    resource.act("Could not delete the task.") { container.api.deleteTask(task.id) }
-                })
-            }
+        TaskEditSheet(
+            task = task,
+            onSave = { title, description, priority ->
+                editing = null
+                resource.act("Could not save the task.") { container.api.updateTask(task.id, title = title, description = description, priority = priority) }
+            },
+            onDelete = {
+                editing = null
+                resource.act("Could not delete the task.") { container.api.deleteTask(task.id) }
+            },
+            onDismiss = { editing = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TaskEditSheet(
+    task: OwnerTask,
+    onSave: (title: String, description: String, priority: String) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var editTitle by remember(task.id) { mutableStateOf(task.title) }
+    var description by remember(task.id) { mutableStateOf(task.description) }
+    var priority by remember(task.id) { mutableStateOf(task.priority) }
+    var confirmDelete by remember(task.id) { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDeleteTask(task, onConfirm = onDelete, onDismiss = { confirmDelete = false })
+        return
+    }
+    Sheet(onDismiss = onDismiss, title = "Task") {
+        Field(editTitle, { editTitle = it }, label = "Title")
+        Field(description, { description = it }, label = "Notes", singleLine = false, minLines = 2)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+            for (option in PRIORITIES) Chip(option.replaceFirstChar { it.uppercase() }, selected = priority == option, onClick = { priority = option })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+            PrimaryButton("Save", enabled = editTitle.isNotBlank(), onClick = { onSave(editTitle.trim(), description.trim(), priority) })
+            SecondaryButton("Delete", destructive = true, onClick = { confirmDelete = true })
         }
     }
 }
@@ -312,6 +337,7 @@ private fun WaitCard(task: OwnerTask, wait: TaskWait, actions: TaskListActions) 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListActions) {
     Column(
@@ -325,13 +351,15 @@ private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListAct
             singleLine = false,
             maxLines = 4,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalAlignment = Alignment.CenterVertically) {
-            Chip(botName ?: "Pick a bot for me", onClick = actions.onPickBot, selected = botName != null)
-            Chip("Keep watching", onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) }, selected = draft.watch)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+            val whole = Modifier.width(IntrinsicSize.Max)
+            Chip(botName ?: "Pick a bot for me", onClick = actions.onPickBot, selected = botName != null, modifier = whole)
+            Chip("Keep watching", onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) }, selected = draft.watch, modifier = whole)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton(if (draft.watch) "Watch" else "Hand over", onClick = actions.onHandOver, enabled = draft.text.isNotBlank())
-            SecondaryButton("Add as my own to-do", onClick = actions.onAddOwn, enabled = draft.text.isNotBlank() && !draft.watch)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+            val whole = Modifier.width(IntrinsicSize.Max)
+            PrimaryButton(if (draft.watch) "Watch" else "Hand over", onClick = actions.onHandOver, enabled = draft.text.isNotBlank(), modifier = whole)
+            SecondaryButton("Add as my own to-do", onClick = actions.onAddOwn, enabled = draft.text.isNotBlank() && !draft.watch, modifier = whole)
         }
     }
 }
