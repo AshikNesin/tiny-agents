@@ -7,6 +7,7 @@ import {
   agentDbPath,
   appEnv,
   applyGeneratedSecrets,
+  browserProfilesDir,
   productionDataDir,
 } from "../../../apps/web/src/server/env";
 import { bootEnv } from "../../../scripts/prod-smoke.mjs";
@@ -46,6 +47,25 @@ describe("agent database path", () => {
 
   it("reads a quoted DATA_DIR as the production data directory", () => {
     expect(productionDataDir({ DATA_DIR: '"/mnt/volume"' })).toBe("/mnt/volume");
+  });
+});
+
+describe("browser profiles directory", () => {
+  it("keeps the server browser's profiles on the production data volume", () => {
+    expect(browserProfilesDir(appEnv({ NODE_ENV: "production" }))).toBe("/data/browser-profiles");
+    expect(browserProfilesDir(appEnv({ NODE_ENV: "production", DATA_DIR: "/mnt/volume" }))).toBe(
+      "/mnt/volume/browser-profiles",
+    );
+  });
+
+  it("uses BROWSER_PROFILES_DIR when it is set", () => {
+    expect(
+      browserProfilesDir(appEnv({ NODE_ENV: "production", BROWSER_PROFILES_DIR: "/srv/profiles" })),
+    ).toBe("/srv/profiles");
+  });
+
+  it("keeps the local data folder outside production", () => {
+    expect(browserProfilesDir(appEnv({ NODE_ENV: "development" }))).toBe("./data/browser-profiles");
   });
 });
 

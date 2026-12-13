@@ -5,6 +5,7 @@ import type { ChatMessage } from "../../lib/chat-types";
 import { browserInUse, computerInUse, useLiveLayout } from "../../lib/browser-panel";
 import { showLiveEvent } from "../../lib/owner-actions";
 import { useComputerStatus } from "../../queries/bots";
+import { useFeatureOn } from "../../queries/options";
 
 function usePanel(onOpen: () => void) {
   const [open, setOpen] = useState(false);
@@ -28,6 +29,8 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
   const showBrowser = browser.open && (!computer.open || front === "browser");
   const showComputer = computer.open && (!browser.open || front === "computer");
   const hasComputer = computerConfigured || computer.open || computerActive;
+  const hasBrowser = useFeatureOn("browser") || browser.open || browserActive;
+  const liveAvailable = hasBrowser || hasComputer;
   const liveShown = showBrowser || showComputer;
   const liveBusy = (browserActive && !showBrowser) || (computerActive && !showComputer);
   const closeLive = () => {
@@ -36,7 +39,10 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
   };
   const toggleLive = () => {
     if (liveShown) closeLive();
-    else if (hasComputer && !browserActive && (computerActive || front === "computer"))
+    else if (
+      hasComputer &&
+      (!hasBrowser || (!browserActive && (computerActive || front === "computer")))
+    )
       computer.show();
     else browser.show();
   };
@@ -47,15 +53,16 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
       : computerActive
         ? `Open live view, ${bot.name} is using the computer`
         : "Open live view";
-  const liveTabs = hasComputer ? (
-    <LiveViewTabs
-      front={showComputer ? "computer" : "browser"}
-      browserBusy={browserActive && !showBrowser}
-      computerBusy={computerActive && !showComputer}
-      onBrowser={browser.show}
-      onComputer={computer.show}
-    />
-  ) : undefined;
+  const liveTabs =
+    hasComputer && hasBrowser ? (
+      <LiveViewTabs
+        front={showComputer ? "computer" : "browser"}
+        browserBusy={browserActive && !showBrowser}
+        computerBusy={computerActive && !showComputer}
+        onBrowser={browser.show}
+        onComputer={computer.show}
+      />
+    ) : undefined;
   const showBrowserPanel = browser.show;
   const showComputerPanel = computer.show;
   useEffect(() => {
@@ -79,6 +86,7 @@ export function useLiveViews(bot: Bot, messages: ChatMessage[]) {
     showBrowser,
     showComputer,
     hasComputer,
+    liveAvailable,
     liveShown,
     liveBusy,
     liveLabel,

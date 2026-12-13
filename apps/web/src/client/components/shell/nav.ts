@@ -14,20 +14,22 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { isGuestPage } from "../../../shared/guest-access";
+import type { FeatureName, Features } from "../../../shared/api/options";
 
 export interface AppNavItem {
   label: string;
   icon: LucideIcon;
   to: string;
+  feature?: FeatureName;
 }
 
 const CODE_NAV: AppNavItem = { label: "Code", icon: Code2, to: "/code" };
 
 export const PRIMARY_NAV: AppNavItem[] = [
   { label: "Tasks", icon: ListTodo, to: "/tasks" },
-  { label: "Terminal", icon: SquareTerminal, to: "/terminal" },
-  { label: "Computer", icon: Monitor, to: "/computer" },
-  { label: "Browser", icon: Globe, to: "/browser" },
+  { label: "Terminal", icon: SquareTerminal, to: "/terminal", feature: "sandbox" },
+  { label: "Computer", icon: Monitor, to: "/computer", feature: "computer" },
+  { label: "Browser", icon: Globe, to: "/browser", feature: "browser" },
 ];
 
 export const SECONDARY_NAV: AppNavItem[] = [
@@ -41,6 +43,13 @@ export const SECONDARY_NAV: AppNavItem[] = [
 ];
 
 export const APP_NAV: AppNavItem[] = [CODE_NAV, ...PRIMARY_NAV, ...SECONDARY_NAV];
+
+export function featureNav(
+  items: readonly AppNavItem[],
+  features: Features | undefined,
+): AppNavItem[] {
+  return items.filter((item) => !item.feature || features?.[item.feature] === true);
+}
 
 export function guestNav(items: readonly AppNavItem[]): AppNavItem[] {
   return items.filter((item) => isGuestPage(item.to));

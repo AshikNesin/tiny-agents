@@ -7,7 +7,7 @@ import {
 import { pluginBrowserPlaces } from "../../plugins";
 import type { AppBrowserPlace } from "./browser-place";
 import { chosenPlaceId, placeSetting } from "../options/place-settings";
-import { appEnv, type AppEnv } from "../../env";
+import { appEnv, browserProfilesDir, type AppEnv } from "../../env";
 import { isLocale, option } from "../options/options";
 import { isTimeZone } from "../../../shared/routines-schedule";
 import { featureOn } from "../options/features";
@@ -45,15 +45,17 @@ function browserRegion(env: AppEnv = appEnv()): { locale: string; timezone: stri
   };
 }
 
+export const BROWSER_OFF = "Turn on Browser in Settings → Features.";
+
 export function browserLiveViewHint(env: AppEnv = appEnv()): string | undefined {
-  if (!featureOn("browser")) return "Turn on Browser in Settings → Features.";
+  if (!featureOn("browser")) return BROWSER_OFF;
   const place = browserPlace(env);
   return place.liveViewHint?.(inputFor(env)(place));
 }
 
 export function getBrowserSessions(env: AppEnv = appEnv()): BrowserSessions {
   return (app().browserSessions ??= createBrowserSessions({
-    profilesDir: env.BROWSER_PROFILES_DIR,
+    profilesDir: browserProfilesDir(env),
     scale: Number(env.BROWSER_SCALE) === 1 ? 1 : 2,
     allowedPrivateHosts: option("browserAllowedPrivateHosts", env),
     transport: browserTransport(env),

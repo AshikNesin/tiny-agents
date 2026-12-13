@@ -1,7 +1,8 @@
 import type { BrowserSessions } from "@tiny-agents/sandbox/browser";
 import type { LiveComputer } from "@tiny-agents/sandbox/computer";
 import { Boom } from "@groot/core/errors";
-import { browserLiveViewHint, getBrowserSessions } from "../bots/browser.sessions";
+import { BROWSER_OFF, browserLiveViewHint, getBrowserSessions } from "../bots/browser.sessions";
+import { featureOn } from "../options/features";
 import { SHARED_BROWSER_PROFILE } from "../bots/browser.targets";
 import { issueBrowserPageVncTicket, issueVncTicket } from "./browser.vnc";
 import { computerSetupHint, getComputerSessions } from "../bots/computer.sessions";
@@ -44,6 +45,7 @@ const browserMode = (live: LiveBrowser | undefined) =>
 const browser: LiveSurface<LiveBrowser> = {
   name: "browser",
   ops() {
+    if (!featureOn("browser")) throw Boom.conflict(BROWSER_OFF);
     const sessions = getBrowserSessions();
     return {
       get: (at) => sessions.get(at),

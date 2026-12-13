@@ -28,13 +28,16 @@ export function ChatPaneHeader({
   menuView: BotMenuView;
   onMenuViewChange: (view: BotMenuView) => void;
   onEditBot: () => void;
-  live: Pick<LiveViews, "hasComputer" | "liveShown" | "liveBusy" | "liveLabel" | "toggleLive">;
+  live: Pick<
+    LiveViews,
+    "hasComputer" | "liveAvailable" | "liveShown" | "liveBusy" | "liveLabel" | "toggleLive"
+  >;
   canReset: boolean;
   onOpenMenu: () => void;
   onNewChat: () => void;
   actions?: ReactNode;
 }) {
-  const { hasComputer, liveShown, liveBusy, liveLabel, toggleLive } = live;
+  const { hasComputer, liveAvailable, liveShown, liveBusy, liveLabel, toggleLive } = live;
   return (
     <header className="border-border flex h-13 shrink-0 items-center gap-1 border-b px-2 sm:px-3">
       <Button
@@ -75,27 +78,29 @@ export function ChatPaneHeader({
       </h1>
       <span className="min-w-2 flex-1" />
       <div className="flex shrink-0 items-center gap-0.5">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className={`text-muted-foreground hover:text-foreground relative ${
-            liveShown ? "bg-accent text-foreground" : ""
-          }`}
-          onClick={toggleLive}
-          aria-label={liveLabel}
-          aria-pressed={liveShown}
-          title={liveBusy ? liveLabel.replace("Open live view, ", "") : "Live view"}
-          data-testid="live-view-toggle"
-        >
-          {hasComputer ? <MonitorPlay className="size-4" /> : <Globe className="size-4" />}
-          {liveBusy && (
-            <span
-              className="bg-success absolute top-1 right-1 size-1.5 animate-pulse rounded-full"
-              aria-hidden
-              data-testid="live-view-activity"
-            />
-          )}
-        </Button>
+        {liveAvailable && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={`text-muted-foreground hover:text-foreground relative ${
+              liveShown ? "bg-accent text-foreground" : ""
+            }`}
+            onClick={toggleLive}
+            aria-label={liveLabel}
+            aria-pressed={liveShown}
+            title={liveBusy ? liveLabel.replace("Open live view, ", "") : "Live view"}
+            data-testid="live-view-toggle"
+          >
+            {hasComputer ? <MonitorPlay className="size-4" /> : <Globe className="size-4" />}
+            {liveBusy && (
+              <span
+                className="bg-success absolute top-1 right-1 size-1.5 animate-pulse rounded-full"
+                aria-hidden
+                data-testid="live-view-activity"
+              />
+            )}
+          </Button>
+        )}
         {!guest && (
           <Button
             variant="ghost"

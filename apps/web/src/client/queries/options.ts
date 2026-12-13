@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { FeatureName, FeaturesData, OptionsData } from "../../shared/api/options";
+import type { FeatureName, Features, FeaturesData, OptionsData } from "../../shared/api/options";
 import { optionsApi } from "../lib/options-api";
 import { useResource } from "./resource";
 
@@ -19,6 +19,11 @@ export const useSandboxKey = (place: string) =>
     () => optionsApi.sandboxKey(),
     "Failed to load the sandbox SSH key",
   );
+
+export function useFeatureFlags(): Features | undefined {
+  const features = useFeatures();
+  return features.status === "ready" ? features.data.features : undefined;
+}
 
 export function useFeatureOn(name: FeatureName): boolean {
   const features = useFeatures();

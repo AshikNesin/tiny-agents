@@ -23,7 +23,8 @@ import { useKeyCommands } from "../keys";
 import type { Bot as BotRow } from "../../../shared/api/bots";
 import { BotDialog } from "../BotDialog";
 import { AppSidebar } from "./AppSidebar";
-import { APP_NAV, guestNav } from "./nav";
+import { APP_NAV, featureNav, guestNav } from "./nav";
+import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
 import { codeThreadGroup } from "./code-thread-commands";
 import { sidebarCommand } from "./sidebar-command";
@@ -53,6 +54,7 @@ export function AppShell() {
   const codeThreads = useCodeStore((s) => s.threads);
   const codeCommands = useKeyCommands((s) => s.commands);
   const codeConfigured = useCodeStore((s) => (s.harnesses?.length ?? 0) > 0);
+  const features = useFeatureFlags();
   useEffect(() => {
     connectCode();
     return () => disconnectCode();
@@ -116,7 +118,7 @@ export function AppShell() {
             },
           ]
         : [];
-    const navItems = (restricted ? guestNav(APP_NAV) : APP_NAV).filter(
+    const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features).filter(
       (item) => item.to !== "/code" || codeConfigured,
     );
     return [
@@ -198,6 +200,7 @@ export function AppShell() {
     codeThreads,
     codeCommands,
     codeConfigured,
+    features,
     restricted,
     pathname,
   ]);

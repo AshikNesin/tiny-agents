@@ -26,6 +26,7 @@ import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
+import type { FeaturesData } from "../../../apps/web/src/shared/api/options";
 import type { StoredUpload } from "../../../apps/web/src/shared/api/uploads";
 
 let api: ReturnType<typeof chatBackend>;
@@ -419,8 +420,16 @@ describe("ChatPane composer — one action button", () => {
 describe("ChatPane header", () => {
   it("keeps the header to the bot menu and three quiet icons: live view, Past chats and New chat", async () => {
     seedStore();
+    api.get("/features", (): FeaturesData => ({
+      features: { sandbox: false, browser: true, computer: false, webSearch: false, voice: false },
+      switches: [],
+      plugins: [],
+      sandboxPlaces: [],
+      browserPlaces: [],
+    }));
     await renderPane({ ...HOST, description: "Plans trips" });
     const header = screen.getByRole("banner");
+    await within(header).findByRole("button", { name: "Open live view" });
     expect(within(header).getByRole("button", { name: "Host Bot menu" })).toBeInTheDocument();
     expect(
       within(header)

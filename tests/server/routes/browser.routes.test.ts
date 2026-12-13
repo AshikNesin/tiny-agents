@@ -14,6 +14,7 @@ import {
 } from "../../../packages/agent/src/toolkits/browser";
 import type { OpenBrowserOptions } from "../../../packages/browser-sdk/src/session";
 import { setBrowserSessionsForTests } from "../../../apps/web/src/server/api/bots/browser.sessions";
+import { setFeature } from "../../../apps/web/src/server/api/options/features";
 
 let sessions: BrowserSessions | undefined;
 let currentTransport: BrowserTransport = async () => fakeSession().session;
@@ -202,6 +203,27 @@ describe("browser routes", () => {
     expect(r.body.data).toEqual({ starting: true });
     await vi.waitFor(() => expect(getLiveBrowserSession(target)).toBeDefined());
     expect(getLiveBrowserSession(target)?.session).toBe(next.session);
+  });
+
+  it("refuses to start the browser while the Browser feature is off", async () => {
+    await resetBrowserSessionsForTests();
+    let launched = false;
+    install({
+      transport: async () => {
+        launched = true;
+        return fakeSession().session;
+      },
+      profilesDir: "/tmp/ta-route-profiles",
+    });
+    setFeature("browser", false);
+    try {
+      const r = await post(`/api/v1/bots/${botId}/browser/start`);
+      expect(r.status).toBe(409);
+      expect(JSON.stringify(r.body)).toContain("Turn on Browser in Settings → Features.");
+      expect(launched).toBe(false);
+    } finally {
+      setFeature("browser", true);
+    }
   });
 
   it("surfaces why a requested start failed", async () => {

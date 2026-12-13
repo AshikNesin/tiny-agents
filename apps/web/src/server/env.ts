@@ -92,6 +92,12 @@ export function productionDataDir(
   return appEnv(source).DATA_DIR ?? "/data";
 }
 
+export function browserProfilesDir(read: AppEnv = appEnv()): string {
+  if (read.BROWSER_PROFILES_DIR) return read.BROWSER_PROFILES_DIR;
+  if (read.NODE_ENV === "production") return `${read.DATA_DIR ?? "/data"}/browser-profiles`;
+  return "./data/browser-profiles";
+}
+
 export function agentDbPath(source: Record<string, string | undefined> = process.env): string {
   const raw = appEnv(source).AGENT_DB_PATH;
   if (raw) return raw.startsWith("file:") ? raw.slice(5) : raw;

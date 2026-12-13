@@ -12,6 +12,7 @@ import { useLiveViews } from "@/components/chat-pane/live-views";
 import type { ChatMessage, ChatToolCall } from "@/lib/chat-types";
 import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { ComputerStatus } from "../../../apps/web/src/shared/api/live";
+import type { Features, FeaturesData } from "../../../apps/web/src/shared/api/options";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
@@ -33,6 +34,39 @@ const views = (messages: ChatMessage[]) =>
     initialProps: { messages },
     wrapper: AppQueryProvider,
   });
+
+const computerStatus = (configured: boolean): ComputerStatus => ({
+  configured,
+  setupHint: null,
+  active: false,
+  profile: "shared",
+  driver: null,
+  width: 1280,
+  height: 800,
+  takeover: null,
+  starting: false,
+  phase: null,
+  error: null,
+});
+
+function withFeatures(features: Partial<Features>, computerConfigured: boolean) {
+  const api = fakeApi();
+  api.get("/bots/b1/computer", () => computerStatus(computerConfigured));
+  api.get("/features", (): FeaturesData => ({
+    features: {
+      sandbox: false,
+      browser: false,
+      computer: false,
+      webSearch: false,
+      voice: false,
+      ...features,
+    },
+    switches: [],
+    plugins: [],
+    sandboxPlaces: [],
+    browserPlaces: [],
+  }));
+}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -90,5 +124,30 @@ describe("useLiveViews", () => {
     });
     expect(result.current.showComputer).toBe(true);
     expect(result.current.layout).toBe("docked");
+  });
+
+  it("offers no live view while Browser and Computer are both off", async () => {
+    withFeatures({}, false);
+    const { result } = views([]);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(result.current.liveAvailable).toBe(false);
+  });
+
+  it("offers the live view once Browser is on", async () => {
+    withFeatures({ browser: true }, false);
+    const { result } = views([]);
+    await waitFor(() => expect(result.current.liveAvailable).toBe(true));
+    act(() => result.current.toggleLive());
+    expect(result.current.showBrowser).toBe(true);
+  });
+
+  it("opens the computer, not the browser, when only Computer is on", async () => {
+    withFeatures({ sandbox: true, computer: true }, true);
+    const { result } = views([]);
+    await waitFor(() => expect(result.current.liveAvailable).toBe(true));
+    expect(result.current.liveTabs).toBeUndefined();
+    act(() => result.current.toggleLive());
+    expect(result.current.showComputer).toBe(true);
+    expect(result.current.showBrowser).toBe(false);
   });
 });
