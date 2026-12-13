@@ -358,6 +358,30 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
       expect(runtime.pendingApprovals(ref)).toBe(0);
     }, 15_000);
 
+    it("with a ceiling, runs only the classes under it and asks for the rest", async () => {
+      const { runtime, ref, chat, send, sent } = await setup(kind);
+      await runtime.setYolo(ref, true, OWNER, "commit");
+
+      await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
+      expect(await until(() => chat.results()[0], "first reply")).toBe("Sent to ana@x.dev");
+      await send(ref, { requestId: "r2", text: "save_rule spam" });
+      await awaitingApproval(chat, "save_rule");
+
+      expect(sent).toEqual(["ana@x.dev"]);
+      expect(chat.toolCall("send_email")).toMatchObject({ approval: "yolo" });
+      expect(runtime.pendingApprovals(ref)).toBe(1);
+    }, 15_000);
+
+    it("with a prepare ceiling, still asks before a call others would see", async () => {
+      const { runtime, ref, chat, send, sent } = await setup(kind);
+      await runtime.setYolo(ref, true, OWNER, "prepare");
+
+      await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
+      await awaitingApproval(chat, "send_email");
+
+      expect(sent).toEqual([]);
+    }, 15_000);
+
     it("never runs a vault use without the owner", async () => {
       const { runtime, ref, chat, send, sent } = await setup(kind);
       await runtime.setYolo(ref, true, OWNER);
@@ -519,6 +543,7 @@ describe("Tool gate without a permissions doc", () => {
     return {
       name: "read_inbox",
       args: {},
+      actionClass: "look",
       replaySafe: true,
       ownerOnly: false,
       hooks: undefined,

@@ -278,6 +278,7 @@ export function createRoutinesToolkit(
     removed ? ok(`Deleted routine ${id}.`) : notFound(id);
   const deleteRoutine = tool({
     name: "delete_routine",
+    policy: { askOnly: true },
     ownerOnly: true,
     label: "Deleted routine",
     askLabel: "delete a routine",

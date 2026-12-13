@@ -124,6 +124,7 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
 
   const write = tool({
     name: "write",
+    policy: { prepare: true },
     label: "Wrote a file",
     askLabel: "write a file",
     summary: "Create or overwrite a file in the thread's working directory",
@@ -151,6 +152,7 @@ export function createCodingToolkit(options: CodingToolkitOptions = {}): Capabil
 
   const edit = tool({
     name: "edit",
+    policy: { prepare: true },
     label: "Edited a file",
     askLabel: "edit a file",
     summary: "Replace exact text in a file in the thread's working directory",

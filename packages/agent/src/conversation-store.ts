@@ -13,6 +13,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { ConversationNotFoundError, type CompiledConversation } from "./engine";
 import { applyPermissions, PermissionsDoc, usedTokens, YoloDoc } from "./policy";
+import type { TrustedClass } from "./capabilities";
 import {
   traceOf,
   usageTotalsOf,
@@ -146,7 +147,12 @@ export class ConversationStore {
     }, ctx);
   }
 
-  async setYolo(ref: ConversationRef, on: boolean, by?: number): Promise<void> {
+  async setYolo(
+    ref: ConversationRef,
+    on: boolean,
+    by?: number,
+    upTo?: TrustedClass,
+  ): Promise<void> {
     await this.conversation(ref);
     await this.harness.commit(async (tx) => {
       const doc = await tx.doc(YoloDoc, ref as ConversationId);
@@ -155,9 +161,12 @@ export class ConversationStore {
         doc.since = Date.now();
         if (by !== undefined) doc.by = by;
         else delete doc.by;
+        if (upTo !== undefined) doc.upTo = upTo;
+        else delete doc.upTo;
       } else {
         delete doc.since;
         delete doc.by;
+        delete doc.upTo;
       }
     }, ctx);
   }

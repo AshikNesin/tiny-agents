@@ -53,6 +53,7 @@ export const tasks = sqliteTable(
     held: bool("held").notNull().default(false),
     rank: integer("rank").notNull().default(0),
     codeEngine: text("code_engine").$type<CodeEngine>().notNull().default("auto"),
+    hookTokenHash: text("hook_token_hash").unique(),
     ...timestamps,
   },
   (t) => [index("tasks_status_due_at_idx").on(t.status, t.dueAt)],

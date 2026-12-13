@@ -13,6 +13,7 @@ import {
   taskApprovalSchema,
   updateTaskSchema,
 } from "./tasks.schema";
+import { watchHookUrl } from "./tasks.hooks";
 import { viewTask, viewTasks } from "./tasks.view";
 import {
   answerTaskQuestions,
@@ -75,6 +76,11 @@ router.on(E.reply, "signedIn", async (c) => {
 router.on(E.start, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   return reply(c, await startSuggested(tasksHost(), id));
+});
+
+router.on(E.hook, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, { url: await watchHookUrl(id) });
 });
 
 router.on(E.move, "signedIn", async (c) => {

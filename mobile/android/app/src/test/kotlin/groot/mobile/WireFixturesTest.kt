@@ -534,7 +534,7 @@ class WireFixturesTest {
             "get-bots-id-computer" to setOf("$.profile"),
             "get-bots-id-stream" to setOf("$.state.cursor"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
-            "get-capabilities" to setOf("$.capabilities[].cataloged", "$.capabilities[].tools[].chatOnly"),
+            "get-capabilities" to setOf("$.capabilities[].cataloged", "$.capabilities[].tools[].chatOnly", "$.capabilities[].tools[].prepare"),
             "get-code-events" to setOf("$[].threads[].followed", "$[].threads[].nativeId", "$[].threads[].offline", "$[].threads[].role"),
             "get-code-projects" to setOf(
                 "$[].chatBotId", "$[].checkoutPath", "$[].createdAt", "$[].defaultModel", "$[].settings", "$[].transport",

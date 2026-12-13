@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0
+
+### Minor Changes
+
+- A watch's menu makes a webhook URL that makes its bot look at once, and the dial's levels say what each one lets a bot do.
+
 ## 0.29.0
 
 ### Minor Changes

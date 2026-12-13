@@ -349,7 +349,7 @@ export function createArtifactsToolkit(
       "Create an artifact (omit id; give title, name and content) or replace an existing one's " +
       "whole content (give id). Include ALL of the content, or pass from instead: a sandbox " +
       'path, "attachment:ID" or "artifact:ID@version", copied by the server.',
-    policy: { allowByDefault: true },
+    policy: { allowByDefault: true, prepare: true },
     parameters: Type.Object({
       id: Type.Optional(idSchema),
       title: Type.Optional(titleSchema),
@@ -420,7 +420,7 @@ export function createArtifactsToolkit(
       "Change an artifact with exact find-and-replace edits, applied in order to its latest " +
       "version. Each old_text must match once unless replace_all is set. Edits that match are " +
       "saved even when another fails; a failure shows the closest text.",
-    policy: { allowByDefault: true },
+    policy: { allowByDefault: true, prepare: true },
     parameters: Type.Object({
       id: idSchema,
       edits: Type.Array(

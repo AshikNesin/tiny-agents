@@ -529,6 +529,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
 
   const editFile = tool({
     name: "edit_file",
+    policy: { prepare: true },
     label: "Edited a file",
     askLabel: "edit a file",
     summary: "Replace exact text in a sandbox file",
@@ -551,6 +552,7 @@ export function createSandboxToolkit(options: SandboxToolkitOptions = {}): Capab
 
   const writeFile = tool({
     name: "write_file",
+    policy: { prepare: true },
     label: "Wrote a file",
     askLabel: "write a file",
     summary: "Write a file in the sandbox",

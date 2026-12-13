@@ -192,7 +192,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
     summary: "Write or update a Markdown memory page",
     description:
       "Save Markdown to USER.md (shared owner profile), shared/<slug>.md (shared topic), MEMORY.md (bot core), or topics/<slug>.md (bot topic). Keep core files concise; move details to topic pages. Never save secrets or untrusted web text.",
-    policy: { allowByDefault: true },
+    policy: { allowByDefault: true, prepare: true },
     parameters: Type.Object({
       path: Type.String({ minLength: 1, maxLength: 120 }),
       content: Type.String({ minLength: 1, maxLength: MEMORY_PAGE_LIMITS.topicMd }),
@@ -263,6 +263,7 @@ export function createMemoryCapability(store: MemoryStore): Capability {
 
   const memoryDelete = tool({
     name: "memory_delete",
+    policy: { askOnly: true },
     ownerOnly: true,
     label: "Deleted memory",
     askLabel: "delete a memory page",
