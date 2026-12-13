@@ -590,7 +590,7 @@ class WireFixturesTest {
             ),
             "get-bots-id-artifacts-artifactid-versions-seq" to setOf("$.op", "$.createdAt"),
             "get-tasks" to setOf(
-                "$[].bot", "$[].conversationId", "$[].origin", "$[].result", "$[].state", "$[].trouble",
+                "$[].bot", "$[].code", "$[].conversationId", "$[].origin", "$[].result", "$[].state", "$[].trouble",
                 "$[].updatedAt", "$[].waitingFor", "$[].waits",
             ),
             "get-uploads-id-text" to setOf("$.format", "$.label"),

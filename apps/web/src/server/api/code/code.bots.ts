@@ -34,6 +34,7 @@ import {
 } from "./code.handoffs";
 
 const DEFAULT_HANDOFF_HARNESS = "pi";
+const COMPLEX_WORK_HARNESS = "t3code";
 
 const SHARED_MSG =
   "Coding agents are the owner's: they can't be started, steered or read from a chat shared " +
@@ -43,6 +44,10 @@ const codePath = (threadId: string) => `/code/t/${encodeURIComponent(threadId)}`
 
 function instances(): HarnessInstance[] {
   return codeHub()?.instances() ?? [];
+}
+
+export function complexWorker(): string | undefined {
+  return instances().find((i) => i.id === COMPLEX_WORK_HARNESS && usable(i))?.id;
 }
 
 function labelOf(threadId: string): string {
@@ -489,6 +494,10 @@ export async function deliverHandoffFinish(
   const owner = conversationId ? await conversationOwner(conversationId) : undefined;
   if (conversationId && owner?.kind === "routine" && owner.bot.id === finish.botId) {
     await submitToBot(finish.botId, submission, rt, { unattendedConversationId: conversationId });
+    return;
+  }
+  if (conversationId && owner?.kind === "task" && owner.bot.id === finish.botId) {
+    await submitToBot(finish.botId, submission, rt, { ownConversationId: conversationId });
     return;
   }
   if (conversationId && owner?.kind === "delivery" && owner.bot.id === finish.botId) {

@@ -6,6 +6,7 @@ import {
   db,
   routineRuns,
   routines,
+  tasks,
 } from "../../../apps/web/src/server/db";
 import { turnLifecycle } from "../../../apps/web/src/server/api/bots/bots.settled";
 import type { AgentRuntime } from "../../../packages/agent/src/index";
@@ -158,6 +159,31 @@ describe("hand-off finishes (C7a: at least once, never twice)", () => {
     watch();
     await eventually(async () => expect(await owedFinishes()).toHaveLength(0));
     expect(await finishesIn(bot)).toHaveLength(1);
+  });
+
+  it("delivers a task's finish into the task's own thread, not the bot's chat", async () => {
+    const bot = await seedBot();
+    const thread = await runtime.createConversation({ modelId: TEST_MODEL, systemPrompt: "" });
+    await db
+      .insert(tasks)
+      .values({ title: "Fix login", botId: bot.id, conversationId: String(thread) });
+    await recordHandoff({
+      botId: bot.id,
+      conversationId: String(thread),
+      idempotencyKey: "k-task",
+      task: "fix login",
+      threadId: "fake:t9",
+    });
+    harness.outcomes.set("t9", working);
+    hub.start();
+    watch();
+
+    harness.outcomes.set("t9", ended("Login is fixed.", 6));
+    harness.endTurn("t9");
+
+    await eventually(async () => expect(await finishesIn(thread)).toHaveLength(1));
+    expect((await finishesIn(thread))[0]).toContain("Login is fixed.");
+    expect(await finishesIn(bot)).toEqual([]);
   });
 
   it("retries a failed submit until it lands", async () => {

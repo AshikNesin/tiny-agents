@@ -11,6 +11,7 @@ import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../../../
 import { WAITING_MARK, splitWaitingLine } from "../../../shared/task-state";
 import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
+import { complexWorker } from "../code/code.bots";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import { createBot } from "../bots/bots.service";
 import type { SideCaller } from "../bots/side-call";
@@ -330,6 +331,16 @@ export async function taskConversationOwner(
   return bot ? { kind: "task", bot: conversationBot(bot), taskId: task.id } : undefined;
 }
 
+function codeGuidance(): string {
+  const worker = complexWorker();
+  if (!worker) return "";
+  return (
+    ` When the task needs a code change, start it with code_start. Keep the default worker for ` +
+    `a small, clear change. Pass worker "${worker}" when the change spans many files, needs ` +
+    `investigation first, or will run long. The coding result arrives in this thread.`
+  );
+}
+
 export async function taskContext(conversationId: number): Promise<string | undefined> {
   const task = await findTaskByConversation(String(conversationId));
   if (!task) return undefined;
@@ -339,6 +350,6 @@ export async function taskContext(conversationId: number): Promise<string | unde
     `owner. When you finish, reply with a short result the owner can check, and say how you ` +
     `checked it. Ask the owner only for what you cannot find out or decide yourself. If the ` +
     `task now waits on someone other than the owner, end your reply with a last line that ` +
-    `starts with "${WAITING_MARK}" and says what you wait for and from whom.`
+    `starts with "${WAITING_MARK}" and says what you wait for and from whom.${codeGuidance()}`
   );
 }

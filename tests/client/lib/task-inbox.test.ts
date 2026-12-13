@@ -23,6 +23,7 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     trouble: null,
     waitingFor: null,
     waits: { approvals: 0, questions: 0 },
+    code: [],
     ...overrides,
   };
 }
@@ -133,6 +134,19 @@ describe("taskLine", () => {
     expect(taskLine(task("t", { state: "review", result: "\nBooked for Friday.\nRef 12" }))).toBe(
       "Booked for Friday.",
     );
+  });
+
+  it("names the code run while one is going", () => {
+    expect(
+      taskLine(
+        task("t", {
+          code: [
+            { threadId: "pi:1", title: "Earlier fix", running: false },
+            { threadId: "t3code:2", title: "Rework billing", running: true },
+          ],
+        }),
+      ),
+    ).toBe("Coding: Rework billing");
   });
 
   it("names the bot at work and who the task waits on", () => {

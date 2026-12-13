@@ -25,6 +25,13 @@ export interface TaskData {
   trouble: string | null;
   waitingFor: string | null;
   waits: { approvals: number; questions: number };
+  code: TaskCodeRun[];
+}
+
+export interface TaskCodeRun {
+  threadId: string;
+  title: string;
+  running: boolean;
 }
 
 export interface TaskBotRef {

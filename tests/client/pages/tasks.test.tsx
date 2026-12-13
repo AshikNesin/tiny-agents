@@ -38,6 +38,7 @@ function task(overrides: Partial<Task>): Task {
     trouble: null,
     waitingFor: null,
     waits: { approvals: 0, questions: 0 },
+    code: [],
     ...overrides,
   };
 }
@@ -186,6 +187,23 @@ describe("Tasks page", () => {
       expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
         { decision: "approved" },
       ]),
+    );
+  });
+
+  it("links the code a task started", async () => {
+    tasksAre([
+      handed({ code: [{ threadId: "t3code:42", title: "Rework billing", running: true }] }),
+    ]);
+    threadIs({ messages: [], waits: [], busy: false });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: /^Book my flight/ }));
+
+    const code = await screen.findByRole("list", { name: "Code for this task" });
+    expect(within(code).getByRole("link", { name: /Rework billing.*Running/ })).toHaveAttribute(
+      "href",
+      "/code/t/t3code%3A42",
     );
   });
 

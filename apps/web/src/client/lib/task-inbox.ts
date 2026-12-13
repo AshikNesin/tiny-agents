@@ -109,8 +109,10 @@ export function taskLine(task: Task): string {
     case "review":
     case "done":
       return firstLine(task.result ?? task.description);
-    case "working":
-      return `${bot} is working on it`;
+    case "working": {
+      const run = task.code.find((code) => code.running);
+      return run ? `Coding: ${run.title}` : `${bot} is working on it`;
+    }
     case "waiting":
       return `Waiting on ${task.waitingFor ?? "someone"}`;
     case "suggested":

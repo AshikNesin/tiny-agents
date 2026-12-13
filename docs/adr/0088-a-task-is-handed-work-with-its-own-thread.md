@@ -47,6 +47,15 @@ for one place to hand work over and one list of what needs them.
 - **The result is reported to the bot's main chat.** When a turn of a
   task ends with nothing open, `settleTask` posts the result there, so
   the bot's chat stays the bot's memory of what it did.
+- **Code a task starts belongs to the task.** A coding run a bot starts
+  from a task's thread (the five tools of ADR 0084) is found by the
+  conversation its hand-off recorded, so no new link is stored. Its
+  finish is delivered into the task's thread (`deliverHandoffFinish`),
+  the task counts as working while a run is open, and the task lists its
+  runs (`TaskCodeRun`). The task's guidance tells the bot to keep the
+  default worker for a small change and to name the worker for complex
+  work when one is connected (`complexWorker` in `code.bots.ts`). The bot
+  decides which is which; no code measures difficulty.
 - **The Tasks page is the inbox.** It lists tasks by state and merges in
   bots whose own chat waits on the owner and Code threads that need
   them (`inboxSections` in `client/lib/task-inbox.ts`). Approvals and

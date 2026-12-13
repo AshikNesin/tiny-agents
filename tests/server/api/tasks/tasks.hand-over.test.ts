@@ -7,6 +7,8 @@ import {
 } from "../../../../packages/agent/src/testing";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
+import { eq } from "drizzle-orm";
+import { codeHandoffs, db } from "../../../../apps/web/src/server/db";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -224,6 +226,43 @@ describe("handing a task over", () => {
       return row.result === "Did: Make it for four people" ? row : undefined;
     }, "the second result");
     expect(again.state).toBe("review");
+  });
+
+  it("is working while code it started still runs, and lists that code", async () => {
+    await open({ reply: () => "I started the change." });
+    const web = await bot("Website");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Rework billing", botId: web.id },
+    });
+    const id = handed.body.data!.task.id;
+    const reported = await inState(id, "review");
+    const [handoff] = await db
+      .insert(codeHandoffs)
+      .values({
+        botId: web.id,
+        conversationId: reported.conversationId,
+        threadId: "t3code:42",
+        title: "Rework billing",
+        task: "Rework billing",
+        idempotencyKey: "k-billing",
+        status: "running",
+      })
+      .returning();
+
+    expect(await task(id)).toMatchObject({
+      state: "working",
+      code: [{ threadId: "t3code:42", title: "Rework billing", running: true }],
+    });
+
+    await db
+      .update(codeHandoffs)
+      .set({ status: "finished" })
+      .where(eq(codeHandoffs.id, handoff!.id));
+    expect(await task(id)).toMatchObject({
+      state: "review",
+      code: [{ threadId: "t3code:42", title: "Rework billing", running: false }],
+    });
   });
 
   it("refuses a reply on a to-do no bot holds", async () => {

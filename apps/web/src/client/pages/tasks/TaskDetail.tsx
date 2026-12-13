@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Check, RotateCcw, Send, ShieldQuestion, Trash2 } from "lucide-react";
+import { Check, Code2, RotateCcw, Send, ShieldQuestion, Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +17,7 @@ import type { Task, TaskWait } from "../../../shared/api/tasks";
 import { taskStateLabels } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { QuestionCard } from "../../components/QuestionCard";
+import { threadPath } from "../../lib/code/api";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
 import { type OwnerActions, useOwnerDecision } from "../../lib/owner-actions";
@@ -127,6 +128,25 @@ function TaskDetailBody({
           {task.waitingFor && <span>Waiting on {task.waitingFor}</span>}
         </DialogDescription>
       </DialogHeader>
+
+      {task.code.length > 0 && (
+        <ul role="list" aria-label="Code for this task" className="flex flex-col gap-1">
+          {task.code.map((run) => (
+            <li key={run.threadId}>
+              <Link
+                to={threadPath(run.threadId)}
+                className="hover:bg-muted/40 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+              >
+                <Code2 className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{run.title}</span>
+                <span className="text-muted-foreground shrink-0 text-xs">
+                  {run.running ? "Running" : "Finished"}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {task.trouble && (
         <p role="alert" className="bg-destructive/10 rounded-lg px-3 py-2 text-sm">
