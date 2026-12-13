@@ -301,6 +301,80 @@ describe("projects", () => {
   });
 });
 
+describe("a thread in the project's checkout", () => {
+  const startInCheckout = (projectId: string, message = "Fix the login flow") =>
+    call<{ threadId: string }>("POST", "/threads", { projectId, message, workspace: "checkout" });
+
+  const rowOf = async (id: string) =>
+    (await db.query.codeThreads.findFirst({ where: eq(codeThreads.id, id) }))!;
+
+  it("works in the checkout itself, on a new branch when the checkout sits on the base branch", async () => {
+    const project = await newProject();
+
+    const res = await startInCheckout(project.id);
+
+    expect(res.status).toBe(201);
+    const row = await rowOf(res.body.data!.threadId);
+    expect([row.worktree, row.branch]).toEqual([project.checkoutPath, "ta/fix-login-flow"]);
+    expect(harness.created[0]!.cwd).toBe(project.checkoutPath);
+    expect(await sh(local, `git -C ${project.checkoutPath} branch --show-current`)).toBe(
+      "ta/fix-login-flow",
+    );
+    expect(existsSync(join(project.checkoutPath, "..", "worktrees"))).toBe(false);
+  });
+
+  it("keeps the branch the checkout is already on, with its uncommitted work", async () => {
+    const project = await newProject();
+    await sh(
+      local,
+      `git -C ${project.checkoutPath} switch --quiet -c spike && echo wip > ${project.checkoutPath}/wip.txt`,
+    );
+
+    const res = await startInCheckout(project.id);
+
+    const row = await rowOf(res.body.data!.threadId);
+    expect(row.branch).toBe("spike");
+    expect(await sh(local, `cat ${project.checkoutPath}/wip.txt`)).toBe("wip");
+  });
+
+  it("lets one live thread at a time hold the checkout", async () => {
+    const project = await newProject();
+    expect((await startInCheckout(project.id)).status).toBe(201);
+
+    const second = await startInCheckout(project.id, "Tidy the header");
+
+    expect(second.status).toBe(409);
+    expect(JSON.stringify(second.body)).toContain("own worktree");
+    expect((await newThread(project.id, "Tidy the header")).worktree).not.toBe(
+      project.checkoutPath,
+    );
+  });
+
+  it("leaves the checkout in place when its thread is archived or deleted", async () => {
+    setCodeHub(undefined);
+    harness = fakeHarness("fake", {
+      threads: { ...NO_CAPABILITIES.threads, archive: true },
+      workspace: { ...NO_CAPABILITIES.workspace, requiresCwd: true },
+    });
+    harness.archive = async () => ({ moved: [] });
+    harness.remove = async () => {};
+    setCodeHub(createCodeHub({ instances: [harness], listDebounceMs: 5 }))!.start();
+    const project = await newProject();
+    const id = (await startInCheckout(project.id)).body.data!.threadId;
+
+    const archived = await call("POST", `/threads/${encodeURIComponent(id)}/archive`, {
+      archived: true,
+    });
+    expect(archived.status).toBe(200);
+    expect((await rowOf(id)).worktree).toBe(project.checkoutPath);
+    expect(existsSync(join(project.checkoutPath, "README.md"))).toBe(true);
+    expect((await startInCheckout(project.id, "Next task")).status).toBe(201);
+
+    expect((await call("DELETE", `/threads/${encodeURIComponent(id)}`)).status).toBe(200);
+    expect(existsSync(join(project.checkoutPath, "README.md"))).toBe(true);
+  });
+});
+
 describe("the light editor", () => {
   it("saves a small edit in a coding thread's worktree, where its Review panel shows it", async () => {
     const project = await newProject();

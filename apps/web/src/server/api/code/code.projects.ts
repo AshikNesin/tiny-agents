@@ -22,6 +22,7 @@ import type {
   ProjectSettings,
   ProjectUpdateBody,
   ProjectView,
+  ThreadWorkspace,
 } from "../../../shared/api/code";
 import { codeGitHub } from "./code.github";
 import { codeHub } from "./code.hub";
@@ -188,6 +189,9 @@ function projectRoot(home: string, repo: RepoRef): string {
 const worktreePath = (project: CodeProjectRow, branch: string) =>
   `${project.checkoutPath.replace(/\/checkout$/, "")}/worktrees/${branch.replaceAll("/", "_")}`;
 
+const onCheckout = (project: CodeProjectRow, worktree: string | null) =>
+  worktree === project.checkoutPath;
+
 export async function createProject(input: ProjectCreateBody): Promise<CodeProjectRow> {
   const repo = parseRepo(input.repo);
   if (!repo) throw Boom.badRequest("Give a GitHub repository as owner/name or its URL.");
@@ -300,7 +304,9 @@ export async function deleteProject(id: string): Promise<void> {
   const project = await getProject(id);
   const threads = await db.select().from(codeThreads).where(eq(codeThreads.projectId, id));
   const taken = new Set([
-    ...threads.map((row) => row.worktree).filter((path): path is string => !!path),
+    ...threads
+      .map((row) => row.worktree)
+      .filter((path): path is string => !!path && !onCheckout(project, path)),
     ...threads.filter((row) => !row.worktree).map((row) => workerViewPath(project, row.id)),
     ...(await lentWorktrees(id)),
   ]);
@@ -416,6 +422,7 @@ async function freeBranch(
 export interface ProjectThreadInput extends CreateThreadInput {
   branch?: string;
   tools?: string[];
+  workspace?: ThreadWorkspace;
 }
 
 export function projectModel(project: CodeProjectRow, instanceId: string): string | undefined {
@@ -427,15 +434,23 @@ export async function startProjectThread(
   instance: HarnessInstance,
   input: ProjectThreadInput,
 ): Promise<{ threadId: string; nativeId: string; branch: string; worktree: string | null }> {
-  if (instance.remote) return startRemoteThread(project, instance, instance.remote, input);
+  const inCheckout = input.workspace === "checkout";
+  if (instance.remote) {
+    if (inCheckout) {
+      throw Boom.badRequest(
+        `${instance.label} works on its own machine, so it cannot use this project's checkout.`,
+      );
+    }
+    return startRemoteThread(project, instance, instance.remote, input);
+  }
+  if (inCheckout && input.branch) {
+    throw Boom.badRequest("A thread in the project's checkout works on the checkout's branch.");
+  }
   const ws = await codeGitHub().workspace(project);
-  const names = input.branch ? null : await threadNames(input.message);
   const prefix = projectSettings(project.settings).branchPrefix;
-  const branch = input.branch ?? (await freeBranch(ws, project.checkoutPath, prefix, names!.slug));
-  const path = worktreePath(project, branch);
-  const baseSha = input.branch
-    ? (await ws.addWorktreeForBranch(project.checkoutPath, path, branch), await ws.headSha(path))
-    : await ws.addWorktree(project.checkoutPath, path, branch, project.baseBranch);
+  const { branch, path, baseSha, names } = inCheckout
+    ? await claimCheckout(project, ws, prefix, input.message)
+    : await addThreadWorktree(project, ws, prefix, input);
   const scripts = await scriptsFor(project, ws, path);
   let setupFailure: string | undefined;
   if (scripts.setup) {
@@ -448,7 +463,7 @@ export async function startProjectThread(
       logger.warn({ error, path }, "Code: could not take the thread's starting checkpoint");
       return undefined;
     });
-  const { branch: _branch, tools = [], ...create } = input;
+  const { branch: _branch, tools = [], workspace: _workspace, ...create } = input;
   let opened: { threadId: string; nativeId: string };
   try {
     opened = await openThread(
@@ -468,6 +483,7 @@ export async function startProjectThread(
       },
     );
   } catch (error) {
+    if (inCheckout) throw error;
     await ws.removeWorktree(project.checkoutPath, path).catch((cleanup: unknown) => {
       logger.warn(
         { error: cleanup, path },
@@ -483,8 +499,57 @@ export async function startProjectThread(
       .values({ threadId: id, seq: 0, sha: startCheckpoint, headSha: baseSha, reason: "start" })
       .onConflictDoNothing();
   }
-  await installThreadTrailer(ws, project, branch, path, id);
+  if (!inCheckout) await installThreadTrailer(ws, project, branch, path, id);
   return { threadId: id, nativeId, branch, worktree: path };
+}
+
+type ThreadNames = Awaited<ReturnType<typeof threadNames>>;
+
+interface ThreadPlace {
+  branch: string;
+  path: string;
+  baseSha: string;
+  names: ThreadNames | null;
+}
+
+async function addThreadWorktree(
+  project: CodeProjectRow,
+  ws: Workspace,
+  prefix: string,
+  input: ProjectThreadInput,
+): Promise<ThreadPlace> {
+  const names = input.branch ? null : await threadNames(input.message);
+  const branch = input.branch ?? (await freeBranch(ws, project.checkoutPath, prefix, names!.slug));
+  const path = worktreePath(project, branch);
+  const baseSha = input.branch
+    ? (await ws.addWorktreeForBranch(project.checkoutPath, path, branch), await ws.headSha(path))
+    : await ws.addWorktree(project.checkoutPath, path, branch, project.baseBranch);
+  return { branch, path, baseSha, names };
+}
+
+async function claimCheckout(
+  project: CodeProjectRow,
+  ws: Workspace,
+  prefix: string,
+  message: string,
+): Promise<ThreadPlace> {
+  const path = project.checkoutPath;
+  const holder = await db.query.codeThreads.findFirst({
+    where: and(eq(codeThreads.worktree, path), eq(codeThreads.archived, false)),
+  });
+  if (holder) {
+    throw Boom.conflict(
+      `"${holder.title || holder.branch}" already works in ${project.name}'s checkout. Archive it, or start this thread in its own worktree.`,
+    );
+  }
+  const names = await threadNames(message);
+  const current = await ws.currentBranch(path);
+  if (current && current !== project.baseBranch) {
+    return { branch: current, path, baseSha: await ws.headSha(path), names };
+  }
+  const branch = await freeBranch(ws, path, prefix, names.slug);
+  await ws.branchInPlace(path, branch);
+  return { branch, path, baseSha: await ws.headSha(path), names };
 }
 
 async function freeRemoteBranch(
@@ -606,6 +671,7 @@ export async function onProjectThreadArchived(threadId: string, archived: boolea
   const { thread, project } = found;
   if (codeHub()?.resolve(threadId)?.instance.remote) return;
   const ws = await codeGitHub().workspace(project);
+  if (onCheckout(project, thread.worktree)) return;
   const path = thread.worktree ?? worktreePath(project, branch);
   if (archived) {
     if (!thread.worktree) return;
@@ -629,7 +695,7 @@ export async function onProjectThreadArchived(threadId: string, archived: boolea
 
 export async function onProjectThreadDeleted(threadId: string): Promise<void> {
   const found = await projectThread(threadId);
-  if (!found?.thread.worktree) return;
+  if (!found?.thread.worktree || onCheckout(found.project, found.thread.worktree)) return;
   const ws = await codeGitHub().workspace(found.project);
   await ws.removeWorktree(found.project.checkoutPath, found.thread.worktree);
 }

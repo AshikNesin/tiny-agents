@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowUp, ChevronDown, FolderGit2 } from "lucide-react";
+import { ArrowLeft, ArrowUp, ChevronDown, FolderGit2, FolderOpen, GitFork } from "lucide-react";
 import { Button } from "@groot/ui";
 import { SearchSelect, type SearchSelectOption } from "@groot/ui/search-select";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { codeApi, threadPath, type HarnessInfo, type PermissionMode } from "../../lib/code/api";
-import type { ProjectView } from "../../../shared/api/code";
+import type { ProjectView, ThreadWorkspace } from "../../../shared/api/code";
 import {
   DEFAULT,
   ModelPicker,
@@ -21,6 +21,7 @@ import { readStored, writeStored } from "../../lib/browser-storage";
 import { useDraft } from "../../lib/use-draft";
 
 const PROJECT_KEY = "tiny-agents:code-project";
+const WORKSPACE_KEY = "tiny-agents:code-workspace";
 const DRAFT_KEY = "tiny-agents:code-new-thread";
 const draftSchema = z.object({ text: z.string(), projectId: z.string() });
 const NO_DRAFT: z.infer<typeof draftSchema> = { text: "", projectId: "" };
@@ -32,6 +33,48 @@ function lastProject(): string | null {
 
 function rememberProject(id: string): void {
   writeStored(PROJECT_KEY, id);
+}
+
+const WORKSPACE_OPTIONS: SearchSelectOption[] = [
+  {
+    value: "worktree",
+    label: "New worktree",
+    description: "Its own worktree on a new branch, cut from the base branch.",
+  },
+  {
+    value: "checkout",
+    label: "Current checkout",
+    description: "The project's checkout as it is, on its branch, or a new one off the base.",
+  },
+];
+
+function storedWorkspace(): ThreadWorkspace {
+  return readStored(WORKSPACE_KEY) === "checkout" ? "checkout" : "worktree";
+}
+
+function WorkspacePicker({
+  value,
+  onChange,
+}: {
+  value: ThreadWorkspace;
+  onChange(value: ThreadWorkspace): void;
+}) {
+  return (
+    <SearchSelect
+      label="Where it works"
+      value={value}
+      onValueChange={(v) => onChange(v === "checkout" ? "checkout" : "worktree")}
+      options={WORKSPACE_OPTIONS}
+      searchable={false}
+      side="top"
+      contentClassName="w-80"
+      data-testid="code-new-workspace"
+    >
+      {value === "checkout" ? <FolderOpen /> : <GitFork />}
+      <span className="truncate">{value === "checkout" ? "Current checkout" : "New worktree"}</span>
+      <ChevronDown className="opacity-60" />
+    </SearchSelect>
+  );
 }
 
 function useProjectOptions(projects: ProjectView[] | null): {
@@ -115,6 +158,11 @@ export function NewThread({
   const { text, projectId: chosenProject } = draft.value;
   const starting = draft.submitting;
   const [remembered] = useState(lastProject);
+  const [workspace, setWorkspace] = useState<ThreadWorkspace>(storedWorkspace);
+  const pickWorkspace = (next: ThreadWorkspace) => {
+    setWorkspace(next);
+    writeStored(WORKSPACE_KEY, next);
+  };
 
   const { options: projectOptions, latest } = useProjectOptions(projects);
   const projectId =
@@ -144,6 +192,7 @@ export function NewThread({
     "";
   const model = chosen?.model ?? modelFor(project, instanceId);
   const harness = harnesses.find((h) => h.id === instanceId);
+  const placeable = harness !== undefined && !harness.binding;
   const models = useHarnessModels(harness?.id);
   const permission = harness
     ? permissionChoice?.instanceId === harness.id
@@ -177,6 +226,7 @@ export function NewThread({
             message,
             ...(model !== DEFAULT ? { model } : {}),
             ...(permission ? { permissionMode: permission } : {}),
+            ...(placeable && workspace === "checkout" ? { workspace } : {}),
           },
         });
         rememberProject(project.id);
@@ -260,6 +310,7 @@ export function NewThread({
                       data-testid="code-new-agent"
                     />
                   )}
+                  {placeable && <WorkspacePicker value={workspace} onChange={pickWorkspace} />}
                   {harness?.capabilities.settings.modelSwitch && models.length > 0 && (
                     <ModelPicker
                       models={models}
