@@ -28,9 +28,6 @@ export const useRoutines = () =>
     },
   );
 
-export const useRoutineList = () =>
-  useResource(["routines", "list"], () => routinesApi.list(), "Failed to load scheduled work");
-
 export function useRoutineMutations() {
   const create = useMutation({
     mutationFn: (input: RoutineCreateBody) => routinesApi.create({ body: input }),

@@ -4,7 +4,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 
 ## Sub-features
 
-- `shell-account-menu` lists Routines, Skills, Memory, Connections, Vault, Settings, Send feedback, Log out; the open page is `aria-current="page"` in the menu; the tab title follows the page (`Memory · tiny-agents`).
+- `shell-account-menu` lists Skills, Memory, Connections, Vault, Settings, Send feedback, Log out; the open page is `aria-current="page"` in the menu; the tab title follows the page (`Memory · tiny-agents`).
 - `shell-feedback` opens the FeedbackBee panel `Tell us more` (or toasts `Feedback isn't available right now` when the embed did not load).
 - `shell-palette` opens with Ctrl/⌘+K or `Search`, filters, navigates and closes.
 - `shell-theme` switches Light/Dark/System from Settings → Appearance (`/settings/appearance`, `aria-pressed`) or the palette's Theme group (`Dark ✓`); persists across reload (`localStorage["groot.theme"]`, `dark` class on `<html>`).
@@ -33,9 +33,9 @@ Preconditions:
 - **Collapse.** Back on `/tasks` (Settings has no app sidebar): palette `Toggle sidebar` → `Demo User` hidden, link `Tasks` has `title="Tasks"`; reload: still collapsed; Ctrl+B restores.
 - **Settings sections.** `/settings` → `/settings/account`; navigation `Settings sections` links are exactly the twelve above.
 - **People.** Link `People` → `/settings/people`: `Name`, `Email`, `Password` (exact; the feedback embed has its own `Email (optional)`) → `Add guest`; toast `Guest added`; `guest-row` with the email and `No bots shared`. `Remove <name>` → alertdialog `Remove` → row gone; `GET /api/v1/people` no longer has it.
-- **Phone.** Viewport 390x844, `/tasks`: complementary `Sidebar` out of viewport; `Open menu` → in viewport with links Tasks, Terminal, Computer, Browser and no `Routines`. Link `Terminal` → `/terminal`, drawer closed. `Open menu` → account button → menuitem `Routines` → `/routines`, drawer closed. `/vault/new/login`: no `Open menu`; `Back` (exact) → `/vault`, `Open menu` back. `/settings`: section links `People` and `Account` both open their page (level-1 heading).
+- **Phone.** Viewport 390x844, `/tasks`: complementary `Sidebar` out of viewport; `Open menu` → in viewport with links Tasks, Terminal, Computer, Browser and no `Skills`. Link `Terminal` → `/terminal`, drawer closed. `Open menu` → account button → menuitem `Skills` → `/skills`, drawer closed. `/vault/new/login`: no `Open menu`; `Back` (exact) → `/vault`, `Open menu` back. `/settings`: section links `People` and `Account` both open their page (level-1 heading).
 - **Proof.** `ta-verify drive $S/journeys/account-shell.mjs` → `account-shell/account-menu`, `feedback-panel`, `theme-light`, `theme-dark`, `sidebar-rail`, `settings-sections`, `guest-added`, `phone-drawer`, `phone-back`, `phone-settings`.
-- **Phone pages and Settings links.** `ta-verify drive $S/journeys/app-phone.mjs` (iPhone 13): `/vault`, `/memory`, `/routines` and `/skills` each show exactly one `Open menu`; `/settings/notifications` opened directly stays on Notifications instead of falling to Appearance while the role loads → `app-phone/one-menu`, `settings-link`.
+- **Phone pages and Settings links.** `ta-verify drive $S/journeys/app-phone.mjs` (iPhone 13): `/vault`, `/memory` and `/skills` each show exactly one `Open menu`; `/settings/notifications` opened directly stays on Notifications instead of falling to Appearance while the role loads → `app-phone/one-menu`, `settings-link`.
 
 ## Gotchas
 

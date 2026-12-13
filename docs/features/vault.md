@@ -148,8 +148,7 @@ one sink where model-written code holds the secret, so it is the strictest:
   the allowed names, so there is no DNS to tunnel through. Output is scrubbed
   like every tool result.
 
-**Egress allowlist.** The sandbox outbound allowlist in **Settings → Tools**
-(hostnames, IPs or CIDRs, comma-separated; env `SANDBOX_EGRESS_ALLOWLIST`
+**Egress allowlist.** The sandbox outbound allowlist (hostnames, IPs or CIDRs, comma-separated; env `SANDBOX_EGRESS_ALLOWLIST`
 still wins) confines **every** `exec` the same way; commands with
 secrets may reach their items' hosts plus this list. Unset, only commands with
 secrets are confined. The browser and the terminal are not affected.

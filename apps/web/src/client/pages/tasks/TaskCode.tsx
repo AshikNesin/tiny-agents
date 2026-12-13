@@ -1,15 +1,14 @@
 import { Suspense, lazy, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight, Code2, ExternalLink } from "lucide-react";
+import { Code2, ExternalLink, SquareArrowOutUpRight } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import { Spinner } from "../../components/ui/spinner";
-import { threadPath } from "../../lib/code/api";
 import { useProjects } from "../../lib/code/projects";
 import { useThreadRow } from "../../lib/code/use-thread";
 import { PullPanel } from "../code/PullPanel";
 import { ThreadView } from "../code/ThreadView";
+import { OpenInEditor } from "../code/OpenInEditor";
 
 const ReviewPanel = lazy(() =>
   import("../code/ReviewPanel").then((module) => ({ default: module.ReviewPanel })),
@@ -28,6 +27,7 @@ export function TaskCode({ threadId }: { threadId: string }) {
   const { projects } = useProjects();
   const [pane, setPane] = useState<Pane>("work");
   const [insert, setInsert] = useState<{ text: string; nonce: number } | null>(null);
+  const [editorOpen, setEditorOpen] = useState(0);
   const project = row?.projectId ? projects?.find((p) => p.id === row.projectId) : undefined;
   const panes = PANES.filter((item) => item.key === "work" || project);
   const shown = panes.some((item) => item.key === pane) ? pane : "work";
@@ -78,11 +78,28 @@ export function TaskCode({ threadId }: { threadId: string }) {
             <ExternalLink />
           </Button>
         )}
-        <Button variant="ghost" size="sm" render={<Link to={threadPath(threadId)} />}>
-          Files and terminal
-          <ArrowUpRight />
-        </Button>
+        {row.cwd && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="max-md:hidden"
+            aria-label="Open in editor"
+            title="Open in editor"
+            onClick={() => setEditorOpen(Date.now())}
+          >
+            <SquareArrowOutUpRight />
+          </Button>
+        )}
       </PaneBar>
+      {row.cwd && editorOpen > 0 && (
+        <OpenInEditor
+          key={editorOpen}
+          open
+          onOpenChange={(open) => !open && setEditorOpen(0)}
+          harness={harness}
+          path={row.cwd}
+        />
+      )}
       <div className="min-h-0 flex-1">
         <Suspense fallback={<Spinner />}>
           {shown === "changes" && project ? (

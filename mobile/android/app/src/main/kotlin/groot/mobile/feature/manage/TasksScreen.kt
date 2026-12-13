@@ -43,6 +43,7 @@ import groot.mobile.AppContainer
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.Routine
 import groot.mobile.data.api.TaskBotRef
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.tasks.DISMISS_REASONS
@@ -69,6 +70,8 @@ import groot.mobile.ui.components.rememberResource
 
 private val PRIORITIES = listOf("low", "medium", "high", "urgent")
 
+enum class TasksTab(val label: String) { Open("Open"), Scheduled("Scheduled"), Done("Done") }
+
 data class TaskDraft(val text: String = "", val botId: String? = null, val watch: Boolean = false)
 
 data class TaskListActions(
@@ -92,7 +95,10 @@ data class TaskListActions(
 fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
     val resource = rememberResource("tasks") { container.api.tasks() }
     val bots by container.bots.state.collectAsStateWithLifecycle()
-    var showDone by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(TasksTab.Open) }
+    val routines = rememberResource("routines") { container.api.routines() }
+    val routinesState by routines.state.collectAsStateWithLifecycle()
+    var routineSheet by remember { mutableStateOf<RoutineSheetState?>(null) }
     var draft by remember { mutableStateOf(TaskDraft()) }
     var pickingBot by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<OwnerTask?>(null) }
@@ -144,13 +150,21 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
     )
     TasksScreen(
         state = state,
-        showDone = showDone,
-        onShowDoneChange = { showDone = it },
+        tab = tab,
+        onTabChange = { tab = it },
         draft = draft,
         botName = bots.bot(draft.botId)?.name,
         waits = waits,
         actions = actions,
+        routines = routinesState,
+        routineActions = RoutineListActions(
+            canCreate = bots.bots.isNotEmpty(),
+            onCreate = { routineSheet = RoutineSheetState.Form(null) },
+            onOpen = { routineSheet = RoutineSheetState.Open(it) },
+            onRetry = routines::refresh,
+        ),
     )
+    RoutineSheets(container, routines, bots.sorted, routineSheet, onSheet = { routineSheet = it })
     if (pickingBot) {
         BotPickerSheet(
             title = "Hand over to",
@@ -219,25 +233,28 @@ internal fun BotPickerSheet(title: String, bots: List<BotListEntry>, auto: Strin
 @Composable
 fun TasksScreen(
     state: Loadable<List<OwnerTask>>,
-    showDone: Boolean,
-    onShowDoneChange: (Boolean) -> Unit,
+    tab: TasksTab,
+    onTabChange: (TasksTab) -> Unit,
     draft: TaskDraft,
     botName: String?,
     waits: Map<String, List<TaskWait>>,
     actions: TaskListActions,
+    routines: Loadable<List<Routine>>,
+    routineActions: RoutineListActions,
 ) {
     ScreenScaffold(title = "Tasks", onBack = actions.onBack) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(horizontal = S.lg, vertical = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                Chip("Open", selected = !showDone, onClick = { onShowDoneChange(false) })
-                Chip("Done", selected = showDone, onClick = { onShowDoneChange(true) })
+                for (option in TasksTab.entries) Chip(option.label, selected = tab == option, onClick = { onTabChange(option) })
             }
             Box(Modifier.weight(1f)) {
-                LoadableContent(state, actions.onRetry) { tasks ->
-                    if (showDone) DoneList(tasks.filter { it.state == "done" }, actions) else OpenList(tasks, waits, actions)
+                when (tab) {
+                    TasksTab.Scheduled -> ScheduledList(routines, routineActions)
+                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == "done" }, actions) }
+                    TasksTab.Open -> LoadableContent(state, actions.onRetry) { tasks -> OpenList(tasks, waits, actions) }
                 }
             }
-            if (!showDone) HandOverBox(draft, botName, actions)
+            if (tab == TasksTab.Open) HandOverBox(draft, botName, actions)
         }
     }
 }

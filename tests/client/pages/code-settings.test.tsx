@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
-import { CodeWorkspace } from "@/pages/code/Workspace";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
@@ -196,9 +195,6 @@ function renderAt(path: string) {
     <ConfirmProvider>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          {["/code", "/code/new", "/code/:conversationId"].map((p) => (
-            <Route key={p} path={p} element={<CodeWorkspace />} />
-          ))}
           <Route path="/settings/*" element={<SettingsPage />} />
         </Routes>
         <Where />
@@ -381,7 +377,8 @@ describe("Code settings", () => {
     }));
     renderAt("/settings/projects");
     const group = await screen.findByRole("region", { name: "Amp" });
-    expect(within(group).getByRole("status")).toHaveTextContent("Checking…");
+    expect(await within(group).findByText("Checking…")).toHaveAttribute("role", "status");
+    await waitFor(() => expect(within(group).queryByLabelText("Loading settings")).toBeNull());
     await userEvent.click(within(group).getByRole("button", { name: "Check connection" }));
     await waitFor(() =>
       expect(within(group).getByRole("status")).toHaveTextContent(
@@ -494,17 +491,15 @@ describe("Code settings", () => {
     );
   });
 
-  it("returns from GitHub's App setup to the GitHub settings page", async () => {
-    renderAt("/code?github=installed");
-    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/settings/github"));
+  it("says the GitHub App is installed when its setup returns to the GitHub settings page", async () => {
+    renderAt("/settings/github?github=installed");
     expect(await screen.findByText("nesinio-tiny-agents")).toBeInTheDocument();
-  });
-
-  it("starts a project's new thread with that project picked", async () => {
-    renderAt("/code/new?project=p1");
-    const picker = await screen.findByRole("button", { name: "Project" });
-    await waitFor(() => expect(picker).toHaveTextContent("tiny-agents"));
-    expect(screen.queryByRole("button", { name: "Working directory" })).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent(/^\/settings\/github$/),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      "GitHub App installed. Its repositories are ready for projects.",
+    );
   });
 });
 

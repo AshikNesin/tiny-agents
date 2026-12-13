@@ -1895,7 +1895,7 @@ describe("the GitHub App", () => {
     expect(started.manifest).not.toHaveProperty("hook_attributes");
 
     expect(back.status).toBe(302);
-    expect(back.headers.get("location")).toBe("/code?github=created");
+    expect(back.headers.get("location")).toBe("/settings/github?github=created");
     expect(manifestCodes).toEqual(["manifest-code"]);
     const status = (await call<GitHubStatus>("GET", "/github")).body.data!;
     expect(status.app).toEqual({
@@ -1907,7 +1907,7 @@ describe("the GitHub App", () => {
     const replay = await app.request(`/api/v1/code/github/callback?code=again&state=${state}`, {
       headers: { cookie },
     });
-    expect(replay.headers.get("location")).toBe("/code?github=error");
+    expect(replay.headers.get("location")).toBe("/settings/github?github=error");
     expect(manifestCodes).toEqual(["manifest-code"]);
   });
 
@@ -1922,7 +1922,7 @@ describe("the GitHub App", () => {
     const res = await app.request(`/api/v1/code/github/callback?code=x&state=${state}`, {
       headers: { cookie: "tiny_agents_github_flow=someone-elses" },
     });
-    expect(res.headers.get("location")).toBe("/code?github=error");
+    expect(res.headers.get("location")).toBe("/settings/github?github=error");
     expect(manifestCodes).toEqual([]);
     expect((await call<GitHubStatus>("GET", "/github")).body.data?.app).toBeNull();
   });
@@ -1948,8 +1948,8 @@ describe("the GitHub App", () => {
       );
       return back.headers.get("location");
     };
-    expect(await install(4242)).toBe("/code?github=installed");
-    expect(await install(7)).toBe("/code?github=error");
+    expect(await install(4242)).toBe("/settings/github?github=installed");
+    expect(await install(7)).toBe("/settings/github?github=error");
     const repos = await call<Array<{ fullName: string }>>("GET", "/github/app/repositories");
     expect(repos.body.data?.map((r) => r.fullName)).toEqual(["acme/web"]);
   });

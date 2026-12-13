@@ -69,13 +69,6 @@ internal fun JSONArray.ints(): List<Int> {
     return out
 }
 
-internal fun JSONObject.stringMap(key: String): Map<String, String> {
-    val obj = objOrNull(key) ?: return emptyMap()
-    val out = LinkedHashMap<String, String>()
-    for (name in obj.keys()) obj.stringOrNull(name)?.let { out[name] = it }
-    return out
-}
-
 internal fun JSONObject.toPlainMap(): Map<String, Any?> {
     val out = LinkedHashMap<String, Any?>()
     for (name in keys()) out[name] = plain(opt(name))

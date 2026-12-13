@@ -39,7 +39,6 @@ export interface ChatPorts {
   send(botId: string, body: SendMessageBody): Promise<unknown>;
   withdraw(botId: string, requestId: string): Promise<unknown>;
   abort(botId: string): Promise<unknown>;
-  setYolo(botId: string, on: boolean): Promise<{ on: boolean }>;
   history(botId: string, before: string): Promise<ChatPage | undefined>;
   pastChat(botId: string, chatId: string): Promise<PastChatView>;
   pastChatHistory(botId: string, chatId: string, before: string): Promise<ChatPage>;
@@ -216,15 +215,6 @@ export function createChatSessions(ports: ChatPorts) {
       }
     },
 
-    async setYolo(botId: string, on: boolean): Promise<void> {
-      try {
-        const result = await ports.setYolo(botId, on);
-        dispatch(botId, { type: "yolo", on: result.on });
-      } catch (error) {
-        ports.notifyError(errorMessage(error, "Could not change YOLO mode"));
-      }
-    },
-
     async loadOlder(key: string): Promise<void> {
       const session = store.getState().sessions[key];
       const before = session ? oldestEntryId(session.messages) : undefined;
@@ -262,7 +252,6 @@ export const chatSessions: ChatSessions = createChatSessions({
   send: (botId, body) => botsApi.send({ params: { id: botId }, body }),
   withdraw: (botId, requestId) => botsApi.withdraw({ params: { id: botId, requestId } }),
   abort: (botId) => botsApi.abort({ params: { id: botId } }),
-  setYolo: (botId, on) => botsApi.setYolo({ params: { id: botId }, body: { on } }),
   history: (botId, before) =>
     botsApi.history({ params: { id: botId }, query: { before, limit: 50 } }),
   pastChat: (botId, chatId) => botsApi.pastChat({ params: { id: botId, chatId } }),

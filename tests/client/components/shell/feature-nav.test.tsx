@@ -84,10 +84,8 @@ describe("the tool pages in the account menu", () => {
     await loaded();
     expect(await menu()).toEqual([
       "Log out",
-      "Routines",
       "Skills",
       "Memory",
-      "Traces",
       "Connections",
       "Vault",
       "Settings",
@@ -112,6 +110,6 @@ describe("the tool pages in the account menu", () => {
     serve({ browser: true });
     renderSidebar();
     await loaded();
-    expect((await menu()).slice(1, 3)).toEqual(["Browser", "Routines"]);
+    expect((await menu()).slice(1, 3)).toEqual(["Browser", "Skills"]);
   });
 });

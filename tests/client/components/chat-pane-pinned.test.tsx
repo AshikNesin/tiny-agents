@@ -12,7 +12,7 @@ import { ConfirmProvider } from "@groot/ui/primitives";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
-import type { Bot, YoloState } from "../../../apps/web/src/shared/api/bots";
+import type { Bot } from "../../../apps/web/src/shared/api/bots";
 import type { BrowserStatus, ComputerStatus } from "../../../apps/web/src/shared/api/live";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { ChatMessage, QueuedMessage } from "@/lib/chat-types";
@@ -172,7 +172,6 @@ const user = userEvent.setup();
 beforeEach(() => {
   api = chatBackend(HOST);
   api.get("/bots/host/browser", () => browserClosed);
-  api.put("/bots/host/yolo", (): YoloState => ({ on: true, approved: [] }));
   signedInAs(api, "owner");
   localStorage.clear();
 });

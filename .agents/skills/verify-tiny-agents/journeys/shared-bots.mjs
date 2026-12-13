@@ -121,7 +121,7 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
     await expect(bots.getByRole("button", { name: "New bot" })).toHaveCount(0);
     await expect(bots.getByRole("button", { name: `${shared} actions` })).toHaveCount(0);
     const nav = guestPage.getByRole("complementary", { name: "Sidebar" });
-    // Code is the guest's only page, and it is hidden without a coding agent (verify runs).
+    // The guest sees none of the owner's tool pages.
     for (const link of ["Tasks", "Terminal", "Computer", "Browser"]) {
       await expect(nav.getByRole("link", { name: link, exact: true })).toHaveCount(0);
     }
@@ -159,7 +159,7 @@ await journey("shared-bots", async ({ page, step, proof, cleanup, api, stamp }) 
   await guestProof("guest-chat");
 
   await step("owner pages redirect a guest to chats; Settings is theirs only", async () => {
-    for (const path of ["/tasks", "/memory", "/routines"]) {
+    for (const path of ["/tasks", "/memory"]) {
       await guestPage.goto(path);
       await expect(guestPage).toHaveURL(/\/chats(\/[^/]+)?$/, { timeout: 15_000 });
     }

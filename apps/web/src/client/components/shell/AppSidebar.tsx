@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import {
-  Code2,
   LogOut,
   MessageSquareHeart,
   Search,
@@ -131,10 +130,7 @@ export function AppSidebar() {
   }, []);
   const isActive = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
   const codeAvailable = useCodeAvailable();
-  const codePath = useUiStore((s) => s.lastPath.code);
-  const showCode = codeAvailable && !restricted;
   const menuNav = [
-    ...(showCode ? [{ label: "Code", icon: Code2, to: codePath, root: "/code" }] : []),
     ...toolNav.map((item) => ({ ...item, root: item.to })),
     ...secondaryNav.map((item) => ({ ...item, root: item.to })),
     { label: "Settings", icon: SettingsIcon, to: "/settings", root: "/settings" },

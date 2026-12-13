@@ -1,15 +1,10 @@
 import type { ReactNode } from "react";
-import { Globe, History, Menu, MonitorPlay, SquarePen, Users } from "lucide-react";
+import { Globe, Menu, MonitorPlay, Users } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import type { Bot } from "../../../shared/api/bots";
 import { BotAvatar } from "../BotAvatar";
 import { BotMenu, type BotMenuView } from "../BotMenu";
 import type { LiveViews } from "./live-views";
-
-const NEW_CHAT_SHORTCUT =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
-    ? "⇧⌘O"
-    : "Ctrl+Shift+O";
 
 export function ChatPaneHeader({
   bot,
@@ -18,9 +13,7 @@ export function ChatPaneHeader({
   onMenuViewChange,
   onEditBot,
   live,
-  canReset,
   onOpenMenu,
-  onNewChat,
   actions,
 }: {
   bot: Bot;
@@ -32,9 +25,7 @@ export function ChatPaneHeader({
     LiveViews,
     "hasComputer" | "liveAvailable" | "liveShown" | "liveBusy" | "liveLabel" | "toggleLive"
   >;
-  canReset: boolean;
   onOpenMenu: () => void;
-  onNewChat: () => void;
   actions?: ReactNode;
 }) {
   const { hasComputer, liveAvailable, liveShown, liveBusy, liveLabel, toggleLive } = live;
@@ -99,31 +90,6 @@ export function ChatPaneHeader({
                 data-testid="live-view-activity"
               />
             )}
-          </Button>
-        )}
-        {!guest && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-foreground"
-            onClick={() => onMenuViewChange("history")}
-            aria-label="Past chats"
-            title="Past chats (h)"
-          >
-            <History className="size-4" />
-          </Button>
-        )}
-        {!guest && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-foreground"
-            onClick={onNewChat}
-            disabled={!canReset}
-            aria-label="Start a new chat"
-            title={`New chat (n or ${NEW_CHAT_SHORTCUT})`}
-          >
-            <SquarePen className="size-4" />
           </Button>
         )}
         {actions}

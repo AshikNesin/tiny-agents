@@ -17,15 +17,14 @@ import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
 import { useBotsStore } from "@/store/bots";
 import { chatSessions } from "@/store/chats";
-import type { Bot, PastChatList, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
+import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
 import type { ChatMessage } from "@/lib/chat-types";
-import { botStream, openedPaths } from "../fakes/sse";
+import { botStream } from "../fakes/sse";
 import { ApiFailure } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 import { chatBackend } from "./chat-backend";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
-import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
 import type { FeaturesData } from "../../../apps/web/src/shared/api/options";
 import type { StoredUpload } from "../../../apps/web/src/shared/api/uploads";
 
@@ -121,10 +120,7 @@ async function renderPane(bot: Bot = HOST) {
 
 const user = userEvent.setup();
 const sends = () => api.sent<SendMessageBody>("POST", "/bots/host/messages");
-const resets = () => api.sent("POST", "/bots/host/reset");
 const aborts = () => api.sent("POST", "/bots/host/abort");
-const newConversation = () =>
-  api.post("/bots/host/reset", (): Bot => ({ ...HOST, conversationId: "c2" }));
 
 beforeEach(() => {
   api = chatBackend(HOST);
@@ -419,7 +415,7 @@ describe("ChatPane composer — one action button", () => {
 });
 
 describe("ChatPane header", () => {
-  it("keeps the header to the bot menu and three quiet icons: live view, Past chats and New chat", async () => {
+  it("keeps the header to the menu, the bot menu and live view, with no New chat or Past chats", async () => {
     seedStore();
     api.get("/features", (): FeaturesData => ({
       features: { sandbox: false, browser: true, computer: false, webSearch: false, voice: false },
@@ -436,7 +432,9 @@ describe("ChatPane header", () => {
       within(header)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Open menu", "Host Bot menu", "Open live view", "Past chats", "Start a new chat"]);
+    ).toEqual(["Open menu", "Host Bot menu", "Open live view"]);
+    expect(screen.queryByRole("button", { name: "Start a new chat" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Past chats" })).toBeNull();
     expect(within(header).queryByText("Test Model")).toBeNull();
     expect(within(header).queryByText("Plans trips")).toBeNull();
   });
@@ -457,76 +455,30 @@ describe("ChatPane header", () => {
     expect(onEditBot).toHaveBeenCalledOnce();
   });
 
-  it("shows YOLO as a chip in the composer, as Code's composer does", async () => {
+  it("has no YOLO toggle or model picker in the composer", async () => {
     seedStore();
     await renderPane();
     snapshot([]);
-    const chip = screen.getByRole("button", { name: "YOLO" });
-    expect(chip).toHaveAttribute("aria-pressed", "false");
-    await user.click(chip);
-    expect(await screen.findByRole("dialog", { name: "Turn on YOLO mode?" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    botStream("host").send({ type: "yolo", on: true });
-    await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "true"));
-    expect(screen.queryByTestId("yolo-banner")).toBeNull();
+    expect(screen.queryByRole("button", { name: "YOLO" })).toBeNull();
+    expect(screen.queryByTestId("yolo-chip")).toBeNull();
+    expect(screen.queryByTestId("chat-model")).toBeNull();
+    expect(screen.queryByText("Test Model")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/yolo/i);
   });
 
-  it("disables new chat on an empty conversation and starts one without asking otherwise", async () => {
+  it("moves a bot whose model left the catalog to the default model in one tap", async () => {
     seedStore();
-    newConversation();
-    await renderPane();
-    snapshot([]);
-    const newChat = screen.getByRole("button", { name: "Start a new chat" });
-    expect(newChat).toBeDisabled();
-
-    botStream("host").send({
-      type: "upsert",
-      message: done("u1", "user", "hi", 1_000),
-    });
-    expect(newChat).toBeEnabled();
-    await user.keyboard("{Control>}{Shift>}o{/Shift}{/Control}");
-    await waitFor(() => expect(resets()).toHaveLength(1));
-    expect(screen.queryByRole("dialog", { name: "Start a new chat?" })).toBeNull();
-  });
-
-  it("New chat reopens the chat on the bot's fresh conversation, the old transcript gone", async () => {
-    seedStore();
-    newConversation();
-    useBotsStore.setState({ fullBots: { host: HOST } });
-    function Live() {
-      const bot = useBotsStore((s) => s.fullBots.host) ?? HOST;
-      return <ChatPane bot={bot} models={[model]} canAnswer onEditBot={() => {}} />;
-    }
-    render(
-      <AppQueryProvider>
-        <BrowserRouter>
-          <Live />
-        </BrowserRouter>
-      </AppQueryProvider>,
+    useBotsStore.setState({ defaultModel: "test-model" });
+    const gone = { ...HOST, modelId: "retired-model" };
+    api.patch("/bots/host", (): Bot => ({ ...HOST, modelId: "test-model" }));
+    await renderPane(gone);
+    expect(screen.getByText("retired-model is no longer in the model catalog")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Use the default model" }));
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/bots/host").map((request) => request.body)).toEqual([
+        { modelId: "test-model" },
+      ]),
     );
-    await viewerLoaded(api);
-    snapshot([done("u1", "user", "the old conversation", 1_000)]);
-    const opens = openedPaths.length;
-
-    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
-    await waitFor(() => expect(openedPaths.length).toBe(opens + 1));
-    expect(resets()).toHaveLength(1);
-    expect(screen.queryByText("the old conversation")).toBeNull();
-    snapshot([]);
-    expect(await screen.findByText(/say hi/i)).toBeInTheDocument();
-  });
-
-  it("/new in the composer starts a new chat without the confirm and sends nothing", async () => {
-    seedStore();
-    newConversation();
-    const composer = await renderPane();
-    snapshot([done("u1", "user", "the old conversation", 1_000)]);
-
-    await user.type(composer, " /new {Enter}");
-    await waitFor(() => expect(resets()).toHaveLength(1));
-    expect(sends()).toHaveLength(0);
-    expect(composer.value).toBe("");
-    expect(screen.queryByRole("dialog", { name: "Start a new chat?" })).toBeNull();
   });
 
   it("deletes an upload that lands after the chat was left, since nothing can send it", async () => {
@@ -556,62 +508,5 @@ describe("ChatPane header", () => {
     );
 
     await waitFor(() => expect(api.sent("DELETE", "/uploads/u1")).toHaveLength(1));
-  });
-
-  it("/new keeps the draft until the chat and the account have loaded", async () => {
-    seedStore();
-    newConversation();
-    let answer: (value: PeopleMe) => void = () => undefined;
-    api.get("/people/me", () => new Promise<PeopleMe>((resolve) => (answer = resolve)));
-    const composer = await renderPane();
-
-    await user.type(composer, "/new{Enter}");
-    expect(composer.value).toBe("/new");
-    expect(resets()).toHaveLength(0);
-    expect(sends()).toHaveLength(0);
-
-    snapshot([done("u1", "user", "the old conversation", 1_000)]);
-    await user.keyboard("{Enter}");
-    expect(composer.value).toBe("/new");
-    expect(resets()).toHaveLength(0);
-
-    await act(async () => answer({ guest: false }));
-    await waitFor(async () => {
-      await user.keyboard("{Enter}");
-      expect(resets()).toHaveLength(1);
-    });
-    expect(composer.value).toBe("");
-  });
-
-  it("lists past chats on the bot menu's Chat history page", async () => {
-    seedStore();
-    api.get("/bots/host/chats", (): PastChatList => ({
-      chats: [
-        {
-          id: "c1",
-          title: "Goa trip",
-          startedAt: "2026-10-12T10:00:00.000Z",
-          endedAt: "2026-10-20T10:00:00.000Z",
-          lastMessagePreview: "Booked the 6:40 flight",
-          messageCount: 34,
-        },
-      ],
-    }));
-    await renderPane();
-    await user.click(screen.getByRole("button", { name: "Host Bot menu" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Chat history" }));
-    expect(await screen.findByText("Goa trip")).toBeInTheDocument();
-    expect(screen.getByText(/34 messages/)).toBeInTheDocument();
-  });
-
-  it("says so on the history page when there is no past chat yet", async () => {
-    seedStore();
-    await renderPane();
-    await user.click(screen.getByRole("button", { name: "Host Bot menu" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Chat history" }));
-    expect(
-      await screen.findByText("No past chats yet. Starting a new chat keeps this one here."),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("past-chat-item")).toBeNull();
   });
 });

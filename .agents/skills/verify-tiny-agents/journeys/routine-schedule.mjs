@@ -67,16 +67,15 @@ await journey(
       });
     });
 
-    await step("open Routines from the account menu", async () => {
-      await page.getByRole("button", { name: "Account and navigation" }).click();
-      await page.getByRole("menuitem", { name: "Routines" }).click();
-      await expect(page).toHaveURL(/\/routines$/);
-      await expect(page.getByRole("heading", { name: "Routines" })).toBeVisible();
+    await step("open the Scheduled tab on Home", async () => {
+      await page.goto("/tasks");
+      await page.getByRole("tab", { name: /^Scheduled/ }).click();
+      await expect(page.getByRole("tab", { name: /^Scheduled/, selected: true })).toBeVisible();
     });
 
     await step("editor: a once routine 1-2 minutes ahead, in the viewer's zone", async () => {
       await page
-        .getByRole("button", { name: /new routine/i })
+        .getByRole("button", { name: /new schedule/i })
         .first()
         .click();
       const dialog = page.getByRole("dialog", { name: "New routine" });
@@ -314,7 +313,7 @@ await journey(
     await step(
       "Recent runs lists it as `schedule` + sent you a message; the card says Done",
       async () => {
-        await page.goto("/routines");
+        await page.goto("/tasks?tab=scheduled");
         const run = page.getByRole("listitem").filter({ hasText: onceName }).filter({
           hasText: "sent you a message",
         });

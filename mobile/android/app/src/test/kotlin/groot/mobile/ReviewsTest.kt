@@ -2,12 +2,10 @@ package groot.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import groot.mobile.data.AppLink
-import groot.mobile.data.api.InboxPull
 import groot.mobile.data.api.PullConversation
 import groot.mobile.data.api.CodeReview
 import groot.mobile.data.api.ReviewVerdict
 import groot.mobile.data.api.canSubmitReview
-import groot.mobile.data.api.inboxBadge
 import groot.mobile.data.parseAppLink
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -66,14 +64,6 @@ class ReviewsTest {
     }
 
     @Test
-    fun `the inbox badge says draft before the review decision`() {
-        fun pull(draft: Boolean, decision: String?) = InboxPull.from(JSONObject().put("draft", draft).put("decision", decision ?: JSONObject.NULL))
-        assertEquals("Draft", inboxBadge(pull(true, "approved")))
-        assertEquals("Changes requested", inboxBadge(pull(false, "changes_requested")))
-        assertEquals(null, inboxBadge(pull(false, "review_required")))
-    }
-
-    @Test
     fun `a conversation reads its comments and where it is`() {
         val conversation = PullConversation.from(
             JSONObject(
@@ -87,9 +77,10 @@ class ReviewsTest {
     }
 
     @Test
-    fun `review links open the reviews screen or one review`() {
+    fun `review links open one review, and the old reviews list opens Tasks`() {
         val server = "https://agents.example.com"
-        assertEquals(AppLink.Screen("code/reviews"), parseAppLink("$server/code/reviews", server))
-        assertEquals(AppLink.Screen("code/reviews/r%201"), parseAppLink("$server/code/reviews/r%201", server))
+        assertEquals(AppLink.Screen("tasks"), parseAppLink("$server/code/reviews", server))
+        assertEquals(AppLink.Screen("reviews/r%201"), parseAppLink("$server/code/reviews/r%201", server))
+        assertEquals(AppLink.Screen("reviews/r%201"), parseAppLink("$server/reviews/r%201", server))
     }
 }

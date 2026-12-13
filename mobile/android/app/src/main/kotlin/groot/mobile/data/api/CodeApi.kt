@@ -21,37 +21,11 @@ class CodeApi(private val client: ApiClient) {
     suspend fun harnesses(): List<CodeHarness> =
         client.getObject("/code/status").arr("harnesses").mapObjects(CodeHarness::from)
 
-    fun events(): Flow<SseSignal> = client.events("/code/events")
-
     suspend fun threads(): List<CodeThreadSummary> =
         list(client.get("/code/threads")).mapObjects(CodeThreadSummary::from)
 
-    suspend fun archived(): List<CodeThreadSummary> =
-        list(client.get("/code/threads", mapOf("view" to "archived"))).mapObjects(CodeThreadSummary::from)
-
     suspend fun models(instanceId: String): List<CodeModel> =
         list(client.get("${harness(instanceId)}/models")).mapObjects(CodeModel::from)
-
-    suspend fun projects(): List<CodeProject> = list(client.get("/code/projects")).mapObjects(CodeProject::from)
-
-    suspend fun create(
-        projectId: String,
-        instanceId: String?,
-        message: String,
-        model: String? = null,
-        effort: String? = null,
-        permissionMode: String? = null,
-    ): String = client.postObject(
-        "/code/threads",
-        jsonOfNotNull(
-            "instanceId" to instanceId,
-            "projectId" to projectId,
-            "message" to message,
-            "model" to model,
-            "effort" to effort,
-            "permissionMode" to permissionMode,
-        ),
-    ).string("threadId")
 
     suspend fun snapshot(id: String): CodeThreadSnapshot = CodeThreadSnapshot.from(client.getObject(thread(id)))
 
@@ -152,10 +126,6 @@ class CodeApi(private val client: ApiClient) {
 
     suspend fun merge(id: String, method: String): ThreadPulls =
         ThreadPulls.from(client.postObject("${thread(id)}/pr/merge", jsonOf("method" to method)))
-
-    suspend fun reviews(): List<CodeReview> = list(client.get("/code/reviews")).mapObjects(CodeReview::from)
-
-    suspend fun reviewInbox(): List<InboxPull> = list(client.get("/code/reviews/inbox")).mapObjects(InboxPull::from)
 
     suspend fun openReview(pr: String): CodeReview = CodeReview.from(client.postObject("/code/reviews", jsonOf("pr" to pr)))
 

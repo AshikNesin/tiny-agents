@@ -6,7 +6,7 @@ export const githubApi = client(githubEndpoints);
 
 export const projectsApi = client(projectEndpoints);
 
-export const reviewPath = (id: string) => `/code/reviews/${encodeURIComponent(id)}`;
+export const reviewPath = (id: string) => `/reviews/${encodeURIComponent(id)}`;
 
 export function useProjects(): {
   projects: ProjectView[] | null;

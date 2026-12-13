@@ -313,10 +313,10 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
   await proof("vault-used");
 
   await step("6. schedule a once routine for the bot, 1-2 minutes ahead (editor)", async () => {
-    await nav("Routines");
-    await expect(page).toHaveURL(/\/routines$/);
+    await page.goto("/tasks?tab=scheduled");
+    await expect(page.getByRole("tab", { name: /^Scheduled/, selected: true })).toBeVisible();
     await page
-      .getByRole("button", { name: /new routine/i })
+      .getByRole("button", { name: /new schedule/i })
       .first()
       .click();
     const dialog = page.getByRole("dialog", { name: "New routine" });
@@ -485,12 +485,12 @@ await journey("workflow-e2e", async ({ page, step, proof, cleanup, api, stamp })
     await expect(dialog).not.toBeVisible();
   });
 
-  await step("Connections and Routines pages agree after the reload", async () => {
+  await step("Connections and the Scheduled tab agree after the reload", async () => {
     await nav("Connections");
     await expect(page.getByRole("link", { name: new RegExp(`^${connName}`) })).toContainText(
       "2 tools · used by 1 bot",
     );
-    await nav("Routines");
+    await page.goto("/tasks?tab=scheduled");
     const run = page.getByRole("listitem").filter({ hasText: routineName }).filter({
       hasText: "sent you a message",
     });

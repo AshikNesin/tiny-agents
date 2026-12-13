@@ -31,8 +31,6 @@
   - heading "Routine Bot fixed menu" [level=1]:
     - button "Routine Bot fixed menu": Routine Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

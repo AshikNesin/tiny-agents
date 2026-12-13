@@ -1,9 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
   Brain,
-  CalendarClock,
-  Code2,
   Globe,
   KeyRound,
   Layers,
@@ -23,8 +20,6 @@ export interface AppNavItem {
   feature?: FeatureName;
 }
 
-const CODE_NAV: AppNavItem = { label: "Code", icon: Code2, to: "/code" };
-
 export const PRIMARY_NAV: AppNavItem[] = [
   { label: "Home", icon: House, to: "/tasks" },
   { label: "Artifacts", icon: Layers, to: "/artifacts" },
@@ -37,15 +32,13 @@ export const TOOL_NAV: AppNavItem[] = [
 ];
 
 export const SECONDARY_NAV: AppNavItem[] = [
-  { label: "Routines", icon: CalendarClock, to: "/routines" },
   { label: "Skills", icon: Sparkles, to: "/skills" },
   { label: "Memory", icon: Brain, to: "/memory" },
-  { label: "Traces", icon: Activity, to: "/traces" },
   { label: "Connections", icon: Plug, to: "/connections" },
   { label: "Vault", icon: KeyRound, to: "/vault" },
 ];
 
-export const APP_NAV: AppNavItem[] = [CODE_NAV, ...PRIMARY_NAV, ...TOOL_NAV, ...SECONDARY_NAV];
+export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...SECONDARY_NAV];
 
 export function featureNav(
   items: readonly AppNavItem[],

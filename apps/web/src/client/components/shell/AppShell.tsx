@@ -27,6 +27,9 @@ import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
 import { codeThreadGroup } from "./code-thread-commands";
+import { pastChatGroup } from "./past-chat-commands";
+import { usePastChatsByBot } from "../../queries/bots";
+import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
@@ -61,6 +64,12 @@ export function AppShell() {
   }, [connectCode, disconnectCode]);
 
   const restricted = viewerRole(useViewer()) !== "owner";
+  const paletteOpen = useCommandPaletteStore((s) => s.open);
+  const searchable = useMemo(() => (restricted ? [] : chatBots(bots, true)), [bots, restricted]);
+  const pastChats = usePastChatsByBot(
+    useMemo(() => searchable.map((bot) => bot.id), [searchable]),
+    paletteOpen,
+  );
   useEffect(() => {
     void loadBots();
     void loadModels();
@@ -118,29 +127,19 @@ export function AppShell() {
             },
           ]
         : [];
-    const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features).filter(
-      (item) => item.to !== "/code" || codeConfigured,
-    );
+    const navItems = featureNav(restricted ? guestNav(APP_NAV) : APP_NAV, features);
     return [
       {
         heading: "Actions",
         items: [
           sidebarCommand(modeOf(pathname)),
           ...(restricted ? [] : [{ label: "New bot", icon: Plus, onSelect: openCreateBot }]),
-          ...(codeConfigured
-            ? [
-                {
-                  label: "New coding thread",
-                  icon: Code2,
-                  onSelect: () => navigate("/code"),
-                },
-              ]
-            : []),
         ],
       },
       ...codeActions,
       ...botGroup,
       ...codeGroup,
+      ...pastChatGroup(searchable, pastChats, navigate),
       {
         heading: "Navigation",
         items: [
@@ -203,6 +202,8 @@ export function AppShell() {
     features,
     restricted,
     pathname,
+    searchable,
+    pastChats,
   ]);
 
   const onSaved = (bot: BotRow) => {
@@ -221,11 +222,10 @@ export function AppShell() {
     matchPath("/tasks/:id", pathname) !== null ||
     pathname === "/chats" ||
     pathname.startsWith("/chats/") ||
-    pathname === "/code" ||
-    pathname.startsWith("/code/");
+    pathname.startsWith("/code/") ||
+    pathname.startsWith("/reviews/");
   const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
-  const inCode = pathname === "/code" || pathname.startsWith("/code/");
-  const fullPage = inSettings || inCode;
+  const fullPage = inSettings;
 
   return (
     <div className="bg-background flex h-dvh overflow-hidden">

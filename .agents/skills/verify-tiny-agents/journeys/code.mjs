@@ -1,8 +1,8 @@
-// Feature: code (features/code.md). The Code workspace on the demo agent and the fake
-// GitHub (`ta-verify up --demo-agent --fake-github`): the status-grouped list, moving by
-// key, a streamed turn, steer, queue, stop, the Changes and Pull request panes, the key
-// list and the command palette.
-import { journey, expect, now } from "../scripts/lib.mjs";
+// Feature: code (features/code.md). A coding thread's own page and a pull request's
+// review page on the demo agent and the fake GitHub (`ta-verify up --demo-agent
+// --fake-github`): a streamed turn, steer, queue, stop, the Changes and Pull request
+// views, and a review whose findings go out with Request changes.
+import { journey, expect } from "../scripts/lib.mjs";
 
 const LOADED = { waitUntil: "domcontentloaded" };
 
@@ -12,13 +12,12 @@ await journey(
     let project;
     const ids = {};
     const threads = () => api.get("/code/threads");
-    const row = (id) => page.locator(`[data-thread="${id}"]`);
-    const section = (name) =>
-      page.getByRole("navigation", { name: "Threads" }).getByRole("region", { name });
     const composer = page.getByRole("textbox", { name: "Message Demo agent" });
     const transcript = page.getByTestId("code-transcript");
     const working = (id) => threads().then((all) => all.find((t) => t.id === id)?.working);
-    const on = (id) => expect(page).toHaveURL(new RegExp(`/code/t/${encodeURIComponent(id)}$`));
+    const view = (name) =>
+      page.getByRole("tablist", { name: "Code views" }).getByRole("tab", { name });
+    const open = (id) => page.goto(`/code/t/${encodeURIComponent(id)}`, LOADED);
     const github = async (path, body) => {
       const app = process.env.TA_VERIFY_URL ?? "";
       if (!URL.canParse(app)) throw new Error(`TA_VERIFY_URL is not a URL: "${app}"`);
@@ -30,7 +29,6 @@ await journey(
       if (!res.ok) throw new Error(`fake GitHub ${path}: HTTP ${res.status} ${await res.text()}`);
       return res.json();
     };
-    const reason = (id) => threads().then((all) => all.find((t) => t.id === id)?.status?.reason);
 
     await step("setup: a project and three threads, one of them slow", async () => {
       project = await api.post("/code/projects", {
@@ -55,38 +53,32 @@ await journey(
       expect(ids.first).not.toContain(":");
     });
 
+    await step("/code and /code/new go to Home", async () => {
+      await page.goto("/code", LOADED);
+      await expect(page).toHaveURL(/\/tasks$/);
+      await page.goto("/code/new", LOADED);
+      await expect(page).toHaveURL(/\/tasks$/);
+    });
+
     await step(
-      "the list groups by status: finished turns need you, the slow one works",
+      "a thread's page has its title and a way back to Home, and no Code sidebar",
       async () => {
-        await page.goto("/code", LOADED);
-        await expect(section("Needs you").locator(row(ids.first))).toBeVisible({ timeout: 20_000 });
-        await expect(section("Needs you").locator(row(ids.second))).toBeVisible();
-        await expect(section("Working").locator(row(ids.slow))).toBeVisible();
+        await open(ids.first);
+        await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Code", {
+          timeout: 20_000,
+        });
+        await expect(page.getByRole("link", { name: "Back to Home" })).toHaveAttribute(
+          "href",
+          "/tasks",
+        );
+        await expect(transcript.getByText(/^Done\. I noted/)).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("navigation", { name: "Threads" })).toHaveCount(0);
       },
     );
-    await proof("list");
-
-    await step("j opens the first thread in the list; reading it moves it to Done", async () => {
-      await page.keyboard.press("j");
-      const first = await page
-        .getByRole("navigation", { name: "Threads" })
-        .locator("[data-thread]")
-        .first()
-        .getAttribute("data-thread");
-      await on(first);
-      await expect(transcript.getByText(/^Done\. I noted/)).toBeVisible({ timeout: 20_000 });
-      await expect(section("Done").locator(row(first))).toBeVisible({ timeout: 10_000 });
-    });
-
-    await step("u jumps to the next thread that needs you", async () => {
-      await page.keyboard.press("u");
-      await expect(page).toHaveURL(/\/code\/t\//);
-      await expect(section("Needs you")).toHaveCount(0, { timeout: 10_000 });
-    });
+    await proof("thread");
 
     await step("open the working thread: its tool call streams", async () => {
-      await row(ids.slow).click();
-      await on(ids.slow);
+      await open(ids.slow);
       await expect(transcript.getByText("ls", { exact: true }).first()).toBeVisible({
         timeout: 20_000,
       });
@@ -95,9 +87,8 @@ await journey(
       );
     });
 
-    await step("c then Enter steers the running turn; Alt+Enter queues", async () => {
-      await page.keyboard.press("c");
-      await expect(composer).toBeFocused();
+    await step("Enter steers the running turn; Alt+Enter queues", async () => {
+      await composer.click();
       await page.keyboard.type(`steer-${stamp}`);
       await page.keyboard.press("Enter");
       await expect(transcript.getByText(`steer-${stamp}`, { exact: true })).toBeVisible();
@@ -111,6 +102,7 @@ await journey(
     await step("cancel the queued message, then Escape twice stops the agent", async () => {
       await page.getByRole("button", { name: "Cancel queued message" }).click();
       await expect(page.getByTestId("code-queued")).toHaveCount(0);
+      await composer.click();
       await page.keyboard.press("Escape");
       await expect(composer).not.toBeFocused();
       await page.keyboard.press("Escape");
@@ -119,200 +111,49 @@ await journey(
     });
     await proof("stopped");
 
-    await step("1 shows the branch's changes beside the thread", async () => {
-      await row(ids.first).click();
-      await on(ids.first);
-      await page.keyboard.press("1");
-      const pane = page.getByTestId("code-pane");
-      await expect(page.getByRole("tab", { name: /^Changes/ })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(pane.getByText("NOTES.md").first()).toBeVisible({ timeout: 20_000 });
-      await expect(pane.getByText(`Note the release ${stamp}`).first()).toBeVisible();
+    await step("Changes shows the branch's changes", async () => {
+      await open(ids.first);
+      await view("Changes").click();
+      await expect(view("Changes")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByText("NOTES.md").first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText(`Note the release ${stamp}`).first()).toBeVisible();
     });
     await proof("changes");
 
-    await step("2 shows the pull request pane: one commit ahead, ready to publish", async () => {
-      await page.keyboard.press("2");
-      const pane = page.getByTestId("code-pane");
-      await expect(pane.getByText(/Ready for a pull request\. 1 commit on/)).toBeVisible({
+    await step("Pull request shows one commit ahead, ready to publish", async () => {
+      await view("Pull request").click();
+      await expect(page.getByText(/Ready for a pull request\. 1 commit on/)).toBeVisible({
         timeout: 20_000,
       });
-      await expect(pane.getByRole("button", { name: /Create (draft )?PR/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Create (draft )?PR/ })).toBeVisible();
     });
 
-    await step("backslash hides the pane and brings it back; [ hides the list", async () => {
-      await page.keyboard.press("\\");
-      await expect(page.getByTestId("code-pane")).toHaveCount(0);
-      await page.keyboard.press("\\");
-      await expect(page.getByRole("tab", { name: /^Pull request/ })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await page.keyboard.press("[");
-      await expect(page.getByRole("complementary", { name: "Threads" })).toBeHidden();
-      await page.keyboard.press("[");
-      await expect(page.getByRole("complementary", { name: "Threads" })).toBeVisible();
-    });
-
-    await step(
-      "3 opens Files: p finds a file by name, s searches, an edit saves and shows in Changes",
-      async () => {
-        await page.keyboard.press("p");
-        const files = page.getByTestId("code-files");
-        const focused = () =>
-          page.evaluate(() => {
-            let at = document.activeElement;
-            while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
-            return at?.getAttribute("placeholder") ?? at?.tagName;
-          });
-        await expect.poll(focused).toBe("Open a file by name");
-        await page.keyboard.type("notes");
-        await page.keyboard.press("Enter");
-        await expect(files.getByRole("button", { name: "Save" })).toBeVisible({ timeout: 20_000 });
-        await expect(files.getByText(`Note the release ${stamp}`).first()).toBeVisible();
-        await page.keyboard.press("Escape");
-        await page.keyboard.press("s");
-        await page.keyboard.type(`release ${stamp}`);
-        await page.keyboard.press("Enter");
-        await expect(files.getByTestId("code-files-list")).toContainText("NOTES.md", {
-          timeout: 20_000,
-        });
-        const saved = await api.put(`/code/threads/${encodeURIComponent(ids.first)}/review/file`, {
-          path: "NOTES.md",
-          original: `- Note the release ${stamp} and commit it\n`,
-          content: `- Note the release ${stamp} and commit it\n- edited by hand ${stamp}\n`,
-        });
-        expect(saved.saved).toBe(true);
-        await page.keyboard.press("Escape");
-        await page.keyboard.press("1");
-        await expect(
-          page.getByTestId("code-pane").getByText(`edited by hand ${stamp}`).first(),
-        ).toBeVisible({ timeout: 20_000 });
-      },
-    );
-    await proof("files");
-
-    await step("backtick opens a terminal in the thread's worktree", async () => {
-      const frames = [];
-      page.on("websocket", (ws) => {
-        if (!ws.url().includes("/api/v1/terminal/ws/")) return;
-        ws.on("framereceived", (f) =>
-          frames.push(typeof f.payload === "string" ? f.payload : f.payload.toString("utf8")),
-        );
-      });
-      await page.keyboard.press("`");
-      const terminal = page.getByTestId("code-terminal");
-      await expect(terminal).toHaveAttribute("data-state", "live", { timeout: 30_000 });
-      await expect.poll(() => frames.join(""), { timeout: 20_000 }).toContain("worktrees/");
-      await terminal.click();
-      await page.keyboard.type(`echo "t$((6*7))-${stamp}" && git branch --show-current`);
-      await page.keyboard.press("Enter");
-      await expect.poll(() => frames.join(""), { timeout: 20_000 }).toContain(`t42-${stamp}`);
-      expect(frames.join("")).toMatch(/ta\/note-release/);
-      const sessions = (await api.get("/terminal/sessions")).sessions.map((s) => s.name);
-      cleanup(async () => {
-        for (const name of sessions) await api.delete(`/terminal/sessions/${name}?force=1`);
-      });
-      await page.getByRole("button", { name: "Close the work pane" }).click();
-      await expect(terminal).toHaveCount(0);
-    });
-    await proof("terminal");
-
-    await step("? lists the keys; the palette runs the same commands", async () => {
-      await page.keyboard.press("?");
-      const keys = page.getByTestId("code-keys");
-      await expect(keys).toContainText("Next thread that needs you");
-      await expect(keys).toContainText("Stop the agent");
-      await page.keyboard.press("Escape");
-      await expect(keys).toHaveCount(0);
-      await page.keyboard.press("ControlOrMeta+k");
-      const palette = page.getByRole("dialog");
-      await palette.getByRole("combobox").fill("Changes");
-      await palette.getByRole("option", { name: /^Changes/ }).click();
-      await expect(page.getByRole("tab", { name: /^Changes/ })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-    });
-    await proof("pane-and-keys");
-
-    await step(
-      "n focuses the new thread box; Enter starts a thread on its own branch",
-      async () => {
-        await page.keyboard.press("Escape");
-        await page.keyboard.press("n");
-        const dialog = page.getByTestId("code-new-thread");
-        await dialog.getByTestId("code-new-message").fill(`Add a changelog entry ${stamp}`);
-        await page.keyboard.press("Enter");
-        await expect(dialog).toHaveCount(0, { timeout: 30_000 });
-        await expect(page).toHaveURL(/\/code\/t\/[a-z0-9]+$/);
-        ids.dialog = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
-        await expect(page.getByTestId("code-branch")).toContainText("ta/", { timeout: 20_000 });
-        await expect(transcript.getByText(/^Done\. I noted/)).toBeVisible({ timeout: 30_000 });
-      },
-    );
-
-    await step("t runs the last turn again from the files as they were before it", async () => {
-      await expect.poll(() => working(ids.dialog), { timeout: 20_000 }).toBe(false);
-      await composer.fill(`second note ${stamp}`);
-      await composer.press("Enter");
-      await expect(transcript.getByText(/^Done\. I noted "second note/)).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect.poll(() => working(ids.dialog), { timeout: 20_000 }).toBe(false);
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("t");
-      await expect(page.getByText(/Went back to before that turn, files included/)).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(transcript.getByText(`second note ${stamp}`, { exact: true })).toHaveCount(1);
-      await expect.poll(() => working(ids.dialog), { timeout: 30_000 }).toBe(false);
-      await page.keyboard.press("1");
-      const notes = page.getByTestId("code-pane").getByText(`second note ${stamp}`);
-      await expect(notes).toHaveCount(1, { timeout: 20_000 });
-    });
-    await proof("rewound");
-
-    await step("a failed turn puts the thread under Needs you as failed", async () => {
-      await expect.poll(() => working(ids.dialog), { timeout: 20_000 }).toBe(false);
-      await composer.fill("fail on purpose");
-      await composer.press("Enter");
-      await expect.poll(() => reason(ids.dialog), { timeout: 20_000 }).toBe("failed");
-    });
-    await proof("new-thread");
-
-    await step("a pull request that waits for your review is a row in the list", async () => {
+    let reviewId;
+    await step("a pull request opened for review lands on its review page", async () => {
       await api.post(`/code/threads/${encodeURIComponent(ids.first)}/publish`, {});
       const pull = (await threads()).find((t) => t.id === ids.first).pr;
       await github(`/pulls/${pull.number}`, { author: "maria" });
-      await github("/inbox", [
-        {
-          reason: "requested",
-          repo: { owner: "acme", name: "web" },
-          number: pull.number,
-          title: `Note the release ${stamp}`,
-          url: pull.url,
-          author: "maria",
-          draft: false,
-          updatedAt: now().toISOString(),
-          headSha: "",
-          decision: "review_required",
-          lastReview: null,
-        },
-      ]);
-      cleanup(() => github("/inbox", []));
-      await page.goto("/code", LOADED);
-      const asked = page.getByRole("region", { name: "Reviews" }).getByTestId("code-review-row");
-      await expect(asked).toContainText(`Note the release ${stamp}`, { timeout: 20_000 });
-      await asked.click();
-      await expect(page.getByTestId("code-pull-review")).toBeVisible({ timeout: 30_000 });
-      await expect(page).toHaveURL(/\/code\/reviews\//);
+      await page.goto(`/code/review?pr=${encodeURIComponent(pull.url)}`, LOADED);
+      await expect(page).toHaveURL(/\/reviews\/[^/]+$/, { timeout: 30_000 });
+      reviewId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
+      cleanup(() => api.post(`/code/reviews/${encodeURIComponent(reviewId)}/archive`, {}));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(/\S/, {
+        timeout: 20_000,
+      });
+      await expect(page.getByText(`acme/web#${pull.number} by maria`)).toBeVisible();
+      await expect(page.getByRole("link", { name: /Open on GitHub/ })).toHaveAttribute(
+        "href",
+        pull.url,
+      );
     });
 
-    await step("r has the agent review it: a brief and findings, nothing posted", async () => {
-      await page.keyboard.press("r");
+    await step("the old /code/reviews link goes to the same page", async () => {
+      await page.goto(`/code/reviews/${encodeURIComponent(reviewId)}`, LOADED);
+      await expect(page).toHaveURL(new RegExp(`/reviews/${encodeURIComponent(reviewId)}$`));
+    });
+
+    await step("the agent reviews it: a brief and findings, nothing posted", async () => {
+      await page.getByRole("button", { name: "Review with the agent" }).click();
       await expect(page.getByTestId("code-review-brief")).toContainText("Adds NOTES.md", {
         timeout: 40_000,
       });
@@ -320,24 +161,22 @@ await journey(
     });
     await proof("review");
 
-    await step("y adds a finding to your review, d dismisses the next", async () => {
-      await page.keyboard.press("y");
+    await step("add one finding to your review and dismiss the other", async () => {
+      await page.getByTestId("code-finding").first().getByRole("button").first().click();
+      await page.getByRole("button", { name: "Add to my review" }).click();
       await expect(page.getByTestId("code-finding")).toHaveCount(1, { timeout: 20_000 });
-      await page.keyboard.press("d");
+      await page.getByTestId("code-finding").first().getByRole("button").first().click();
+      await page.getByRole("button", { name: "Dismiss" }).click();
       await expect(page.getByTestId("code-finding")).toHaveCount(0, { timeout: 20_000 });
       await expect(page.getByText("in your review")).toBeVisible();
     });
 
-    await step("Shift+X opens the review set to request changes, with a summary", async () => {
-      await page.keyboard.press("Shift+X");
+    await step("Request changes sends what to change with the added finding", async () => {
+      await page.getByRole("button", { name: /^Request changes on/ }).click();
       const dialog = page.getByRole("dialog");
-      await expect(dialog.getByRole("button", { name: "Request changes" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await expect(dialog.getByRole("textbox", { name: "Review summary" })).not.toHaveValue("");
-      await dialog.getByRole("button", { name: "Submit review" }).click();
-      await expect(dialog).toHaveCount(0, { timeout: 20_000 });
+      await dialog.getByRole("textbox", { name: "What to change" }).fill(`Date it ${stamp}`);
+      await dialog.getByRole("button", { name: "Send" }).click();
+      await expect(page).toHaveURL(/\/tasks$/, { timeout: 20_000 });
       const state = await github("/state");
       expect(state.submitted.at(-1).event).toBe("REQUEST_CHANGES");
       expect(JSON.stringify(state.submitted.at(-1).comments)).toContain(

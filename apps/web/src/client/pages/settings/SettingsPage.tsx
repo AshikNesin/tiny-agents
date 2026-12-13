@@ -9,7 +9,6 @@ import { Settings, type SettingsSection } from "@groot/shell/pages/settings/Sett
 import { AssistantsSettings } from "../../components/AssistantsSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
-import { ToolDefaultsSettings } from "../../components/ToolDefaultsSettings";
 import { FeatureSettings } from "../../components/FeatureSettings";
 import { PushoverKeys } from "../../components/PushoverKeys";
 import { UpdatesSettings } from "../../components/UpdatesSettings";
@@ -32,7 +31,6 @@ const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
   ),
   models: <ModelsSettings />,
   features: <FeatureSettings />,
-  tools: <ToolDefaultsSettings />,
   notifications: (
     <NotificationSettings
       destinations={[{ id: "webpush", label: "Phone app", details: <PhoneNotificationSettings /> }]}

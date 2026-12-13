@@ -56,7 +56,7 @@ describe("attention", () => {
 
   it("titles the tab with what needs you, then where you are", () => {
     expect(documentTitle("/chats/c", bots)).toBe("(3) Bot c · tiny-agents");
-    expect(documentTitle("/routines", [bot("x")])).toBe("Routines · tiny-agents");
+    expect(documentTitle("/skills", [bot("x")])).toBe("Skills · tiny-agents");
     expect(documentTitle("/settings", [])).toBe("Settings · tiny-agents");
     expect(pageLabel("/vault/items/abc", [])).toBe("Vault");
     expect(documentTitle("/unknown", [])).toBe("tiny-agents");

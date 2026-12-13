@@ -34,8 +34,6 @@
     - button "Shared Bot fixed menu": Shared Bot fixed
     - text: Shared
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

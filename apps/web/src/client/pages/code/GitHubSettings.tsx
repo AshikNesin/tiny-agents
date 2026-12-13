@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { toast } from "sonner";
@@ -25,7 +26,25 @@ export function useGitHubStatus() {
   return { status, setStatus };
 }
 
+function useGitHubSetupResult() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const result = new URLSearchParams(search).get("github");
+  useEffect(() => {
+    if (!result) return;
+    if (result === "created") {
+      toast.success("GitHub App created. Install it on the repositories Code should reach.");
+    } else if (result === "installed") {
+      toast.success("GitHub App installed. Its repositories are ready for projects.");
+    } else {
+      toast.error("GitHub could not finish the App setup. Start it again from Projects.");
+    }
+    navigate(pathname, { replace: true });
+  }, [result, pathname, navigate]);
+}
+
 export function GitHubSettings() {
+  useGitHubSetupResult();
   const { status, setStatus } = useGitHubStatus();
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);

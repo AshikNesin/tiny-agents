@@ -37,7 +37,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   await step("account menu lists the set-up pages, Settings, feedback and Log out", async () => {
     await openAccount();
     const menu = page.getByRole("menu");
-    for (const name of ["Routines", "Skills", "Memory", "Connections", "Vault", "Settings"]) {
+    for (const name of ["Skills", "Memory", "Connections", "Vault", "Settings"]) {
       await expect(menu.getByRole("menuitem", { name })).toBeVisible();
     }
     await expect(menu.getByRole("menuitem", { name: "Send feedback" })).toBeVisible();
@@ -204,11 +204,11 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await page.getByRole("button", { name: "Open menu" }).click();
     await expect(sidebar).toBeInViewport();
     // The drawer matches the desktop sidebar: Home, Artifacts and bots.
-    // Terminal, Computer, Browser, Routines, ... are in the account menu.
+    // Terminal, Computer, Browser, Skills, ... are in the account menu.
     for (const name of ["Home", "Artifacts"]) {
       await expect(sidebar.getByRole("link", { name })).toBeVisible();
     }
-    for (const name of ["Terminal", "Routines"]) {
+    for (const name of ["Terminal", "Skills"]) {
       await expect(sidebar.getByRole("link", { name })).toHaveCount(0);
     }
   });
@@ -221,8 +221,8 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
   await step("phone: the drawer's account menu opens the secondary pages", async () => {
     await page.getByRole("button", { name: "Open menu" }).click();
     await openAccount();
-    await page.getByRole("menuitem", { name: "Routines" }).click();
-    await expect(page).toHaveURL(/\/routines$/);
+    await page.getByRole("menuitem", { name: "Skills" }).click();
+    await expect(page).toHaveURL(/\/skills$/);
     await expect(sidebar).not.toBeInViewport();
   });
   await step("phone: a detail page shows Back instead of the menu button", async () => {

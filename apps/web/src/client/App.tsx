@@ -21,6 +21,7 @@ import { AppShell } from "./components/shell/AppShell";
 import { BrandMark } from "./components/shell/BrandMark";
 import { APP_NAV, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
+import { SCHEDULED_PATH } from "../shared/routines-schedule";
 import { useUiStore } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
 
@@ -30,7 +31,6 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 
 const Tasks = page(() => import("./pages/tasks/Tasks"), "Tasks");
 const TaskPage = page(() => import("./pages/tasks/TaskPage"), "TaskPage");
-const Routines = page(() => import("./pages/routines/Routines"), "Routines");
 const ArtifactsPage = page(() => import("./pages/artifacts/Artifacts"), "ArtifactsPage");
 const Storage = page(() => import("@groot/shell/pages/storage/Storage"), "Storage");
 const Jobs = page(() => import("@groot/jobs/client"), "Jobs");
@@ -38,16 +38,16 @@ const JobDetail = page(() => import("@groot/jobs/client"), "JobDetail");
 const SettingsPage = page(() => import("./pages/settings/SettingsPage"), "SettingsPage");
 const SkillsPage = page(() => import("./pages/skills/Skills"), "SkillsPage");
 const MemoryPage = page(() => import("./pages/memory"), "MemoryPage");
-const TracesPage = page(() => import("./pages/traces"), "TracesPage");
-const TraceDetailPage = page(() => import("./pages/traces"), "TraceDetailPage");
 const ConnectionsPage = page(() => import("./pages/connections/Connections"), "ConnectionsPage");
 const VaultPage = page(() => import("./pages/vault/Vault"), "VaultPage");
 const TerminalPage = page(() => import("./pages/terminal"), "TerminalPage");
 const ComputerPage = page(() => import("./pages/computer"), "ComputerPage");
 const BrowserPage = page(() => import("./pages/browser"), "BrowserPage");
-const CodeWorkspace = page(() => import("./pages/code"), "CodeWorkspace");
 const OpenProjectChat = page(() => import("./pages/code"), "OpenProjectChat");
-const OpenReviewLink = page(() => import("./pages/code"), "OpenReviewLink");
+const OpenReviewLink = page(() => import("./pages/tasks/OpenReviewLink"), "OpenReviewLink");
+const ReviewRedirect = page(() => import("./pages/tasks/OpenReviewLink"), "ReviewRedirect");
+const CodeThreadPage = page(() => import("./pages/tasks/CodeThreadPage"), "CodeThreadPage");
+const ReviewTask = page(() => import("./pages/tasks/ReviewTask"), "ReviewTask");
 
 const SHELL_CONFIG: ShellConfig = {
   brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
@@ -164,11 +164,12 @@ export const appRoutes: RouteObject[] = [
                   { path: "/terminal", element: <TerminalPage /> },
                   { path: "/computer", element: <ComputerPage /> },
                   { path: "/browser", element: <BrowserPage /> },
-                  { path: "/code", element: <CodeWorkspace /> },
-                  { path: "/code/new", element: <CodeWorkspace /> },
-                  { path: "/code/t/:threadId", element: <CodeWorkspace /> },
+                  { path: "/code", element: <Navigate to="/tasks" replace /> },
+                  { path: "/code/new", element: <Navigate to="/tasks" replace /> },
+                  { path: "/code/t/:threadId", element: <CodeThreadPage /> },
                   { path: "/code/p/:projectId", element: <OpenProjectChat /> },
-                  { path: "/code/reviews/:reviewId", element: <CodeWorkspace /> },
+                  { path: "/code/reviews/:reviewId", element: <ReviewRedirect /> },
+                  { path: "/reviews/:reviewId", element: <ReviewTask /> },
                   { path: "/code/review", element: <OpenReviewLink /> },
                   { path: "/code/review/:owner/:repo/:number", element: <OpenReviewLink /> },
                   { path: "/code/review/:owner/:repo/pull/:number/*", element: <OpenReviewLink /> },
@@ -177,12 +178,15 @@ export const appRoutes: RouteObject[] = [
                     element: <Navigate to="/settings/projects" replace />,
                   },
                   { path: "/artifacts", element: <ArtifactsPage /> },
-                  { path: "/routines", element: <Routines /> },
+                  {
+                    path: "/routines",
+                    element: <Navigate to={SCHEDULED_PATH} replace />,
+                  },
                   { path: "/skills", element: <SkillsPage /> },
                   { path: "/skills/:id", element: <SkillsPage /> },
                   { path: "/memory", element: <MemoryPage /> },
-                  { path: "/traces", element: <TracesPage /> },
-                  { path: "/traces/:id", element: <TraceDetailPage /> },
+                  { path: "/traces", element: <Navigate to="/tasks" replace /> },
+                  { path: "/traces/:id", element: <Navigate to="/tasks" replace /> },
                   { path: "/connections", element: <ConnectionsPage /> },
                   { path: "/connections/:id", element: <ConnectionsPage /> },
                   { path: "/connections/:id/tools/:tool", element: <ConnectionsPage /> },

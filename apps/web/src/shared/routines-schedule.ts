@@ -217,3 +217,5 @@ export function localInputFromAt(at: string, timeZone: string): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${p.year}-${two(p.month!)}-${two(p.day!)}T${two(p.hour!)}:${two(p.minute!)}`;
 }
+
+export const SCHEDULED_PATH = "/tasks?tab=scheduled";

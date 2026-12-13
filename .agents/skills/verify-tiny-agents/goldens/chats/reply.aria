@@ -28,8 +28,6 @@
   - heading "Verify Bot fixed menu" [level=1]:
     - button "Verify Bot fixed menu": Verify Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today
