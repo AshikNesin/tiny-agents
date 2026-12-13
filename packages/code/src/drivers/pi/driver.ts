@@ -63,7 +63,7 @@ const CAPABILITIES: Capabilities = {
     defaultPermissionMode: DEFAULT_PERMISSION_MODE,
   },
   approvals: { tools: true, questions: true },
-  workspace: { ...NO_CAPABILITIES.workspace, skills: true, requiresCwd: true },
+  workspace: { ...NO_CAPABILITIES.workspace, skills: true, uploads: true, requiresCwd: true },
   extras: { jobs: false, usageReport: false, commands: true },
 };
 
@@ -471,7 +471,6 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
       if (!cwd.startsWith("/")) {
         throw badRequest("The working directory must be an absolute path on the sandbox.");
       }
-      if (input.attachments?.length) throw badRequest("Native threads take no attachments yet.");
       const model = input.model?.trim() || null;
       if (model && !port.models().some((option) => option.id === model)) {
         throw badRequest(`The native agent cannot run the model "${model}".`);
@@ -484,7 +483,10 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
         { message: input.message, cwd, model, effort: null, permissionMode },
         () => {
           known.add(nativeId);
-          return instance.send(nativeId, { message: input.message });
+          return instance.send(nativeId, {
+            message: input.message,
+            ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+          });
         },
       );
     },
@@ -543,8 +545,8 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
         await port.compact(live.ref, compact[1]?.trim() || undefined);
         return { status: "accepted" };
       }
-      if (input.attachments?.length) throw badRequest("Native threads take no attachments yet.");
-      await port.configure(live.ref, configOf(live.row));
+      const config = configOf(live.row);
+      await port.configure(live.ref, config);
       await attach(live);
       const busy = live.state?.busy ?? false;
       try {
@@ -552,6 +554,9 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
           requestId: randomUUID(),
           text: withSkills(input.message, input.skills),
           whenBusy: input.queue ? "followUp" : "steer",
+          ...(input.attachments?.length
+            ? { attachments: { ids: input.attachments, modelId: config.modelId } }
+            : {}),
         });
       } catch (error) {
         await book.run(live, () => release(live));
@@ -608,6 +613,15 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
         requestId: randomUUID(),
         text: item.text,
         whenBusy: "steer",
+        ...(item.attachments?.length
+          ? {
+              attachments: {
+                ids: item.attachments.map((attachment) => attachment.uploadId),
+                modelId: configOf(live.row).modelId,
+                notesInText: true,
+              },
+            }
+          : {}),
       });
     },
 
@@ -643,6 +657,8 @@ export function createPiHarness(options: PiHarnessOptions): HarnessInstance {
     commands: () => COMMANDS,
     skills: (cwd) => port.skills(cwd),
     tools: () => port.tools(),
+    upload: (file, filename) => port.upload(file, filename),
+    asset: (ref) => port.asset(ref),
   };
   return instance;
 }

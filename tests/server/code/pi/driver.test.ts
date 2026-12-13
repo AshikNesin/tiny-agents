@@ -225,6 +225,7 @@ describe("Native harness", () => {
     expect(caps.settings.defaultPermissionMode).toBe("bypassPermissions");
     expect(caps.approvals).toEqual({ tools: true, questions: true });
     expect(caps.workspace.requiresCwd).toBe(true);
+    expect(caps.workspace.uploads).toBe(true);
     expect(harness.remove).toBeUndefined();
     expect(harness.status().state).toBe("connected");
   });
@@ -920,6 +921,39 @@ describe("Native harness", () => {
 
     expect(second!.outcome.text).toBe("Echo: /show-me draw the repo");
     expect(prompts[0]).toContain(".agents/skills/<name>/SKILL.md");
+  });
+
+  it("takes an uploaded image with a message, tells the model, shows it on the turn and serves it", async () => {
+    const asked: string[] = [];
+    const { harness, events } = await setup((context) => {
+      asked.push(lastUser(context));
+      return echo(context);
+    });
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    );
+
+    const { ref } = await harness.upload!(new Blob([png], { type: "image/png" }), "shot.png");
+    const { nativeId } = await harness.createThread({
+      message: "What is this?",
+      cwd: CWD,
+      attachments: [ref],
+    });
+    await waitTurnEnds(events, 1);
+
+    expect(asked).toEqual([
+      `What is this?\n\n[image attached: shot.png, 1x1 (${ref})]\n` +
+        "(The owner attached image(s); call see_image with an id above to view.)",
+    ]);
+    const snapshot = await harness.getThread(nativeId);
+    expect(snapshot.items[0]).toMatchObject({
+      kind: "user",
+      attachments: [{ ref, name: "shot.png", image: true }],
+    });
+    const served = await harness.asset!(ref);
+    expect(served.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await served.arrayBuffer()).equals(png)).toBe(true);
   });
 
   it("changes the model and the permission mode of a thread", async () => {

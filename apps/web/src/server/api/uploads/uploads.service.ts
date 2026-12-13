@@ -93,7 +93,7 @@ function checkImageSize(size: { width: number; height: number } | undefined): vo
 }
 
 export async function createUpload(
-  input: { name: string; mimeType: string; bytes: Buffer; uploadedBy: number },
+  input: { name: string; mimeType: string; bytes: Buffer; uploadedBy: number | null },
   prepare: { image: typeof prepareImage } = { image: prepareImage },
 ): Promise<StoredUpload> {
   const name = sanitizeName(input.name);

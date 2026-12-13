@@ -20,7 +20,9 @@ import {
 } from "@tiny-agents/code/server";
 import type { ModelOption } from "@tiny-agents/code/contracts";
 import { appEnv, type AppEnv } from "../../env";
-import { TOOLS_TOOLKIT } from "../bots/bot-toolkits";
+import { modelSeesImages, TOOLS_TOOLKIT, VISION_TOOLKIT } from "../bots/bot-toolkits";
+import { resolveAttachments } from "../uploads/uploads.attach";
+import { createUpload, originalBytes } from "../uploads/uploads.service";
 import { ownerToolPermissions } from "../bots/tool-permissions";
 import { agentRuntimeReady, getAgentRuntime } from "../bots/bots.runtime";
 import { sandboxConnection } from "../sandbox/sandbox-host";
@@ -32,6 +34,8 @@ import { workerSetting } from "../options/worker-settings";
 import { reachedSkills } from "../bots/bot-reach";
 
 const SKILLS_TOOLKIT = "skills";
+const ATTACHMENTS_TOOLKIT = "attachments";
+const UPLOAD_ID = /^[a-f0-9]{24}$/;
 
 function harnessHost(): HarnessHost {
   return {
@@ -68,13 +72,17 @@ function nativeModels(runtime: AgentRuntime): ModelOption[] {
     .sort((a, b) => Number(b.isDefault ?? false) - Number(a.isDefault ?? false));
 }
 
-async function nativeConfig(config: PiThreadConfig): Promise<BotAgentConfig> {
+async function nativeConfig(
+  config: PiThreadConfig,
+  catalog: AgentRuntime["catalog"],
+): Promise<BotAgentConfig> {
   const [shared, skills, owner] = await Promise.all([
     sharedConnectionToolkits(),
     reachedSkills("code-thread"),
     ownerToolPermissions(),
   ]);
   const coding = codingSelection(config.permissionMode);
+  const seesImages = modelSeesImages(catalog, config.modelId);
   return {
     systemPrompt: "",
     modelId: config.modelId,
@@ -82,6 +90,8 @@ async function nativeConfig(config: PiThreadConfig): Promise<BotAgentConfig> {
     capabilities: {
       enabled: [
         ...coding.enabled,
+        ATTACHMENTS_TOOLKIT,
+        ...(seesImages ? [] : [VISION_TOOLKIT]),
         ...(skills.length > 0 ? [SKILLS_TOOLKIT] : []),
         ...shared,
         ...(shared.length > 0 || skills.length > 0 ? [TOOLS_TOOLKIT] : []),
@@ -115,13 +125,45 @@ export function agentRuntimePort(
     tools: () => codeToolChoices(),
     create: async (config) =>
       runtime()
-        .createConversation(await nativeConfig(config))
+        .createConversation(await nativeConfig(config, runtime().catalog))
         .catch(asHarnessError),
     configure: async (ref, config) =>
       runtime()
-        .configure(ref, await nativeConfig(config))
+        .configure(ref, await nativeConfig(config, runtime().catalog))
         .catch(asHarnessError),
-    submit: (ref, input) => runtime().submit(ref, input),
+    async submit(ref, { attachments, ...input }) {
+      if (!attachments) return runtime().submit(ref, input);
+      const resolved = await resolveAttachments(
+        { text: input.text, attachments: attachments.ids },
+        modelSeesImages(runtime().catalog, attachments.modelId),
+      );
+      return runtime().submit(ref, {
+        ...input,
+        text: attachments.notesInText ? input.text : resolved.text,
+        ...(resolved.images ? { images: resolved.images } : {}),
+        ...(resolved.attachments ? { attachments: resolved.attachments } : {}),
+      });
+    },
+    async upload(file, filename) {
+      const stored = await createUpload({
+        name: filename,
+        mimeType: file.type || "application/octet-stream",
+        bytes: Buffer.from(await file.arrayBuffer()),
+        uploadedBy: null,
+      });
+      return { ref: stored.ref.uploadId };
+    },
+    async asset(ref) {
+      if (!UPLOAD_ID.test(ref)) throw new HarnessError(404, "No such file.");
+      const { bytes, ref: upload } = await originalBytes(ref);
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          "content-type": upload.mimeType,
+          "content-disposition": `inline; filename="${upload.name.replace(/["\\\r\n]/g, "_")}"`,
+          "cache-control": "private, max-age=3600",
+        },
+      });
+    },
     abort: (ref) => runtime().abort(ref),
     withdraw: (ref, requestId) => runtime().withdraw(ref, requestId),
     fork: (ref, atMessageId) => runtime().fork(ref, atMessageId).catch(asHarnessError),

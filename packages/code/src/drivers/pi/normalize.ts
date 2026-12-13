@@ -176,7 +176,11 @@ export function normalizeChat(state: PiChatState, stopped: ReadonlySet<string>):
         kind: "user",
         id: message.id,
         text: message.text,
-        attachments: [],
+        attachments: (message.attachments ?? []).map((attachment) => ({
+          ref: attachment.uploadId,
+          name: attachment.name,
+          image: attachment.kind === "image",
+        })),
         forkAt: message.id,
       });
       if (stopped.has(message.id)) {

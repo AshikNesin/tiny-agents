@@ -41,10 +41,17 @@ export interface PiToolCall {
   answers?: PiAnswer[];
 }
 
+interface PiAttachment {
+  uploadId: string;
+  kind: "image" | "file";
+  name: string;
+}
+
 export interface PiMessage {
   id: string;
   role: "user" | "assistant" | "marker";
   text: string;
+  attachments?: PiAttachment[];
   toolCalls?: PiToolCall[];
   reasoning?: string;
   status: "done" | "streaming" | "stopped" | "error" | "unanswered";
@@ -57,6 +64,7 @@ export interface PiQueued {
   mode: "steer" | "followUp";
   text: string;
   createdAt?: number;
+  attachments?: PiAttachment[];
 }
 
 export interface PiChatState {
@@ -79,6 +87,17 @@ export interface PiThreadConfig {
   permissionMode: PermissionMode;
 }
 
+interface PiSubmission {
+  requestId: string;
+  text: string;
+  whenBusy: "steer" | "followUp";
+  attachments?: {
+    ids: string[];
+    modelId: string;
+    notesInText?: boolean;
+  };
+}
+
 interface PiActivity {
   conversation: number;
   busy: boolean;
@@ -92,10 +111,9 @@ export interface PiPort {
   tools(): Promise<ToolChoice[]>;
   create(config: PiThreadConfig): Promise<number>;
   configure(ref: number, config: PiThreadConfig): Promise<void>;
-  submit(
-    ref: number,
-    input: { requestId: string; text: string; whenBusy: "steer" | "followUp" },
-  ): Promise<void>;
+  submit(ref: number, input: PiSubmission): Promise<void>;
+  upload(file: Blob, filename: string): Promise<{ ref: string }>;
+  asset(ref: string): Promise<Response>;
   abort(ref: number): Promise<void>;
   withdraw(
     ref: number,
