@@ -32,8 +32,6 @@
   - heading "Relay Host fixed menu" [level=1]:
     - button "Relay Host fixed menu": Relay Host fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat" [disabled]
   - region "Messages":
     - log:
       - paragraph: Relay Host fixed

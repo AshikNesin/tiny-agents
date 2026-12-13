@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { toast } from "sonner";
@@ -22,12 +22,12 @@ import { isEcho } from "../lib/chat-session";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ChatPaneHeader } from "./chat-pane/ChatPaneHeader";
+import type { BotMenuView } from "./BotMenu";
 import { ModelWarning } from "./chat-pane/ChatPaneNotices";
 import { YoloConfirmDialog } from "./chat-pane/ChatPaneConfirmations";
 import { DropOverlay, useFileDrop } from "./chat-pane/file-drop";
 import { useLiveViews } from "./chat-pane/live-views";
 import { QueuedMessages } from "./chat-pane/QueuedMessages";
-import { useHistoryMenu } from "./chat-pane/use-history-menu";
 import { PageKeys, useKeyCommands, type KeyCommand } from "./keys";
 import { groupBots } from "../lib/bot-groups";
 import { lastTurn, type LastTurn } from "../lib/chat-history";
@@ -69,7 +69,7 @@ function ChatPaneBody({
   const [confirmYolo, setConfirmYolo] = useState(false);
   const role = viewerRole(useViewer());
   const owner = role === "owner";
-  const [menuView, setMenuView] = useHistoryMenu();
+  const [menuView, setMenuView] = useState<BotMenuView>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
   const scroller = useMessageScroller();
 
@@ -78,29 +78,6 @@ function ChatPaneBody({
     setConfirmYolo(false);
     await chat.setYolo(on);
   };
-  const canReset = owner && (messages.length > 0 || chat.outbox.length > 0);
-  const newChat = async () => {
-    try {
-      adoptBot(await botsApi.reset({ params: { id: bot.id } }));
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to start a new chat"));
-    }
-  };
-  const newChatRef = useRef(newChat);
-  useEffect(() => {
-    newChatRef.current = newChat;
-  });
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.key.toLowerCase() !== "o") return;
-      e.preventDefault();
-      if (canReset) void newChatRef.current();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canReset]);
-
   const live = useLiveViews(bot, messages);
   const liveBrowser =
     owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
@@ -193,22 +170,6 @@ function ChatPaneBody({
         run: () => composerRef.current?.focus(),
       },
       {
-        id: "history",
-        group: "Chat",
-        keys: "h",
-        label: "Past chats",
-        enabled: owner,
-        run: () => setMenuView("history"),
-      },
-      {
-        id: "new-chat",
-        group: "Chat",
-        keys: "n",
-        label: "Start a new chat",
-        enabled: canReset,
-        run: () => void newChatRef.current(),
-      },
-      {
         id: "edit",
         group: "Chat",
         keys: "e",
@@ -241,7 +202,6 @@ function ChatPaneBody({
     toggleSidebar,
     owner,
     setMenuView,
-    canReset,
     busy,
     chat,
     setHelp,
@@ -271,12 +231,6 @@ function ChatPaneBody({
     }
   };
 
-  const newChatFromComposer = () => {
-    if (!owner || chat.health === "loading") return false;
-    if (canReset) void newChat();
-    return true;
-  };
-
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       <PageKeys commands={commands} />
@@ -289,9 +243,7 @@ function ChatPaneBody({
           onMenuViewChange={setMenuView}
           onEditBot={onEditBot}
           live={live}
-          canReset={canReset}
           onOpenMenu={onOpenMenu ?? (() => setMobileOpen(true))}
-          onNewChat={() => void newChat()}
           actions={headerActions}
         />
 
@@ -322,7 +274,6 @@ function ChatPaneBody({
           onSend={send}
           onStop={chat.stop}
           onEditBot={onEditBot}
-          onNewChat={role === "guest" ? undefined : newChatFromComposer}
           yolo={yolo}
           onYoloChange={
             owner ? (on) => (on ? setConfirmYolo(true) : void setYolo(false)) : undefined

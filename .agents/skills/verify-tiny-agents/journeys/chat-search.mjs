@@ -32,8 +32,9 @@ await journey("chat-search", async ({ page, step, proof, cleanup, api, stamp }) 
 
   await step("say a fact, then leave that chat", async () => {
     await say(fact, `Echo: ${fact}`);
-    await page.getByRole("button", { name: "Start a new chat" }).click();
-    await expect(transcript.getByText(`Echo: ${fact}`)).toHaveCount(0);
+    await api.post(`/bots/${botId}/reset`);
+    await page.reload();
+    await expect(transcript.getByText(`Echo: ${fact}`)).toHaveCount(0, { timeout: 15_000 });
   });
 
   const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

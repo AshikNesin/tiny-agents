@@ -28,8 +28,6 @@
   - heading "Other Bot fixed menu" [level=1]:
     - button "Other Bot fixed menu": Other Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat" [disabled]
   - region "Messages":
     - log:
       - paragraph: Other Bot fixed

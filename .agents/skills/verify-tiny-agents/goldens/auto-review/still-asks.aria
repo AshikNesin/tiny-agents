@@ -33,8 +33,6 @@
   - heading "Review Bot fixed menu" [level=1]:
     - button "Review Bot fixed menu": Review Bot fixed
   - button "Open live view"
-  - button "Past chats"
-  - button "Start a new chat"
   - region "Messages":
     - log:
       - text: Today

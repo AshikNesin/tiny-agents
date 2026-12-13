@@ -41,7 +41,7 @@ Preconditions:
 ## Gotchas
 
 - The faux model reads the page with `browser_snapshot` only (`/browse N`, up to 10 rounds); clicking, typing and navigating are out of its reach, so the agent-driven actions are not verified here.
-- At widths below 1280 (xl) the open panel overlays the chat and covers `Start a new chat`: close it before using the chat header.
+- At widths below 1280 (xl) the open panel overlays the chat and covers the chat header's buttons: close it before using the chat header.
 - The header toggle is `Open live view` / `Close live view`; `Close browser panel` is only the panel's own button, and it closes the whole live view.
 - The final echo repeats the last snapshot, so count `^Echo:` texts rather than matching their content.
 - Opening from the page first creates the owner's tab; the bot then gets a tab of its own (two tabs in the live view is expected).

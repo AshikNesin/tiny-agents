@@ -36,7 +36,6 @@ import { uploadsApi, uploadUrl } from "../lib/uploads-api";
 import {
   editText,
   insertMention as draftInsertMention,
-  isNewChatCommand,
   startMention as draftStartMention,
 } from "../lib/composer-draft";
 import {
@@ -91,7 +90,6 @@ interface ChatComposerProps {
   onSend: (submission: OwnerSubmission) => Promise<OwnerSendOutcome>;
   onStop: () => Promise<void>;
   onEditBot: () => void;
-  onNewChat?: () => boolean;
   yolo?: boolean;
   onYoloChange?: (on: boolean) => void;
   draftKey?: string;
@@ -185,8 +183,6 @@ function ModelChip({
   );
 }
 
-const NEW_CHAT_COMMANDS = [{ command: "/new", hint: "Start a new chat" }];
-
 function slashId(entry: SlashEntry): string {
   return `${entry.kind}:${entry.value}`;
 }
@@ -202,7 +198,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     onSend,
     onStop,
     onEditBot,
-    onNewChat,
     yolo,
     onYoloChange,
     draftKey,
@@ -271,13 +266,12 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     () =>
       slashQuery !== null
         ? slashEntries(slashQuery, {
-            commands: onNewChat ? NEW_CHAT_COMMANDS : [],
             skills: botSkills,
             tools: toolChoices ?? [],
             picked: tools,
           })
         : [],
-    [slashQuery, onNewChat, botSkills, toolChoices, tools],
+    [slashQuery, botSkills, toolChoices, tools],
   );
   const suggestions: MentionableBot[] = mention
     ? mentionMatches
@@ -313,12 +307,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
 
   const send = async (whenBusy: "steer" | "followUp" = "steer") => {
     if (!canSend) return;
-    if (onNewChat && isNewChatCommand(draft)) {
-      if (!onNewChat()) return;
-      composer.clear();
-      setMentionHint(null);
-      return;
-    }
     await composer.send(async (sent, picked) => {
       const mentions = resolveMentions(sent.body, mentionCandidates, bot.id, sent.picked);
       if (mentions.ambiguous.length > 0) {
@@ -370,11 +358,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   const pickSlash = (chosen: MentionableBot) => {
     const entry = slash.find((candidate) => slashId(candidate) === chosen.id);
     if (!entry) return;
-    if (entry.kind === "command") {
-      replaceSlash("");
-      if (onNewChat?.()) composer.setTools([]);
-      return;
-    }
     if (entry.kind === "skill") {
       replaceSlash(`/${entry.value} `);
       return;
