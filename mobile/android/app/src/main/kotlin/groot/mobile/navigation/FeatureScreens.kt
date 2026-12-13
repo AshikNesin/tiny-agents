@@ -22,6 +22,7 @@ import groot.mobile.feature.settings.NotificationPrefsRoute
 import groot.mobile.feature.manage.SkillsRoute
 import groot.mobile.feature.manage.TaskRoute
 import groot.mobile.feature.manage.TasksRoute
+import groot.mobile.feature.manage.TasksTab
 import groot.mobile.feature.manage.VaultItemRoute
 import groot.mobile.feature.manage.VaultNewItemRoute
 import groot.mobile.feature.manage.VaultRoute
@@ -66,7 +67,13 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
         ScreenContainer { ArtifactRoute(container, botId, artifactId, seq, onBack = back) }
     }
     composable(Routes.TERMINAL) { ScreenContainer { TerminalRoute(container, back) } }
-    composable(Routes.TASKS) { ScreenContainer { TasksRoute(container, onOpenTask = { navigate(Routes.task(it)) }, onBack = back) } }
+    composable(
+        Routes.TASKS_TAB,
+        arguments = listOf(navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) { entry ->
+        val tab = if (entry.arguments?.getString("tab") == Routes.SCHEDULED_TAB) TasksTab.Scheduled else TasksTab.Open
+        ScreenContainer { TasksRoute(container, initialTab = tab, onOpenTask = { navigate(Routes.task(it)) }, onBack = back) }
+    }
     composable(Routes.TASK) { entry ->
         ScreenContainer {
             TaskRoute(container, entry.arguments?.getString("taskId").orEmpty(), onOpenCode = { navigate(Routes.codeThread(it)) }, onBack = back)

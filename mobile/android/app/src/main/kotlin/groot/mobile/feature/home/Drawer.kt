@@ -150,7 +150,11 @@ fun AppDrawer(
                 items(OWNER_DESTINATIONS.chunked(WORKSPACE_COLUMNS), key = { row -> row.first().route }) { row ->
                     Row(Modifier.fillMaxWidth()) {
                         for (destination in row) {
-                            ActionTile(destination.icon, destination.label, { onNavigate(destination.route) }, Modifier.weight(1f))
+                            val count = if (destination.route == Routes.TASKS) bots.tasksNeedingYou else 0
+                            Box(Modifier.weight(1f)) {
+                                ActionTile(destination.icon, destination.label, { onNavigate(destination.route) }, Modifier.fillMaxWidth())
+                                if (count > 0) CountBadge(count, Modifier.align(Alignment.TopEnd).padding(top = S.xs, end = S.md))
+                            }
                         }
                         repeat(WORKSPACE_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                     }

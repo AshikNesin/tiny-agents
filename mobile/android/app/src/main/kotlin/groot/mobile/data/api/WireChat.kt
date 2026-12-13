@@ -342,6 +342,7 @@ sealed interface FeedEvent {
     data class Activity(val conversation: String, val busy: Boolean, val approvals: Int, val questions: Int) : FeedEvent
     data class Connection(val id: String, val status: String, val error: String?) : FeedEvent
     data object ModelsChanged : FeedEvent
+    data object TasksChanged : FeedEvent
 
     companion object {
         fun from(json: JSONObject): FeedEvent? = when (json.string("type")) {
@@ -350,6 +351,7 @@ sealed interface FeedEvent {
                     ?: BusySnapshot(json.arr("busy").strings().toSet())
             "connection" -> Connection(json.string("id"), json.string("status"), json.stringOrNull("error"))
             "models.changed" -> ModelsChanged
+            "tasks.changed" -> TasksChanged
             else -> null
         }
     }

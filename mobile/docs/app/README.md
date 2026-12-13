@@ -69,7 +69,10 @@ from the owner's bubble). A change to these rules in one client must be made in 
   the older pages already loaded above it (`mergeSnapshot`). A chat's stream runs only while it is on screen;
   its cached session stays for the next visit.
 - **Feed.** `BotsStore` applies busy, approval and question counts from the feed and refetches the bot list
-  shortly after activity settles. Connection status and model changes also arrive on the feed.
+  shortly after activity settles. Connection status and model changes also arrive on the feed. When the feed
+  opens, on `tasks.changed`, and on activity in a conversation that is not a bot's chat (a task's thread, where a
+  question does not send `tasks.changed`), it rereads `GET /tasks`: the count of tasks that need you badges the
+  menu button and the drawer's Tasks tile, and the Tasks list and an open task reload.
 - **Sockets.** The live view and terminal reconnect on their own, 1 s doubling to 10 s (below).
 
 ## Screens
@@ -87,7 +90,7 @@ paths are under `/api/v1`. `{surface}` is `browser` or `computer`.
 | Browser or Computer page | `live/{surface}` | `GET /{surface}` |
 | A profile's live view | `live/{surface}/profile/{profile}` | `GET /{surface}`, `POST /{surface}/:profile/start`, `POST /{surface}/:profile/vnc-ticket`, `POST /{surface}/:profile/driver`, `POST /browser/:profile/resize`, `DELETE /{surface}/:profile`, `GET /computer/:profile/apps`, `POST /computer/:profile/apps` |
 | Terminal | `terminal` | `GET /terminal/sessions`, `POST /terminal/sessions`, `DELETE /terminal/sessions/:name`, `POST /terminal/sessions/:name/ticket` |
-| Tasks, with the Scheduled tab | `tasks` | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id`; `GET /routines`, `POST /routines`, `PATCH /routines/:id`, `DELETE /routines/:id`, `POST /routines/:id/run`, `POST /routines/:id/pause`, `POST /routines/:id/resume`, `GET /routines/:id/runs` |
+| Tasks, with the Scheduled tab | `tasks?tab={tab}` | `GET /tasks`, `POST /tasks`, `PATCH /tasks/:id`, `DELETE /tasks/:id`; `GET /routines`, `POST /routines`, `PATCH /routines/:id`, `DELETE /routines/:id`, `POST /routines/:id/run`, `POST /routines/:id/pause`, `POST /routines/:id/resume`, `GET /routines/:id/runs` |
 | Skills | `skills` | `GET /skills`, `POST /skills`, `PATCH /skills/:id`, `DELETE /skills/:id` |
 | Memory | `memory?botId={botId}` | `GET /memory/pages`, `PUT /memory/pages`, `DELETE /memory/pages/:id`, `GET /memory/pages/:id/revisions`, `POST /memory/pages/:id/undo`, `POST /memory/bots/:id/dream` |
 | Connections | `connections` | `GET /connections`, `POST /connections` (step-up), `PATCH /connections/:id`, `DELETE /connections/:id` (step-up), `POST /connections/:id/reconnect`, `POST /connections/:id/authorize`, `PATCH /connections/:id/tools/:server` |
@@ -203,8 +206,10 @@ screen for `TERM=xterm-256color`.
 ## Links from notifications
 
 `data/AppLinks.kt` maps the server's notification links (`/chats/<bot>?focus=approval:<task>`,
-`/vault/requests/<task>`, `/vault`, `/routines`, `/tasks`, `/code` and a Code thread's `/code/<thread>`) onto
-screens; `MainActivity` (`singleTask`) hands them
+`/vault/requests/<task>`, `/vault`, `/tasks`, a task's `/tasks/<id>`, a Code thread's `/code/t/<thread>` and a
+review's `/reviews/<id>`) onto screens. `/routines` and `/tasks?tab=scheduled` open the Scheduled tab of Tasks; the
+retired `/code`, `/code/new` and `/traces` open Tasks, and `/code/reviews/<id>` opens the review. The manifest's
+intent filter lists the paths an outside app's link may open in the app. `MainActivity` (`singleTask`) hands them
 over on a cold start or in `onNewIntent`, and `AppNavHost` acts on them once signed in. A chat scrolls to the
 focused card when it shows it. The manifest claims `https://<linkHost>` (`app/build.gradle.kts`); the server
 verifies the claim with `/.well-known/assetlinks.json`. Setup (the server's `ANDROID_APP_CERT_SHA256`) is in the

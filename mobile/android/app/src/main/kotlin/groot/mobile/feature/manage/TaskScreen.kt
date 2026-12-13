@@ -40,6 +40,7 @@ import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.tasks.CODE_ENGINES
 import groot.mobile.data.tasks.codeEngineLabel
+import groot.mobile.data.tasks.deleteTaskText
 import groot.mobile.data.tasks.originLine
 import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.taskLine
@@ -47,6 +48,7 @@ import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
+import groot.mobile.ui.components.ConfirmDialog
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
@@ -85,6 +87,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     }
     val bots by container.bots.state.collectAsStateWithLifecycle()
     val state by resource.state.collectAsStateWithLifecycle()
+    LaunchedEffect(bots.tasksVersion) { resource.refresh() }
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var choosingEngine by remember { mutableStateOf(false) }
@@ -122,6 +125,7 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     val task = page?.task
     if (menu && task != null) {
         TaskMenuSheet(
+            task = task,
             canMove = bots.bots.any { it.id != task.botId },
             engine = task.codeEngine.takeIf { task.botId != null },
             isWatch = task.origin == "watch",
@@ -185,7 +189,8 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
 }
 
 @Composable
-private fun TaskMenuSheet(
+internal fun TaskMenuSheet(
+    task: OwnerTask,
     canMove: Boolean,
     engine: String?,
     isWatch: Boolean,
@@ -195,12 +200,29 @@ private fun TaskMenuSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDeleteTask(task, onConfirm = onDelete, onDismiss = onDismiss)
+        return
+    }
     Sheet(onDismiss = onDismiss, title = "Task") {
         if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, summary = "It starts over, knowing what was done")
         if (engine != null) MenuRow(AppIcons.Code, "Where code runs", onClick = onEngine, summary = codeEngineLabel(engine))
         if (isWatch) MenuRow(AppIcons.Share, "Webhook URL", onClick = onHook, summary = "Make it look at once when something happens")
-        MenuRow(AppIcons.Trash, "Delete task", onClick = onDelete, destructive = true)
+        MenuRow(AppIcons.Trash, "Delete task", onClick = { confirmDelete = true }, destructive = true)
     }
+}
+
+@Composable
+internal fun ConfirmDeleteTask(task: OwnerTask, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = "Delete \"${task.title}\"?",
+        text = deleteTaskText(task),
+        confirmLabel = "Delete",
+        destructive = true,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -320,17 +342,17 @@ private fun MessageRow(message: TaskMessage, botName: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(Dims.cardRadius))
-                .background(if (message.fromOwner) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(S.md),
-        ) {
-            Markdown(
-                message.text.ifBlank { if (message.failed) "The reply failed." else "" },
-                color = if (message.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
+        val text = message.text.ifBlank { if (message.failed) "The reply failed." else "" }
+        if (text.isNotBlank()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dims.cardRadius))
+                    .background(if (message.fromOwner) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(S.md),
+            ) {
+                Markdown(text, color = if (message.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }

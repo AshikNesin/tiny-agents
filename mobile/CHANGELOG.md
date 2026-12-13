@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.2
+
+### Patch Changes
+
+- Tasks update live, the menu and drawer show how many tasks need you, deletes ask first, and task, routine and review links open the right screen
+
 ## 0.31.1
 
 ### Patch Changes

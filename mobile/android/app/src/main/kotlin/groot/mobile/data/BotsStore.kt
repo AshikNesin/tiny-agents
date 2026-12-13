@@ -7,6 +7,7 @@ import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.SseSignal
 import groot.mobile.data.api.TinyAgentsApi
 import groot.mobile.data.chat.ToolLabels
+import groot.mobile.data.tasks.needsYouCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,6 +29,8 @@ data class BotsState(
     val labels: ToolLabels = ToolLabels(),
     val role: ViewerRole? = null,
     val connectionStatus: Map<String, String> = emptyMap(),
+    val tasksNeedingYou: Int = 0,
+    val tasksVersion: Int = 0,
 ) {
     val sorted: List<BotListEntry>
         get() = bots.sortedWith(
@@ -60,7 +63,10 @@ class BotsStore(
             launch { refresh() }
             api.eventsFeed().collect { signal ->
                 when (signal) {
-                    SseSignal.Open -> refreshSoon(0)
+                    SseSignal.Open -> {
+                        refreshSoon(0)
+                        refreshTasks()
+                    }
                     is SseSignal.Event -> FeedEvent.from(signal.json)?.let(::onFeed)
                     SseSignal.Drop -> Unit
                 }
@@ -108,6 +114,7 @@ class BotsStore(
             is FeedEvent.BusySnapshot ->
                 _state.update { state -> state.copy(bots = state.bots.map { it.copy(replying = it.conversationId in event.busy) }) }
             is FeedEvent.Activity -> {
+                if (_state.value.bots.none { it.conversationId == event.conversation }) refreshTasks()
                 _state.update { state ->
                     state.copy(
                         bots = state.bots.map {
@@ -123,6 +130,16 @@ class BotsStore(
             }
             is FeedEvent.Connection -> _state.update { it.copy(connectionStatus = it.connectionStatus + (event.id to event.status)) }
             FeedEvent.ModelsChanged -> scope.launch { runQuietly { val models = api.models(); _state.update { it.copy(models = models) } } }
+            FeedEvent.TasksChanged -> refreshTasks()
+        }
+    }
+
+    private fun refreshTasks() {
+        scope.launch {
+            runQuietly {
+                val count = needsYouCount(api.tasks())
+                _state.update { it.copy(tasksNeedingYou = count, tasksVersion = it.tasksVersion + 1) }
+            }
         }
     }
 
