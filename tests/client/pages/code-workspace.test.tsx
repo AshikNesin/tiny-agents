@@ -633,6 +633,20 @@ describe("the Code workspace", () => {
     expect(document.querySelector('[data-thread="demo:a"]')).not.toHaveTextContent("finished");
   });
 
+  it("asks what to build in the picked project, with its three latest threads below", async () => {
+    renderAt("/code");
+    const page = screen.getByTestId("code-new-thread");
+    expect(
+      await within(page).findByRole("heading", { name: "What should we build in web?" }),
+    ).toBeInTheDocument();
+    const recent = within(page).getByRole("region", { name: "Recent threads" });
+    expect(
+      within(recent)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/code/t/demo%3Adddd", "/code/t/demo%3Accc", "/code/t/demo%3Abb"]);
+  });
+
   it("folds the workers that are not connected into one count beside Settings", async () => {
     useCodeStore.setState({
       harnesses: [
