@@ -59,7 +59,7 @@ function NavRow({
       <span className={cn("truncate", rail && "md:hidden")}>{label}</span>
       {count > 0 && (
         <span
-          aria-label={`${count} need you`}
+          aria-label={`${count} ${count === 1 ? "needs" : "need"} you`}
           className={cn(
             "bg-warning/15 text-warning ml-auto rounded-full px-1.5 text-xs font-medium tabular-nums",
             rail && "md:hidden",

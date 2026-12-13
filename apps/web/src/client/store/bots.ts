@@ -195,6 +195,7 @@ export const useBotsStore = create<BotsState>((set, get) => {
           }
           if (typed.type === "tasks.changed") {
             for (const listener of tasksListeners) listener();
+            scheduleRefresh();
             return;
           }
           if (typed.type === "chat.posted") {

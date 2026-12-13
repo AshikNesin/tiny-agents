@@ -77,8 +77,8 @@ export function PeopleSettings() {
         <CardHeader>
           <CardTitle>Add a guest</CardTitle>
           <CardDescription>
-            A guest chats with the bots you share with them, in the same chat as you, and can use
-            Code. Everything else stays yours.
+            A guest chats with the bots you share with them, in the same chat as you. Everything
+            else stays yours.
           </CardDescription>
         </CardHeader>
         <CardContent>

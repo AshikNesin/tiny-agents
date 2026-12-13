@@ -201,6 +201,20 @@ describe("bots store — activity feed", () => {
     }
   });
 
+  it("lists a bot that handed-over work created without a reload", async () => {
+    vi.useFakeTimers();
+    try {
+      useBotsStore.setState({ bots: [listEntry("b1", "7")] });
+      const onEvent = feed();
+      nextListAnswers([listEntry("b1", "7"), listEntry("home", "9", { name: "Home" })]);
+      onEvent({ type: "tasks.changed" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(useBotsStore.getState().bots.map((entry) => entry.name)).toEqual(["Bot b1", "Home"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("marks who is replying from the feed's opening snapshot", () => {
     useBotsStore.setState({ bots: [listEntry("b1", "7"), listEntry("b2", "8")] });
     const onEvent = feed();

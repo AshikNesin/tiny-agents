@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import {
   Bot,
+  CalendarClock,
   Code2,
   LogOut,
   MessageSquare,
@@ -31,6 +32,7 @@ import { pastChatGroup } from "./past-chat-commands";
 import { usePastChatsByBot } from "../../queries/bots";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { sidebarCommand } from "./sidebar-command";
+import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { BADGED_FAVICON, documentTitle, waitingCount } from "../../lib/attention";
 
@@ -147,6 +149,15 @@ export function AppShell() {
             icon: item.icon,
             onSelect: () => navigate(item.to),
           })),
+          ...(restricted
+            ? []
+            : [
+                {
+                  label: "Scheduled",
+                  icon: CalendarClock,
+                  onSelect: () => navigate(SCHEDULED_PATH),
+                },
+              ]),
           { label: "Settings", icon: Settings, onSelect: () => navigate("/settings") },
         ],
       },

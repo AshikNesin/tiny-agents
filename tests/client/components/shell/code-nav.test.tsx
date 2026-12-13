@@ -52,8 +52,10 @@ function renderAt(path: string) {
 
 const primary = () => within(screen.getByRole("navigation", { name: "Primary" }));
 
+let api: ReturnType<typeof fakeApi>;
+
 beforeEach(() => {
-  const api = fakeApi();
+  api = fakeApi();
   signedInAs(api, "owner");
   api.get("/code/projects", (): ProjectView[] => []);
   useCodeStore.setState({ harnesses: [shelley], statuses: {}, threads: [] });
@@ -107,5 +109,37 @@ describe("the app's navigation without the Code app", () => {
     expect(command.label).toBe("Toggle sidebar");
     act(() => command.onSelect());
     expect(useUiStore.getState().collapsed).toBe(true);
+  });
+});
+
+describe("Home's count of what needs you", () => {
+  it("reads as one task that needs you", async () => {
+    api.get("/tasks", () => [
+      {
+        id: "t1",
+        title: "Book my flight",
+        description: "",
+        status: "in_progress",
+        priority: "medium",
+        dueAt: null,
+        completedAt: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+        updatedAt: "2026-10-01T00:00:00.000Z",
+        bot: { id: "b1", name: "Travel" },
+        conversationId: "7",
+        origin: "you",
+        state: "needs_you",
+        result: null,
+        trouble: "It could not start",
+        waitingFor: null,
+        closeProposed: false,
+        codeEngine: "auto",
+        waits: { approvals: 0, questions: 0 },
+        code: [],
+      },
+    ]);
+    renderAt("/tasks");
+
+    expect(await primary().findByLabelText("1 needs you")).toHaveTextContent("1");
   });
 });
