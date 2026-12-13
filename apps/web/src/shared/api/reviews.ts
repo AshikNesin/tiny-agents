@@ -1,4 +1,3 @@
-import type { ReviewTerminal } from "./code";
 import { endpoint } from "./endpoint";
 
 export interface PullReviewView {
@@ -37,7 +36,7 @@ export interface FindingView {
   state: "open" | "added" | "dismissed";
 }
 
-export interface PullThreadView {
+interface PullThreadView {
   id: string;
   path: string;
   side: "old" | "new";
@@ -53,56 +52,11 @@ export interface PullThreadsView {
   threads: PullThreadView[];
 }
 
-export interface InboxPullView {
-  section: "needs" | "updated" | "waiting" | "mine";
-  repo: string;
-  number: number;
-  title: string;
-  url: string;
-  author: string;
-  draft: boolean;
-  updatedAt: string;
-  decision: "approved" | "changes_requested" | "review_required" | null;
-  lastReviewAt: string | null;
-  projectId: string | null;
-  reviewId: string | null;
-}
-
-export interface ReviewInboxSettings {
-  repos: "all" | "projects";
-  direct: boolean;
-  drafts: boolean;
-  bots: boolean;
-  mute: string[];
-  limit: number;
-}
-
-export interface InboxQuery {
-  days?: number;
-  repo?: string;
-  drafts?: "hide";
-}
-
 export type ReviewVerdict = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
-
-export interface AskReviewBody {
-  message: string;
-  model?: string;
-}
 
 export interface SubmitReviewBody {
   event: ReviewVerdict;
   body?: string;
-}
-
-export interface PushedReview {
-  sha: string;
-  branch: string;
-}
-
-export interface SuggestedChanges {
-  added: number;
-  skipped: number;
 }
 
 export type FindingDecision = { action: "add"; body?: string } | { action: "dismiss" };
@@ -110,22 +64,11 @@ export type FindingDecision = { action: "add"; body?: string } | { action: "dism
 export const reviewEndpoints = {
   list: endpoint<PullReviewView[]>()("get", "/code/reviews"),
   open: endpoint<PullReviewView, { pr: string }>()("post", "/code/reviews"),
-  inbox: endpoint<InboxPullView[], undefined, InboxQuery>()("get", "/code/reviews/inbox"),
-  settings: endpoint<ReviewInboxSettings>()("get", "/code/reviews/settings"),
-  saveSettings: endpoint<ReviewInboxSettings, Partial<ReviewInboxSettings>>()(
-    "put",
-    "/code/reviews/settings",
-  ),
   get: endpoint<PullReviewView>()("get", "/code/reviews/:review"),
-  ask: endpoint<{ threadId: string }, AskReviewBody>()("post", "/code/reviews/:review/ask"),
   agentReview: endpoint<{ threadId: string }>()("post", "/code/reviews/:review/agent-review"),
   decideFinding: endpoint<FindingView[], FindingDecision>()(
     "post",
     "/code/reviews/:review/findings/:finding",
-  ),
-  toThread: endpoint<{ threadId: string; sent: number }>()(
-    "post",
-    "/code/reviews/:review/comments/to-thread",
   ),
   submit: endpoint<{ url: string; comments: number }, SubmitReviewBody>()(
     "post",
@@ -137,9 +80,5 @@ export const reviewEndpoints = {
     "/code/reviews/:review/threads/:thread/reply",
   ),
   resolve: endpoint<{ resolved: true }>()("post", "/code/reviews/:review/threads/:thread/resolve"),
-  push: endpoint<PushedReview, { message: string }>()("post", "/code/reviews/:review/push"),
-  discard: endpoint<{ discarded: true }>()("post", "/code/reviews/:review/discard"),
-  suggest: endpoint<SuggestedChanges>()("post", "/code/reviews/:review/suggestions"),
-  terminal: endpoint<ReviewTerminal>()("post", "/code/reviews/:review/terminal"),
   archive: endpoint<{ archived: true }>()("post", "/code/reviews/:review/archive"),
 };

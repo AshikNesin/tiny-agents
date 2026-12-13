@@ -24,7 +24,6 @@ import groot.mobile.data.api.Connection
 import groot.mobile.data.api.FeedEvent
 import groot.mobile.data.api.FileContents
 import groot.mobile.data.api.Guest
-import groot.mobile.data.api.InboxPull
 import groot.mobile.data.api.JsonReadListener
 import groot.mobile.data.api.JsonReads
 import groot.mobile.data.api.LiveProfileList
@@ -360,10 +359,6 @@ class WireFixturesTest {
         assertEquals("src/retry.ts", conversation.path)
         assertEquals(listOf("Why 3?"), conversation.comments.map { it.body })
 
-        val inbox = parsed<List<InboxPull>>("get-code-reviews-inbox").single()
-        assertEquals("needs", inbox.section)
-        assertEquals(review.id, inbox.reviewId)
-
         val files = parsed<List<ChangedFile>>("get-code-threads-id-review-files")
         assertEquals(listOf("src/a.ts" to "modified", "src/retry.ts" to "added"), files.map { it.path to it.status })
         assertEquals(false, files[0].binary)
@@ -486,7 +481,6 @@ class WireFixturesTest {
             "get-code-reviews" to list(CodeReview::from),
             "get-code-reviews-id" to obj(CodeReview::from),
             "get-code-reviews-id-threads" to obj { it.arr("threads").mapObjects(PullConversation::from) },
-            "get-code-reviews-inbox" to list(InboxPull::from),
             "get-code-threads-id-pr" to obj(ThreadPulls::from),
             "get-code-threads-id-review-drafts-github" to list(ReviewDraft::from),
             "get-code-threads-id-review-file" to obj(FileContents::from),
@@ -535,7 +529,6 @@ class WireFixturesTest {
                 "$.archived", "$.assistant", "$.codingThreadId", "$.fromFork", "$.projectId", "$.threadId", "$.worktreeThreadId",
             ),
             "get-code-reviews-id-threads" to setOf("$.headSha", "$.threads[].side"),
-            "get-code-reviews-inbox" to setOf("$[].lastReviewAt"),
             "get-code-status" to setOf(
                 "$.harnesses[].capabilities.approvals", "$.harnesses[].capabilities.extras", "$.harnesses[].capabilities.workspace",
                 "$.harnesses[].capabilities.threads.changeCwd", "$.harnesses[].capabilities.threads.discover",

@@ -8,7 +8,6 @@ import {
   FolderGit2,
   Plug,
   GitBranch,
-  GitPullRequest,
   Palette,
   ShieldCheck,
   ToggleRight,
@@ -165,14 +164,6 @@ const CODE_SECTIONS = defineSections([
     icon: GitBranch,
     description: "How Code reaches GitHub: gh on the sandbox, a token, or a GitHub App.",
     keywords: ["token", "gh", "app", "webhook", "credential"],
-  },
-  {
-    id: "reviews",
-    label: "Reviews",
-    group: "Code",
-    icon: GitPullRequest,
-    description: "What the Reviews list in the Code sidebar shows from GitHub.",
-    keywords: ["pull requests", "review requests", "drafts", "bots", "filters"],
   },
 ]);
 

@@ -77,8 +77,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const open = (onReplaced?: () => void) =>
-  renderHook(() => useCodeThread("demo:a", agent, onReplaced), { wrapper: AppQueryProvider });
+const open = () => renderHook(() => useCodeThread("demo:a", agent), { wrapper: AppQueryProvider });
 
 const seen = () => api.sent<{ cursor: number }>("POST", "/code/threads/demo%3Aa/seen");
 
@@ -112,8 +111,7 @@ describe("a Code thread handle", () => {
   it("rewinds to before a turn and the toast's Undo puts it back", async () => {
     api.post("/code/threads/:id/rewind", () => ({ filesRestored: true, replaced: "r1" }));
     api.post("/code/threads/:id/rewind/undo", () => ({ undone: true }));
-    const onReplaced = vi.fn();
-    const { result } = open(onReplaced);
+    const { result } = open();
     events().send({
       type: "snapshot",
       snapshot: snapshot([
@@ -127,7 +125,6 @@ describe("a Code thread handle", () => {
     expect(api.sent("POST", "/code/threads/demo%3Aa/rewind").map((r) => r.body)).toEqual([
       { at: "u2", turn: 1, turns: 2, text: "Add two tests" },
     ]);
-    expect(onReplaced).toHaveBeenCalledTimes(1);
     const [message, options] = vi.mocked(toast.success).mock.calls[0]!;
     expect(message).toBe("Went back to before that turn, files included");
 
@@ -137,7 +134,6 @@ describe("a Code thread handle", () => {
     expect(api.sent("POST", "/code/threads/demo%3Aa/rewind/undo").map((r) => r.body)).toEqual([
       { replaced: "r1" },
     ]);
-    expect(onReplaced).toHaveBeenCalledTimes(2);
   });
 
   it("shows that the server refused the thread's stream", () => {
