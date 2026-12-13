@@ -275,10 +275,10 @@ describe("browser routes", () => {
     expect(headless.status).toBe(409);
   });
 
-  it("answers 502 instead of pretending when the window cannot be resized", async () => {
+  it("answers 424 instead of pretending when the window cannot be resized", async () => {
     await openFake({ vnc: true, resizeError: "Resizing the browser timed out after 10s" });
     const r = await post(`/api/v1/bots/${botId}/browser/resize`, { width: 900, height: 700 });
-    expect(r.status).toBe(502);
+    expect(r.status).toBe(424);
     expect(JSON.stringify(r.body)).toContain("timed out");
   });
 

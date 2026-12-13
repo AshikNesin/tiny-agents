@@ -52,7 +52,7 @@ function backendFailure(error: unknown): never {
     if (error.code === "not_found") throw Boom.notFound(error.message);
     if (error.code === "missing_field") throw Boom.badRequest(error.message);
     if (error.code === "invalid") throw Boom.badRequest(error.message);
-    throw Boom.badGateway(error.message, undefined, error.code);
+    throw Boom.upstreamFailed(error.message, undefined, error.code);
   }
   throw error;
 }

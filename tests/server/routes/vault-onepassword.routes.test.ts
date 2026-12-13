@@ -214,7 +214,7 @@ describe("1Password through service accounts", () => {
         policy: { handle: "nowhere" },
       },
     });
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(424);
     expect(JSON.stringify(response.body)).toContain(
       "1Password couldn't save the item: invalid item: field type mismatch.",
     );

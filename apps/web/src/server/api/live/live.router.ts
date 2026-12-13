@@ -169,8 +169,8 @@ function byBot(surface: LiveSurface<LiveEntry>): Addressing {
   };
 }
 
-function badGateway(error: unknown, fallback: string): never {
-  throw Boom.badGateway(error instanceof Error ? error.message : fallback);
+function upstreamFailed(error: unknown, fallback: string): never {
+  throw Boom.upstreamFailed(error instanceof Error ? error.message : fallback);
 }
 
 function logFailedStart(error: unknown, route: string): void {
@@ -220,7 +220,7 @@ function register(router: Routes, surface: LiveSurface<LiveEntry>, a: Addressing
       try {
         await view.resize(body.width, body.height);
       } catch (error) {
-        badGateway(error, resize.failed);
+        upstreamFailed(error, resize.failed);
       }
       ops.touch(at);
       return reply(c, { width: body.width, height: body.height });
@@ -251,7 +251,7 @@ function registerApps(
     try {
       return reply(c, { apps: await apps.list(live) });
     } catch (error) {
-      badGateway(error, apps.listFailed);
+      upstreamFailed(error, apps.listFailed);
     }
   });
 
@@ -264,7 +264,7 @@ function registerApps(
     try {
       await apps.open(live, body.id);
     } catch (error) {
-      badGateway(error, apps.openFailed);
+      upstreamFailed(error, apps.openFailed);
     }
     ops.touch(at);
     return reply(c, { opened: body.id });
@@ -278,7 +278,7 @@ function registerReset(router: Routes, surface: LiveSurface<LiveEntry>, a: Addre
     try {
       await ops.reset(at);
     } catch (error) {
-      badGateway(error, surface.resetFailed);
+      upstreamFailed(error, surface.resetFailed);
     }
     return reply<LiveReset>(c, { reset: true });
   });

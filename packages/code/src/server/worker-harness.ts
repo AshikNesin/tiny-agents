@@ -16,7 +16,7 @@ import {
   type WorkerStatus,
 } from "../contracts";
 import { ThreadBook, type Booked } from "./book";
-import { HarnessError, badGateway, badRequest, capabilityMissing, unavailable } from "./errors";
+import { HarnessError, upstreamFailed, badRequest, capabilityMissing, unavailable } from "./errors";
 import { excerpt } from "./items";
 import { turnOutcome } from "./outcome";
 
@@ -373,7 +373,7 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
               ...(input.model ? { model: input.model } : {}),
             }),
           );
-          if (!started.ref) throw badGateway(`${worker.label} started nothing.`);
+          if (!started.ref) throw upstreamFailed(`${worker.label} started nothing.`);
           const data: WorkData = {
             ref: started.ref,
             ...(started.url ? { url: started.url } : {}),
@@ -462,7 +462,7 @@ async function answered<T>(call: Promise<T>): Promise<T> {
     return await call;
   } catch (error) {
     if (error instanceof HarnessError) throw error;
-    throw badGateway(error instanceof Error ? error.message : String(error));
+    throw upstreamFailed(error instanceof Error ? error.message : String(error));
   }
 }
 

@@ -112,11 +112,11 @@ export async function startWorkerSignIn(
       { serverUrl: server },
     );
   } catch (error) {
-    throw Boom.badGateway(
+    throw Boom.upstreamFailed(
       `Could not start the sign-in at ${server}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  if (!authorizationUrl) throw Boom.badGateway(`${server} did not ask for a sign-in.`);
+  if (!authorizationUrl) throw Boom.upstreamFailed(`${server} did not ask for a sign-in.`);
   return { authorizationUrl };
 }
 

@@ -234,7 +234,7 @@ async function fillRequest(
     if (error instanceof VaultTargetMovedError) {
       throw Boom.conflict("The page moved before the fill. Nothing was filled.");
     }
-    throw Boom.badGateway("Couldn't fill the page. Try again in a moment.");
+    throw Boom.upstreamFailed("Couldn't fill the page. Try again in a moment.");
   }
   if (result.filled.length === 0) {
     throw Boom.unprocessable(

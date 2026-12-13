@@ -143,7 +143,7 @@ describe("reverting to a checkpoint while an agent works", () => {
       `/threads/${encodeURIComponent(thread.id)}/checkpoints/${start.id}/revert`,
     );
 
-    expect(revert.status).toBe(502);
+    expect(revert.status).toBe(424);
     expect(revert.body.error?.message).toContain("the worker is unreachable");
     expect(existsSync(`${thread.worktree}/agent.txt`)).toBe(true);
   });

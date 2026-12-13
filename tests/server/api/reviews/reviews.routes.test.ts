@@ -1236,7 +1236,7 @@ describe("changing the PR's code", () => {
 
     const res = await call("POST", `/reviews/${review.id}/push`, { message: "Shout" });
 
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(424);
     expect(res.body.error?.message).toContain("GitHub is down");
     expect(await branchHead()).toBe(before);
   });

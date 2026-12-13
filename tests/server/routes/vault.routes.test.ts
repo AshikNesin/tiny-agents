@@ -318,7 +318,7 @@ describe("vault routes", () => {
           policy: { handle: "weak" },
         },
       });
-      expect(refused.status).toBe(502);
+      expect(refused.status).toBe(424);
       expect(refused.body.error?.message).toContain("SECRETS_KEY");
       expect(refused.body.error?.message).toContain("32");
     } finally {

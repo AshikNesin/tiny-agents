@@ -10,7 +10,7 @@ export {
 } from "./feed";
 export {
   HarnessError,
-  badGateway,
+  upstreamFailed,
   badRequest,
   capabilityMissing,
   notFound,

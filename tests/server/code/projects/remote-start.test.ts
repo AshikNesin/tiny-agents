@@ -314,7 +314,7 @@ describe("the outside worker routes", () => {
       `/api/v1/code/projects/${fixture.project.id}/workers/fake-cloud/choices`,
       { token },
     );
-    expect(down.status).toBe(502);
+    expect(down.status).toBe(424);
     expect(JSON.stringify(down.body)).toContain("Fake Cloud is not answering");
   });
 });
@@ -379,7 +379,7 @@ describe("the changes of a thread an outside worker does", () => {
 });
 
 describe("a worker that refuses to start", () => {
-  it("answers 502 with the worker's own reason instead of an unexplained 500, and keeps no thread", async () => {
+  it("answers 424 with the worker's own reason instead of an unexplained 500, and keeps no thread", async () => {
     const app = createTestApp();
     const token = await authToken("remote-refused@example.com");
     await updateProject(fixture.project.id, {
@@ -397,7 +397,7 @@ describe("a worker that refuses to start", () => {
       },
     });
 
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(424);
     expect(res.body.error?.message).toBe(
       "Fake Cloud answered 404: Project not found (POST /threads).",
     );

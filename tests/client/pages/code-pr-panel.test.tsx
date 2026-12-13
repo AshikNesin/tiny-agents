@@ -64,7 +64,7 @@ function serve() {
   );
   api.get(`${THREAD}/pr`, () => {
     reads += 1;
-    if (failReads) throw new ApiFailure(502, "GitHub is down");
+    if (failReads) throw new ApiFailure(424, "GitHub is down");
     return view(checkState);
   });
   api.post(`${THREAD}/push-base`, ({ path }) => {

@@ -196,7 +196,7 @@ describe("S11: every read checks the authoritative policy", () => {
     ]);
     await expect(local.describe(row.externalId)).rejects.toThrow(/doesn't match/);
     await expect(local.resolve(row.externalId, "password")).rejects.toThrow(/doesn't match/);
-    await expect(reveal("bank", "password", "reveal")).rejects.toMatchObject({ statusCode: 502 });
+    await expect(reveal("bank", "password", "reveal")).rejects.toMatchObject({ statusCode: 424 });
     expect((await detail("bank")).backendError).toMatch(/doesn't match/);
   });
 
@@ -312,7 +312,7 @@ describe("S11: every read checks the authoritative policy", () => {
     expect((await findItem("bank"))!.disabled).toBe(true);
     await expect(
       updateItem("bank", { policy: { hosts: ["api.bank.example.com"] } } as never),
-    ).rejects.toMatchObject({ statusCode: 502 });
+    ).rejects.toMatchObject({ statusCode: 424 });
   });
 
   it("two links of one value at once: one wins, the other is refused, it still opens", async () => {
