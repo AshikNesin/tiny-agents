@@ -1,0 +1,196 @@
+import { afterEach, describe, expect, it } from "vite-plus/test";
+import { eq } from "drizzle-orm";
+import { botSelfStarts, db, tasks } from "../../../../apps/web/src/server/db";
+import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
+import { checkIn, tickWatches } from "../../../../apps/web/src/server/api/tasks/tasks.checkin";
+import { tasksHost } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import { isNothingNew } from "../../../../apps/web/src/shared/checkin";
+import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
+import { api, createTestApp, type TestApp } from "../../helpers";
+import {
+  authToken,
+  closeAppRuntime,
+  openAppRuntime,
+  resetAppTables,
+  startTestSettled,
+  TEST_MODEL,
+  until,
+} from "../../fixtures";
+
+describe("a look that found nothing", () => {
+  it("is the exact reply, whatever its case and punctuation", () => {
+    expect(isNothingNew("NOTHING NEW")).toBe(true);
+    expect(isNothingNew(" Nothing new.\n")).toBe(true);
+    expect(isNothingNew("Nothing new, but the invoice is late.")).toBe(false);
+    expect(isNothingNew("")).toBe(false);
+  });
+});
+
+const token = await authToken("watch-owner@example.com", 991_402);
+const MORNING = new Date("2026-12-14T09:00:00Z");
+const NOON = new Date("2026-12-14T12:00:00Z");
+const AFTERNOON = new Date("2026-12-14T15:00:00Z");
+const EVENING = new Date("2026-12-14T18:00:00Z");
+const FOUND = "Invoice from Acme arrived\nIt is for 420 pounds, due Friday.";
+
+let app: TestApp;
+let stop: (() => Promise<void>) | undefined;
+let look: string;
+
+async function open(suggestion?: string) {
+  look = "NOTHING NEW";
+  const runtime = await openAppRuntime({
+    reply: (text) =>
+      text.startsWith("Check-in:")
+        ? look
+        : text.startsWith("Take a first look")
+          ? "Two invoices are in the inbox."
+          : `Did: ${text}`,
+  });
+  await resetAppTables();
+  const sideCaller: SideCaller = { complete: async () => suggestion };
+  stop = startTestSettled(runtime, { plugins: ["tasks"], sideCaller });
+  app = createTestApp();
+}
+
+afterEach(async () => {
+  await stop?.();
+  stop = undefined;
+  await closeAppRuntime();
+});
+
+const call = <T>(path: string, init: { method?: string; json?: unknown } = {}) =>
+  api<T>(app, `/api/v1${path}`, { ...init, token });
+
+async function bot(name: string, autonomy: "ask" | "look" | "prepare" = "ask") {
+  const made = await call<{ id: string }>("/bots", {
+    method: "POST",
+    json: { name, modelId: TEST_MODEL, autonomy },
+  });
+  expect(made.status).toBe(201);
+  return made.body.data!.id;
+}
+
+const listed = async () => (await call<Task[]>("/tasks")).body.data!;
+const lastReply = async (id: string) =>
+  (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!.messages.at(-1)?.text;
+
+async function watch(botId: string): Promise<string> {
+  const handed = await call<TaskHandOver>("/tasks/hand-over", {
+    method: "POST",
+    json: { text: "New invoices in the books inbox", botId, watch: true },
+  });
+  expect(handed.status).toBe(201);
+  const id = handed.body.data!.task.id;
+  await until(async () => (await listed())[0]?.state === "waiting", "the first look to finish");
+  await db.update(tasks).set({ createdAt: MORNING }).where(eq(tasks.id, id));
+  return id;
+}
+
+describe("a watch", () => {
+  it("takes a first look, then waits for its next one without reporting a finding", async () => {
+    await open();
+    await watch(await bot("Books"));
+
+    expect(await listed()).toMatchObject([
+      {
+        title: "New invoices in the books inbox",
+        origin: "watch",
+        state: "waiting",
+        waitingFor: "its next look",
+        result: "Two invoices are in the inbox.",
+      },
+    ]);
+  });
+
+  it("looks once per check-in time and stays quiet when nothing is new", async () => {
+    await open();
+    const id = await watch(await bot("Books"));
+
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(1);
+    await until(async () => (await lastReply(id)) === "NOTHING NEW", "the look to finish");
+    await until(async () => (await listed())[0]?.state === "waiting", "the watch to wait again");
+
+    expect(await listed()).toHaveLength(1);
+    expect((await listed())[0]).toMatchObject({ result: "Two invoices are in the inbox." });
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(0);
+  });
+
+  it("puts what it found on Home once, for the owner to start or dismiss", async () => {
+    await open();
+    const id = await watch(await bot("Books"));
+    look = FOUND;
+
+    await tickWatches(tasksHost(), NOON, "UTC");
+    const found = await until(async () => {
+      const rows = await listed();
+      return rows.length === 2 ? rows.find((row) => row.id !== id) : undefined;
+    }, "the finding to show");
+    expect(found).toMatchObject({
+      title: "Invoice from Acme arrived",
+      description: "It is for 420 pounds, due Friday.",
+      origin: "bot",
+      state: "suggested",
+      bot: { name: "Books" },
+    });
+
+    await until(async () => (await listed()).find((row) => row.id === id)?.state === "waiting", "");
+    await tickWatches(tasksHost(), AFTERNOON, "UTC");
+    await until(
+      async () =>
+        (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!.messages.filter(
+          (message) => message.text === FOUND,
+        ).length === 2,
+      "the second look to finish",
+    );
+    expect(await listed()).toHaveLength(2);
+  });
+
+  it("stops looking once the owner marks it done", async () => {
+    await open();
+    const id = await watch(await bot("Books"));
+    await call(`/tasks/${id}`, { method: "PATCH", json: { status: "done" } });
+
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(0);
+  });
+});
+
+describe("the daily limit on turns bots start themselves", () => {
+  const spend = async (botId: string, count: number) =>
+    db
+      .insert(botSelfStarts)
+      .values(
+        Array.from({ length: count }, () => ({ botId, kind: "look" as const, createdAt: MORNING })),
+      );
+
+  it("skips a watch's look once twenty turns were started today, and looks again tomorrow", async () => {
+    await open();
+    const botId = await bot("Books");
+    await watch(botId);
+    await spend(botId, 20);
+
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(0);
+    expect(await tickWatches(tasksHost(), new Date("2026-12-15T12:00:00Z"), "UTC")).toBe(1);
+  });
+
+  it("counts each look it starts", async () => {
+    await open();
+    const botId = await bot("Books");
+    await watch(botId);
+    await spend(botId, 19);
+
+    expect(await tickWatches(tasksHost(), NOON, "UTC")).toBe(1);
+    expect(await db.$count(botSelfStarts)).toBe(20);
+  });
+
+  it("leaves a suggestion for the owner to start instead of starting it", async () => {
+    await open("SUGGEST: Draft the launch post\nWHY: You asked for it last week.");
+    const botId = await bot("Marketing", "prepare");
+    await spend(botId, 20);
+    const row = (await db.query.bots.findFirst({ where: (b, { eq: is }) => is(b.id, botId) }))!;
+
+    await checkIn(tasksHost(), { ...row, autonomy: "prepare" }, EVENING, "UTC");
+
+    expect(await listed()).toMatchObject([{ title: "Draft the launch post", state: "suggested" }]);
+  });
+});

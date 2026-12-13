@@ -315,4 +315,32 @@ describe("Tasks page", () => {
     );
     expect(within(review).getByText("acme/site#12 by priya")).toBeInTheDocument();
   });
+
+  it("hands what you typed to a bot as a watch when Keep watching is on", async () => {
+    tasksAre([]);
+    api.post("/tasks/hand-over", () => ({
+      task: handed({ origin: "watch", title: "New invoices in the inbox" }),
+      routed: "matched",
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Keep watching" }));
+    expect(screen.queryByRole("button", { name: "Add as my own to-do" })).toBeNull();
+    await user.type(
+      screen.getByRole("textbox", { name: "What do you want done?" }),
+      "New invoices in the inbox",
+    );
+    await user.click(screen.getByRole("button", { name: "Start watching" }));
+
+    await waitFor(() =>
+      expect(
+        api.sent("POST", "/tasks/hand-over").map((request) => request.body as TaskHandOverBody),
+      ).toEqual([{ text: "New invoices in the inbox", watch: true }]),
+    );
+    expect(await screen.findByRole("button", { name: "Keep watching" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
 });

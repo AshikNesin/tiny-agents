@@ -31,6 +31,7 @@ export const updateTaskSchema = z
 export const handOverSchema = z.object({
   text: z.string().trim().min(1, "Say what you want done").max(8000),
   botId: z.string().min(1).max(64).optional(),
+  watch: z.boolean().optional(),
 });
 
 export const replySchema = z.object({

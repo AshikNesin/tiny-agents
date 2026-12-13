@@ -18,7 +18,7 @@ import type { RoutineRunStatus } from "../../shared/machines/routine-run";
 import type { TaskStatus } from "../../shared/machines/task";
 import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
 import type { Autonomy } from "../../shared/autonomy";
-import type { CheckinOutcome } from "../../shared/checkin";
+import type { CheckinOutcome, SelfStartKind } from "../../shared/checkin";
 import type { TaskOrigin } from "../../shared/task-state";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
@@ -104,6 +104,19 @@ export const botCheckins = sqliteTable("bot_checkins", {
   outcome: text("outcome").$type<CheckinOutcome>().notNull(),
   checkedAt: ms("checked_at").notNull(),
 });
+
+export const botSelfStarts = sqliteTable(
+  "bot_self_starts",
+  {
+    id: id(),
+    botId: text("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<SelfStartKind>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("bot_self_starts_created_at_idx").on(t.createdAt)],
+);
 
 export const botChats = sqliteTable(
   "bot_chats",

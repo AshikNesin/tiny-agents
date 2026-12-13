@@ -263,4 +263,14 @@ describe("botLine", () => {
       ),
     ).toBe("2 findings to look at · acme/site#12 by priya");
   });
+
+  it("briefs watches apart from work that waits on someone else", () => {
+    const now = new Date("2026-12-02T12:00:00.000Z").getTime();
+    const watch = (id: string) =>
+      task(id, { origin: "watch", state: "waiting", waitingFor: "its next look" });
+    expect(
+      briefOf([watch("a"), watch("b"), task("p", { state: "waiting", waitingFor: "Priya" })], now),
+    ).toBe("1 waiting on someone else · 2 watches");
+    expect(briefOf([watch("a")], now)).toBe("1 watch");
+  });
 });

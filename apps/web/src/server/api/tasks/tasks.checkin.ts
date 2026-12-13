@@ -17,9 +17,16 @@ import {
 } from "../../../shared/checkin";
 import { conversationRef } from "../bots/bots.conversation";
 import { ownerTimeZone } from "../routines/routines.schedule";
-import { dismissedTitles, listTasks, suggestionsSince, type TaskRow } from "./tasks.service";
+import {
+  dismissedTitles,
+  listTasks,
+  mayStartItself,
+  recordSelfStart,
+  suggestionsSince,
+  type TaskRow,
+} from "./tasks.service";
 import { viewTasks } from "./tasks.view";
-import { HOME_BOT_NAME, followUp, suggestTask, type TasksHost } from "./tasks.work";
+import { HOME_BOT_NAME, followUp, lookAgain, suggestTask, type TasksHost } from "./tasks.work";
 
 const CHECKIN_JOB = "tasks-checkin";
 const EVERY_TEN_MINUTES = "*/10 * * * *";
@@ -106,16 +113,27 @@ async function record(botId: string, digest: string, outcome: CheckinOutcome, no
     .onConflictDoUpdate({ target: botCheckins.botId, set: { digest, outcome, checkedAt: now } });
 }
 
-async function followThrough(host: TasksHost, bot: CheckinBot, now: Date): Promise<number> {
-  const rows = (await listTasks()).filter((row) => row.botId === bot.id);
+async function followThrough(
+  host: TasksHost,
+  bot: CheckinBot,
+  now: Date,
+  dayStart: Date,
+): Promise<number> {
+  const rows = (await listTasks()).filter((row) => row.botId === bot.id && row.origin !== "watch");
   const views = await viewTasks(rows, host.runtime);
   const stale = (row: TaskRow) =>
     now.getTime() - (row.followedUpAt ?? row.updatedAt).getTime() >= FOLLOW_UP_AFTER_MS;
   const due = rows
     .filter((row, index) => views[index]?.state === "waiting" && stale(row))
     .slice(0, FOLLOW_UPS_PER_CHECKIN);
-  for (const row of due) await followUp(host, row.id, now);
-  return due.length;
+  let done = 0;
+  for (const row of due) {
+    if (!(await mayStartItself(dayStart))) break;
+    await followUp(host, row.id, now);
+    await recordSelfStart(bot.id, "follow_up", now);
+    done += 1;
+  }
+  return done;
 }
 
 export interface CheckinResult {
@@ -133,7 +151,8 @@ export async function checkIn(
   if (!checkinDue(now, last?.checkedAt ?? null, timeZone)) {
     return { outcome: "not_due", followedUp: 0 };
   }
-  const followedUp = await followThrough(host, bot, now);
+  const dayStart = startOfLocalDay(now, timeZone);
+  const followedUp = await followThrough(host, bot, now, dayStart);
   const gathered = await gather(host, bot, now);
   const digest = digestOf(gathered);
   const done = async (outcome: CheckinOutcome, kept = digest): Promise<CheckinResult> => {
@@ -142,7 +161,7 @@ export async function checkIn(
   };
   if (last?.digest === digest) return done("unchanged");
   const unseen = last?.digest ?? "";
-  if ((await suggestionsSince(startOfLocalDay(now, timeZone))) >= SUGGESTIONS_PER_DAY) {
+  if ((await suggestionsSince(dayStart)) >= SUGGESTIONS_PER_DAY) {
     return done("over_budget", unseen);
   }
   const reply = await host.sideCaller?.complete({
@@ -158,13 +177,36 @@ export async function checkIn(
   if (verdict.kind === "nothing") return done("nothing");
   const known = [...gathered.open.map((task) => task.title), ...gathered.dismissed];
   if (known.some((title) => sameTitle(title, verdict.title))) return done("repeat");
-  await suggestTask(host, {
-    botId: bot.id,
-    title: verdict.title,
-    why: verdict.why,
-    start: bot.autonomy === "prepare",
-  });
+  const start = bot.autonomy === "prepare" && (await mayStartItself(dayStart));
+  await suggestTask(host, { botId: bot.id, title: verdict.title, why: verdict.why, start });
+  if (start) await recordSelfStart(bot.id, "suggestion", now);
   return done("suggested", digestOf(await gather(host, bot, now)));
+}
+
+export async function tickWatches(
+  host: TasksHost,
+  now: Date = new Date(),
+  timeZone: string = ownerTimeZone(),
+): Promise<number> {
+  const rows = (await listTasks()).filter(
+    (row) => row.origin === "watch" && row.botId !== null && row.conversationId !== null,
+  );
+  const views = await viewTasks(rows, host.runtime);
+  const dayStart = startOfLocalDay(now, timeZone);
+  let looked = 0;
+  for (const [index, row] of rows.entries()) {
+    if (views[index]?.state !== "waiting" || row.botId === null) continue;
+    if (!checkinDue(now, row.followedUpAt ?? row.createdAt, timeZone)) continue;
+    if (!(await mayStartItself(dayStart))) break;
+    try {
+      await lookAgain(host, row.id, now);
+      await recordSelfStart(row.botId, "look", now);
+      looked += 1;
+    } catch (error) {
+      logger.warn({ error, taskId: row.id }, "A watch could not look again");
+    }
+  }
+  return looked;
 }
 
 export async function tickCheckins(
@@ -196,7 +238,9 @@ export async function tickCheckins(
 export function registerCheckinJobs(): void {
   registerJobHandler(CHECKIN_JOB, async () => {
     const host = app().tasksHost;
-    if (host) await tickCheckins(host);
+    if (!host) return;
+    await tickCheckins(host);
+    await tickWatches(host);
   });
 }
 
