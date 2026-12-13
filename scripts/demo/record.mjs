@@ -128,7 +128,7 @@ const scenes = {
   },
 
   async create() {
-    await stage("caption", "New bot", "Persona, model and tools in seconds");
+    await stage("caption", "New bot", "Persona, reach and autonomy in seconds");
     await click(app.getByRole("button", { name: "New bot" }), { ms: 500 });
     const dialog = app.getByRole("dialog");
     await dialog.waitFor();
@@ -137,10 +137,7 @@ const scenes = {
     await type("Travel Planner", [16, 36]);
     await click(dialog.getByLabel("Description"), { ms: 330 });
     await type("Plans trips around how you travel", [7, 18]);
-    await click(dialog.getByRole("button", { name: "Claude Sonnet 5.5" }), { ms: 380 });
-    await sleep(220);
-    await click(app.getByRole("menuitem", { name: /^GPT-5\.4/ }), { ms: 330 });
-    await click(dialog.getByLabel("System prompt"), { ms: 330 });
+    await click(dialog.getByLabel("Instructions"), { ms: 330 });
     await type("Plan relaxed, food-first trips. Ask before you assume.", [5, 14]);
     await sleep(150);
     await click(dialog.getByRole("button", { name: /create bot/i }), { ms: 420 });

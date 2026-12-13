@@ -342,7 +342,6 @@ function TaskComposer({
   const models = useBotsStore((s) => s.models);
   const defaultModel = useBotsStore((s) => s.defaultModel);
   const canAnswer = useBotsStore((s) => s.canAnswer);
-  const openEditBot = useUiStore((s) => s.openEditBot);
   useEffect(() => {
     void loadBot(botId).catch((error: unknown) =>
       toast.error(errorMessage(error, "Failed to load the bot")),
@@ -385,7 +384,6 @@ function TaskComposer({
       busy={busy}
       onSend={send}
       onStop={stop}
-      onEditBot={() => void openEditBot(bot.id)}
       draftKey={taskDraftKey(task.id)}
       mentions={false}
       placeholder={

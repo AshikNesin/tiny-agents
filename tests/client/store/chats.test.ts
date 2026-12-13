@@ -36,7 +36,6 @@ function harness(responses: Array<() => Promise<unknown>> = []) {
     send: (...args) => send(...args),
     withdraw: vi.fn().mockResolvedValue(undefined),
     abort: vi.fn().mockResolvedValue(undefined),
-    setYolo: vi.fn(async (_botId: string, on: boolean) => ({ on })),
     history: vi.fn<(botId: string, before: string) => Promise<ChatPage>>(),
     pastChat: vi.fn(),
     pastChatHistory: vi.fn(),
@@ -228,7 +227,7 @@ describe("chat sessions: the stream and the cache", () => {
     expect(h.view("b1")).toMatchObject({ messages: [], busy: false });
   });
 
-  it("loads the page above the oldest message once at a time, and shows YOLO switches at once", async () => {
+  it("loads the page above the oldest message once at a time", async () => {
     const h = harness();
     h.chats.open("b1", null);
     const window = { messages: [{ ...hi, id: "e5" }], busy: false, queued: [], hasMore: true };
@@ -243,8 +242,5 @@ describe("chat sessions: the stream and the cache", () => {
     await loading;
     expect(h.view("b1")).toMatchObject({ hasMore: false, loadingOlder: false });
     expect(h.view("b1").messages.map((m) => m.id)).toEqual(["e1", "e5"]);
-
-    await h.chats.setYolo("b1", true);
-    expect(h.view("b1").yolo).toBe(true);
   });
 });

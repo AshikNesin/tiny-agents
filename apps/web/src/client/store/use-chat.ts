@@ -9,7 +9,6 @@ export interface ChatHandle extends ChatView {
   send(submission: OwnerSubmission): Promise<OwnerSendOutcome>;
   stop(): Promise<void>;
   withdraw(requestId: string): Promise<void>;
-  setYolo(on: boolean): Promise<void>;
   loadOlder(): Promise<void>;
 }
 
@@ -44,7 +43,6 @@ export function useChat(botId: string): ChatHandle {
       send: (submission: OwnerSubmission) => chatSessions.send(botId, submission),
       stop: () => chatSessions.stop(botId),
       withdraw: (requestId: string) => chatSessions.withdraw(botId, requestId),
-      setYolo: (on: boolean) => chatSessions.setYolo(botId, on),
       loadOlder: () => chatSessions.loadOlder(botId),
     }),
     [view, botId],

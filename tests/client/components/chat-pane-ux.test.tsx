@@ -455,18 +455,30 @@ describe("ChatPane header", () => {
     expect(onEditBot).toHaveBeenCalledOnce();
   });
 
-  it("shows YOLO as a chip in the composer, as Code's composer does", async () => {
+  it("has no YOLO toggle or model picker in the composer", async () => {
     seedStore();
     await renderPane();
     snapshot([]);
-    const chip = screen.getByRole("button", { name: "YOLO" });
-    expect(chip).toHaveAttribute("aria-pressed", "false");
-    await user.click(chip);
-    expect(await screen.findByRole("dialog", { name: "Turn on YOLO mode?" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    botStream("host").send({ type: "yolo", on: true });
-    await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "true"));
-    expect(screen.queryByTestId("yolo-banner")).toBeNull();
+    expect(screen.queryByRole("button", { name: "YOLO" })).toBeNull();
+    expect(screen.queryByTestId("yolo-chip")).toBeNull();
+    expect(screen.queryByTestId("chat-model")).toBeNull();
+    expect(screen.queryByText("Test Model")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/yolo/i);
+  });
+
+  it("moves a bot whose model left the catalog to the default model in one tap", async () => {
+    seedStore();
+    useBotsStore.setState({ defaultModel: "test-model" });
+    const gone = { ...HOST, modelId: "retired-model" };
+    api.patch("/bots/host", (): Bot => ({ ...HOST, modelId: "test-model" }));
+    await renderPane(gone);
+    expect(screen.getByText("retired-model is no longer in the model catalog")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Use the default model" }));
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/bots/host").map((request) => request.body)).toEqual([
+        { modelId: "test-model" },
+      ]),
+    );
   });
 
   it("deletes an upload that lands after the chat was left, since nothing can send it", async () => {

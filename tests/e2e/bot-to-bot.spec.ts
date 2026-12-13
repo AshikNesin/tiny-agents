@@ -16,10 +16,10 @@ async function createBot(page: import("@playwright/test").Page, name: string) {
     .first()
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+  await page.getByLabel("Name").fill(name);
+  await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
     timeout: 15_000,
   });
-  await page.getByLabel("Name").fill(name);
   await page.getByRole("button", { name: /create bot/i }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
 }

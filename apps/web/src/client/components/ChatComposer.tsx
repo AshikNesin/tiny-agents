@@ -1,4 +1,3 @@
-import { UNAVAILABLE_LABEL } from "./ai-elements/ModelSelector";
 import {
   forwardRef,
   type MouseEvent,
@@ -8,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AtSign, ChevronDown, Cpu, ListPlus, Paperclip, Plus, Wrench, Zap } from "lucide-react";
+import { AtSign, ListPlus, Paperclip, Plus, Wrench } from "lucide-react";
 import { useViewer, viewerRole } from "../queries/viewer";
 import { useSkills } from "../queries/skills";
 import { useBotTools } from "../queries/bot-tools";
@@ -50,7 +49,6 @@ import { useBotsStore } from "../store/bots";
 import type { OwnerSendOutcome, OwnerSubmission } from "../store/chats";
 import { StagedAttachment } from "./Attachments";
 import { MentionAutocomplete, type MentionableBot } from "./MentionAutocomplete";
-import { SearchSelect, type SearchSelectOption } from "@groot/ui/search-select";
 import { ComposerSendIcon } from "./composer-send-icon";
 import { DictationButton, useDictation } from "./DictationButton";
 
@@ -83,104 +81,14 @@ export interface ChatComposerHandle {
 interface ChatComposerProps {
   bot: Bot;
   model: CatalogModel | undefined;
-  models?: CatalogModel[];
-  onModelChange?: (modelId: string) => Promise<void> | void;
   canAnswer: boolean;
   busy: boolean;
   onSend: (submission: OwnerSubmission) => Promise<OwnerSendOutcome>;
   onStop: () => Promise<void>;
-  onEditBot: () => void;
-  yolo?: boolean;
-  onYoloChange?: (on: boolean) => void;
+  onUseDefaultModel?: () => void;
   draftKey?: string;
   placeholder?: string;
   mentions?: boolean;
-}
-
-function YoloChip({ on, onChange }: { on: boolean; onChange?: (on: boolean) => void }) {
-  if (!on && !onChange) return null;
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={!onChange}
-      onClick={() => onChange?.(!on)}
-      title={on ? "YOLO: tools run without asking, except vault items" : "Run tools without asking"}
-      className={cn(
-        "inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5",
-        on ? "text-warning" : "text-muted-foreground hover:text-foreground",
-        onChange ? "hover:bg-muted" : "cursor-default",
-      )}
-      data-testid="yolo-chip"
-    >
-      <Zap className={on ? "" : "opacity-70"} />
-      YOLO
-    </button>
-  );
-}
-
-function formatContext(tokens: number): string {
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(tokens % 1_000_000 ? 1 : 0)}M`;
-  return `${Math.round(tokens / 1000)}k`;
-}
-
-function ModelChip({
-  models,
-  value,
-  onChange,
-}: {
-  models: CatalogModel[];
-  value: string | null;
-  onChange?: (modelId: string) => Promise<void> | void;
-}) {
-  const current = models.find((m) => m.id === value);
-  const options: SearchSelectOption[] = models
-    .filter((m) => m.enabled || m.id === value)
-    .map((m) => ({
-      value: m.id,
-      label: m.name,
-      group: m.providerName,
-      description: [
-        m.contextWindow ? `${formatContext(m.contextWindow)} context` : undefined,
-        m.unavailableReason ? UNAVAILABLE_LABEL[m.unavailableReason] : m.note,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      keywords: [m.upstreamId, m.providerName],
-      disabled: !m.available,
-    }));
-  const label = (
-    <>
-      <Cpu className="opacity-70" />
-      <span className="max-w-28 truncate @xs:max-w-48">{current?.name ?? value}</span>
-    </>
-  );
-  if (!onChange) {
-    return (
-      <span
-        className="text-muted-foreground inline-flex h-7 min-w-0 items-center gap-1 px-2 text-xs font-medium [&_svg]:size-3.5 [&_svg]:shrink-0"
-        title="Model"
-      >
-        {label}
-      </span>
-    );
-  }
-  return (
-    <SearchSelect
-      label="Model"
-      value={value ?? ""}
-      onValueChange={(next) => void onChange(next)}
-      options={options}
-      searchPlaceholder="Search models…"
-      emptyText="No model matches."
-      side="top"
-      contentClassName="w-80"
-      data-testid="chat-model"
-    >
-      {label}
-      <ChevronDown className="opacity-50" />
-    </SearchSelect>
-  );
 }
 
 function slashId(entry: SlashEntry): string {
@@ -191,15 +99,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   {
     bot,
     model,
-    models = [],
-    onModelChange,
     canAnswer,
     busy,
     onSend,
     onStop,
-    onEditBot,
-    yolo,
-    onYoloChange,
+    onUseDefaultModel,
     draftKey,
     placeholder,
     mentions: mentionsOn = true,
@@ -404,9 +308,16 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
           <p className="text-muted-foreground truncate text-center text-xs">
             {bot.modelId} is no longer in the model catalog
           </p>
-          <Button variant="link" size="sm" className="h-6 px-1.5 text-xs" onClick={onEditBot}>
-            Choose a model
-          </Button>
+          {onUseDefaultModel && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-6 px-1.5 text-xs"
+              onClick={onUseDefaultModel}
+            >
+              Use the default model
+            </Button>
+          )}
         </div>
       )}
       <div className="relative mx-auto max-w-[752px]">
@@ -551,16 +462,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <div className="@container flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
-              {models.length > 0 && (
-                <ModelChip
-                  models={models}
-                  value={model?.id ?? bot.modelId}
-                  onChange={onModelChange}
-                />
-              )}
-              {yolo !== undefined && <YoloChip on={yolo} onChange={onYoloChange} />}
-            </div>
+            <div className="min-w-0 flex-1" />
             <DictationButton dictation={dictation} disabled={!enabled} />
             {busy && !showStop && (
               <Button

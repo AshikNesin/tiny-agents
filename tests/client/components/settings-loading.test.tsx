@@ -13,7 +13,6 @@ import { AssistantsSettings } from "@/components/AssistantsSettings";
 import { FeatureSettings } from "@/components/FeatureSettings";
 import { KeyedOptionFields } from "@/components/OptionFields";
 import { PeopleSettings } from "@/components/PeopleSettings";
-import { ToolDefaultsSettings } from "@/components/ToolDefaultsSettings";
 import { UpdatesSettings } from "@/components/UpdatesSettings";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -33,7 +32,6 @@ beforeEach(() => {
     "/options",
     "/sandbox-key",
     "/capabilities",
-    "/tool-permissions",
     "/system/update",
     "/people",
   ]) {
@@ -54,7 +52,6 @@ describe("settings sections while they load", () => {
     ["Assistants", () => <AssistantsSettings />, "Loading assistants"],
     ["Features", () => <FeatureSettings />, "Loading features"],
     ["option fields", () => <KeyedOptionFields keys={["sandboxHost"]} />, "Loading settings"],
-    ["Tools", () => <ToolDefaultsSettings />, "Loading tools"],
     ["Updates", () => <UpdatesSettings />, "Loading updates"],
     ["People", () => <PeopleSettings />, "Loading guests"],
   ] as const)("%s shows one skeleton and no Loading text", async (_name, ui, label) => {

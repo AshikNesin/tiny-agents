@@ -1,6 +1,5 @@
 import { DEFAULT_AUTONOMY, type Autonomy } from "../../shared/autonomy";
-import type { Bot, ToolPermission } from "../../shared/api/bots";
-import type { BrowserProfile } from "../../shared/api/live";
+import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
 
 export const SYSTEM_PROMPT_MAX = 24_576;
@@ -10,13 +9,9 @@ export interface BotDraft {
   description: string;
   systemPrompt: string;
   modelId: string;
-  toolPermissions: Record<string, ToolPermission>;
   skillIds: string[];
   connectionIds: string[];
-  browserProfile: BrowserProfile;
-  autoReview: boolean;
   autonomy: Autonomy;
-  yoloByDefault: boolean;
   guestIds: number[];
 }
 
@@ -29,25 +24,32 @@ export function fallbackModelId(
   return defaultModelId ?? models[0]?.id;
 }
 
+export function draftModelId(
+  bot: Pick<Bot, "modelId"> | null | undefined,
+  models: readonly Pick<CatalogModel, "id">[],
+  fallback: string | undefined,
+): string {
+  const own = bot?.modelId ?? undefined;
+  if (own && (models.length === 0 || models.some((model) => model.id === own))) return own;
+  return fallback ?? own ?? "";
+}
+
 export function draftFrom(bot: Bot | null | undefined, modelId: string | undefined): BotDraft {
   return {
     name: bot?.name ?? "",
     description: bot?.description ?? "",
     systemPrompt: bot?.systemPrompt ?? "",
-    modelId: bot?.modelId ?? modelId ?? "",
-    toolPermissions: bot?.toolPermissions ?? {},
+    modelId: modelId ?? bot?.modelId ?? "",
     skillIds: bot?.skillIds ?? [],
     connectionIds: bot?.connectionIds ?? [],
-    browserProfile: bot?.browserProfile ?? "shared",
-    autoReview: bot?.autoReview ?? false,
     autonomy: bot?.autonomy ?? DEFAULT_AUTONOMY,
-    yoloByDefault: bot?.yoloByDefault ?? false,
     guestIds: bot?.guestIds ?? [],
   };
 }
 
 export function draftProblem(draft: BotDraft): string | undefined {
-  if (!draft.name.trim() || !draft.modelId) return "Name and model are required";
+  if (!draft.name.trim()) return "A name is required";
+  if (!draft.modelId) return "Add a model in Settings → Models first";
   return undefined;
 }
 
