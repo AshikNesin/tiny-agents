@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { CalendarDays, Clock, Zap } from "lucide-react";
 import { Card } from "@groot/ui/card";
 import { Badge } from "@groot/ui/badge";
@@ -8,7 +9,7 @@ import type { Routine, RoutineRun } from "../../../shared/api/routines";
 import { routineRunLabels } from "../../../shared/machines/routine-run";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { formatDuration, formatTokens } from "../../lib/format";
-import { markdownToPlainText } from "../../lib/plain-text";
+import { Markdown } from "../../lib/markdown";
 import { formatIn } from "../../../shared/routines-schedule";
 import { browserTimeZone } from "./routine-form";
 
@@ -69,10 +70,15 @@ export function RecentRuns({ runs }: { runs: RoutineRun[] }) {
                 {durationMs(run) !== null &&
                   ` · took ${formatDuration(durationMs(run)!, { precision: "seconds" })}`}
                 {run.tokens != null && run.tokens > 0 && ` · ${formatTokens(run.tokens)} tokens`}
-                {run.output && (
+                {run.conversationId && (
                   <>
                     {" · "}
-                    <span className="align-middle">{markdownToPlainText(run.output)}</span>
+                    <Link
+                      to={`/traces/${run.conversationId}`}
+                      className="underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      View trace
+                    </Link>
                   </>
                 )}
                 {run.error && (
@@ -84,6 +90,11 @@ export function RecentRuns({ runs }: { runs: RoutineRun[] }) {
                   </>
                 )}
               </p>
+              {run.output && (
+                <div className="chat-md code-md line-clamp-2 w-full min-w-0 text-muted-foreground">
+                  <Markdown>{run.output}</Markdown>
+                </div>
+              )}
             </li>
           ))}
         </ul>

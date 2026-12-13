@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@groot/ui/button";
 import { ErrorState } from "@groot/ui/empty-state";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import type { Resource } from "../queries/resource";
 
 interface ResourceViewProps<T> {
@@ -30,7 +31,7 @@ export function ResourceView<T>({
     );
   }
   if (resource.status === "loading") {
-    return loading ?? <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>;
+    return loading ?? <SkeletonList />;
   }
   return children(resource.data);
 }

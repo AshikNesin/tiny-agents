@@ -77,11 +77,11 @@ function Header({
 }) {
   const place = projectName ?? row?.cwd?.split("/").findLast(Boolean);
   return (
-    <header className="border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
+    <header className="border-border flex h-13 shrink-0 items-center gap-2 border-b px-2 sm:px-3">
       <Button
         variant="ghost"
         size="icon-sm"
-        className="lg:hidden"
+        className="shrink-0 lg:hidden"
         aria-label="All threads"
         render={<Link to="/code" />}
       >

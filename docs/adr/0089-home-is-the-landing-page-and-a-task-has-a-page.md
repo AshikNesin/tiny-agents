@@ -1,6 +1,6 @@
 # ADR 0089: Home is the landing page, and a task has a page with its code inline
 
-- Status: **accepted** (builds on [0088](0088-a-task-is-handed-work-with-its-own-thread.md))
+- Status: **accepted** (builds on [0088](0088-a-task-is-handed-work-with-its-own-thread.md); amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): the thread is drawn by the chat's transcript and composer)
 - Date: 2026-12-13
 
 ## Context

@@ -16,7 +16,8 @@ import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { complexWorker } from "../code/code.bots";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
-import { createBot } from "../bots/bots.service";
+import { createBot, getBot } from "../bots/bots.service";
+import { rememberApproval, withPickedTools, type ApprovalChoice } from "../bots/chats.service";
 import { ownerUserId } from "../people/people.service";
 import type { SideCaller } from "../bots/side-call";
 import { routeRequest, type RecentTask, type RouteCandidate } from "./tasks.router";
@@ -49,6 +50,7 @@ type TaskWorkRuntime = Pick<
   | "pendingQuestions"
   | "decideApproval"
   | "answerQuestions"
+  | "abort"
 >;
 
 export interface TasksHost {
@@ -429,20 +431,47 @@ async function startWithReply(host: TasksHost, row: TaskRow, text: string): Prom
   return viewTask(await requireTask(row.id), host.runtime);
 }
 
-export async function replyToTask(host: TasksHost, id: string, text: string): Promise<TaskData> {
+export interface TaskReply {
+  text: string;
+  attachments?: string[];
+  tools?: string[];
+  whenBusy?: "steer" | "followUp";
+}
+
+export async function replyToTask(
+  host: TasksHost,
+  id: string,
+  input: TaskReply,
+): Promise<TaskData> {
   const found = await requireTask(id);
-  if (found.conversationId === null) return startWithReply(host, found, text);
+  if (found.conversationId === null) {
+    if (input.attachments?.length) {
+      throw Boom.conflict("Files can be sent once the bot has started on this task");
+    }
+    return startWithReply(host, found, input.text);
+  }
   const row = await delegated(id);
   if (row.status === "done") await updateTask(id, { status: "in_progress" });
   await recordTaskWork(id, { trouble: null, waitingFor: null, closeProposed: false });
   await submitToBot(
     row.botId,
-    { requestId: `task:${id}:${createId()}`, text: text.trim(), whenBusy: "steer" },
+    {
+      requestId: `task:${id}:${createId()}`,
+      text: await withPickedTools(row.botId, input.text.trim(), input.tools),
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      whenBusy: input.whenBusy ?? "steer",
+    },
     host.runtime,
     { ownConversationId: row.conversationId },
   );
   announceTasksChanged();
   return viewTask(await requireTask(id), host.runtime);
+}
+
+export async function stopTask(host: TasksHost, id: string): Promise<void> {
+  const row = await delegated(id);
+  await host.runtime.abort(conversationRef(row.conversationId));
+  announceTasksChanged();
 }
 
 function approvalPreview(args: Record<string, unknown>): string {
@@ -479,23 +508,25 @@ export async function readTaskThread(host: TasksHost, id: string): Promise<TaskT
         ? []
         : [
             {
-              id: message.id,
+              ...message,
               role: message.role,
               text:
-                message.status === "error" ? message.error || "The model failed." : message.text,
-              createdAt: message.createdAt,
+                message.role === "assistant" && message.status !== "error"
+                  ? splitReply(message.text).text
+                  : message.text,
               failed: message.status === "error",
               tools: (message.toolCalls ?? []).map((call) => gatedCall(call).name),
             },
           ],
     )
-    .filter((message) => message.text.trim() !== "" || message.tools.length > 0)
-    .slice(-THREAD_MESSAGES)
-    .map((message) =>
-      message.role === "assistant" && !message.failed
-        ? { ...message, text: splitReply(message.text).text }
-        : message,
-    );
+    .filter(
+      (message) =>
+        message.text.trim() !== "" ||
+        message.tools.length > 0 ||
+        (message.attachments?.length ?? 0) > 0 ||
+        message.failed,
+    )
+    .slice(-THREAD_MESSAGES);
   return { messages, waits: waitsIn(state), busy: state.busy };
 }
 
@@ -503,11 +534,19 @@ export async function decideTaskApproval(
   host: TasksHost,
   id: string,
   taskId: number,
-  decision: "approved" | "denied",
+  choice: ApprovalChoice & { grant?: boolean },
 ): Promise<void> {
   const row = await delegated(id);
+  const ref = conversationRef(row.conversationId);
+  await rememberApproval(await getBot(row.botId), choice, async () =>
+    (await host.runtime.readChat(ref)).messages
+      .flatMap((message) => message.toolCalls ?? [])
+      .find((call) => call.taskId === taskId),
+  );
   await onOwnerWait(() =>
-    host.runtime.decideApproval(conversationRef(row.conversationId), taskId, decision),
+    choice.grant
+      ? host.runtime.decideApproval(ref, taskId, choice.decision, { grant: true })
+      : host.runtime.decideApproval(ref, taskId, choice.decision),
   );
   announceTasksChanged();
 }

@@ -35,7 +35,9 @@ export function SkillInstructions({
           <TabsContent value="preview" className="mt-4">
             <div className="min-h-72 rounded-lg border p-4 text-sm">
               {form.body.trim() ? (
-                <Markdown>{form.body}</Markdown>
+                <div className="chat-md min-w-0 text-sm">
+                  <Markdown>{form.body}</Markdown>
+                </div>
               ) : (
                 <p className="text-muted-foreground text-sm">Nothing to preview yet.</p>
               )}

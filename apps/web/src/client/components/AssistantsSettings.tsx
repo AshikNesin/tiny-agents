@@ -5,6 +5,7 @@ import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { mcpService } from "@groot/shell/services/mcp";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
@@ -182,7 +183,13 @@ export function AssistantsSettings() {
           {assistants.loadError}
         </p>
       ) : assistants.status === "loading" ? (
-        <p className="text-muted-foreground px-5 py-6 text-center text-sm">Loading…</p>
+        <SkeletonList
+          label="Loading assistants"
+          rows={2}
+          leading="circle"
+          secondaryLine
+          trailing={false}
+        />
       ) : assistants.data.length === 0 ? (
         <EmptyState
           icon={Bot}

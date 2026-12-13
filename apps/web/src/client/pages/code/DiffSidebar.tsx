@@ -1,3 +1,4 @@
+import { PaneTabs } from "../../components/PaneTabs";
 import type { ReactNode } from "react";
 import { Files, ListFilter, MessagesSquare, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Button } from "@groot/ui";
@@ -44,33 +45,25 @@ export function Sidebar({
   footer: ReactNode;
   children: ReactNode;
 }) {
-  const tabButton = (value: "files" | "comments", label: string, icon: ReactNode) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={tab === value}
-      aria-label={label}
-      title={label}
-      onClick={() => onTab(value)}
-      className={cn(
-        "hover:text-foreground flex h-7 items-center gap-1 rounded-md px-1.5 text-xs",
-        tab === value ? "text-foreground bg-muted" : "text-muted-foreground",
-      )}
-    >
-      {icon}
-      {value === "comments" && commentCount > 0 && (
-        <span className="tabular-nums">{commentCount}</span>
-      )}
-    </button>
-  );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-1 px-2">
-        <div role="tablist" aria-label="Sidebar" className="flex items-center gap-0.5">
-          {tabButton("files", "Files", <Files className="size-4" />)}
-          {tabButton("comments", "Comments", <MessagesSquare className="size-4" />)}
-        </div>
-        <span className="flex-1" />
+        <PaneTabs
+          label="Sidebar"
+          value={tab}
+          onChange={onTab}
+          tabs={[
+            { key: "files", name: "Files", label: "", lead: <Files className="size-4" /> },
+            {
+              key: "comments",
+              name: "Comments",
+              label: "",
+              lead: <MessagesSquare className="size-4" />,
+              trail:
+                commentCount > 0 ? <span className="tabular-nums">{commentCount}</span> : undefined,
+            },
+          ]}
+        />
         {tab === "files" && (
           <>
             <Button

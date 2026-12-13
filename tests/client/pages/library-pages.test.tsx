@@ -1,0 +1,241 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The library pages (skills, connections, vault) use the app's shared pieces:
+ * link rows, the shared confirm dialog, the shared "Used by bots" section and
+ * an error state with Retry.
+ */
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router-dom";
+import { GrootUIProvider } from "@groot/ui";
+import { SkillsPage } from "@/pages/skills/Skills";
+import { SkillDetail } from "@/pages/skills/SkillDetail";
+import { ConnectionDetail } from "@/pages/connections/ConnectionDetail";
+import { VaultItemDetail } from "@/pages/vault/VaultItemDetail";
+import { StepUpProvider } from "@/components/vault/StepUp";
+import { StagedAttachment } from "@/components/Attachments";
+import { useBotsStore } from "@/store/bots";
+import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { Skill } from "../../../apps/web/src/shared/api/skills";
+import type { Connection } from "../../../apps/web/src/shared/api/connections";
+import { FIXED_NOW } from "../../test-clock";
+import { ApiFailure, fakeApi } from "../fakes/api";
+import { AppQueryProvider } from "../query-provider";
+
+vi.mock("@/lib/sse", async () => (await import("../fakes/sse")).sseModule);
+
+let api: ReturnType<typeof fakeApi>;
+
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+const user = userEvent.setup();
+const bot = (id: string, name: string): BotListEntry => ({
+  id,
+  conversationId: `c-${id}`,
+  name,
+  description: "",
+  modelId: null,
+  lastMessagePreview: null,
+  lastActivityAt: FIXED_NOW,
+  lastReadAt: null,
+  unread: false,
+  replying: false,
+  approvals: 0,
+  questions: 0,
+  pinnedAt: null,
+  projectId: null,
+});
+const BOTS = [bot("b1", "Helper Bot"), bot("b2", "Journal Bot")];
+
+const skill: Skill = {
+  id: "s1",
+  name: "deploy",
+  description: "Deploy the app",
+  body: "Run it.",
+  files: [],
+  source: "manual",
+  sourceUrl: null,
+  allBots: false,
+  botIds: ["b1"],
+  revision: 1,
+  createdAt: "2026-10-01T00:00:00.000Z",
+  updatedAt: "2026-10-01T00:00:00.000Z",
+};
+
+const connection: Connection = {
+  id: "c1",
+  name: "Notion",
+  slug: "notion",
+  url: "https://mcp.notion.example",
+  transport: "streamable-http",
+  authType: "none",
+  headerName: null,
+  hasSecret: false,
+  secretRef: null,
+  tools: [],
+  allBots: false,
+  botIds: ["b1", "b2"],
+  status: "connected",
+  createdAt: "2026-10-01T00:00:00.000Z",
+};
+
+beforeEach(() => {
+  api = fakeApi();
+  api.get("/bots", () => BOTS);
+});
+
+function renderSkillDetail() {
+  api.get("/skills", (): Skill[] => [skill]);
+  api.get("/skills/:id", () => skill);
+  const router = createMemoryRouter(
+    [
+      { path: "/skills/:id", element: <SkillDetail id="s1" /> },
+      { path: "/skills", element: <p>skills list</p> },
+    ],
+    { initialEntries: ["/skills/s1"] },
+  );
+  render(
+    <AppQueryProvider>
+      <GrootUIProvider>
+        <RouterProvider router={router} />
+      </GrootUIProvider>
+    </AppQueryProvider>,
+  );
+}
+
+function renderConnectionDetail() {
+  useBotsStore.setState({ bots: BOTS, loading: false });
+  api.get("/connections/:id", () => connection);
+  render(
+    <AppQueryProvider>
+      <MemoryRouter>
+        <GrootUIProvider>
+          <StepUpProvider>
+            <ConnectionDetail id="c1" />
+          </StepUpProvider>
+        </GrootUIProvider>
+      </MemoryRouter>
+    </AppQueryProvider>,
+  );
+}
+
+describe("skills list", () => {
+  it("lists each skill as a link to its page, so it can open in a new tab", async () => {
+    api.get("/skills", () => [skill]);
+    render(
+      <AppQueryProvider>
+        <MemoryRouter>
+          <GrootUIProvider>
+            <SkillsPage />
+          </GrootUIProvider>
+        </MemoryRouter>
+      </AppQueryProvider>,
+    );
+    const row = await screen.findByRole("link", { name: /deploy/ });
+    expect(row.getAttribute("href")).toBe("/skills/s1");
+  });
+});
+
+describe("skill page", () => {
+  it("asks in the shared confirm dialog before deleting, and Cancel keeps the skill", async () => {
+    api.delete("/skills/:id", () => ({ deleted: true }));
+    renderSkillDetail();
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Delete skill?")).toBeTruthy();
+    expect(
+      within(dialog).getByText(`1 bot uses "deploy" and will lose access. This can't be undone.`),
+    ).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await settle();
+    expect(api.sent("DELETE", "/skills/s1")).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await settle();
+    expect(api.sent("DELETE", "/skills/s1")).toHaveLength(1);
+    expect(await screen.findByText("skills list")).toBeTruthy();
+  });
+
+  it("lists the bots as rows like a connection does, counting the bots that use it", async () => {
+    renderSkillDetail();
+    await screen.findByLabelText("Use deploy with Helper Bot");
+    expect(screen.getByText("1 bot")).toBeTruthy();
+    const rows = screen
+      .getAllByRole("listitem")
+      .filter((row) => (row.textContent ?? "").endsWith("Bot"));
+    expect(rows.map((row) => row.textContent)).toEqual(["Helper Bot", "Journal Bot"]);
+  });
+});
+
+describe("connection page", () => {
+  it("asks in the shared confirm dialog before removing the connection", async () => {
+    api.delete("/connections/:id", () => ({ deleted: true }));
+    api.post("/vault/step-up", () => ({ token: "step-up-1", expiresAt: Date.now() + 300_000 }));
+    renderConnectionDetail();
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Remove connection?")).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        `2 bots will lose these tools. "Notion" will be permanently removed.`,
+      ),
+    ).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await user.type(await screen.findByLabelText("Password"), "hunter2");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await settle();
+    expect(api.sent("DELETE", "/connections/c1")).toHaveLength(1);
+  });
+
+  it("shows the bots using it under one shared section", async () => {
+    renderConnectionDetail();
+    await screen.findByLabelText("Use Notion tools in Journal Bot");
+    expect(screen.getByText("2 bots")).toBeTruthy();
+  });
+});
+
+describe("vault item page", () => {
+  it("offers Retry when the item fails to load", async () => {
+    api.get("/vault/items/:handle", () => {
+      throw new ApiFailure(500, "vault offline");
+    });
+    render(
+      <AppQueryProvider>
+        <MemoryRouter>
+          <GrootUIProvider>
+            <StepUpProvider>
+              <VaultItemDetail handle="github" />
+            </StepUpProvider>
+          </GrootUIProvider>
+        </MemoryRouter>
+      </AppQueryProvider>,
+    );
+    expect(await screen.findByText("Couldn't load the item")).toBeTruthy();
+    expect(screen.getByText("vault offline")).toBeTruthy();
+    const before = api.sent("GET", "/vault/items/github").length;
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await settle();
+    expect(api.sent("GET", "/vault/items/github").length).toBe(before + 1);
+  });
+});
+
+describe("staged attachment", () => {
+  it("announces an upload in progress with the shared spinner", () => {
+    render(
+      <AppQueryProvider>
+        <StagedAttachment
+          attachment={{ key: "k1", name: "notes.pdf", status: "uploading" }}
+          onRemove={() => {}}
+        />
+      </AppQueryProvider>,
+    );
+    expect(screen.getByRole("status", { name: "Uploading notes.pdf" })).toBeTruthy();
+  });
+});

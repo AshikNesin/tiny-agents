@@ -1,25 +1,35 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Code2, RotateCcw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Code2, Menu, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
+import { useConfirm } from "@groot/ui/primitives";
 import { Button } from "@groot/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
-import { EmptyState } from "@groot/ui/empty-state";
-import { Textarea } from "@groot/ui/textarea";
-import { cn } from "@groot/ui/lib/utils";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import type { Task } from "../../../shared/api/tasks";
 import { CODE_ENGINES, taskStateLabels, type CodeEngine } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { errorMessage } from "../../lib/errors";
-import { Markdown } from "../../lib/markdown";
-import { toolLabel } from "../../lib/tool-call-text";
-import { useToolLabels } from "../../lib/use-tool-labels";
+import { ChatComposer } from "../../components/ChatComposer";
+import { ChatScrollerProvider } from "../../components/ChatSessionTranscript";
+import { Transcript } from "../../components/Transcript";
+import { Message } from "../../components/ui/message";
+import { MessageScrollerItem } from "../../components/ui/message-scroller";
+import { Spinner } from "../../components/ui/spinner";
+import { TypingIndicator } from "../../components/ui/transcript-parts";
+import { TASK_THREAD } from "../../lib/chat-mode";
+import { chatTimeline } from "../../lib/chat-timeline";
+import { taskDraftKey } from "../../lib/composer-browser";
 import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { TaskCode } from "./TaskCode";
-import { TaskWaits } from "./TaskWaits";
+import { PaneBar, PaneTabs } from "../../components/PaneTabs";
+import { useTaskOwnerActions } from "./TaskWaits";
 import { WatchHook } from "./WatchHook";
+import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
+import { useUiStore } from "../../store/ui";
 
 const THREAD = "thread";
 
@@ -37,12 +47,22 @@ export function TaskPage() {
   return (
     <div className="flex h-full items-center justify-center p-6">
       {resource.status === "loading" ? (
-        <p className="text-muted-foreground text-sm">Loading…</p>
+        <Spinner />
+      ) : resource.status === "failed" && !resource.latest ? (
+        <ErrorState
+          title="Couldn't load this task"
+          description={resource.loadError}
+          action={
+            <Button variant="outline" onClick={() => void resource.refresh()}>
+              Retry
+            </Button>
+          }
+        />
       ) : (
         <EmptyState
           icon={Check}
           title="This task is gone"
-          description={resource.loadError ?? "It was deleted, or the link is wrong."}
+          description="It was deleted, or the link is wrong."
           action={
             <Button variant="outline" render={<Link to="/tasks" />}>
               Back to Home
@@ -92,7 +112,18 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
     }
   };
 
+  const confirm = useConfirm();
+  const setMobileOpen = useUiStore((state) => state.setMobileOpen);
   const remove = async () => {
+    const confirmed = await confirm({
+      title: `Delete "${task.title}"?`,
+      description: task.bot
+        ? "The task and its thread are deleted. Code it started stays in Code."
+        : "The task is permanently deleted.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await mutations.remove.mutateAsync(task.id);
       navigate("/tasks");
@@ -104,15 +135,26 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
-        <Link
-          to="/tasks"
-          aria-label="Back to Home"
-          className="text-muted-foreground hover:text-foreground"
+      <header className="border-border flex min-h-13 shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1.5 sm:px-3">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0 md:hidden"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open menu"
         >
-          <ArrowLeft className="size-4" />
-        </Link>
-        <div className="min-w-0 flex-1">
+          <Menu />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label="Back to Home"
+          render={<Link to="/tasks" />}
+        >
+          <ArrowLeft />
+        </Button>
+        <div className="min-w-0 flex-1 px-1">
           <h1 className="truncate text-sm font-medium">{task.title}</h1>
           <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
             <MachineStatusBadge status={task.state} labels={taskStateLabels} />
@@ -159,12 +201,12 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
         {task.origin === "watch" && <WatchHook taskId={task.id} />}
         <Button
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           className="text-destructive"
           aria-label="Delete task"
           onClick={() => void remove()}
         >
-          <Trash2 className="size-4" />
+          <Trash2 />
         </Button>
         {done ? (
           <Button variant="outline" size="sm" onClick={() => void setStatus("in_progress")}>
@@ -178,46 +220,28 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
       </header>
 
       {task.code.length > 0 && (
-        <div
-          role="tablist"
-          aria-label="Parts of this task"
-          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5"
-        >
-          {[{ key: THREAD, label: "Thread", running: false, attention: null as string | null }]
-            .concat(
-              task.code.map((code) => ({
+        <PaneBar>
+          <PaneTabs
+            label="Parts of this task"
+            value={run?.threadId ?? THREAD}
+            onChange={setView}
+            tabs={[
+              { key: THREAD, label: "Thread" },
+              ...task.code.map((code) => ({
                 key: code.threadId,
                 label: code.title,
-                running: code.running,
-                attention: code.attention,
-              })),
-            )
-            .map((part) => (
-              <button
-                key={part.key}
-                type="button"
-                role="tab"
-                aria-selected={(run?.threadId ?? THREAD) === part.key}
-                onClick={() => setView(part.key)}
-                className={cn(
-                  "inline-flex max-w-64 shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium",
-                  (run?.threadId ?? THREAD) === part.key
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {part.key !== THREAD && <Code2 className="size-3.5 shrink-0" aria-hidden />}
-                <span className="truncate">{part.label}</span>
-                {part.attention ? (
-                  <span className="text-warning shrink-0" title={part.attention}>
+                lead: <Code2 className="size-3.5 shrink-0" aria-hidden />,
+                trail: code.attention ? (
+                  <span className="text-warning shrink-0 text-xs" title={code.attention}>
                     Needs you
                   </span>
-                ) : (
-                  part.running && <span className="text-info shrink-0">Running</span>
-                )}
-              </button>
-            ))}
-        </div>
+                ) : code.running ? (
+                  <span className="text-info shrink-0 text-xs">Running</span>
+                ) : undefined,
+              })),
+            ]}
+          />
+        </PaneBar>
       )}
 
       <div className="min-h-0 flex-1">
@@ -234,115 +258,143 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
   const thread = useTaskThread(task.id);
   const { refresh } = thread;
-  const mutations = useTaskMutations();
-  const labels = useToolLabels();
-  const [reply, setReply] = useState("");
-  const [sending, setSending] = useState(false);
-  const botName = task.bot?.name ?? "The bot";
-  const done = task.status === "done";
-
-  const changed = async () => {
+  const changed = useCallback(async () => {
     await Promise.all([refresh(), onChanged()]);
-  };
+  }, [refresh, onChanged]);
+  const actions = useTaskOwnerActions(task, changed);
+  const timeline = useMemo(
+    () => chatTimeline(thread.latest?.messages ?? [], []),
+    [thread.latest?.messages],
+  );
+  const busy = thread.latest?.busy ?? false;
+  const botName = task.bot?.name ?? "The bot";
 
-  const send = async () => {
-    const text = reply.trim();
-    if (!text || sending) return;
-    setSending(true);
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {task.trouble && (
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-3 sm:px-6">
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertTitle>It went wrong</AlertTitle>
+            <AlertDescription>{task.trouble}</AlertDescription>
+          </Alert>
+        </div>
+      )}
+      <ChatScrollerProvider mode={TASK_THREAD}>
+        <div className="relative min-h-0 flex-1">
+          {thread.status === "loading" ? (
+            <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
+              <Spinner className="size-5" />
+            </div>
+          ) : thread.status === "failed" && timeline.length === 0 ? (
+            <ErrorState
+              title="Couldn't load the thread"
+              description={thread.loadError}
+              action={
+                <Button variant="outline" onClick={() => void refresh()}>
+                  Retry
+                </Button>
+              }
+            />
+          ) : (
+            <Transcript
+              botName={botName}
+              timeline={timeline}
+              pages={NO_OLDER_PAGES}
+              actions={actions}
+              contentTestId={TASK_THREAD.contentTestId}
+              tail={
+                busy && (
+                  <MessageScrollerItem messageId="typing">
+                    <Message>
+                      <TypingIndicator label={`${botName} is working`} />
+                    </Message>
+                  </MessageScrollerItem>
+                )
+              }
+            />
+          )}
+        </div>
+      </ChatScrollerProvider>
+      {task.bot && (task.conversationId || task.trouble) && (
+        <TaskComposer task={task} botId={task.bot.id} busy={busy} onChanged={changed} />
+      )}
+    </div>
+  );
+}
+
+const NO_OLDER_PAGES = { hasMore: false, loadingOlder: false, loadOlder: () => undefined };
+
+function TaskComposer({
+  task,
+  botId,
+  busy,
+  onChanged,
+}: {
+  task: Task;
+  botId: string;
+  busy: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const mutations = useTaskMutations();
+  const bot = useBotsStore((s) => s.fullBots[botId]);
+  const loadBot = useBotsStore((s) => s.loadBot);
+  const models = useBotsStore((s) => s.models);
+  const defaultModel = useBotsStore((s) => s.defaultModel);
+  const canAnswer = useBotsStore((s) => s.canAnswer);
+  const openEditBot = useUiStore((s) => s.openEditBot);
+  useEffect(() => {
+    void loadBot(botId).catch((error: unknown) =>
+      toast.error(errorMessage(error, "Failed to load the bot")),
+    );
+  }, [botId, loadBot]);
+  if (!bot) return null;
+
+  const send = async (submission: OwnerSubmission): Promise<OwnerSendOutcome> => {
     try {
-      await mutations.reply.mutateAsync({ id: task.id, text });
-      setReply("");
-      await changed();
+      await mutations.reply.mutateAsync({
+        id: task.id,
+        text: submission.body,
+        ...(submission.attachments.length > 0
+          ? { attachments: submission.attachments.map((ref) => ref.uploadId) }
+          : {}),
+        ...(submission.tools ? { tools: submission.tools } : {}),
+        whenBusy: submission.whenBusy,
+      });
+      await onChanged();
+      return "sent";
     } catch (error) {
       toast.error(errorMessage(error, "Failed to send your reply"));
-    } finally {
-      setSending(false);
+      return "kept";
+    }
+  };
+  const stop = async () => {
+    try {
+      await mutations.stop.mutateAsync(task.id);
+      await onChanged();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to stop the bot"));
     }
   };
 
-  const messages = thread.latest?.messages ?? [];
-  const waits = thread.latest?.waits ?? [];
-
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-3 px-4 py-3">
-      {task.trouble && (
-        <p role="alert" className="bg-destructive/10 shrink-0 rounded-lg px-3 py-2 text-sm">
-          {task.trouble}
-        </p>
-      )}
-
-      <div aria-label="Task thread" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-        {thread.status === "loading" ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">Loading…</p>
-        ) : thread.status === "failed" && messages.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">{thread.loadError}</p>
-        ) : (
-          messages.map((message) =>
-            message.role === "user" ? (
-              <p
-                key={message.id}
-                className="bg-muted ml-auto max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"
-              >
-                {message.text}
-              </p>
-            ) : (
-              <div
-                key={message.id}
-                className={cn(
-                  "min-w-0 text-sm [overflow-wrap:anywhere]",
-                  message.failed && "text-destructive",
-                )}
-              >
-                {message.tools.length > 0 && (
-                  <p className="text-muted-foreground mb-1 text-xs">
-                    {message.tools.map((tool) => toolLabel(labels, tool)).join(" · ")}
-                  </p>
-                )}
-                {message.text && <Markdown>{message.text}</Markdown>}
-              </div>
-            ),
-          )
-        )}
-        <TaskWaits task={task} waits={waits} onChanged={changed} />
-        {thread.latest?.busy && waits.length === 0 && (
-          <p className="text-muted-foreground text-sm" aria-live="polite">
-            {botName} is working…
-          </p>
-        )}
-      </div>
-
-      {task.bot && (task.conversationId || task.trouble) && (
-        <form
-          className="flex shrink-0 items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send();
-          }}
-        >
-          <Textarea
-            value={reply}
-            onChange={(event) => setReply(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void send();
-              }
-            }}
-            rows={2}
-            placeholder={
-              done
-                ? `Reply to reopen it with ${botName}`
-                : task.conversationId
-                  ? `Reply to ${botName}`
-                  : `Tell ${botName} what to do about it`
-            }
-            aria-label="Reply on this task"
-          />
-          <Button type="submit" disabled={!reply.trim() || sending} aria-label="Send reply">
-            <Send className="size-4" />
-          </Button>
-        </form>
-      )}
-    </div>
+    <ChatComposer
+      bot={bot}
+      model={models.find((m) => m.id === (bot.modelId ?? defaultModel))}
+      canAnswer={canAnswer}
+      busy={busy}
+      onSend={send}
+      onStop={stop}
+      onEditBot={() => void openEditBot(bot.id)}
+      draftKey={taskDraftKey(task.id)}
+      mentions={false}
+      placeholder={
+        task.status === "done"
+          ? `Reply to reopen it with ${bot.name}`
+          : task.conversationId
+            ? `Reply to ${bot.name}`
+            : `Tell ${bot.name} what to do about it`
+      }
+    />
   );
 }

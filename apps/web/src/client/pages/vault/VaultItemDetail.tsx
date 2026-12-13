@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Copy, Eye, EyeOff, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
 import { Card, CardContent } from "@groot/ui/card";
@@ -14,7 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { EmptyState } from "@groot/ui/empty-state";
+import { ErrorState } from "@groot/ui/empty-state";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Field } from "@groot/ui/form";
 import { listRowClass } from "@groot/ui/list-row";
 import { monoClass } from "@groot/ui/typography";
@@ -240,11 +241,14 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   if (resource.status === "failed") {
     return (
       <PageLayout title="Vault item" backTo="/vault" maxWidth="4xl">
-        <EmptyState
-          icon={TriangleAlert}
+        <ErrorState
           title="Couldn't load the item"
           description={resource.loadError}
-          variant="destructive"
+          action={
+            <Button variant="outline" onClick={() => void refresh()}>
+              Retry
+            </Button>
+          }
         />
       </PageLayout>
     );
@@ -252,7 +256,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   if (!detail || !policy) {
     return (
       <PageLayout title="Vault item" backTo="/vault" maxWidth="4xl">
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        <SkeletonList />
       </PageLayout>
     );
   }

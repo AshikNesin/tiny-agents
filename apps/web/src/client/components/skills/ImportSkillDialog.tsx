@@ -123,7 +123,9 @@ export function ImportSkillDialog({
               <div className="max-h-64 space-y-2 overflow-y-auto">
                 <div className="rounded-lg border p-4 text-sm">
                   {preview.body.trim() ? (
-                    <Markdown>{preview.body}</Markdown>
+                    <div className="chat-md min-w-0 text-sm">
+                      <Markdown>{preview.body}</Markdown>
+                    </div>
                   ) : (
                     <p className="text-muted-foreground text-sm">No instructions body.</p>
                   )}

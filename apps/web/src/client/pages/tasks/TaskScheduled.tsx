@@ -1,3 +1,5 @@
+import { listRowClass } from "@groot/ui/list-row";
+import { cn } from "@groot/ui/lib/utils";
 import { Link } from "react-router-dom";
 import { CalendarClock } from "lucide-react";
 import { Card } from "@groot/ui/card";
@@ -26,10 +28,10 @@ export function TaskScheduled({ routines }: { routines: Routine[] }) {
       <ul role="list" aria-label="Scheduled work" className="divide-y">
         {routines.map((routine) => (
           <li key={routine.id}>
-            <Link to="/routines" className="hover:bg-muted/40 flex items-start gap-3 px-4 py-3">
+            <Link to="/routines" className={cn(listRowClass, "items-start")}>
               <CalendarClock className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] leading-6 [overflow-wrap:anywhere]">
+                <span className="block text-sm leading-6 [overflow-wrap:anywhere]">
                   {routine.name}
                 </span>
                 <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">

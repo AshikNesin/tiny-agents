@@ -13,20 +13,30 @@ import { fakeApi } from "../fakes/api";
 import { signedInAs } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";
 
+function mountEmpty() {
+  useBotsStore.setState({ bots: [], loading: false });
+  useUiStore.setState({ mobileOpen: false, botDialogOpen: false });
+  signedInAs(fakeApi(), "owner");
+  render(
+    <MemoryRouter initialEntries={["/chats"]}>
+      <Routes>
+        <Route path="/chats" element={<ChatWorkspace />} />
+      </Routes>
+    </MemoryRouter>,
+    { wrapper: AppQueryProvider },
+  );
+}
+
 describe("Chats with no bots yet", () => {
+  it("opens the new-bot dialog from the empty state", async () => {
+    mountEmpty();
+    expect(screen.getByText("No bots yet")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Create your first bot" }));
+    expect(useUiStore.getState().botDialogOpen).toBe(true);
+  });
+
   it("still offers the menu button, so the rest of the app is reachable", async () => {
-    useBotsStore.setState({ bots: [], loading: false });
-    useUiStore.setState({ mobileOpen: false });
-    signedInAs(fakeApi(), "owner");
-    render(
-      <MemoryRouter initialEntries={["/chats"]}>
-        <Routes>
-          <Route path="/chats" element={<ChatWorkspace />} />
-        </Routes>
-      </MemoryRouter>,
-      { wrapper: AppQueryProvider },
-    );
-    expect(screen.getByRole("heading", { name: "Create your first bot" })).toBeTruthy();
+    mountEmpty();
     await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
     expect(useUiStore.getState().mobileOpen).toBe(true);
   });

@@ -377,7 +377,8 @@ describe("Code settings", () => {
     }));
     renderAt("/settings/projects");
     const group = await screen.findByRole("region", { name: "Amp" });
-    expect(within(group).getByRole("status")).toHaveTextContent("Checking…");
+    expect(await within(group).findByText("Checking…")).toHaveAttribute("role", "status");
+    await waitFor(() => expect(within(group).queryByLabelText("Loading settings")).toBeNull());
     await userEvent.click(within(group).getByRole("button", { name: "Check connection" }));
     await waitFor(() =>
       expect(within(group).getByRole("status")).toHaveTextContent(

@@ -14,8 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { EmptyState } from "@groot/ui/empty-state";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { listRowClass } from "@groot/ui/list-row";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
@@ -299,11 +300,9 @@ export function VaultList() {
       }
     >
       {resource.status === "failed" ? (
-        <EmptyState
-          icon={KeyRound}
+        <ErrorState
           title="Couldn't load the vault"
           description={resource.loadError}
-          variant="destructive"
           action={
             <Button variant="outline" onClick={() => void refresh()}>
               Retry
@@ -311,7 +310,7 @@ export function VaultList() {
           }
         />
       ) : overview === null ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        <SkeletonList rows={4} secondaryLine />
       ) : (
         <>
           <Section title="Backends">

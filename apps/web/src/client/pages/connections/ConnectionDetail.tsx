@@ -1,25 +1,27 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Wrench } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Button } from "@groot/ui/button";
-import { EmptyState } from "@groot/ui/empty-state";
+import { ErrorState } from "@groot/ui/empty-state";
+import { useConfirm } from "@groot/ui/primitives";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { connectionAuth } from "../../lib/connection-auth";
 import { useConnection, useConnectionMutations, useSetConnection } from "../../queries/connections";
 import { useStepUp } from "../../components/vault/StepUp";
+import { BotsUsingSection } from "../../components/BotsUsingSection";
 import { onConnectionChange, useBotsStore } from "../../store/bots";
 import {
   ConnectionStatusBadge,
   errorMessage,
 } from "../../components/connections/connection-status";
-import { ConnectionBotsSection } from "./detail/ConnectionBotsSection";
 import { ConnectionStatusCard } from "./detail/ConnectionStatusCard";
 import { ConnectionToolsSection } from "./detail/ConnectionToolsSection";
-import { ConnectionDangerZone, RemoveConnectionDialog } from "./detail/RemoveConnection";
+import { ConnectionDangerZone, removeConnectionWarning } from "./detail/RemoveConnection";
 
 export function ConnectionDetail({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -32,12 +34,7 @@ export function ConnectionDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
   const { run } = useStepUp();
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [shownId, setShownId] = useState(id);
-  if (shownId !== id) {
-    setShownId(id);
-    setConfirmRemove(false);
-  }
+  const confirm = useConfirm();
 
   useEffect(
     () =>
@@ -121,6 +118,14 @@ export function ConnectionDetail({ id }: { id: string }) {
   };
 
   const remove = async () => {
+    if (!connection) return;
+    const confirmed = await confirm({
+      title: "Remove connection?",
+      description: removeConnectionWarning(connection),
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!confirmed) return;
     setRemoving(true);
     try {
       const removed = await run(async () => {
@@ -136,18 +141,15 @@ export function ConnectionDetail({ id }: { id: string }) {
     } catch (error) {
       toast.error(errorMessage(error, "Failed to remove connection"));
       setRemoving(false);
-      setConfirmRemove(false);
     }
   };
 
   if (resource.status === "failed") {
     return (
       <PageLayout title="Connections" maxWidth="4xl" backTo="/connections">
-        <EmptyState
-          icon={Wrench}
+        <ErrorState
           title="Couldn't load connection"
           description={resource.loadError}
-          variant="destructive"
           action={
             <>
               <Button variant="outline" render={<Link to="/connections" />}>
@@ -165,7 +167,7 @@ export function ConnectionDetail({ id }: { id: string }) {
   if (connection === null) {
     return (
       <PageLayout title="Connections" maxWidth="4xl" backTo="/connections">
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        <SkeletonList />
       </PageLayout>
     );
   }
@@ -200,19 +202,19 @@ export function ConnectionDetail({ id }: { id: string }) {
         onToggleTool={(serverName, enabled) => void toggleTool(serverName, enabled)}
       />
 
-      <ConnectionBotsSection
-        connection={connection}
+      <BotsUsingSection
+        idPrefix="connection-bot"
         bots={bots}
+        botIds={connection.botIds}
+        allBots={connection.allBots}
         onToggleBot={(botId, enable) => void toggleBot(botId, enable)}
         onSetAllBots={(allBots) => void setAllBots(allBots)}
+        checkboxLabel={(bot) => `Use ${connection.name} tools in ${bot.name}`}
+        emptyDescription="Create a bot to use these tools."
       />
 
-      <ConnectionDangerZone connection={connection} onRemove={() => setConfirmRemove(true)} />
-
-      <RemoveConnectionDialog
+      <ConnectionDangerZone
         connection={connection}
-        open={confirmRemove}
-        onOpenChange={setConfirmRemove}
         removing={removing}
         onRemove={() => void remove()}
       />

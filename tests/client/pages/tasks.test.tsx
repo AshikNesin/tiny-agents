@@ -181,7 +181,26 @@ describe("Tasks page", () => {
   it("answers a bot's approval on Home, without opening the task", async () => {
     tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
     api.get("/tasks/:id/thread", () => ({
-      messages: [],
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["pay_invoice"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "pay_invoice",
+              args: { amount: 120 },
+              status: "awaiting_approval",
+              taskId: 4,
+            },
+          ],
+        },
+      ],
       waits: [{ kind: "approval", taskId: 4, tool: "pay_invoice", preview: '{"amount":120}' }],
       busy: true,
     }));
@@ -189,9 +208,8 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    const card = await screen.findByRole("group", { name: "Travel asks to use pay_invoice" });
-    expect(within(card).getByText('{"amount":120}')).toBeInTheDocument();
-    await user.click(within(card).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(/pay_invoice|Pay invoice/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() =>
       expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
@@ -274,7 +292,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Books", pressed: false }));
+    await user.click(await screen.findByRole("radio", { name: "Books", checked: false }));
 
     expect(screen.getByText("File expenses")).toBeInTheDocument();
     expect(screen.queryByText("Renew passport")).not.toBeInTheDocument();

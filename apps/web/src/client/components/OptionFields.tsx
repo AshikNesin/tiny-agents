@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
+import { Skeleton } from "@groot/ui/loading-skeleton";
 import type { OptionCard, OptionView, PlaceSocket } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
 import { useOptions, useSaveOption } from "../queries/options";
@@ -54,7 +55,12 @@ function OptionList({
     return <p className="text-muted-foreground text-sm">{options.loadError}</p>;
   }
   if (options.status === "loading") {
-    return <p className="text-muted-foreground text-sm">Loading…</p>;
+    return (
+      <div role="status" aria-label="Loading settings" className="space-y-1.5">
+        <Skeleton className="h-3 w-20" />
+        <Skeleton className="h-9 w-full rounded-xl" />
+      </div>
+    );
   }
   const shown = pick(options.data.options);
   return (
