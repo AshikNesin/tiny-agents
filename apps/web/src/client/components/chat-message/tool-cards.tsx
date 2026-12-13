@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { Hand, KeyRound } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { gatedCall } from "@tiny-agents/agent/wire";
@@ -12,7 +12,20 @@ import {
 import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/owner-actions";
 import { useCredentialRequest } from "../../queries/vault";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
+import { Spinner } from "../ui/spinner";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@groot/ui/item";
+
+function DecisionButton({
+  pending,
+  ...props
+}: ComponentProps<typeof Button> & { pending: boolean }) {
+  return (
+    <Button size="xs" aria-busy={pending || undefined} {...props}>
+      {pending && <Spinner className="size-3" aria-hidden />}
+      {props.children}
+    </Button>
+  );
+}
 
 export function ApprovalCard({
   call,
@@ -25,14 +38,21 @@ export function ApprovalCard({
   actions: OwnerActions;
   botName: string;
 }) {
-  const { busy, run } = useOwnerDecision("Failed to answer");
+  const { busy, pending, run } = useOwnerDecision("Failed to answer", { settle: false });
   const [showFull, setShowFull] = useState(false);
-  const decide = (decision: "approved" | "denied", alwaysAllow?: string, everyBot?: boolean) =>
-    run(() =>
-      actions.decideApproval(call.taskId, decision, {
-        alwaysAllow,
-        ...(everyBot ? { everyBot } : {}),
-      }),
+  const decide = (
+    key: string,
+    decision: "approved" | "denied",
+    alwaysAllow?: string,
+    everyBot?: boolean,
+  ) =>
+    run(
+      () =>
+        actions.decideApproval(call.taskId, decision, {
+          alwaysAllow,
+          ...(everyBot ? { everyBot } : {}),
+        }),
+      key,
     );
   const text = approvalText(call, botName, labels);
   return (
@@ -69,30 +89,39 @@ export function ApprovalCard({
         <ItemDescription>Nothing runs until you answer.</ItemDescription>
       </ItemContent>
       <ItemActions className="flex flex-col items-stretch gap-1.5">
-        <Button size="xs" disabled={busy} onClick={() => decide("denied")}>
-          Deny
-        </Button>
-        <Button size="xs" variant="outline" disabled={busy} onClick={() => decide("approved")}>
-          Approve
-        </Button>
-        <Button
-          size="xs"
-          variant="ghost"
+        <DecisionButton
+          pending={pending === "deny"}
           disabled={busy}
-          onClick={() => decide("approved", gatedCall(call).name)}
+          onClick={() => decide("deny", "denied")}
+        >
+          Deny
+        </DecisionButton>
+        <DecisionButton
+          variant="outline"
+          pending={pending === "approve"}
+          disabled={busy}
+          onClick={() => decide("approve", "approved")}
+        >
+          Approve
+        </DecisionButton>
+        <DecisionButton
+          variant="ghost"
+          pending={pending === "always"}
+          disabled={busy}
+          onClick={() => decide("always", "approved", gatedCall(call).name)}
           title={text.alwaysAllowHint}
         >
           Always allow
-        </Button>
-        <Button
-          size="xs"
+        </DecisionButton>
+        <DecisionButton
           variant="ghost"
+          pending={pending === "every-bot"}
           disabled={busy}
-          onClick={() => decide("approved", gatedCall(call).name, true)}
+          onClick={() => decide("every-bot", "approved", gatedCall(call).name, true)}
           title={text.allowEveryBotHint}
         >
           Allow for every bot
-        </Button>
+        </DecisionButton>
       </ItemActions>
     </Item>
   );
@@ -107,9 +136,9 @@ export function VaultApprovalCard({
   actions: OwnerActions;
   botName: string;
 }) {
-  const { busy, run } = useOwnerDecision("Failed to answer");
-  const decide = (decision: "approved" | "denied", grant?: boolean) =>
-    run(() => actions.decideApproval(call.taskId, decision, { grant }));
+  const { busy, pending, run } = useOwnerDecision("Failed to answer", { settle: false });
+  const decide = (key: string, decision: "approved" | "denied", grant?: boolean) =>
+    run(() => actions.decideApproval(call.taskId, decision, { grant }), key);
   const text = vaultApprovalText(call, botName);
   return (
     <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg">
@@ -126,22 +155,31 @@ export function VaultApprovalCard({
         <ItemDescription>{text.description}</ItemDescription>
       </ItemContent>
       <ItemActions className="flex flex-col items-stretch gap-1.5">
-        <Button size="xs" disabled={busy} onClick={() => decide("denied")}>
+        <DecisionButton
+          pending={pending === "deny"}
+          disabled={busy}
+          onClick={() => decide("deny", "denied")}
+        >
           Deny
-        </Button>
-        <Button size="xs" variant="outline" disabled={busy} onClick={() => decide("approved")}>
+        </DecisionButton>
+        <DecisionButton
+          variant="outline"
+          pending={pending === "approve"}
+          disabled={busy}
+          onClick={() => decide("approve", "approved")}
+        >
           Approve once
-        </Button>
+        </DecisionButton>
         {call.vault.grantable && (
-          <Button
-            size="xs"
+          <DecisionButton
             variant="ghost"
+            pending={pending === "grant"}
             disabled={busy}
-            onClick={() => decide("approved", true)}
+            onClick={() => decide("grant", "approved", true)}
             title={text.grantHint}
           >
             For this chat
-          </Button>
+          </DecisionButton>
         )}
       </ItemActions>
     </Item>
