@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Boom } from "@groot/core/errors";
 import { botSelfStarts, db, tasks } from "../../db";
 import { offerAgain, selfStartLimit, type SelfStartKind } from "../../../shared/checkin";
 import { option } from "../options/options";
 import type { TaskStatus } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
-import type { TaskOrigin } from "../../../shared/task-state";
+import type { CodeEngine, TaskOrigin } from "../../../shared/task-state";
 import type { CreateTaskDTO, UpdateTaskDTO } from "./tasks.schema";
 
 export interface TaskRow {
@@ -27,6 +27,7 @@ export interface TaskRow {
   followedUpAt: Date | null;
   closeProposed: boolean;
   rank: number;
+  codeEngine: CodeEngine;
 }
 
 export interface NewTask {
@@ -44,7 +45,7 @@ export interface NewTask {
 
 export type TaskPatch = Partial<
   Pick<NewTask, "title" | "description" | "priority" | "dueAt" | "status">
->;
+> & { codeEngine?: CodeEngine };
 
 type DbTask = typeof tasks.$inferSelect;
 
@@ -70,6 +71,7 @@ function toRow(row: DbTask): TaskRow {
     followedUpAt: row.followedUpAt,
     closeProposed: row.closeProposed,
     rank: row.rank,
+    codeEngine: row.codeEngine,
   };
 }
 
@@ -171,6 +173,51 @@ export async function recordTaskWork(id: string, work: TaskWork): Promise<void> 
   await db.update(tasks).set(work).where(eq(tasks.id, id));
 }
 
+const routineTroubleKey = (routineId: string) => `routine:${routineId}:trouble`;
+
+export async function openRoutineTrouble(input: {
+  routineId: string;
+  routineName: string;
+  botId: string;
+  reason: string;
+}): Promise<TaskRow> {
+  const row = await createTask({
+    title: `Routine "${input.routineName}" went wrong`,
+    description: `Your routine "${input.routineName}" did not finish. Find out why, and fix it if you can.`,
+    botId: input.botId,
+    origin: "schedule",
+    sourceKey: routineTroubleKey(input.routineId),
+  });
+  const [updated] = await db
+    .update(tasks)
+    .set({
+      trouble: input.reason,
+      status: row.status === "done" ? "todo" : row.status,
+      completedAt: null,
+      dismissedAt: null,
+      dismissReason: null,
+      result: null,
+      closeProposed: false,
+    })
+    .where(eq(tasks.id, row.id))
+    .returning();
+  return updated ? toRow(updated) : row;
+}
+
+export async function closeRoutineTrouble(routineId: string, now: Date): Promise<boolean> {
+  const closed = await db
+    .update(tasks)
+    .set({
+      status: "done",
+      completedAt: now,
+      trouble: null,
+      result: "The routine ran fine again.",
+    })
+    .where(and(eq(tasks.sourceKey, routineTroubleKey(routineId)), ne(tasks.status, "done")))
+    .returning({ id: tasks.id });
+  return closed.length > 0;
+}
+
 export async function findTaskByConversation(conversation: string): Promise<TaskRow | undefined> {
   const row = await db.query.tasks.findFirst({ where: eq(tasks.conversationId, conversation) });
   return row ? toRow(row) : undefined;
@@ -221,6 +268,7 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<TaskRow 
     ...(patch.description !== undefined ? { description: patch.description } : {}),
     ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
     ...(patch.dueAt !== undefined ? { dueAt: patch.dueAt ?? null } : {}),
+    ...(patch.codeEngine !== undefined ? { codeEngine: patch.codeEngine } : {}),
     ...(patch.status !== undefined
       ? { status: patch.status, completedAt: completedAtOnMoveTo(patch.status) }
       : {}),

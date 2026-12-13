@@ -8,7 +8,7 @@ import { EmptyState } from "@groot/ui/empty-state";
 import { Textarea } from "@groot/ui/textarea";
 import { cn } from "@groot/ui/lib/utils";
 import type { Task } from "../../../shared/api/tasks";
-import { taskStateLabels } from "../../../shared/task-state";
+import { CODE_ENGINES, taskStateLabels, type CodeEngine } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
@@ -21,6 +21,12 @@ import { TaskCode } from "./TaskCode";
 import { TaskWaits } from "./TaskWaits";
 
 const THREAD = "thread";
+
+const ENGINE_LABELS: Record<CodeEngine, string> = {
+  auto: "Code: bot picks",
+  here: "Code: here",
+  t3: "Code: T3 Code",
+};
 
 export function TaskPage() {
   const { id } = useParams();
@@ -76,6 +82,15 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
     }
   };
 
+  const setEngine = async (codeEngine: CodeEngine) => {
+    try {
+      await mutations.update.mutateAsync({ id: task.id, input: { codeEngine } });
+      await onChanged();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to change where code runs"));
+    }
+  };
+
   const remove = async () => {
     try {
       await mutations.remove.mutateAsync(task.id);
@@ -118,6 +133,23 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
               {others.map((bot) => (
                 <SelectItem key={bot.id} value={bot.id}>
                   {bot.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {task.bot && (
+          <Select
+            value={task.codeEngine}
+            onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}
+          >
+            <SelectTrigger aria-label="Where code runs" className="h-8 w-auto text-xs">
+              <SelectValue>{ENGINE_LABELS[task.codeEngine]}</SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper">
+              {CODE_ENGINES.map((engine) => (
+                <SelectItem key={engine} value={engine}>
+                  {ENGINE_LABELS[engine]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -277,7 +309,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
         )}
       </div>
 
-      {task.bot && task.conversationId && (
+      {task.bot && (task.conversationId || task.trouble) && (
         <form
           className="flex shrink-0 items-end gap-2"
           onSubmit={(event) => {
@@ -295,7 +327,13 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
               }
             }}
             rows={2}
-            placeholder={done ? `Reply to reopen it with ${botName}` : `Reply to ${botName}`}
+            placeholder={
+              done
+                ? `Reply to reopen it with ${botName}`
+                : task.conversationId
+                  ? `Reply to ${botName}`
+                  : `Tell ${botName} what to do about it`
+            }
             aria-label="Reply on this task"
           />
           <Button type="submit" disabled={!reply.trim() || sending} aria-label="Send reply">

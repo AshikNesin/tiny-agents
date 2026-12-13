@@ -4,6 +4,9 @@ import type { StatusLabels } from "./machines/status-label";
 const TASK_ORIGINS = ["you", "bot", "suggestion", "schedule", "watch"] as const;
 export type TaskOrigin = (typeof TASK_ORIGINS)[number];
 
+export const CODE_ENGINES = ["auto", "here", "t3"] as const;
+export type CodeEngine = (typeof CODE_ENGINES)[number];
+
 const TASK_STATES = [
   "needs_you",
   "review",
@@ -29,8 +32,8 @@ export interface TaskFacts {
 export function taskState(facts: TaskFacts): TaskState {
   if (facts.status === "done") return "done";
   if (!facts.delegated) return "todo";
-  if (!facts.started) return "suggested";
   if (facts.waits > 0 || facts.trouble) return "needs_you";
+  if (!facts.started) return "suggested";
   if (facts.busy) return "working";
   if (facts.waitingFor) return "waiting";
   if (facts.result) return "review";

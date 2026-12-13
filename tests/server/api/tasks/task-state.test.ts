@@ -41,6 +41,12 @@ describe("taskState", () => {
     expect(taskState({ ...handed, started: false })).toBe("suggested");
   });
 
+  it("needs the owner when it went wrong before any bot started on it", () => {
+    expect(taskState({ ...handed, started: false, trouble: "It could not start." })).toBe(
+      "needs_you",
+    );
+  });
+
   it("stays done whatever else is true", () => {
     expect(taskState({ ...handed, status: "done", busy: true, waits: 2 })).toBe("done");
   });

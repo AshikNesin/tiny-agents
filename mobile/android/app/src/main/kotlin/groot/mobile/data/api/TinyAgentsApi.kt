@@ -323,9 +323,19 @@ class TinyAgentsApi(private val client: ApiClient) {
     suspend fun createTask(title: String, description: String = "", priority: String = "medium"): OwnerTask =
         OwnerTask.from(client.postObject("/tasks", jsonOf("title" to title, "description" to description, "priority" to priority)))
 
-    suspend fun updateTask(id: String, title: String? = null, description: String? = null, status: String? = null, priority: String? = null): OwnerTask =
+    suspend fun updateTask(
+        id: String,
+        title: String? = null,
+        description: String? = null,
+        status: String? = null,
+        priority: String? = null,
+        codeEngine: String? = null,
+    ): OwnerTask =
         OwnerTask.from(
-            client.patch("/tasks/${enc(id)}", jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority))
+            client.patch(
+                "/tasks/${enc(id)}",
+                jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority, "codeEngine" to codeEngine),
+            )
                 as? JSONObject ?: JSONObject(),
         )
 

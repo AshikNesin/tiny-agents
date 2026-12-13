@@ -19,7 +19,7 @@ import type { TaskStatus } from "../../shared/machines/task";
 import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
 import type { Autonomy } from "../../shared/autonomy";
 import type { CheckinOutcome, SelfStartKind } from "../../shared/checkin";
-import type { TaskOrigin } from "../../shared/task-state";
+import type { CodeEngine, TaskOrigin } from "../../shared/task-state";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
 import { codeProjects } from "./schema.code";
@@ -52,6 +52,7 @@ export const tasks = sqliteTable(
     closeProposed: bool("close_proposed").notNull().default(false),
     held: bool("held").notNull().default(false),
     rank: integer("rank").notNull().default(0),
+    codeEngine: text("code_engine").$type<CodeEngine>().notNull().default("auto"),
     ...timestamps,
   },
   (t) => [index("tasks_status_due_at_idx").on(t.status, t.dueAt)],

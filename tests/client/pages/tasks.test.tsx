@@ -40,6 +40,7 @@ function task(overrides: Partial<Task>): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
+    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
@@ -434,6 +435,89 @@ describe("Tasks page", () => {
     expect(await screen.findByLabelText("Brief")).toHaveTextContent(
       "1 need you · 1 ready for review · 1 waiting on someone else",
     );
+  });
+
+  const pullReview = (fields: Partial<PullReviewView> = {}): PullReviewView => ({
+    id: "r1",
+    key: "acme/site#12",
+    projectId: "p1",
+    repo: "acme/site",
+    number: 12,
+    url: "https://example.test/acme/site/pull/12",
+    title: "Fix the checkout total",
+    author: "priya",
+    headRef: "fix",
+    baseRef: "main",
+    headSha: "abc",
+    fromFork: false,
+    mine: false,
+    reviewedSha: null,
+    threadId: null,
+    codingThreadId: null,
+    worktreeThreadId: null,
+    assistant: null,
+    archived: false,
+    updatedAt: "2026-10-01T00:00:00.000Z",
+    brief: null,
+    reviewing: false,
+    findings: [],
+    ...fields,
+  });
+
+  it("approves a pull request from Home and takes it off the list", async () => {
+    tasksAre([]);
+    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
+    api.get("/code/reviews", () => [pullReview()]);
+    api.post("/code/reviews/r1/submit", () => ({ url: "https://example.test/r", comments: 0 }));
+    api.post("/code/reviews/r1/archive", () => ({ archived: true }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: 'Approve "Fix the checkout total"' }),
+    );
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/code/reviews/r1/submit").map((request) => request.body)).toEqual([
+        { event: "APPROVE" },
+      ]),
+    );
+    await waitFor(() => expect(api.sent("POST", "/code/reviews/r1/archive")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Fix the checkout total")).toBeNull());
+  });
+
+  it("asks for changes on a pull request with the summary GitHub needs", async () => {
+    tasksAre([]);
+    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
+    api.get("/code/reviews", () => [pullReview()]);
+    api.post("/code/reviews/r1/submit", () => ({ url: "https://example.test/r", comments: 0 }));
+    api.post("/code/reviews/r1/archive", () => ({ archived: true }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(
+      await screen.findByRole("button", { name: 'Request changes on "Fix the checkout total"' }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.type(within(dialog).getByRole("textbox", { name: "What to change" }), "Round it");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/code/reviews/r1/submit").map((request) => request.body)).toEqual([
+        { event: "REQUEST_CHANGES", body: "Round it" },
+      ]),
+    );
+  });
+
+  it("offers no verdict on your own pull request", async () => {
+    tasksAre([]);
+    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
+    api.get("/code/reviews", () => [pullReview({ mine: true })]);
+    mount();
+
+    const review = await section("Ready for review");
+    expect(within(review).queryByRole("button", { name: /^Approve/ })).toBeNull();
   });
 
   it("lists a pull request review beside the tasks and opens it in Code", async () => {

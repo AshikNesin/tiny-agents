@@ -8,6 +8,8 @@ import {
   tickRoutines,
 } from "../../../../apps/web/src/server/api/routines/routines.tick";
 import type { CheckFetch } from "../../../../apps/web/src/server/api/routines/routines.check";
+import { listTasks } from "../../../../apps/web/src/server/api/tasks/tasks.service";
+import { viewTasks } from "../../../../apps/web/src/server/api/tasks/tasks.view";
 import {
   closeAppRuntime,
   openAppRuntime,
@@ -265,6 +267,42 @@ describe("runs that go wrong", () => {
     const row = await routineOf(routine.id);
     expect(row).toMatchObject({ enabled: false, nextRunAt: null, blockedStreak: 3 });
     expect(row?.pausedReason).toMatch(/^Paused after 3 runs in a row went wrong\. Last: /);
+  });
+
+  it("opens one Needs-you task for the owner and closes it when a run goes well", async () => {
+    const { bot, routine } = await seedRoutine({
+      schedule: { kind: "interval", minutes: 60 },
+      model: "missing-model",
+    });
+
+    for (let hour = 0; hour < 2; hour++) {
+      const row = (await routineOf(routine.id))!;
+      await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
+      await settled(routine.id);
+    }
+
+    const open = await viewTasks(await listTasks(), runtime);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({
+      title: 'Routine "Digest" went wrong',
+      origin: "schedule",
+      state: "needs_you",
+      bot: { id: bot.id, name: "Helper" },
+      conversationId: null,
+    });
+    expect(open[0]!.trouble).toMatch(/^The run could not start: /);
+
+    await db.update(routines).set({ model: null }).where(eq(routines.id, routine.id));
+    const row = (await routineOf(routine.id))!;
+    await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
+    await until(async () => (await listTasks())[0]?.status === "done", "the task closed");
+
+    const [closed] = await viewTasks(await listTasks(), runtime);
+    expect(closed).toMatchObject({
+      state: "done",
+      trouble: null,
+      result: "The routine ran fine again.",
+    });
   });
 });
 
