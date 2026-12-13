@@ -224,4 +224,4 @@ Passkey flows need the browser (`navigator.credentials`), so drive them from
 2. Run it now with `POST /api/v1/routines/<id>/run`; a moment later
    `GET /api/v1/routines/<id>/runs` lists the run and its status.
 3. `GET /api/v1/jobs?name=routine-fire` shows the job that fires it on schedule.
-4. Open `/routines` and `/jobs` in the client to verify.
+4. Open the Scheduled tab on Home (`/tasks?tab=scheduled`) and `/jobs` in the client to verify.

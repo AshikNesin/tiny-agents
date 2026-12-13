@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, beforeEach, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { Routines } from "@/pages/routines/Routines";
+import { TaskScheduled, useScheduled } from "@/pages/tasks/TaskScheduled";
 import { GrootUIProvider } from "@groot/ui";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Deleted } from "../../../apps/web/src/shared/api/common";
@@ -95,13 +95,17 @@ function loadPage(routines: Routine[] = [routine], runs: RoutineRun[] = [run]) {
 
 const created = () => api.sent("POST", "/routines");
 
+function Scheduled() {
+  return <TaskScheduled {...useScheduled(null)} />;
+}
+
 function mount() {
   return render(
     <React.StrictMode>
       <AppQueryProvider>
         <MemoryRouter>
           <GrootUIProvider>
-            <Routines />
+            <Scheduled />
           </GrootUIProvider>
         </MemoryRouter>
       </AppQueryProvider>
@@ -128,19 +132,19 @@ async function setZone(user: ReturnType<typeof userEvent.setup>, zone: string) {
   await user.type(field, zone);
 }
 
-describe("Routines page", { timeout: 15_000 }, () => {
+describe("Scheduled work on Home", { timeout: 15_000 }, () => {
   beforeEach(() => {
     api = fakeApi();
     api.get("/bots", () => [helperBot]);
   });
 
-  it("renders upcoming runs, schedule cards, and recent executions in IST", async () => {
+  it("renders schedule cards and recent executions in IST", async () => {
     loadPage([routine, { ...routine, id: "r2", name: "evening-digest" }]);
     mount();
 
-    expect(await screen.findAllByText("Wed, 21 Oct 2026, 09:00 IST")).not.toHaveLength(0);
+    expect(await screen.findAllByText(/Next run Wed, 21 Oct 2026, 09:00 IST/)).toHaveLength(2);
     expect(screen.getAllByText("morning-digest").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday").length).toBe(4);
+    expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday").length).toBe(2);
     expect(screen.getByText(/took 1m 4s/)).toBeTruthy();
     expect(screen.getByText("sent you a message")).toBeTruthy();
     expect(screen.getByText("manual")).toBeTruthy();
@@ -209,7 +213,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     loadPage([], []);
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: /New routine/ }));
+    await user.click(await screen.findByRole("button", { name: /New schedule/ }));
     await fillBasics(user);
     await user.click(screen.getByRole("tab", { name: "Manual" }));
     expect(screen.getByText(/No clock: runs when you press Run now/)).toBeTruthy();
@@ -260,7 +264,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
-    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
 
     await fillBasics(user);
     await setZone(user, "Asia/Kolkata");
@@ -289,7 +293,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
-    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
 
     await user.click(screen.getByRole("tab", { name: "Daily" }));
     await fillBasics(user);
@@ -311,7 +315,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
-    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
 
     await user.click(await screen.findByRole("tab", { name: "Once" }));
     await setZone(user, "Asia/Kolkata");
@@ -387,23 +391,28 @@ describe("Routines page", { timeout: 15_000 }, () => {
     expect(screen.queryByText("running")).toBeNull();
   });
 
-  it("skips the Upcoming list when one routine's card already shows its next run", async () => {
+  it("deletes a schedule once the owner confirms", async () => {
     loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
-    expect(await screen.findAllByText("morning-digest")).not.toHaveLength(0);
-    expect(screen.queryByText("Upcoming")).toBeNull();
-    expect(screen.getAllByText("Helper Bot · At 09:00, Monday through Friday")).toHaveLength(1);
+    const list = await screen.findByRole("list", { name: "Scheduled work" });
+    await user.click(within(list).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(api.sent("DELETE", "/routines/r1")).toHaveLength(1));
+    expect(await screen.findByText("Routine deleted")).toBeInTheDocument();
   });
 
   it("clears an unsaved new routine when the editor is opened again", async () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
-    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
     await user.type(screen.getByLabelText("Prompt"), "leftover draft");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    await user.click(screen.getByRole("button", { name: /new routine/i }));
+    await user.click(screen.getByRole("button", { name: /new schedule/i }));
     expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe("");
   });
 
@@ -411,7 +420,7 @@ describe("Routines page", { timeout: 15_000 }, () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
-    await user.click(await screen.findByRole("button", { name: /new routine/i }));
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
 
     expect(screen.getByRole("tab", { name: "Daily" }).getAttribute("aria-selected")).toBe("true");
     await waitFor(() =>

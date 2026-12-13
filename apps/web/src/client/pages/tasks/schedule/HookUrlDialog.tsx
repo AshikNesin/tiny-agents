@@ -15,7 +15,7 @@ import { Input } from "@groot/ui/input";
 import { Switch } from "@groot/ui/switch";
 import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
-import type { Routine, RoutineHook } from "../../../shared/api/routines";
+import type { Routine, RoutineHook } from "../../../../shared/api/routines";
 
 async function copy(text: string, what: string) {
   try {

@@ -32,7 +32,7 @@ TAG=$(date -u +%Y%m%d-%H%M%S)
 OUT=data/verify-evidence/full-pass-$TAG
 
 GROUP_A="auth account-shell app-phone command-palette settings notifications passkeys tasks claude-plugin-off"
-GROUP_B="chats past-chats chat-search chat-attachments artifacts traces message-steering questions bot-settings memory message-paging"
+GROUP_B="chats past-chats chat-search chat-attachments artifacts message-steering questions bot-settings memory message-paging"
 GROUP_C="tool-permissions yolo self-improve bot-builder auto-review bot-to-bot shared-bots routines layout"
 GROUP_D="skills connections vault models storage jobs jobs-admin"
 # The two scheduled-routine journeys each wait ~2 min for a fire: their own group.

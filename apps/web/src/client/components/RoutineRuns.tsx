@@ -3,7 +3,12 @@ import { Link } from "react-router-dom";
 import { CalendarClock, ChevronDown } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import { markdownToPlainText } from "../lib/plain-text";
-import { DEFAULT_TIME_ZONE, formatIn, isTimeZone } from "../../shared/routines-schedule";
+import {
+  DEFAULT_TIME_ZONE,
+  SCHEDULED_PATH,
+  formatIn,
+  isTimeZone,
+} from "../../shared/routines-schedule";
 import { routineRunLabels } from "../../shared/machines/routine-run";
 import { MachineStatusBadge } from "./MachineStatusBadge";
 import type { RoutineRunCard } from "../lib/chat-types";
@@ -71,7 +76,7 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
           {[...runs].reverse().map((run) => (
             <RunDetail key={run.id} run={run} showName={names.size > 1} />
           ))}
-          <Link to="/routines" className="text-muted-foreground hover:text-foreground block">
+          <Link to={SCHEDULED_PATH} className="text-muted-foreground hover:text-foreground block">
             Open routines
           </Link>
         </div>

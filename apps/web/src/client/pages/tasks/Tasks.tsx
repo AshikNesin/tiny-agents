@@ -38,16 +38,18 @@ import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/t
 import { parseQuickTask } from "../../lib/task-quick-add";
 import { briefOf } from "../../../shared/brief";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
-import { useRoutineList } from "../../queries/routines";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { TaskEditor } from "./TaskEditor";
 import { TaskReviewRow } from "./TaskReviewRow";
-import { TaskScheduled, scheduledFor } from "./TaskScheduled";
+import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
 
 type Tab = "inbox" | "scheduled" | "done";
+
+const tabOf = (value: string | null): Tab =>
+  value === "scheduled" || value === "done" ? value : "inbox";
 
 const ANY_BOT = "any";
 
@@ -82,7 +84,7 @@ export function Tasks() {
   const mutations = useTaskMutations();
   const allBots = useBotsStore((s) => s.bots);
   const bots = useMemo(() => chatBots(allBots, true), [allBots]);
-  const [tab, setTab] = useState<Tab>("inbox");
+  const [tab, setTab] = useState<Tab>(() => tabOf(params.get("tab")));
   const [text, setText] = useState("");
   const [botId, setBotId] = useState(ANY_BOT);
   const [busy, setBusy] = useState(false);
@@ -104,7 +106,7 @@ export function Tasks() {
     if (task && (task.bot || task.conversationId)) navigate(`/tasks/${id}`);
     else setOpenId(id);
   };
-  const scheduled = scheduledFor(useRoutineList().latest, only);
+  const scheduled = useScheduled(only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
   const handOver = async () => {
@@ -316,7 +318,7 @@ export function Tasks() {
         {(
           [
             ["inbox", "Inbox", inboxCount],
-            ["scheduled", "Scheduled", scheduled.length],
+            ["scheduled", "Scheduled", scheduled.count],
             ["done", "Done", done.length],
           ] as const
         ).map(([key, label, count]) => (
@@ -354,7 +356,11 @@ export function Tasks() {
       ) : resource.status === "loading" ? (
         <p className="text-muted-foreground py-8 text-center text-sm">Loading…</p>
       ) : tab === "scheduled" ? (
-        <TaskScheduled routines={scheduled} />
+        <TaskScheduled
+          routines={scheduled.routines}
+          runs={scheduled.runs}
+          refresh={scheduled.refresh}
+        />
       ) : tab === "done" ? (
         done.length === 0 ? (
           <EmptyState

@@ -9,7 +9,7 @@ import {
   MIN_CHECKED_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
   localInputFromAt,
-} from "../../../shared/routines-schedule";
+} from "../../../../shared/routines-schedule";
 import type { EditorForm, ScheduleKind } from "./routine-form";
 
 const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;

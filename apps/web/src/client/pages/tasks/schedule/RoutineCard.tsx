@@ -4,9 +4,9 @@ import { Card } from "@groot/ui/card";
 import { StatusBadge } from "@groot/ui/status-badge";
 import { cn } from "@groot/ui/lib/utils";
 import { Switch } from "@groot/ui/switch";
-import type { Routine } from "../../../shared/api/routines";
-import { formatIn } from "../../../shared/routines-schedule";
-import { ROUTINE_NEEDS_ATTENTION, routineState } from "../../../shared/machines/routine";
+import type { Routine } from "../../../../shared/api/routines";
+import { formatIn } from "../../../../shared/routines-schedule";
+import { ROUTINE_NEEDS_ATTENTION, routineState } from "../../../../shared/machines/routine";
 
 export function RoutineCard({
   routine,

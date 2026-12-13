@@ -103,10 +103,8 @@ describe("moving between chats and Code", () => {
     ).toEqual([
       "Log out",
       "Code",
-      "Routines",
       "Skills",
       "Memory",
-      "Traces",
       "Connections",
       "Vault",
       "Settings",

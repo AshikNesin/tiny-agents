@@ -16,10 +16,10 @@ import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { metaLabelClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
-import type { Routine, RoutineAction } from "../../../shared/api/routines";
-import { landingBotId } from "../../lib/last-bot";
-import { useBotChoices } from "../../queries/bot-choices";
-import { useRoutineMutations } from "../../queries/routines";
+import type { Routine, RoutineAction } from "../../../../shared/api/routines";
+import { landingBotId } from "../../../lib/last-bot";
+import { useBotChoices } from "../../../queries/bot-choices";
+import { useRoutineMutations } from "../../../queries/routines";
 import {
   MAX_NAME_CHARS,
   MAX_PROMPT_CHARS,
@@ -27,8 +27,8 @@ import {
   formatIn,
   previewFireTimes,
   MAX_PROGRESS_CHARS,
-} from "../../../shared/routines-schedule";
-import { errorMessage } from "../../lib/errors";
+} from "../../../../shared/routines-schedule";
+import { errorMessage } from "../../../lib/errors";
 import {
   compileSchedule,
   defaultForm,
