@@ -14,5 +14,7 @@ export async function login(page: Page): Promise<void> {
     response.status(),
     "login was rate-limited (429): is AUTH_RATE_LIMIT_MAX set on the server?",
   ).not.toBe(429);
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.goto("/chats");
   await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 }

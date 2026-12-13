@@ -18,6 +18,7 @@ import type { SideCaller } from "../bots/side-call";
 import { routeRequest, type RouteCandidate } from "./tasks.router";
 import {
   createTask,
+  dismissTask,
   findTaskByConversation,
   recordTaskWork,
   requireTask,
@@ -58,7 +59,7 @@ export function tasksHost(): TasksHost {
   return host;
 }
 
-const HOME_BOT_NAME = "Home";
+export const HOME_BOT_NAME = "Home";
 const HOME_BOT_DESCRIPTION = "Takes anything that no other bot covers.";
 const TITLE_CHARS = 120;
 const DESCRIPTION_CHARS = 2_000;
@@ -173,6 +174,64 @@ export async function handOver(
   await start(host, row, botId, text);
   announceTasksChanged();
   return { task: await viewTask(await requireTask(row.id), host.runtime), routed };
+}
+
+const SUGGESTION_KEY = "suggestion";
+
+function requestOf(row: Pick<TaskRow, "title" | "description">): string {
+  return row.description ? `${row.title}\n\n${row.description}` : row.title;
+}
+
+export async function suggestTask(
+  host: TasksHost,
+  input: { botId: string; title: string; why: string; start: boolean },
+): Promise<TaskRow> {
+  const row = await createTask({
+    title: input.title,
+    description: input.why,
+    status: input.start ? "in_progress" : "todo",
+    botId: input.botId,
+    origin: SUGGESTION_KEY,
+  });
+  if (input.start) await start(host, row, input.botId, requestOf(row));
+  announceTasksChanged();
+  return row;
+}
+
+export async function startSuggested(host: TasksHost, id: string): Promise<TaskData> {
+  const row = await requireTask(id);
+  if (row.botId === null || row.conversationId !== null) {
+    throw Boom.conflict("This task is not a suggestion waiting to start");
+  }
+  await updateTask(id, { status: "in_progress" });
+  await start(host, row, row.botId, requestOf(row));
+  announceTasksChanged();
+  return viewTask(await requireTask(id), host.runtime);
+}
+
+export async function dismissSuggestion(id: string): Promise<void> {
+  await requireTask(id);
+  if (!(await dismissTask(id))) {
+    throw Boom.conflict("Only a suggestion that has not started can be dismissed");
+  }
+  announceTasksChanged();
+}
+
+const FOLLOW_UP_TEXT =
+  "Check-in: find out whether what this task waits on has happened. If it has, carry on with " +
+  "the task and report. If it has not, say so in one line and keep the last line that says " +
+  "what you wait for.";
+
+export async function followUp(host: TasksHost, id: string, now: Date): Promise<void> {
+  const row = await delegated(id);
+  await recordTaskWork(id, { followedUpAt: now });
+  await submitToBot(
+    row.botId,
+    { requestId: `task:${id}:follow-up:${now.getTime()}`, text: FOLLOW_UP_TEXT },
+    host.runtime,
+    { ownConversationId: row.conversationId },
+  );
+  announceTasksChanged();
 }
 
 async function delegated(id: string): Promise<TaskRow & { botId: string; conversationId: string }> {

@@ -233,4 +233,44 @@ describe("Tasks page", () => {
     expect(screen.getByText("Old errand")).toBeInTheDocument();
     expect(screen.getByText("Sent it")).toBeInTheDocument();
   });
+
+  it("starts a suggestion or dismisses it from its row", async () => {
+    const suggestion = handed({
+      id: "t5",
+      title: "Renew the domain",
+      description: "It expires on Friday",
+      status: "todo",
+      conversationId: null,
+      origin: "suggestion",
+      state: "suggested",
+    });
+    tasksAre([suggestion, { ...suggestion, id: "t6", title: "Chase the invoice" }]);
+    api.post("/tasks/t5/start", () => ({ ...suggestion, state: "working" }));
+    api.post("/tasks/t6/dismiss", () => ({ ok: true }));
+    const user = userEvent.setup();
+    mount();
+
+    const suggested = await section("Suggested");
+    expect(within(suggested).getAllByText("It expires on Friday · Travel")).toHaveLength(2);
+    await user.click(within(suggested).getByRole("button", { name: 'Start "Renew the domain"' }));
+    await user.click(
+      within(suggested).getByRole("button", { name: 'Dismiss "Chase the invoice"' }),
+    );
+
+    await waitFor(() => expect(api.sent("POST", "/tasks/t6/dismiss")).toHaveLength(1));
+    expect(api.sent("POST", "/tasks/t5/start")).toHaveLength(1);
+  });
+
+  it("opens with a brief of where things stand", async () => {
+    tasksAre([
+      handed({ id: "t1", state: "needs_you", waits: { approvals: 1, questions: 0 } }),
+      handed({ id: "t2", state: "review", result: "Booked" }),
+      handed({ id: "t3", state: "waiting", waitingFor: "the airline" }),
+    ]);
+    mount();
+
+    expect(await screen.findByLabelText("Brief")).toHaveTextContent(
+      "1 need you · 1 ready for review · 1 waiting on someone else",
+    );
+  });
 });

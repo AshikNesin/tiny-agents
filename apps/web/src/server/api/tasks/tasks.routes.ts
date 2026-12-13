@@ -15,9 +15,11 @@ import { viewTask, viewTasks } from "./tasks.view";
 import {
   answerTaskQuestions,
   decideTaskApproval,
+  dismissSuggestion,
   handOver,
   readTaskThread,
   replyToTask,
+  startSuggested,
   tasksHost,
 } from "./tasks.work";
 import { taskEndpoints as E } from "../../../shared/api/tasks";
@@ -65,6 +67,17 @@ router.on(E.reply, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
   const { text } = await parseBody(c, replySchema);
   return reply(c, await replyToTask(tasksHost(), id, text));
+});
+
+router.on(E.start, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await startSuggested(tasksHost(), id));
+});
+
+router.on(E.dismiss, "signedIn", async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  await dismissSuggestion(id);
+  return reply(c, { deleted: true as const });
 });
 
 router.on(E.decide, "signedIn", async (c) => {

@@ -2,6 +2,7 @@ import { logger } from "@groot/core/logger";
 import { createTasksToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
+import { registerCheckinJobs, scheduleCheckins } from "./tasks.checkin";
 import tasksRoutes from "./tasks.routes";
 import { taskStore } from "./tasks.store";
 import {
@@ -21,9 +22,16 @@ export const tasksPlugin: AppPlugin = definePlugin({
   defaults: { bots: ["tasks"], projectBots: ["tasks"] },
   toolsets: () => [createTasksToolkit(taskStore)],
   context: ({ conversationId }) => taskContext(conversationId),
-  surface: { routes: tasksRoutes, ownsConversation: taskConversationOwner },
+  surface: {
+    routes: tasksRoutes,
+    jobs: registerCheckinJobs,
+    ownsConversation: taskConversationOwner,
+  },
   start(host) {
     setTasksHost(host);
+    void scheduleCheckins().catch((error: unknown) =>
+      logger.warn({ error }, "Scheduling the bot check-ins failed"),
+    );
     return {
       on: {
         "turn.started": ({ conversationId }) =>

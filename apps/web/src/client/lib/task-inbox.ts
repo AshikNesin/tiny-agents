@@ -116,10 +116,31 @@ export function taskLine(task: Task): string {
     case "waiting":
       return `Waiting on ${task.waitingFor ?? "someone"}`;
     case "suggested":
-      return `Suggested by ${bot}`;
+      return task.description || `Suggested by ${bot}`;
     case "todo":
       return firstLine(task.description);
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function briefOf(tasks: readonly Task[], now: number): string {
+  const count = (state: Task["state"]) => tasks.filter((task) => task.state === state).length;
+  const finished = tasks.filter(
+    (task) =>
+      task.state === "done" &&
+      task.bot !== null &&
+      task.completedAt !== null &&
+      now - new Date(task.completedAt).getTime() < DAY_MS,
+  ).length;
+  const parts = [
+    finished > 0 ? `${finished} finished in the last day` : "",
+    count("needs_you") > 0 ? `${count("needs_you")} need you` : "",
+    count("review") > 0 ? `${count("review")} ready for review` : "",
+    count("suggested") > 0 ? `${count("suggested")} suggested` : "",
+    count("waiting") > 0 ? `${count("waiting")} waiting on someone else` : "",
+  ].filter(Boolean);
+  return parts.join(" · ");
 }
 
 export function botLine(bot: BotListEntry): string {

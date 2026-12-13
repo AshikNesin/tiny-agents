@@ -7,6 +7,8 @@ import type { ConnectionSummary } from "../../../shared/api/connections";
 import { toggleId, type BotDraft } from "../../lib/bot-draft";
 import { applyPreset, matchesQuery, summary, type ToolInfo } from "../../lib/tool-permissions";
 import { Switch } from "@groot/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
+import { AUTONOMY_LEVELS, autonomyLabels, type Autonomy } from "../../../shared/autonomy";
 import { ToolkitGroup } from "./ToolkitGroup";
 
 export function ToolsSection({
@@ -38,7 +40,7 @@ export function ToolsSection({
   setExpanded: (next: (current: Record<string, boolean>) => Record<string, boolean>) => void;
   inherited?: Record<string, ToolPermission>;
 }) {
-  const { browserProfile, autoReview, yoloByDefault } = draft;
+  const { browserProfile, autoReview, autonomy, yoloByDefault } = draft;
   const toolPermissions = { ...inherited, ...draft.toolPermissions };
   const searching = toolQuery.trim().length > 0;
   const toolGroups = toolkitsList.map((toolkit) => ({
@@ -98,6 +100,30 @@ export function ToolsSection({
             <strong>Ask</strong> waits for your approval, <strong>Off</strong> hides it from this
             bot.
           </p>
+          <div className="bg-secondary/50 space-y-2.5 rounded-2xl p-3.5">
+            <div className="min-w-0">
+              <p id="bot-autonomy" className="text-sm font-medium">
+                Works on its own
+              </p>
+              <p className="text-muted-foreground text-xs">{autonomyLabels[autonomy].hint}</p>
+            </div>
+            <ToggleGroup
+              value={autonomy}
+              onValueChange={(next: string) => {
+                if (next) edit("autonomy", next as Autonomy);
+              }}
+              spacing={0}
+              size="sm"
+              aria-labelledby="bot-autonomy"
+              className="flex-wrap"
+            >
+              {AUTONOMY_LEVELS.map((level) => (
+                <ToggleGroupItem key={level} value={level}>
+                  {autonomyLabels[level].label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
           <div className="bg-secondary/50 flex items-start gap-3 rounded-2xl p-3.5">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Auto-review</p>

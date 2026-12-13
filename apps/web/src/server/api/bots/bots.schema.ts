@@ -1,4 +1,5 @@
 import { TOOL_PICK, TOOL_PICKS_MAX } from "../../../shared/tool-picks";
+import { AUTONOMY_LEVELS } from "../../../shared/autonomy";
 import { z } from "zod";
 import { MAX_ANSWER_TEXT } from "@tiny-agents/agent";
 
@@ -17,6 +18,7 @@ export const createBotSchema = z.object({
   toolPermissions: toolPermissions.optional(),
   memoryEnabled: z.boolean().optional(),
   autoReview: z.boolean().optional(),
+  autonomy: z.enum(AUTONOMY_LEVELS).optional(),
   yoloByDefault: z.boolean().optional(),
   browserProfile: browserProfile.optional(),
   skillIds: z.array(z.string()).max(200).optional(),
@@ -32,6 +34,7 @@ export const updateBotSchema = z.object({
   toolPermissions: toolPermissions.optional(),
   memoryEnabled: z.boolean().optional(),
   autoReview: z.boolean().optional(),
+  autonomy: z.enum(AUTONOMY_LEVELS).optional(),
   yoloByDefault: z.boolean().optional(),
   browserProfile: browserProfile.optional(),
   skillIds: z.array(z.string()).max(200).optional(),

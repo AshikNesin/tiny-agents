@@ -106,6 +106,7 @@ const projectChat: Bot = {
   lastMessagePreview: null,
   memoryEnabled: true,
   autoReview: false,
+  autonomy: "prepare",
   yoloByDefault: false,
   memoryCapturedThrough: null,
   pinnedAt: null,

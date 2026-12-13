@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { botLine, inboxSections, needsYouCount, taskLine } from "@/lib/task-inbox";
+import { botLine, briefOf, inboxSections, needsYouCount, taskLine } from "@/lib/task-inbox";
 import type { ThreadSummary } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { Task } from "../../../apps/web/src/shared/api/tasks";
@@ -159,5 +159,33 @@ describe("botLine", () => {
   it("says what a bot's own chat waits for", () => {
     expect(botLine(bot("b", { questions: 1 }))).toBe("1 question waiting for you");
     expect(botLine(bot("b", { replying: true }))).toBe("Replying in its chat");
+  });
+
+  it("gives a suggestion's reason, or who suggested it when there is none", () => {
+    const suggestion = task("s", { state: "suggested", description: "It expires on Friday" });
+    expect(taskLine(suggestion)).toBe("It expires on Friday");
+    expect(taskLine({ ...suggestion, description: "" })).toBe("Suggested by Travel");
+  });
+
+  it("briefs what finished in the last day and what is open, and says nothing when idle", () => {
+    const now = new Date("2026-12-02T12:00:00.000Z").getTime();
+    const done = (id: string, completedAt: string, overrides: Partial<Task> = {}) =>
+      task(id, { state: "done", status: "done", completedAt, ...overrides });
+    expect(
+      briefOf(
+        [
+          done("a", "2026-12-02T09:00:00.000Z"),
+          done("b", "2026-12-01T13:00:00.000Z"),
+          done("old", "2026-11-30T09:00:00.000Z"),
+          done("mine", "2026-12-02T09:00:00.000Z", { bot: null }),
+          task("n", { state: "needs_you" }),
+          task("s1", { state: "suggested" }),
+          task("s2", { state: "suggested" }),
+          task("w", { state: "working" }),
+        ],
+        now,
+      ),
+    ).toBe("2 finished in the last day · 1 need you · 2 suggested");
+    expect(briefOf([task("w", { state: "working" })], now)).toBe("");
   });
 });

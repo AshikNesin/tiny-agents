@@ -107,10 +107,13 @@ export interface BotRef {
   id: string;
   name: string;
   conversationId: number;
+  taskId?: string;
 }
 
 const chatPath = (bot: BotRef, focus?: string) =>
-  `/chats/${encodeURIComponent(bot.id)}${focus ? `?focus=${encodeURIComponent(focus)}` : ""}`;
+  bot.taskId
+    ? `/tasks/${encodeURIComponent(bot.taskId)}`
+    : `/chats/${encodeURIComponent(bot.id)}${focus ? `?focus=${encodeURIComponent(focus)}` : ""}`;
 
 export const waitKey = (kind: "approval" | "question", conversation: number, task: number) =>
   `${kind}:${conversation}:${task}`;

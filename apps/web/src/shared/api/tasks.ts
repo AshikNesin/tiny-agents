@@ -103,6 +103,8 @@ export const taskEndpoints = {
   handOver: endpoint<TaskHandOver, TaskHandOverBody>()("post", "/tasks/hand-over"),
   thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
+  start: endpoint<Task>()("post", "/tasks/:id/start"),
+  dismiss: endpoint<Deleted>()("post", "/tasks/:id/dismiss"),
   decide: endpoint<{ decided: TaskApprovalBody["decision"] }, TaskApprovalBody>()(
     "post",
     "/tasks/:id/approvals/:taskId",

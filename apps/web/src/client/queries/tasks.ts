@@ -84,5 +84,13 @@ export function useTaskMutations() {
       tasksApi.answer({ params: { id, taskId }, body }),
     ...RESOURCE_MUTATION,
   });
-  return { create, update, remove, handOver, reply, decide, answer };
+  const start = useMutation({
+    mutationFn: (id: string) => tasksApi.start({ params: { id } }),
+    ...RESOURCE_MUTATION,
+  });
+  const dismiss = useMutation({
+    mutationFn: (id: string) => tasksApi.dismiss({ params: { id } }),
+    ...RESOURCE_MUTATION,
+  });
+  return { create, update, remove, handOver, reply, decide, answer, start, dismiss };
 }

@@ -54,6 +54,7 @@ const BOT = {
   connectionIds: [],
   memoryEnabled: true,
   autoReview: false,
+  autonomy: "prepare",
   yoloByDefault: false,
   browserProfile: "shared",
   projectId: null,

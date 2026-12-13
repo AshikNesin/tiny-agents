@@ -96,6 +96,7 @@ const bot: Bot = {
   guestIds: [],
   memoryEnabled: false,
   autoReview: false,
+  autonomy: "prepare",
   yoloByDefault: false,
   memoryCapturedThrough: null,
   browserProfile: "shared",
@@ -172,6 +173,27 @@ describe("BotDialog browser profile", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(api.sent("PATCH", "/bots/b1").map((request) => request.body)).toEqual([
       expect.objectContaining({ browserProfile: "own" }),
+    ]);
+  });
+});
+
+describe("BotDialog autonomy", () => {
+  it("shows how far the bot goes on its own and saves a change", async () => {
+    const user = userEvent.setup();
+    render(<BotDialog open onOpenChange={() => {}} models={models} bot={bot} onSaved={() => {}} />);
+
+    await user.click(await screen.findByRole("tab", { name: "Tools" }));
+    const group = await screen.findByRole("radiogroup", { name: "Works on its own" });
+    expect(within(group).getByRole("radio", { name: "Do the safe part" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await user.click(within(group).getByRole("radio", { name: "Only when asked" }));
+    expect(screen.getByText("It never works without you asking.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(api.sent("PATCH", "/bots/b1").map((request) => request.body)).toEqual([
+      expect.objectContaining({ autonomy: "ask" }),
     ]);
   });
 });

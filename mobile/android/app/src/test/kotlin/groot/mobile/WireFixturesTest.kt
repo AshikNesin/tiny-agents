@@ -520,7 +520,7 @@ class WireFixturesTest {
             "get-auth-me" to setOf("$.createdAt", "$.isAdmin"),
             "get-bots" to setOf("$[].projectId"),
             "get-bots-id" to setOf(
-                "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
+                "$.autonomy", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
                 "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.projectId", "$.updatedAt",
             ),
             "get-bots-id-browser" to setOf("$.profile"),

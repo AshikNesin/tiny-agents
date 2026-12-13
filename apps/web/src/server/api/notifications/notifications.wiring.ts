@@ -9,7 +9,7 @@ import {
   type WaitEvent,
 } from "@tiny-agents/agent";
 import { isBotWatched } from "../bots/bots.viewers";
-import { chatOwner } from "../bots/bots.owner";
+import { ownerOrNone } from "../bots/bots.owner";
 import type { SettledStep } from "../bots/bots.settled";
 import {
   approvalActions,
@@ -43,8 +43,19 @@ export interface NotificationsWiring {
 }
 
 async function botFor(conversation: number): Promise<BotRef | undefined> {
-  const bot = await chatOwner(conversation);
-  return bot ? { id: bot.id, name: bot.name, conversationId: conversation } : undefined;
+  const owner = await ownerOrNone(conversation);
+  if (owner?.kind === "chat") {
+    return { id: owner.bot.id, name: owner.bot.name, conversationId: conversation };
+  }
+  if (owner?.kind === "task") {
+    return {
+      id: owner.bot.id,
+      name: owner.bot.name,
+      conversationId: conversation,
+      taskId: owner.taskId,
+    };
+  }
+  return undefined;
 }
 
 export function startNotifications(
@@ -61,6 +72,7 @@ export function startNotifications(
     const bot = await botFor(event.conversation);
     if (!bot) return;
     const plainApproval =
+      bot.taskId === undefined &&
       event.kind === "approval" &&
       event.tool !== undefined &&
       event.tool !== "request_credentials" &&

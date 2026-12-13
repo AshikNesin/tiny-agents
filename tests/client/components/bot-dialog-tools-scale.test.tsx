@@ -72,6 +72,7 @@ const bot: Bot = {
   guestIds: [],
   memoryEnabled: false,
   autoReview: false,
+  autonomy: "prepare",
   yoloByDefault: false,
   memoryCapturedThrough: null,
   browserProfile: "shared",

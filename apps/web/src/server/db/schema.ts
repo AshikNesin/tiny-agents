@@ -17,6 +17,8 @@ import type { PushSubscriptionStatus } from "../../shared/machines/push-subscrip
 import type { RoutineRunStatus } from "../../shared/machines/routine-run";
 import type { TaskStatus } from "../../shared/machines/task";
 import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
+import type { Autonomy } from "../../shared/autonomy";
+import type { CheckinOutcome } from "../../shared/checkin";
 import type { TaskOrigin } from "../../shared/task-state";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
@@ -44,6 +46,8 @@ export const tasks = sqliteTable(
     result: text("result"),
     trouble: text("trouble"),
     waitingFor: text("waiting_for"),
+    dismissedAt: ms("dismissed_at"),
+    followedUpAt: ms("followed_up_at"),
     ...timestamps,
   },
   (t) => [index("tasks_status_due_at_idx").on(t.status, t.dueAt)],
@@ -70,6 +74,7 @@ export const bots = sqliteTable("bots", {
   memoryEnabled: bool("memory_enabled").notNull().default(true),
   autoReview: bool("auto_review").notNull().default(false),
   yoloByDefault: bool("yolo_by_default").notNull().default(false),
+  autonomy: text("autonomy").$type<Autonomy>().notNull().default("prepare"),
   memoryCapturedThrough: ms("memory_captured_through"),
   memoryTidiedAt: ms("memory_tidied_at"),
   pinnedAt: ms("pinned_at"),
@@ -90,6 +95,15 @@ export const botReleases = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.botId, t.resource] })],
 );
+
+export const botCheckins = sqliteTable("bot_checkins", {
+  botId: text("bot_id")
+    .primaryKey()
+    .references(() => bots.id, { onDelete: "cascade" }),
+  digest: text("digest").notNull(),
+  outcome: text("outcome").$type<CheckinOutcome>().notNull(),
+  checkedAt: ms("checked_at").notNull(),
+});
 
 export const botChats = sqliteTable(
   "bot_chats",

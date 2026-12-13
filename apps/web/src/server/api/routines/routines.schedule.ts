@@ -104,7 +104,7 @@ export function safeParseEnds(value: unknown): RoutineEnds | undefined {
   return result.success ? result.data : undefined;
 }
 
-function ownerTimeZone(): string {
+export function ownerTimeZone(): string {
   const env = appEnv();
   const chosen = option("timeZone", env) ?? env.TZ;
   return chosen && isTimeZone(chosen) ? chosen : DEFAULT_TIME_ZONE;

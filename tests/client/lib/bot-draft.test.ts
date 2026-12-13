@@ -20,6 +20,7 @@ const bot = {
   connectionIds: ["c1"],
   browserProfile: "own",
   autoReview: true,
+  autonomy: "look",
   yoloByDefault: true,
   guestIds: [7],
 } as unknown as Bot;
@@ -39,6 +40,7 @@ describe("bot draft", () => {
       connectionIds: [],
       browserProfile: "shared",
       autoReview: false,
+      autonomy: "prepare",
       yoloByDefault: false,
       guestIds: [],
     });
@@ -56,6 +58,7 @@ describe("bot draft", () => {
       connectionIds: ["c1"],
       browserProfile: "own",
       autoReview: true,
+      autonomy: "look",
       yoloByDefault: true,
       guestIds: [7],
     });

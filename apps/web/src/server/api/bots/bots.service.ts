@@ -85,6 +85,7 @@ export async function createBot(
       toolPermissions: JSON.stringify(toolPermissions),
       ...(data.memoryEnabled !== undefined ? { memoryEnabled: data.memoryEnabled } : {}),
       ...(data.autoReview !== undefined ? { autoReview: data.autoReview } : {}),
+      ...(data.autonomy !== undefined ? { autonomy: data.autonomy } : {}),
       ...(data.yoloByDefault !== undefined ? { yoloByDefault: data.yoloByDefault } : {}),
       ...(data.browserProfile !== undefined ? { browserProfile: data.browserProfile } : {}),
       ...(data.projectId ? { projectId: data.projectId } : {}),
@@ -129,6 +130,7 @@ export async function updateBot(id: string, data: UpdateBotDTO, rt: BotAgentRunt
     ...(data.memoryEnabled !== undefined ? { memoryEnabled: data.memoryEnabled } : {}),
     ...(memoryResumed ? { memoryCapturedThrough: new Date() } : {}),
     ...(data.autoReview !== undefined ? { autoReview: data.autoReview } : {}),
+    ...(data.autonomy !== undefined ? { autonomy: data.autonomy } : {}),
     ...(data.yoloByDefault !== undefined ? { yoloByDefault: data.yoloByDefault } : {}),
     ...(data.browserProfile !== undefined ? { browserProfile: data.browserProfile } : {}),
   });
