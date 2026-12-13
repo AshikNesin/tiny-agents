@@ -69,6 +69,13 @@
       "defaultEnabled": false
     },
     {
+      "event": "brief.morning",
+      "label": "Morning brief",
+      "description": "One quiet push each morning with what needs you, what finished and what is suggested.",
+      "category": "notify",
+      "defaultEnabled": true
+    },
+    {
       "event": "routine.failed",
       "label": "Routine failed",
       "description": "A routine started going wrong, needs you, or was paused.",

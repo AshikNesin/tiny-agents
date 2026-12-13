@@ -43,7 +43,9 @@ import groot.mobile.AppContainer
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.OwnerAnswer
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.TaskBotRef
 import groot.mobile.data.api.TaskWait
+import groot.mobile.data.tasks.DISMISS_REASONS
 import groot.mobile.data.tasks.handedLine
 import groot.mobile.data.tasks.taskLine
 import groot.mobile.data.tasks.taskSections
@@ -77,7 +79,8 @@ data class TaskListActions(
     val onToggle: (OwnerTask) -> Unit,
     val onOpen: (OwnerTask) -> Unit,
     val onStart: (OwnerTask) -> Unit,
-    val onDismiss: (OwnerTask) -> Unit,
+    val onDismissWithReason: (OwnerTask) -> Unit,
+    val onDismiss: (OwnerTask, String?) -> Unit,
     val onDecide: (OwnerTask, Int, Boolean) -> Unit,
     val onAnswer: (OwnerTask, Int, List<OwnerAnswer>?) -> Unit,
     val onRetry: () -> Unit,
@@ -93,6 +96,8 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
     var draft by remember { mutableStateOf(TaskDraft()) }
     var pickingBot by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<OwnerTask?>(null) }
+    var alternative by remember { mutableStateOf<Pair<OwnerTask, TaskBotRef>?>(null) }
+    var dismissing by remember { mutableStateOf<OwnerTask?>(null) }
     val state by resource.state.collectAsStateWithLifecycle()
     val waiting = (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "needs_you" && it.approvals + it.questions > 0 }
     val waits by produceState(emptyMap<String, List<TaskWait>>(), waiting.map { Triple(it.id, it.approvals, it.questions) }) {
@@ -108,6 +113,7 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
                 resource.act("Could not hand that over.") {
                     val handed = container.api.handOverTask(sent.text, sent.botId, sent.watch)
                     container.notices.show(handedLine(handed.task.botName, handed.routed))
+                    alternative = handed.alternative?.let { handed.task to it }
                 }
             }
         },
@@ -125,7 +131,8 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
         },
         onOpen = { task -> if (task.botId != null && task.state != "suggested") onOpenTask(task.id) else editing = task },
         onStart = { task -> resource.act("Could not start that.") { container.api.startTask(task.id) } },
-        onDismiss = { task -> resource.act("Could not dismiss that.") { container.api.dismissTask(task.id) } },
+        onDismissWithReason = { dismissing = it },
+        onDismiss = { task, reason -> resource.act("Could not dismiss that.") { container.api.dismissTask(task.id, reason) } },
         onDecide = { task, waitId, approved ->
             resource.act("Could not send your decision.") { container.api.decideTaskApproval(task.id, waitId, approved) }
         },
@@ -155,6 +162,27 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
             },
             onDismiss = { pickingBot = false },
         )
+    }
+    alternative?.let { (task, other) ->
+        Sheet(onDismiss = { alternative = null }, title = "Sent to ${task.botName ?: "a bot"}") {
+            MenuRow(AppIcons.Share, "Move to ${other.name}", summary = "It also fits", onClick = {
+                alternative = null
+                resource.act("Could not move the task.") {
+                    container.api.moveTask(task.id, other.id)
+                    container.notices.show("Moved to ${other.name}")
+                }
+            })
+        }
+    }
+    dismissing?.let { task ->
+        Sheet(onDismiss = { dismissing = null }, title = "Why dismiss it?") {
+            for (reason in DISMISS_REASONS) {
+                MenuRow(AppIcons.Close, reason, onClick = {
+                    dismissing = null
+                    actions.onDismiss(task, reason)
+                })
+            }
+        }
     }
     editing?.let { task ->
         var editTitle by remember(task.id) { mutableStateOf(task.title) }
@@ -239,6 +267,9 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
                 Column {
                     TaskRow(task, actions)
                     if (task.state == "suggested") SuggestionButtons(task, actions)
+                    if (task.state == "review" && task.closeProposed) {
+                        PrimaryButton("Close", onClick = { actions.onToggle(task) }, modifier = Modifier.padding(bottom = S.sm))
+                    }
                     for (wait in waits[task.id].orEmpty()) WaitCard(task, wait, actions)
                 }
             }
@@ -250,7 +281,8 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
 private fun SuggestionButtons(task: OwnerTask, actions: TaskListActions) {
     Row(Modifier.padding(bottom = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
         PrimaryButton("Start", onClick = { actions.onStart(task) })
-        SecondaryButton("Dismiss", onClick = { actions.onDismiss(task) })
+        SecondaryButton("Dismiss", onClick = { actions.onDismiss(task, null) })
+        SecondaryButton("Why…", onClick = { actions.onDismissWithReason(task) })
     }
 }
 

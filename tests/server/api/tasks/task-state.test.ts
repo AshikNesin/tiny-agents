@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  splitWaitingLine,
-  taskState,
-  type TaskFacts,
-} from "../../../../apps/web/src/shared/task-state";
+import { splitReply, taskState, type TaskFacts } from "../../../../apps/web/src/shared/task-state";
 
 const handed: TaskFacts = {
   status: "in_progress",
@@ -50,20 +46,29 @@ describe("taskState", () => {
   });
 });
 
-describe("splitWaitingLine", () => {
+describe("splitReply", () => {
   it("takes the last line as what the task waits on", () => {
-    expect(
-      splitWaitingLine("I emailed the vendor.\n\nWAITING ON: Priya to send the invoice"),
-    ).toEqual({
+    expect(splitReply("I emailed the vendor.\n\nWAITING ON: Priya to send the invoice")).toEqual({
       text: "I emailed the vendor.",
       waitingFor: "Priya to send the invoice",
+      closeProposed: false,
     });
   });
 
-  it("leaves a reply without the mark alone", () => {
-    expect(splitWaitingLine("Done. Waiting on: nothing was needed.\nAll set.")).toEqual({
+  it("leaves a reply without a mark alone", () => {
+    expect(splitReply("Done. Waiting on: nothing was needed.\nAll set.")).toEqual({
       text: "Done. Waiting on: nothing was needed.\nAll set.",
       waitingFor: null,
+      closeProposed: false,
     });
+  });
+
+  it("takes a last line of READY TO CLOSE as the bot proposing to close", () => {
+    expect(splitReply("Renewed the domain until 2028.\n\nREADY TO CLOSE")).toEqual({
+      text: "Renewed the domain until 2028.",
+      waitingFor: null,
+      closeProposed: true,
+    });
+    expect(splitReply("Ready to close").closeProposed).toBe(false);
   });
 });

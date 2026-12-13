@@ -1,6 +1,7 @@
 import type { OwnerAnswer, OwnerQuestion } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
+import type { DismissReason } from "../checkin";
 import type { TaskOrigin, TaskState } from "../task-state";
 import type { Deleted } from "./common";
 import { endpoint } from "./endpoint";
@@ -24,6 +25,7 @@ export interface TaskData {
   result: string | null;
   trouble: string | null;
   waitingFor: string | null;
+  closeProposed: boolean;
   waits: { approvals: number; questions: number };
   code: TaskCodeRun[];
 }
@@ -55,6 +57,11 @@ export interface TaskHandOverBody {
 export interface TaskHandOverData {
   task: TaskData;
   routed: "chosen" | "matched" | "fallback";
+  alternative: TaskBotRef | null;
+}
+
+export interface TaskDismissBody {
+  reason?: DismissReason;
 }
 
 export type TaskHandOver = Jsonified<TaskHandOverData>;
@@ -110,7 +117,7 @@ export const taskEndpoints = {
   thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
   reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
   start: endpoint<Task>()("post", "/tasks/:id/start"),
-  dismiss: endpoint<Deleted>()("post", "/tasks/:id/dismiss"),
+  dismiss: endpoint<Deleted, TaskDismissBody>()("post", "/tasks/:id/dismiss"),
   move: endpoint<Task, TaskMoveBody>()("post", "/tasks/:id/move"),
   decide: endpoint<{ decided: TaskApprovalBody["decision"] }, TaskApprovalBody>()(
     "post",

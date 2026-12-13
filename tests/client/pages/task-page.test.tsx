@@ -32,6 +32,7 @@ function handed(overrides: Partial<Task> = {}): Task {
     result: null,
     trouble: null,
     waitingFor: null,
+    closeProposed: false,
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,

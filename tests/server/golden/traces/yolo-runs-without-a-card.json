@@ -160,7 +160,11 @@
           "trouble": null,
           "waitingFor": null,
           "dismissedAt": null,
+          "dismissReason": null,
           "followedUpAt": null,
+          "closeProposed": false,
+          "held": false,
+          "rank": 0,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

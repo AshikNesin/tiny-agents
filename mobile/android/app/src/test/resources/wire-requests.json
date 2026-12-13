@@ -536,7 +536,9 @@
     "route": "/api/v1/tasks/:id/start"
   },
   {
-    "body": {},
+    "body": {
+      "reason": "Not now"
+    },
     "call": "dismissTask",
     "method": "POST",
     "path": "/api/v1/tasks/id1/dismiss",

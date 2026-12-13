@@ -2,6 +2,7 @@ package groot.mobile
 
 import groot.mobile.data.api.BotDraft
 import groot.mobile.data.api.OwnerTask
+import groot.mobile.data.api.TaskBotRef
 import groot.mobile.data.api.TaskCodeRun
 import groot.mobile.data.api.TaskHandOver
 import groot.mobile.data.api.TaskThread
@@ -24,7 +25,7 @@ class TaskInboxTest {
         {"id":"t9","title":"Rework billing","description":"","status":"in_progress","priority":"medium",
          "dueAt":null,"completedAt":null,"createdAt":"2026-10-01T00:00:00.000Z","updatedAt":"2026-10-01T00:00:00.000Z",
          "bot":{"id":"b1","name":"Website"},"conversationId":"7","origin":"suggestion","state":"needs_you",
-         "result":null,"trouble":null,"waitingFor":null,"waits":{"approvals":1,"questions":2},
+         "result":null,"trouble":null,"waitingFor":null,"closeProposed":true,"waits":{"approvals":1,"questions":2},
          "code":[{"threadId":"t3code:42","title":"Rework billing","running":true,"attention":"Approve the migration?"}]}
     """.trimIndent()
 
@@ -38,13 +39,16 @@ class TaskInboxTest {
         assertEquals("suggestion", task.origin)
         assertEquals(1, task.approvals)
         assertEquals(2, task.questions)
+        assertEquals(true, task.closeProposed)
         assertEquals(listOf(TaskCodeRun("t3code:42", "Rework billing", running = true, attention = "Approve the migration?")), task.code)
     }
 
     @Test
     fun `a hand-over and a thread parse`() {
-        val handOver = TaskHandOver.from(JSONObject("""{"task":$handed,"routed":"matched"}"""))
+        val handOver = TaskHandOver.from(JSONObject("""{"task":$handed,"routed":"matched","alternative":{"id":"b2","name":"Docs"}}"""))
         assertEquals("matched", handOver.routed)
+        assertEquals(TaskBotRef("b2", "Docs"), handOver.alternative)
+        assertEquals(null, TaskHandOver.from(JSONObject("""{"task":$handed,"routed":"chosen","alternative":null}""")).alternative)
         assertEquals("t9", handOver.task.id)
 
         val thread = TaskThread.from(

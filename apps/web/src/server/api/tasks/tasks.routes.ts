@@ -7,6 +7,7 @@ import * as taskService from "./tasks.service";
 import {
   createTaskSchema,
   handOverSchema,
+  dismissSchema,
   moveSchema,
   replySchema,
   taskApprovalSchema,
@@ -84,7 +85,8 @@ router.on(E.move, "signedIn", async (c) => {
 
 router.on(E.dismiss, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  await dismissSuggestion(id);
+  const { reason } = await parseBody(c, dismissSchema);
+  await dismissSuggestion(id, reason ?? null);
   return reply(c, { deleted: true as const });
 });
 

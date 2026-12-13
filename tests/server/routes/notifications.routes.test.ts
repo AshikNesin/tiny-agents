@@ -89,6 +89,7 @@ describe("notifications routes", () => {
       "question.asked",
       "credential.requested",
       "input.reminder",
+      "brief.morning",
       "routine.failed",
       "run.failed",
       "code.autofix",

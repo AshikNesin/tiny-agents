@@ -14,6 +14,7 @@
     "result": null,
     "trouble": null,
     "waitingFor": null,
+    "closeProposed": false,
     "bot": null,
     "waits": {
       "approvals": 0,

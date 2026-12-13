@@ -346,8 +346,8 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.post("/tasks/${enc(id)}/start")
     }
 
-    suspend fun dismissTask(id: String) {
-        client.post("/tasks/${enc(id)}/dismiss")
+    suspend fun dismissTask(id: String, reason: String? = null) {
+        client.post("/tasks/${enc(id)}/dismiss", jsonOfNotNull("reason" to reason))
     }
 
     suspend fun moveTask(id: String, botId: String) {

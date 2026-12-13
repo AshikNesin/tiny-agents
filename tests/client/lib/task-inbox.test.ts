@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   botLine,
-  briefOf,
   inboxSections,
   needsYouCount,
   originLine,
   reviewLine,
   taskLine,
 } from "@/lib/task-inbox";
+import { briefOf } from "../../../apps/web/src/shared/brief";
 import type { ThreadSummary } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { FindingView, PullReviewView } from "../../../apps/web/src/shared/api/reviews";
@@ -31,6 +31,7 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     result: null,
     trouble: null,
     waitingFor: null,
+    closeProposed: false,
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,

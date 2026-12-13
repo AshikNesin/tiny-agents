@@ -49,6 +49,14 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     defaultEnabled: false,
   },
   {
+    event: "brief.morning",
+    label: "Morning brief",
+    description:
+      "One quiet push each morning with what needs you, what finished and what is suggested.",
+    category: "notify",
+    defaultEnabled: true,
+  },
+  {
     event: "routine.failed",
     label: "Routine failed",
     description: "A routine started going wrong, needs you, or was paused.",
@@ -268,6 +276,20 @@ export function routineMessage(run: RoutineRunRef, text?: string | null): Notifi
     ttlSeconds: 24 * 60 * 60,
     dedupeKey: `routine:${run.runId}:delivered`,
     botId: run.bot.id,
+  };
+}
+
+export function morningBrief(text: string, day: string): Notification {
+  return {
+    event: "brief.morning",
+    category: "notify",
+    title: "Morning brief",
+    message: text,
+    path: "/tasks",
+    urlTitle: "Open Home",
+    priority: -1,
+    ttlSeconds: 12 * 60 * 60,
+    dedupeKey: `brief:${day}`,
   };
 }
 

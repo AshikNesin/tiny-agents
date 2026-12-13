@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { taskMachine } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
+import { DISMISS_REASONS } from "../../../shared/checkin";
 
 const TASK_STATUSES = taskMachine.states;
 const TASK_PRIORITIES = [
@@ -33,6 +34,8 @@ export const handOverSchema = z.object({
   botId: z.string().min(1).max(64).optional(),
   watch: z.boolean().optional(),
 });
+
+export const dismissSchema = z.object({ reason: z.enum(DISMISS_REASONS).optional() });
 
 export const moveSchema = z.object({ botId: z.string().min(1).max(64) });
 
