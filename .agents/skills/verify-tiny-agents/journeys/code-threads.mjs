@@ -58,22 +58,24 @@ await journey(
         .toBe(true);
     });
 
-    const inChat = (p) => p.getByRole("region", { name: "Active" });
+    const onHome = (p, id) =>
+      p
+        .getByRole("region", { name: /^Needs you/ })
+        .locator(`a[href="/code/t/${encodeURIComponent(id)}"]`);
 
-    await step("desktop: the chat sidebar lists the threads that need you", async () => {
+    await step("desktop: Home lists the thread that needs you", async () => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto("/chats", LOADED);
-      const row = inChat(page).locator(`[data-thread="${threads[1]}"]`);
+      await page.goto("/tasks", LOADED);
+      const row = onHome(page, threads[1]);
       await expect(row).toBeVisible({ timeout: 20_000 });
       await expect(row).toContainText("asks you");
-      await expect(inChat(page).locator("[data-thread]")).toHaveCount(5);
     });
     await proof("desktop-chat");
     await shot(page, "desktop-chat");
 
     await step("desktop: a thread there opens in Code", async () => {
-      await inChat(page).locator(`[data-thread="${threads[0]}"]`).click();
-      await expect(page).toHaveURL(new RegExp(`/code/t/${threads[0]}$`));
+      await onHome(page, threads[1]).click();
+      await expect(page).toHaveURL(new RegExp(`/code/t/${threads[1]}$`));
       await expect(page.getByLabel("Branch")).toBeVisible({ timeout: 20_000 });
     });
     await proof("desktop-thread");
@@ -82,7 +84,7 @@ await journey(
     await step("desktop: Code in the sidebar opens the Code list", async () => {
       await page.goto("/chats", LOADED);
       await page
-        .getByRole("navigation", { name: "Primary" })
+        .getByRole("complementary", { name: "Sidebar" })
         .getByRole("link", { name: "Code" })
         .click();
       await expect(page).toHaveURL(/\/code(\/new)?$/);
@@ -99,13 +101,12 @@ await journey(
     await context.route("https://feedbackbee.nesin.io/**", (route) => route.abort());
     const phone = await context.newPage();
 
-    await step("phone: the chat drawer lists the threads", async () => {
+    await step("phone: Home lists the thread and the chat drawer opens", async () => {
       await login(phone);
+      await phone.goto("/tasks", LOADED);
+      await expect(onHome(phone, threads[1])).toBeVisible({ timeout: 20_000 });
       await phone.goto("/chats", LOADED);
       await phone.getByRole("button", { name: "Open menu" }).first().tap();
-      await expect(inChat(phone).locator(`[data-thread="${threads[1]}"]`)).toBeVisible({
-        timeout: 20_000,
-      });
       const drawer = phone.getByRole("complementary", { name: "Sidebar" });
       await expect.poll(async () => (await drawer.boundingBox())?.x).toBe(0);
     });

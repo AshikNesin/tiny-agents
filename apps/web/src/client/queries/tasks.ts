@@ -10,13 +10,17 @@ import type {
 import { tasksApi } from "../lib/tasks-api";
 import { inboxSections, needsYouCount } from "../lib/task-inbox";
 import type { ThreadSummary } from "../lib/code/api";
+import { codeKeys } from "../lib/code/keys";
+import { reviewsApi } from "../lib/reviews-api";
+import type { PullReviewView } from "../../shared/api/reviews";
 import { onTasksChanged, useBotsStore } from "../store/bots";
-import { useCodeStore } from "../store/code";
+import { useCodeAvailable, useCodeStore } from "../store/code";
 import { RESOURCE_MUTATION, useResource } from "./resource";
 
 const TASKS_KEY = ["tasks", "list"] as const;
 const BUSY_POLL_MS = 3_000;
 const NO_THREADS: readonly ThreadSummary[] = [];
+const NO_REVIEWS: readonly PullReviewView[] = [];
 
 function useTasks(enabled = true) {
   const resource = useResource(TASKS_KEY, () => tasksApi.list(), "Failed to load tasks", {
@@ -31,8 +35,16 @@ export function useTaskInbox(enabled = true) {
   const resource = useTasks(enabled);
   const bots = useBotsStore((s) => s.bots);
   const threads = useCodeStore((s) => s.threads) ?? NO_THREADS;
+  const withCode = useCodeAvailable() && enabled;
+  const reviews =
+    useResource(codeKeys.reviews(), () => reviewsApi.list(), "Could not load your reviews.", {
+      enabled: withCode,
+    }).latest ?? NO_REVIEWS;
   const tasks = resource.latest;
-  const sections = useMemo(() => inboxSections(tasks ?? [], bots, threads), [tasks, bots, threads]);
+  const sections = useMemo(
+    () => inboxSections(tasks ?? [], bots, threads, withCode ? reviews : NO_REVIEWS),
+    [tasks, bots, threads, reviews, withCode],
+  );
   return { resource, sections, needsYou: needsYouCount(sections) };
 }
 

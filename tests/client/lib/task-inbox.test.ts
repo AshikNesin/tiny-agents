@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
-import { botLine, briefOf, inboxSections, needsYouCount, taskLine } from "@/lib/task-inbox";
+import {
+  botLine,
+  briefOf,
+  inboxSections,
+  needsYouCount,
+  reviewLine,
+  taskLine,
+} from "@/lib/task-inbox";
 import type { ThreadSummary } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { FindingView, PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type { Task } from "../../../apps/web/src/shared/api/tasks";
 
 function task(id: string, overrides: Partial<Task> = {}): Task {
@@ -65,6 +73,45 @@ const thread = (id: string, extra: Partial<ThreadSummary> = {}): ThreadSummary =
   ...extra,
 });
 
+const finding = (id: string, state: FindingView["state"]): FindingView => ({
+  id,
+  severity: "bug",
+  title: id,
+  body: "",
+  path: "a.ts",
+  line: 1,
+  state,
+});
+
+function review(id: string, overrides: Partial<PullReviewView> = {}): PullReviewView {
+  return {
+    id,
+    key: `acme/site#12`,
+    projectId: "p1",
+    repo: "acme/site",
+    number: 12,
+    url: "https://example.test/acme/site/pull/12",
+    title: id,
+    author: "priya",
+    headRef: "fix",
+    baseRef: "main",
+    headSha: "abc",
+    fromFork: false,
+    mine: false,
+    reviewedSha: null,
+    threadId: null,
+    codingThreadId: null,
+    worktreeThreadId: null,
+    assistant: null,
+    archived: false,
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    brief: null,
+    reviewing: false,
+    findings: [],
+    ...overrides,
+  };
+}
+
 describe("inboxSections", () => {
   it("merges tasks, bots and code threads into one list, most urgent section first", () => {
     const sections = inboxSections(
@@ -81,6 +128,7 @@ describe("inboxSections", () => {
         thread("pr", { status: { group: "needs-you", reason: "asks you" } }),
         thread("merged", { status: { group: "done", reason: "merged" } }),
       ],
+      [],
     );
 
     expect(sections.map((section) => [section.label, section.rows.map((row) => row.key)])).toEqual([
@@ -104,6 +152,7 @@ describe("inboxSections", () => {
       ],
       [],
       [],
+      [],
     );
 
     expect(sections.map((section) => section.rows.map((row) => row.key))).toEqual([
@@ -113,7 +162,7 @@ describe("inboxSections", () => {
   });
 
   it("counts nothing as needing you when that section is empty", () => {
-    expect(needsYouCount(inboxSections([task("running")], [], []))).toBe(0);
+    expect(needsYouCount(inboxSections([task("running")], [], [], []))).toBe(0);
   });
 });
 
@@ -187,5 +236,31 @@ describe("botLine", () => {
       ),
     ).toBe("2 finished in the last day · 1 need you · 2 suggested");
     expect(briefOf([task("w", { state: "working" })], now)).toBe("");
+  });
+
+  it("lists open pull request reviews, and leaves archived ones out", () => {
+    const sections = inboxSections(
+      [],
+      [],
+      [],
+      [review("ready"), review("reading", { reviewing: true }), review("old", { archived: true })],
+    );
+
+    expect(sections.map((section) => [section.label, section.rows.map((row) => row.key)])).toEqual([
+      ["Ready for review", ["review-ready"]],
+      ["Working", ["review-reading"]],
+    ]);
+  });
+
+  it("says what a review found and whose pull request it is", () => {
+    expect(reviewLine(review("r"))).toBe("acme/site#12 by priya");
+    expect(reviewLine(review("r", { reviewing: true }))).toBe("Reading acme/site#12 by priya");
+    expect(
+      reviewLine(
+        review("r", {
+          findings: [finding("a", "open"), finding("b", "open"), finding("c", "dismissed")],
+        }),
+      ),
+    ).toBe("2 findings to look at · acme/site#12 by priya");
   });
 });

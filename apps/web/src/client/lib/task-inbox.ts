@@ -1,4 +1,5 @@
 import type { BotListEntry } from "../../shared/api/bots";
+import type { PullReviewView } from "../../shared/api/reviews";
 import type { Task } from "../../shared/api/tasks";
 import { taskStateLabels, type TaskState } from "../../shared/task-state";
 import { groupBots } from "./bot-groups";
@@ -8,7 +9,8 @@ import { activeThreads, groupOf } from "./code/list";
 export type InboxRow =
   | { kind: "task"; key: string; at: string; task: Task }
   | { kind: "bot"; key: string; at: string; bot: BotListEntry }
-  | { kind: "thread"; key: string; at: string; thread: ThreadSummary };
+  | { kind: "thread"; key: string; at: string; thread: ThreadSummary }
+  | { kind: "review"; key: string; at: string; review: PullReviewView };
 
 type InboxState = Exclude<TaskState, "done">;
 
@@ -42,6 +44,7 @@ export function inboxSections(
   tasks: readonly Task[],
   bots: readonly BotListEntry[],
   threads: readonly ThreadSummary[],
+  reviews: readonly PullReviewView[],
 ): InboxSection[] {
   const byState = new Map<InboxState, InboxRow[]>();
   const add = (state: InboxState, row: InboxRow) => {
@@ -64,6 +67,15 @@ export function inboxSections(
     const state = THREAD_STATE[groupOf(thread)];
     if (state)
       add(state, { kind: "thread", key: `thread-${thread.id}`, at: thread.updatedAt, thread });
+  }
+  for (const review of reviews) {
+    if (review.archived) continue;
+    add(review.reviewing ? "working" : "review", {
+      kind: "review",
+      key: `review-${review.id}`,
+      at: review.updatedAt,
+      review,
+    });
   }
   return ORDER.flatMap((state) => {
     const rows = byState.get(state);
@@ -141,6 +153,13 @@ export function briefOf(tasks: readonly Task[], now: number): string {
     count("waiting") > 0 ? `${count("waiting")} waiting on someone else` : "",
   ].filter(Boolean);
   return parts.join(" · ");
+}
+
+export function reviewLine(review: PullReviewView): string {
+  const where = `${review.repo}#${review.number} by ${review.author}`;
+  if (review.reviewing) return `Reading ${where}`;
+  const open = review.findings.filter((finding) => finding.state === "open").length;
+  return open > 0 ? `${countText(open, "finding")} to look at · ${where}` : where;
 }
 
 export function botLine(bot: BotListEntry): string {

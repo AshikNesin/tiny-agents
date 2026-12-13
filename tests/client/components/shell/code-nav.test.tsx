@@ -73,10 +73,12 @@ beforeEach(() => {
 afterEach(() => window.localStorage.clear());
 
 describe("moving between chats and Code", () => {
-  it("lists Code as a row of the chat sidebar, with no mode switch", async () => {
+  it("keeps Code one small link away, below the list and out of the main rows", async () => {
     renderAt("/chats");
-    expect(await primary().findByRole("link", { name: "Code" })).toHaveAttribute("href", "/code");
-    expect(screen.queryByRole("navigation", { name: "Mode" })).toBeNull();
+    const sidebar = within(screen.getByRole("complementary", { name: "Sidebar" }));
+    expect(await sidebar.findByRole("link", { name: "Code" })).toHaveAttribute("href", "/code");
+    expect(primary().queryByRole("link", { name: "Code" })).toBeNull();
+    expect(screen.queryByText("Active")).toBeNull();
   });
 
   it("leads back from Code with one link that counts what waits on you in chats", () => {
@@ -116,16 +118,17 @@ describe("moving between chats and Code", () => {
     );
     unmount();
     renderAt("/tasks");
-    expect(await primary().findByRole("link", { name: "Code" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Code" })).toHaveAttribute(
       "href",
       "/code/shelley%3Aabc",
     );
   });
 
-  it("has no Code row when no coding agent is connected", () => {
+  it("has no Code link when no coding agent is connected", () => {
     useCodeStore.setState({ harnesses: [], statuses: {}, threads: null });
     renderAt("/chats");
-    expect(primary().queryByRole("link", { name: "Code" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Code" })).toBeNull();
   });
 
   it("lists Search as a chat nav row that opens the command palette", async () => {
