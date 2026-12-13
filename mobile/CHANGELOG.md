@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0
+
+### Minor Changes
+
+- Tasks screen works like Home: hand over, answer in place, task threads, and the Works on its own setting
+
 ## 0.26.6
 
 ### Patch Changes

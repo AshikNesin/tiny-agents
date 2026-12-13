@@ -20,6 +20,7 @@ object Routes {
 
     const val TERMINAL = "terminal"
     const val TASKS = "tasks"
+    const val TASK = "tasks/{taskId}"
     const val ROUTINES = "routines"
     const val SKILLS = "skills"
     const val MEMORY = "memory?botId={botId}"
@@ -45,6 +46,7 @@ object Routes {
     fun liveBot(surface: String, botId: String) = "live/$surface/bot/${Uri.encode(botId)}"
     fun livePage(surface: String) = "live/$surface"
     fun liveProfile(surface: String, profile: String) = "live/$surface/profile/${Uri.encode(profile)}"
+    fun task(taskId: String) = "tasks/${Uri.encode(taskId)}"
     fun codeThread(threadId: String) = "code/thread/${Uri.encode(threadId)}"
     fun codeChanges(threadId: String) = "code/thread/${Uri.encode(threadId)}/changes"
     fun codePr(threadId: String) = "code/thread/${Uri.encode(threadId)}/pr"

@@ -49,6 +49,15 @@ import groot.mobile.feature.live.LiveBody
 import groot.mobile.feature.live.LiveLink
 import groot.mobile.feature.live.linkLabel
 import groot.mobile.feature.manage.RoutinesScreen
+import groot.mobile.data.api.TaskCodeRun
+import groot.mobile.data.api.TaskMessage
+import groot.mobile.data.api.TaskThread
+import groot.mobile.data.api.TaskWait
+import groot.mobile.feature.manage.TaskPage
+import groot.mobile.feature.manage.TaskPageActions
+import groot.mobile.feature.manage.TaskScreen
+import groot.mobile.feature.manage.TaskDraft
+import groot.mobile.feature.manage.TaskListActions
 import groot.mobile.feature.manage.TasksScreen
 import groot.mobile.feature.settings.SettingsScreen
 import groot.mobile.feature.share.ShareDraft
@@ -188,6 +197,25 @@ class ScreenshotTest {
 
     @Test fun tasksLight() = capture("tasks_light", ThemeMode.Light) { Tasks(Loadable.Ready(sampleTasks), title = "Call the bank") }
 
+    @Test fun taskLight() = capture("task_light", ThemeMode.Light) {
+        TaskScreen(
+            Loadable.Ready(
+                TaskPage(
+                    sampleTasks.first { it.id == "t4" }.copy(code = listOf(TaskCodeRun("t3code:42", "Rework billing", running = true, attention = null))),
+                    TaskThread(
+                        messages = listOf(
+                            TaskMessage("m1", fromOwner = true, text = "Pay the hotel", failed = false, tools = emptyList()),
+                            TaskMessage("m2", fromOwner = false, text = "I found the invoice. It is for 120 pounds.", failed = false, tools = listOf("web_search")),
+                        ),
+                        waits = listOf(TaskWait.Approval(4, "pay_invoice", "{\"amount\":120}")),
+                        busy = false,
+                    ),
+                ),
+            ),
+            TaskPageActions(onReply = {}, onDecide = { _, _ -> }, onAnswer = { _, _ -> }, onDone = {}, onMenu = {}, onOpenCode = {}, onRetry = {}, onBack = {}),
+        )
+    }
+
     @Test fun tasksEmptyDark() = capture("tasks_empty_dark", ThemeMode.Dark) { Tasks(Loadable.Ready(emptyList())) }
 
     @Test fun routinesDark() = capture("routines_dark", ThemeMode.Dark) { Routines(Loadable.Ready(sampleRoutines)) }
@@ -324,13 +352,23 @@ class ScreenshotTest {
         state = state,
         showDone = false,
         onShowDoneChange = {},
-        title = title,
-        onTitleChange = {},
-        onAdd = {},
-        onToggle = {},
-        onOpen = {},
-        onRetry = {},
-        onBack = {},
+        draft = TaskDraft(text = title),
+        botName = null,
+        waits = mapOf("t4" to listOf(TaskWait.Approval(4, "pay_invoice", "{\"amount\":120}"))),
+        actions = TaskListActions(
+            onDraftChange = {},
+            onPickBot = {},
+            onHandOver = {},
+            onAddOwn = {},
+            onToggle = {},
+            onOpen = {},
+            onStart = {},
+            onDismiss = {},
+            onDecide = { _, _, _ -> },
+            onAnswer = { _, _, _ -> },
+            onRetry = {},
+            onBack = {},
+        ),
     )
 
     @Composable

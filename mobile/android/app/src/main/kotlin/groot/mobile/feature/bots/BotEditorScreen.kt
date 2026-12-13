@@ -40,6 +40,7 @@ import groot.mobile.data.api.Connection
 import groot.mobile.data.api.Guest
 import groot.mobile.data.api.Skill
 import groot.mobile.data.api.ToolInfo
+import groot.mobile.data.tasks.AUTONOMY_LEVELS
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppCard
@@ -111,6 +112,7 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
     var memory by remember { mutableStateOf(bot?.memoryEnabled ?: true) }
     var autoReview by remember { mutableStateOf(bot?.autoReview ?: false) }
     var yolo by remember { mutableStateOf(bot?.yoloByDefault ?: false) }
+    var autonomy by remember { mutableStateOf(bot?.autonomy ?: "prepare") }
     var ownBrowser by remember { mutableStateOf(bot?.browserProfile == "own") }
     val permissions = remember { mutableStateMapOf<String, String>().apply { putAll(bot?.toolPermissions.orEmpty()) } }
     val skillIds = remember { (bot?.skillIds ?: emptyList()).toMutableStateList() }
@@ -168,6 +170,8 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
             ToggleRow("Its own browser", "Off: it shares one browser and its logins with your other bots", ownBrowser) { ownBrowser = it }
         }
 
+        AutonomyCard(autonomy) { autonomy = it }
+
         val toolkits = bots.capabilities.filter { it.kind == "toolkit" && !it.auto && it.tools.any { tool -> !tool.unattendedOnly } }
         if (toolkits.isNotEmpty()) {
             SectionLabel("Tools")
@@ -219,6 +223,7 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
                         memoryEnabled = memory,
                         autoReview = autoReview,
                         yoloByDefault = yolo,
+                        autonomy = autonomy,
                         browserProfile = if (ownBrowser) "own" else "shared",
                     ),
                 )
@@ -247,6 +252,24 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AutonomyCard(autonomy: String, onChange: (String) -> Unit) {
+    AppCard {
+        Column(verticalArrangement = Arrangement.spacedBy(S.sm)) {
+        Text("Works on its own", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            AUTONOMY_LEVELS.firstOrNull { it.key == autonomy }?.hint.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+            for (level in AUTONOMY_LEVELS) Chip(level.label, onClick = { onChange(level.key) }, selected = autonomy == level.key)
+        }
+        }
     }
 }
 
