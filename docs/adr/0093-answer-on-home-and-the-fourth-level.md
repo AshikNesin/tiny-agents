@@ -23,9 +23,10 @@ the phone was pushed for work that did not need the owner.
   `client/pages/tasks/TaskWaits.tsx`). The task page uses the same
   cards.
 - **A fourth level, "Do it, tell me".** `act` in `shared/autonomy.ts`.
-  A task handed to such a bot runs without approval cards: `start` in
-  `tasks.work.ts` turns approvals off for that task's thread. The bot's
-  own tool rules that deny a tool still hold.
+  In a task handed to such a bot, tools set to Ask run without an
+  approval card: `start` in `tasks.work.ts` turns that on for the
+  task's thread. Tools set to Ask (always) and vault use still wait
+  for the owner.
 - **A task can move to another bot** (`moveTask`, `POST
   /tasks/:id/move`). The new bot starts in a fresh thread and is given
   what the first bot reported.
@@ -52,9 +53,9 @@ the phone was pushed for work that did not need the owner.
 
 ## Consequences
 
-- "Do it, tell me" is all or nothing for a task: there is no list of
-  actions that always ask. An owner who wants a tool to always ask
-  keeps the bot on a lower level or denies the tool.
+- "Do it, tell me" covers every tool set to Ask. The list of actions
+  that always ask is the tools the owner set to Ask (always); there
+  are no classes of action such as "sends" or "spends".
 - Home fetches the thread of each task that needs the owner, one
   request per such task.
 - An owner who relied on pushes for finished long replies, routine
