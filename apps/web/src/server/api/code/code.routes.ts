@@ -18,8 +18,7 @@ import { checkToolPicks } from "../bots/tool-choices";
 import { TOOL_PICK, TOOL_PICKS_MAX, withToolPicks } from "../../../shared/tool-picks";
 import { codeHub, type CodeHub } from "./code.hub";
 import { markSeen } from "./code.store";
-import { getProject, projectThread, repoOf, withWorkflowInstructions } from "./code.projects";
-import { codeChanges } from "./code.changes";
+import { getProject, repoOf, withWorkflowInstructions } from "./code.projects";
 import { editorSshTarget } from "./code.editor";
 import { workerHasSignIn, workerSettingKeys } from "../options/worker-settings";
 import { startWorkerSignIn } from "./worker-sign-in";
@@ -277,26 +276,6 @@ router.on(S.threadEvents, (c) => {
   const h = hub();
   return openSse(c, (sse) => {
     sse.onClose(h.watch(id, (event) => sse.write(event)));
-  });
-});
-
-router.on(S.threadChanges, async (c) => {
-  const { id } = thread(c);
-  const project = await projectThread(id);
-  const worktree = project?.thread.worktree;
-  const ws = worktree ? await codeGitHub().workspace(project.project) : undefined;
-  return openSse(c, (sse) => {
-    if (!ws || !worktree) {
-      sse.write({ type: "unavailable", message: "This thread's changes cannot be watched." });
-      return;
-    }
-    sse.onClose(
-      codeChanges().watch(
-        `sandbox:${worktree}`,
-        () => ws.changeStamp(worktree),
-        (event) => sse.write(event),
-      ),
-    );
   });
 });
 

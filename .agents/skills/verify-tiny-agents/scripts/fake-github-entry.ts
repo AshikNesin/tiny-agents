@@ -9,7 +9,6 @@
  * control server on port + 3:
  *   GET  /state           every PR, as the fake holds it
  *   POST /pulls/:n        merge a JSON object into PR n (checks, threads, …)
- *   POST /inbox           replace the Reviews inbox
  */
 import http from "node:http";
 import { installAppForTests } from "../../../../apps/web/src/server/app-root";
@@ -74,10 +73,6 @@ http
         if (req.method === "POST" && pull) {
           Object.assign(github.pull(Number(pull[1])), JSON.parse(raw || "{}"));
           return send(200, github.pull(Number(pull[1])));
-        }
-        if (req.method === "POST" && req.url === "/inbox") {
-          github.inbox = JSON.parse(raw || "[]");
-          return send(200, github.inbox);
         }
         send(404, { error: "not found" });
       } catch (error) {

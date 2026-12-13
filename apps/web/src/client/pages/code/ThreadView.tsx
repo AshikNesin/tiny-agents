@@ -1,18 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArchiveRestore,
-  ArrowLeft,
-  ExternalLink,
-  GitBranch,
-  Pencil,
-  Play,
-  Send,
-  Square,
-  SquareArrowOutUpRight,
-  SquareTerminal,
-  X,
-} from "lucide-react";
+import { ArchiveRestore, Pencil, Send, Square, SquareTerminal, X } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import {
@@ -29,130 +17,24 @@ import {
   type HarnessInfo,
   type PermissionMode,
   type ThreadSettings,
-  type ThreadSummary,
 } from "../../lib/code/api";
 import { foldTurns, lastErrorId, lastTurnText } from "../../lib/code/transcript";
 import { useCodeThread, type CodeThread } from "../../lib/code/use-thread";
 import { useViewer, viewerRole } from "../../queries/viewer";
 import { useCommentStore, useThreadComments } from "../../lib/code/comments";
-import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import { Composer } from "./Composer";
-import { PageKeys, type KeyCommand } from "../../components/keys";
-import { OpenInEditor } from "./OpenInEditor";
 import { PendingComments } from "./PendingComments";
 import {
   ContextRing,
   DEFAULT,
   ModelPicker,
   PermissionPicker,
-  PullChip,
   ReasoningPicker,
   useHarnessModels,
   useArchive,
 } from "./controls";
 import { StreamingTail, TranscriptRow } from "./Transcript";
 import type { TranscriptActions, TranscriptContext } from "./transcript-context";
-import { formatCost } from "../../lib/format";
-import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
-import type { NextStepsPlace } from "./NextSteps";
-
-function Header({
-  row,
-  projectName,
-  branch,
-  pr,
-  costUsd,
-  onResume,
-  onOpenEditor,
-  actions,
-}: {
-  row: ThreadSummary | undefined;
-  projectName?: string;
-  branch?: string | null;
-  pr: { number: number; loop: string; url: string } | null;
-  costUsd: number;
-  onResume?: () => void;
-  onOpenEditor?: () => void;
-  actions?: ReactNode;
-}) {
-  const place = projectName ?? row?.cwd?.split("/").findLast(Boolean);
-  return (
-    <header className="border-border flex h-13 shrink-0 items-center gap-2 border-b px-2 sm:px-3">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="shrink-0 lg:hidden"
-        aria-label="All threads"
-        render={<Link to="/code" />}
-      >
-        <ArrowLeft />
-      </Button>
-      <h1 className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm">
-        {place && (
-          <span className="text-muted-foreground hidden shrink-0 sm:inline" title={row?.cwd ?? ""}>
-            {place} /
-          </span>
-        )}
-        <span className="truncate font-medium" data-testid="code-title">
-          {row?.title || "Untitled"}
-        </span>
-      </h1>
-      {onResume && (
-        <Button variant="outline" size="sm" onClick={onResume}>
-          <Play />
-          Resume
-        </Button>
-      )}
-      {actions}
-      {costUsd > 0 && (
-        <span
-          className="text-muted-foreground hidden text-xs tabular-nums md:inline"
-          title="Cost of this thread"
-          data-testid="code-cost"
-        >
-          {formatCost(costUsd)}
-        </span>
-      )}
-      {branch && (
-        <span
-          className={cn(
-            "text-muted-foreground bg-muted hidden h-5 max-w-48 shrink items-center gap-1 rounded-md px-1.5 text-[11px] md:inline-flex",
-            monoClass,
-          )}
-          title={branch}
-          data-testid="code-branch"
-        >
-          <GitBranch className="size-3 shrink-0" />
-          <span className="truncate">{branch}</span>
-        </span>
-      )}
-      {pr && (
-        <a
-          href={pr.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-          aria-label={`Open pull request #${pr.number} on GitHub`}
-        >
-          <PullChip pr={pr} />
-          <ExternalLink className="text-muted-foreground size-3" />
-        </a>
-      )}
-      {onOpenEditor && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground hidden md:inline-flex"
-          aria-label="Open in editor"
-          title="Open in editor (o)"
-          onClick={onOpenEditor}
-        >
-          <SquareArrowOutUpRight />
-        </Button>
-      )}
-    </header>
-  );
-}
 
 function Running({ thread, canKill }: { thread: CodeThread; canKill: boolean }) {
   const subagents = thread.children
@@ -269,31 +151,17 @@ function Queued({
 export function ThreadView({
   id,
   harness,
-  projectName,
-  branch,
-  pr = null,
-  header = true,
   insert,
   onShowChanges,
-  commands = false,
-  onReplaced,
-  nextSteps,
   composerTop,
 }: {
   id: string;
   harness: HarnessInfo;
-  projectName?: string;
-  branch?: string | null;
-  pr?: { number: number; loop: string; url: string } | null;
-  header?: boolean;
   insert: { text: string; nonce: number } | null;
   onShowChanges?: () => void;
-  commands?: boolean;
-  onReplaced?: () => void;
-  nextSteps?: (place: NextStepsPlace) => ReactNode;
   composerTop?: ReactNode;
 }) {
-  const state = useCodeThread(id, harness, onReplaced);
+  const state = useCodeThread(id, harness);
   const { working, items, settings, row, listRow, rows, starts, rewind, recover, respond } = state;
   const caps = harness.capabilities;
   const models = useHarnessModels(harness.id);
@@ -304,8 +172,6 @@ export function ThreadView({
   const lastTurn = useMemo(() => lastTurnText(items), [items]);
 
   const [editing, setEditing] = useState<string | null>(null);
-  const wide = useMediaQuery(DESKTOP_QUERY);
-  const showSteps = !working && !editing && items.length > 0;
   const [local, setLocal] = useState<{ text: string; nonce: number } | null>(null);
   const canRewind = caps.threads.rewind && owner && !working;
 
@@ -361,88 +227,6 @@ export function ThreadView({
       ),
     [archive, id, title, archived, reload],
   );
-  const canCompact = caps.turns.compact;
-  const lastStart = starts.at(-1)?.id;
-  const rewinds = useRef({ edit, retry, lastStart });
-  useEffect(() => {
-    rewinds.current = { edit, retry, lastStart };
-  });
-  const canRewindLast = canRewind && Boolean(lastStart);
-  const compactContext = state.compact;
-  const compact = useCallback(() => void compactContext(), [compactContext]);
-  const [editorOpen, setEditorOpen] = useState(0);
-  const folder = listRow?.cwd ?? row?.cwd ?? null;
-  const openEditor = useCallback(() => setEditorOpen(Date.now()), []);
-  const threadCommands = useMemo<KeyCommand[]>(
-    () => [
-      {
-        id: "open-editor",
-        group: "Thread",
-        keys: "o",
-        label: "Open in editor (Cursor or Zed)",
-        enabled: Boolean(folder),
-        run: openEditor,
-      },
-      {
-        id: "stop",
-        group: "Thread",
-        keys: "Escape",
-        label: "Stop the agent",
-        enabled: working,
-        run: stop,
-      },
-      {
-        id: "archive",
-        group: "Thread",
-        label: archived ? "Restore this thread" : "Archive this thread",
-        run: toggleArchive,
-      },
-      {
-        id: "edit",
-        group: "Thread",
-        keys: "e",
-        label: "Edit the last turn and run it again",
-        enabled: canRewindLast,
-        run: () => rewinds.current.edit(rewinds.current.lastStart!),
-      },
-      {
-        id: "retry",
-        group: "Thread",
-        keys: "t",
-        label: "Run the last turn again",
-        enabled: canRewindLast,
-        run: () => rewinds.current.retry(rewinds.current.lastStart!),
-      },
-      {
-        id: "compact",
-        group: "Thread",
-        label: "Compact the context",
-        enabled: canCompact,
-        run: compact,
-      },
-    ],
-    [
-      folder,
-      openEditor,
-      working,
-      stop,
-      archived,
-      toggleArchive,
-      canRewindLast,
-      canCompact,
-      compact,
-    ],
-  );
-  useHotkey(
-    "escape",
-    () => {
-      if (isDialogOpen()) return;
-      const active = document.activeElement;
-      if (isEditable(active)) return (active as HTMLElement).blur();
-      if (working) stop();
-    },
-    { inFields: true, enabled: commands },
-  );
 
   const model = models.find((m) => m.id === (settings?.model || row?.model));
   const canReason = model?.supportsReasoning !== false;
@@ -451,36 +235,9 @@ export function ThreadView({
     null) as PermissionMode | null;
   const changeSetting = (change: Partial<ThreadSettings>, note?: string) =>
     void state.changeSettings(change, note);
-  const canResume =
-    !working && row?.turnInterrupted && caps.turns.recovery.includes("resume")
-      ? () => actions.recover("resume")
-      : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col" id="code-thread" data-working={working}>
-      {commands && <PageKeys source="thread" commands={threadCommands} />}
-      {header && (
-        <Header
-          row={row}
-          projectName={projectName}
-          branch={branch}
-          pr={pr}
-          costUsd={state.costUsd}
-          onResume={canResume}
-          onOpenEditor={folder ? openEditor : undefined}
-          actions={showSteps && wide ? nextSteps?.("header") : undefined}
-        />
-      )}
-      {folder && editorOpen > 0 && (
-        <OpenInEditor
-          key={editorOpen}
-          open
-          onOpenChange={(open) => !open && setEditorOpen(0)}
-          harness={harness}
-          path={folder}
-        />
-      )}
-
       <div className="relative min-h-0 flex-1">
         {!state.loaded ? (
           <div className="flex h-full items-center justify-center">
@@ -557,7 +314,6 @@ export function ThreadView({
                   </Button>
                 </p>
               )}
-              {showSteps && !wide && nextSteps?.("bar")}
               <PendingComments threadId={id} enabled={owner} onShow={onShowChanges} />
               <Composer
                 draftKey={id}

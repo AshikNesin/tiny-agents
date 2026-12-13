@@ -154,34 +154,6 @@ describe("diffs against the base branch", () => {
     });
   });
 
-  it("moves its change stamp on every write the Review panel shows, and only then", async () => {
-    const a = join(local.home, "a");
-    await ws.addWorktree(checkout, a, "ta/a-1", "main");
-    await sh(
-      local,
-      `cd ${a} && printf 'node_modules/\\n' > .gitignore && git add -A && git commit -qm ignore`,
-    );
-    await sh(local, `cd ${a} && printf 'one\\n' >> README.md`);
-    const first = await ws.changeStamp(a);
-    expect(await ws.changeStamp(a)).toBe(first);
-
-    await sh(local, `cd ${a} && printf 'two\\n' >> README.md`);
-    const second = await ws.changeStamp(a);
-    expect(second).not.toBe(first);
-
-    await sh(
-      local,
-      `cd ${a} && mkdir -p node_modules && printf 'x' > node_modules/x.js && touch src/a.ts`,
-    );
-    expect(await ws.changeStamp(a)).toBe(second);
-
-    await sh(local, `cd ${a} && printf 'n\\n' > new.ts`);
-    const third = await ws.changeStamp(a);
-    expect(third).not.toBe(second);
-    await sh(local, `cd ${a} && git add -A && git commit -qm work`);
-    expect(await ws.changeStamp(a)).not.toBe(third);
-  });
-
   it("never rewrites the index while reading, so an agent's commit never meets our lock", async () => {
     const a = join(local.home, "a");
     await ws.addWorktree(checkout, a, "ta/a-1", "main");

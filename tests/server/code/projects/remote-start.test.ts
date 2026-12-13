@@ -353,12 +353,10 @@ describe("the changes of a thread an outside worker does", () => {
     const changed = await api<Array<{ path: string }>>(app, `${thread}/review/files`, { token });
     expect(changed.status).toBe(200);
     expect(changed.body.data!.map((file) => file.path)).toEqual(["src/b.ts"]);
-    const listed = await api<string[]>(app, `${thread}/files`, { token });
-    expect(listed.body.data).toEqual(expect.arrayContaining(["README.md", "src/a.ts", "src/b.ts"]));
-    const read = await api<{ content: string }>(app, `${thread}/files/content?path=src/b.ts`, {
+    const read = await api<{ newContent: string }>(app, `${thread}/review/file?path=src/b.ts`, {
       token,
     });
-    expect(read.body.data!.content).toBe("export const b = 2;\n");
+    expect(read.body.data!.newContent).toBe("export const b = 2;\n");
 
     const edit = await api(app, `${thread}/review/file`, {
       method: "PUT",
@@ -368,12 +366,6 @@ describe("the changes of a thread an outside worker does", () => {
     expect(edit.status).toBe(400);
     expect(edit.body.error?.message).toBe(
       "This thread's work lives with its outside worker; this is a read-only copy of its branch.",
-    );
-
-    const terminal = await api(app, `${thread}/terminal`, { method: "POST", token });
-    expect(terminal.status).toBe(400);
-    expect(terminal.body.error?.message).toBe(
-      "Fake Cloud works on this thread on its own machine, so it has no worktree or terminal here.",
     );
   });
 });

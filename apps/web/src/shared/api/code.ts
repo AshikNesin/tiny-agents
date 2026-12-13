@@ -16,7 +16,6 @@ import type {
   ToolChoice,
 } from "@tiny-agents/code/contracts";
 import type { Bot } from "./bots";
-import type { PingEvent, StreamErrorEvent } from "../bot-stream";
 import { endpoint, page, stream } from "./endpoint";
 
 interface ProjectScripts {
@@ -45,17 +44,6 @@ export interface ProjectSettings {
   workflowInstructions: string;
   instructions: string;
   autofix: AutofixProjectSettings;
-}
-
-export interface WorktreeFile {
-  path: string;
-  content: string | null;
-}
-
-export interface FileHit {
-  path: string;
-  line: number;
-  text: string;
 }
 
 export interface ProjectView {
@@ -154,10 +142,6 @@ export interface EditReviewFileBody {
   path: string;
   original: string;
   content: string;
-}
-
-export interface ReviewTerminal {
-  name: string;
 }
 
 export interface EditorSshTarget {
@@ -292,14 +276,9 @@ export const codeEndpoints = {
   ),
 };
 
-export type ChangeEvent =
-  | { type: "changes"; version: number }
-  | { type: "unavailable"; message: string };
-
 export const codeStreams = {
   events: stream<CodeListEvent>()("/code/events"),
   threadEvents: stream<CodeThreadEvent>()("/code/threads/:id/events"),
-  threadChanges: stream<ChangeEvent | PingEvent | StreamErrorEvent>()("/code/threads/:id/changes"),
 };
 
 export const codeAsset = page("/code/harnesses/:instance/asset");
@@ -366,16 +345,6 @@ export const projectEndpoints = {
     "/code/threads/:id/review/file",
   ),
   editFile: endpoint<{ saved: true }, EditReviewFileBody>()("put", "/code/threads/:id/review/file"),
-  files: endpoint<string[]>()("get", "/code/threads/:id/files"),
-  fileContent: endpoint<WorktreeFile, undefined, { path: string }>()(
-    "get",
-    "/code/threads/:id/files/content",
-  ),
-  searchFiles: endpoint<FileHit[], undefined, { q: string }>()(
-    "get",
-    "/code/threads/:id/files/search",
-  ),
-  terminal: endpoint<ReviewTerminal>()("post", "/code/threads/:id/terminal"),
   setViewed: endpoint<{ viewed: boolean }, { path: string; hash: string; viewed: boolean }>()(
     "post",
     "/code/threads/:id/review/viewed",

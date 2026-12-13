@@ -27,7 +27,7 @@ describe("the ⌘K Settings group", () => {
     expect(opened).toEqual(["/settings/notifications"]);
   });
 
-  it("adds Code's Projects, GitHub and Reviews when Code is set up", () => {
+  it("adds Code's Projects and GitHub when Code is set up", () => {
     const opened: string[] = [];
     const group = settingsCommandGroup(false, true, (to) => opened.push(to));
     expect(group.items.map((i) => i.label)).toEqual([
@@ -44,7 +44,6 @@ describe("the ⌘K Settings group", () => {
       "Updates",
       "Projects",
       "GitHub",
-      "Reviews",
       "Check for updates",
     ]);
     group.items.find((i) => i.label === "Projects")!.onSelect();

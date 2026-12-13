@@ -75,49 +75,6 @@ export function useThreadComments(threadId: string | undefined, enabled = true):
   return enabled ? (comments ?? NONE) : NONE;
 }
 
-export interface ThreadCommenting {
-  comments: ReviewDraft[];
-  add(body: ReviewDraftBody): Promise<void>;
-  remove(draftId: string): void;
-}
-
-export function fileCommenting(
-  commenting: ThreadCommenting | undefined,
-  file: { path: string; oldContent: string; newContent: string },
-  github?: ThreadCommenting,
-) {
-  if (!commenting) return {};
-  const mine = (list: ReviewDraft[]) => list.filter((c) => c.path === file.path);
-  const githubIds = new Set(github?.comments.map((c) => c.id));
-  return {
-    comments: github
-      ? [
-          ...mine(github.comments).map((c) => ({ ...c, tag: "Pending" })),
-          ...mine(commenting.comments).map((c) => ({ ...c, tag: "For the assistant" })),
-        ]
-      : mine(commenting.comments),
-    onRemoveComment: (id: string) =>
-      github && githubIds.has(id) ? github.remove(id) : commenting.remove(id),
-    reviewing: github ? true : undefined,
-    onComment: (
-      selection: { from: number; to: number; side: "old" | "new" },
-      body: string,
-      target: "agent" | "github" = "agent",
-    ) =>
-      (target === "github" && github ? github : commenting).add({
-        path: file.path,
-        side: selection.side,
-        startLine: selection.from,
-        endLine: selection.to,
-        quote: (selection.side === "old" ? file.oldContent : file.newContent)
-          .split("\n")
-          .slice(selection.from - 1, selection.to)
-          .join("\n"),
-        body,
-      }),
-  };
-}
-
 export interface SentComment {
   path: string;
   lines: string;

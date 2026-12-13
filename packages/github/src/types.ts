@@ -111,25 +111,3 @@ export interface ReviewCommentInput {
 }
 
 export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
-
-export interface InboxPull {
-  reason: "requested" | "reviewed" | "authored";
-  repo: RepoRef;
-  number: number;
-  title: string;
-  url: string;
-  author: string;
-  draft: boolean;
-  updatedAt: string;
-  headSha: string;
-  decision: "approved" | "changes_requested" | "review_required" | null;
-  lastReview: { at: string; commit: string | null } | null;
-  bot: boolean;
-}
-
-export interface InboxFilter {
-  updatedSince?: string;
-  repos?: RepoRef[];
-  drafts?: boolean;
-  direct?: boolean;
-}

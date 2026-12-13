@@ -1,12 +1,10 @@
 import { Boom } from "@groot/core/errors";
-import { shQuote } from "@tiny-agents/sandbox";
 import {
   SessionLimitError,
   TerminalUnreachableError,
   TmuxMissingError,
   type TerminalSessionRow,
 } from "@tiny-agents/sandbox/terminal";
-import type { ReviewTerminal } from "../../../shared/api/code";
 import { getTerminalService } from "./terminal.instance";
 
 export async function openTab(
@@ -28,9 +26,4 @@ export async function openTab(
     if (error instanceof TerminalUnreachableError) throw Boom.unavailable(error.message);
     throw error;
   }
-}
-
-export async function terminalIn(worktree: string): Promise<ReviewTerminal> {
-  const tab = await openTab({ typeLine: `cd ${shQuote(worktree)}` });
-  return { name: tab.name };
 }

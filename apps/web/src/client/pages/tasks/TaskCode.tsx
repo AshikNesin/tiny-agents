@@ -116,10 +116,7 @@ export function TaskCode({ threadId }: { threadId: string }) {
             <ThreadView
               id={threadId}
               harness={harness}
-              header={false}
               insert={insert}
-              branch={row.branch}
-              pr={row.pr ?? null}
               onShowChanges={project ? () => setPane("changes") : undefined}
             />
           )}
