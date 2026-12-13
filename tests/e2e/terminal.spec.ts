@@ -36,6 +36,12 @@ test.describe("Terminal auth + navigation", () => {
     );
     await login(page);
 
+    const sandbox = await page.request.put("/api/v1/features/sandbox", {
+      data: { on: true },
+    });
+    expect(sandbox.ok()).toBeTruthy();
+    await page.reload();
+
     await expect(
       page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: "Terminal" }),
     ).toBeVisible();
