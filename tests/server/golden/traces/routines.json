@@ -21,6 +21,8 @@
         "memoryEnabled": true,
         "autoReview": false,
         "yoloByDefault": false,
+        "autonomy": "prepare",
+        "home": false,
         "memoryCapturedThrough": null,
         "memoryTidiedAt": null,
         "pinnedAt": null,
@@ -346,7 +348,7 @@
             "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
             "error": null,
             "conversationId": "9",
-            "tokens": 4635
+            "tokens": 4637
           }
         ]
       }
@@ -424,7 +426,7 @@
             "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
             "error": null,
             "conversationId": "23",
-            "tokens": 4615
+            "tokens": 4617
           }
         ]
       }
@@ -451,7 +453,7 @@
             "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
             "error": null,
             "conversationId": "23",
-            "tokens": 4615,
+            "tokens": 4617,
             "routineName": "Soon",
             "botName": "Routiner"
           },
@@ -467,7 +469,7 @@
             "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
             "error": null,
             "conversationId": "9",
-            "tokens": 4635,
+            "tokens": 4637,
             "routineName": "Morning check",
             "botName": "Routiner"
           }
@@ -624,7 +626,7 @@
           "output": "Echo: [Routine \"Morning check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] Check the weather",
           "error": null,
           "conversationId": "9",
-          "tokens": 4635,
+          "tokens": 4637,
           "checkState": null
         },
         {
@@ -639,7 +641,7 @@
           "output": "Echo: [Routine \"Soon\", Fri, 06 Nov 2026, 12:01 IST (Asia/Kolkata).] Say good morning",
           "error": null,
           "conversationId": "23",
-          "tokens": 4615,
+          "tokens": 4617,
           "checkState": null
         }
       ]
