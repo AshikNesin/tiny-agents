@@ -10,11 +10,13 @@ export const reviewPath = (id: string) => `/code/reviews/${encodeURIComponent(id
 
 export function useProjects(): {
   projects: ProjectView[] | null;
+  failed: boolean;
   reload(): void;
 } {
   const listed = useResource(["code", "projects"], () => projectsApi.list(), "");
   return {
     projects: listed.latest ?? null,
+    failed: listed.status === "failed",
     reload: listed.refresh,
   };
 }

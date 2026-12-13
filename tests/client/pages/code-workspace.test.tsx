@@ -327,18 +327,17 @@ beforeEach(() => {
 afterEach(() => window.localStorage.clear());
 
 describe("the Code workspace", () => {
-  it("lists threads by status, the ones that need you first", () => {
+  it("lists the threads that need you first, then the rest under their project, newest first", async () => {
     renderAt("/code");
+    await screen.findByRole("region", { name: "web" });
     const list = screen.getByRole("navigation", { name: "Threads" });
     const sections = [...list.querySelectorAll("section[aria-label]")].map((section) => [
       section.getAttribute("aria-label"),
       [...section.querySelectorAll("[data-thread]")].map((row) => row.getAttribute("data-thread")),
     ]);
-    expect(sections.slice(0, 4)).toEqual([
+    expect(sections.slice(0, 2)).toEqual([
       ["Needs you", ["demo:a"]],
-      ["Working", ["demo:bb"]],
-      ["In review", ["demo:ccc"]],
-      ["Done", ["demo:dddd"]],
+      ["web", ["demo:dddd", "demo:ccc", "demo:bb"]],
     ]);
   });
 
@@ -349,12 +348,13 @@ describe("the Code workspace", () => {
     expect(where()).toBe("/chats/lead");
   });
 
-  it("j and k walk the list in the order it is shown", () => {
+  it("j and k walk the list in the order it is shown", async () => {
     renderAt("/code");
+    await screen.findByRole("region", { name: "web" });
     press("j");
     expect(where()).toBe("/code/t/demo%3Aa");
     press("j");
-    expect(where()).toBe("/code/t/demo%3Abb");
+    expect(where()).toBe("/code/t/demo%3Adddd");
     press("k");
     expect(where()).toBe("/code/t/demo%3Aa");
   });
@@ -471,6 +471,7 @@ describe("the Code workspace", () => {
     renderAt("/code");
     const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
     fireEvent.change(box, { target: { value: "Fix the login callback" } });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(document.querySelector('[data-thread="demo:a"]')!);
     await waitFor(() => expect(where()).toBe("/code/t/demo%3Aa"));
     press("n");
@@ -553,7 +554,7 @@ describe("the Code workspace", () => {
     more.creating = new Promise(() => {});
     renderAt("/code");
     const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
-    await screen.findByText("web");
+    await within(screen.getByTestId("code-new-thread")).findByText("web");
     fireEvent.change(box, { target: { value: "Fix the login callback" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() =>
@@ -610,7 +611,7 @@ describe("the Code workspace", () => {
     const box = await screen.findByRole("textbox", { name: "What should the agent do?" });
     await waitFor(() => expect(box).toHaveFocus());
     expect(screen.queryByRole("dialog")).toBeNull();
-    await screen.findByText("web");
+    await within(screen.getByTestId("code-new-thread")).findByText("web");
     fireEvent.change(box, { target: { value: "Fix the login callback" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(where()).toBe("/code/t/new1"));
@@ -621,20 +622,40 @@ describe("the Code workspace", () => {
     });
   });
 
-  it("shows the reason a thread needs you beside its title, but not a plain finish", () => {
+  it("shows the reason a thread needs you beside its title, but not a plain finish", async () => {
     useCodeStore.setState({
       threads: [waiting, thread("asks", { status: { group: "needs-you", reason: "asks you" } })],
     });
     renderAt("/code");
+    await screen.findByRole("region", { name: "Needs you" });
     expect(document.querySelector('[data-thread="demo:asks"]')).toHaveTextContent("asks you");
-    expect(document.querySelector('[data-thread="demo:a"]')).toHaveTextContent(/^Thread a$/);
+    expect(document.querySelector('[data-thread="demo:a"]')).toHaveTextContent("Thread a");
+    expect(document.querySelector('[data-thread="demo:a"]')).not.toHaveTextContent("finished");
   });
 
-  it("says who started a thread when you point at it", () => {
+  it("folds the workers that are not connected into one count beside Settings", async () => {
+    useCodeStore.setState({
+      harnesses: [
+        agent,
+        { ...agent, id: "amp", label: "Amp", status: { state: "disabled" } },
+        { ...agent, id: "t3", label: "T3 Code", status: { state: "disabled" } },
+      ],
+    });
+    renderAt("/code");
+    expect(screen.queryByText("Amp is not connected")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2 workers not connected" }));
+    expect(screen.getAllByTestId("code-connection").map((row) => row.textContent)).toEqual([
+      "Amp is not connected",
+      "T3 Code is not connected",
+    ]);
+  });
+
+  it("says who started a thread when you point at it", async () => {
     useCodeStore.setState({
       threads: [thread("a", { startedBy: { botId: "b1", name: "Ada", project: false } })],
     });
     renderAt("/code");
+    await screen.findByRole("region", { name: "web" });
     expect(document.querySelector('[data-thread="demo:a"]')).toHaveAttribute(
       "title",
       "Started by Ada",
@@ -777,6 +798,7 @@ describe("the Code workspace", () => {
 
   it("right-clicking a thread offers Open PR, Archive and Delete", async () => {
     renderAt("/code");
+    await screen.findByRole("region", { name: "web" });
     fireEvent.contextMenu(document.querySelector('[data-thread="demo:ccc"]')!);
     const menu = await screen.findByRole("menu");
     expect((await within(menu).findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([

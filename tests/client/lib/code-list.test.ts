@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { activeThreads, listOrder, starterOf, statusSections } from "@/lib/code/list";
+import {
+  activeThreads,
+  listOrder,
+  sidebarSections,
+  starterOf,
+  statusSections,
+} from "@/lib/code/list";
 import type { ThreadSummary } from "@/lib/code/api";
 
 const row = (nativeId: string, extra: Partial<ThreadSummary> = {}): ThreadSummary => ({
@@ -70,5 +76,39 @@ describe("the threads that are still going", () => {
       "web chat",
     );
     expect(starterOf(row("c"))).toBeNull();
+  });
+});
+
+describe("the sidebar's sections", () => {
+  const projects = [
+    { id: "p-api", name: "acme-api" },
+    { id: "p-web", name: "acme-web" },
+  ];
+
+  it("pin what needs you on top, then group the rest by project, newest first", () => {
+    const sections = sidebarSections(
+      [
+        row("api-old", { projectId: "p-api", status: { group: "done", reason: null } }),
+        row("api-new", {
+          projectId: "p-api",
+          updatedAt: "2026-11-03T00:00:00Z",
+          status: { group: "working", reason: null },
+        }),
+        row("web-asks", { projectId: "p-web", status: { group: "needs-you", reason: "asks" } }),
+        row("loose", { projectId: null }),
+      ],
+      projects,
+    );
+    expect(sections.map((s) => [s.label, s.projectId, s.rows.map((r) => r.id)])).toEqual([
+      ["Needs you", undefined, ["web-asks"]],
+      ["acme-api", "p-api", ["api-new", "api-old"]],
+      ["acme-web", "p-web", []],
+      ["Other", undefined, ["loose"]],
+    ]);
+    expect(listOrder(sections)).toEqual(["web-asks", "api-new", "api-old", "loose"]);
+  });
+
+  it("show a project with no threads, so its chat stays one click away", () => {
+    expect(sidebarSections([], projects).map((s) => s.label)).toEqual(["acme-api", "acme-web"]);
   });
 });
