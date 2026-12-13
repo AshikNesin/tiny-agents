@@ -17,8 +17,13 @@ export interface ConversationBot {
 export type ConversationOwner =
   | { kind: "chat"; bot: ConversationBot }
   | { kind: "routine"; bot: ConversationBot; routineId: string }
+  | { kind: "task"; bot: ConversationBot; taskId: string }
   | { kind: "delivery"; bot: ConversationBot; deliveryId: string }
   | { kind: "outside"; bot: ConversationBot; caller: string };
+
+export function ownerAttends(owner: ConversationOwner): boolean {
+  return owner.kind === "chat" || owner.kind === "task";
+}
 
 const botColumns = {
   id: true,

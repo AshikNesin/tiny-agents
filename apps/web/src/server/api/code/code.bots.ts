@@ -20,7 +20,7 @@ import {
 } from "../../db";
 import { submitToBot } from "../bots/bots.conversation";
 import { createDeliveries, type DeliveryRuntime } from "../bots/bots.delivery";
-import { conversationOwner, type ConversationBot } from "../bots/bots.owner";
+import { conversationOwner, ownerAttends, type ConversationBot } from "../bots/bots.owner";
 import { codeHub, type SendLock } from "./code.hub";
 import { createProject, listProjects, projectSettings } from "./code.projects";
 import { archiveCodeThread } from "./code.lifecycle";
@@ -98,8 +98,11 @@ async function turnOf(
 ): Promise<{ bot: ConversationBot; shared: boolean; mayAdopt: boolean }> {
   const owner = await conversationOwner(conversationId);
   if (!owner) throw Boom.notFound("No bot owns this conversation");
-  const chat = owner.kind === "chat";
-  return { bot: owner.bot, shared: chat && owner.bot.shared, mayAdopt: chat };
+  return {
+    bot: owner.bot,
+    shared: owner.kind === "chat" && owner.bot.shared,
+    mayAdopt: ownerAttends(owner),
+  };
 }
 
 async function ownedThread(bot: ConversationBot, threadId: string): Promise<boolean> {

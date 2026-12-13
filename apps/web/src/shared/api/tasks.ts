@@ -1,5 +1,7 @@
+import type { OwnerAnswer, OwnerQuestion } from "@tiny-agents/agent";
 import type { Jsonified } from "../json";
 import type { TaskStatus } from "../machines/task";
+import type { TaskOrigin, TaskState } from "../task-state";
 import type { Deleted } from "./common";
 import { endpoint } from "./endpoint";
 
@@ -15,9 +17,65 @@ export interface TaskData {
   completedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  bot: TaskBotRef | null;
+  conversationId: string | null;
+  origin: TaskOrigin;
+  state: TaskState;
+  result: string | null;
+  trouble: string | null;
+  waitingFor: string | null;
+  waits: { approvals: number; questions: number };
+}
+
+export interface TaskBotRef {
+  id: string;
+  name: string;
 }
 
 export type Task = Jsonified<TaskData>;
+
+export interface TaskHandOverBody {
+  text: string;
+  botId?: string;
+}
+
+export interface TaskHandOverData {
+  task: TaskData;
+  routed: "chosen" | "matched" | "fallback";
+}
+
+export type TaskHandOver = Jsonified<TaskHandOverData>;
+
+interface TaskThreadMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: number;
+  failed: boolean;
+}
+
+export type TaskWait =
+  | { kind: "approval"; taskId: number; tool: string; preview: string }
+  | { kind: "question"; taskId: number; questions: OwnerQuestion[] };
+
+export interface TaskThread {
+  messages: TaskThreadMessage[];
+  waits: TaskWait[];
+  busy: boolean;
+}
+
+export interface TaskReplyBody {
+  text: string;
+}
+
+export interface TaskApprovalBody {
+  decision: "approved" | "denied";
+}
+
+export interface TaskAnswerBody {
+  answers?: OwnerAnswer[];
+  dismissed?: true;
+}
 
 export interface TaskUpdateBody {
   title?: string;
@@ -34,4 +92,15 @@ export const taskEndpoints = {
   create: endpoint<Task, TaskCreateBody>()("post", "/tasks"),
   update: endpoint<Task, TaskUpdateBody>()("patch", "/tasks/:id"),
   remove: endpoint<Deleted>()("delete", "/tasks/:id"),
+  handOver: endpoint<TaskHandOver, TaskHandOverBody>()("post", "/tasks/hand-over"),
+  thread: endpoint<TaskThread>()("get", "/tasks/:id/thread"),
+  reply: endpoint<Task, TaskReplyBody>()("post", "/tasks/:id/reply"),
+  decide: endpoint<{ decided: TaskApprovalBody["decision"] }, TaskApprovalBody>()(
+    "post",
+    "/tasks/:id/approvals/:taskId",
+  ),
+  answer: endpoint<{ answered: true } | { dismissed: true }, TaskAnswerBody>()(
+    "post",
+    "/tasks/:id/questions/:taskId",
+  ),
 };

@@ -1,0 +1,131 @@
+import type { BotListEntry } from "../../shared/api/bots";
+import type { Task } from "../../shared/api/tasks";
+import { taskStateLabels, type TaskState } from "../../shared/task-state";
+import { groupBots } from "./bot-groups";
+import type { ThreadSummary } from "./code/api";
+import { activeThreads, groupOf } from "./code/list";
+
+export type InboxRow =
+  | { kind: "task"; key: string; at: string; task: Task }
+  | { kind: "bot"; key: string; at: string; bot: BotListEntry }
+  | { kind: "thread"; key: string; at: string; thread: ThreadSummary };
+
+type InboxState = Exclude<TaskState, "done">;
+
+export interface InboxSection {
+  state: InboxState;
+  label: string;
+  rows: InboxRow[];
+}
+
+const ORDER: InboxState[] = ["needs_you", "review", "working", "waiting", "suggested", "todo"];
+
+const THREAD_STATE: Record<ReturnType<typeof groupOf>, InboxState | undefined> = {
+  "needs-you": "needs_you",
+  working: "working",
+  review: "review",
+  done: undefined,
+};
+
+const newestFirst = (a: InboxRow, b: InboxRow) =>
+  new Date(b.at).getTime() - new Date(a.at).getTime();
+
+function dueFirst(a: InboxRow, b: InboxRow): number {
+  const dueA = a.kind === "task" ? a.task.dueAt : null;
+  const dueB = b.kind === "task" ? b.task.dueAt : null;
+  if (dueA && dueB) return new Date(dueA).getTime() - new Date(dueB).getTime();
+  if (dueA || dueB) return dueA ? -1 : 1;
+  return newestFirst(a, b);
+}
+
+export function inboxSections(
+  tasks: readonly Task[],
+  bots: readonly BotListEntry[],
+  threads: readonly ThreadSummary[],
+): InboxSection[] {
+  const byState = new Map<InboxState, InboxRow[]>();
+  const add = (state: InboxState, row: InboxRow) => {
+    const rows = byState.get(state);
+    if (rows) rows.push(row);
+    else byState.set(state, [row]);
+  };
+  for (const task of tasks) {
+    if (task.state === "done") continue;
+    add(task.state, { kind: "task", key: `task-${task.id}`, at: task.updatedAt, task });
+  }
+  const { needsYou, working } = groupBots([...bots]);
+  for (const bot of needsYou) {
+    add("needs_you", { kind: "bot", key: `bot-${bot.id}`, at: bot.lastActivityAt, bot });
+  }
+  for (const bot of working) {
+    add("working", { kind: "bot", key: `bot-${bot.id}`, at: bot.lastActivityAt, bot });
+  }
+  for (const thread of activeThreads(threads)) {
+    const state = THREAD_STATE[groupOf(thread)];
+    if (state)
+      add(state, { kind: "thread", key: `thread-${thread.id}`, at: thread.updatedAt, thread });
+  }
+  return ORDER.flatMap((state) => {
+    const rows = byState.get(state);
+    if (!rows) return [];
+    return [
+      {
+        state,
+        label: taskStateLabels[state].label,
+        rows: rows.sort(state === "todo" ? dueFirst : newestFirst),
+      },
+    ];
+  });
+}
+
+function countText(count: number, noun: string): string {
+  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
+}
+
+function waitsText(approvals: number, questions: number): string {
+  const parts = [
+    approvals > 0 ? countText(approvals, "approval") : "",
+    questions > 0 ? countText(questions, "question") : "",
+  ].filter(Boolean);
+  return `${parts.join(" and ")} waiting for you`;
+}
+
+function firstLine(text: string): string {
+  return (
+    text
+      .split("\n")
+      .find((line) => line.trim())
+      ?.trim() ?? ""
+  );
+}
+
+export function taskLine(task: Task): string {
+  const bot = task.bot?.name ?? "A bot";
+  switch (task.state) {
+    case "needs_you":
+      return task.waits.approvals + task.waits.questions > 0
+        ? waitsText(task.waits.approvals, task.waits.questions)
+        : (task.trouble ?? "");
+    case "review":
+    case "done":
+      return firstLine(task.result ?? task.description);
+    case "working":
+      return `${bot} is working on it`;
+    case "waiting":
+      return `Waiting on ${task.waitingFor ?? "someone"}`;
+    case "suggested":
+      return `Suggested by ${bot}`;
+    case "todo":
+      return firstLine(task.description);
+  }
+}
+
+export function botLine(bot: BotListEntry): string {
+  return bot.approvals + bot.questions > 0
+    ? waitsText(bot.approvals, bot.questions)
+    : "Replying in its chat";
+}
+
+export function needsYouCount(sections: readonly InboxSection[]): number {
+  return sections.find((section) => section.state === "needs_you")?.rows.length ?? 0;
+}

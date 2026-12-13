@@ -1,12 +1,43 @@
+import { logger } from "@groot/core/logger";
 import { createTasksToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import tasksRoutes from "./tasks.routes";
 import { taskStore } from "./tasks.store";
+import {
+  setTasksHost,
+  settleTask,
+  taskContext,
+  taskConversationOwner,
+  taskStarted,
+  taskWaitChanged,
+} from "./tasks.work";
+
+const quietly = (what: string, work: Promise<void>) =>
+  work.catch((error: unknown) => logger.warn({ error }, `Tasks: ${what} failed`));
 
 export const tasksPlugin: AppPlugin = definePlugin({
   id: "tasks",
   defaults: { bots: ["tasks"], projectBots: ["tasks"] },
   toolsets: () => [createTasksToolkit(taskStore)],
-  surface: { routes: tasksRoutes },
+  context: ({ conversationId }) => taskContext(conversationId),
+  surface: { routes: tasksRoutes, ownsConversation: taskConversationOwner },
+  start(host) {
+    setTasksHost(host);
+    return {
+      on: {
+        "turn.started": ({ conversationId }) =>
+          quietly("a turn start", taskStarted(conversationId)),
+        "turn.ended": ({ conversationId, chat }) =>
+          quietly("settling a turn", settleTask(host, conversationId, chat)),
+        "approval.waiting": ({ conversationId }) =>
+          quietly("an approval wait", taskWaitChanged(conversationId)),
+        "approval.answered": ({ conversationId }) =>
+          quietly("an approval answer", taskWaitChanged(conversationId)),
+      },
+      stop() {
+        setTasksHost(undefined);
+      },
+    };
+  },
 });

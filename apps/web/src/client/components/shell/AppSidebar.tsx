@@ -29,6 +29,7 @@ import { BotRail, BotsSection } from "./BotsSection";
 import { BrandMark } from "./BrandMark";
 import { ProjectsSection } from "./ProjectsSection";
 import { ActiveSection } from "./ActiveSection";
+import { useTaskInbox } from "../../queries/tasks";
 import { openFeedback } from "../../lib/feedback";
 import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 
@@ -40,12 +41,14 @@ function NavRow({
   label,
   rail,
   active,
+  count = 0,
   ...rest
 }: {
   icon: LucideIcon;
   label: string;
   rail: boolean;
   active?: boolean;
+  count?: number;
 } & ({ to: string; onClick?: () => void } | { onClick: () => void; to?: undefined })) {
   const className = cn(
     SIDEBAR_ROW,
@@ -56,6 +59,17 @@ function NavRow({
     <>
       <Icon className="text-muted-foreground size-4 shrink-0" />
       <span className={cn("truncate", rail && "md:hidden")}>{label}</span>
+      {count > 0 && (
+        <span
+          aria-label={`${count} need you`}
+          className={cn(
+            "bg-warning/15 text-warning ml-auto rounded-full px-1.5 text-xs font-medium tabular-nums",
+            rail && "md:hidden",
+          )}
+        >
+          {count}
+        </span>
+      )}
     </>
   );
   if (rest.to !== undefined) {
@@ -101,6 +115,7 @@ export function AppSidebar() {
   const restricted = !owner;
   const features = useFeatureFlags();
   const primaryNav = featureNav(restricted ? guestNav(PRIMARY_NAV) : PRIMARY_NAV, features);
+  const { needsYou } = useTaskInbox(owner);
   const topNav = primaryNav.filter((item) => item.to === "/tasks");
   const toolNav = primaryNav.filter((item) => item.to !== "/tasks");
   const secondaryNav = restricted ? [] : SECONDARY_NAV;
@@ -185,6 +200,7 @@ export function AppSidebar() {
               rail={rail}
               to={item.to}
               active={isActive(item.to)}
+              count={item.to === "/tasks" ? needsYou : 0}
               onClick={closeDrawer}
             />
           ))}

@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { sanitizePeerText, type BotMessagingStore } from "@tiny-agents/agent";
 import { botGuests, botMessages, bots, db } from "../../db";
 import { createDeliveries, type DeliveryRuntime } from "./bots.delivery";
-import { conversationOwner } from "./bots.owner";
+import { conversationOwner, ownerAttends } from "./bots.owner";
 import { botByName } from "./bots.identity";
 import { app } from "../../app-root";
 
@@ -79,7 +79,7 @@ export function createBotMessagingStore(rt: BotMessagingRuntime): BotMessagingSt
     return {
       id: owner.bot.id,
       name: owner.bot.name,
-      unattended: owner.kind !== "chat",
+      unattended: !ownerAttends(owner),
       shared: owner.kind === "chat" && owner.bot.shared,
     };
   }

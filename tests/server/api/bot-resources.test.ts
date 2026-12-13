@@ -23,6 +23,7 @@ import {
   uploads,
   vaultAuditEvents,
   vaultItems,
+  tasks,
 } from "../../../apps/web/src/server/db";
 import {
   BOT_RESOURCES,
@@ -227,6 +228,20 @@ const seeds: Record<SeededKind, (world: World) => Promise<Check>> = {
     );
     return async () => {
       expect(spied.abort).toHaveBeenCalledWith(conversationRef(conversation));
+    };
+  },
+  async tasks({ bot, rt, spied }) {
+    const conversation = String(
+      await rt.createConversation({ modelId: bot.modelId ?? "test-model", systemPrompt: "" }),
+    );
+    const [task] = await db
+      .insert(tasks)
+      .values({ title: "Book a table", botId: bot.id, conversationId: conversation })
+      .returning();
+    return async () => {
+      expect(spied.abort).toHaveBeenCalledWith(conversationRef(conversation));
+      const kept = await db.select().from(tasks).where(eq(tasks.id, task!.id));
+      expect(kept.map((row) => [row.title, row.botId])).toEqual([["Book a table", null]]);
     };
   },
   async browser({ bot, other, browser, closedTabs, profilesDir }) {

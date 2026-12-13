@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.4
+
+### Patch Changes
+
+- Wire fixtures carry the new task fields (bot, state, waits) and task endpoints
+
 ## 0.26.3
 
 ### Patch Changes

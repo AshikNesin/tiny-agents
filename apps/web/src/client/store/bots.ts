@@ -56,6 +56,13 @@ export function onConnectionChange(listener: (change: ConnectionChange) => void)
   return () => connectionListeners.delete(listener);
 }
 
+const tasksListeners = new Set<() => void>();
+
+export function onTasksChanged(listener: () => void): () => void {
+  tasksListeners.add(listener);
+  return () => tasksListeners.delete(listener);
+}
+
 export function chatBots(bots: readonly BotListEntry[], owner: boolean): BotListEntry[] {
   return owner ? bots.filter((bot) => !bot.projectId) : [...bots];
 }
@@ -184,6 +191,10 @@ export const useBotsStore = create<BotsState>((set, get) => {
               },
             }));
             for (const listener of connectionListeners) listener(typed);
+            return;
+          }
+          if (typed.type === "tasks.changed") {
+            for (const listener of tasksListeners) listener();
             return;
           }
           if (typed.type === "chat.posted") {

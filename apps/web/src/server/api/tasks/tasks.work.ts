@@ -1,0 +1,344 @@
+import { eq } from "drizzle-orm";
+import { Boom } from "@groot/core/errors";
+import { logger } from "@groot/core/logger";
+import { createId } from "@groot/core/utils/id.utils";
+import type { AgentRuntime, ChatState, OwnerAnswer } from "@tiny-agents/agent";
+import { gatedCall } from "@tiny-agents/agent/wire";
+import type { Channel } from "@tiny-agents/plugin";
+import { app } from "../../app-root";
+import { bots, codeProjects, db } from "../../db";
+import type { TaskData, TaskHandOverData, TaskThread, TaskWait } from "../../../shared/api/tasks";
+import { WAITING_MARK, splitWaitingLine } from "../../../shared/task-state";
+import { onOwnerWait } from "../bots/bots.chat";
+import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
+import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
+import { createBot } from "../bots/bots.service";
+import type { SideCaller } from "../bots/side-call";
+import { routeRequest, type RouteCandidate } from "./tasks.router";
+import {
+  createTask,
+  findTaskByConversation,
+  recordTaskWork,
+  requireTask,
+  updateTask,
+  type TaskRow,
+} from "./tasks.service";
+import { viewTask } from "./tasks.view";
+
+type TaskWorkRuntime = Pick<
+  AgentRuntime,
+  | "createConversation"
+  | "configure"
+  | "submit"
+  | "catalog"
+  | "setYolo"
+  | "listCapabilities"
+  | "readChat"
+  | "busyConversations"
+  | "pendingApprovals"
+  | "pendingQuestions"
+  | "decideApproval"
+  | "answerQuestions"
+>;
+
+export interface TasksHost {
+  runtime: TaskWorkRuntime;
+  sideCaller: SideCaller | undefined;
+  channel: Pick<Channel, "post">;
+}
+
+export function setTasksHost(host: TasksHost | undefined): void {
+  app().tasksHost = host;
+}
+
+export function tasksHost(): TasksHost {
+  const host = app().tasksHost;
+  if (!host) throw Boom.unavailable("Tasks are not ready yet. Try again in a moment.");
+  return host;
+}
+
+const HOME_BOT_NAME = "Home";
+const HOME_BOT_DESCRIPTION = "Takes anything that no other bot covers.";
+const TITLE_CHARS = 120;
+const DESCRIPTION_CHARS = 2_000;
+const REPORT_CHARS = 600;
+const THREAD_MESSAGES = 40;
+const PREVIEW_CHARS = 200;
+
+type Listener = () => void;
+
+export function onTasksChanged(listener: Listener): () => void {
+  const listeners = app().taskListeners;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function announceTasksChanged(): void {
+  for (const listener of Array.from(app().taskListeners)) {
+    try {
+      listener();
+    } catch (error) {
+      logger.warn({ error }, "A tasks listener failed");
+    }
+  }
+}
+
+function taskTitle(text: string): string {
+  const line = text.trim().split("\n")[0]?.trim() ?? "";
+  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1).trimEnd()}…` : line;
+}
+
+async function candidates(): Promise<RouteCandidate[]> {
+  const rows = await db
+    .select({
+      id: bots.id,
+      name: bots.name,
+      description: bots.description,
+      repoOwner: codeProjects.repoOwner,
+      repoName: codeProjects.repoName,
+    })
+    .from(bots)
+    .leftJoin(codeProjects, eq(codeProjects.id, bots.projectId));
+  return rows
+    .filter((row) => row.name !== HOME_BOT_NAME)
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      ...(row.repoOwner && row.repoName ? { repo: `${row.repoOwner}/${row.repoName}` } : {}),
+    }));
+}
+
+async function homeBot(rt: TaskWorkRuntime): Promise<string> {
+  const existing = await db.query.bots.findFirst({
+    where: eq(bots.name, HOME_BOT_NAME),
+    columns: { id: true },
+  });
+  if (existing) return existing.id;
+  const model = rt.catalog.forRole("bot_default");
+  if (!model) {
+    throw Boom.badRequest("No model is set up yet. Add one in Settings → Models, then try again.");
+  }
+  const bot = await createBot({
+    name: HOME_BOT_NAME,
+    description: HOME_BOT_DESCRIPTION,
+    systemPrompt: "",
+    modelId: model.id,
+  });
+  return bot.id;
+}
+
+async function start(host: TasksHost, row: TaskRow, botId: string, text: string): Promise<void> {
+  try {
+    const conversationId = await startBotConversation(botId, host.runtime);
+    await recordTaskWork(row.id, { conversationId });
+    await submitToBot(botId, { requestId: `task:${row.id}`, text }, host.runtime, {
+      ownConversationId: conversationId,
+    });
+  } catch (error) {
+    logger.warn({ error, taskId: row.id }, "A task could not start");
+    await recordTaskWork(row.id, {
+      trouble: `It could not start: ${error instanceof Error ? error.message : String(error)}`,
+    });
+  }
+}
+
+export async function handOver(
+  host: TasksHost,
+  input: { text: string; botId?: string },
+): Promise<TaskHandOverData> {
+  const text = input.text.trim();
+  let routed: TaskHandOverData["routed"] = "chosen";
+  let botId = input.botId;
+  if (botId) {
+    const chosen = await db.query.bots.findFirst({
+      where: eq(bots.id, botId),
+      columns: { id: true },
+    });
+    if (!chosen) throw Boom.notFound("Bot not found");
+  } else {
+    botId = await routeRequest(text, await candidates(), host.sideCaller);
+    routed = botId ? "matched" : "fallback";
+    botId ??= await homeBot(host.runtime);
+  }
+  const title = taskTitle(text);
+  const row = await createTask({
+    title,
+    description: text === title ? "" : text.slice(0, DESCRIPTION_CHARS),
+    status: "in_progress",
+    botId,
+    origin: "you",
+  });
+  await start(host, row, botId, text);
+  announceTasksChanged();
+  return { task: await viewTask(await requireTask(row.id), host.runtime), routed };
+}
+
+async function delegated(id: string): Promise<TaskRow & { botId: string; conversationId: string }> {
+  const row = await requireTask(id);
+  if (row.botId === null || row.conversationId === null) {
+    throw Boom.conflict("This task has no bot working on it");
+  }
+  return { ...row, botId: row.botId, conversationId: row.conversationId };
+}
+
+export async function replyToTask(host: TasksHost, id: string, text: string): Promise<TaskData> {
+  const row = await delegated(id);
+  if (row.status === "done") await updateTask(id, { status: "in_progress" });
+  await recordTaskWork(id, { trouble: null, waitingFor: null });
+  await submitToBot(
+    row.botId,
+    { requestId: `task:${id}:${createId()}`, text: text.trim(), whenBusy: "steer" },
+    host.runtime,
+    { ownConversationId: row.conversationId },
+  );
+  announceTasksChanged();
+  return viewTask(await requireTask(id), host.runtime);
+}
+
+function approvalPreview(args: Record<string, unknown>): string {
+  const text = JSON.stringify(args);
+  return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS - 1)}…` : text;
+}
+
+function waitsIn(state: ChatState): TaskWait[] {
+  const waits: TaskWait[] = [];
+  for (const call of state.messages.flatMap((message) => message.toolCalls ?? [])) {
+    if (call.taskId === undefined) continue;
+    if (call.status === "awaiting_approval") {
+      const gated = gatedCall(call);
+      waits.push({
+        kind: "approval",
+        taskId: call.taskId,
+        tool: gated.name,
+        preview: approvalPreview(gated.args),
+      });
+    } else if (call.status === "awaiting_answer" && call.questions) {
+      waits.push({ kind: "question", taskId: call.taskId, questions: call.questions });
+    }
+  }
+  return waits;
+}
+
+export async function readTaskThread(host: TasksHost, id: string): Promise<TaskThread> {
+  const row = await requireTask(id);
+  if (row.conversationId === null) return { messages: [], waits: [], busy: false };
+  const state = await host.runtime.readChat(conversationRef(row.conversationId));
+  const messages = state.messages
+    .flatMap((message) =>
+      message.role === "marker" || message.quiet
+        ? []
+        : [
+            {
+              id: message.id,
+              role: message.role,
+              text:
+                message.status === "error" ? message.error || "The model failed." : message.text,
+              createdAt: message.createdAt,
+              failed: message.status === "error",
+            },
+          ],
+    )
+    .filter((message) => message.text.trim() !== "")
+    .slice(-THREAD_MESSAGES)
+    .map((message) =>
+      message.role === "assistant" && !message.failed
+        ? { ...message, text: splitWaitingLine(message.text).text }
+        : message,
+    );
+  return { messages, waits: waitsIn(state), busy: state.busy };
+}
+
+export async function decideTaskApproval(
+  host: TasksHost,
+  id: string,
+  taskId: number,
+  decision: "approved" | "denied",
+): Promise<void> {
+  const row = await delegated(id);
+  await onOwnerWait(() =>
+    host.runtime.decideApproval(conversationRef(row.conversationId), taskId, decision),
+  );
+  announceTasksChanged();
+}
+
+export async function answerTaskQuestions(
+  host: TasksHost,
+  id: string,
+  taskId: number,
+  answers: OwnerAnswer[] | null,
+): Promise<void> {
+  const row = await delegated(id);
+  await onOwnerWait(() =>
+    host.runtime.answerQuestions(conversationRef(row.conversationId), taskId, answers),
+  );
+  announceTasksChanged();
+}
+
+export async function settleTask(
+  host: TasksHost,
+  conversationId: number,
+  chat: () => Promise<ChatState>,
+): Promise<void> {
+  const task = await findTaskByConversation(String(conversationId));
+  if (!task) return;
+  const state = await chat();
+  const last = state.messages.findLast((message) => message.role === "assistant");
+  if (!last || last.status === "streaming") return;
+  if (last.status === "error") {
+    await recordTaskWork(task.id, { trouble: last.error || "The model failed." });
+    announceTasksChanged();
+    return;
+  }
+  const { text, waitingFor } = splitWaitingLine(last.text);
+  await recordTaskWork(task.id, { result: text || null, trouble: null, waitingFor });
+  announceTasksChanged();
+  const waiting =
+    host.runtime.pendingApprovals(conversationId) + host.runtime.pendingQuestions(conversationId);
+  if (!text || waiting > 0 || task.botId === null) return;
+  const report =
+    text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS - 1).trimEnd()}…` : text;
+  try {
+    await host.channel.post({
+      botId: task.botId,
+      requestId: `task:${task.id}:report:${last.id}`,
+      text: `**${task.title}**\n\n${report}`,
+      context: `You worked on the owner's task "${task.title}" in its own thread and reported:\n\n${report}`,
+    });
+  } catch (error) {
+    logger.warn({ error, taskId: task.id }, "A task report could not be posted to the bot's chat");
+  }
+}
+
+export async function taskStarted(conversationId: number): Promise<void> {
+  const task = await findTaskByConversation(String(conversationId));
+  if (!task) return;
+  if (task.trouble !== null) await recordTaskWork(task.id, { trouble: null });
+  announceTasksChanged();
+}
+
+export async function taskWaitChanged(conversationId: number): Promise<void> {
+  if (await findTaskByConversation(String(conversationId))) announceTasksChanged();
+}
+
+export async function taskConversationOwner(
+  conversation: string,
+): Promise<ConversationOwner | undefined> {
+  const task = await findTaskByConversation(conversation);
+  if (!task?.botId) return undefined;
+  const bot = await db.query.bots.findFirst({ where: eq(bots.id, task.botId), ...ownerBot });
+  return bot ? { kind: "task", bot: conversationBot(bot), taskId: task.id } : undefined;
+}
+
+export async function taskContext(conversationId: number): Promise<string | undefined> {
+  const task = await findTaskByConversation(String(conversationId));
+  if (!task) return undefined;
+  return (
+    `This conversation is one task the owner handed to you: "${task.title}". It has its own ` +
+    `thread, apart from your chat with the owner. Work on it until it is done or you need the ` +
+    `owner. When you finish, reply with a short result the owner can check, and say how you ` +
+    `checked it. Ask the owner only for what you cannot find out or decide yourself. If the ` +
+    `task now waits on someone other than the owner, end your reply with a last line that ` +
+    `starts with "${WAITING_MARK}" and says what you wait for and from whom.`
+  );
+}

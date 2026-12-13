@@ -561,6 +561,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/tasks/:id/thread"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/terminal/sessions"
   },
   {
@@ -1166,6 +1170,22 @@
   {
     "method": "POST",
     "path": "/api/v1/tasks"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/:id/approvals/:taskId"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/:id/questions/:taskId"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/:id/reply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/hand-over"
   },
   {
     "method": "POST",

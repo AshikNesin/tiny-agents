@@ -31,7 +31,18 @@
         "dueAt": "2026-11-10T03:30:00.000Z",
         "completedAt": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
-        "updatedAt": "2026-11-06T06:30:00.000Z"
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "conversationId": null,
+        "origin": "you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "bot": null,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "state": "todo"
       }
     }
   },
@@ -51,7 +62,18 @@
         "dueAt": null,
         "completedAt": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
-        "updatedAt": "2026-11-06T06:30:00.000Z"
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "conversationId": null,
+        "origin": "you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "bot": null,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "state": "todo"
       }
     }
   },
@@ -72,7 +94,18 @@
           "dueAt": null,
           "completedAt": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
+          "updatedAt": "2026-11-06T06:30:00.000Z",
+          "conversationId": null,
+          "origin": "you",
+          "result": null,
+          "trouble": null,
+          "waitingFor": null,
+          "bot": null,
+          "waits": {
+            "approvals": 0,
+            "questions": 0
+          },
+          "state": "todo"
         },
         {
           "id": "<id1>",
@@ -83,7 +116,18 @@
           "dueAt": "2026-11-10T03:30:00.000Z",
           "completedAt": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
-          "updatedAt": "2026-11-06T06:30:00.000Z"
+          "updatedAt": "2026-11-06T06:30:00.000Z",
+          "conversationId": null,
+          "origin": "you",
+          "result": null,
+          "trouble": null,
+          "waitingFor": null,
+          "bot": null,
+          "waits": {
+            "approvals": 0,
+            "questions": 0
+          },
+          "state": "todo"
         }
       ]
     }
@@ -104,7 +148,18 @@
         "dueAt": "2026-11-10T03:30:00.000Z",
         "completedAt": "2026-11-06T06:30:00.000Z",
         "createdAt": "2026-11-06T06:30:00.000Z",
-        "updatedAt": "2026-11-06T06:30:00.000Z"
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "conversationId": null,
+        "origin": "you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "bot": null,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "state": "done"
       }
     }
   },
@@ -124,7 +179,18 @@
         "dueAt": "2026-11-10T03:30:00.000Z",
         "completedAt": "2026-11-06T06:30:00.000Z",
         "createdAt": "2026-11-06T06:30:00.000Z",
-        "updatedAt": "2026-11-06T06:30:00.000Z"
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "conversationId": null,
+        "origin": "you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "bot": null,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "state": "done"
       }
     }
   },
@@ -144,7 +210,18 @@
         "dueAt": "2026-11-10T03:30:00.000Z",
         "completedAt": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
-        "updatedAt": "2026-11-06T06:30:00.000Z"
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "conversationId": null,
+        "origin": "you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "bot": null,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "state": "todo"
       }
     }
   },
@@ -164,7 +241,18 @@
         "dueAt": null,
         "completedAt": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
-        "updatedAt": "2026-11-06T06:30:00.000Z"
+        "updatedAt": "2026-11-06T06:30:00.000Z",
+        "conversationId": null,
+        "origin": "you",
+        "result": null,
+        "trouble": null,
+        "waitingFor": null,
+        "bot": null,
+        "waits": {
+          "approvals": 0,
+          "questions": 0
+        },
+        "state": "todo"
       }
     }
   },
@@ -206,6 +294,12 @@
           "dueAt": "2026-11-10T03:30:00.000Z",
           "completedAt": null,
           "sourceKey": null,
+          "botId": null,
+          "conversationId": null,
+          "origin": "you",
+          "result": null,
+          "trouble": null,
+          "waitingFor": null,
           "createdAt": "2026-11-06T06:30:00.000Z",
           "updatedAt": "2026-11-06T06:30:00.000Z"
         }

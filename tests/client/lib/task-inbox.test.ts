@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vite-plus/test";
+import { botLine, inboxSections, needsYouCount, taskLine } from "@/lib/task-inbox";
+import type { ThreadSummary } from "@/lib/code/api";
+import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
+import type { Task } from "../../../apps/web/src/shared/api/tasks";
+
+function task(id: string, overrides: Partial<Task> = {}): Task {
+  return {
+    id,
+    title: id,
+    description: "",
+    status: "in_progress",
+    priority: "medium",
+    dueAt: null,
+    completedAt: null,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    bot: { id: "b1", name: "Travel" },
+    conversationId: "7",
+    origin: "you",
+    state: "working",
+    result: null,
+    trouble: null,
+    waitingFor: null,
+    waits: { approvals: 0, questions: 0 },
+    ...overrides,
+  };
+}
+
+function bot(id: string, overrides: Partial<BotListEntry> = {}): BotListEntry {
+  return {
+    id,
+    conversationId: id,
+    name: id,
+    description: "",
+    modelId: "m",
+    lastMessagePreview: null,
+    lastActivityAt: "2026-12-01T00:00:00.000Z",
+    lastReadAt: null,
+    unread: false,
+    replying: false,
+    approvals: 0,
+    questions: 0,
+    pinnedAt: null,
+    projectId: null,
+    ...overrides,
+  };
+}
+
+const thread = (id: string, extra: Partial<ThreadSummary> = {}): ThreadSummary => ({
+  id,
+  instanceId: "fake",
+  kind: "fake",
+  nativeId: id,
+  title: id,
+  cwd: null,
+  model: null,
+  parentId: null,
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+  working: false,
+  archived: false,
+  cursor: 0,
+  ...extra,
+});
+
+describe("inboxSections", () => {
+  it("merges tasks, bots and code threads into one list, most urgent section first", () => {
+    const sections = inboxSections(
+      [
+        task("own", { state: "todo", bot: null, conversationId: null, status: "todo" }),
+        task("running"),
+        task("asks", { state: "needs_you", waits: { approvals: 1, questions: 0 } }),
+        task("reported", { state: "review", result: "Booked" }),
+        task("parked", { state: "waiting", waitingFor: "Priya" }),
+        task("finished", { state: "done", status: "done" }),
+      ],
+      [bot("quiet"), bot("approver", { approvals: 1 }), bot("typing", { replying: true })],
+      [
+        thread("pr", { status: { group: "needs-you", reason: "asks you" } }),
+        thread("merged", { status: { group: "done", reason: "merged" } }),
+      ],
+    );
+
+    expect(sections.map((section) => [section.label, section.rows.map((row) => row.key)])).toEqual([
+      ["Needs you", ["task-asks", "bot-approver", "thread-pr"]],
+      ["Ready for review", ["task-reported"]],
+      ["Working", ["task-running", "bot-typing"]],
+      ["Waiting", ["task-parked"]],
+      ["To do", ["task-own"]],
+    ]);
+    expect(needsYouCount(sections)).toBe(3);
+  });
+
+  it("orders a section newest first, and to-dos by due date with undated ones last", () => {
+    const sections = inboxSections(
+      [
+        task("older", { updatedAt: "2026-12-01T00:00:00.000Z" }),
+        task("newer", { updatedAt: "2026-12-02T00:00:00.000Z" }),
+        task("undated", { state: "todo", bot: null }),
+        task("friday", { state: "todo", bot: null, dueAt: "2026-12-18T00:00:00.000Z" }),
+        task("monday", { state: "todo", bot: null, dueAt: "2026-12-14T00:00:00.000Z" }),
+      ],
+      [],
+      [],
+    );
+
+    expect(sections.map((section) => section.rows.map((row) => row.key))).toEqual([
+      ["task-newer", "task-older"],
+      ["task-monday", "task-friday", "task-undated"],
+    ]);
+  });
+
+  it("counts nothing as needing you when that section is empty", () => {
+    expect(needsYouCount(inboxSections([task("running")], [], []))).toBe(0);
+  });
+});
+
+describe("taskLine", () => {
+  it("says what the owner is asked for", () => {
+    expect(taskLine(task("t", { state: "needs_you", waits: { approvals: 1, questions: 2 } }))).toBe(
+      "1 approval and 2 questions waiting for you",
+    );
+  });
+
+  it("shows the trouble when the work broke", () => {
+    expect(taskLine(task("t", { state: "needs_you", trouble: "The model failed." }))).toBe(
+      "The model failed.",
+    );
+  });
+
+  it("shows the first line of the result when it is ready for review", () => {
+    expect(taskLine(task("t", { state: "review", result: "\nBooked for Friday.\nRef 12" }))).toBe(
+      "Booked for Friday.",
+    );
+  });
+
+  it("names the bot at work and who the task waits on", () => {
+    expect(taskLine(task("t"))).toBe("Travel is working on it");
+    expect(taskLine(task("t", { state: "waiting", waitingFor: "Priya" }))).toBe("Waiting on Priya");
+  });
+});
+
+describe("botLine", () => {
+  it("says what a bot's own chat waits for", () => {
+    expect(botLine(bot("b", { questions: 1 }))).toBe("1 question waiting for you");
+    expect(botLine(bot("b", { replying: true }))).toBe("Replying in its chat");
+  });
+});

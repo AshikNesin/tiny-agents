@@ -23,6 +23,7 @@ import {
   promptRevisions,
   routineRuns,
   routines,
+  tasks,
   skillRevisions,
   uploads,
   vaultAuditEvents,
@@ -172,6 +173,22 @@ export const BOT_RESOURCES = {
     release: (botId) => forgetBotInVault(botId),
   }),
   vaultAudit: retained("the audit log outlives what it audits", [vaultAuditEvents.botId]),
+  tasks: released({
+    columns: [tasks.botId],
+    capture: {
+      shape: z.array(z.string()),
+      read: async (bot) =>
+        (
+          await db
+            .select({ conversationId: tasks.conversationId })
+            .from(tasks)
+            .where(eq(tasks.botId, bot.id))
+        ).flatMap((row) => (row.conversationId === null ? [] : [row.conversationId])),
+    },
+    release: async (_botId, conversations, { rt }) => {
+      await Promise.all(conversations.map((conversation) => retireConversation(rt, conversation)));
+    },
+  }),
   notificationLog: retained("the record of notifications sent outlives the bot they were about", [
     notificationLog.botId,
   ]),

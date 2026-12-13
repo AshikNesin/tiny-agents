@@ -8,6 +8,17 @@
     "dueAt": null,
     "completedAt": null,
     "createdAt": "2026-11-06T06:30:00.000Z",
-    "updatedAt": "2026-11-06T06:30:00.000Z"
+    "updatedAt": "2026-11-06T06:30:00.000Z",
+    "conversationId": null,
+    "origin": "you",
+    "result": null,
+    "trouble": null,
+    "waitingFor": null,
+    "bot": null,
+    "waits": {
+      "approvals": 0,
+      "questions": 0
+    },
+    "state": "todo"
   }
 ]
