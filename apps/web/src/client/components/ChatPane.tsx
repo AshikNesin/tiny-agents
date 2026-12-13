@@ -152,8 +152,8 @@ function ChatPaneBody({
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const setHelp = useKeyCommands((s) => s.setHelp);
   const order = useMemo(() => {
-    const { needsYou, working, pinned, recent } = groupBots(bots);
-    return [...needsYou, ...working, ...pinned, ...recent];
+    const { pinned, recent } = groupBots(bots);
+    return [...pinned, ...recent];
   }, [bots]);
   const commands = useMemo<KeyCommand[]>(() => {
     const go = (step: 1 | -1) => {

@@ -86,8 +86,8 @@ function seedStore() {
   useBotsStore.setState({
     bots: [
       entry("host", { lastActivityAt: "2026-11-03T00:00:00.000Z" }),
-      entry("asks", { questions: 1 }),
-      entry("older", { lastActivityAt: "2026-10-01T00:00:00.000Z" }),
+      entry("asks", { questions: 1, lastActivityAt: "2026-10-20T00:00:00.000Z" }),
+      entry("older", { lastActivityAt: "2026-11-01T00:00:00.000Z" }),
       entry("approves", {
         approvals: 1,
         lastActivityAt: "2026-10-15T00:00:00.000Z",
@@ -159,11 +159,10 @@ describe("chat keys", () => {
   it("j and k walk the bots in the sidebar's order; u jumps to the next one that needs you", async () => {
     const composer = await renderPane();
     composer.blur();
+    press("k");
+    expect(where()).toBe("/chats/host");
     press("j");
     expect(where()).toBe("/chats/older");
-    press("k");
-    press("k");
-    expect(where()).toBe("/chats/approves");
     press("u");
     expect(where()).toBe("/chats/asks");
   });

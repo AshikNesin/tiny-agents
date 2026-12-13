@@ -125,13 +125,18 @@ describe("BotsSection", () => {
     expect(screen.getByRole("link", { name: "Bot a" })).not.toHaveAttribute("aria-current");
   });
 
-  it("lists only bots that are idle, with an unread dot, and leaves the rest to Active", async () => {
+  it("lists every bot, with what waits on you and an unread dot", async () => {
     await renderSection([
       bot("a", { approvals: 2 }),
       bot("b", { replying: true }),
       bot("c", { unread: true }),
     ]);
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Bot c"]);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Bot a2",
+      "Bot b",
+      "Bot c",
+    ]);
+    expect(screen.getByLabelText("2 awaiting approval")).toBeInTheDocument();
     expect(screen.getByLabelText("Unread")).toHaveClass("block", "size-2");
   });
 

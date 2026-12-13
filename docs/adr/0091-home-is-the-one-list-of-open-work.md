@@ -14,7 +14,9 @@ main rows although most coding now starts from a task.
 ## Decision
 
 - **The sidebar's Active section is removed.** Home is the only list of
-  open work. The sidebar keeps Search, Home, projects and bots.
+  open work. The sidebar keeps Search, Home, projects and bots. The bots
+  list shows every bot, busy or not, with what waits on you beside its
+  name (`groupBots` in `client/lib/bot-groups.ts`).
 - **An open pull request review is a row on Home.** A review being read
   is under Working; a review that is ready is under Ready for review.
   The row opens the review in the Code app. Archived reviews are left

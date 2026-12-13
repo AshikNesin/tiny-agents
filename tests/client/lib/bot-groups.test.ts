@@ -29,7 +29,7 @@ function bot(id: string, overrides: Partial<BotListEntry> = {}): BotListEntry {
 }
 
 describe("groupBots", () => {
-  it("puts bots waiting on you first, then the ones replying, each only once", () => {
+  it("names the bots waiting on you and the ones replying, and keeps every bot in the list", () => {
     const groups = groupBots([
       bot("quiet", { lastActivityAt: "2026-01-05T00:00:00.000Z" }),
       bot("asks", { questions: 1, lastActivityAt: "2026-01-01T00:00:00.000Z" }),
@@ -41,8 +41,8 @@ describe("groupBots", () => {
 
     expect(groups.needsYou.map((b) => b.id)).toEqual(["asks", "pinned-approval", "busy-and-asks"]);
     expect(groups.working.map((b) => b.id)).toEqual(["busy"]);
-    expect(groups.pinned.map((b) => b.id)).toEqual(["pinned"]);
-    expect(groups.recent.map((b) => b.id)).toEqual(["quiet"]);
+    expect(groups.pinned.map((b) => b.id)).toEqual(["pinned-approval", "pinned"]);
+    expect(groups.recent.map((b) => b.id)).toEqual(["quiet", "asks", "busy", "busy-and-asks"]);
   });
 
   it("orders pinned bots by pin time and the rest by recent activity", () => {

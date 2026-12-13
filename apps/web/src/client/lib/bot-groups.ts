@@ -18,11 +18,10 @@ export const isActive = (bot: BotListEntry): boolean =>
 export function groupBots(bots: BotListEntry[]): BotGroups {
   const needsYou = bots.filter((bot) => bot.approvals + bot.questions > 0).sort(newestFirst);
   const working = bots.filter((bot) => bot.replying && !needsYou.includes(bot)).sort(newestFirst);
-  const rest = bots.filter((bot) => !needsYou.includes(bot) && !working.includes(bot));
-  const pinned = rest
+  const pinned = bots
     .filter((bot) => bot.pinnedAt !== null)
     .sort((a, b) => (a.pinnedAt ?? "").localeCompare(b.pinnedAt ?? ""));
-  const recent = rest.filter((bot) => bot.pinnedAt === null).sort(newestFirst);
+  const recent = bots.filter((bot) => bot.pinnedAt === null).sort(newestFirst);
   return { needsYou, working, pinned, recent };
 }
 
