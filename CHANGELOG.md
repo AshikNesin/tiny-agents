@@ -1,5 +1,17 @@
 # tiny-agents
 
+## 1.16.1
+
+### Patch Changes
+
+- [#798](https://github.com/AshikNesin/tiny-agents/pull/798) [`7486d41`](https://github.com/AshikNesin/tiny-agents/commit/7486d4143bbd07e127daabb6996af03d8d0e9823) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Code's new-thread composer keeps the agent, model and permission you picked when you switch tabs or a status update arrives. They used to snap back to the project's defaults whenever the project or agent list refreshed.
+
+- [#795](https://github.com/AshikNesin/tiny-agents/pull/795) [`a41a575`](https://github.com/AshikNesin/tiny-agents/commit/a41a57574cd7301eb28510e372138cddb3f8b850) Thanks [@AshikNesin](https://github.com/AshikNesin)! - When GitHub, an outside worker or another service refuses, the app now answers 424 with that service's reason instead of 502. Cloudflare replaced every 502 with its own "Bad gateway" page, so the reason never reached the screen.
+
+- [#794](https://github.com/AshikNesin/tiny-agents/pull/794) [`5ffac48`](https://github.com/AshikNesin/tiny-agents/commit/5ffac48c8f9243e2911c51e2443c39aeec34a955) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Starting an Amp or T3 Code task no longer fails with an unexplained 500. When the worker refuses, the app now answers 502 with the worker's own reason. Amp's "Project not found" says that the Amp project setting must be the project as ampcode.com names it, which is not always the GitHub owner/repo.
+
+- [#792](https://github.com/AshikNesin/tiny-agents/pull/792) [`e6d6b97`](https://github.com/AshikNesin/tiny-agents/commit/e6d6b977605d1cd7f1e71bc3464251356f8c8e04) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Changes and Files work for T3 Code and other outside-worker threads. They used to say "Its worktree went when the thread was archived", because these threads never had a worktree here. They now show the branch the worker pushed to GitHub, read-only, and say when the worker has not pushed it yet. The terminal and file editing say the worker works on its own machine.
+
 ## 1.16.0
 
 ### Minor Changes

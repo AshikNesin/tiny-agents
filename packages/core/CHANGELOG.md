@@ -1,5 +1,11 @@
 # @groot/core
 
+## 2.5.2
+
+### Patch Changes
+
+- [#795](https://github.com/AshikNesin/tiny-agents/pull/795) [`a41a575`](https://github.com/AshikNesin/tiny-agents/commit/a41a57574cd7301eb28510e372138cddb3f8b850) Thanks [@AshikNesin](https://github.com/AshikNesin)! - When GitHub, an outside worker or another service refuses, the app now answers 424 with that service's reason instead of 502. Cloudflare replaced every 502 with its own "Bad gateway" page, so the reason never reached the screen.
+
 ## 2.5.1
 
 ### Patch Changes

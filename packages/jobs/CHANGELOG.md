@@ -1,5 +1,13 @@
 # @groot/jobs
 
+## 3.0.8
+
+### Patch Changes
+
+- Updated dependencies [[`a41a575`](https://github.com/AshikNesin/tiny-agents/commit/a41a57574cd7301eb28510e372138cddb3f8b850)]:
+  - @groot/core@2.5.2
+  - @groot/shell@3.3.2
+
 ## 3.0.7
 
 ### Patch Changes
