@@ -167,7 +167,7 @@ export function AppSidebar() {
           )}
         >
           <Link
-            to="/chats"
+            to="/"
             onClick={closeDrawer}
             aria-label="tiny-agents"
             className={cn(

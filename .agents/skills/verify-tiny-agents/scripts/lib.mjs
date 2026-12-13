@@ -72,6 +72,9 @@ export async function login(page) {
     throw new Error(
       "login was rate-limited (429): `ta-verify up` sets AUTH_RATE_LIMIT_MAX; relaunch",
     );
+  // The owner lands on Home (ADR 0089). Journeys start from the chats, as they did before.
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.goto("/chats", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/chats(\/[^/]+)?$/);
 }
 

@@ -218,6 +218,7 @@ export function AppShell() {
   };
 
   const inChats =
+    matchPath("/tasks/:id", pathname) !== null ||
     pathname === "/chats" ||
     pathname.startsWith("/chats/") ||
     pathname === "/code" ||

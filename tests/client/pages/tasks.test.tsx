@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
 import { useBotsStore } from "@/store/bots";
@@ -12,7 +12,6 @@ import type {
   Task,
   TaskCreateBody,
   TaskHandOverBody,
-  TaskThread,
 } from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
@@ -75,14 +74,20 @@ function bot(id: string, name: string, overrides: Partial<BotListEntry> = {}): B
 }
 
 const tasksAre = (tasks: Task[]) => api.get("/tasks", () => tasks);
-const threadIs = (thread: TaskThread) => api.get("/tasks/:id/thread", () => thread);
+
+function TaskPageStub() {
+  return <p>task page {useParams().id}</p>;
+}
 
 function mount() {
   return render(
     <AppQueryProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/tasks"]}>
         <GrootUIProvider>
-          <Tasks />
+          <Routes>
+            <Route path="/tasks" element={<Tasks />} />
+            <Route path="/tasks/:id" element={<TaskPageStub />} />
+          </Routes>
         </GrootUIProvider>
       </MemoryRouter>
     </AppQueryProvider>,
@@ -164,64 +169,29 @@ describe("Tasks page", () => {
     expect(screen.queryByText("Old errand")).not.toBeInTheDocument();
   });
 
-  it("answers a bot's approval from the task without opening its chat", async () => {
-    tasksAre([handed({ state: "needs_you", waits: { approvals: 1, questions: 0 } })]);
-    threadIs({
-      messages: [
-        { id: "m1", role: "user", text: "Book my flight", createdAt: 1, failed: false },
-        { id: "m2", role: "assistant", text: "I found a fare.", createdAt: 2, failed: false },
-      ],
-      waits: [{ kind: "approval", taskId: 4, tool: "pay_invoice", preview: '{"amount":120}' }],
-      busy: true,
-    });
-    api.post("/tasks/:id/approvals/:taskId", () => ({ decided: "approved" }));
-    const user = userEvent.setup();
-    mount();
-
-    await user.click(await screen.findByRole("button", { name: /^Book my flight/ }));
-    const card = await screen.findByRole("group", { name: "Travel asks to use pay_invoice" });
-    expect(screen.getByText("I found a fare.")).toBeInTheDocument();
-    await user.click(within(card).getByRole("button", { name: "Approve" }));
-
-    await waitFor(() =>
-      expect(api.sent("POST", "/tasks/t9/approvals/4").map((request) => request.body)).toEqual([
-        { decision: "approved" },
-      ]),
-    );
-  });
-
-  it("links the code a task started", async () => {
-    tasksAre([
-      handed({ code: [{ threadId: "t3code:42", title: "Rework billing", running: true }] }),
-    ]);
-    threadIs({ messages: [], waits: [], busy: false });
-    const user = userEvent.setup();
-    mount();
-
-    await user.click(await screen.findByRole("button", { name: /^Book my flight/ }));
-
-    const code = await screen.findByRole("list", { name: "Code for this task" });
-    expect(within(code).getByRole("link", { name: /Rework billing.*Running/ })).toHaveAttribute(
-      "href",
-      "/code/t/t3code%3A42",
-    );
-  });
-
-  it("sends a reply on the task's own thread", async () => {
+  it("opens a handed task on its own page", async () => {
     tasksAre([handed({ state: "review", result: "Booked the 9am" })]);
-    threadIs({ messages: [], waits: [], busy: false });
-    api.post("/tasks/:id/reply", () => handed({}));
     const user = userEvent.setup();
     mount();
 
     await user.click(await screen.findByRole("button", { name: /^Book my flight/ }));
-    await user.type(await screen.findByLabelText("Reply on this task"), "Make it the 11am{Enter}");
 
-    await waitFor(() =>
-      expect(api.sent("POST", "/tasks/t9/reply").map((request) => request.body)).toEqual([
-        { text: "Make it the 11am" },
-      ]),
-    );
+    expect(await screen.findByText("task page t9")).toBeInTheDocument();
+  });
+
+  it("shows one bot's work when that bot is picked", async () => {
+    tasksAre([
+      handed({ id: "t2", title: "Renew passport" }),
+      handed({ id: "t3", title: "File expenses", bot: { id: "b2", name: "Books" } }),
+    ]);
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Books")] });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Books", pressed: false }));
+
+    expect(screen.getByText("File expenses")).toBeInTheDocument();
+    expect(screen.queryByText("Renew passport")).not.toBeInTheDocument();
   });
 
   it("marks a to-do done from its row", async () => {

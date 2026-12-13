@@ -98,6 +98,7 @@ describe("handing a task over", () => {
     const done = await inState(id, "review");
     expect(done.result).toBe("Booked: Book a hotel in Lisbon for Friday");
     expect(done.conversationId).not.toBe(travel.conversationId);
+    expect((await thread(id)).messages.map((message) => message.tools)).toEqual([[], []]);
     expect((await thread(id)).messages.map((message) => [message.role, message.text])).toEqual([
       ["user", "Book a hotel in Lisbon for Friday"],
       ["assistant", "Booked: Book a hotel in Lisbon for Friday"],
@@ -187,7 +188,9 @@ describe("handing a task over", () => {
 
     const asking = await inState(id, "needs_you");
     expect(asking.waits).toEqual({ approvals: 0, questions: 1 });
-    const [wait] = (await thread(id)).waits;
+    const asked = await thread(id);
+    expect(asked.messages.at(-1)).toMatchObject({ role: "assistant", tools: ["ask_owner"] });
+    const [wait] = asked.waits;
     expect(wait).toMatchObject({
       kind: "question",
       questions: [{ question: "Which seat?", options: [{ label: "Aisle" }, { label: "Window" }] }],
