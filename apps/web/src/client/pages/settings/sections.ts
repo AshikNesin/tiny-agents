@@ -7,11 +7,10 @@ import {
   Cpu,
   Download,
   FileJson,
-  FolderGit2,
   Plug,
-  GitBranch,
   Palette,
   ShieldCheck,
+  SquareCode,
   ToggleRight,
   UserRound,
   Users,
@@ -147,39 +146,24 @@ const OWNER_SECTIONS = defineSections([
     description: "Update a local install from git and restart it.",
     keywords: ["update", "upgrade", "version", "restart", "release", "git", "pnpm local"],
   },
-]);
-
-const CODE_SECTIONS = defineSections([
   {
-    id: "projects",
-    label: "Projects",
-    group: "Code",
-    icon: FolderGit2,
-    description:
-      "A project is a GitHub repository checked out on the sandbox. Each thread started in it gets its own worktree and branch, and can publish a pull request.",
-    keywords: ["repository", "repo", "worktree", "branch", "instructions", "scripts", "auto-fix"],
-  },
-  {
-    id: "github",
-    label: "GitHub",
-    group: "Code",
-    icon: GitBranch,
-    description: "How code runs reach GitHub: gh on the sandbox, a token, or a GitHub App.",
-    keywords: ["token", "gh", "app", "webhook", "credential"],
+    id: "t3code",
+    label: "T3 Code",
+    group: "System",
+    icon: SquareCode,
+    description: "Where coding work is handed: your T3 Code server and its orchestrator thread.",
+    keywords: ["t3", "code", "orchestrator", "token", "sign in"],
   },
 ]);
 
-export type CodeSettingsSectionId = (typeof CODE_SECTIONS)[number]["id"];
-export type SettingsSectionId = (typeof OWNER_SECTIONS)[number]["id"] | CodeSettingsSectionId;
+export type SettingsSectionId = (typeof OWNER_SECTIONS)[number]["id"];
 
 const GUEST_SECTION_IDS = new Set<SettingsSectionId>(["appearance", "security"]);
 
 export function settingsSectionsFor(
   guest: boolean,
-  code: boolean,
 ): Array<SettingsSectionInfo & { id: SettingsSectionId }> {
-  if (guest) return OWNER_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id));
-  return code ? [...OWNER_SECTIONS, ...CODE_SECTIONS] : OWNER_SECTIONS;
+  return guest ? OWNER_SECTIONS.filter((s) => GUEST_SECTION_IDS.has(s.id)) : OWNER_SECTIONS;
 }
 
 export interface SettingsNavGroup {
@@ -187,13 +171,13 @@ export interface SettingsNavGroup {
   items: Array<{ to: string; label: string; icon: LucideIcon }>;
 }
 
-const GROUP_ORDER = ["You", "Bots", "System", "Code"];
+const GROUP_ORDER = ["You", "Bots", "System"];
 
-export function settingsNavFor(guest: boolean, code: boolean): SettingsNavGroup[] {
+export function settingsNavFor(guest: boolean): SettingsNavGroup[] {
   const groups = new Map<string, SettingsNavGroup["items"]>();
   const add = (group: string, item: SettingsNavGroup["items"][number]) =>
     groups.set(group, [...(groups.get(group) ?? []), item]);
-  for (const section of settingsSectionsFor(guest, code)) {
+  for (const section of settingsSectionsFor(guest)) {
     if (section.icon) {
       add(section.group, {
         to: `/settings/${section.id}`,

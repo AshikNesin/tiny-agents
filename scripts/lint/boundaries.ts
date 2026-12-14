@@ -262,52 +262,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
-    scope: "packages/github/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|sandbox)(/|$)|(^|/)(agent|sandbox)/src(/|$)",
-          message:
-            "R11: @tiny-agents/github imports neither pi-durable, @tiny-agents/agent nor @tiny-agents/sandbox (issue #297, ADR 0022). Take an exec port from the caller instead.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R11",
-    kind: "import",
-    scope: "packages/code/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex: "^@earendil-works/pi-durable(/|$)|^@tiny-agents/agent(/|$)|(^|/)agent/src(/|$)",
-          message:
-            "R11: @tiny-agents/code imports neither pi-durable nor @tiny-agents/agent (ADR 0020). The native driver takes the runtime through its port (drivers/pi/port.ts); the app adapts AgentRuntime to it in code.registry.ts.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R11",
-    kind: "import",
-    scope: "apps/web/src/server/api/code/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex: "(^|/)api/(pulls|reviews)/|^\\.\\./(pulls|reviews)/",
-          message:
-            "R11: Code imports nothing from the pulls or reviews plugins, so the dependency stays one-way (ADR 0060). Offer a socket in Code that the plugin plugs into from its start(): the hub's listeners, hearPullChanges in code.webhook.ts or lendWorktrees in code.worktrees.ts.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R11",
-    kind: "import",
     scope: "apps/web/src/**",
     except: ["apps/web/src/server/plugins.ts"],
     enabled: true,
@@ -316,7 +270,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "(^|/)[a-z0-9-]+-sandbox(/|$)",
           message:
-            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: The core knows no sandbox provider (ADR 0071). A provider is a plugin that offers a SandboxPlace (@tiny-agents/sandbox) in its surface, and only plugins.ts imports its folder. Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey).",
         },
       ],
     },
@@ -332,7 +286,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@tiny-agents/sandbox-sdk/microvm(/|$)",
           message:
-            "R11: Only the microvm-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: Only the microvm-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey).",
         },
       ],
     },
@@ -348,7 +302,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@tiny-agents/sandbox-sdk/instabox(/|$)",
           message:
-            "R11: Only the instabox-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: Only the instabox-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey).",
         },
       ],
     },
@@ -364,7 +318,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^@tiny-agents/sandbox-sdk/exedev(/|$)",
           message:
-            "R11: Only the exedev-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey, sandboxEditorTarget).",
+            "R11: Only the exedev-sandbox plugin imports its library (ADR 0071). Reach the chosen place through sandbox-host.ts (sandboxConnection, sandboxConfigured, sandboxPublicKey).",
         },
       ],
     },
@@ -514,21 +468,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
-    id: "R14",
-    kind: "import",
-    scope: "packages/git/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex: "^[^.]",
-          message:
-            "R14: @tiny-agents/git imports nothing outside itself (ADR 0025). It serves every harness; take what it needs through its port.",
-        },
-      ],
-    },
-  },
-  {
     id: "R16",
     kind: "plugin",
     scope: "**",
@@ -603,9 +542,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   ...[
     "apps/web/src/**",
     "packages/agent/src/**",
-    "packages/code/src/**",
-    "packages/git/src/**",
-    "packages/github/src/**",
     "packages/models/src/**",
     "packages/sandbox/src/**",
     "packages/std/src/**",
@@ -666,9 +602,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   ...[
     "apps/web/src/server/**",
     "packages/agent/src/**",
-    "packages/code/src/**",
-    "packages/git/src/**",
-    "packages/github/src/**",
     "packages/models/src/**",
     "packages/plugin/src/**",
     "packages/sandbox/src/**",
@@ -685,8 +618,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "packages/browser-sdk/src/sandbox/remote-cdp.ts",
       "packages/browser-sdk/src/egress-proxy.ts",
       "packages/agent/src/toolkits/web.ts",
-      "packages/github/src/https-transport.ts",
-      "packages/github/src/app-auth.ts",
       "apps/web/src/server/api/skills/skills.parse.ts",
     ],
     enabled: true,

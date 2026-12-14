@@ -54,14 +54,9 @@
       - listitem:
         - link "Updates":
           - /url: /settings/updates
-    - paragraph: Code
-    - list:
       - listitem:
-        - link "Projects":
-          - /url: /settings/projects
-      - listitem:
-        - link "GitHub":
-          - /url: /settings/github
+        - link "T3 Code":
+          - /url: /settings/t3code
 - main:
   - heading "Models" [level=1]
   - region "Model providers":
@@ -93,9 +88,6 @@
     - paragraph: New bots
     - paragraph: Pre-selected in New bot, and used by bots without a model.
     - button "New bots": Faux / Test Model (faux) (fallback)
-    - paragraph: Code runs
-    - paragraph: "Where the native coding agent starts. Unset: the New bots model on pi."
-    - button "Code runs": Faux / Test Model (faux) (fallback)
     - paragraph: Memory capture
     - paragraph: "Unset: the bot's own model on pi, else the default."
     - button "Memory capture": Faux / Test Model (faux) (fallback)

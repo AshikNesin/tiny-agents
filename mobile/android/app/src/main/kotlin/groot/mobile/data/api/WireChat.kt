@@ -91,7 +91,7 @@ data class Takeover(val status: String, val reason: String)
 
 data class Source(val url: String, val title: String)
 
-data class CodeThread(val threadId: String, val harness: String, val title: String?, val cwd: String?, val url: String)
+data class HandoffCard(val id: String, val title: String, val repo: String?)
 
 data class QuestionOption(val label: String, val description: String?)
 
@@ -128,7 +128,7 @@ data class ToolCall(
     val credentials: CredentialRequest? = null,
     val takeover: Takeover? = null,
     val sources: List<Source> = emptyList(),
-    val code: CodeThread? = null,
+    val code: HandoffCard? = null,
     val questions: List<OwnerQuestion>? = null,
     val answers: List<OwnerAnswer>? = null,
     val image: Boolean = false,
@@ -179,9 +179,7 @@ data class ToolCall(
             },
             takeover = json.objOrNull("takeover")?.let { Takeover(it.string("status"), it.string("reason")) },
             sources = json.arr("sources").mapObjects { Source(it.string("url"), it.string("title")) },
-            code = json.objOrNull("code")?.let {
-                CodeThread(it.string("threadId"), it.string("harness"), it.stringOrNull("title"), it.stringOrNull("cwd"), it.string("url"))
-            },
+            code = json.objOrNull("code")?.let { HandoffCard(it.string("id"), it.string("title"), it.stringOrNull("repo")) },
             questions = json.arrOrNull("questions")?.mapObjects(::ownerQuestion),
             answers = json.arrOrNull("answers")?.mapObjects { a -> OwnerAnswer(a.arr("selected").strings(), a.stringOrNull("text")) },
         )

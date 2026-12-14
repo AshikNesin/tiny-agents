@@ -1,6 +1,6 @@
 # ADR 0025: Steady diffs: one git reader, plumbing reads, pushed change versions
 
-- Status: **accepted** (amends [0021](0021-code-projects-and-worktrees.md), [0024](0024-code-github-app-and-checkpoints.md))
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0021](0021-code-projects-and-worktrees.md), [0024](0024-code-github-app-and-checkpoints.md))
 - Date: 2026-11-16
 
 ## Context

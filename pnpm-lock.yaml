@@ -362,15 +362,6 @@ importers:
       '@tiny-agents/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@tiny-agents/code':
-        specifier: workspace:*
-        version: link:../../packages/code
-      '@tiny-agents/git':
-        specifier: workspace:*
-        version: link:../../packages/git
-      '@tiny-agents/github':
-        specifier: workspace:*
-        version: link:../../packages/github
       '@tiny-agents/live-view':
         specifier: workspace:*
         version: link:../../packages/live-view
@@ -540,19 +531,6 @@ importers:
         specifier: ^26.6.5
         version: 26.6.5
 
-  packages/code:
-    dependencies:
-      '@tiny-agents/std':
-        specifier: workspace:*
-        version: link:../std
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.5
-        version: 26.6.5
-
   packages/computer-sdk:
     dependencies:
       '@tiny-agents/sandbox-sdk':
@@ -605,17 +583,6 @@ importers:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
-
-  packages/git: {}
-
-  packages/github:
-    dependencies:
-      '@tiny-agents/std':
-        specifier: workspace:*
-        version: link:../std
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
 
   packages/jobs:
     dependencies:
@@ -829,9 +796,6 @@ importers:
 
   packages/t3code:
     dependencies:
-      '@tiny-agents/code':
-        specifier: workspace:*
-        version: link:../code
       zod:
         specifier: ^4.6.7
         version: 4.6.7

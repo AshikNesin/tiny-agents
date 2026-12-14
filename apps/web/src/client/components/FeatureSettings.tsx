@@ -13,7 +13,7 @@ import {
 } from "../queries/options";
 import { CopyButton } from "./CopyButton";
 import { OptionFields, PlaceOptionFields } from "./OptionFields";
-import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SwitchRow } from "../pages/code/SettingsRows";
+import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SwitchRow } from "./SettingsRows";
 
 export function FeatureSettings() {
   const features = useFeatures();

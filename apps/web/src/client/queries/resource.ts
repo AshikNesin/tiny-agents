@@ -21,21 +21,6 @@ export const RESOURCE_QUERY = {
 
 export const RESOURCE_MUTATION = { retry: false, networkMode: "always" } as const;
 
-export function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) return reject(signal.reason);
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true },
-    );
-  });
-}
-
 export function useRefreshOn(trigger: unknown, refresh: () => Promise<void>): void {
   const readFor = useRef(trigger);
   useEffect(() => {

@@ -82,7 +82,20 @@ describe("endpoint ratchet", () => {
   it("fails a feature that leaves the converted list", () => {
     const base = listed({});
     expect(endpointProblems({}, { converted: {}, unconverted: {} }, base)).toEqual([
-      "routines: scripts/lint/endpoints.json drops it from `converted`. A converted feature stays converted.",
+      "routines: scripts/lint/endpoints.json drops it from `converted`. A converted feature stays converted; only a feature whose files are all deleted leaves the list.",
     ]);
+  });
+
+  it("lets a feature leave the converted list once its files are all deleted", () => {
+    const base = listed({});
+    const dropped = { converted: {}, unconverted: {} };
+    const asked: string[][] = [];
+    const deleted = (paths: string[]) => {
+      asked.push(paths);
+      return true;
+    };
+    expect(endpointProblems({}, dropped, base, deleted)).toEqual([]);
+    expect(asked).toEqual([base.converted.routines]);
+    expect(endpointProblems({}, dropped, base, () => false)).toHaveLength(1);
   });
 });

@@ -85,7 +85,6 @@ export interface Started {
 
 export interface ToolsetDefaults {
   readonly bots?: readonly string[];
-  readonly projectBots?: readonly string[];
 }
 
 export interface PluginParts<Host, Surface, Tools = void, Switch extends string = string> {

@@ -167,8 +167,6 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     {
       await page.goto("/settings");
       await expect(page).toHaveURL(/\/settings\/account$/);
-      // Projects and GitHub join with any Code harness. A plain run lists the outside
-      // worker (T3 Code), whose settings live under Projects.
       await expect(sections.getByRole("link")).toHaveText([
         "Account",
         "Appearance",
@@ -185,8 +183,7 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
         "Configuration",
         "Backup",
         "Updates",
-        "Projects",
-        "GitHub",
+        "T3 Code",
       ]);
     }
   });

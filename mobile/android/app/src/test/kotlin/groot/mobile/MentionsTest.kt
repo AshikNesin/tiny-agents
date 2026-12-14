@@ -1,7 +1,6 @@
 package groot.mobile
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import groot.mobile.data.api.TranscriptItem
 import groot.mobile.data.chat.MentionCandidate
 import groot.mobile.data.chat.MentionToken
 import groot.mobile.data.chat.activeMentionToken

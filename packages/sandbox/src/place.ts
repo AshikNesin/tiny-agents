@@ -24,13 +24,6 @@ export type SandboxTarget =
   | { key: string; machine: SandboxMachine; connection?: undefined }
   | { key: string; connection: () => SandboxConnection; machine?: undefined };
 
-export interface PlaceEditorTarget {
-  host: string | null;
-  user: string | null;
-  port: number | null;
-  keyFile: string | null;
-}
-
 export interface SandboxPlace<
   Key extends string = string,
   Env = unknown,
@@ -44,7 +37,6 @@ export interface SandboxPlace<
   target(input: PlaceInput<Key, Env>): SandboxTarget | undefined;
   setupHint(input: PlaceSettings<Key, Env>): string | undefined;
   publicKey?(input: PlaceSettings<Key, Env>): string | null;
-  editor?(input: PlaceSettings<Key, Env>): PlaceEditorTarget | null;
   prepare?(input: PlaceSettings<Key, Env>): void;
 }
 

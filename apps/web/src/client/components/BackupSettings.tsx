@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
 import { downloadBackup } from "../lib/backup-api";
 import { errorMessage } from "../lib/errors";
-import { SETTINGS_ROWS, SettingsRow } from "../pages/code/SettingsRows";
+import { SETTINGS_ROWS, SettingsRow } from "./SettingsRows";
 import { StepUpProvider, useStepUp } from "./vault/StepUp";
 
 function saveFile(blob: Blob, name: string) {

@@ -28,7 +28,7 @@ import { createVaultBroker } from "../vault/vault.broker";
 import { sandboxConnection } from "../sandbox/sandbox-host";
 import { missingToolkits } from "./bot-toolkits";
 import { appEnv, type AppEnv } from "../../env";
-import { option } from "../options/options";
+import { ownerTimeZone } from "../routines/routines.schedule";
 import {
   bindModelRuntime,
   loadModelConfig,
@@ -48,7 +48,7 @@ type RuntimeOptions = Omit<Parameters<typeof AgentRuntime.open>[0], "isOwnerTurn
 type RuntimeEnv = Readonly<Record<string, string | undefined>>;
 
 export function todayCapability(env: AppEnv = appEnv()): Capability {
-  return createTodayCapability({ timeZone: option("timeZone", env) ?? env.TZ });
+  return createTodayCapability({ timeZone: ownerTimeZone(env) });
 }
 
 function attachmentsCapability(env: AppEnv): Capability {

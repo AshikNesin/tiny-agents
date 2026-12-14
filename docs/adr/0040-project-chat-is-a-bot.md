@@ -1,6 +1,6 @@
 # ADR 0040: A project chat is a bot tied to one Code project
 
-- Status: **accepted** (builds on [0021](0021-code-projects-and-worktrees.md), [0039](0039-code-threads-and-runs.md)); amended by [0084](0084-code-workers-and-app-enforced-finish.md)
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (builds on [0021](0021-code-projects-and-worktrees.md), [0039](0039-code-threads-and-runs.md)); amended by [0084](0084-code-workers-and-app-enforced-finish.md)
 - Date: 2026-11-24
 
 ## Context

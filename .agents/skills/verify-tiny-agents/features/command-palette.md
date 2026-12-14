@@ -10,7 +10,7 @@ The ⌘K / Ctrl+K search palette jumps anywhere from anywhere. It opens from the
 - `palette-bot` picking a bot (Enter on the highlighted option) opens `/chats/<botId>`.
 - `palette-page` picking a page (`Memory`, `Settings`, `Home`, …) navigates there.
 - `palette-new-bot` Actions → `New bot` opens the `New bot` dialog.
-- `palette-unique` each group and command is listed once, and destinations that aren't configured (Code with no coding agent) are left out.
+- `palette-unique` each group and command is listed once.
 
 ## How to get to it (user POV)
 
@@ -28,13 +28,13 @@ Preconditions:
 - **Bot.** Fill the bot's name: its option is `aria-selected=true`; Enter → URL `/chats/<botId>`, composer `Message <bot>`.
 - **Page.** Ctrl+K, type `Memory`, click option `Memory` → `/memory`. Ctrl+K again (Memory has no Search button), type `Settings`, Enter → `/settings/account`.
 - **New bot.** Option `New bot` → dialog `New bot`; `Cancel`.
-- **Unique.** Reopen; collect group names and option labels: no duplicates (ignoring the ` ✓` / ` theme` suffixes), no `Code`.
+- **Unique.** Reopen; collect group names and option labels: no duplicates (ignoring the ` ✓` / ` theme` suffixes).
 - **Proof.** `ta-verify drive $S/journeys/command-palette.mjs` → `command-palette/open`, `no-results`, `navigated`, `new-bot`, `listing`.
 
 ## Gotchas
 
-- Regression check for #166 (fixed 2026-11): the shell used to list its built-in `Navigation`, `Theme` and `Account` groups next to the app's own, so every destination appeared twice and `Code` showed with no coding agent configured. The last step asserts one listing and nothing unconfigured.
+- Regression check for #166 (fixed 2026-11): the shell used to list its built-in `Navigation`, `Theme` and `Account` groups next to the app's own, so every destination appeared twice The last step asserts one listing.
 - Headless Chromium on Linux: use `Control+k`, not `Meta+k`.
 - The dialog's accessible name is the screen-reader title `Command menu`, not the input's placeholder.
-- `New coding thread` and the Code threads group only appear when a coding agent is configured (not in the baseline); `Log out` in Account is covered by `auth.mjs`'s sign-out path, not run here (it would end the session).
+- `Log out` in Account is covered by `auth.mjs`'s sign-out path, not run here (it would end the session).
 - The outside click must be a real pointer click on the overlay (left of the centred dialog), not a click on the sidebar behind it via a locator.

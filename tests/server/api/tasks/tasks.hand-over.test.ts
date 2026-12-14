@@ -8,7 +8,7 @@ import {
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { eq } from "drizzle-orm";
-import { bots, codeHandoffs, codeThreads, db } from "../../../../apps/web/src/server/db";
+import { bots, db, handoffs } from "../../../../apps/web/src/server/db";
 import {
   onTasksChanged,
   routineWentWrong,
@@ -317,7 +317,7 @@ describe("handing a task over", () => {
     expect(again.state).toBe("review");
   });
 
-  it("is working while code it started still runs, and lists that code", async () => {
+  it("is working while code it handed to T3 Code still runs, and lists that code", async () => {
     await open({ reply: () => "I started the change." });
     const web = await bot("Website");
     const handed = await call<TaskHandOver>("/tasks/hand-over", {
@@ -327,13 +327,12 @@ describe("handing a task over", () => {
     const id = handed.body.data!.task.id;
     const reported = await inState(id, "review");
     const [handoff] = await db
-      .insert(codeHandoffs)
+      .insert(handoffs)
       .values({
         botId: web.id,
         conversationId: reported.conversationId,
-        threadId: "t3code:42",
         title: "Rework billing",
-        task: "Rework billing",
+        brief: "Rework billing",
         idempotencyKey: "k-billing",
         status: "running",
       })
@@ -341,20 +340,30 @@ describe("handing a task over", () => {
 
     expect(await task(id)).toMatchObject({
       state: "working",
-      code: [{ threadId: "t3code:42", title: "Rework billing", running: true }],
+      code: [{ id: handoff!.id, title: "Rework billing", status: "running", inTask: true }],
     });
 
     await db
-      .update(codeHandoffs)
-      .set({ status: "finished" })
-      .where(eq(codeHandoffs.id, handoff!.id));
+      .update(handoffs)
+      .set({
+        status: "done",
+        summary: "Billing reworked.",
+        pullRequests: '[{"url":"https://github.com/acme/web/pull/7","state":"open"}]',
+      })
+      .where(eq(handoffs.id, handoff!.id));
     expect(await task(id)).toMatchObject({
       state: "review",
-      code: [{ threadId: "t3code:42", title: "Rework billing", running: false }],
+      code: [
+        {
+          status: "done",
+          summary: "Billing reworked.",
+          pullRequests: [{ url: "https://github.com/acme/web/pull/7", state: "open" }],
+        },
+      ],
     });
   });
 
-  it("needs the owner while code the task started waits on them", async () => {
+  it("needs the owner while T3 Code asks them something, or when the code was never sent", async () => {
     await open({ reply: () => "I started the change." });
     const web = await bot("Website");
     const handed = await call<TaskHandOver>("/tasks/hand-over", {
@@ -363,27 +372,30 @@ describe("handing a task over", () => {
     });
     const id = handed.body.data!.task.id;
     const reported = await inState(id, "review");
-    await db.insert(codeThreads).values({ id: "t3code:43", instanceId: "t3code", nativeId: "43" });
-    await db.insert(codeHandoffs).values({
-      botId: web.id,
-      conversationId: reported.conversationId,
-      threadId: "t3code:43",
-      title: "Rework billing",
-      task: "Rework billing",
-      idempotencyKey: "k-billing-waits",
-      status: "running",
-    });
+    const [handoff] = await db
+      .insert(handoffs)
+      .values({
+        botId: web.id,
+        conversationId: reported.conversationId,
+        title: "Rework billing",
+        brief: "Rework billing",
+        idempotencyKey: "k-billing-waits",
+        status: "running",
+      })
+      .returning();
     expect((await task(id)).state).toBe("working");
 
     await db
-      .update(codeThreads)
-      .set({ attention: "Approve running the migration?" })
-      .where(eq(codeThreads.id, "t3code:43"));
-
+      .update(handoffs)
+      .set({ status: "needs_user", question: "Approve running the migration?" })
+      .where(eq(handoffs.id, handoff!.id));
     expect(await task(id)).toMatchObject({
       state: "needs_you",
-      code: [{ threadId: "t3code:43", attention: "Approve running the migration?" }],
+      code: [{ status: "needs_user", question: "Approve running the migration?" }],
     });
+
+    await db.update(handoffs).set({ status: "unsent" }).where(eq(handoffs.id, handoff!.id));
+    expect((await task(id)).state).toBe("needs_you");
   });
 
   it("lets a bot set to do it and tell the owner work without asking first", async () => {
@@ -562,43 +574,6 @@ describe("handing a task over", () => {
         "why, and fix it if you can.\n\nWhat went wrong: The disk is full.\n\nThe owner says: " +
         "Clear old snapshots",
     );
-  });
-
-  it("tells the bot where the owner wants code changes for this task done", async () => {
-    const prompts: string[] = [];
-    await open({
-      respondWith: (context: PiContext) => {
-        prompts.push(JSON.stringify(context));
-        return fauxAssistantMessage([fauxText("Done.")]);
-      },
-    });
-    const dev = await bot("Dev");
-    const handed = await call<TaskHandOver>("/tasks/hand-over", {
-      method: "POST",
-      json: { text: "Fix the login bug", botId: dev.id },
-    });
-    const id = handed.body.data!.task.id;
-    await inState(id, "review");
-    expect(prompts.at(-1)).not.toContain("the owner wants");
-
-    const here = await call<Task>(`/tasks/${id}`, {
-      method: "PATCH",
-      json: { codeEngine: "here" },
-    });
-    expect(here.body.data!.codeEngine).toBe("here");
-    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Again" } });
-    await until(async () => prompts.length === 2, "the second turn");
-    expect(prompts[1]).toContain(
-      "do not pass a worker: the owner wants this one done here, and code_start runs it here.",
-    );
-
-    await call(`/tasks/${id}`, { method: "PATCH", json: { codeEngine: "t3" } });
-    await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Once more" } });
-    await until(async () => prompts.length === 3, "the third turn");
-    expect(prompts[2]).toContain("T3 Code cannot be reached now");
-    expect(
-      (await call(`/tasks/${id}`, { method: "PATCH", json: { codeEngine: "cloud" } })).status,
-    ).toBe(400);
   });
 
   it("refuses a reply on a to-do no bot holds", async () => {

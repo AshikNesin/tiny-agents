@@ -300,12 +300,11 @@ class TinyAgentsApi(private val client: ApiClient) {
         description: String? = null,
         status: String? = null,
         priority: String? = null,
-        codeEngine: String? = null,
     ): OwnerTask =
         OwnerTask.from(
             client.patch(
                 "/tasks/${enc(id)}",
-                jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority, "codeEngine" to codeEngine),
+                jsonOfNotNull("title" to title, "description" to description, "status" to status, "priority" to priority),
             )
                 as? JSONObject ?: JSONObject(),
         )

@@ -30,7 +30,7 @@ import { authorOf } from "../people/people.service";
 import { getBot, updateBotRow, type BotAgentRuntime } from "./bots.service";
 import type { Bot, YoloState } from "../../../shared/api/bots";
 import { withToolPicks } from "../../../shared/tool-picks";
-import type { ToolChoice } from "@tiny-agents/code/contracts";
+import type { ToolChoice } from "../../../shared/api/bots";
 import { getConnectionManager } from "../connections/connections.manager";
 import { reachedConnections } from "./bot-reach";
 import { botPermissions } from "./tool-permissions";

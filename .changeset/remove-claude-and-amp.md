@@ -1,7 +1,6 @@
 ---
 "tiny-agents": minor
 "@tiny-agents/agent": minor
-"@tiny-agents/code": minor
 "@tiny-agents/models": minor
 "@tiny-agents/plugin": minor
 ---

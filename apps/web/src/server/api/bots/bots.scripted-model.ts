@@ -29,32 +29,6 @@ const FAUX_ASK: ToolCall["arguments"] = {
   ],
 };
 
-function fauxCodingCall(text: string): ToolCall | undefined {
-  const [, command = "", rest = ""] =
-    /^\/(bash|sleep|read|find|write|edit)\s+([\s\S]+)/m.exec(text) ?? [];
-  const [path = "", body = ""] = rest.split(/\s+([\s\S]*)/);
-  switch (command) {
-    case "bash":
-      return fauxToolCall("bash", { command: rest });
-    case "sleep":
-      return fauxToolCall("bash", {
-        command: `sleep ${Number.parseFloat(rest) >= 0 ? Number.parseFloat(rest) : 1}`,
-      });
-    case "read":
-      return fauxToolCall("read", { path: rest.trim() });
-    case "find":
-      return fauxToolCall("find", { query: rest.trim() });
-    case "write":
-      return fauxToolCall("write", { path, content: body });
-    case "edit": {
-      const [oldText = "", newText = ""] = body.split(" => ");
-      return fauxToolCall("edit", { path, old_text: oldText, new_text: newText });
-    }
-    default:
-      return undefined;
-  }
-}
-
 const FAUX_PAGE =
   '<!doctype html><html><body style="font-family:sans-serif"><h1 id="t">Counter</h1>' +
   '<button onclick="n.textContent=++c">Add</button> <span id="n">0</span>' +
@@ -200,12 +174,10 @@ export async function createScriptedModels(env: AppEnv) {
       const call = fauxAssistantMessage(reach("search_past_chats", { query: recall[1]! }));
       return { ...call, stopReason: "toolUse" as const };
     }
-    const coding = toolResults === 0 ? fauxCodingCall(text) : undefined;
-    if (coding) return { ...fauxAssistantMessage(coding), stopReason: "toolUse" as const };
-    const code = /^\/code\s+(?:project=(\S+)\s+)?([\s\S]+)/.exec(text);
+    const code = /^\/code\s+(?:repo=(\S+)\s+)?([\s\S]+)/.exec(text);
     if (code && toolResults === 0) {
       const call = fauxAssistantMessage(
-        reach("code_start", { task: code[2], ...(code[1] ? { project: code[1] } : {}) }),
+        reach("code_start", { goal: code[2], ...(code[1] ? { repo: code[1] } : {}) }),
       );
       return { ...call, stopReason: "toolUse" as const };
     }

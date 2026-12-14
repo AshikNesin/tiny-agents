@@ -1,4 +1,4 @@
-import { createCodingToolkit, createSandboxToolkit } from "@tiny-agents/agent";
+import { createSandboxToolkit } from "@tiny-agents/agent";
 import { definePlugin } from "@tiny-agents/plugin";
 import type { AppPlugin } from "../../plugins";
 import { option } from "../options/options";
@@ -17,7 +17,6 @@ export const sandboxPlugin: AppPlugin = definePlugin({
         vault: createVaultBroker(),
         egressAllowlist: option("sandboxEgressAllowlist", env),
       }),
-      createCodingToolkit(sandbox),
     ];
   },
 });

@@ -54,14 +54,9 @@
       - listitem:
         - link "Updates":
           - /url: /settings/updates
-    - paragraph: Code
-    - list:
       - listitem:
-        - link "Projects":
-          - /url: /settings/projects
-      - listitem:
-        - link "GitHub":
-          - /url: /settings/github
+        - link "T3 Code":
+          - /url: /settings/t3code
 - main:
   - heading "Account" [level=1]
   - term: Name

@@ -60,29 +60,11 @@ class AppLinksTest {
     }
 
     @Test
-    fun `a Code push opens the thread it is about`() {
-        assertEquals(AppLink.Screen("code/thread/c0mwz1abc"), parseAppLink("$server/code/t/c0mwz1abc", server))
-        assertNull("Legacy /code/<id> links are no longer routed", parseAppLink("$server/code/claude-code%3Aabc-123", server))
-    }
-
-    @Test
-    fun `a Code link in the workspace's form opens that thread`() {
-        assertEquals(AppLink.Screen("code/thread/c0mwz1abc"), parseAppLink("$server/code/t/c0mwz1abc", server))
-        assertEquals(AppLink.Screen("code/thread/c0mwz1abc"), parseAppLink("$server/code/t/c0mwz1abc?pane=pr", server))
-    }
-
-    @Test
-    fun `the old Code pages open Tasks, where code work now starts`() {
-        assertEquals(AppLink.Screen("tasks"), parseAppLink("$server/code", server))
-        assertEquals(AppLink.Screen("tasks"), parseAppLink("$server/code/new", server))
-        assertEquals(AppLink.Screen("tasks"), parseAppLink("$server/code/reviews", server))
-    }
-
-    @Test
-    fun `a review link, old or new, opens that review`() {
-        assertEquals(AppLink.Screen("reviews/r%201"), parseAppLink("$server/reviews/r%201", server))
-        assertEquals(AppLink.Screen("reviews/r7"), parseAppLink("$server/code/reviews/r7", server))
-        assertNull(parseAppLink("$server/reviews", server))
+    fun `the removed Code and review pages open nothing in the app`() {
+        assertNull(parseAppLink("$server/code", server))
+        assertNull(parseAppLink("$server/code/t/c0mwz1abc", server))
+        assertNull(parseAppLink("$server/code/reviews/r7", server))
+        assertNull(parseAppLink("$server/reviews/r7", server))
     }
 
     @Test
@@ -129,11 +111,9 @@ class AppLinksTest {
         assertTrue(opensApp("$host/vault"))
         assertTrue(opensApp("$host/routines"))
         assertTrue(opensApp("$host/tasks"))
-        assertTrue(opensApp("$host/reviews/r7"))
         assertTrue(opensApp("$host/tasks/t9"))
-        assertTrue(opensApp("$host/code/t/c0mwz1abc"))
-        assertTrue(opensApp("$host/code/reviews/r7"))
-        assertFalse("Code stays in the browser", opensApp("$host/code/thread-1"))
+        assertFalse(opensApp("$host/code/t/c0mwz1abc"))
+        assertFalse(opensApp("$host/reviews/r7"))
         assertFalse(opensApp("https://agents.example.com/chats/c0abc"))
         assertFalse(opensApp("http://tiny-agents.ashiknesin.com/chats/c0abc"))
     }

@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserRouter } from "react-router-dom";
 import { ChatPane } from "@/components/ChatPane";
-import type { ToolChoice } from "@tiny-agents/code/contracts";
+import type { ToolChoice } from "../../../apps/web/src/shared/api/bots";
 import type { Bot, SendMessageBody } from "../../../apps/web/src/shared/api/bots";
 import type { Skill } from "../../../apps/web/src/shared/api/skills";
 import type { CatalogModel } from "../../../apps/web/src/shared/api/models";
@@ -69,7 +69,6 @@ const HOST: Bot = {
   autonomy: "prepare",
   yoloByDefault: false,
   browserProfile: "shared",
-  projectId: null,
   pinnedAt: null,
   guestIds: [],
   chatStartedAt: new Date().toISOString(),

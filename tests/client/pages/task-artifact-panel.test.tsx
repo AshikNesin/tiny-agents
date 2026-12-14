@@ -7,7 +7,6 @@ import { GrootUIProvider } from "@groot/ui";
 import { TaskPage } from "@/pages/tasks/TaskPage";
 import { useArtifactPanel } from "@/store/artifacts";
 import { useBotsStore } from "@/store/bots";
-import { useCodeStore } from "@/store/code";
 import type { ArtifactDetail, ArtifactVersion } from "../../../apps/web/src/shared/api/artifacts";
 import type { Task, TaskThreadMessage } from "../../../apps/web/src/shared/api/tasks";
 import { fakeApi } from "../fakes/api";
@@ -33,7 +32,6 @@ const TASK: Task = {
   trouble: null,
   waitingFor: null,
   closeProposed: false,
-  codeEngine: "auto",
   waits: { approvals: 0, questions: 0 },
   code: [],
 };
@@ -143,7 +141,6 @@ describe("an artifact opened from a task's thread", () => {
       createdAt: at,
     }));
     useBotsStore.setState({ bots: [], fullBots: {}, models: [], canAnswer: true });
-    useCodeStore.setState({ threads: null });
   });
 
   afterEach(() => {

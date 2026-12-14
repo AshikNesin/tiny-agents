@@ -1,6 +1,6 @@
 # ADR 0042: Code threads use the owner's shared connections and skills
 
-- Status: **accepted** (extends [0041](0041-bots-share-what-the-owner-sets-up.md); amended by
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (extends [0041](0041-bots-share-what-the-owner-sets-up.md); amended by
   [0046](0046-code-threads-reach-what-any-bot-reaches.md): Code also reaches what any bot reaches); the Claude Code thread parts superseded by
   [0102](0102-remove-claude-and-amp.md)
 - Date: 2026-11-26

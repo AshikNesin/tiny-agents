@@ -1,6 +1,6 @@
 # 0024 — The GitHub App transport, auto-merge, checkpoints and the rest of phase 6
 
-- Status: accepted (amends [0021](0021-code-projects-and-worktrees.md),
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0021](0021-code-projects-and-worktrees.md),
   [0022](0022-github-through-gh-or-a-token.md) and [0023](0023-auto-fix.md); amended by
   [0025](0025-steady-code-diffs.md))
 - Date: 2026-11-16

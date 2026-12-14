@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   sandboxConfigured,
   sandboxConnection,
-  sandboxEditorTarget,
 } from "../../../../apps/web/src/server/api/sandbox/sandbox-host";
 import {
   microvmSettings,
@@ -112,7 +111,6 @@ describe("SANDBOX_PROVIDER=microvm", () => {
   it("counts as a configured sandbox with no SANDBOX_HOST, even in production", () => {
     const env = appEnv({ ...MICROVM, NODE_ENV: "production" });
     expect(sandboxConfigured(env)).toBe(true);
-    expect(sandboxEditorTarget(env)).toBeNull();
     expect(sandboxConfigured(appEnv({ NODE_ENV: "development" }))).toBe(false);
   });
 

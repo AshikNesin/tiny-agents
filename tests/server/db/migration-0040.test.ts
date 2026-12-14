@@ -2,11 +2,11 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import * as schema from "../../../apps/web/src/server/db/schema";
 import { createAppDb, sqliteConnection } from "../../../apps/web/src/server/db";
 import { FIXED_NOW } from "../../test-clock";
 
 const MIGRATIONS = "apps/web/drizzle";
+const DROPS_THE_CODE_TABLES = "0062_t3code_only";
 const T = Date.parse(FIXED_NOW);
 
 let dir: string;
@@ -35,7 +35,7 @@ function migrationsBefore(tag: string): string {
 }
 
 describe("migration 0040", () => {
-  it("gives a thread id with no instance its Shelley thread, and leaves the app's own ids alone", async () => {
+  it("gives a thread id with no instance its Shelley thread, and leaves the app's own ids alone", () => {
     const file = path.join(dir, "app.db");
     const before = createAppDb(`file:${file}`, {
       migrationsFolder: migrationsBefore("0040_code_prefix_bare_thread_ids"),
@@ -79,9 +79,11 @@ describe("migration 0040", () => {
       .run("cp1", "cBare", 1, "aaa", "bbb", "turn", T);
     old.close();
 
-    const after = createAppDb(`file:${file}`, { migrationsFolder: MIGRATIONS });
-    const handoffs = await after.select().from(schema.codeHandoffs);
-    expect(handoffs.map((row) => [row.id, row.threadId]).sort()).toEqual([
+    const after = sqliteConnection(
+      createAppDb(`file:${file}`, { migrationsFolder: migrationsBefore(DROPS_THE_CODE_TABLES) }),
+    );
+    const rows = (sql: string) => after.prepare(sql).raw().all();
+    expect(rows("SELECT id, thread_id FROM code_handoffs ORDER BY id")).toEqual([
       ["h-app", "cappid"],
       ["h-bare", "shelley:cBare"],
       ["h-moved", "cthreadrow"],
@@ -89,15 +91,14 @@ describe("migration 0040", () => {
       ["h-prefixed", "claude-code:session-9"],
       ["h-starting", null],
     ]);
-    const marks = await after.select().from(schema.codeReviewViewed);
-    expect(marks.map((row) => [row.threadId, row.path, row.contentHash]).sort()).toEqual([
+    expect(
+      rows("SELECT thread_id, path, content_hash FROM code_review_viewed ORDER BY path"),
+    ).toEqual([
       ["shelley:cOld", "a.ts", "bare"],
       ["shelley:cOld", "b.ts", "prefixed"],
     ]);
-    const drafts = await after.select().from(schema.codeReviewDrafts);
-    expect(drafts.map((row) => [row.id, row.threadId])).toEqual([["d1", "shelley:cBare"]]);
-    const checkpoints = await after.select().from(schema.codeCheckpoints);
-    expect(checkpoints.map((row) => [row.id, row.threadId])).toEqual([["cp1", "shelley:cBare"]]);
-    sqliteConnection(after).close();
+    expect(rows("SELECT id, thread_id FROM code_review_drafts")).toEqual([["d1", "shelley:cBare"]]);
+    expect(rows("SELECT id, thread_id FROM code_checkpoints")).toEqual([["cp1", "shelley:cBare"]]);
+    after.close();
   });
 });

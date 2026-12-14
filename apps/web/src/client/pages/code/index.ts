@@ -1,1 +1,0 @@
-export { OpenProjectChat } from "./ProjectChat";

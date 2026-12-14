@@ -96,8 +96,7 @@ describe("notifications routes", () => {
       "bot.message",
       "routine.succeeded",
       "run.long_done",
-      "shelley.update",
-      "code.pr",
+      "code.update",
     ]);
     expect(names(true)).toEqual([
       "system.started",
@@ -108,7 +107,7 @@ describe("notifications routes", () => {
       "brief.morning",
       "routine.failed",
       "run.failed",
-      "code.autofix",
+      "code.needs_you",
       "vault.alert",
     ]);
   });

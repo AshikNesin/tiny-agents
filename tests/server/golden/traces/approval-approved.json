@@ -27,7 +27,6 @@
         "memoryTidiedAt": null,
         "pinnedAt": null,
         "browserProfile": "shared",
-        "projectId": null,
         "createdAt": "2026-11-06T06:30:00.000Z",
         "updatedAt": "2026-11-06T06:30:00.000Z",
         "skillIds": [],
@@ -70,8 +69,7 @@
           "replying": true,
           "approvals": 1,
           "questions": 0,
-          "pinnedAt": null,
-          "projectId": null
+          "pinnedAt": null
         }
       ]
     }
@@ -246,7 +244,6 @@
           "closeProposed": false,
           "held": false,
           "rank": 0,
-          "codeEngine": "auto",
           "hookTokenHash": null,
           "hookMadeAt": null,
           "createdAt": "2026-11-06T06:30:00.000Z",

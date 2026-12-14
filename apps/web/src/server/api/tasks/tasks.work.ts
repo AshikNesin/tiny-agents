@@ -7,7 +7,7 @@ import type { AgentRuntime, ChatState, OwnerAnswer } from "@tiny-agents/agent";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { Channel } from "@tiny-agents/plugin";
 import { app } from "../../app-root";
-import { bots, codeProjects, db, tasks } from "../../db";
+import { bots, db, tasks } from "../../db";
 import type {
   TaskData,
   TaskHandOverData,
@@ -18,12 +18,11 @@ import type {
   WatchPrompt,
 } from "../../../shared/api/tasks";
 import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared/checkin";
-import { CLOSE_MARK, WAITING_MARK, splitReply, type CodeEngine } from "../../../shared/task-state";
+import { CLOSE_MARK, WAITING_MARK, splitReply } from "../../../shared/task-state";
 import { trustOf } from "../../../shared/autonomy";
 import { taskReportRequestId, taskReportText } from "../../../shared/task-report";
 import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
-import { preferredWorker } from "../code/code.bots";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import { createBot, getBot } from "../bots/bots.service";
 import { rememberApproval, withPickedTools, type ApprovalChoice } from "../bots/chats.service";
@@ -115,18 +114,10 @@ async function candidates(): Promise<RouteCandidate[]> {
       id: bots.id,
       name: bots.name,
       description: bots.description,
-      repoOwner: codeProjects.repoOwner,
-      repoName: codeProjects.repoName,
     })
     .from(bots)
-    .leftJoin(codeProjects, eq(codeProjects.id, bots.projectId))
     .where(eq(bots.home, false));
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    ...(row.repoOwner && row.repoName ? { repo: `${row.repoOwner}/${row.repoName}` } : {}),
-  }));
+  return rows;
 }
 
 const RECENT_ROUTED = 8;
@@ -667,28 +658,6 @@ export async function taskConversationOwner(
   return bot ? { kind: "task", bot: conversationBot(bot), taskId: task.id } : undefined;
 }
 
-function codeGuidance(engine: CodeEngine): string {
-  if (engine === "here") {
-    return (
-      ` When the task needs a code change, start it with code_start and do not pass a worker: ` +
-      `the owner wants this one done here, and code_start runs it here.`
-    );
-  }
-  const reachable = preferredWorker() !== undefined;
-  if (engine === "t3" && !reachable) {
-    return (
-      ` The owner wants code changes for this task done in T3 Code, but T3 Code cannot be ` +
-      `reached now. Do the change with code_start's default worker and tell the owner it ` +
-      `ran here instead.`
-    );
-  }
-  if (!reachable) return "";
-  return (
-    ` When the task needs a code change, start it with code_start and do not pass a worker: ` +
-    `it runs in T3 Code. The coding result arrives in this thread.`
-  );
-}
-
 export async function routineWentWrong(input: {
   routineId: string;
   routineName: string;
@@ -730,6 +699,6 @@ export async function taskContext(conversationId: number): Promise<string | unde
     `task now waits on someone other than the owner, end your reply with a last line that ` +
     `starts with "${WAITING_MARK}" and says what you wait for and from whom. If instead the ` +
     `task is finished, you checked the result, and nothing is left for the owner to decide, ` +
-    `end your reply with a last line that is exactly "${CLOSE_MARK}".${codeGuidance(task.codeEngine)}`
+    `end your reply with a last line that is exactly "${CLOSE_MARK}".`
   );
 }

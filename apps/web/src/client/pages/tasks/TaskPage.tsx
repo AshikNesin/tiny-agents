@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Check, Trash2, TriangleAlert } from "lucide-react";
@@ -10,7 +10,7 @@ import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { cn } from "@groot/ui/lib/utils";
 import { formatDue } from "./task-dates";
 import type { Task } from "../../../shared/api/tasks";
-import { CODE_ENGINES, taskStateLabels, type CodeEngine } from "../../../shared/task-state";
+import { taskStateLabels } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
 import { errorMessage } from "../../lib/errors";
 import { ChatComposer } from "../../components/ChatComposer";
@@ -25,28 +25,19 @@ import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
 import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
-import { chatBots, useBotsStore } from "../../store/bots";
+import { useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
-import { TaskCode } from "./TaskCode";
+import { HandoffSummary } from "../../components/HandoffSummary";
 import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
 import { useArtifactUrl } from "../../components/artifacts/use-artifact-url";
 import { useArtifactPanel } from "../../store/artifacts";
 import { useViewer, viewerRole } from "../../queries/viewer";
-import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import { useTaskOwnerActions } from "./TaskWaits";
 import { WatchHook } from "./WatchHook";
 import { BackHeader } from "./BackHeader";
 import { QUIET_SELECT } from "./task-ui";
 import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
-
-const THREAD = "thread";
-
-const ENGINE_LABELS: Record<CodeEngine, string> = {
-  auto: "Default (T3 Code)",
-  here: "Here",
-  t3: "T3 Code",
-};
 
 export function TaskPage() {
   const { id } = useParams();
@@ -91,9 +82,7 @@ export function TaskPage() {
 function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
   const navigate = useNavigate();
   const mutations = useTaskMutations();
-  const [view, setView] = useState(THREAD);
   const done = task.status === "done";
-  const run = task.code.find((code) => code.threadId === view);
 
   const setStatus = async (status: "done" | "in_progress") => {
     try {
@@ -110,7 +99,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
     const confirmed = await confirm({
       title: `Delete "${task.title}"?`,
       description: task.bot
-        ? "The task and its thread are deleted. Code runs and pull requests it started are kept."
+        ? "The task and its thread are deleted. Work it handed to T3 Code keeps running there."
         : "The task is permanently deleted.",
       confirmLabel: "Delete",
       destructive: true,
@@ -157,37 +146,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
         <MachineStatusBadge status={task.state} labels={taskStateLabels} className="shrink-0" />
       </BackHeader>
 
-      {task.code.length > 0 && (
-        <PaneBar className="border-b-0">
-          <PaneTabs
-            label="Parts of this task"
-            value={run?.threadId ?? THREAD}
-            onChange={setView}
-            tabs={[
-              { key: THREAD, label: "Thread" },
-              ...task.code.map((code) => ({
-                key: code.threadId,
-                label: code.title,
-                trail: code.attention ? (
-                  <span className="text-warning shrink-0 text-xs" title={code.attention}>
-                    Needs you
-                  </span>
-                ) : code.running ? (
-                  <span className="text-info shrink-0 text-xs">Running</span>
-                ) : undefined,
-              })),
-            ]}
-          />
-        </PaneBar>
-      )}
-
-      {run ? (
-        <div className="min-h-0 flex-1">
-          <TaskCode key={run.threadId} threadId={run.threadId} />
-        </div>
-      ) : (
-        <TaskThreadWithArtifacts task={task} onChanged={onChanged} />
-      )}
+      <TaskThreadWithArtifacts task={task} onChanged={onChanged} />
     </div>
   );
 }
@@ -218,9 +177,7 @@ const FACT_VALUE = "flex min-w-0 flex-wrap items-center gap-x-2 py-1";
 function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
   const mutations = useTaskMutations();
   const allBots = useBotsStore((state) => state.bots);
-  const others = chatBots(allBots, true).filter((bot) => bot.id !== task.bot?.id);
-  const codes = Boolean(allBots.find((bot) => bot.id === task.bot?.id)?.projectId);
-  const asksWhereCodeRuns = task.status !== "done" && (codes || task.code.length > 0);
+  const others = allBots.filter((bot) => bot.id !== task.bot?.id);
   const brief = task.description.trim();
 
   const move = async (botId: string) => {
@@ -230,15 +187,6 @@ function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<v
       toast.success(`Moved to ${moved.bot?.name ?? "the other bot"}`);
     } catch (error) {
       toast.error(errorMessage(error, "Failed to move the task"));
-    }
-  };
-
-  const setEngine = async (codeEngine: CodeEngine) => {
-    try {
-      await mutations.update.mutateAsync({ id: task.id, input: { codeEngine } });
-      await onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to change where code runs"));
     }
   };
 
@@ -289,32 +237,6 @@ function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<v
           <dd className={FACT_VALUE}>{task.waitingFor}</dd>
         </>
       )}
-      {task.bot && asksWhereCodeRuns && (
-        <>
-          <dt className={FACT_LABEL}>Code runs</dt>
-          <dd className={FACT_VALUE}>
-            <Select
-              value={task.codeEngine}
-              onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}
-            >
-              <SelectTrigger
-                aria-label="Where code runs"
-                size="sm"
-                className={cn(QUIET_SELECT, "text-foreground -my-1 -ml-2")}
-              >
-                <SelectValue>{ENGINE_LABELS[task.codeEngine]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {CODE_ENGINES.map((engine) => (
-                  <SelectItem key={engine} value={engine}>
-                    {ENGINE_LABELS[engine]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </dd>
-        </>
-      )}
       {brief && brief !== task.title && (
         <>
           <dt className={FACT_LABEL}>Brief</dt>
@@ -345,6 +267,7 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TaskFacts task={task} onChanged={onChanged} />
+      <TaskHandoffs task={task} />
       {task.trouble && (
         <div className="mx-auto w-full max-w-[46rem] shrink-0 px-4 pt-3">
           <Alert variant="destructive">
@@ -394,6 +317,25 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
         <TaskComposer task={task} botId={task.bot.id} busy={busy} onChanged={changed} />
       )}
     </div>
+  );
+}
+
+function TaskHandoffs({ task }: { task: Task }) {
+  if (task.code.length === 0) return null;
+  return (
+    <section
+      aria-label="Handed to T3 Code"
+      className="border-border mx-auto w-full max-w-[46rem] shrink-0 border-b px-4 py-2"
+    >
+      <h2 className="text-muted-foreground py-1 text-[13px]">Handed to T3 Code</h2>
+      <ul role="list" className="divide-border divide-y">
+        {task.code.map((handoff) => (
+          <li key={handoff.id} className="py-2">
+            <HandoffSummary handoff={handoff} actions />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

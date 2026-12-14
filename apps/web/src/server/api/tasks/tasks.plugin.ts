@@ -20,7 +20,7 @@ const quietly = (what: string, work: Promise<void>) =>
 
 export const tasksPlugin: AppPlugin = definePlugin({
   id: "tasks",
-  defaults: { bots: ["tasks"], projectBots: ["tasks"] },
+  defaults: { bots: ["tasks"] },
   toolsets: () => [createTasksToolkit(taskStore)],
   context: ({ conversationId }) => taskContext(conversationId),
   surface: {

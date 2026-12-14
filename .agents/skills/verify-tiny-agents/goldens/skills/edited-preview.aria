@@ -54,14 +54,9 @@
       - listitem:
         - link "Updates":
           - /url: /settings/updates
-    - paragraph: Code
-    - list:
       - listitem:
-        - link "Projects":
-          - /url: /settings/projects
-      - listitem:
-        - link "GitHub":
-          - /url: /settings/github
+        - link "T3 Code":
+          - /url: /settings/t3code
 - main:
   - button "Back"
   - heading "verify-skill-fixed" [level=1]
@@ -80,7 +75,7 @@
   - heading "Used by bots" [level=2]
   - text: 1 bot
   - paragraph: Every bot
-  - paragraph: Bots you make later get it too, including bots shared with guests. Project chats get it only when ticked below.
+  - paragraph: Bots you make later get it too, including bots shared with guests.
   - switch "Every bot" [checked]
   - list:
     - listitem:

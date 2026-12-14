@@ -18,7 +18,7 @@ internal fun EveryBotRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
         Column(Modifier.weight(1f)) {
             Text("Every bot", style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Bots you make later get it too. Project chats get it only when picked below.",
+                "Bots you make later get it too.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

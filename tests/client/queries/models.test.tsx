@@ -16,7 +16,6 @@ const unset = { modelId: null, fallback: true };
 const roles = (botDefault: string | null): RolesResponse => ({
   roles: {
     bot_default: { modelId: botDefault, fallback: botDefault === null },
-    code_default: unset,
     memory_capture: unset,
     chat_title: unset,
     vision: unset,

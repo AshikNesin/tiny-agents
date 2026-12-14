@@ -1,6 +1,6 @@
 # ADR 0087: A thread may work in the project's checkout instead of a worktree
 
-- Status: **accepted** (amends [0021](0021-code-projects-and-worktrees.md) and [0039](0039-code-threads-and-runs.md))
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0021](0021-code-projects-and-worktrees.md) and [0039](0039-code-threads-and-runs.md))
 - Date: 2026-12-13
 
 ## Context

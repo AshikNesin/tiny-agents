@@ -34,10 +34,10 @@ fun taskLine(task: OwnerTask): String {
                     task.questions.takeIf { it > 0 }?.let { plural(it, "question") },
                 ).joinToString(" and ") + " waiting for you"
             } else {
-                task.trouble ?: task.code.firstNotNullOfOrNull { it.attention }.orEmpty()
+                task.trouble ?: task.code.firstOrNull { it.status == "needs_user" }?.let { it.question ?: "T3 Code needs you: ${it.title}" }.orEmpty()
             }
         "review", "done" -> firstLine(task.result ?: task.description)
-        "working" -> task.code.firstOrNull { it.running }?.let { "Coding: ${it.title}" } ?: "$bot is working on it"
+        "working" -> task.code.firstOrNull { it.status == "starting" || it.status == "running" }?.let { "Coding: ${it.title}" } ?: "$bot is working on it"
         "waiting" -> "Waiting on ${task.waitingFor ?: "someone"}"
         "suggested" -> task.description.ifBlank { "Suggested by $bot" }
         else -> firstLine(task.description)
@@ -62,19 +62,20 @@ fun handedLine(botName: String?, routed: String): String {
 }
 
 fun deleteTaskText(task: OwnerTask): String =
-    if (task.botId != null) "The task and its thread are deleted. Code it started is kept." else "The task is permanently deleted."
+    if (task.botId != null) "The task and its thread are deleted. Work it handed to T3 Code is kept." else "The task is permanently deleted."
 
 val DISMISS_REASONS = listOf("Not relevant", "Already done", "Not now")
 
-data class CodeEngine(val key: String, val label: String, val hint: String)
-
-val CODE_ENGINES = listOf(
-    CodeEngine("auto", "Default (T3 Code)", "Code changes run in T3 Code, or here when it cannot be reached."),
-    CodeEngine("here", "Here", "Every code change for this task runs here."),
-    CodeEngine("t3", "T3 Code", "Every code change runs in T3 Code, or here when it cannot be reached."),
-)
-
-fun codeEngineLabel(key: String): String = CODE_ENGINES.firstOrNull { it.key == key }?.label ?: "Default (T3 Code)"
+fun handoffStatusLabel(status: String): String = when (status) {
+    "starting" -> "Sending"
+    "unsent" -> "Not sent"
+    "running" -> "Working"
+    "needs_user" -> "Needs you"
+    "done" -> "Done"
+    "failed" -> "Failed"
+    "stopped" -> "Stopped"
+    else -> status
+}
 
 fun replyHint(task: OwnerTask): String {
     val bot = task.botName ?: "the bot"

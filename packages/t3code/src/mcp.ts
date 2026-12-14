@@ -3,7 +3,7 @@ import { z } from "zod";
 const PROTOCOL = "2025-06-18";
 const SESSION_HEADER = "mcp-session-id";
 const NEW_TOKEN =
-  "Sign in again from Settings, Projects, Outside workers, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.";
+  "Sign in again from Settings, T3 Code. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.";
 
 const RpcReply = z.object({
   id: z.union([z.number(), z.string(), z.null()]).optional(),
@@ -20,7 +20,16 @@ const ToolReply = z.object({
 
 const ToolFailure = z.object({ message: z.string() });
 
+export const NOT_SET_UP =
+  "T3 Code is not set up: it needs its server URL and a sign-in. Add both in Settings, T3 Code.";
+
 export class T3Refused extends Error {}
+
+export class T3Offline extends Error {}
+
+export class T3SignInNeeded extends Error {}
+
+export class T3NotSetUp extends Error {}
 
 export interface McpOptions {
   url: () => string | undefined;
@@ -97,8 +106,8 @@ export function createMcpClient(options: McpOptions): McpClient {
         body: JSON.stringify({ jsonrpc: "2.0", ...body }),
       });
     } catch (error) {
-      throw new Error(
-        `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, Projects, Outside workers is right.`,
+      throw new T3Offline(
+        `Could not reach T3 Code at ${endpoint} (${String(error)}). Check that the server is running and the URL in Settings, T3 Code is right.`,
         { cause: error },
       );
     }
@@ -124,13 +133,13 @@ export function createMcpClient(options: McpOptions): McpClient {
 
   function refuse(status: number, endpoint: string, reply: Reply | undefined): never {
     if (status === 401) {
-      throw new Error(
+      throw new T3SignInNeeded(
         `T3 Code refused the token (HTTP 401): it is wrong, expired or revoked. ${NEW_TOKEN}`,
       );
     }
     const detail = reply?.error ? `: ${oneLine(reply.error.message)}` : "";
-    throw new Error(
-      `T3 Code at ${endpoint} answered HTTP ${status}${detail}. Check the URL in Settings, Projects, Outside workers and that the server is up to date.`,
+    throw new T3Offline(
+      `T3 Code at ${endpoint} answered HTTP ${status}${detail}. Check the URL in Settings, T3 Code and that the server is up to date.`,
     );
   }
 
@@ -163,9 +172,7 @@ export function createMcpClient(options: McpOptions): McpClient {
       const url = options.url()?.trim();
       const token = options.token()?.trim();
       if (!url || !token) {
-        throw new Error(
-          "T3 Code needs its server URL and token. Add both in Settings, Projects, Outside workers.",
-        );
+        throw new T3NotSetUp(NOT_SET_UP);
       }
       const endpoint = mcpEndpoint(url);
       const params = { name: tool, arguments: args };
@@ -199,7 +206,7 @@ export function createMcpClient(options: McpOptions): McpClient {
       if (!result.success) throw unexpected;
       if (result.data.isError) {
         throw new T3Refused(
-          `T3 Code could not run ${tool}: ${oneLine(failureOf(result.data.content))} Fix that in T3 Code or in the project's Code settings, then try again.`,
+          `T3 Code could not run ${tool}: ${oneLine(failureOf(result.data.content))} Fix that in T3 Code, then try again.`,
         );
       }
       const parsed = shape.safeParse(result.data.structuredContent);

@@ -12,6 +12,9 @@ export const OPTION_KEYS = [
   "computerExtraPackages",
   "timeZone",
   "selfStartsPerDay",
+  "t3codeUrl",
+  "t3codeToken",
+  "t3codeOrchestratorThread",
 ] as const;
 
 export type OptionKey = (typeof OPTION_KEYS)[number];
@@ -26,7 +29,7 @@ export interface PlaceField {
   placeholder: string | null;
 }
 
-export type OptionCard = FeatureName | "clock" | "notifications" | "codeWorkers";
+export type OptionCard = FeatureName | "clock" | "notifications" | "t3code";
 
 export interface CoreField {
   feature: OptionCard;

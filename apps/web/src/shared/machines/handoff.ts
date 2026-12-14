@@ -1,14 +1,31 @@
 import { defineMachine } from "../state-machine";
+import type { StatusLabels } from "./status-label";
 
 export const handoffMachine = defineMachine({
   name: "code hand-off",
-  states: ["starting", "running", "finished"],
-  initial: ["starting", "running"],
+  states: ["starting", "unsent", "running", "needs_user", "done", "failed", "stopped"],
+  initial: ["starting"],
   transitions: {
-    starting: ["running"],
-    running: ["finished"],
-    finished: ["running"],
+    starting: ["running", "unsent"],
+    unsent: [],
+    running: ["needs_user", "done", "failed", "stopped"],
+    needs_user: ["running", "done", "failed", "stopped"],
+    done: ["running"],
+    failed: ["running"],
+    stopped: ["running"],
   },
 });
 
 export type HandoffStatus = (typeof handoffMachine.states)[number];
+
+export const OPEN_HANDOFF_STATES: readonly HandoffStatus[] = ["starting", "running", "needs_user"];
+
+export const handoffStatusLabels: StatusLabels<HandoffStatus> = {
+  starting: { label: "Sending", tone: "info" },
+  unsent: { label: "Not sent", tone: "warning" },
+  running: { label: "Working", tone: "info" },
+  needs_user: { label: "Needs you", tone: "warning" },
+  done: { label: "Done", tone: "success" },
+  failed: { label: "Failed", tone: "danger" },
+  stopped: { label: "Stopped", tone: "neutral" },
+};

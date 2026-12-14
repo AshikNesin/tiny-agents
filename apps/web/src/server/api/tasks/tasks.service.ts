@@ -5,7 +5,7 @@ import { offerAgain, selfStartLimit, type SelfStartKind } from "../../../shared/
 import { option } from "../options/options";
 import type { TaskStatus } from "../../../shared/machines/task";
 import type { TaskPriority } from "../../../shared/api/tasks";
-import type { CodeEngine, TaskOrigin } from "../../../shared/task-state";
+import type { TaskOrigin } from "../../../shared/task-state";
 import type { CreateTaskDTO, UpdateTaskDTO } from "./tasks.schema";
 
 export interface TaskRow {
@@ -27,7 +27,6 @@ export interface TaskRow {
   followedUpAt: Date | null;
   closeProposed: boolean;
   rank: number;
-  codeEngine: CodeEngine;
 }
 
 export interface NewTask {
@@ -45,7 +44,7 @@ export interface NewTask {
 
 export type TaskPatch = Partial<
   Pick<NewTask, "title" | "description" | "priority" | "dueAt" | "status">
-> & { codeEngine?: CodeEngine };
+>;
 
 type DbTask = typeof tasks.$inferSelect;
 
@@ -71,7 +70,6 @@ function toRow(row: DbTask): TaskRow {
     followedUpAt: row.followedUpAt,
     closeProposed: row.closeProposed,
     rank: row.rank,
-    codeEngine: row.codeEngine,
   };
 }
 
@@ -272,7 +270,6 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<TaskRow 
     ...(patch.description !== undefined ? { description: patch.description } : {}),
     ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
     ...(patch.dueAt !== undefined ? { dueAt: patch.dueAt ?? null } : {}),
-    ...(patch.codeEngine !== undefined ? { codeEngine: patch.codeEngine } : {}),
     ...(patch.status !== undefined
       ? { status: patch.status, completedAt: completedAtOnMoveTo(patch.status) }
       : {}),

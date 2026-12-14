@@ -10,7 +10,7 @@ import { restartBrowserSessions } from "../bots/browser.sessions";
 import { restartComputerSessions } from "../bots/computer.sessions";
 import { listOptions, saveSetting, type Restart } from "./options";
 import { placeSettingViews, settingDef } from "./place-settings";
-import { checkCodeWorkers, workerSettingViews } from "./worker-settings";
+import { checkT3Code } from "../t3code/t3code.status";
 import { featureRestarts, features, featureSwitches, isFeatureName, setFeature } from "./features";
 import { pluginBrowserPlaces, pluginIds, pluginSandboxPlaces } from "../../plugins";
 
@@ -25,7 +25,7 @@ const RESTART: Record<Restart, () => Promise<unknown> | void> = {
   browser: restartBrowserSessions,
   computer: restartComputerSessions,
   capabilities: reinstallOptionCapabilities,
-  codeWorkers: checkCodeWorkers,
+  t3code: checkT3Code,
 };
 
 async function restart(what: readonly Restart[]): Promise<void> {
@@ -51,7 +51,7 @@ function featuresData() {
   };
 }
 
-const allOptions = () => [...listOptions(), ...placeSettingViews(), ...workerSettingViews()];
+const allOptions = () => [...listOptions(), ...placeSettingViews()];
 
 router.on(E.list, (c) => reply(c, { options: allOptions() }));
 

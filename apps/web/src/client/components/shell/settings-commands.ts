@@ -7,10 +7,9 @@ import { settingsSectionsFor } from "../../pages/settings/sections";
 
 export function settingsCommandGroup(
   guest: boolean,
-  code: boolean,
   navigate: (to: string) => void,
 ): CommandGroupEntry {
-  const sections = settingsSectionsFor(guest, code);
+  const sections = settingsSectionsFor(guest);
   return {
     heading: "Settings",
     items: [

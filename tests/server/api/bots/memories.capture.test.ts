@@ -462,7 +462,6 @@ const settled = (conversationId: number, owner?: ConversationOwner) => ({
         modelId: "m",
         browserProfile: "shared",
         memoryEnabled: true,
-        projectId: null,
         shared: false,
       },
     } satisfies ConversationOwner),

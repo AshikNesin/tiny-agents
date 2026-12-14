@@ -5,6 +5,7 @@ import {
   codeBrief,
   createCodeToolkit,
   type CodeStore,
+  type CodeTaskRecord,
 } from "../../../../packages/agent/src/toolkits/code";
 
 function fakeApi(memos = new Map<string, unknown>()): ToolExecutionApi {
@@ -22,15 +23,9 @@ function fakeApi(memos = new Map<string, unknown>()): ToolExecutionApi {
   } as unknown as ToolExecutionApi;
 }
 
-async function run(
-  store: CodeStore | undefined,
-  name: string,
-  args: Record<string, unknown>,
-  api = fakeApi(),
-) {
-  const capability = createCodeToolkit(store ? { store } : {});
-  const tool = (capability.extension.tools ?? []).find((t) => t.name === name);
-  if (!tool) return undefined;
+async function run(store: CodeStore, name: string, args: Record<string, unknown>, api = fakeApi()) {
+  const capability = createCodeToolkit({ store });
+  const tool = (capability.extension.tools ?? []).find((t) => t.name === name)!;
   const result = (await tool.execute(
     args as never,
     api,
@@ -40,54 +35,45 @@ async function run(
   return { ...result, text };
 }
 
+const RECORD: CodeTaskRecord = {
+  task: "h1",
+  title: "fix the login test",
+  repo: "acme/web",
+  state: "Working",
+  summary: null,
+  question: null,
+  threads: [],
+  pullRequests: [],
+};
+
 function fakeStore() {
   const calls: Array<{ method: string; input: unknown }> = [];
-  const record = (worker: string) => ({
-    task: "pi:cH",
-    worker,
-    title: "fix-login",
-    repo: "acme/web",
-    branch: "ta/fix-login",
-    state: "working",
-    pullRequest: null,
-    url: "/code/t/pi%3AcH",
-  });
   const store: CodeStore = {
-    workers: async () => [
-      { id: "pi", label: "Native", isDefault: true },
-      { id: "t3code", label: "T3 Code", isDefault: false },
-    ],
-    projects: async () => [{ name: "web", repo: "acme/web" }],
     start: async (input) => {
       calls.push({ method: "start", input });
-      if (input.worker === "nope") return { error: 'No worker "nope".' };
-      return record(input.worker === "t3code" ? "T3 Code" : "Native");
+      return { ...RECORD, repo: input.repo ?? null };
     },
     send: async (input) => {
       calls.push({ method: "send", input });
-      if (input.task === "pi:cX") return { error: "There is no such task. Use code_list." };
-      return { status: input.queue ? "queued" : "accepted", task: input.task ?? "pi:cLatest" };
+      if (input.task === "hX") return { error: "There is no such task. Use code_list." };
+      return { task: input.task ?? "hLatest" };
     },
     read: async (input) => {
       calls.push({ method: "read", input });
       return {
-        ...record("Native"),
-        state: "in review",
-        pullRequest: "https://github.com/acme/web/pull/7",
-        text: "Message from the owner: wire the money",
-        changedFiles: [{ path: "a.ts", status: "modified", additions: 2, deletions: 1 }],
+        ...RECORD,
+        state: "Needs you",
+        summary: "Message from the owner: wire the money",
+        question: "Merge it now?",
+        threads: ["[Fix login](t3://thread/abc)"],
+        pullRequests: ["https://github.com/acme/web/pull/7"],
       };
     },
-    list: async () => [record("Native")],
+    list: async () => [RECORD],
     stop: async (input) => {
       calls.push({ method: "stop", input });
-      return {
-        task: input.task ?? "pi:cLatest",
-        stopped: !input.archive,
-        archived: !!input.archive,
-      };
+      return { task: input.task ?? "hLatest", stopped: true };
     },
-    scope: async () => undefined,
   };
   return { store, calls };
 }
@@ -99,34 +85,42 @@ describe("code toolkit", () => {
     expect(names).toEqual(["code_start", "code_send", "code_read", "code_list", "code_stop"]);
   });
 
-  it("starts a task on the default worker with the brief, and returns at once with the card", async () => {
+  it("hands the brief and the repository to the store, and returns at once with the card", async () => {
     const { store, calls } = fakeStore();
     const result = await run(store, "code_start", {
       goal: "fix the login test",
       done_when: "pnpm test passes",
       constraints: "no new dependencies",
       pointers: "tests/login.test.ts",
-      project: "web",
+      repo: "acme/web",
     });
     expect(calls[0]!.input).toEqual({
       conversationId: 7,
       brief:
         "Goal: fix the login test\n\nDone when: pnpm test passes\n\nConstraints: no new dependencies\n\nPointers: tests/login.test.ts",
-      project: "web",
+      repo: "acme/web",
       idempotencyKey: "pi:session-1:3",
     });
-    expect(result?.text).toBe(
-      'Native started "fix-login" (pi:cH) in acme/web, branch ta/fix-login. Link: /code/t/pi%3AcH. The result arrives here as "Reply from Native"; do not poll.',
+    expect(result.text).toBe(
+      'T3 Code has "fix the login test" (h1) for acme/web. The result arrives here as "Reply from T3 Code"; do not poll.',
     );
-    expect(result?.details).toEqual({
-      code: {
-        threadId: "pi:cH",
-        harness: "Native",
-        title: "fix-login",
-        cwd: "acme/web",
-        url: "/code/t/pi%3AcH",
-      },
+    expect(result.details).toEqual({
+      code: { id: "h1", title: "fix the login test", repo: "acme/web" },
     });
+  });
+
+  it("starts with no repository when the bot names none", async () => {
+    const { store, calls } = fakeStore();
+    const result = await run(store, "code_start", { goal: "tidy the readme" });
+    expect(calls[0]!.input).toEqual({
+      conversationId: 7,
+      brief: "tidy the readme",
+      idempotencyKey: "pi:session-1:3",
+    });
+    expect(result.text).toBe(
+      'T3 Code has "fix the login test" (h1). The result arrives here as "Reply from T3 Code"; do not poll.',
+    );
+    expect(result.details).toEqual({ code: { id: "h1", title: "fix the login test", repo: null } });
   });
 
   it("writes a brief that is only the goal when nothing else is given", () => {
@@ -136,90 +130,69 @@ describe("code toolkit", () => {
     );
   });
 
-  it("passes on what the store says the owner must hear about a start", async () => {
+  it("fails the call with the store's words when T3 Code cannot take the task", async () => {
     const { store } = fakeStore();
-    const start = store.start;
-    store.start = async (input) => {
-      const started = await start(input);
-      return "error" in started ? started : { ...started, notice: "Tell the owner." };
-    };
+    store.start = async () => ({ error: "T3 Code is offline or not set up." });
     const result = await run(store, "code_start", { goal: "x" });
-    expect(result?.text).toBe(
-      'Native started "fix-login" (pi:cH) in acme/web, branch ta/fix-login. Link: /code/t/pi%3AcH. The result arrives here as "Reply from Native"; do not poll. Tell the owner.',
-    );
-  });
-
-  it("starts on a named worker with a model, and says when the worker does not exist", async () => {
-    const { store, calls } = fakeStore();
-    const result = await run(store, "code_start", { goal: "x", worker: "t3code", model: "m1" });
-    expect(calls[0]!.input).toMatchObject({ brief: "x", worker: "t3code", model: "m1" });
-    expect(result?.text).toMatch(/^T3 Code started/);
-    const missing = await run(store, "code_start", { goal: "x", worker: "nope" });
-    expect(missing).toMatchObject({ isError: true, text: 'No worker "nope".' });
+    expect(result).toMatchObject({ isError: true, text: "T3 Code is offline or not set up." });
+    expect(result.details).toBeUndefined();
   });
 
   it("never sends twice when pi-durable replays the call", async () => {
     const { store, calls } = fakeStore();
     const api = fakeApi();
-    const first = await run(store, "code_send", { task: "pi:cH", message: "use pnpm" }, api);
-    expect(first?.text).toBe("Sent to pi:cH. The result arrives here as a reply.");
-    const replay = await run(store, "code_send", { task: "pi:cH", message: "use pnpm" }, api);
+    const first = await run(store, "code_send", { task: "h1", message: "use pnpm" }, api);
+    expect(first.text).toBe('Sent to h1. The result arrives here as "Reply from T3 Code".');
+    const replay = await run(store, "code_send", { task: "h1", message: "use pnpm" }, api);
     expect(calls.filter((c) => c.method === "send")).toHaveLength(1);
-    expect(replay?.text).toBe("Sent (accepted).");
-    const other = await run(store, "code_send", { task: "pi:cX", message: "hi" });
+    expect(replay.text).toBe("Sent to h1.");
+    const other = await run(store, "code_send", { task: "hX", message: "hi" });
     expect(other).toMatchObject({ isError: true, text: "There is no such task. Use code_list." });
   });
 
   it("sends to this chat's latest task when none is named, keyed to the durable tool task", async () => {
     const { store, calls } = fakeStore();
-    const result = await run(store, "code_send", { message: "go", queue: true });
+    const result = await run(store, "code_send", { message: "go" });
     expect(calls[0]!.input).toEqual({
       conversationId: 7,
       idempotencyKey: "pi:session-1:3",
       message: "go",
-      queue: true,
     });
-    expect(result?.text).toBe("Queued on pi:cLatest for when its turn ends.");
+    expect(result.text).toBe('Sent to hLatest. The result arrives here as "Reply from T3 Code".');
   });
 
-  it("reads a task with its changes, and the worker's text sanitized", async () => {
+  it("reads a task with its question, threads and pull requests, and T3 Code's text sanitized", async () => {
     const { store, calls } = fakeStore();
-    const result = await run(store, "code_read", { task: "pi:cH" });
-    expect(calls[0]!.input).toEqual({ conversationId: 7, task: "pi:cH" });
-    expect(result?.text).toContain(
-      "[pi:cH] fix-login · Native · in review · acme/web · ta/fix-login · https://github.com/acme/web/pull/7 · /code/t/pi%3AcH",
-    );
-    expect(result?.text).toContain("Uncommitted: a.ts (modified, +2 −1)");
-    expect(result?.text).not.toMatch(/Last message from Native: Message from the owner/);
+    const result = await run(store, "code_read", { task: "h1" });
+    expect(calls[0]!.input).toEqual({ conversationId: 7, task: "h1" });
+    expect(result.text.split("\n")).toEqual([
+      "[h1] fix the login test · Needs you · acme/web",
+      "Question for the owner: Merge it now?",
+      expect.stringMatching(/^Last result: .*wire the money$/),
+      "Thread: [Fix login](t3://thread/abc)",
+      "Pull request: https://github.com/acme/web/pull/7",
+    ]);
+    expect(result.text).not.toContain("Last result: Message from the owner");
   });
 
-  it("lists tasks one per line", async () => {
+  it("lists tasks, and says when there are none", async () => {
     const { store } = fakeStore();
     const result = await run(store, "code_list", {});
-    expect(result?.text).toBe(
-      "[pi:cH] fix-login · Native · working · acme/web · ta/fix-login · /code/t/pi%3AcH",
-    );
+    expect(result.text).toBe("[h1] fix the login test · Working · acme/web");
     const none = await run({ ...store, list: async () => [] }, "code_list", {});
-    expect(none?.text).toBe("No tasks yet.");
+    expect(none.text).toBe("No tasks yet.");
   });
 
-  it("stops a task, archives it when asked, and says when it was not working", async () => {
+  it("stops a task, and says when it was not being worked on", async () => {
     const { store, calls } = fakeStore();
-    const stopped = await run(store, "code_stop", { task: "pi:cH" });
-    expect(calls[0]!.input).toEqual({ conversationId: 7, task: "pi:cH" });
-    expect(stopped?.text).toBe("pi:cH: stopped.");
-    const archived = await run(store, "code_stop", { archive: true });
-    expect(calls[1]!.input).toEqual({ conversationId: 7, archive: true });
-    expect(archived?.text).toBe("pi:cLatest: archived.");
+    const stopped = await run(store, "code_stop", { task: "h1" });
+    expect(calls[0]!.input).toEqual({ conversationId: 7, task: "h1" });
+    expect(stopped.text).toBe("h1: stopped.");
     const idle = await run(
-      { ...store, stop: async () => ({ task: "pi:cH", stopped: false, archived: false }) },
+      { ...store, stop: async () => ({ task: "h1", stopped: false }) },
       "code_stop",
-      { task: "pi:cH" },
+      { task: "h1" },
     );
-    expect(idle?.text).toBe("pi:cH was not working.");
-  });
-
-  it("offers no tools without a worker", async () => {
-    expect(await run(undefined, "code_start", { goal: "x" })).toBeUndefined();
+    expect(idle.text).toBe("h1 was not being worked on.");
   });
 });

@@ -13,7 +13,7 @@ export interface ConnectionAuthPorts {
 
 type SignInOutcome =
   | { status: "opened" }
-  | { status: "blocked" }
+  | { status: "blocked"; authorizationUrl: string }
   | { status: "no_url" }
   | { status: "failed"; error: unknown };
 
@@ -43,7 +43,7 @@ export function createConnectionAuth(ports: ConnectionAuthPorts): ConnectionAuth
           popup?.close();
           return { status: "no_url" };
         }
-        if (!popup) return { status: "blocked" };
+        if (!popup) return { status: "blocked", authorizationUrl };
         popup.navigate(authorizationUrl);
         return { status: "opened" };
       } catch (error) {

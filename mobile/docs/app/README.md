@@ -95,10 +95,6 @@ paths are under `/api/v1`. `{surface}` is `browser` or `computer`.
 | Memory | `memory?botId={botId}` | `GET /memory/pages`, `PUT /memory/pages`, `DELETE /memory/pages/:id`, `GET /memory/pages/:id/revisions`, `POST /memory/pages/:id/undo`, `POST /memory/bots/:id/dream` |
 | Connections | `connections` | `GET /connections`, `POST /connections` (step-up), `PATCH /connections/:id`, `DELETE /connections/:id` (step-up), `POST /connections/:id/reconnect`, `POST /connections/:id/authorize`, `PATCH /connections/:id/tools/:server` |
 | Vault | `vault` | `GET /vault`, `GET /vault/items/:handle`, `POST /vault/step-up`, `POST /vault/items/:handle/reveal`, `PUT /vault/items/:handle`, `DELETE /vault/items/:handle` (the last three with step-up) |
-| Code thread | `code/thread/{threadId}` | `GET /code/status`, `GET /code/threads/:id/events`, `POST /code/threads/:id/seen`, `POST /code/threads/:id/messages`, `POST /code/threads/:id/interrupt`, `POST /code/threads/:id/requests/:rid`, `POST /code/threads/:id/recover`, `POST /code/threads/:id/queued/:qid/:action`, `POST /code/threads/:id/settings`, `POST /code/threads/:id/rename`, `POST /code/threads/:id/archive`, `DELETE /code/threads/:id` |
-| Code changes | `code/thread/{threadId}/changes` | `GET /code/threads/:id`, `GET /code/harnesses/:instance/diffs`, `GET /code/harnesses/:instance/diffs/:diff/files`, `GET /code/harnesses/:instance/diffs/:diff/file`, `GET /code/threads/:id/review/files`, `GET /code/threads/:id/review/file`, `POST /code/threads/:id/review/viewed`, `GET` and `POST /code/threads/:id/review/drafts`, `POST /code/threads/:id/review/send` |
-| Code pull request | `code/thread/{threadId}/pr` | `GET /code/threads/:id/pr`, `POST /code/threads/:id/publish`, `POST /code/threads/:id/pr/link`, `POST /code/threads/:id/pr/unlink`, `POST /code/threads/:id/pr/autofix`, `POST /code/threads/:id/pr/automerge`, `POST /code/threads/:id/pr/fix`, `POST /code/threads/:id/pr/merge` |
-| Review | `reviews/{reviewId}` | `GET /code/reviews/:id`, `POST /code/reviews` (update), `GET /code/threads/:key/review/files`, `GET /code/threads/:key/review/file`, `POST /code/threads/:key/review/viewed`, `GET`, `POST` and `DELETE /code/threads/:key/review/drafts?target=github`, `GET /code/reviews/:id/threads`, `POST /code/reviews/:id/threads/:thread/reply`, `POST /code/reviews/:id/threads/:thread/resolve`, `POST /code/reviews/:id/submit`, `POST /code/reviews/:id/archive` |
 | People | `people` | `GET /people`, `POST /people`, `DELETE /people/:id` |
 | Settings | `settings` | `POST /auth/logout` |
 | Notification preferences | `settings/notifications` | `GET` and `PUT /notifications/settings`, `GET /notifications/status`, `POST /notifications/validate`, `POST /notifications/test` |
@@ -110,37 +106,14 @@ menu and the open bot (its avatar and name). Tapping the bot opens its menu: til
 Browser, Computer and Memory, then Pin and Edit bot. People opens from Settings. A guest sees the bots shared with them and their live
 views, not the management screens.
 
-## Code
+## Work handed to T3 Code
 
-`feature/code/` is a code thread and a pull request review on a phone. A thread opens from its task, a bot's
-hand-off card, the drawer's active list or a `/code/t/<id>` link; there is no thread list or new-thread screen.
-`data/api/WireCode.kt` mirrors the harness contracts
-(`packages/code/src/contracts`) and `apps/web/src/shared/api/code.ts`, and `data/code/` ports the web client's
-`lib/code/use-thread.ts` (the thread reducer), `transcript.ts` (folding finished tool calls) and `list.ts` (working
-now, recent, subagents nested). Change both clients together.
-
-- **Thread.** Live from the thread's stream (a snapshot, then rows upserted by id). Streaming text and thinking,
-  tool calls (bash output, edit diffs, plans, subagents with Open), runs of finished calls folded into one line,
-  "Worked for 12s · $0.04". Allow or Deny an approval and answer questions; Retry or Resume after an error.
-- **Next prompt.** After a finished reply the thread asks `GET /code/threads/:id/next-prompt` for a suggestion and
-  shows it over the composer; tapping it fills the composer.
-- **Steering.** While the agent works, Send steers the running turn and the queue button holds the message for
-  when it ends; with nothing typed the button is Stop. Queued messages can be sent now or cancelled.
-- **Settings.** Model, reasoning and permission mode as chips over the composer, with context use and cost. The
-  menu renames, archives (with subagents), deletes, and opens the thread in the harness or the web app.
-- **Changes.** The thread's uncommitted changes or a recent commit, each file with its diff (`data/code/LineDiff.kt`
-  diffs the two versions the server sends). A project thread also reviews its whole branch against the base, with
-  Viewed marks and line comments kept as drafts until Send to the agent.
-- **Pull request.** For a project thread: Publish draft PR (or push new commits), link or unlink one, checks,
-  reviews and unresolved comments, Fix now, the Auto-fix and Auto-merge switches with the loop's state, and Merge.
-
-- **Reviews.** A `/reviews/<id>` or `/code/reviews/<id>` link opens the review. It shows the files (whole PR or since your review), Viewed marks, line comments kept as drafts
-  for GitHub, the PR's comment threads (Reply, Resolve) and Submit review (Comment, Approve, Request changes). The
-  review assistant, editing and pushing from a review stay in the web app.
-
-Every control shows only when the thread's harness has the capability, as on the web. Not on the phone yet:
-attachments, `@` file and `/` command completion, skills, fork, changing the directory, the usage report, per-turn
-checkpoints and revert, and setting up projects and GitHub (Projects in the web app).
+Code is written in T3 Code. The app has no code, pull request or review screens. A task's `code` list
+(`CodeHandoff` in `data/api/WireTasks.kt`, mirroring `apps/web/src/shared/api/t3code.ts`) holds what the task handed
+over, and the task screen shows each one: its title, a status (`handoffStatusLabel` in `data/tasks/TaskInbox.kt`),
+the question when it needs you, its summary, each T3 Code thread link as text, and each pull request URL as a link
+that opens in the browser. In a chat, a tool call that handed work over shows a "T3 Code" card with the title and
+the repo.
 
 ## Live views (Browser and Computer)
 
@@ -206,9 +179,8 @@ screen for `TERM=xterm-256color`.
 ## Links from notifications
 
 `data/AppLinks.kt` maps the server's notification links (`/chats/<bot>?focus=approval:<task>`,
-`/vault/requests/<task>`, `/vault`, `/tasks`, a task's `/tasks/<id>`, a Code thread's `/code/t/<thread>` and a
-review's `/reviews/<id>`) onto screens. `/routines` and `/tasks?tab=scheduled` open the Scheduled tab of Tasks; the
-retired `/code`, `/code/new` and `/traces` open Tasks, and `/code/reviews/<id>` opens the review. The manifest's
+`/vault/requests/<task>`, `/vault`, `/tasks`, and a task's `/tasks/<id>`) onto screens. `/routines` and `/tasks?tab=scheduled` open the Scheduled tab of Tasks; the
+retired `/traces` opens Tasks. The manifest's
 intent filter lists the paths an outside app's link may open in the app. `MainActivity` (`singleTask`) hands them
 over on a cold start or in `onNewIntent`, and `AppNavHost` acts on them once signed in. A chat scrolls to the
 focused card when it shows it. The manifest claims `https://<linkHost>` (`app/build.gradle.kts`); the server
@@ -299,7 +271,7 @@ not count environment variables as test inputs and would otherwise reuse an earl
 ## Known limits
 
 - Android only. There is no iOS app.
-- These stay in the web app: setting up Code projects and GitHub, the Models section of Settings (providers), passkey sign-in,
+- These stay in the web app: setting up T3 Code, the Models section of Settings (providers), passkey sign-in,
   creating vault items, importing skills from GitHub, and the connection tool playground.
 - Routine schedules are entered and shown in IST, like the server.
 - Plain-HTTP servers are allowed, with a warning on the sign-in screen.

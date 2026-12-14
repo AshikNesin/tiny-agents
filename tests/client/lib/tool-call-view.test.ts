@@ -32,7 +32,7 @@ const credentials: ChatToolCall["credentials"] = {
   fields: [],
 };
 const takeover = { status: "pending" as const, reason: "Solve the captcha" };
-const code = { threadId: "shelley:1", harness: "shelley", title: null, cwd: null, url: "/code/1" };
+const code = { id: "h1", title: "Fix the bug", repo: "acme/site" };
 
 describe("viewOf: plain trace lines by status", () => {
   const rows: [ChatToolStatus, Omit<ToolCallView, "foldable">, boolean][] = [

@@ -1,6 +1,6 @@
 # ADR 0096: Action classes, watch webhooks, and check-ins that read the repository
 
-- Status: **accepted** (builds on [0090](0090-bots-check-in-and-suggest-work.md),
+- Status: **accepted**, the repository check-in sources are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on [0090](0090-bots-check-in-and-suggest-work.md),
   [0092](0092-a-watch-is-a-task-that-keeps-looking.md) and
   [0093](0093-answer-on-home-and-the-fourth-level.md))
 - Date: 2026-12-14

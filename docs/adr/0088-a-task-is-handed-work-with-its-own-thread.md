@@ -1,6 +1,6 @@
 # ADR 0088: A task is handed work with its own thread
 
-- Status: **accepted** (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task; amended by [0100](0100-code-work-goes-to-t3-code-by-default.md): code work goes to T3 Code by default, not only complex work)
+- Status: **accepted**, the Native worker and the code thread parts are removed by the move to T3 Code only ([Code](../features/code.md)) (amended by [0097](0097-a-task-thread-is-drawn-by-the-chat.md): "Always allow" and vault grants work on a task; amended by [0100](0100-code-work-goes-to-t3-code-by-default.md): code work goes to T3 Code by default, not only complex work)
 - Date: 2026-12-13
 
 ## Context

@@ -5,7 +5,6 @@ import type {
   OwnerAnswer,
   ToolPermission,
 } from "@tiny-agents/agent";
-import type { ToolChoice } from "@tiny-agents/code/contracts";
 import type { BotListEntry as BotListEntryData } from "../bot-list";
 import type { BotStreamEvent, EventsFeedEvent, RoutineRunCard } from "../bot-stream";
 import type { Autonomy } from "../autonomy";
@@ -35,7 +34,6 @@ export interface BotData {
   memoryCapturedThrough: Date | null;
   pinnedAt: Date | null;
   browserProfile: BrowserProfile;
-  projectId: string | null;
   createdAt: Date;
   updatedAt: Date;
   toolPermissions: Record<string, ToolPermission>;
@@ -136,6 +134,13 @@ export interface HistoryQuery {
 
 export interface RewindBody {
   at: string;
+}
+
+export interface ToolChoice {
+  name: string;
+  label: string;
+  description: string;
+  connection: { slug: string; name: string };
 }
 
 export const toolImage = page("/bots/:id/tool-images/:callId");

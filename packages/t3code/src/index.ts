@@ -1,338 +1,209 @@
 import { z } from "zod";
-import type {
-  CodeWorker,
-  ModelOption,
-  WorkerStart,
-  WorkerState,
-} from "@tiny-agents/code/contracts";
-import { createMcpClient, type McpOptions } from "./mcp";
-import { createOrchestrator, isOrchestratorRef } from "./orchestrator";
+import { createMcpClient, NOT_SET_UP, T3NotSetUp, type McpOptions } from "./mcp";
 
-export { mcpEndpoint } from "./mcp";
-export { ORCHESTRATOR_OUTPUT_SCHEMA } from "./orchestrator";
+export { mcpEndpoint, T3NotSetUp, T3Offline, T3Refused, T3SignInNeeded } from "./mcp";
 
-export interface T3CodeWorkerOptions extends McpOptions {
-  orchestratorThread?: () => string | undefined;
+const WAIT_MS = 5_000;
+
+export const ORCHESTRATOR_OUTPUT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["requestId", "status", "summary", "threads", "pullRequests"],
+  properties: {
+    requestId: { type: "string", description: "The id from the [tiny-agents request ...] marker." },
+    status: { type: "string", enum: ["done", "failed", "needs_user"] },
+    summary: { type: "string", description: "What was done, or why it failed." },
+    threads: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["link", "threadId"],
+        properties: { link: { type: "string" }, threadId: { type: "string" } },
+      },
+    },
+    pullRequests: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["url", "state"],
+        properties: {
+          url: { type: "string" },
+          state: { type: "string", enum: ["open", "draft", "merged", "closed"] },
+        },
+      },
+    },
+    question: { type: "string", description: "What the owner must answer, when needs_user." },
+  },
+} as const;
+
+const Output = z.object({
+  requestId: z.string().min(1),
+  status: z.enum(["done", "failed", "needs_user"]),
+  summary: z.string(),
+  threads: z.array(z.object({ link: z.string(), threadId: z.string() })),
+  pullRequests: z.array(
+    z.object({ url: z.string(), state: z.enum(["open", "draft", "merged", "closed"]) }),
+  ),
+  question: z.string().optional(),
+});
+export type OrchestratorOutput = z.infer<typeof Output>;
+
+export type RunReading =
+  | { state: "waiting" }
+  | { state: "output"; output: OrchestratorOutput }
+  | { state: "lost"; note: string };
+
+export interface CodeRequest {
+  requestId: string;
+  brief: string;
+  repo?: string;
+  requester?: string;
 }
 
-const ThreadStatus = z.enum([
-  "idle",
-  "preparing",
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-  "completed",
-  "interrupted",
-  "failed",
-  "cancelled",
-  "rolled_back",
-]);
-const STATES: Record<z.infer<typeof ThreadStatus>, WorkerState> = {
-  idle: "idle",
-  preparing: "queued",
-  queued: "queued",
-  starting: "running",
-  running: "running",
-  waiting: "running",
-  completed: "idle",
-  interrupted: "cancelled",
-  cancelled: "cancelled",
-  rolled_back: "cancelled",
-  failed: "failed",
-};
+const Sent = z.object({ runId: z.string().min(1) });
 
-const ProjectList = z.object({
-  projects: z.array(
-    z.object({
-      id: z.string().min(1),
-      title: z.string(),
-      workspaceRoot: z.string(),
-      archivedAt: z.string().nullable().optional(),
-      deletedAt: z.string().nullable().optional(),
-      repositoryIdentity: z
-        .object({
-          canonicalKey: z.string().optional(),
-          displayName: z.string().optional(),
-          owner: z.string().optional(),
-          name: z.string().optional(),
-        })
-        .nullable()
-        .optional(),
-    }),
-  ),
-  nextCursor: z.number().nullable().optional(),
+const Waited = z.object({
+  status: z.string(),
+  timedOut: z.boolean(),
+  output: z.unknown().optional(),
 });
-type T3Project = z.infer<typeof ProjectList>["projects"][number];
 
-const PROJECT_PAGES = 5;
+const ThreadRead = z.object({ thread: z.object({ status: z.string() }) });
 
-function sameRepo(project: T3Project, repo: string): boolean {
-  const identity = project.repositoryIdentity;
-  if (!identity) return false;
-  const wanted = repo.toLowerCase();
-  if (identity.canonicalKey?.toLowerCase() === `github.com/${wanted}`) return true;
-  return (
-    identity.owner !== undefined &&
-    identity.name !== undefined &&
-    `${identity.owner}/${identity.name}`.toLowerCase() === wanted
-  );
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
-const Launched = z.object({ threadId: z.string().min(1), link: z.string().optional() });
+const marker = (kind: "request" | "reply" | "cancel", requestId: string) =>
+  `[tiny-agents ${kind} ${requestId}]`;
 
-const Sent = z.object({ runId: z.string(), delivery: z.string() });
+const returnNote = (requestId: string) =>
+  `Return the result through this message's structured output (t3_submit_output), with requestId "${requestId}". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, and list every thread and pull request you used.`;
 
-const Interrupted = z.object({ status: z.string() });
-
-const PullRequest = z.object({ url: z.string() });
-
-const ThreadRead = z.object({
-  thread: z.object({
-    status: ThreadStatus,
-    link: z.string().optional(),
-    latestRunId: z.string().nullable(),
-    branch: z.string().nullable(),
-    pendingRequestCount: z.number(),
-    linkedPullRequest: PullRequest.nullable(),
-    pullRequests: z.array(PullRequest).optional(),
-  }),
-  items: z.array(
-    z.object({
-      position: z.number(),
-      runId: z.string().nullable(),
-      type: z.string(),
-      text: z.string().nullable(),
-    }),
-  ),
-});
-
-const Configured = z.object({ sequence: z.number() });
-
-const ProjectRead = z.object({ defaultModelSelection: z.unknown().nullable().optional() });
-
-const Capabilities = z.object({
-  inheritedProviderInstanceId: z.string().nullable().optional(),
-  inheritedModel: z.string().nullable().optional(),
-  providers: z.array(
-    z.object({
-      providerInstanceId: z.string(),
-      displayName: z.string().nullable(),
-      models: z.array(z.object({ id: z.string(), label: z.string().optional() })),
-      constraints: z.array(z.string()),
-    }),
-  ),
-});
-
-function promptOf(input: WorkerStart): string {
+export function requestMessage(request: CodeRequest): string {
+  const id = request.requestId;
   return [
-    `You are working on the repository ${input.repo} for an orchestrator that reads your final message.`,
-    `- Work on the branch ${input.branch}, which was created from ${input.baseRef}. This checkout is already on it.`,
-    `- Commit your work on ${input.branch} and push that branch to the repository's remote.`,
-    "- Do not open a pull request. The orchestrator opens it.",
-    "- End with a short summary of what changed and how you verified it.",
+    marker("request", id),
+    "tiny-agents hands you this coding request. Orchestrate it as you normally do: you choose the project, branch, PR and merge, and pick or launch the threads that do the work. tiny-agents opens no pull request and touches no repository.",
     "",
-    input.brief,
+    ...(request.requester ? [`Asked by: ${request.requester} (a tiny-agents bot)`] : []),
+    ...(request.repo ? [`Repository: ${request.repo}`] : []),
+    returnNote(id),
+    "",
+    "Request:",
+    request.brief,
   ].join("\n");
 }
 
-function modelSelectionOf(model: string): { instanceId: string; model: string } {
-  const slash = model.indexOf("/");
-  if (slash <= 0 || slash === model.length - 1) {
-    throw new Error(
-      `T3 Code needs a model written as provider/model, but got "${model}". Pick one from the model list, or leave it empty to use the T3 Code project's default model.`,
-    );
-  }
-  return { instanceId: model.slice(0, slash), model: model.slice(slash + 1) };
+export function replyMessage(requestId: string, message: string): string {
+  return [
+    marker("reply", requestId),
+    `The owner answers about the tiny-agents request ${requestId}.`,
+    returnNote(requestId),
+    "",
+    message,
+  ].join("\n");
 }
 
-type ModelSelection = { instanceId: string; model: string };
-
-function bestModelOf(capabilities: z.infer<typeof Capabilities>): ModelSelection {
-  const ready = capabilities.providers.filter(
-    (provider) => provider.constraints.length === 0 && provider.models.length > 0,
-  );
-  const inherited = ready.find(
-    (provider) => provider.providerInstanceId === capabilities.inheritedProviderInstanceId,
-  );
-  if (inherited && capabilities.inheritedModel) {
-    return { instanceId: inherited.providerInstanceId, model: capabilities.inheritedModel };
-  }
-  const first = ready[0];
-  if (!first) {
-    throw new Error(
-      "T3 Code has no provider ready to run a model, and the T3 Code project has no default model. Turn on a provider in T3 Code, or pick a model for the task.",
-    );
-  }
-  return { instanceId: first.providerInstanceId, model: first.models[0]!.id };
+export function cancelMessage(requestId: string): string {
+  return [
+    marker("cancel", requestId),
+    `The owner stopped the tiny-agents request ${requestId}. Stop the work you started for it and do not open or merge anything more for it. No structured output is needed.`,
+  ].join("\n");
 }
 
-export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
+export interface T3CodeOptions extends McpOptions {
+  orchestratorThread: () => string | undefined;
+}
+
+export interface T3Code {
+  check(): Promise<void>;
+  start(request: CodeRequest): Promise<{ threadId: string; runId: string }>;
+  reply(
+    threadId: string,
+    requestId: string,
+    message: string,
+    key: string,
+  ): Promise<{ runId: string }>;
+  cancel(threadId: string, requestId: string, key: string): Promise<void>;
+  read(threadId: string, runId: string): Promise<RunReading>;
+}
+
+export function createT3Code(options: T3CodeOptions): T3Code {
   const mcp = createMcpClient(options);
-  const orchestrator = createOrchestrator(mcp);
 
-  async function launchModel(input: WorkerStart): Promise<ModelSelection | undefined> {
-    if (input.model) return modelSelectionOf(input.model);
-    const project = await mcp.call("t3_project_read", { projectId: input.binding }, ProjectRead);
-    if (project.defaultModelSelection) return undefined;
-    return bestModelOf(await mcp.call("orchestrator_capabilities", {}, Capabilities));
+  function orchestrator(): string {
+    if (!options.url()?.trim() || !options.token()?.trim()) throw new T3NotSetUp(NOT_SET_UP);
+    const thread = options.orchestratorThread()?.trim();
+    if (!thread) {
+      throw new T3NotSetUp(
+        "T3 Code has no orchestrator thread to hand work to. Add its thread id in Settings, T3 Code.",
+      );
+    }
+    return thread;
   }
 
-  async function launch(input: WorkerStart): Promise<{ ref: string; url?: string }> {
-    const modelSelection = await launchModel(input);
-    const launched = await mcp.call(
-      "t3_thread_launch",
+  function send(threadId: string, message: string, key: string, wantsOutput: boolean) {
+    return mcp.call(
+      "t3_thread_send",
       {
-        projectId: input.binding,
-        title: input.title.trim() || input.branch,
-        workspaceStrategy: {
-          type: "worktree",
-          baseRef: input.baseRef,
-          branch: input.branch,
-          startFromOrigin: true,
-        },
-        message: promptOf(input),
-        clientRequestId: input.key,
-        ...(modelSelection ? { modelSelection } : {}),
+        threadId,
+        message,
+        mode: "queue",
+        clientRequestId: key,
+        ...(wantsOutput ? { outputSchema: ORCHESTRATOR_OUTPUT_SCHEMA } : {}),
       },
-      Launched,
+      Sent,
     );
-    return { ref: launched.threadId, ...(launched.link ? { url: launched.link } : {}) };
   }
 
   return {
-    id: "t3code",
-    label: "T3 Code",
-    capabilities: { cancel: true, steer: true, idempotentStart: true },
-    binding: {
-      label: "T3 Code project",
-      hint: "The project id T3 Code prints when you run `t3 project add <path>` on its machine (its t3_project_list tool lists existing ids). The project must be a checkout of this same repository.",
-      placeholder: "c8bece40-da18-4c2a-b34f-fce5a5735b04",
-      async suggest(repo) {
-        const projects: T3Project[] = [];
-        let cursor: number | null | undefined;
-        for (let page = 0; page < PROJECT_PAGES; page += 1) {
-          const listed = await mcp.call(
-            "t3_project_list",
-            { limit: 100, ...(cursor ? { cursor } : {}) },
-            ProjectList,
-          );
-          projects.push(...listed.projects);
-          cursor = listed.nextCursor;
-          if (!cursor) break;
-        }
-        return projects
-          .filter((p) => !p.archivedAt && !p.deletedAt)
-          .map((p) => ({
-            value: p.id,
-            label: `${p.title} · ${p.repositoryIdentity?.displayName ?? p.workspaceRoot}`,
-            matchesRepo: sameRepo(p, repo),
-          }))
-          .sort((a, b) => Number(b.matchesRepo) - Number(a.matchesRepo));
-      },
-    },
-
-    problem() {
-      const missing = [
-        ...(options.url()?.trim() ? [] : ["the server URL"]),
-        ...(options.token()?.trim() ? [] : ["a token"]),
-      ];
-      if (missing.length === 0) return undefined;
-      return `T3 Code needs ${missing.join(" and ")}. Add ${missing.length === 2 ? "them" : "it"} in Settings, Projects, Outside workers.`;
-    },
-
     async check() {
-      try {
-        await mcp.call("t3_project_list", { limit: 1 }, ProjectList);
-        return undefined;
-      } catch (error) {
-        return error instanceof Error ? error.message : String(error);
+      await mcp.call("t3_thread_read", { threadId: orchestrator(), limit: 1 }, ThreadRead);
+    },
+
+    async start(request) {
+      const threadId = orchestrator();
+      const sent = await send(threadId, requestMessage(request), request.requestId, true);
+      return { threadId, runId: sent.runId };
+    },
+
+    async reply(threadId, requestId, message, key) {
+      return send(threadId, replyMessage(requestId, message), key, true);
+    },
+
+    async cancel(threadId, requestId, key) {
+      await send(threadId, cancelMessage(requestId), key, false);
+    },
+
+    async read(threadId, runId) {
+      const wait = await mcp.call(
+        "t3_thread_wait",
+        { threadId, runId, untilOutput: true, timeoutMs: WAIT_MS },
+        Waited,
+      );
+      if (wait.output !== undefined) {
+        const output = Output.safeParse(
+          typeof wait.output === "string" ? parseJson(wait.output) : wait.output,
+        );
+        return output.success
+          ? { state: "output", output: output.data }
+          : {
+              state: "lost",
+              note: "T3 Code returned a result that does not fit the tiny-agents schema.",
+            };
       }
-    },
-
-    async start(input) {
-      const thread = options.orchestratorThread?.()?.trim();
-      const sent = thread ? await orchestrator.start(thread, input) : undefined;
-      if (sent && "ref" in sent) return sent;
-      const launched = await launch(input);
-      if (!sent) return launched;
+      if (wait.timedOut) return { state: "waiting" };
       return {
-        ...launched,
-        notice: `The T3 Code orchestrator thread did not take this request (${sent.refused}), so it runs in its own T3 Code thread instead. Check the orchestrator thread id in Settings, Projects, Outside workers, T3 Code. Tell the owner.`,
+        state: "lost",
+        note: `T3 Code's turn for this request ended (${wait.status}) without returning a result.`,
       };
-    },
-
-    async send(ref, message, { key, steer }) {
-      if (isOrchestratorRef(ref)) return orchestrator.send(ref, message, key);
-      await mcp.call(
-        "t3_thread_send",
-        { threadId: ref, message, mode: steer ? "auto" : "queue", clientRequestId: key },
-        Sent,
-      );
-    },
-
-    async status(ref) {
-      if (isOrchestratorRef(ref)) return orchestrator.status(ref);
-      const { thread } = await mcp.call("t3_thread_read", { threadId: ref, limit: 1 }, ThreadRead);
-      const state = STATES[thread.status];
-      if (thread.pendingRequestCount > 0 && (state === "running" || state === "queued")) {
-        return {
-          state: "needs_input",
-          note: `T3 Code is waiting for an approval or an answer. Reply in T3 Code${thread.link ? `: ${thread.link}` : "."}`,
-        };
-      }
-      if (state !== "failed") return { state };
-      const activity = await mcp.call(
-        "t3_thread_read",
-        { threadId: ref, view: "activity", limit: 20, maxCharsPerItem: 2000 },
-        ThreadRead,
-      );
-      const note = activity.items.findLast((item) => item.type === "error" && item.text)?.text;
-      return { state, ...(note ? { note } : {}) };
-    },
-
-    async result(ref) {
-      if (isOrchestratorRef(ref)) return orchestrator.result(ref);
-      const { thread, items } = await mcp.call(
-        "t3_thread_read",
-        { threadId: ref, limit: 10, maxCharsPerItem: 20_000 },
-        ThreadRead,
-      );
-      const replies = items
-        .filter((item) => item.type === "assistant_message" && item.text)
-        .toSorted((a, b) => a.position - b.position);
-      const final = replies.findLast((item) => item.runId === thread.latestRunId) ?? replies.at(-1);
-      const pullRequestUrl = thread.linkedPullRequest?.url ?? thread.pullRequests?.[0]?.url;
-      return {
-        summary: final?.text ?? "T3 Code finished without a final message.",
-        ...(thread.branch ? { branch: thread.branch } : {}),
-        ...(pullRequestUrl ? { pullRequestUrl } : {}),
-      };
-    },
-
-    async cancel(ref) {
-      if (isOrchestratorRef(ref)) return orchestrator.cancel(ref);
-      await mcp.call("t3_thread_interrupt", { threadId: ref, stop: true }, Interrupted);
-    },
-
-    async configure(ref, { model }) {
-      if (isOrchestratorRef(ref)) return;
-      await mcp.call(
-        "t3_thread_configure",
-        { threadId: ref, modelSelection: modelSelectionOf(model) },
-        Configured,
-      );
-    },
-
-    async models() {
-      const { providers } = await mcp.call("orchestrator_capabilities", {}, Capabilities);
-      return providers.flatMap((provider) =>
-        provider.models.map((model): ModelOption => ({
-          id: `${provider.providerInstanceId}/${model.id}`,
-          label: `${provider.displayName ?? provider.providerInstanceId}: ${model.label ?? model.id}`,
-          ready: provider.constraints.length === 0,
-        })),
-      );
     },
   };
 }

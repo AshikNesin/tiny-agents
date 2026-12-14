@@ -11,7 +11,7 @@ export function EveryBotSwitch({
   return (
     <SettingsRow
       label="Every bot"
-      description="Bots you make later get it too, including bots shared with guests. Project chats get it only when ticked below."
+      description="Bots you make later get it too, including bots shared with guests."
       className="flex-row items-center justify-between gap-4 border-b border-border"
     >
       <Switch checked={checked} onCheckedChange={onCheckedChange} aria-label="Every bot" />

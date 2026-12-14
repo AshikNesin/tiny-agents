@@ -3,13 +3,18 @@ package groot.mobile
 import groot.mobile.data.api.BotDraft
 import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.TaskBotRef
-import groot.mobile.data.api.TaskCodeRun
+import groot.mobile.data.api.CodeHandoff
+import groot.mobile.data.api.HandoffCard
+import groot.mobile.data.api.ToolCall
+import groot.mobile.data.chat.ToolCard
+import groot.mobile.data.chat.viewOf
+import groot.mobile.data.api.HandoffPullRequest
+import groot.mobile.data.api.HandoffThread
 import groot.mobile.data.api.TaskHandOver
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
 import groot.mobile.data.tasks.AUTONOMY_LEVELS
-import groot.mobile.data.tasks.CODE_ENGINES
-import groot.mobile.data.tasks.codeEngineLabel
+import groot.mobile.data.tasks.handoffStatusLabel
 import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.handedLine
 import groot.mobile.data.tasks.needsYouCount
@@ -28,8 +33,11 @@ class TaskInboxTest {
         {"id":"t9","title":"Rework billing","description":"","status":"in_progress","priority":"medium",
          "dueAt":null,"completedAt":null,"createdAt":"2026-10-01T00:00:00.000Z","updatedAt":"2026-10-01T00:00:00.000Z",
          "bot":{"id":"b1","name":"Website"},"conversationId":"7","origin":"suggestion","state":"needs_you",
-         "result":null,"trouble":null,"waitingFor":null,"closeProposed":true,"codeEngine":"t3","waits":{"approvals":1,"questions":2},
-         "code":[{"threadId":"t3code:42","title":"Rework billing","running":true,"attention":"Approve the migration?"}]}
+         "result":null,"trouble":null,"waitingFor":null,"closeProposed":true,"waits":{"approvals":1,"questions":2},
+         "code":[{"id":"h1","title":"Rework billing","repo":"acme/web","status":"needs_user","summary":"Split the invoice page.",
+                  "question":"Approve the migration?","threads":[{"link":"t3://thread/42","threadId":"42"}],
+                  "pullRequests":[{"url":"https://github.com/acme/web/pull/7","state":"draft"}],"bot":{"id":"b1","name":"Website"},
+                  "conversationId":"7","inTask":true,"createdAt":"2026-10-01T00:00:00.000Z","updatedAt":"2026-10-02T00:00:00.000Z"}]}
     """.trimIndent()
 
     @Test
@@ -43,16 +51,36 @@ class TaskInboxTest {
         assertEquals(1, task.approvals)
         assertEquals(2, task.questions)
         assertEquals(true, task.closeProposed)
-        assertEquals("t3", task.codeEngine)
         assertEquals("7", task.conversationId)
-        assertEquals(listOf(TaskCodeRun("t3code:42", "Rework billing", running = true, attention = "Approve the migration?")), task.code)
+        assertEquals(
+            listOf(
+                CodeHandoff(
+                    id = "h1",
+                    title = "Rework billing",
+                    repo = "acme/web",
+                    status = "needs_user",
+                    summary = "Split the invoice page.",
+                    question = "Approve the migration?",
+                    threads = listOf(HandoffThread("t3://thread/42", "42")),
+                    pullRequests = listOf(HandoffPullRequest("https://github.com/acme/web/pull/7", "draft")),
+                    botId = "b1",
+                    botName = "Website",
+                    conversationId = "7",
+                    inTask = true,
+                    createdAt = 1790812800000L,
+                    updatedAt = 1790899200000L,
+                ),
+            ),
+            task.code,
+        )
     }
 
     @Test
-    fun `the code engines match the server's and fall back to the bot's pick`() {
-        assertEquals(listOf("auto", "here", "t3"), CODE_ENGINES.map { it.key })
-        assertEquals("T3 Code", codeEngineLabel("t3"))
-        assertEquals("Default (T3 Code)", codeEngineLabel("cloud"))
+    fun `a hand-off's status reads as what T3 Code is doing`() {
+        assertEquals(
+            listOf("Sending", "Not sent", "Working", "Needs you", "Done", "Failed", "Stopped"),
+            listOf("starting", "unsent", "running", "needs_user", "done", "failed", "stopped").map(::handoffStatusLabel),
+        )
     }
 
     @Test
@@ -115,7 +143,11 @@ class TaskInboxTest {
         assertEquals("Travel is working on it", line("t6"))
         assertEquals("Waiting on Priya to send it", line("t7"))
         assertEquals("The 14 inch one is the best fit.", line("t8"))
-        assertEquals("Approve the migration?", taskLine(OwnerTask.from(JSONObject(handed)).copy(approvals = 0, questions = 0)))
+        val handedOff = OwnerTask.from(JSONObject(handed)).copy(approvals = 0, questions = 0)
+        assertEquals("Approve the migration?", taskLine(handedOff))
+        val running = handedOff.copy(state = "working", code = handedOff.code.map { it.copy(status = "running", question = null) })
+        assertEquals("Coding: Rework billing", taskLine(running))
+        assertEquals("Website is working on it", taskLine(running.copy(code = running.code.map { it.copy(status = "done") })))
     }
 
     @Test
@@ -137,5 +169,16 @@ class TaskInboxTest {
         assertEquals(listOf("ask", "look", "prepare", "act"), AUTONOMY_LEVELS.map { it.key })
         assertEquals("act", BotDraft(autonomy = "act").toJson().getString("autonomy"))
         assertEquals(false, BotDraft(name = "A").toJson().has("autonomy"))
+    }
+
+    @Test
+    fun `work handed to T3 Code parses as a hand-off card with its title and repo`() {
+        val call = ToolCall.from(
+            JSONObject("""{"id":"c1","name":"code_start","args":{},"status":"done","code":{"id":"h1","title":"Rework billing","repo":"acme/web"}}"""),
+        )
+        assertEquals(HandoffCard("h1", "Rework billing", "acme/web"), call.code)
+        assertEquals(ToolCard.CodeHandoff, viewOf(call).card)
+        val noRepo = ToolCall.from(JSONObject("""{"id":"c2","name":"code_start","args":{},"status":"done","code":{"id":"h2","title":"Fix CI","repo":null}}"""))
+        assertEquals(HandoffCard("h2", "Fix CI", null), noRepo.code)
     }
 }

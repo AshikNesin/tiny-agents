@@ -1,7 +1,10 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { AgentRuntime } from "@tiny-agents/agent";
-import { bots, codeHandoffs, codeThreads, db } from "../../db";
-import type { TaskBotRef, TaskCodeRun, TaskData } from "../../../shared/api/tasks";
+import { bots, db } from "../../db";
+import type { TaskBotRef, TaskData } from "../../../shared/api/tasks";
+import type { CodeHandoffData } from "../../../shared/api/t3code";
+import { viewHandoffs } from "../t3code/handoffs.service";
+import { handoffsOfConversations } from "../t3code/handoffs.store";
 import { taskState } from "../../../shared/task-state";
 import type { TaskRow } from "./tasks.service";
 
@@ -28,42 +31,28 @@ async function botRefs(ids: string[]): Promise<Map<string, TaskBotRef>> {
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-async function codeRuns(conversations: string[]): Promise<Map<string, TaskCodeRun[]>> {
-  const runs = new Map<string, TaskCodeRun[]>();
-  if (conversations.length === 0) return runs;
-  const rows = await db
-    .select({
-      conversationId: codeHandoffs.conversationId,
-      threadId: codeHandoffs.threadId,
-      title: codeHandoffs.title,
-      task: codeHandoffs.task,
-      status: codeHandoffs.status,
-      attention: codeThreads.attention,
-    })
-    .from(codeHandoffs)
-    .leftJoin(codeThreads, eq(codeThreads.id, codeHandoffs.threadId))
-    .where(
-      and(inArray(codeHandoffs.conversationId, conversations), isNotNull(codeHandoffs.threadId)),
-    )
-    .orderBy(asc(codeHandoffs.createdAt));
-  for (const row of rows) {
-    if (row.conversationId === null || row.threadId === null) continue;
-    const list = runs.get(row.conversationId) ?? [];
-    list.push({
-      threadId: row.threadId,
-      title: row.title ?? row.task,
-      running: row.status !== "finished",
-      attention: row.attention,
-    });
-    runs.set(row.conversationId, list);
+async function handoffsByConversation(
+  conversations: string[],
+): Promise<Map<string, CodeHandoffData[]>> {
+  const byConversation = new Map<string, CodeHandoffData[]>();
+  for (const handoff of await viewHandoffs(await handoffsOfConversations(conversations))) {
+    if (handoff.conversationId === null) continue;
+    const list = byConversation.get(handoff.conversationId) ?? [];
+    list.push(handoff);
+    byConversation.set(handoff.conversationId, list);
   }
-  return runs;
+  return byConversation;
+}
+
+function needsOwner(code: CodeHandoffData[]): number {
+  const asking = code.filter((handoff) => handoff.status === "needs_user").length;
+  return asking + (code.at(-1)?.status === "unsent" ? 1 : 0);
 }
 
 export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<TaskData[]> {
   const refs = await botRefs([...new Set(rows.flatMap((row) => (row.botId ? [row.botId] : [])))]);
   const busy = new Set(rt.busyConversations().map(String));
-  const runs = await codeRuns(rows.flatMap((row) => row.conversationId ?? []));
+  const runs = await handoffsByConversation(rows.flatMap((row) => row.conversationId ?? []));
   const questions = new Map<string, number>();
   for (const conversation of new Set(rows.flatMap((row) => row.conversationId ?? []))) {
     questions.set(conversation, await questionsWaiting(rt, Number(conversation)));
@@ -89,9 +78,8 @@ export async function viewTasks(rows: TaskRow[], rt: TaskViewRuntime): Promise<T
         started: row.conversationId !== null,
         busy:
           (row.conversationId !== null && busy.has(row.conversationId)) ||
-          code.some((run) => run.running),
-        waits:
-          waits.approvals + waits.questions + code.filter((run) => run.attention !== null).length,
+          code.some((handoff) => handoff.status === "starting" || handoff.status === "running"),
+        waits: waits.approvals + waits.questions + needsOwner(code),
         trouble: row.trouble,
         waitingFor: row.waitingFor,
         result: row.result,

@@ -18,7 +18,6 @@ import { createAppCredential } from "../../../apps/web/src/server/api/vault/vaul
 import {
   clearStatusCache,
   forgetAppCredential,
-  resolveGitHubToken,
   resolveProviderSecret,
   runItemUse,
 } from "../../../apps/web/src/server/api/vault/vault.service";
@@ -307,21 +306,22 @@ describe("moving local items to 1Password", () => {
     useServiceAccounts({ read: "read-token", admin: "admin-token" });
     forgetAppCredential();
     await createAppCredential({
-      handle: "gh-app-webhook",
-      label: "Code: GitHub App webhook secret",
-      value: "canary-webhook",
-      hosts: ["api.github.com", "github.com"],
+      handle: "openai",
+      label: "OpenAI",
+      value: "canary-app-key",
+      hosts: ["api.openai.com"],
       inject: { as: "header", name: "Authorization", format: "Bearer {value}" },
-      tools: ["github"],
     });
     expect((await db.select().from(vaultItems))[0]!.backend).toBe("onepassword");
+    const key = () =>
+      resolveProviderSecret("openai", { providerName: "OpenAI", host: "api.openai.com" });
 
     op.unavailable.calls = 2;
-    expect(await resolveGitHubToken("gh-app-webhook")).toBe("canary-webhook");
+    expect(await key()).toBe("canary-app-key");
 
     vi.setSystemTime(new Date(Date.now() + 60 * 60_000));
     op.unavailable.calls = 1000;
-    expect(await resolveGitHubToken("gh-app-webhook")).toBe("canary-webhook");
+    expect(await key()).toBe("canary-app-key");
   });
 
   it("needs the read+write token", async () => {

@@ -219,7 +219,7 @@ private fun ToolStepRow(call: ToolCall, actions: ChatActions) {
             title = "Messaged ${(call.args["to"] as? String) ?: (call.args["bot"] as? String) ?: "another bot"}",
             actions = actions,
         )
-        ToolCard.CodeHandoff -> CodeHandoffCard(call, actions)
+        ToolCard.CodeHandoff -> CodeHandoffCard(call)
         ToolCard.Artifact -> ArtifactToolCard(call, actions)
         null -> TraceLine(call, stepTitle(call, actions.labels), actions)
     }
@@ -403,16 +403,15 @@ private fun TakeoverCard(call: ToolCall, actions: ChatActions) {
 }
 
 @Composable
-private fun CodeHandoffCard(call: ToolCall, actions: ChatActions) {
+private fun CodeHandoffCard(call: ToolCall) {
     val code = call.code ?: return
     CardFrame {
         Row(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(AppIcons.Code, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Handed to ${code.harness}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("T3 Code", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        CardTitle(code.title ?: argSummary(call).ifEmpty { "Coding task" })
-        if (code.cwd != null) CardBody(code.cwd)
-        SecondaryButton("Open in Code", onClick = { actions.onOpenLink(code.url) }, icon = AppIcons.Code)
+        CardTitle(code.title)
+        if (code.repo != null) CardBody(code.repo)
     }
 }
 

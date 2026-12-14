@@ -1,16 +1,14 @@
 import type { BotListEntry } from "../../shared/api/bots";
-import type { PullReviewView } from "../../shared/api/reviews";
+import type { CodeHandoff } from "../../shared/api/t3code";
 import type { Task } from "../../shared/api/tasks";
 import { taskStateLabels, type TaskState } from "../../shared/task-state";
 import { groupBots } from "./bot-groups";
-import type { ThreadSummary } from "./code/api";
-import { activeThreads, groupOf } from "./code/list";
 
 export type InboxRow =
   | { kind: "task"; key: string; at: string; task: Task }
   | { kind: "bot"; key: string; at: string; bot: BotListEntry }
-  | { kind: "thread"; key: string; at: string; thread: ThreadSummary }
-  | { kind: "review"; key: string; at: string; review: PullReviewView };
+  | { kind: "handoff"; key: string; at: string; handoff: CodeHandoff }
+  | { kind: "t3code_sign_in"; key: string; at: string };
 
 type InboxState = Exclude<TaskState, "done">;
 
@@ -21,13 +19,6 @@ export interface InboxSection {
 }
 
 const ORDER: InboxState[] = ["needs_you", "review", "working", "waiting", "suggested", "todo"];
-
-const THREAD_STATE: Record<ReturnType<typeof groupOf>, InboxState | undefined> = {
-  "needs-you": "needs_you",
-  working: "working",
-  review: "review",
-  done: undefined,
-};
 
 const newestFirst = (a: InboxRow, b: InboxRow) =>
   new Date(b.at).getTime() - new Date(a.at).getTime();
@@ -43,8 +34,8 @@ function dueFirst(a: InboxRow, b: InboxRow): number {
 export function inboxSections(
   tasks: readonly Task[],
   bots: readonly BotListEntry[],
-  threads: readonly ThreadSummary[],
-  reviews: readonly PullReviewView[],
+  handoffs: readonly CodeHandoff[],
+  t3codeSignIn: { at: string } | null,
 ): InboxSection[] {
   const byState = new Map<InboxState, InboxRow[]>();
   const add = (state: InboxState, row: InboxRow) => {
@@ -63,19 +54,17 @@ export function inboxSections(
   for (const bot of working) {
     add("working", { kind: "bot", key: `bot-${bot.id}`, at: bot.lastActivityAt, bot });
   }
-  for (const thread of activeThreads(threads)) {
-    const state = THREAD_STATE[groupOf(thread)];
-    if (state)
-      add(state, { kind: "thread", key: `thread-${thread.id}`, at: thread.updatedAt, thread });
-  }
-  for (const review of reviews) {
-    if (review.archived) continue;
-    add(review.reviewing ? "working" : "review", {
-      kind: "review",
-      key: `review-${review.id}`,
-      at: review.updatedAt,
-      review,
+  for (const handoff of handoffs) {
+    if (handoff.status !== "needs_user" || handoff.inTask) continue;
+    add("needs_you", {
+      kind: "handoff",
+      key: `handoff-${handoff.id}`,
+      at: handoff.updatedAt,
+      handoff,
     });
+  }
+  if (t3codeSignIn) {
+    add("needs_you", { kind: "t3code_sign_in", key: "t3code-sign-in", at: t3codeSignIn.at });
   }
   return ORDER.flatMap((state) => {
     const rows = byState.get(state);
@@ -111,19 +100,29 @@ function firstLine(text: string): string {
   );
 }
 
+function handoffLine(handoffs: readonly CodeHandoff[]): string | undefined {
+  const asking = handoffs.find((handoff) => handoff.status === "needs_user");
+  if (asking) return firstLine(asking.question ?? "") || `T3 Code needs you: ${asking.title}`;
+  const unsent = handoffs.find((handoff) => handoff.status === "unsent");
+  if (unsent) return firstLine(unsent.summary ?? "") || `Not sent to T3 Code: ${unsent.title}`;
+  return undefined;
+}
+
 export function taskLine(task: Task): string {
   const bot = task.bot?.name ?? "A bot";
   switch (task.state) {
     case "needs_you":
       return task.waits.approvals + task.waits.questions > 0
         ? waitsText(task.waits.approvals, task.waits.questions)
-        : (task.trouble ?? task.code.find((run) => run.attention)?.attention ?? "");
+        : (task.trouble ?? handoffLine(task.code) ?? "");
     case "review":
     case "done":
       return firstLine(task.result ?? task.description);
     case "working": {
-      const run = task.code.find((code) => code.running);
-      return run ? `Coding: ${run.title}` : `${bot} is working on it`;
+      const run = task.code.find(
+        (handoff) => handoff.status === "running" || handoff.status === "starting",
+      );
+      return run ? `T3 Code: ${run.title}` : `${bot} is working on it`;
     }
     case "waiting":
       return `Waiting on ${task.waitingFor ?? "someone"}`;
@@ -147,13 +146,6 @@ export function originLine(task: Task): string {
     case "you":
       return "Started by you";
   }
-}
-
-export function reviewLine(review: PullReviewView): string {
-  const where = `${review.repo}#${review.number} by ${review.author}`;
-  if (review.reviewing) return `Reading ${where}`;
-  const open = review.findings.filter((finding) => finding.state === "open").length;
-  return open > 0 ? `${countText(open, "finding")} to look at · ${where}` : where;
 }
 
 export function botLine(bot: BotListEntry): string {

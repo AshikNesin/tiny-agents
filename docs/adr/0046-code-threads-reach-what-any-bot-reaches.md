@@ -1,6 +1,6 @@
 # ADR 0046: Code threads reach every connection and skill a bot chat reaches
 
-- Status: **accepted** (amends [0042](0042-code-threads-use-shared-connections.md))
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0042](0042-code-threads-use-shared-connections.md))
 - Date: 2026-11-27
 
 ## Context

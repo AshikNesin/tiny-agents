@@ -1,5 +1,5 @@
 import React from "react";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { expect } from "vite-plus/test";
 import { useViewer, viewerRole } from "@/queries/viewer";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
@@ -13,10 +13,6 @@ export function signedInAs(api: Pick<ReturnType<typeof fakeApi>, "get">, role: R
 
 export function ViewerProbe() {
   return <output data-testid="viewer">{viewerRole(useViewer())}</output>;
-}
-
-export async function viewerShown(role: Role) {
-  await screen.findByText(role, { selector: "[data-testid=viewer]" });
 }
 
 export async function viewerLoaded(api: Pick<ReturnType<typeof fakeApi>, "sent">) {

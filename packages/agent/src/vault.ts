@@ -41,7 +41,6 @@ export const VAULT_TARGET_KINDS = [
   "connection",
   "window",
   "provider",
-  "github",
 ] as const;
 export type VaultTargetKind = (typeof VAULT_TARGET_KINDS)[number];
 

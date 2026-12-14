@@ -18,7 +18,7 @@ import { AddModel } from "./AddModel";
 import { modelOptions } from "./model-options";
 import { ModelRow } from "./ModelRow";
 import { inUseText, MoveDialog } from "./MoveDialog";
-import { SETTINGS_ROW, StatusDot } from "../../code/SettingsRows";
+import { SETTINGS_ROW, StatusDot } from "../../../components/SettingsRows";
 
 function basePathWarning(account: Account, upstreamId: string): string | undefined {
   const slug = upstreamId.split("/")[0];

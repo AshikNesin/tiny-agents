@@ -17,7 +17,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 
 - Account menu: the `Account` button at the bottom of the sidebar. Settings: the `Settings` link beside it.
 - Palette: `Search` (top of the app sidebar; Settings pages have none) or Ctrl+K / ⌘K.
-- Settings sections, grouped You, Bots, System, Code: `Account`, `Appearance`, `Security`, `Notifications`; `Models`, `People`, `Skills`, `Memory`, `Connections`, `Vault`; `MCP`, `Features`, `Configuration`, `Backup`, `Updates`; `Projects` and `GitHub` follow when any Code harness exists; the outside worker (T3 Code) counts, so a plain run lists them too. The bare `/settings` opens Account.
+- Settings sections, grouped You, Bots, System: `Account`, `Appearance`, `Security`, `Notifications`; `Models`, `People`, `Skills`, `Memory`, `Connections`, `Vault`; `MCP`, `Features`, `Configuration`, `Backup`, `Updates`, `T3 Code`. The bare `/settings` opens Account.
 - Phone: `Open menu` at the top of each page; detail pages (vault item, new vault item, skill, connection, credential request) show `Back` instead.
 
 ## Driving it with ta-verify
@@ -43,5 +43,4 @@ Preconditions:
 - Regression check for #166 (fixed 2026-11): the palette used to list every destination twice (the shell's Navigation group plus the app's own). The step `⌘K palette lists each destination once` asserts one.
 - There is no profile page or profile editing: the account button shows the name (or email) and initial; identity is set at setup or by the admin API.
 - The FeedbackBee embed runs headless (`data-headless`): no floating `Feedback` launcher, only the account menu opens it. The embed is third-party (feedbackbee.nesin.io): a slow fetch can delay the page `load` event of any journey.
-- Claude Code sign-in (`Sign in to Claude`, `Check again`) is unreachable: it needs a sandbox (`up --sandbox`) with Claude Code installed and a real Claude subscription login.
 - Logging in as a guest (the guest shell) is not covered here.

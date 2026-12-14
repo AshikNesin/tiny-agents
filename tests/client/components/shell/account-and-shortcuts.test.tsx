@@ -15,7 +15,6 @@ import { AppShell } from "@/components/shell/AppShell";
 import { NavButton } from "@/components/shell/NavButton";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { useBotsStore } from "@/store/bots";
-import { useCodeStore } from "@/store/code";
 import { useUiStore } from "@/store/ui";
 import { useKeyCommands } from "@/components/keys";
 import { fakeApi } from "../../fakes/api";
@@ -68,7 +67,6 @@ beforeEach(() => {
   api.get("/tasks", () => []);
   api.post("/auth/logout", () => ({}));
   useBotsStore.setState({ bots: [] });
-  useCodeStore.setState({ harnesses: [] });
   useUiStore.setState({ needsYou: 0 });
   useKeyCommands.setState({ helpOpen: false });
 });

@@ -6,17 +6,16 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-route
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
 import { useBotsStore } from "@/store/bots";
-import { useCodeStore } from "@/store/code";
-import type { HarnessInfo } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type { PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type { Routine } from "../../../apps/web/src/shared/api/routines";
 import type {
   Task,
   TaskCreateBody,
   TaskHandOverBody,
 } from "../../../apps/web/src/shared/api/tasks";
+import type { T3CodeStatus } from "../../../apps/web/src/shared/api/t3code";
 import { fakeApi } from "../fakes/api";
+import { handoff } from "../fakes/handoff";
 import { AppQueryProvider } from "../query-provider";
 
 let api: ReturnType<typeof fakeApi>;
@@ -40,7 +39,6 @@ function task(overrides: Partial<Task>): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
-    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
@@ -73,7 +71,6 @@ function bot(id: string, name: string, overrides: Partial<BotListEntry> = {}): B
     approvals: 0,
     questions: 0,
     pinnedAt: null,
-    projectId: null,
     ...overrides,
   };
 }
@@ -110,7 +107,6 @@ describe("Tasks page", () => {
   beforeEach(() => {
     api = fakeApi();
     useBotsStore.setState({ bots: [bot("b1", "Travel")] });
-    useCodeStore.setState({ threads: null, harnesses: null });
   });
 
   it("hands what you typed to a bot and lets the server pick which", async () => {
@@ -263,17 +259,17 @@ describe("Tasks page", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what code is waiting on when a task's code run needs you", async () => {
+  it("says what T3 Code asks when a task's hand-off needs you", async () => {
     tasksAre([
       handed({
         state: "needs_you",
         code: [
-          {
-            threadId: "t3code:42",
+          handoff("h1", {
             title: "Rework billing",
-            running: true,
-            attention: "Approve running the migration?",
-          },
+            status: "needs_user",
+            question: "Approve running the migration?",
+            inTask: true,
+          }),
         ],
       }),
     ]);
@@ -537,127 +533,72 @@ describe("Tasks page", () => {
     );
   });
 
-  const pullReview = (fields: Partial<PullReviewView> = {}): PullReviewView => ({
-    id: "r1",
-    key: "acme/site#12",
-    projectId: "p1",
-    repo: "acme/site",
-    number: 12,
-    url: "https://example.test/acme/site/pull/12",
-    title: "Fix the checkout total",
-    author: "priya",
-    headRef: "fix",
-    baseRef: "main",
-    headSha: "abc",
-    fromFork: false,
-    mine: false,
-    reviewedSha: null,
-    threadId: null,
-    codingThreadId: null,
-    worktreeThreadId: null,
-    assistant: null,
-    archived: false,
-    updatedAt: "2026-10-01T00:00:00.000Z",
-    brief: null,
-    reviewing: false,
-    findings: [],
-    ...fields,
-  });
-
-  it("approves a pull request from Home and takes it off the list", async () => {
+  it("lists a hand-off that asks under Needs you and sends your reply to T3 Code", async () => {
     tasksAre([]);
-    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
-    api.get("/code/reviews", () => [pullReview()]);
-    api.post("/code/reviews/r1/submit", () => ({ url: "https://example.test/r", comments: 0 }));
-    api.post("/code/reviews/r1/archive", () => ({ archived: true }));
-    const user = userEvent.setup();
-    mount();
-
-    await user.click(
-      await screen.findByRole("button", { name: 'Approve "Fix the checkout total"' }),
-    );
-
-    await waitFor(() =>
-      expect(api.sent("POST", "/code/reviews/r1/submit").map((request) => request.body)).toEqual([
-        { event: "APPROVE" },
-      ]),
-    );
-    await waitFor(() => expect(api.sent("POST", "/code/reviews/r1/archive")).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText("Fix the checkout total")).toBeNull());
-  });
-
-  it("asks for changes on a pull request with the summary GitHub needs", async () => {
-    tasksAre([]);
-    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
-    api.get("/code/reviews", () => [pullReview()]);
-    api.post("/code/reviews/r1/submit", () => ({ url: "https://example.test/r", comments: 0 }));
-    api.post("/code/reviews/r1/archive", () => ({ archived: true }));
-    const user = userEvent.setup();
-    mount();
-
-    await user.click(
-      await screen.findByRole("button", { name: 'Request changes on "Fix the checkout total"' }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Request changes" })).toBeDisabled();
-    await user.type(within(dialog).getByRole("textbox", { name: "What to change" }), "Round it");
-    await user.click(within(dialog).getByRole("button", { name: "Request changes" }));
-
-    await waitFor(() =>
-      expect(api.sent("POST", "/code/reviews/r1/submit").map((request) => request.body)).toEqual([
-        { event: "REQUEST_CHANGES", body: "Round it" },
-      ]),
-    );
-  });
-
-  it("offers no verdict on your own pull request", async () => {
-    tasksAre([]);
-    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
-    api.get("/code/reviews", () => [pullReview({ mine: true })]);
-    mount();
-
-    const review = await section("Ready for review");
-    expect(within(review).queryByRole("button", { name: /^Approve/ })).toBeNull();
-  });
-
-  it("lists a pull request review beside the tasks and opens it on its own page", async () => {
-    tasksAre([]);
-    useCodeStore.setState({ harnesses: [{ id: "shelley" } as HarnessInfo], threads: [] });
-    api.get("/code/reviews", (): PullReviewView[] => [
-      {
-        id: "r1",
-        key: "acme/site#12",
-        projectId: "p1",
-        repo: "acme/site",
-        number: 12,
-        url: "https://example.test/acme/site/pull/12",
-        title: "Fix the checkout total",
-        author: "priya",
-        headRef: "fix",
-        baseRef: "main",
-        headSha: "abc",
-        fromFork: false,
-        mine: false,
-        reviewedSha: null,
-        threadId: null,
-        codingThreadId: null,
-        worktreeThreadId: null,
-        assistant: null,
-        archived: false,
-        updatedAt: "2026-10-01T00:00:00.000Z",
-        brief: null,
-        reviewing: false,
-        findings: [],
-      },
+    const asking = handoff("h1", {
+      title: "Rework billing",
+      status: "needs_user",
+      question: "Run the migration on staging first?",
+    });
+    api.get("/t3code/handoffs", () => [
+      asking,
+      handoff("h2", { title: "Inside a task", status: "needs_user", inTask: true }),
+      handoff("h3", { title: "Still going", status: "running" }),
     ]);
+    api.post("/t3code/handoffs/:id/reply", () => ({ ...asking, status: "running" }));
+    const user = userEvent.setup();
     mount();
 
-    const review = await section("Ready for review");
-    expect(within(review).getByRole("link", { name: /^Fix the checkout total/ })).toHaveAttribute(
-      "href",
-      "/reviews/r1",
+    const needs = await section("Needs you");
+    expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(needs).getByText("Rework billing")).toBeInTheDocument();
+    expect(within(needs).getByText("Travel · acme/site")).toBeInTheDocument();
+    expect(within(needs).getByText("Run the migration on staging first?")).toBeInTheDocument();
+    expect(within(needs).getByRole("button", { name: "Reply" })).toBeDisabled();
+
+    await user.type(within(needs).getByRole("textbox", { name: "Your reply" }), "Yes, staging");
+    api.get("/t3code/handoffs", () => [{ ...asking, status: "running" }]);
+    await user.click(within(needs).getByRole("button", { name: "Reply" }));
+
+    await waitFor(() =>
+      expect(api.sent("POST", "/t3code/handoffs/h1/reply").map((request) => request.body)).toEqual([
+        { text: "Yes, staging" },
+      ]),
     );
-    expect(within(review).getByText("acme/site#12 by priya")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Rework billing")).toBeNull());
+  });
+
+  it("stops a hand-off that asks from its row", async () => {
+    tasksAre([]);
+    const asking = handoff("h1", { title: "Rework billing", status: "needs_user" });
+    api.get("/t3code/handoffs", () => [asking]);
+    api.post("/t3code/handoffs/:id/stop", () => ({ ...asking, status: "stopped" }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Stop Rework billing" }));
+
+    await waitFor(() => expect(api.sent("POST", "/t3code/handoffs/h1/stop")).toHaveLength(1));
+  });
+
+  it("asks you to sign in to T3 Code again when its sign-in ran out", async () => {
+    tasksAre([]);
+    api.get("/t3code", (): T3CodeStatus => ({
+      ready: false,
+      problem: "sign_in",
+      detail: "The T3 Code sign-in ran out.",
+      signedIn: false,
+      tokenExpiresAt: null,
+      renews: false,
+      checkedAt: "2026-10-01T00:00:00.000Z",
+    }));
+    mount();
+
+    const needs = await section("Needs you");
+    expect(within(needs).getByRole("link", { name: /Sign in to T3 Code again/ })).toHaveAttribute(
+      "href",
+      "/settings/t3code",
+    );
   });
 
   it("hands what you typed to a bot as a watch when Watch is on", async () => {

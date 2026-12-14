@@ -1,14 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { createNamespaceKv } from "@groot/core/kv";
-import {
-  bots,
-  codeProjects,
-  codePullRequests,
-  codeReviews,
-  db,
-  tasks,
-} from "../../../../apps/web/src/server/db";
+import { bots, db, tasks } from "../../../../apps/web/src/server/db";
 import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-call";
 import {
   checkIn,
@@ -96,7 +89,6 @@ describe("the check-in verdict", () => {
 const token = await authToken("checkin-owner@example.com", 991_401);
 const NOON = new Date("2026-12-14T12:00:00Z");
 const AFTERNOON = new Date("2026-12-14T15:00:00Z");
-const EVENING = new Date("2026-12-14T18:00:00Z");
 const SUGGESTION = "SUGGEST: Draft the launch post\nWHY: You asked for it last week.";
 
 let app: TestApp;
@@ -145,56 +137,6 @@ const check = (row: Awaited<ReturnType<typeof bot>>, now: Date) =>
   checkIn(tasksHost(), row, now, "UTC");
 
 describe("a bot's check-in", () => {
-  it("reads its repository, and checks again when a review arrives there", async () => {
-    await open(() => "NOTHING");
-    const site = await bot("Site", "look");
-    const [project] = await db
-      .insert(codeProjects)
-      .values({
-        name: "site",
-        repoOwner: "acme",
-        repoName: "site",
-        baseBranch: "main",
-        checkoutPath: "/tmp/acme-site",
-      })
-      .returning();
-    await db.update(bots).set({ projectId: project!.id }).where(eq(bots.id, site.id));
-    await db.insert(codePullRequests).values({
-      threadId: "t3code:9",
-      projectId: project!.id,
-      number: 7,
-      url: "https://example.test/acme/site/pull/7",
-      title: "Speed up the build",
-      headRef: "fast",
-      baseRef: "main",
-      draft: false,
-      loopStatus: "needs_input",
-      loopReason: "CI keeps failing on lint",
-    });
-    const withRepo = { ...site, projectId: project!.id };
-
-    expect((await check(withRepo, NOON)).outcome).toBe("nothing");
-    expect(asked[0]).toContain(
-      "Your repository, acme/site, now:\n" +
-        "- Your pull request #7 Speed up the build (ready, auto-fix: Needs you, CI keeps failing on lint)",
-    );
-
-    expect((await check(withRepo, AFTERNOON)).outcome).toBe("unchanged");
-    await db.insert(codeReviews).values({
-      projectId: project!.id,
-      number: 9,
-      url: "https://example.test/acme/site/pull/9",
-      title: "Fix the footer",
-      author: "priya",
-      headRef: "footer",
-      baseRef: "main",
-      headSha: "abc",
-    });
-
-    expect((await check(withRepo, EVENING)).outcome).toBe("nothing");
-    expect(asked[1]).toContain("- Pull request #9 Fix the footer by priya (waiting for a review)");
-  });
-
   it("suggests a task the owner starts, and stays quiet until something changes", async () => {
     await open(() => SUGGESTION);
     const marketing = await bot("Marketing", "look");

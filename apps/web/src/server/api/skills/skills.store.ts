@@ -7,7 +7,7 @@ import { recordFirstRevision, reviseSkill } from "./skills.revisions";
 
 async function assigned(conversationId: number) {
   const owner = await conversationOwner(conversationId);
-  if (!owner) return { botId: undefined, skills: await reachedSkills("code-thread") };
+  if (!owner) return { botId: undefined, skills: [] };
   const bot = await reachBot(owner.bot.id);
   if (!bot) return { botId: undefined, skills: [] };
   return { botId: bot.id, skills: await reachedSkills(bot) };

@@ -1,4 +1,4 @@
-# http://localhost:<port>/jobs/code-review-prune/<id1>
+# http://localhost:<port>/jobs/memory-tidy/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
@@ -21,7 +21,7 @@
     - /url: /settings
 - main:
   - button "Back"
-  - heading "code-review-prune" [level=1]
+  - heading "memory-tidy" [level=1]
   - text: Completed
   - button "Re-run"
   - button "Delete"
@@ -46,12 +46,12 @@
   - heading "Data" [level=2]
   - textbox
   - heading "Logs" [level=2]
-  - text: "[11/6/2026, 6:30:00 AM] Starting job code-review-prune"
+  - text: "[11/6/2026, 6:30:00 AM] Starting job memory-tidy"
   - tree:
     - 'treeitem "▶ {data: Object, attempt: 1}"':
       - text: "▶ {data: Object, attempt: 1}"
       - group
-  - text: "[11/6/2026, 6:30:00 AM] Job code-review-prune completed"
+  - text: "[11/6/2026, 6:30:00 AM] Job memory-tidy completed"
   - tree:
     - 'treeitem "▶ {duration: \"0ms\"}"':
       - text: "▶ {duration: \"0ms\"}"

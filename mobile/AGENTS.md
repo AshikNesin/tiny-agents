@@ -79,8 +79,6 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
 - **Chat rules** in `android/app/src/main/kotlin/groot/mobile/data/chat/` are ports of the web client's
   `lib/chat-session.ts`, `lib/tool-call-text.ts`, `lib/tool-call-view.ts` and `lib/attachment-notes.ts`. Change
   both clients together.
-- **Code rules** in `android/app/src/main/kotlin/groot/mobile/data/code/` are ports of the web client's
-  `lib/code/use-thread.ts`, `lib/code/transcript.ts` and `lib/code/list.ts`. Change both clients together.
 - **Every app change ships a release.** Any change under `android/` runs, from the tiny-agents root,
   `pnpm mobile:bump <minor|patch> "what changed"` (minor for a feature, patch for a fix), which sets `VERSION_CODE`
   and `VERSION_NAME` in `android/version.properties`, the same version in `package.json`, and a `CHANGELOG.md` entry,
@@ -90,5 +88,4 @@ only (`ios/` is excluded from sync). The app guide is `docs/app/README.md`.
   `.agents/skills/verify-tiny-agents/scripts/ta-verify.mjs up` (add `--sandbox` with a sandbox), then in
   `android/`:
   `TINY_AGENTS_URL=http://localhost:3100 ./gradlew :app:testDebugUnitTest --tests groot.mobile.LiveServerTest --rerun`.
-  `SandboxLiveTest` also needs `TINY_AGENTS_SANDBOX=1`. Without these variables both tests are skipped. The Code
-  test in `LiveServerTest` needs `up --fake-github --demo-agent --local-sandbox` and `TINY_AGENTS_CODE=1`.
+  `SandboxLiveTest` also needs `TINY_AGENTS_SANDBOX=1`. Without these variables both tests are skipped.

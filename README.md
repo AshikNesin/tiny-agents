@@ -30,8 +30,8 @@ without asking.
 - **Remember you.** Per-bot memory, and a vault that fills logins and cards
   without the model seeing them.
 - **Connect your tools.** Add any remote MCP server.
-- **Hand off code.** A task hands code to coding agents (T3 Code, Native),
-  and each thread and pull request review opens on its own page.
+- **Hand off code.** A bot hands coding work to T3 Code and reports the
+  result.
 
 <table>
   <tr>

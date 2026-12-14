@@ -49,3 +49,20 @@ describe("U1: an owner whose server runs with TZ=America/Los_Angeles", () => {
     ]);
   });
 });
+
+describe("an owner who set no time zone, on a server in another zone", () => {
+  const machineZone = process.env.TZ;
+
+  afterEach(() => {
+    if (machineZone === undefined) delete process.env.TZ;
+    else process.env.TZ = machineZone;
+  });
+
+  it("dates the prompt in the same default zone routines use, not the machine's", async () => {
+    process.env.TZ = "America/New_York";
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("America/New_York");
+    expect(await render(todayCapability(appEnv({})))).toBe(
+      "Today is Friday, 6 November 2026 (Asia/Kolkata).",
+    );
+  });
+});

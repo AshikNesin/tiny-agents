@@ -8,7 +8,6 @@ import { GrootUIProvider } from "@groot/ui/provider";
 import { AppShell } from "@/components/shell/AppShell";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { useBotsStore } from "@/store/bots";
-import { useCodeStore } from "@/store/code";
 import { fakeApi } from "../../fakes/api";
 import { signedInAs } from "../../fakes/viewer";
 import { AppQueryProvider } from "../../query-provider";
@@ -54,10 +53,8 @@ function groupLinks(nav: HTMLElement) {
 beforeEach(() => {
   api = fakeApi();
   api.get("/bots", () => []);
-  api.get("/code/status", () => ({ harnesses: [] }));
   api.get("/models", () => ({ models: [], defaultModelId: null }));
   useBotsStore.setState({ bots: [] });
-  useCodeStore.setState({ harnesses: [] });
 });
 
 describe("the settings sidebar", () => {
@@ -95,6 +92,7 @@ describe("the settings sidebar", () => {
           ["Configuration", "/settings/configuration"],
           ["Backup", "/settings/backup"],
           ["Updates", "/settings/updates"],
+          ["T3 Code", "/settings/t3code"],
         ],
       },
     ]);
@@ -113,19 +111,15 @@ describe("the settings sidebar", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
-  it("adds the Code group when a coding agent is set up", async () => {
-    api.get("/code/status", () => ({ harnesses: [{ id: "claude", name: "Claude Code" }] }));
+  it("lists T3 Code under System and no Projects or GitHub", async () => {
     renderShell("owner", "/settings/appearance");
 
     const nav = await sections();
-    await within(nav).findByRole("link", { name: "Projects" });
-    expect(groupLinks(nav).at(-1)).toEqual({
-      label: "Code",
-      links: [
-        ["Projects", "/settings/projects"],
-        ["GitHub", "/settings/github"],
-      ],
-    });
+    const link = await within(nav).findByRole("link", { name: "T3 Code" });
+    expect(link.getAttribute("href")).toBe("/settings/t3code");
+    expect(groupLinks(nav).map((group) => group.label)).toEqual(["You", "Bots", "System"]);
+    expect(within(nav).queryByRole("link", { name: "Projects" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "GitHub" })).toBeNull();
   });
 
   it("stays in place on the library pages", async () => {

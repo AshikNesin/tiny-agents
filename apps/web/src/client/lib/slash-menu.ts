@@ -1,4 +1,4 @@
-import type { ToolChoice } from "@tiny-agents/code/contracts";
+import type { ToolChoice } from "../../shared/api/bots";
 import { Command, Plug, Sparkles, Wrench } from "lucide-react";
 import { connectionPick } from "../../shared/tool-picks";
 

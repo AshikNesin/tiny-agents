@@ -26,7 +26,7 @@ import { Textarea } from "@groot/ui/textarea";
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
 import { PaneTabs } from "../PaneTabs";
-import { ArtifactSidePane } from "../../pages/code/ResizablePane";
+import { ArtifactSidePane } from "../ResizablePane";
 import { ArtifactFrame } from "./ArtifactFrame";
 import { LATEST_VERSION } from "./use-artifact-url";
 

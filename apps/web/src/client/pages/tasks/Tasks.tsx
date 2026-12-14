@@ -16,19 +16,17 @@ import { cn } from "@groot/ui/lib/utils";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ReactNode } from "react";
 import type { Task } from "../../../shared/api/tasks";
-import { threadPath } from "../../lib/code/api";
-import { statusLine } from "../../lib/code/list";
 import { errorMessage } from "../../lib/errors";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
 import { briefOf } from "../../../shared/brief";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
-import { chatBots, useBotsStore } from "../../store/bots";
+import { useBotsStore } from "../../store/bots";
 import { NavButton } from "../../components/shell/NavButton";
+import { HandoffSummary } from "../../components/HandoffSummary";
 import { PaneTabs } from "../../components/PaneTabs";
 import { HandOver } from "./HandOver";
 import { TaskEditor } from "./TaskEditor";
-import { TaskReviewRow } from "./TaskReviewRow";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
@@ -47,7 +45,9 @@ function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[]
         ? row.task.bot?.id === botId
         : row.kind === "bot"
           ? row.bot.id === botId
-          : false,
+          : row.kind === "handoff"
+            ? row.handoff.bot.id === botId
+            : false,
     );
     return rows.length > 0 ? [{ ...section, rows }] : [];
   });
@@ -62,8 +62,7 @@ export function Tasks() {
   const { resource, sections: allSections } = useTaskInbox();
   const { refresh } = resource;
   const mutations = useTaskMutations();
-  const allBots = useBotsStore((s) => s.bots);
-  const bots = useMemo(() => chatBots(allBots, true), [allBots]);
+  const bots = useBotsStore((s) => s.bots);
   const tab = tabOf(params.get("tab"));
   const setParam = (key: string, value: string | null) =>
     setParams(
@@ -298,15 +297,27 @@ function InboxItem({
     );
   }
   if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
-  if (row.kind === "review") return <TaskReviewRow review={row.review} state={state} />;
+  if (row.kind === "handoff") {
+    return (
+      <li className={cn(ROW, "items-start")}>
+        <span className="flex h-5 items-center">
+          <StateDot state={state} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <HandoffSummary handoff={row.handoff} by={row.handoff.bot.name} actions />
+        </div>
+        <span className="text-muted-foreground/70 shrink-0 text-xs">T3 Code</span>
+      </li>
+    );
+  }
   const link =
     row.kind === "bot"
       ? { to: `/chats/${row.bot.id}`, title: row.bot.name, line: botLine(row.bot), where: "Chat" }
       : {
-          to: threadPath(row.thread.id),
-          title: row.thread.title,
-          line: statusLine(row.thread),
-          where: "Code run",
+          to: "/settings/t3code",
+          title: "Sign in to T3 Code again",
+          line: "Its sign-in ran out, so bots cannot hand coding work over.",
+          where: "Settings",
         };
   return (
     <li>

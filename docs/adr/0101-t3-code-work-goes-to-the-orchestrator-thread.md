@@ -1,6 +1,6 @@
 # ADR 0101: T3 Code work goes to the owner's orchestrator thread
 
-- Status: **accepted** (builds on [0100](0100-code-work-goes-to-t3-code-by-default.md))
+- Status: **accepted**, the orchestrator thread is now the only path: the thread per task, the Native fallback and the branch tiny-agents picked are removed by the move to T3 Code only ([Code](../features/code.md)) (builds on [0100](0100-code-work-goes-to-t3-code-by-default.md))
 - Date: 2026-12-14
 
 ## Context

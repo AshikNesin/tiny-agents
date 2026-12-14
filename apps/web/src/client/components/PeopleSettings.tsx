@@ -11,7 +11,7 @@ import type { Guest } from "../../shared/api/people";
 import { useBotsStore } from "../store/bots";
 import { errorMessage } from "../lib/errors";
 import { useGuestMutations, useGuests } from "../queries/people";
-import { SETTINGS_ROW, SettingsGroup } from "../pages/code/SettingsRows";
+import { SETTINGS_ROW, SettingsGroup } from "./SettingsRows";
 
 const EMPTY = { name: "", email: "", password: "" };
 

@@ -10,19 +10,9 @@ import groot.mobile.data.api.Bot
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.BotStreamEvent
 import groot.mobile.data.api.Capability
-import groot.mobile.data.api.ChangedFile
 import groot.mobile.data.api.ChatPage
-import groot.mobile.data.api.CodeHarness
-import groot.mobile.data.api.CodeListEvent
-import groot.mobile.data.api.CodeModel
-import groot.mobile.data.api.CodeProject
-import groot.mobile.data.api.CodeReview
-import groot.mobile.data.api.CodeThreadEvent
-import groot.mobile.data.api.CodeThreadSnapshot
-import groot.mobile.data.api.CodeThreadSummary
 import groot.mobile.data.api.Connection
 import groot.mobile.data.api.FeedEvent
-import groot.mobile.data.api.FileContents
 import groot.mobile.data.api.Guest
 import groot.mobile.data.api.JsonReadListener
 import groot.mobile.data.api.JsonReads
@@ -33,11 +23,7 @@ import groot.mobile.data.api.MessageRole
 import groot.mobile.data.api.ModelsResponse
 import groot.mobile.data.api.NotificationSettingsView
 import groot.mobile.data.api.OwnerTask
-import groot.mobile.data.api.PullConversation
-import groot.mobile.data.api.PullThread
 import groot.mobile.data.api.PushoverStatus
-import groot.mobile.data.api.ReviewDraft
-import groot.mobile.data.api.ReviewFinding
 import groot.mobile.data.api.Routine
 import groot.mobile.data.api.RoutineRun
 import groot.mobile.data.api.Schedule
@@ -46,9 +32,6 @@ import groot.mobile.data.api.Skill
 import groot.mobile.data.api.StepUpToken
 import groot.mobile.data.api.TerminalList
 import groot.mobile.data.api.TerminalTab
-import groot.mobile.data.api.ThreadPulls
-import groot.mobile.data.api.ThreadSettings
-import groot.mobile.data.api.TranscriptItem
 import groot.mobile.data.api.UploadText
 import groot.mobile.data.api.VaultItem
 import groot.mobile.data.api.VaultItemDetail
@@ -271,104 +254,6 @@ class WireFixturesTest {
     }
 
     @Test
-    fun `code harnesses, projects and models parse`() {
-        val harness = parsed<List<CodeHarness>>("get-code-status").single()
-        assertEquals("fake", harness.id)
-        assertEquals("Fake", harness.label)
-        assertTrue(harness.connected)
-
-        val project = parsed<List<CodeProject>>("get-code-projects").single()
-        assertEquals("web", project.name)
-        assertEquals("acme/web", project.repo)
-        assertEquals("main", project.baseBranch)
-
-        val model = parsed<List<CodeModel>>("get-code-harnesses-id-models").single()
-        assertEquals("Model One", model.label)
-        assertTrue(model.isDefault && model.ready)
-    }
-
-    @Test
-    fun `code threads and a thread snapshot parse`() {
-        val thread = parsed<List<CodeThreadSummary>>("get-code-threads").single()
-        assertEquals("Fix the login callback", thread.title)
-        assertEquals("fake", thread.instanceId)
-        assertEquals("ta/fix-login", thread.branch)
-        assertEquals("done", thread.statusGroup)
-
-        val snapshot = parsed<CodeThreadSnapshot>("get-code-threads-id")
-        assertEquals(thread.id, snapshot.thread.id)
-        assertEquals(listOf("u1", "k1", "a1"), snapshot.items.map { it.id })
-        val tool = snapshot.items[1] as TranscriptItem.Tool
-        assertEquals("pnpm test", tool.summary)
-        assertEquals(0, tool.exitCode)
-        assertEquals("1 passed", tool.output)
-        assertEquals("The callback is fixed.", (snapshot.items[2] as TranscriptItem.Assistant).text)
-    }
-
-    @Test
-    fun `a code thread's event stream parses`() {
-        val events = parsed<List<CodeThreadEvent?>>("get-code-threads-id-events")
-        val snapshot = events[0] as CodeThreadEvent.Snapshot
-        assertEquals(listOf("u1", "k1", "a1"), snapshot.snapshot.items.map { it.id })
-        val items = events[1] as CodeThreadEvent.Items
-        assertEquals(listOf("a2"), items.items.map { it.id })
-        assertEquals(4, items.cursor)
-        assertEquals(CodeThreadEvent.Partial("Checking", ""), events[2])
-        val state = events[3] as CodeThreadEvent.State
-        assertTrue(state.working)
-        assertEquals(1200L, state.context?.used)
-        assertEquals(200000L, state.context?.max)
-    }
-
-    @Test
-    fun `the code list stream and thread settings parse`() {
-        val events = parsed<List<CodeListEvent?>>("get-code-events")
-        assertEquals(CodeListEvent.Status(mapOf("fake" to "connected")), events[0])
-        assertEquals(listOf("Fix the login callback"), (events[1] as CodeListEvent.Threads).threads.map { it.title })
-        assertEquals(ThreadSettings("model-1", null, null), parsed<ThreadSettings>("post-code-threads-id-settings"))
-    }
-
-    @Test
-    fun `a thread's pull request parses`() {
-        val pulls = parsed<ThreadPulls>("get-code-threads-id-pr")
-        assertEquals("ta/fix-login-flow", pulls.branch)
-        assertEquals(1, pulls.ahead)
-        val pull = pulls.active!!
-        assertEquals(1, pull.number)
-        assertFalse(pull.draft)
-        assertEquals("off", pull.loopStatus)
-        assertEquals(listOf("squash", "merge"), pull.mergeMethods)
-        assertEquals("failure", pull.checks.single().state)
-        assertEquals("carol", pull.reviews.single().author)
-        assertEquals(PullThread("T_1", "src/login.ts", 1, "carol", "Why x?"), pull.threads.single())
-        assertEquals(1, parsed<ThreadPulls>("post-code-threads-id-publish").active?.number)
-    }
-
-    @Test
-    fun `PR reviews, their findings, files and conversations parse`() {
-        val review = parsed<CodeReview>("get-code-reviews-id")
-        assertEquals("acme/web", review.repo)
-        assertEquals(7, review.number)
-        assertEquals("maria", review.author)
-        assertEquals("Retries three times.", review.brief)
-        assertEquals(listOf("Name it"), review.openFindings.map { it.title })
-        assertEquals(now, review.updatedAt)
-        assertEquals(listOf(review.id), parsed<List<CodeReview>>("get-code-reviews").map { it.id })
-        assertEquals(review.id, parsed<CodeReview>("post-code-reviews").id)
-        assertEquals(listOf("dismissed"), parsed<List<ReviewFinding>>("post-code-reviews-id-findings-findingid").map { it.state })
-
-        val conversation = parsed<List<PullConversation>>("get-code-reviews-id-threads").single()
-        assertEquals("src/retry.ts", conversation.path)
-        assertEquals(listOf("Why 3?"), conversation.comments.map { it.body })
-
-        val files = parsed<List<ChangedFile>>("get-code-threads-id-review-files")
-        assertEquals(listOf("src/a.ts" to "modified", "src/retry.ts" to "added"), files.map { it.path to it.status })
-        assertEquals(false, files[0].binary)
-        assertEquals("export const a = 2;\n", parsed<FileContents>("get-code-threads-id-review-file").newContent)
-        assertEquals("Why 2?", parsed<List<ReviewDraft>>("get-code-threads-id-review-drafts-github").single().body)
-    }
-
-    @Test
     fun `live views, their tickets and terminal tabs parse`() {
         val browser = parsed<LiveStatus>("get-bots-id-browser")
         assertTrue(browser.configured && browser.viewable)
@@ -437,7 +322,8 @@ class WireFixturesTest {
     @Test
     fun `the served routes list parses`() {
         val routes = parsed<List<Pair<String, String>>>("endpoints")
-        assertTrue("GET" to "/api/v1/code/threads/:id/events" in routes)
+        assertTrue("GET" to "/api/v1/bots/:id/stream" in routes)
+        assertEquals(emptyList<Pair<String, String>>(), routes.filter { it.second.startsWith("/api/v1/code/") })
     }
 
     private companion object {
@@ -461,12 +347,6 @@ class WireFixturesTest {
             "get-bots-id-messages" to obj(ChatPage::from),
             "get-bots-id-stream" to obj(BotStreamEvent::from),
             "get-capabilities" to obj { it.arr("capabilities").mapObjects(Capability::from) },
-            "get-code-harnesses-id-models" to list(CodeModel::from),
-            "get-code-projects" to list(CodeProject::from),
-            "get-code-status" to obj { it.arr("harnesses").mapObjects(CodeHarness::from) },
-            "get-code-threads" to list(CodeThreadSummary::from),
-            "get-code-threads-id" to obj(CodeThreadSnapshot::from),
-            "get-code-threads-id-events" to list(CodeThreadEvent::from),
             "get-models" to obj(ModelsResponse::from),
             "get-notifications-settings" to obj(NotificationSettingsView::from),
             "get-people" to obj { it.arr("guests").mapObjects(Guest::from) },
@@ -477,16 +357,8 @@ class WireFixturesTest {
             "get-bots-id-browser" to obj(LiveStatus::from),
             "get-bots-id-computer" to obj(LiveStatus::from),
             "get-browser" to obj(LiveProfileList::from),
-            "get-code-events" to list(CodeListEvent::from),
             "get-connections" to list(Connection::from),
             "get-connections-id" to obj(Connection::from),
-            "get-code-reviews" to list(CodeReview::from),
-            "get-code-reviews-id" to obj(CodeReview::from),
-            "get-code-reviews-id-threads" to obj { it.arr("threads").mapObjects(PullConversation::from) },
-            "get-code-threads-id-pr" to obj(ThreadPulls::from),
-            "get-code-threads-id-review-drafts-github" to list(ReviewDraft::from),
-            "get-code-threads-id-review-file" to obj(FileContents::from),
-            "get-code-threads-id-review-files" to list(ChangedFile::from),
             "get-computer" to obj(LiveProfileList::from),
             "get-events" to obj(FeedEvent::from),
             "get-notifications-status" to obj(PushoverStatus::from),
@@ -495,10 +367,6 @@ class WireFixturesTest {
             "get-vault" to obj(VaultOverview::from),
             "get-vault-items-handle" to obj(VaultItemDetail::from),
             "post-bots-id-browser-vnc-ticket" to obj(VncTicket::from),
-            "post-code-reviews" to obj(CodeReview::from),
-            "post-code-reviews-id-findings-findingid" to list(ReviewFinding::from),
-            "post-code-threads-id-publish" to obj(ThreadPulls::from),
-            "post-code-threads-id-settings" to obj(ThreadSettings::from),
             "post-terminal-sessions" to obj(TerminalTab::from),
             "post-uploads" to obj { AttachmentRef.from(it.objOrNull("ref") ?: JSONObject()) },
             "post-vault-items" to obj(VaultItem::from),
@@ -508,10 +376,9 @@ class WireFixturesTest {
 
         val IGNORED: Map<String, Set<String>> = mapOf(
             "get-auth-me" to setOf("$.createdAt", "$.isAdmin"),
-            "get-bots" to setOf("$[].projectId"),
             "get-bots-id" to setOf(
                 "$.home", "$.chatStartedAt", "$.connectionCapabilities", "$.createdAt", "$.lastActivityAt", "$.lastMessagePreview",
-                "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.projectId", "$.updatedAt",
+                "$.memoryCapturedThrough", "$.memoryTidiedAt", "$.updatedAt",
                 "$.autoReview", "$.yoloByDefault", "$.toolPermissions",
             ),
             "get-bots-id-browser" to setOf("$.profile"),
@@ -523,49 +390,11 @@ class WireFixturesTest {
                 "$.capabilities[].tools[].allowByDefault", "$.capabilities[].tools[].chatOnly", "$.capabilities[].tools[].description",
                 "$.capabilities[].tools[].prepare", "$.capabilities[].tools[].readOnly", "$.capabilities[].tools[].unattendedOnly",
             ),
-            "get-code-events" to setOf("$[].threads[].followed", "$[].threads[].nativeId", "$[].threads[].offline", "$[].threads[].role"),
-            "get-code-projects" to setOf(
-                "$[].chatBotId", "$[].checkoutPath", "$[].createdAt", "$[].defaultModel", "$[].settings", "$[].transport",
-            ),
-            "get-code-reviews" to setOf(
-                "$[].archived", "$[].assistant", "$[].codingThreadId", "$[].fromFork", "$[].projectId", "$[].threadId",
-                "$[].worktreeThreadId",
-            ),
-            "get-code-reviews-id" to setOf(
-                "$.archived", "$.assistant", "$.codingThreadId", "$.fromFork", "$.projectId", "$.threadId", "$.worktreeThreadId",
-            ),
-            "get-code-reviews-id-threads" to setOf("$.headSha", "$.threads[].side"),
-            "get-code-status" to setOf(
-                "$.harnesses[].capabilities.approvals", "$.harnesses[].capabilities.extras", "$.harnesses[].capabilities.workspace",
-                "$.harnesses[].capabilities.threads.changeCwd", "$.harnesses[].capabilities.threads.discover",
-                "$.harnesses[].capabilities.threads.search", "$.harnesses[].capabilities.threads.subagents",
-                "$.harnesses[].capabilities.turns.compact", "$.harnesses[].commands", "$.harnesses[].ssh",
-            ),
-            "get-code-threads" to setOf("$[].followed", "$[].nativeId", "$[].offline", "$[].role"),
-            "get-code-threads-id" to setOf("$.jobs", "$.thread.nativeId"),
-            "get-code-threads-id-events" to setOf("$[].snapshot.jobs", "$[].snapshot.thread.nativeId"),
-            "get-code-threads-id-pr" to setOf(
-                "$.active.id", "$.active.snapshot.author", "$.active.snapshot.baseRef", "$.active.snapshot.body",
-                "$.active.snapshot.checks[].completedAt", "$.active.snapshot.checks[].jobId", "$.active.snapshot.checks[].startedAt",
-                "$.active.snapshot.comments", "$.active.snapshot.draft", "$.active.snapshot.fromFork", "$.active.snapshot.headRef",
-                "$.active.snapshot.headRepo", "$.active.snapshot.headSha", "$.active.snapshot.id", "$.active.snapshot.maintainerCanModify",
-                "$.active.snapshot.number", "$.active.snapshot.queueRemovals", "$.active.snapshot.reviews[].author.association",
-                "$.active.snapshot.reviews[].author.type", "$.active.snapshot.reviews[].body", "$.active.snapshot.reviews[].id",
-                "$.active.snapshot.reviews[].submittedAt", "$.active.snapshot.state",
-                "$.active.snapshot.threads[].comments[].author.association", "$.active.snapshot.threads[].comments[].author.type",
-                "$.active.snapshot.threads[].comments[].createdAt", "$.active.snapshot.threads[].comments[].databaseId",
-                "$.active.snapshot.threads[].comments[].id", "$.active.snapshot.threads[].outdated", "$.active.snapshot.threads[].side",
-                "$.active.snapshot.threads[].startLine", "$.active.snapshot.title", "$.active.snapshot.url", "$.active.syncedAt",
-                "$.active.yolo", "$.landed", "$.project.chatBotId", "$.project.checkoutPath", "$.project.createdAt",
-                "$.project.defaultModel", "$.project.settings", "$.project.transport", "$.uncommitted",
-            ),
-            "get-code-threads-id-review-drafts-github" to setOf("$[].createdAt", "$[].quote", "$[].side"),
-            "get-code-threads-id-review-file" to setOf("$.hash"),
             "get-computer" to setOf("$.desktops[].bots[].id"),
             "get-connections" to setOf("$[].createdAt", "$[].hasSecret", "$[].headerName", "$[].secretRef", "$[].slug", "$[].transport"),
             "get-connections-id" to setOf("$.createdAt", "$.hasSecret", "$.headerName", "$.secretRef", "$.slug", "$.transport"),
             "get-models" to setOf(
-                "$.models[].available", "$.models[].contextWindow", "$.models[].enabled", "$.models[].engine", "$.models[].maxOutputTokens",
+                "$.models[].available", "$.models[].contextWindow", "$.models[].enabled", "$.models[].maxOutputTokens",
                 "$.models[].providerId", "$.models[].providerKind", "$.models[].providerName", "$.models[].reasoning", "$.models[].type",
                 "$.models[].upstreamId", "$.models[].vision", "$.providers",
             ),
@@ -594,17 +423,6 @@ class WireFixturesTest {
             "get-vault-items-handle" to setOf(
                 "$.capabilities.create", "$.events[].botId", "$.events[].conversationId", "$.events[].handle", "$.events[].id",
                 "$.events[].itemId", "$.events[].taskId", "$.item.createdAt",
-            ),
-            "post-code-reviews" to setOf(
-                "$.archived", "$.assistant", "$.codingThreadId", "$.fromFork", "$.projectId", "$.threadId", "$.worktreeThreadId",
-            ),
-            "post-code-threads-id-publish" to setOf(
-                "$.active.id", "$.active.snapshot.author", "$.active.snapshot.baseRef", "$.active.snapshot.body",
-                "$.active.snapshot.comments", "$.active.snapshot.draft", "$.active.snapshot.fromFork", "$.active.snapshot.headRef",
-                "$.active.snapshot.headRepo", "$.active.snapshot.headSha", "$.active.snapshot.id", "$.active.snapshot.maintainerCanModify",
-                "$.active.snapshot.number", "$.active.snapshot.queueRemovals", "$.active.snapshot.state", "$.active.snapshot.title",
-                "$.active.snapshot.url", "$.active.syncedAt", "$.active.yolo", "$.landed", "$.project.chatBotId", "$.project.checkoutPath",
-                "$.project.createdAt", "$.project.defaultModel", "$.project.settings", "$.project.transport", "$.uncommitted",
             ),
             "post-vault-items" to setOf("$.createdAt"),
             "post-vault-items-handle-reveal" to setOf("$.field"),

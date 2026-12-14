@@ -6,7 +6,7 @@
 # group needs `pnpm sandbox:up`. Logs: data/verify-evidence/full-pass-<time>/<run>.log
 #   .agents/skills/verify-tiny-agents/scripts/full-pass.sh [--no-infra] [--serial] [--aria save|check]
 # --serial runs one group at a time: slower, but a laptop survives it (the
-# parallel pass holds ~9 servers, their Chromiums and a prod build at once).
+# parallel pass holds ~8 servers, their Chromiums and a prod build at once).
 # --no-infra runs only the groups that need no sandbox or Cloudflare keys.
 # --aria save|check runs those on frozen-clock instances (`up --fixed-clock`),
 # without the three journeys that wait for a scheduled fire or a retry, then saves or
@@ -38,9 +38,6 @@ GROUP_D="skills connections assistants vault models storage jobs jobs-admin"
 # The two scheduled-routine journeys each wait ~2 min for a fire: their own group.
 GROUP_E="vault-passkey routine-schedule workflow-e2e"
 GROUP_SBX="terminal computer browser bot-profiles bot-delete"
-# Code runs on the demo agent, fake GitHub and the Docker-free local sandbox
-# (python3, tmux): no remote infra, but `--local-sandbox` can't share a run with `--sandbox`.
-GROUP_CODE="code code-open-editor code-phone code-threads code-project-panel"
 # Need env values: real Cloudflare AI Gateway keys (env:CLOUDFLARE_*) or a
 # speech recording (env:TA_VERIFY_SPEECH_WAV). They skip without them.
 GROUP_KEYS="models-gateway models-gateway-custom dictation"
@@ -50,7 +47,7 @@ GROUP_EMPTY="setup"
 PROD_SMOKE="auth chats tasks settings storage"
 
 # Every journey must be in exactly one group: a new journey not listed here fails loudly.
-listed=$(echo $GROUP_A $GROUP_B $GROUP_C $GROUP_D $GROUP_E $GROUP_SBX $GROUP_CODE $GROUP_KEYS $GROUP_EMPTY | tr ' ' '\n' | sort)
+listed=$(echo $GROUP_A $GROUP_B $GROUP_C $GROUP_D $GROUP_E $GROUP_SBX $GROUP_KEYS $GROUP_EMPTY | tr ' ' '\n' | sort)
 present=$(ls "$J" | sed 's/\.mjs$//' | sort)
 if [ "$listed" != "$present" ]; then
   echo "full-pass: groups and journeys/ disagree; update the GROUP_* lists:" >&2
@@ -90,8 +87,6 @@ if [ "$NO_INFRA" = 0 ]; then
   run_pass "$TAG-sbx" 3280 "--sandbox" $GROUP_SBX
   run_pass "$TAG-keys" 3380 "" $GROUP_KEYS
 fi
-# The demo agent's turns run on real time: no frozen-clock goldens for these.
-[ -z "$ARIA" ] && run_pass "$TAG-code" 3390 "--demo-agent --fake-github --local-sandbox" $GROUP_CODE
 run_pass "$TAG-empty" 3340 "--empty $FIXED" $GROUP_EMPTY
 [ -z "$ARIA" ] && run_pass "$TAG-prod" 3360 "--prod" $PROD_SMOKE
 wait

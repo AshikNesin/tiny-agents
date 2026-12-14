@@ -53,7 +53,7 @@ export type Restart =
   | "browser"
   | "computer"
   | "capabilities"
-  | "codeWorkers";
+  | "t3code";
 
 interface CoreOptionDef extends PlaceOptionDef {
   feature: OptionCard;
@@ -176,7 +176,46 @@ const OPTIONS: Record<OptionKey, CoreOptionDef> = {
     hint: "Counts a watch's looks, follow-ups and suggestions a bot starts itself, across all bots. Past it they wait for you until tomorrow. Empty uses 20.",
     placeholder: "20",
   },
+  t3codeUrl: {
+    problem: (value) =>
+      /^https?:\/\/\S+$/.test(value)
+        ? undefined
+        : "Enter a URL that starts with http:// or https://.",
+    feature: "t3code",
+    restarts: ["t3code"],
+    label: "T3 Code server URL",
+    hint: "The address of your T3 Code server, or the MCP URL its Settings, Sharing & access copies.",
+    placeholder: "https://t3.example.com",
+  },
+  t3codeToken: {
+    secret: true,
+    feature: "t3code",
+    restarts: ["t3code"],
+    label: "T3 Code access token",
+    hint: "Filled in by Sign in. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
+  },
+  t3codeOrchestratorThread: {
+    problem: (value) =>
+      /^\S+$/.test(value) ? undefined : "Enter one T3 Code thread id, with no spaces.",
+    feature: "t3code",
+    restarts: ["t3code"],
+    label: "Orchestrator thread id",
+    hint: "The id of the T3 Code thread that takes your coding work, such as your Chief of Staff thread. Every request is queued there and its result comes back as structured output.",
+    placeholder: "9ed47e88-af89-4260-a71b-bc0aa0c5456e",
+  },
 };
+
+export const HIDDEN_SECRETS: Readonly<Record<string, OptionDef>> = {
+  t3codeSignIn: { secret: true },
+};
+
+export function readHiddenSecret(key: keyof typeof HIDDEN_SECRETS & string): string | undefined {
+  return safeStored(key, HIDDEN_SECRETS[key]!);
+}
+
+export function saveHiddenSecret(key: keyof typeof HIDDEN_SECRETS & string, value: string): void {
+  saveSetting(key, HIDDEN_SECRETS[key]!, value);
+}
 
 const ROW_PREFIX = "OPTION:";
 

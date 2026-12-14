@@ -37,20 +37,13 @@ export interface ChatToolCall {
   approval?: "approved" | "denied" | "auto" | "yolo" | "refused";
   limit?: RunLimit;
   exitCode?: number;
-  diff?: { path: string; diff: string };
   expiresAt?: number;
   vault?: ChatVaultUse;
   credentials?: ChatCredentialRequest;
   takeover?: { status: "pending" | "released" | "expired"; reason: string };
   sources?: { url: string; title: string }[];
   image?: true;
-  code?: {
-    threadId: string;
-    harness: string;
-    title: string | null;
-    cwd: string | null;
-    url: string;
-  };
+  code?: { id: string; title: string; repo: string | null };
   questions?: OwnerQuestion[];
   answers?: OwnerAnswer[];
   artifact?: ChatArtifactRef;

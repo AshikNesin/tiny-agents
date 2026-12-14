@@ -63,10 +63,6 @@ export function onTasksChanged(listener: () => void): () => void {
   return () => tasksListeners.delete(listener);
 }
 
-export function chatBots(bots: readonly BotListEntry[], owner: boolean): BotListEntry[] {
-  return owner ? bots.filter((bot) => !bot.projectId) : [...bots];
-}
-
 export const useBotsStore = create<BotsState>((set, get) => {
   const list = latestList<BotListEntry>((bots) => set({ bots, loading: false }));
   const patchBots = (apply: (bot: BotListEntry) => BotListEntry) => {

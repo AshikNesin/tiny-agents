@@ -8,7 +8,7 @@ import { pastChatStore } from "./past-chats.store";
 
 export const pastChatsPlugin: AppPlugin = definePlugin({
   id: "past-chats",
-  defaults: { bots: ["past-chats"], projectBots: ["past-chats"] },
+  defaults: { bots: ["past-chats"] },
   toolsets: () => [createPastChatsToolkit(pastChatStore)],
   start({ runtime }) {
     const sync = createChatLogSync(runtime);

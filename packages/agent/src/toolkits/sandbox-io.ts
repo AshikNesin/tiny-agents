@@ -35,7 +35,7 @@ export function sandboxOrThrow(
 
 const OUTPUT_BYTES = 60_000;
 export const OUTPUT_CHARS = 30_000;
-export const DEFAULT_FILE_BYTES = 1_000_000;
+const DEFAULT_FILE_BYTES = 1_000_000;
 export const DEFAULT_READ_LINES = 2000;
 
 export function middleOutTruncate(text: string, maxChars: number, logPath?: string): string {

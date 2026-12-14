@@ -13,6 +13,10 @@ of the same scenes:
 `STORYBOARD.md` is the story, `SPEC.md` the numbers the scenes are built to,
 `CAST.md` the sample data, `REVIEW.md` what was checked and what was not.
 
+The film was made before coding moved to T3 Code. Its second beat
+(`s02-code`, `v02-code`) shows the Code page, which the app no longer has;
+`snap/NOTES-code.md` says what that means for the saved states.
+
 ## What is on screen
 
 Everything inside the film's "screen" is the app's own markup and stylesheet,

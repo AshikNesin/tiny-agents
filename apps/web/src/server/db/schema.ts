@@ -19,12 +19,11 @@ import type { TaskStatus } from "../../shared/machines/task";
 import type { RoutineAction, RoutineTrigger } from "../../shared/api/routines";
 import type { Autonomy } from "../../shared/autonomy";
 import type { CheckinOutcome, SelfStartKind } from "../../shared/checkin";
-import type { CodeEngine, TaskOrigin } from "../../shared/task-state";
+import type { TaskOrigin } from "../../shared/task-state";
 
 import { bool, createdAt, id, ms } from "./schema.columns";
-import { codeProjects } from "./schema.code";
 
-export * from "./schema.code";
+export * from "./schema.handoffs";
 export * from "./schema.artifacts";
 export * from "./schema.past-chats";
 export * from "./schema.assistants";
@@ -52,7 +51,6 @@ export const tasks = sqliteTable(
     closeProposed: bool("close_proposed").notNull().default(false),
     held: bool("held").notNull().default(false),
     rank: integer("rank").notNull().default(0),
-    codeEngine: text("code_engine").$type<CodeEngine>().notNull().default("auto"),
     hookTokenHash: text("hook_token_hash").unique(),
     hookMadeAt: ms("hook_made_at"),
     ...timestamps,
@@ -87,9 +85,6 @@ export const bots = sqliteTable("bots", {
   memoryTidiedAt: ms("memory_tidied_at"),
   pinnedAt: ms("pinned_at"),
   browserProfile: text("browser_profile").$type<"shared" | "own">().notNull().default("shared"),
-  projectId: text("project_id")
-    .unique()
-    .references((): AnySQLiteColumn => codeProjects.id, { onDelete: "set null" }),
   ...timestamps,
 });
 

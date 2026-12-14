@@ -41,11 +41,7 @@ import groot.kit.theme.S
 import groot.mobile.data.BotsState
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.BotListEntry
-import groot.mobile.data.api.CodeThreadSummary
 import groot.mobile.data.api.SessionUser
-import groot.mobile.data.code.ActiveRow
-import groot.mobile.data.code.activeList
-import groot.mobile.data.code.starterOf
 import groot.mobile.navigation.Routes
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
@@ -79,14 +75,15 @@ fun AppDrawer(
     onNavigate: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    threads: List<CodeThreadSummary>? = null,
     now: () -> Long = System::currentTimeMillis,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val searching = query.isNotBlank()
-    val active = activeList(bots.sorted, if (bots.role == ViewerRole.Owner) threads.orEmpty() else emptyList())
-    val shown = if (searching) bots.sorted.filter { it.name.contains(query.trim(), ignoreCase = true) } else active.idleBots
-    val groups = if (searching) emptyList() else listOf("Needs you" to active.needsYou, "Working" to active.working).filter { it.second.isNotEmpty() }
+    val needsYou = bots.sorted.filter { it.needsYou }.sortedByDescending { it.lastActivityAt }
+    val working = bots.sorted.filter { it.replying && !it.needsYou }.sortedByDescending { it.lastActivityAt }
+    val idle = bots.sorted.filter { !it.needsYou && !it.replying }
+    val shown = if (searching) bots.sorted.filter { it.name.contains(query.trim(), ignoreCase = true) } else idle
+    val groups = if (searching) emptyList() else listOf("Needs you" to needsYou, "Working" to working).filter { it.second.isNotEmpty() }
     Column(
         modifier
             .width(Dims.drawerWidth)
@@ -118,11 +115,8 @@ fun AppDrawer(
             }
             for ((label, rows) in groups) {
                 item(key = "label-$label") { SectionLabel(label, Modifier.padding(start = S.sm, top = S.xs)) }
-                items(rows, key = { row -> activeKey(row) }) { row ->
-                    when (row) {
-                        is ActiveRow.OfBot -> BotRow(bot = row.bot, selected = row.bot.id == selectedBotId, now = now, onClick = { onSelectBot(row.bot.id) })
-                        is ActiveRow.OfThread -> DrawerThreadRow(row.thread) { onNavigate(Routes.codeThread(row.thread.id)) }
-                    }
+                items(rows, key = { it.id }) { bot ->
+                    BotRow(bot = bot, selected = bot.id == selectedBotId, now = now, onClick = { onSelectBot(bot.id) })
                 }
             }
             if (shown.isNotEmpty()) {
@@ -179,11 +173,6 @@ fun AppDrawer(
     }
 }
 
-private fun activeKey(row: ActiveRow): String = when (row) {
-    is ActiveRow.OfBot -> row.bot.id
-    is ActiveRow.OfThread -> "thread-${row.thread.id}"
-}
-
 @Composable
 private fun DrawerNavRow(icon: ImageVector, label: String, badge: Int, onClick: () -> Unit) {
     Row(
@@ -218,40 +207,6 @@ private fun NeedsYouPill(count: Int) {
             color = Accents.warning,
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun DrawerThreadRow(row: CodeThreadSummary, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = Dims.iconButton)
-            .clip(RoundedCornerShape(Dims.fieldRadius))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = S.sm, vertical = S.xs),
-        horizontalArrangement = Arrangement.spacedBy(S.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StatusDot(if (row.working) Accents.info else Accents.warning)
-        Text(
-            row.title.ifBlank { "Untitled" },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (row.unread) FontWeight.Medium else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        val note = if (row.statusReason == "asks you") "asks you" else starterOf(row)
-        if (note != null) {
-            Text(
-                note,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

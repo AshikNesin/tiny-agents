@@ -78,7 +78,7 @@ export function PageKeys({
   );
 }
 
-export function Kbd({ keys, className }: { keys: string; className?: string }) {
+function Kbd({ keys, className }: { keys: string; className?: string }) {
   const mac = useIsMac();
   const caps =
     isLetter(keys) && keys === keys.toUpperCase() ? ["⇧", keys] : formatShortcut(keys, mac);

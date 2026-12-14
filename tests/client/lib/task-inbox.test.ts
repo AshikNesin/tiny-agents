@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  botLine,
-  inboxSections,
-  needsYouCount,
-  originLine,
-  reviewLine,
-  taskLine,
-} from "@/lib/task-inbox";
+import { botLine, inboxSections, needsYouCount, originLine, taskLine } from "@/lib/task-inbox";
 import { briefOf } from "../../../apps/web/src/shared/brief";
-import type { ThreadSummary } from "@/lib/code/api";
 import type { BotListEntry } from "../../../apps/web/src/shared/api/bots";
-import type { FindingView, PullReviewView } from "../../../apps/web/src/shared/api/reviews";
 import type { Task } from "../../../apps/web/src/shared/api/tasks";
+import { handoff } from "../fakes/handoff";
 
 function task(id: string, overrides: Partial<Task> = {}): Task {
   return {
@@ -32,7 +24,6 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     trouble: null,
     waitingFor: null,
     closeProposed: false,
-    codeEngine: "auto",
     waits: { approvals: 0, questions: 0 },
     code: [],
     ...overrides,
@@ -54,69 +45,12 @@ function bot(id: string, overrides: Partial<BotListEntry> = {}): BotListEntry {
     approvals: 0,
     questions: 0,
     pinnedAt: null,
-    projectId: null,
-    ...overrides,
-  };
-}
-
-const thread = (id: string, extra: Partial<ThreadSummary> = {}): ThreadSummary => ({
-  id,
-  instanceId: "fake",
-  kind: "fake",
-  nativeId: id,
-  title: id,
-  cwd: null,
-  model: null,
-  parentId: null,
-  createdAt: "2026-12-01T00:00:00Z",
-  updatedAt: "2026-12-01T00:00:00Z",
-  working: false,
-  archived: false,
-  cursor: 0,
-  ...extra,
-});
-
-const finding = (id: string, state: FindingView["state"]): FindingView => ({
-  id,
-  severity: "bug",
-  title: id,
-  body: "",
-  path: "a.ts",
-  line: 1,
-  state,
-});
-
-function review(id: string, overrides: Partial<PullReviewView> = {}): PullReviewView {
-  return {
-    id,
-    key: `acme/site#12`,
-    projectId: "p1",
-    repo: "acme/site",
-    number: 12,
-    url: "https://example.test/acme/site/pull/12",
-    title: id,
-    author: "priya",
-    headRef: "fix",
-    baseRef: "main",
-    headSha: "abc",
-    fromFork: false,
-    mine: false,
-    reviewedSha: null,
-    threadId: null,
-    codingThreadId: null,
-    worktreeThreadId: null,
-    assistant: null,
-    archived: false,
-    updatedAt: "2026-12-01T00:00:00.000Z",
-    brief: null,
-    reviewing: false,
-    findings: [],
     ...overrides,
   };
 }
 
 describe("inboxSections", () => {
-  it("merges tasks, bots and code threads into one list, most urgent section first", () => {
+  it("merges tasks, bots and hand-offs that ask into one list, most urgent section first", () => {
     const sections = inboxSections(
       [
         task("own", { state: "todo", bot: null, conversationId: null, status: "todo" }),
@@ -128,14 +62,16 @@ describe("inboxSections", () => {
       ],
       [bot("quiet"), bot("approver", { approvals: 1 }), bot("typing", { replying: true })],
       [
-        thread("pr", { status: { group: "needs-you", reason: "asks you" } }),
-        thread("merged", { status: { group: "done", reason: "merged" } }),
+        handoff("asks", { status: "needs_user", question: "Which branch?" }),
+        handoff("in-task", { status: "needs_user", inTask: true }),
+        handoff("working", { status: "running" }),
+        handoff("finished", { status: "done" }),
       ],
-      [],
+      null,
     );
 
     expect(sections.map((section) => [section.label, section.rows.map((row) => row.key)])).toEqual([
-      ["Needs you", ["task-asks", "bot-approver", "thread-pr"]],
+      ["Needs you", ["task-asks", "bot-approver", "handoff-asks"]],
       ["Ready for review", ["task-reported"]],
       ["Working", ["task-running", "bot-typing"]],
       ["Waiting", ["task-parked"]],
@@ -155,7 +91,7 @@ describe("inboxSections", () => {
       ],
       [],
       [],
-      [],
+      null,
     );
 
     expect(sections.map((section) => section.rows.map((row) => row.key))).toEqual([
@@ -165,7 +101,16 @@ describe("inboxSections", () => {
   });
 
   it("counts nothing as needing you when that section is empty", () => {
-    expect(needsYouCount(inboxSections([task("running")], [], [], []))).toBe(0);
+    expect(needsYouCount(inboxSections([task("running")], [], [], null))).toBe(0);
+  });
+
+  it("asks for a new T3 Code sign-in under Needs you when its sign-in ran out", () => {
+    const sections = inboxSections([], [], [], { at: "2026-12-01T00:00:00.000Z" });
+
+    expect(sections.map((section) => [section.label, section.rows.map((row) => row.kind)])).toEqual(
+      [["Needs you", ["t3code_sign_in"]]],
+    );
+    expect(needsYouCount(sections)).toBe(1);
   });
 });
 
@@ -188,17 +133,26 @@ describe("taskLine", () => {
     );
   });
 
-  it("names the code run while one is going", () => {
+  it("names the hand-off T3 Code is working on", () => {
     expect(
       taskLine(
         task("t", {
           code: [
-            { threadId: "pi:1", title: "Earlier fix", running: false, attention: null },
-            { threadId: "t3code:2", title: "Rework billing", running: true, attention: null },
+            handoff("h1", { title: "Earlier fix", status: "done" }),
+            handoff("h2", { title: "Rework billing", status: "running" }),
           ],
         }),
       ),
-    ).toBe("Coding: Rework billing");
+    ).toBe("T3 Code: Rework billing");
+  });
+
+  it("shows what a hand-off asks, or why it was never sent", () => {
+    const asks = handoff("h1", { status: "needs_user", question: "Which branch?\nmain or next" });
+    expect(taskLine(task("t", { state: "needs_you", code: [asks] }))).toBe("Which branch?");
+    const unsent = handoff("h2", { status: "unsent", summary: "T3 Code is not set up." });
+    expect(taskLine(task("t", { state: "needs_you", code: [unsent] }))).toBe(
+      "T3 Code is not set up.",
+    );
   });
 
   it("names the bot at work and who the task waits on", () => {
@@ -254,32 +208,6 @@ describe("botLine", () => {
       briefOf([task("n1", { state: "needs_you" }), task("n2", { state: "needs_you" })], now),
     ).toBe("2 need you");
     expect(briefOf([task("w", { state: "working" })], now)).toBe("");
-  });
-
-  it("lists open pull request reviews, and leaves archived ones out", () => {
-    const sections = inboxSections(
-      [],
-      [],
-      [],
-      [review("ready"), review("reading", { reviewing: true }), review("old", { archived: true })],
-    );
-
-    expect(sections.map((section) => [section.label, section.rows.map((row) => row.key)])).toEqual([
-      ["Ready for review", ["review-ready"]],
-      ["Working", ["review-reading"]],
-    ]);
-  });
-
-  it("says what a review found and whose pull request it is", () => {
-    expect(reviewLine(review("r"))).toBe("acme/site#12 by priya");
-    expect(reviewLine(review("r", { reviewing: true }))).toBe("Reading acme/site#12 by priya");
-    expect(
-      reviewLine(
-        review("r", {
-          findings: [finding("a", "open"), finding("b", "open"), finding("c", "dismissed")],
-        }),
-      ),
-    ).toBe("2 findings to look at · acme/site#12 by priya");
   });
 
   it("briefs watches apart from work that waits on someone else", () => {

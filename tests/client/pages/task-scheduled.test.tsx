@@ -35,7 +35,6 @@ const helperBot: BotListEntry = {
   approvals: 0,
   questions: 0,
   pinnedAt: null,
-  projectId: null,
 };
 
 const routine: Routine = {

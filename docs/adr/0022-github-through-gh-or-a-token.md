@@ -1,6 +1,6 @@
 # 0022 — GitHub through `gh` or a vault token; the app publishes
 
-- Status: accepted (amends [0015](0015-one-secrets-subsystem.md): a new `github` sink)
+- Status: **reverted** by the move to T3 Code only ([Code](../features/code.md)); before that accepted (amends [0015](0015-one-secrets-subsystem.md): a new `github` sink)
 - Date: 2026-11-16
 - Design: issue #297 (revision 3), phase 3, open questions 2 and 3
 

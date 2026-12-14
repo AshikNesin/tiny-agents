@@ -2,14 +2,46 @@ package groot.mobile.data.api
 
 import org.json.JSONObject
 
-data class TaskCodeRun(val threadId: String, val title: String, val running: Boolean, val attention: String?) {
+data class HandoffThread(val link: String, val threadId: String)
+
+data class HandoffPullRequest(val url: String, val state: String)
+
+data class CodeHandoff(
+    val id: String,
+    val title: String,
+    val repo: String?,
+    val status: String,
+    val summary: String?,
+    val question: String?,
+    val threads: List<HandoffThread>,
+    val pullRequests: List<HandoffPullRequest>,
+    val botId: String,
+    val botName: String,
+    val conversationId: String?,
+    val inTask: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+) {
     companion object {
-        fun from(json: JSONObject) = TaskCodeRun(
-            threadId = json.string("threadId"),
-            title = json.string("title"),
-            running = json.bool("running"),
-            attention = json.stringOrNull("attention"),
-        )
+        fun from(json: JSONObject): CodeHandoff {
+            val bot = json.objOrNull("bot")
+            return CodeHandoff(
+                id = json.string("id"),
+                title = json.string("title"),
+                repo = json.stringOrNull("repo"),
+                status = json.string("status"),
+                summary = json.stringOrNull("summary"),
+                question = json.stringOrNull("question"),
+                threads = json.arr("threads").mapObjects { HandoffThread(it.string("link"), it.string("threadId")) },
+                pullRequests = json.arr("pullRequests").mapObjects { HandoffPullRequest(it.string("url"), it.string("state")) },
+                botId = bot?.string("id").orEmpty(),
+                botName = bot?.string("name").orEmpty(),
+                conversationId = json.stringOrNull("conversationId"),
+                inTask = json.bool("inTask"),
+                createdAt = json.instant("createdAt"),
+                updatedAt = json.instant("updatedAt"),
+            )
+        }
     }
 }
 
@@ -31,10 +63,9 @@ data class OwnerTask(
     val trouble: String? = null,
     val waitingFor: String? = null,
     val closeProposed: Boolean = false,
-    val codeEngine: String = "auto",
     val approvals: Int = 0,
     val questions: Int = 0,
-    val code: List<TaskCodeRun> = emptyList(),
+    val code: List<CodeHandoff> = emptyList(),
 ) {
     companion object {
         fun from(json: JSONObject): OwnerTask {
@@ -59,10 +90,9 @@ data class OwnerTask(
                 trouble = json.stringOrNull("trouble"),
                 waitingFor = json.stringOrNull("waitingFor"),
                 closeProposed = json.bool("closeProposed"),
-                codeEngine = json.string("codeEngine", "auto"),
                 approvals = waits?.int("approvals") ?: 0,
                 questions = waits?.int("questions") ?: 0,
-                code = json.arr("code").mapObjects(TaskCodeRun::from),
+                code = json.arr("code").mapObjects(CodeHandoff::from),
             )
         }
     }

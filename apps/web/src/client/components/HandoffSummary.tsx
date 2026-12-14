@@ -1,0 +1,165 @@
+import { useState, type FormEvent } from "react";
+import { ExternalLink } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@groot/ui/button";
+import { Input } from "@groot/ui/input";
+import { monoClass } from "@groot/ui";
+import { cn } from "@groot/ui/lib/utils";
+import type { CodeHandoff, HandoffPullState } from "../../shared/api/t3code";
+import { handoffStatusLabels } from "../../shared/machines/handoff";
+import { errorMessage } from "../lib/errors";
+import { handoffLink } from "../lib/handoff-link";
+import { isOpenHandoff, useHandoffActions } from "../queries/t3code";
+import { MachineStatusBadge } from "./MachineStatusBadge";
+
+const PULL_STATE: Record<HandoffPullState, string> = {
+  open: "Open",
+  draft: "Draft",
+  merged: "Merged",
+  closed: "Closed",
+};
+
+const LINK =
+  "hover:text-foreground inline-flex min-w-0 items-center gap-1 underline-offset-2 hover:underline";
+
+function OutLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={LINK}>
+      <span className="truncate">{children}</span>
+      <ExternalLink className="size-3 shrink-0" aria-hidden />
+    </a>
+  );
+}
+
+export function HandoffHeading({
+  title,
+  repo,
+  by,
+  status,
+}: {
+  title: string;
+  repo: string | null;
+  by?: string;
+  status?: CodeHandoff["status"];
+}) {
+  const where = [by, repo].filter(Boolean).join(" · ");
+  return (
+    <div className="min-w-0">
+      <p className="flex min-w-0 items-center gap-2 text-sm">
+        <span className="truncate font-medium">{title}</span>
+        {status && <MachineStatusBadge status={status} labels={handoffStatusLabels} />}
+      </p>
+      {where && (
+        <p className={cn("text-muted-foreground truncate text-xs", !by && monoClass)}>{where}</p>
+      )}
+    </div>
+  );
+}
+
+function handoffNote(handoff: CodeHandoff): string | null {
+  if (handoff.status === "needs_user") return handoff.question;
+  if (handoff.status === "unsent") return handoff.summary;
+  return null;
+}
+
+export function HandoffSummary({
+  handoff,
+  by,
+  actions = false,
+}: {
+  handoff: CodeHandoff;
+  by?: string;
+  actions?: boolean;
+}) {
+  const note = handoffNote(handoff);
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5" data-handoff={handoff.id}>
+      <HandoffHeading title={handoff.title} repo={handoff.repo} by={by} status={handoff.status} />
+      {note && <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{note}</p>}
+      {(handoff.threads.length > 0 || handoff.pullRequests.length > 0) && (
+        <ul className="text-muted-foreground flex min-w-0 flex-col gap-0.5 text-xs">
+          {handoff.threads.map((thread) => {
+            const link = handoffLink(thread.link);
+            return (
+              <li key={thread.threadId} className="flex min-w-0">
+                {link.href ? (
+                  <OutLink href={link.href}>{link.text}</OutLink>
+                ) : (
+                  <span className="[overflow-wrap:anywhere] select-text">{link.text}</span>
+                )}
+              </li>
+            );
+          })}
+          {handoff.pullRequests.map((pull) => (
+            <li key={pull.url} className="flex min-w-0 items-center gap-2">
+              <OutLink href={pull.url}>{pull.url.replace(/^https?:\/\//, "")}</OutLink>
+              <span className="shrink-0">{PULL_STATE[pull.state]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {actions && isOpenHandoff(handoff) && <HandoffActions handoff={handoff} />}
+    </div>
+  );
+}
+
+function HandoffActions({ handoff }: { handoff: CodeHandoff }) {
+  const { reply, stop } = useHandoffActions();
+  const [text, setText] = useState("");
+  const busy = reply.isPending || stop.isPending;
+  const asks = handoff.status === "needs_user";
+
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    const body = text.trim();
+    if (!body) return;
+    try {
+      await reply.mutateAsync({ id: handoff.id, text: body });
+      setText("");
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to send your reply to T3 Code"));
+    }
+  };
+  const end = async () => {
+    try {
+      await stop.mutateAsync(handoff.id);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to stop the hand-off"));
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(event) => void send(event)}
+      aria-label={`Reply to ${handoff.title}`}
+      className="flex min-w-0 items-center gap-2 pt-1"
+    >
+      {asks && (
+        <>
+          <Input
+            aria-label="Your reply"
+            placeholder="Reply to T3 Code"
+            autoComplete="off"
+            className="min-w-0 flex-1"
+            value={text}
+            disabled={busy}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <Button type="submit" size="sm" disabled={busy || !text.trim()}>
+            Reply
+          </Button>
+        </>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={busy}
+        aria-label={`Stop ${handoff.title}`}
+        onClick={() => void end()}
+      >
+        Stop
+      </Button>
+    </form>
+  );
+}

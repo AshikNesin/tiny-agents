@@ -110,18 +110,6 @@ describe("Model catalog", () => {
     expect(set.roleIsSet("vision")).toBe(false);
   });
 
-  it("starts a native Code thread on its own role, else the bot default", () => {
-    expect(catalogOf(base).catalog.forRole("code_default")?.id).toBe("sonnet");
-
-    const followsBots = catalogOf({ ...base, roles: { bot_default: "gpt" } }).catalog;
-    expect(followsBots.forRole("code_default")?.id).toBe("gpt");
-    expect(followsBots.roleIsSet("code_default")).toBe(false);
-
-    const own = catalogOf({ ...base, roles: { bot_default: "gpt", code_default: "sonnet" } });
-    expect(own.catalog.forRole("code_default")?.id).toBe("sonnet");
-    expect(own.catalog.roleIsSet("code_default")).toBe(true);
-  });
-
   it("skips a role whose model can't run", () => {
     const { catalog } = catalogOf({ ...base, roles: { bot_default: "gpt-old" } });
     expect(catalog.forRole("bot_default")?.id).toBe("sonnet");

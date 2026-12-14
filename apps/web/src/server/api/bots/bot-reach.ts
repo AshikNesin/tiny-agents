@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { botConnections, bots, botSkills, connections, db, skills } from "../../db";
 
 export type ReachKind = "connections" | "skills";
@@ -14,16 +14,12 @@ interface Item {
   allBots: boolean;
 }
 
-function takesShared(bot: { projectId: string | null }): boolean {
-  return bot.projectId === null;
+function reaches(item: Item, link: Link | undefined): boolean {
+  return link ? link.enabled : item.allBots;
 }
 
-function reaches(item: Item, shared: boolean, link: Link | undefined): boolean {
-  return link ? link.enabled : item.allBots && shared;
-}
-
-function overrideFor(item: Item, shared: boolean, wanted: boolean): boolean | undefined {
-  return wanted === (item.allBots && shared) ? undefined : wanted;
+function overrideFor(item: Item, wanted: boolean): boolean | undefined {
+  return wanted === item.allBots ? undefined : wanted;
 }
 
 async function linksOf(kind: ReachKind, where: { botId?: string; itemId?: string }) {
@@ -62,13 +58,16 @@ async function itemsOf(kind: ReachKind): Promise<Item[]> {
   return db.select({ id: table.id, allBots: table.allBots }).from(table);
 }
 
-async function sharedBots(): Promise<Map<string, boolean>> {
-  const rows = await db.select({ id: bots.id, projectId: bots.projectId }).from(bots);
-  return new Map(rows.map((row) => [row.id, takesShared(row)]));
+async function botIds(): Promise<string[]> {
+  const rows = await db
+    .select({ id: bots.id })
+    .from(bots)
+    .orderBy(asc(bots.createdAt), sql`rowid`);
+  return rows.map((row) => row.id);
 }
 
 export async function itemBotIds(kind: ReachKind, items: Item[]): Promise<Map<string, string[]>> {
-  const shared = await sharedBots();
+  const all = await botIds();
   const links = await linksOf(kind, {});
   const byItem = new Map<string, Map<string, Link>>();
   for (const link of links) {
@@ -79,25 +78,20 @@ export async function itemBotIds(kind: ReachKind, items: Item[]): Promise<Map<st
   return new Map(
     items.map((item) => [
       item.id,
-      [...shared]
-        .filter(([botId, isShared]) => reaches(item, isShared, byItem.get(item.id)?.get(botId)))
-        .map(([botId]) => botId),
+      all.filter((botId) => reaches(item, byItem.get(item.id)?.get(botId))),
     ]),
   );
 }
 
-export type Reacher = { id: string; projectId: string | null } | "code-thread";
+export interface Reacher {
+  id: string;
+}
 
 async function reached<T extends Item>(kind: ReachKind, reacher: Reacher, items: T[]) {
-  if (reacher === "code-thread") {
-    const botIds = await itemBotIds(kind, items);
-    return items.filter((item) => item.allBots || (botIds.get(item.id)?.length ?? 0) > 0);
-  }
-  const shared = takesShared(reacher);
   const links = new Map(
     (await linksOf(kind, { botId: reacher.id })).map((link) => [link.itemId, link]),
   );
-  return items.filter((item) => reaches(item, shared, links.get(item.id)));
+  return items.filter((item) => reaches(item, links.get(item.id)));
 }
 
 export async function reachedConnections(reacher: Reacher) {
@@ -146,14 +140,13 @@ function writeLinks(kind: ReachKind, scope: { botId?: string; itemId?: string },
 
 export async function setBotReach(
   kind: ReachKind,
-  bot: { id: string; projectId: string | null },
+  bot: Reacher,
   wanted: Iterable<string>,
 ): Promise<void> {
-  const shared = takesShared(bot);
   const on = new Set(wanted);
   const rows: Link[] = [];
   for (const item of await itemsOf(kind)) {
-    const enabled = overrideFor(item, shared, on.has(item.id));
+    const enabled = overrideFor(item, on.has(item.id));
     if (enabled !== undefined) rows.push({ botId: bot.id, itemId: item.id, enabled });
   }
   writeLinks(kind, { botId: bot.id }, rows);
@@ -165,13 +158,13 @@ export async function setItemReach(
   wanted: Iterable<string>,
 ): Promise<string[]> {
   const before = (await itemBotIds(kind, [item])).get(item.id) ?? [];
-  const shared = await sharedBots();
+  const all = await botIds();
   const on = new Set(wanted);
   const table = kind === "connections" ? connections : skills;
   await db.update(table).set({ allBots: item.allBots }).where(eq(table.id, item.id));
   const rows: Link[] = [];
-  for (const [botId, isShared] of shared) {
-    const enabled = overrideFor(item, isShared, on.has(botId));
+  for (const botId of all) {
+    const enabled = overrideFor(item, on.has(botId));
     if (enabled !== undefined) rows.push({ botId, itemId: item.id, enabled });
   }
   writeLinks(kind, { itemId: item.id }, rows);
@@ -179,13 +172,6 @@ export async function setItemReach(
   return [...new Set([...before, ...after])];
 }
 
-export async function reachBot(
-  id: string,
-): Promise<{ id: string; projectId: string | null } | undefined> {
-  const row = await db.query.bots.findFirst({
-    where: eq(bots.id, id),
-    columns: { id: true, projectId: true },
-  });
-  if (!row) return undefined;
-  return { id: row.id, projectId: row.projectId };
+export async function reachBot(id: string): Promise<Reacher | undefined> {
+  return db.query.bots.findFirst({ where: eq(bots.id, id), columns: { id: true } });
 }

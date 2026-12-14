@@ -44,7 +44,7 @@ const CORE_BOT = ["bots", "self-improve", "bot-builder", "today", "questions", "
 
 const notesPlugin: AppPlugin = definePlugin({
   id: "notes",
-  defaults: { bots: ["notes", "notes-admin"], projectBots: ["notes"] },
+  defaults: { bots: ["notes", "notes-admin"] },
 });
 
 describe("botToolkits", () => {
@@ -67,19 +67,8 @@ describe("botToolkits", () => {
     expect(botToolkits({ modelId: "gone-model" }, catalog, [])).toContain(VISION_TOOLKIT);
   });
 
-  it("gives a project chat only what plugins name for project bots, and no vault or bot builder", () => {
-    expect(
-      botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog, [notesPlugin]),
-    ).toEqual(["notes", "today", "questions", "attachments", TOOLS_TOOLKIT]);
-  });
-
-  it("gives a project chat the code toolkit, but no shell, browser or vault, from the shipped plugins", () => {
-    const project = botToolkits({ modelId: "vision-model", projectId: "p1" }, catalog);
-    expect(project).toContain("code");
-    expect(project).not.toContain("project");
-    expect(project).not.toContain("sandbox");
-    expect(project).not.toContain("browser");
-    expect(project).not.toContain("vault");
+  it("gives every bot the code toolkit from the shipped plugins", () => {
+    expect(botToolkits({ modelId: "vision-model" }, catalog)).toContain("code");
   });
 
   it("adds each linked connection", () => {

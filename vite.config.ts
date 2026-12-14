@@ -49,10 +49,6 @@ const aliases = [
     replacement: path.resolve(packagesDir, "agent/src/wire.ts"),
   },
   {
-    find: "@tiny-agents/code/contracts",
-    replacement: path.resolve(packagesDir, "code/src/contracts/index.ts"),
-  },
-  {
     find: /^@novnc\/novnc$/,
     replacement: createRequire(path.resolve(packagesDir, "live-view/package.json")).resolve(
       "@novnc/novnc",
@@ -239,9 +235,6 @@ export default defineConfig({
           "packages/ui/vendor/fluid/ask-user-questions.tsx",
           "apps/web/src/client/components/ui/code-block.tsx",
           "apps/web/src/client/components/vault/PolicyForm.tsx",
-          "apps/web/src/client/pages/code/CodeSettings.tsx",
-          "apps/web/src/client/pages/code/Composer.tsx",
-          "apps/web/src/client/pages/code/DiffWorkspace.tsx",
           "apps/web/src/client/pages/skills/Skills.tsx",
           "apps/web/src/client/pages/terminal/TerminalView.tsx",
           "packages/shell/src/pages/settings/SettingsSearch.tsx",
