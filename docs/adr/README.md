@@ -114,6 +114,7 @@ that the code alone cannot show.
 | 0096 | [Action classes, watch webhooks, and check-ins that read the repository](0096-action-classes-watch-hooks-and-repository-check-ins.md)                       | accepted (builds on 0090, 0092, 0093)                          |
 | 0097 | [A task's thread is drawn by the chat's own transcript and composer](0097-a-task-thread-is-drawn-by-the-chat.md)                                            | accepted (amends 0088, 0089)                                   |
 | 0098 | [The Code app, the Routines and Traces pages, past chats and the bot's tool settings are removed](0098-remove-the-old-surfaces.md)                          | accepted (amends 0039, 0074, 0086, 0093, 0097)                 |
+| 0099 | [An artifact opens beside the conversation, and the URL names it](0099-an-artifact-opens-beside-the-conversation.md)                                        | accepted (builds on 0053, 0083, 0097)                          |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                    |
 

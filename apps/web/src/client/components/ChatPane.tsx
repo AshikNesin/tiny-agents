@@ -15,6 +15,7 @@ import { useViewer, viewerRole } from "../queries/viewer";
 import { BrowserPanel } from "./BrowserPanel";
 import { ComputerPanel } from "./ComputerPanel";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
+import { useArtifactUrl } from "./artifacts/use-artifact-url";
 import { useArtifactFollow } from "./artifacts/use-artifact-follow";
 import { useArtifactPanel } from "../store/artifacts";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
@@ -74,6 +75,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const liveBrowser =
     owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
   useArtifactFollow(bot.id, messages, chat.health !== "loading");
+  useArtifactUrl();
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
   const [editing, setEditing] = useState<LastTurn | null>(null);

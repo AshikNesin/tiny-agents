@@ -26,7 +26,9 @@ import { Textarea } from "@groot/ui/textarea";
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
 import { PaneTabs } from "../PaneTabs";
+import { ArtifactSidePane } from "../../pages/code/ResizablePane";
 import { ArtifactFrame } from "./ArtifactFrame";
+import { LATEST_VERSION } from "./use-artifact-url";
 
 type View = "preview" | "source";
 
@@ -34,9 +36,6 @@ const VIEW_TABS = [
   { key: "preview", label: "Preview" },
   { key: "source", label: "Source" },
 ] as const;
-
-const PANEL_SIZING =
-  "border-border fixed inset-0 z-40 flex min-h-0 flex-col bg-background xl:static xl:z-auto xl:h-full xl:w-[min(44rem,calc(100vw-42rem))] xl:shrink-0 xl:border-l";
 
 const OP_LABEL: Record<ArtifactVersion["op"], string> = {
   create: "created",
@@ -82,7 +81,7 @@ function ArtifactPanelBody({
   useRefreshOn(requestedSeq, detail.refresh);
   const [view, setView] = useState<View>("preview");
   const artifact = detail.status === "ready" ? detail.data : undefined;
-  const seq = requestedSeq;
+  const seq = requestedSeq === LATEST_VERSION ? (artifact?.headSeq ?? 0) : requestedSeq;
   const version = useArtifactVersion(botId, artifactId, seq);
   const restore = useRestoreArtifact(botId, artifactId);
   const binary = artifact !== undefined && isBinaryArtifact(artifact.kind);
@@ -114,7 +113,7 @@ function ArtifactPanelBody({
   };
 
   return (
-    <div className={PANEL_SIZING} data-testid="artifact-panel">
+    <ArtifactSidePane label={artifact ? `Artifact: ${artifact.title}` : "Artifact"}>
       <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-3">
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
           {artifact?.title ?? "Artifact"}
@@ -234,7 +233,7 @@ function ArtifactPanelBody({
           <p className="text-muted-foreground p-4 text-sm">Loading…</p>
         )}
       </div>
-    </div>
+    </ArtifactSidePane>
   );
 }
 

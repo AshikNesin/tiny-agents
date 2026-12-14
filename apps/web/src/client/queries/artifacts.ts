@@ -19,7 +19,7 @@ export const useArtifactVersion = (botId: string, artifactId: string, seq: numbe
     ["artifacts", botId, artifactId, "version", seq],
     () => artifactsApi.version({ params: { id: botId, artifactId, seq } }),
     "Failed to load this version",
-    { staleTime: Infinity, gcTime: 5 * 60_000 },
+    { staleTime: Infinity, gcTime: 5 * 60_000, enabled: seq > 0 },
   );
 
 export function useSaveArtifact(botId: string, artifactId: string) {
