@@ -404,7 +404,7 @@ describe("the exe.dev place's settings", () => {
     }
   });
 
-  it("asks for the missing token in the sandbox, coding and code toolkits, which are not ready", async () => {
+  it("asks for the missing token in the sandbox toolkit, and leaves handing code to T3 Code ready", async () => {
     savePlaceSetting("sandboxProvider", "exedev");
     try {
       const runtime = await openAgentRuntime({
@@ -415,15 +415,13 @@ describe("the exe.dev place's settings", () => {
       const hints = Object.fromEntries(
         runtime
           .listCapabilities()
-          .filter((c) => ["sandbox", "coding", "code"].includes(c.id))
-          .map((c) => [c.id, c.setupHint]),
+          .filter((c) => ["sandbox", "code"].includes(c.id))
+          .map((c) => [c.id, c.setupHint ?? null]),
       );
       expect(hints).toEqual({
         sandbox:
           "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
-        coding:
-          "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
-        code: "The sandbox runs on exe.dev but has no API token. Add it in Settings → Features → Sandbox.",
+        code: null,
       });
     } finally {
       await closeAgentRuntime();
