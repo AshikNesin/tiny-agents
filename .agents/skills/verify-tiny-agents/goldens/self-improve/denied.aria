@@ -31,8 +31,8 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Called tool “update_instructions” · 1 failed" [expanded]
-      - button "Called tool update_instructions denied by you <duration>"
+      - button "Updated own instructions “Self-improvement e2e: append this line.” · 1 failed" [expanded]
+      - 'button "Updated own instructions Self-improvement e2e: append this line. denied by you <duration>"'
       - paragraph: "Echo: The owner denied this update_instructions call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM

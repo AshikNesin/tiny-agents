@@ -22,7 +22,7 @@ Preconditions:
 - The faux trigger `/browse 1` makes the bot call `browser_run` (through `call_tool`) once.
 - The permission is set through the API: `PATCH /api/v1/bots/<id>` with `{ toolPermissions: { browser_run: "ask" } }`.
 
-- **Card + Deny.** Set `ask`, send `/browse 1 …` → text `<bot> wants to use the browser`. `Deny` → button `Called tool “browser_run” · 1 failed`, reply `Echo: The owner denied this browser_run call…`.
+- **Card + Deny.** Set `ask`, send `/browse 1 …` → text `<bot> wants to use the browser`. `Deny` → button `Used the browser · 1 failed`, reply `Echo: The owner denied this browser_run call…`.
 - **Approve.** Send again, `Approve` → the tool runs (in a verify run it answers `No browser is installed on the server…`); permission still `ask`.
 - **Always allow.** Send again, `Always allow` → permission becomes `allow`; the next `/browse 1` shows no card.
 - **Off.** Set `off` through the API → `/browse 1` gets `Echo: Unknown tool "browser_run"…`, no card.

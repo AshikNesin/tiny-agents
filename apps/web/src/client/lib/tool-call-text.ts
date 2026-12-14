@@ -62,6 +62,7 @@ export function stepParts(
   call: ChatToolCall,
   labels: ToolLabelCatalog,
 ): { label: string; detail: string } {
+  call = { ...call, ...gatedCall(call) };
   const detail = argSummary(call);
   if (call.name === "load_skill") return { label: "Loaded a skill", detail };
   return { label: toolLabel(labels, call.name), detail };
@@ -216,7 +217,7 @@ export function approvalNote(
   const sep = note ? " · " : "";
   if (approval === "approved") return note ? `${note} · approved by you` : lead;
   if (approval === "auto") return `${lead}${sep}auto-approved`;
-  if (approval === "yolo") return `${lead}${sep}auto-approved (YOLO)`;
+  if (approval === "yolo") return `${lead}${sep}ran without asking`;
   return lead;
 }
 

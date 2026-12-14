@@ -53,9 +53,9 @@
   - text: Approval
   - combobox "Approval": Ask once per chat
   - paragraph: Approvals expire after 10 minutes.
-  - paragraph: Use in routines
-  - paragraph: Allow it in routines and messages from other bots (you're still asked when it needs approval).
-  - switch "Use in routines"
+  - paragraph: Use in schedules
+  - paragraph: Allow it in schedules and messages from other bots (you're still asked when it needs approval).
+  - switch "Use in schedules"
   - text: Bots
   - paragraph: Which bots may use it.
   - checkbox "Every bot" [checked]

@@ -182,8 +182,8 @@ export async function openRoutineTrouble(input: {
   reason: string;
 }): Promise<TaskRow> {
   const row = await createTask({
-    title: `Routine "${input.routineName}" went wrong`,
-    description: `Your routine "${input.routineName}" did not finish. Find out why, and fix it if you can.`,
+    title: `Schedule "${input.routineName}" went wrong`,
+    description: `Your schedule "${input.routineName}" did not finish. Find out why, and fix it if you can.`,
     botId: input.botId,
     origin: "schedule",
     sourceKey: routineTroubleKey(input.routineId),
@@ -276,6 +276,7 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<TaskRow 
     ...(patch.status !== undefined
       ? { status: patch.status, completedAt: completedAtOnMoveTo(patch.status) }
       : {}),
+    ...(patch.status !== undefined && patch.status !== "done" ? { closeProposed: false } : {}),
   };
   if (Object.keys(changes).length === 0) return findTask(id);
   const [row] = await db.update(tasks).set(changes).where(eq(tasks.id, id)).returning();

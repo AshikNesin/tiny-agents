@@ -43,7 +43,7 @@ export const ROLE_LABEL: Record<ModelRole, { title: string; description: string 
     description: "Pre-selected in New bot, and used by bots without a model.",
   },
   code_default: {
-    title: "New Code threads",
+    title: "Code runs",
     description: "Where the native coding agent starts. Unset: the New bots model on pi.",
   },
   memory_capture: {

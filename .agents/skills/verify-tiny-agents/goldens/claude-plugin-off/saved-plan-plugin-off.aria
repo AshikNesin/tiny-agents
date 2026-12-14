@@ -77,8 +77,8 @@
     - heading "Default models" [level=3]
     - text: Which model each feature uses. Unset ones follow their fallback. New bots Pre-selected in New bot, and used by bots without a model.
     - button "New bots": Faux / Test Model (faux) (fallback)
-    - text: "New Code threads Where the native coding agent starts. Unset: the New bots model on pi."
-    - button "New Code threads": Faux / Test Model (faux) (fallback)
+    - text: "Code runs Where the native coding agent starts. Unset: the New bots model on pi."
+    - button "Code runs": Faux / Test Model (faux) (fallback)
     - text: "Memory capture Unset: the bot's own model on pi, else the default."
     - button "Memory capture": Faux / Test Model (faux) (fallback)
     - text: "Past chat titles Unset: the bot's own model on pi, else the default."

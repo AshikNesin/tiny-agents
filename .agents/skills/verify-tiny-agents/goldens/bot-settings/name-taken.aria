@@ -27,7 +27,7 @@
     - paragraph: No skills yet. Create or import one on the Skills page.
   - region "Sharing":
     - heading "Sharing" [level=3]
-    - paragraph: "Guests you share this bot with join its chat: everyone sees every message, and the bot works for them with the tools you allowed. Vault use still waits for you, and memory is off while the bot is shared. Its current chat history is visible to them too."
+    - paragraph: "Guests you share this bot with join its chat: everyone sees every message, and the bot works for them as far as its autonomy allows. Vault use still waits for you, and memory is off while the bot is shared. Its current chat history is visible to them too."
     - paragraph: No guests yet. Add one in Settings → People.
   - button "Delete bot"
   - button "Cancel"

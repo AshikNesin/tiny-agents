@@ -31,6 +31,11 @@ export interface ApprovalEvent {
   readonly tool?: string;
 }
 
+export interface QuestionEvent {
+  readonly conversationId: number;
+  readonly taskId: number;
+}
+
 export interface Listeners {
   "message.received"?(message: IncomingMessage): unknown;
   "turn.started"?(turn: { conversationId: number }): unknown;
@@ -38,6 +43,8 @@ export interface Listeners {
   "tool.finished"?(tool: ToolFinished): unknown;
   "approval.waiting"?(approval: ApprovalEvent): unknown;
   "approval.answered"?(approval: ApprovalEvent): unknown;
+  "question.waiting"?(question: QuestionEvent): unknown;
+  "question.answered"?(question: QuestionEvent): unknown;
 }
 
 export type ListenerEvent = keyof Listeners;

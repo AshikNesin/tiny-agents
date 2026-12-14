@@ -2,15 +2,18 @@ import { Boom } from "@groot/core/errors";
 import { env } from "@groot/core/env";
 import { routeBodyLimit } from "@groot/core/middlewares/body-limit.middleware";
 import { fillPath } from "../../../shared/api/endpoint";
-import { watchHook } from "../../../shared/api/tasks";
+import { watchHook, type TaskHookData } from "../../../shared/api/tasks";
 import { reply, routes } from "../routes";
 import { fireWatchHook, rotateWatchHook, tasksHost } from "./tasks.work";
 
 const HOOK_BODY_LIMIT_BYTES = 64 * 1024;
 
-export async function watchHookUrl(id: string): Promise<string> {
-  const token = await rotateWatchHook(id);
-  return `${env.ORIGIN.replace(/\/+$/, "")}/api/v1${fillPath(watchHook.path, { token })}`;
+export async function makeWatchHook(id: string, now: Date): Promise<TaskHookData> {
+  const { token, madeAt } = await rotateWatchHook(id, now);
+  return {
+    url: `${env.ORIGIN.replace(/\/+$/, "")}/api/v1${fillPath(watchHook.path, { token })}`,
+    madeAt,
+  };
 }
 
 export const watchHookRouter = routes();

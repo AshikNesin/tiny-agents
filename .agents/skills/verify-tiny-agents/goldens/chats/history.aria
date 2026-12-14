@@ -44,7 +44,7 @@
       - paragraph: Stopped
   - button "Jump to the latest message": Scroll to end
   - paragraph: Past chat · hello fixed
-  - paragraph: Nov 6 · 7 messages · ended when you started a new chat
+  - paragraph: Nov 6 · 7 messages
   - button "Current chat"
   - button "Continue this chat"
 - region "Notifications alt+T"

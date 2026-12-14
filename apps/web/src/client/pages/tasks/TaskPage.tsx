@@ -94,6 +94,8 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 
   const allBots = useBotsStore((state) => state.bots);
   const others = chatBots(allBots, true).filter((bot) => bot.id !== task.bot?.id);
+  const codes = Boolean(allBots.find((bot) => bot.id === task.bot?.id)?.projectId);
+  const asksWhereCodeRuns = !done && (codes || task.code.length > 0);
   const move = async (botId: string) => {
     try {
       const moved = await mutations.move.mutateAsync({ id: task.id, botId });
@@ -118,7 +120,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
     const confirmed = await confirm({
       title: `Delete "${task.title}"?`,
       description: task.bot
-        ? "The task and its thread are deleted. Code it started stays in Code."
+        ? "The task and its thread are deleted. Code runs and pull requests it started are kept."
         : "The task is permanently deleted.",
       confirmLabel: "Delete",
       destructive: true,
@@ -152,7 +154,7 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
                 </SelectContent>
               </Select>
             )}
-            {task.bot && (
+            {task.bot && asksWhereCodeRuns && (
               <Select
                 value={task.codeEngine}
                 onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}

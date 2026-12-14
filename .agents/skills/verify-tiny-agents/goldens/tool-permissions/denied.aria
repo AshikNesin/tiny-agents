@@ -31,7 +31,7 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Called tool “browser_run” · 1 failed"
+      - button "Used the browser “return await page.snapshot();” · 1 failed"
       - paragraph: "Echo: The owner denied this browser_run call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM

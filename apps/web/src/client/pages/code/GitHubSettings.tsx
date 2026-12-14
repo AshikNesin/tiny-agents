@@ -33,7 +33,9 @@ function useGitHubSetupResult() {
   useEffect(() => {
     if (!result) return;
     if (result === "created") {
-      toast.success("GitHub App created. Install it on the repositories Code should reach.");
+      toast.success(
+        "GitHub App created. Install it on the repositories your code runs should reach.",
+      );
     } else if (result === "installed") {
       toast.success("GitHub App installed. Its repositories are ready for projects.");
     } else {
@@ -158,7 +160,7 @@ function GitHubApp({
     return (
       <SettingsGroup
         title="GitHub App (optional)"
-        description="Short-lived tokens instead of a stored token, pull requests opened by the App, and webhooks instead of polling. GitHub creates the App with the access Code needs; you only confirm it there."
+        description="Short-lived tokens instead of a stored token, pull requests opened by the App, and webhooks instead of polling. GitHub creates the App with the access code runs need; you only confirm it there."
       >
         <form
           className="flex flex-wrap gap-2 px-4 py-3"
@@ -193,8 +195,8 @@ function GitHubApp({
       title="GitHub App"
       description={
         app.webhooks
-          ? "GitHub sends its events here, so Code looks at a pull request within seconds."
-          : "This server's address is not public https, so GitHub sends no webhooks; Code polls."
+          ? "GitHub sends its events here, so the app looks at a pull request within seconds."
+          : "This server's address is not public https, so GitHub sends no webhooks; the app polls."
       }
     >
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">

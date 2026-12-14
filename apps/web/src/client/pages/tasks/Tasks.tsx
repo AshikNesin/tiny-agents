@@ -492,7 +492,7 @@ function InboxItem({
           icon: Code2,
           title: row.thread.title,
           line: statusLine(row.thread),
-          where: "Code",
+          where: "Code run",
         };
   return (
     <li>

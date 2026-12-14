@@ -5,6 +5,7 @@ import { stripPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
 import { AssistantMessage } from "./chat-message/AssistantMessage";
 import { PeerCard } from "./chat-message/PeerCard";
 import { UserMessage } from "./chat-message/UserMessage";
+import { WatchPromptLine } from "./chat-message/WatchPromptLine";
 
 export { PeerIncomingCard } from "./chat-message/PeerCard";
 
@@ -28,6 +29,8 @@ export function ChatMessageView({
       </div>
     );
   }
+
+  if (message.role === "user" && message.watch) return <WatchPromptLine watch={message.watch} />;
 
   if (message.role === "user") {
     const failed = message.status === "unanswered";

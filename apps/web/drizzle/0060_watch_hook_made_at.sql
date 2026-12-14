@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `hook_made_at` integer;

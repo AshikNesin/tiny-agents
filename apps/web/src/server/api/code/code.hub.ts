@@ -194,7 +194,11 @@ export function createCodeHub(options: HubOptions): CodeHub {
     watch(threadId, listener) {
       const target = this.resolve(threadId);
       if (!target) {
-        listener({ type: "error", message: "No harness serves this thread." });
+        listener({
+          type: "error",
+          message:
+            "This code run is not here: the link may be wrong, or its coding agent is not connected.",
+        });
         return () => {};
       }
       const { id } = target;

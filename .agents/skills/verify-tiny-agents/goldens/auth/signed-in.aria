@@ -16,6 +16,6 @@
   - button "Account and navigation": D Demo User
 - main:
   - paragraph: No bots yet
-  - paragraph: Every contact here is an AI agent you chat with. Pick a persona and a model, and it remembers the whole conversation.
+  - paragraph: A bot is an AI agent you chat with and hand work to. Give it a name and instructions; it takes tasks from Home and remembers the whole conversation.
   - button "Create your first bot"
 - region "Notifications alt+T"

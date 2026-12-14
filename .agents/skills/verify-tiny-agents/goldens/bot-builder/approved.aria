@@ -33,8 +33,8 @@
       - paragraph: /newbot Built Bot fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Called tool “create_bot” · 1 failed" [expanded]
-      - button "Called tool create_bot denied by you <duration>"
+      - button "Created bot “Built Bot fixed” · 1 failed" [expanded]
+      - button "Created bot Built Bot fixed denied by you <duration>"
       - paragraph: "Echo: The owner denied this create_bot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
@@ -43,8 +43,8 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Called tool “create_bot”" [expanded]
-      - button "Called tool create_bot <duration>" [expanded]
+      - button "Created bot “Built Bot fixed”" [expanded]
+      - button "Created bot Built Bot fixed <duration>" [expanded]
       - text: Input
       - code: "{ \"name\": \"create_bot\", \"arguments\": { \"name\": \"Built Bot fixed\", \"description\": \"Made by the bot-builder e2e\", \"instructions\": \"You help the owner with the bot-builder e2e.\" } }"
       - text: Output

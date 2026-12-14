@@ -29,34 +29,34 @@
       - paragraph: /browse 1 deny fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Called tool “browser_run” · 1 failed"
+      - button "Used the browser “return await page.snapshot();” · 1 failed"
       - paragraph: "Echo: The owner denied this browser_run call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 approve fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Called tool “browser_run”"
+      - button "Used the browser “return await page.snapshot();”"
       - paragraph: "Echo: Script returned:"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 always fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Called tool “browser_run”"
+      - button "Used the browser “return await page.snapshot();”"
       - paragraph: "Echo: Script returned:"
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: /browse 1 after fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Called tool “browser_run” · 1 failed"
+      - button "Used the browser “return await page.snapshot();” · 1 failed"
       - paragraph: /browse 1 off fixed
       - button "Copy message"
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Called tool “browser_run” · 1 failed"
+      - button "Used the browser “return await page.snapshot();” · 1 failed"
       - paragraph: "Echo: Unknown tool \"browser_run\". Use find_tools to discover available tool names."
       - button "Copy message"
       - time: 06:30 AM

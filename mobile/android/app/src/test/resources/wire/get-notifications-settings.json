@@ -63,8 +63,8 @@
     },
     {
       "event": "routine.succeeded",
-      "label": "Routine messages",
-      "description": "A quiet push with what a routine sent you. Runs with nothing new send none.",
+      "label": "Schedule messages",
+      "description": "A quiet push with what a schedule sent you. Runs with nothing new send none.",
       "category": "notify",
       "defaultEnabled": false
     },
@@ -77,8 +77,8 @@
     },
     {
       "event": "routine.failed",
-      "label": "Routine failed",
-      "description": "A routine started going wrong, needs you, or was paused.",
+      "label": "Schedule went wrong",
+      "description": "A schedule started going wrong, needs you, or was paused.",
       "category": "notify",
       "defaultEnabled": true
     },
