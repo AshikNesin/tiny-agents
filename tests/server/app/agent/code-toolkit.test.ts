@@ -55,13 +55,13 @@ function fakeStore() {
   const store: CodeStore = {
     workers: async () => [
       { id: "pi", label: "Native", isDefault: true },
-      { id: "amp", label: "Amp", isDefault: false },
+      { id: "t3code", label: "T3 Code", isDefault: false },
     ],
     projects: async () => [{ name: "web", repo: "acme/web" }],
     start: async (input) => {
       calls.push({ method: "start", input });
       if (input.worker === "nope") return { error: 'No worker "nope".' };
-      return record(input.worker === "amp" ? "Amp" : "Native");
+      return record(input.worker === "t3code" ? "T3 Code" : "Native");
     },
     send: async (input) => {
       calls.push({ method: "send", input });
@@ -151,9 +151,9 @@ describe("code toolkit", () => {
 
   it("starts on a named worker with a model, and says when the worker does not exist", async () => {
     const { store, calls } = fakeStore();
-    const result = await run(store, "code_start", { goal: "x", worker: "amp", model: "m1" });
-    expect(calls[0]!.input).toMatchObject({ brief: "x", worker: "amp", model: "m1" });
-    expect(result?.text).toMatch(/^Amp started/);
+    const result = await run(store, "code_start", { goal: "x", worker: "t3code", model: "m1" });
+    expect(calls[0]!.input).toMatchObject({ brief: "x", worker: "t3code", model: "m1" });
+    expect(result?.text).toMatch(/^T3 Code started/);
     const missing = await run(store, "code_start", { goal: "x", worker: "nope" });
     expect(missing).toMatchObject({ isError: true, text: 'No worker "nope".' });
   });

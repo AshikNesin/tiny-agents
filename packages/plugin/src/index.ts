@@ -2,7 +2,6 @@ import type {
   AgentHooks,
   Capability,
   ChatState,
-  HarnessPlugin,
   IncomingMessage,
   MessageAnswer,
   ModelMessage,
@@ -95,7 +94,6 @@ export interface PluginParts<Host, Surface, Tools = void, Switch extends string 
   feature?: Switch;
   defaults?: ToolsetDefaults;
   inference?(): readonly ModelProvider[];
-  harnesses?(input: Tools): readonly HarnessPlugin[];
   tools?: Omit<ToolHooks, "id">;
   messages?: {
     received?(message: IncomingMessage): MessageAnswer | void | Promise<MessageAnswer | void>;

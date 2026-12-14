@@ -17,21 +17,19 @@ worktrees), [ADR 0023](../adr/0023-auto-fix.md) (Auto-fix) and
 [ADR 0039](../adr/0039-code-threads-and-runs.md) (threads, runs, status and
 rewind).
 
-| Harness         | Instance id   | Runs on                                | Reached through                                         | Owns the transcript                        | Edit and retry a turn |
-| --------------- | ------------- | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------ | --------------------- |
-| **Claude Code** | `claude-code` | the sandbox (VM or container)          | the Claude worker's coding mode, through its SSH tunnel | Claude Code's session files on the sandbox | no                    |
-| **Native**      | `pi`          | the app, with its tools on the sandbox | the bots' agent runtime, in process                     | the agent store                            | yes                   |
+| Harness    | Instance id | Runs on                                | Reached through                     | Owns the transcript | Edit and retry a turn |
+| ---------- | ----------- | -------------------------------------- | ----------------------------------- | ------------------- | --------------------- |
+| **Native** | `pi`        | the app, with its tools on the sandbox | the bots' agent runtime, in process | the agent store     | yes                   |
 
 A control appears only when the thread's harness has its capability
 (`Capabilities` in `packages/code/src/contracts`). Shelley was a third
-harness until [ADR 0057](../adr/0057-drop-shelley.md) removed it.
+harness until [ADR 0057](../adr/0057-drop-shelley.md) removed it, and Claude
+Code one until [ADR 0102](../adr/0102-remove-claude-and-amp.md)
+did. A thread a removed harness started still lists; opening it says its
+coding agent is not connected.
 
 ## Setup
 
-- **Claude Code:** add the Claude plan account in Settings → Models, with a
-  sandbox (`SANDBOX_HOST` or `pnpm sandbox:up`), then sign in once from
-  Settings → Models → Claude plan. The app sets up the worker on the sandbox
-  ([Claude subscription](../claude-subscription.md)).
 - **Native:** a sandbox (`SANDBOX_HOST` or `pnpm sandbox:up`) and one model
   that runs on pi. Settings → Models → Default models → **New Code threads**
   picks the model a thread starts on; unset, it is the New bots model.
@@ -70,7 +68,7 @@ naming the branch and telling the agent to commit but not push.
 - `@` completes files and folders in the working directory where the harness
   can find files, and `/` hints the harness's commands, where the harness
   takes skills its skills (a pick joins the message's skills), and, for
-  Native and Claude Code, the connections and tools a thread can use (a pick
+  Native, the connections and tools a thread can use (a pick
   is a chip, named at the top of the message).
 - **+** attaches files and picks skills, where the harness takes them.
 - The model, reasoning and permission chips sit in the composer.
@@ -446,10 +444,9 @@ change ran here instead. A worker whose settings are missing is skipped.
 
 ### Outside workers
 
-Native and Claude Code run in the sandbox. Amp and T3 Code run somewhere
-else and plug in through the five-verb `CodeWorker` contract
-(`packages/code/src/contracts/worker.ts`, ADR 0084);
-`createWorkerHarness` gives each one a harness, so its tasks appear in the
+Native runs in the sandbox. T3 Code runs somewhere else and plugs in through the five-verb `CodeWorker` contract
+(`packages/code/src/contracts/worker.ts`, ADR 0084; ADR 0102 removed the
+Amp worker); `createWorkerHarness` gives each one a harness, so its tasks appear in the
 Code page with their messages and pull request.
 Their settings are under Settings, Projects, **Outside workers**, and each
 project names where the worker does its work (the project's settings,
@@ -465,9 +462,8 @@ that writes says the worker works on its own machine. Until the
 worker pushes, Changes says it has not pushed the branch yet.
 
 Each worker card shows whether its settings work, not just whether they are
-filled in. The worker's `check` makes one real call: Amp reads the metadata
-of a thread that cannot exist (a "Thread not found" answer means Amp took
-the token), and T3 Code lists one project. The card reads **Checking…**
+filled in. The worker's `check` makes one real call: T3 Code lists one
+project. The card reads **Checking…**
 until the first answer, then **Connected** or, in red, what went wrong. A
 failed check keeps the worker from new tasks. It runs again every
 `RECHECK_MS` (`worker-harness.ts`), whenever a setting is saved, and from
@@ -478,7 +474,6 @@ A worker that lists its models (`models`) and can switch a thread's model
 on `settings.modelSwitch` and passes a new thread's model to `start` and a
 later change to `configure`. T3 Code lists the models of each provider it
 runs (`orchestrator_capabilities`) and switches with `t3_thread_configure`.
-Amp does neither, so its threads use the model Amp picks.
 
 A worker whose server is an OAuth-protected MCP endpoint declares `signIn`
 on its `CodeWorkerOffer` (`plugins.ts`): which secret setting takes the token
@@ -496,8 +491,7 @@ a picker (`GET /code/projects/:project/workers/:worker/choices`) with the
 repository's checkouts marked. If the setting is empty, the first task takes
 the only checkout of the repository and saves it (`adoptBinding` in
 `code.projects.ts`); with none or several, the task is refused and the
-choices are named. Amp's personal access token reaches only thread
-endpoints, so Amp's project is typed.
+choices are named. A worker without `binding.suggest` has its project typed.
 
 ### The finish
 
@@ -590,7 +584,6 @@ points to the thread for the rest.
 
 ## Known gaps
 
-- Claude Code threads cannot edit or retry a turn.
 - A review is its own page, not a thread; the agent does not review a PR
   on its own when a review is requested.
 - Review requests from GitHub have no list in the web app; a review opens
@@ -613,15 +606,6 @@ points to the thread for the rest.
   - `Capabilities`;
   - `HarnessHost`, what the app gives drivers.
 - **Drivers:** `packages/code/src/drivers/<kind>/`:
-  - `claude-code`: the worker's coding mode (`coding.*`) on its own Worker
-    connection (`@tiny-agents/claude-worker/client`, shared with the bot
-    engine: heartbeat, reconnect, resume, restart detection), SDK messages
-    and session history normalized. Shared connections reach it as one in-process
-    SDK MCP server per connection (`appServers` in
-    `packages/claude-worker/src/coding.ts`); a call comes back to the app as a
-    `tool_call` event and runs through `claudeCodeTools`
-    (`apps/web/src/server/api/code/code.tools.ts`), answered with
-    `coding.tool_result` (ADR 0042).
   - `pi`: the native harness (below). It takes the agent runtime through
     `PiPort` (`port.ts`), normalizes its chat state, and keeps its threads in
     the app's thread index.
@@ -647,18 +631,15 @@ points to the thread for the rest.
     (never an earlier turn's answer). A steer went into the running turn, so
     that turn's answer before it still counts;
   - `endedAt` is when the harness last wrote to the turn, on its own record
-    (Claude Code's newest result, Native's newest message),
+    (Native's newest message),
     and is absent while the thread works.
 
-  `turn_ended` fires once the harness is idle (a steer Claude Code runs as
-  its own SDK turn is part of the turn it went into) and carries the outcome;
+  `turn_ended` fires once the harness is idle and carries the outcome;
   the watcher only reads it.
 
 - **App:** `apps/web/src/server/api/code/`:
-  - `code.registry.ts`: which harnesses run: Native from env, and each
-    plugin's `codeHarness` (Claude Code's is in
-    `apps/web/src/server/api/claude-code/claude-code.code.ts`, so it runs
-    only with `PLUGINS=claude-code`).
+  - `code.registry.ts`: which harnesses run: Native (the code plugin's
+    `codeHarness`) and one per plugin `codeWorker`.
   - `code.hub.ts`: starts every instance, caches the decorated lists, counts
     viewers.
   - `code.watcher.ts`: delivers hand-off finishes and sends pushes.
@@ -737,15 +718,14 @@ points to the thread for the rest.
 
 - **Git reads:** `@tiny-agents/git` (`packages/git`), one module for both
   panels and every harness (ADR 0025): the project workspace runs it over
-  SSH whatever agent works there, the Claude worker runs it next to the
-  files, and `guardSides` holds every harness's diffs to its rules. Plumbing commands only, so a read never
+  SSH whatever agent works there, and `guardSides` holds every harness's diffs to its rules. Plumbing commands only, so a read never
   rewrites the index an agent commits through; `-z` paths; untracked files
   count as added; a binary or oversized side is `unshowable`.
 
 A thread's stream (`GET /code/threads/:id/events`) starts with a snapshot.
 After that it upserts rows by id and sends partial text and state, so a
 reload or reconnect never loses or duplicates a row. When a driver may have
-missed events (the Claude worker restarts or skips ahead), its watchers start over from a fresh snapshot, followed by the
+missed events, its watchers start over from a fresh snapshot, followed by the
 streaming text if a turn is still running.
 
 ## The native harness
@@ -816,8 +796,6 @@ chat bots use, with a working directory and five coding tools.
 - **App layer:** tested against an in-memory harness
   (`tests/server/code/fake-harness.ts`) to show it never depends on a
   particular harness.
-- **Claude Code:** driven through the worker with a fake SDK. CI never
-  calls Anthropic.
 - **Native:** the driver runs on the real agent runtime with a scripted
   model (`tests/server/code/pi/`), and the tools against the fake sandbox
   SSH server (`tests/server/app/agent/coding-toolkit.test.ts`).

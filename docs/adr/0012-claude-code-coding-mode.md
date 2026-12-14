@@ -1,6 +1,7 @@
 # ADR 0012: Claude Code's coding mode on the sandbox worker
 
-- Status: **accepted** (amends [0008](0008-claude-code-engine.md) for the coding mode only)
+- Status: **superseded** by [0102](0102-remove-claude-and-amp.md), which removed the Claude
+  subscription harness. Before that: accepted (amends [0008](0008-claude-code-engine.md) for the coding mode only)
 - Date: 2026-11-05
 
 ## Context
@@ -106,4 +107,4 @@ The owner decided (issue #157):
 
 - [ADR 0008](0008-claude-code-engine.md), [ADR 0010](0010-claude-worker-runs-on-the-sandbox.md),
   [ADR 0011](0011-code-harness-adapters.md)
-- [Code](../features/code.md), [Claude subscription](../claude-subscription.md)
+- [Code](../features/code.md), [ADR 0102](0102-remove-claude-and-amp.md) (the Claude subscription harness was removed)

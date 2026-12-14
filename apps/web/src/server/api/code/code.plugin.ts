@@ -1,5 +1,4 @@
 import { createCodeToolkit } from "@tiny-agents/agent";
-import { PROVIDER_KINDS } from "@tiny-agents/models";
 import { definePlugin } from "@tiny-agents/plugin";
 import { pluginCodeWorkers, type AppPlugin } from "../../plugins";
 import { workerSetting } from "../options/worker-settings";
@@ -14,18 +13,13 @@ import codeWebhookRoutes from "./code.webhook";
 export const codePlugin: AppPlugin = definePlugin({
   id: "code",
   defaults: { bots: ["code"], projectBots: ["code"] },
-  toolsets: ({ env, config }) => {
-    const harnessAccount = config.providers.some(
-      (p) => p.enabled && PROVIDER_KINDS[p.kind].engine !== "pi",
-    );
+  toolsets: ({ env }) => {
     const setupHint = sandboxSetupHint(env);
-    const workerReady = pluginCodeWorkers(env).some(
+    const workerReady = pluginCodeWorkers().some(
       (offer) => !offer.create({ setting: workerSetting(offer, env) }).problem(),
     );
     const code =
-      harnessAccount || workerReady || (sandboxConnection(env) && !setupHint)
-        ? { store: codeStore }
-        : { setupHint };
+      workerReady || (sandboxConnection(env) && !setupHint) ? { store: codeStore } : { setupHint };
     return [createCodeToolkit(code)];
   },
   surface: {

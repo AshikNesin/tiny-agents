@@ -86,14 +86,7 @@ Models are not env: add provider accounts and their keys in **Settings →
 Models** after first sign-in, with no restart. Keys are kept in the vault.
 
 Coding agents (optional): the Sandbox switch with a host adds the Native harness to
-the Code page, and a Claude plan account (Settings → Models) with a sandbox adds
-Claude Code. Without a sandbox, the Code page and the bots' `code_*` tools stay off. See [Code](./features/code.md).
-
-Claude plan (experimental, off by default): add a Claude plan account in
-Settings → Models; the app sets Claude Code up on the sandbox and you sign
-in from Settings → Models → Claude plan. Its fallback model is optional.
-The token is the worker's bearer, not a Claude credential. See
-[Use your Claude subscription](./claude-subscription.md).
+the Code page. Without a sandbox, the Code page and the bots' `code_*` tools stay off. See [Code](./features/code.md).
 
 Generate secrets with `openssl rand -base64 48 | tr -d '/+=' | cut -c1-48`.
 

@@ -109,12 +109,6 @@
       "path": "packages/agent/src/toolkits/public-url.ts",
       "replacedBy": "packages/browser-sdk/src/public-url.ts",
       "step": "3.4"
-    },
-    {
-      "path": "tests/server/app/agent/claude-persist.test.ts",
-      "replacedBy": "tests/server/app/agent/engine-contract.test.ts",
-      "note": "the old JSON transcript's persistence suite; the engine contract covers the durable entries and the one-time import",
-      "step": "2.4"
     }
   ],
   "symbols": [
@@ -135,30 +129,6 @@
       "replacedBy": "packages/agent/src/toolkit.ts",
       "note": "the hand-kept ToolInfo lists; each tool is declared once with tool()",
       "step": "3.2"
-    },
-    {
-      "symbol": "persistPath",
-      "replacedBy": "packages/claude-code/src/transcript.ts",
-      "note": "the Claude plan's JSON transcript file; its messages are durable claude.* entries (ADR 0018)",
-      "step": "2.4"
-    },
-    {
-      "symbol": "claudeCodeStatus",
-      "replacedBy": "packages/claude-code/src/plan.ts",
-      "note": "runtime.claudePlan.status()",
-      "step": "2.5"
-    },
-    {
-      "symbol": "claudeCodeAccount",
-      "replacedBy": "packages/claude-code/src/plan.ts",
-      "note": "runtime.claudePlan.account()",
-      "step": "2.5"
-    },
-    {
-      "symbol": "prepareClaudeCode",
-      "replacedBy": "packages/claude-code/src/plan.ts",
-      "note": "runtime.claudePlan.prepare()",
-      "step": "2.5"
     },
     {
       "symbol": "PiEngineOptions",
@@ -229,13 +199,6 @@
       "names": ["instance"],
       "replacedBy": "apps/web/src/server/app-root.ts",
       "note": "App.computerSessions",
-      "step": "1.2"
-    },
-    {
-      "file": "apps/web/src/server/api/claude-code/claude-code.worker.ts",
-      "names": ["shared"],
-      "replacedBy": "apps/web/src/server/app-root.ts",
-      "note": "the Claude worker (App.claudeWorker)",
       "step": "1.2"
     },
     {
@@ -345,29 +308,6 @@
     }
   ],
   "patterns": [
-    {
-      "pattern": "^\\s+messages: ChatMessage\\[\\];",
-      "flags": "m",
-      "files": ["packages/claude-code/src/**"],
-      "what": "the Claude plan's in-memory transcript (a session's `messages` field)",
-      "replacedBy": "packages/claude-code/src/transcript.ts",
-      "step": "2.4"
-    },
-    {
-      "pattern": "\\b(writeFile|mkdir)\\b",
-      "files": ["packages/claude-code/src/engine.ts"],
-      "what": "the Claude plan engine writing its JSON transcript file",
-      "replacedBy": "packages/claude-code/src/transcript.ts",
-      "step": "2.4"
-    },
-    {
-      "pattern": "\\.claude\\.json",
-      "files": ["packages/**", "apps/**"],
-      "except": ["packages/claude-code/src/engine.ts", "packages/claude-code/src/transcript.ts"],
-      "what": "the old `<agent.db>.claude.json` transcript store outside its one-time importer (ADR 0018)",
-      "replacedBy": "packages/claude-code/src/transcript.ts",
-      "step": "2.4"
-    },
     {
       "pattern": "^export (type|interface)\\b",
       "flags": "m",

@@ -122,8 +122,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       "**/*.config.*.ts",
       "apps/web/src/server/entry.node.ts",
       "apps/web/src/server/db/open.ts",
-      "packages/claude-worker/src/bin.ts",
-      "packages/claude-worker/src/coding-ops.ts",
     ],
     enabled: true,
   },
@@ -295,57 +293,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R11",
     kind: "import",
-    scope: "packages/claude-code/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex:
-            "^@earendil-works/(pi-durable|chord)(/|$)|^@tiny-agents/agent/|(^|/)agent/src(/|$)",
-          message:
-            "R11: @tiny-agents/claude-code is built as a third-party harness plugin (ADR 0060): it imports @tiny-agents/agent's root only, never pi-durable, chord or the agent's files. Keep its transcript and state through EngineHost.store, and run tools through EngineHost.tools; if it needs more, add it to the harness host in packages/agent/src/harness-host.ts.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R11",
-    kind: "import",
-    scope: "packages/agent/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-(code|worker)/src(/|$)",
-          message:
-            "R11: The core knows no harness (ADR 0060). packages/agent offers the harness socket (EngineHost, HarnessPlugin); Claude Code plugs into it from @tiny-agents/claude-code, which the app installs as a plugin.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R11",
-    kind: "import",
-    scope: "apps/web/src/**",
-    except: [
-      "apps/web/src/server/api/claude-code/**",
-      "apps/web/src/server/plugins.ts",
-      "apps/web/src/server/app-root.ts",
-    ],
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex: "^@tiny-agents/claude-(code|worker)(/|$)|(^|/)claude-code/claude-code\\.",
-          message:
-            "R11: Only the claude-code plugin (apps/web/src/server/api/claude-code/) knows Claude Code (ADR 0060). Another feature reads what it needs from the plugin surface through plugins.ts (pluginCodeHarnesses, pluginProviderKinds, pluginTerminalLine), so it keeps working with the plugin off.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R11",
-    kind: "import",
     scope: "apps/web/src/server/api/code/**",
     enabled: true,
     restrict: {
@@ -495,7 +442,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       patterns: [
         {
           regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|claude-code|claude-worker|code|computer-sdk|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|code|computer-sdk|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
           message:
             "R11: @tiny-agents/browser-sdk/sandbox is used from other projects (issue #734): it imports only its own package's files, node: modules, its npm dependencies and @tiny-agents/sandbox-sdk, never another @tiny-agents package, pi-durable or the app.",
         },
@@ -511,7 +458,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       patterns: [
         {
           regex:
-            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|claude-code|claude-worker|code|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
+            "^@earendil-works/pi-durable(/|$)|^@tiny-agents/(agent|browser-sdk|code|git|github|live-view|models|plugin|sandbox)(/|$)|(^|/)[a-z0-9-]+/src(/|$)|(^|/)apps/",
           message:
             "R11: @tiny-agents/computer-sdk is used from other projects (issue #734): it imports only its own files, node: modules, its npm dependencies and @tiny-agents/sandbox-sdk, never another @tiny-agents package, pi-durable or the app.",
         },
@@ -576,22 +523,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: "^[^.]",
           message:
-            "R14: @tiny-agents/git imports nothing outside itself (ADR 0025). It serves every harness and is bundled into the Claude worker on the sandbox; take what it needs through its port.",
-        },
-      ],
-    },
-  },
-  {
-    id: "R14",
-    kind: "import",
-    scope: "apps/web/src/server/api/code/**",
-    enabled: true,
-    restrict: {
-      patterns: [
-        {
-          regex: "^@tiny-agents/claude-(worker|code)(/|$)|(^|/)claude-code/claude-code\\.worker$",
-          message:
-            "R14: the app's Code layer serves every harness (ADR 0011, ADR 0025). It names no harness's worker: a plugin adds its Code harness through the codeHarness surface; shared git and diff logic goes in @tiny-agents/git, harness-specific behaviour behind the HarnessInstance contract.",
+            "R14: @tiny-agents/git imports nothing outside itself (ADR 0025). It serves every harness; take what it needs through its port.",
         },
       ],
     },
@@ -671,7 +603,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   ...[
     "apps/web/src/**",
     "packages/agent/src/**",
-    "packages/claude-worker/src/**",
     "packages/code/src/**",
     "packages/git/src/**",
     "packages/github/src/**",
@@ -735,8 +666,6 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   ...[
     "apps/web/src/server/**",
     "packages/agent/src/**",
-    "packages/claude-code/src/**",
-    "packages/claude-worker/src/**",
     "packages/code/src/**",
     "packages/git/src/**",
     "packages/github/src/**",

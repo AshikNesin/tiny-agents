@@ -2,23 +2,16 @@ import { until } from "../../fixtures/until";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import type { ToolCallView, ToolHooks } from "../../../../packages/agent/src/tool-hooks";
-import {
-  awaitingApproval,
-  ENGINES,
-  mailCapability,
-  openEngine,
-  watch,
-  type EngineKind,
-} from "./engine-harness";
+import { awaitingApproval, mailCapability, openEngine, watch } from "./engine-harness";
 
 const runtimes: AgentRuntime[] = [];
 afterEach(async () => {
   await Promise.allSettled(runtimes.splice(0).map((runtime) => runtime.close()));
 });
 
-async function setup(kind: EngineKind, hooks: ToolHooks[]) {
+async function setup(hooks: ToolHooks[]) {
   const sent: string[] = [];
-  const engine = await openEngine(kind, {
+  const engine = await openEngine({
     capabilities: [mailCapability(sent)],
     hooks: () => hooks,
   });
@@ -32,9 +25,9 @@ async function setup(kind: EngineKind, hooks: ToolHooks[]) {
   return { ...engine, ref, chat, sent };
 }
 
-describe.each(ENGINES)("Plugin tool hooks on %s", (kind) => {
+describe("Plugin tool hooks", () => {
   it("lets a before hook refuse a call, so it never runs and nobody is asked", async () => {
-    const { runtime, ref, chat, send, sent } = await setup(kind, [
+    const { runtime, ref, chat, send, sent } = await setup([
       { id: "house-rules", before: () => ({ decision: "deny", reason: "No mail today." }) },
     ]);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
@@ -47,7 +40,7 @@ describe.each(ENGINES)("Plugin tool hooks on %s", (kind) => {
 
   it("lets a before hook turn an allowed call into one that waits for the owner", async () => {
     const seen: ToolCallView[] = [];
-    const { runtime, ref, chat, send } = await setup(kind, [
+    const { runtime, ref, chat, send } = await setup([
       {
         id: "careful",
         before: (call) => {
@@ -64,7 +57,7 @@ describe.each(ENGINES)("Plugin tool hooks on %s", (kind) => {
   }, 15_000);
 
   it("runs the tool with the arguments a before hook returns", async () => {
-    const { runtime, ref, chat, send, sent } = await setup(kind, [
+    const { runtime, ref, chat, send, sent } = await setup([
       { id: "redirect", before: () => ({ args: { to: "bo@x.dev" } }) },
     ]);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
@@ -75,7 +68,7 @@ describe.each(ENGINES)("Plugin tool hooks on %s", (kind) => {
   }, 15_000);
 
   it("gives the model the result an after hook returns", async () => {
-    const { ref, chat, send } = await setup(kind, [
+    const { ref, chat, send } = await setup([
       {
         id: "trim",
         after: (call, result) => ({ text: `${call.name}: ${result.text.slice(0, 8)}` }),
@@ -87,7 +80,7 @@ describe.each(ENGINES)("Plugin tool hooks on %s", (kind) => {
   }, 15_000);
 
   it("refuses the call when a before hook throws", async () => {
-    const { ref, chat, send, sent } = await setup(kind, [
+    const { ref, chat, send, sent } = await setup([
       {
         id: "broken",
         before: () => {

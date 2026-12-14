@@ -6,7 +6,8 @@
   the Claude plan's transcript is durable entries in the conversation, and its
   `submit` returns on admit. Its turns and owner waits still do not survive a
   restart; rewrite step 2.5 made the seam the runtime's only way into an
-  engine, below)
+  engine, below); its second engine and the `HarnessEngine` seam superseded by
+  [0102](0102-remove-claude-and-amp.md)
 - Date: 2026-11-05
 
 ## Context
@@ -123,4 +124,4 @@ YOLO state after every configure, and have `setYolo` write both engines.
 
 - [ADR 0008](0008-claude-code-engine.md)
 - YOLO mode, Auto-review
-- [Claude subscription](../claude-subscription.md)
+- [ADR 0102](0102-remove-claude-and-amp.md) (the Claude subscription harness was removed)

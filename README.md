@@ -30,7 +30,7 @@ without asking.
 - **Remember you.** Per-bot memory, and a vault that fills logins and cards
   without the model seeing them.
 - **Connect your tools.** Add any remote MCP server.
-- **Hand off code.** A task hands code to coding agents (Claude Code, Native),
+- **Hand off code.** A task hands code to coding agents (T3 Code, Native),
   and each thread and pull request review opens on its own page.
 
 <table>
@@ -76,8 +76,7 @@ pnpm dev
 ```
 
 Then add a provider in **Settings → Models**: Anthropic, OpenAI, Gemini, any
-OpenAI-compatible host, Cloudflare AI Gateway or your Claude plan
-([read this first](docs/claude-subscription.md)).
+OpenAI-compatible host or Cloudflare AI Gateway.
 
 ## Run it for good
 

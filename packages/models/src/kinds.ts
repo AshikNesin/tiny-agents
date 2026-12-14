@@ -9,7 +9,7 @@ import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.mode
 import { CLOUDFLARE_AI_GATEWAY_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-ai-gateway.models";
 import { cloudflareStreams } from "@earendil-works/pi-ai/providers/cloudflare-stream";
 import { CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-workers-ai.models";
-import type { AgentEngineKind, ProviderKind } from "./types";
+import type { ProviderKind } from "./types";
 import type { CredentialResolver, ModelConfig, ModelRow, ProviderAccount } from "./config";
 import { workersAiTransport } from "./workers-ai";
 
@@ -23,7 +23,6 @@ type ChatApi =
 
 export interface KindSpec {
   label: string;
-  engine: AgentEngineKind;
   api?: ChatApi;
   defaultBaseUrl?: string;
   defaults: { contextWindow: number; maxOutputTokens: number };
@@ -32,56 +31,42 @@ export interface KindSpec {
 export const PROVIDER_KINDS: Readonly<Record<ProviderKind, KindSpec>> = {
   anthropic: {
     label: "Anthropic",
-    engine: "pi",
     api: "anthropic-messages",
     defaultBaseUrl: "https://api.anthropic.com",
     defaults: { contextWindow: 200_000, maxOutputTokens: 32_000 },
   },
   "openai-chat": {
     label: "OpenAI Chat",
-    engine: "pi",
     api: "openai-completions",
     defaultBaseUrl: "https://api.openai.com/v1",
     defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
   },
   "openai-responses": {
     label: "OpenAI Responses",
-    engine: "pi",
     api: "openai-responses",
     defaultBaseUrl: "https://api.openai.com/v1",
     defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
   },
   gemini: {
     label: "Gemini",
-    engine: "pi",
     api: "google-generative-ai",
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     defaults: { contextWindow: 1_000_000, maxOutputTokens: 65_536 },
   },
   "cloudflare-ai-gateway": {
     label: "Cloudflare AI Gateway",
-    engine: "pi",
     defaultBaseUrl: GATEWAY_HOST,
     defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
   },
-  "claude-plan": {
-    label: "Claude plan",
-    engine: "claude-code",
-    defaults: { contextWindow: 200_000, maxOutputTokens: 32_000 },
-  },
   plugin: {
     label: "Plugin",
-    engine: "pi",
     defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
   },
   faux: {
     label: "Faux (tests)",
-    engine: "pi",
     defaults: { contextWindow: 128_000, maxOutputTokens: 16_384 },
   },
 };
-
-export const CLAUDE_PLAN_NOTE = "uses your Claude plan";
 
 export const classifierProviderId = (accountId: string) => `${accountId}:classifier`;
 

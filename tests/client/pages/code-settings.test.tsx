@@ -70,7 +70,6 @@ const model: CatalogModel = {
   providerKind: "anthropic",
   upstreamId: "model-one",
   type: "chat",
-  engine: "pi",
   contextWindow: 200_000,
   maxOutputTokens: 32_000,
   vision: false,
@@ -127,14 +126,14 @@ const shelley: HarnessInfo = {
   ssh: { host: null, user: null, port: null, keyFile: null },
 };
 
-const ampWorker: HarnessInfo = {
+const remoteWorker: HarnessInfo = {
   ...shelley,
-  id: "amp",
-  kind: "amp",
-  label: "Amp",
+  id: "remote",
+  kind: "remote",
+  label: "Remote",
   binding: {
-    label: "Amp project",
-    hint: "The project at ampcode.com.",
+    label: "Remote project",
+    hint: "The project at remote.example.com.",
     placeholder: "acme/website",
     settings: ["ampAccessToken"],
     suggests: false,
@@ -166,8 +165,8 @@ const ampToken = {
   field: null,
   core: {
     feature: "codeWorkers" as const,
-    label: "Amp access token",
-    hint: "A personal access token from ampcode.com.",
+    label: "Remote access token",
+    hint: "A personal access token from remote.example.com.",
     placeholder: null,
   },
 };
@@ -305,29 +304,29 @@ describe("Code settings", () => {
   });
 
   it("saves where an outside worker does the project's work, and only shows workers that need it", async () => {
-    const amp: HarnessInfo = {
+    const remote: HarnessInfo = {
       ...shelley,
-      id: "amp",
-      kind: "amp",
-      label: "Amp",
+      id: "remote",
+      kind: "remote",
+      label: "Remote",
       binding: {
-        label: "Amp project",
-        hint: "The project at ampcode.com.",
+        label: "Remote project",
+        hint: "The project at remote.example.com.",
         placeholder: "acme/website",
         settings: ["ampAccessToken"],
         suggests: false,
         signIn: false,
       },
     };
-    useCodeStore.setState({ harnesses: [shelley, amp], statuses: {}, threads: [] });
+    useCodeStore.setState({ harnesses: [shelley, remote], statuses: {}, threads: [] });
     renderAt("/settings/projects?project=p1");
-    const field = await screen.findByRole("textbox", { name: "Amp project" });
+    const field = await screen.findByRole("textbox", { name: "Remote project" });
     expect(field).toHaveValue("");
     expect(screen.queryByRole("textbox", { name: /Shelley/ })).toBeNull();
     await userEvent.type(field, "acme/website");
     await userEvent.tab();
     await waitFor(() =>
-      expect(patches().at(-1)).toEqual({ settings: { workers: { amp: "acme/website" } } }),
+      expect(patches().at(-1)).toEqual({ settings: { workers: { remote: "acme/website" } } }),
     );
   });
 
@@ -342,12 +341,12 @@ describe("Code settings", () => {
   });
 
   it("saves an outside worker's access token from the Projects page", async () => {
-    useCodeStore.setState({ harnesses: [shelley, ampWorker], statuses: {}, threads: [] });
+    useCodeStore.setState({ harnesses: [shelley, remoteWorker], statuses: {}, threads: [] });
     api.get("/options", () => ({ options: [ampToken] }));
     api.put("/options/:key", () => ({ options: [{ ...ampToken, set: true }] }));
     renderAt("/settings/projects");
-    const group = await screen.findByRole("region", { name: "Amp" });
-    const field = await within(group).findByLabelText("Amp access token");
+    const group = await screen.findByRole("region", { name: "Remote" });
+    const field = await within(group).findByLabelText("Remote access token");
     await userEvent.type(field, "tok-1");
     await userEvent.click(within(group).getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -362,10 +361,10 @@ describe("Code settings", () => {
       harnesses: [
         shelley,
         {
-          ...ampWorker,
+          ...remoteWorker,
           status: {
             state: "disabled",
-            detail: "Add the Amp access token in Settings, Projects, Outside workers.",
+            detail: "Add the Remote access token in Settings, Projects, Outside workers.",
           },
         },
       ],
@@ -375,9 +374,9 @@ describe("Code settings", () => {
     api.get("/options", () => ({ options: [ampToken] }));
     renderAt("/settings/projects");
 
-    const group = await screen.findByRole("region", { name: "Amp" });
+    const group = await screen.findByRole("region", { name: "Remote" });
 
-    expect(await within(group).findByText("Add the Amp access token below.")).toHaveAttribute(
+    expect(await within(group).findByText("Add the Remote access token below.")).toHaveAttribute(
       "role",
       "status",
     );
@@ -385,25 +384,25 @@ describe("Code settings", () => {
 
   it("checks an outside worker's connection and shows why it failed", async () => {
     useCodeStore.setState({
-      harnesses: [shelley, { ...ampWorker, status: { state: "connecting" } }],
+      harnesses: [shelley, { ...remoteWorker, status: { state: "connecting" } }],
       statuses: {},
       threads: [],
     });
     api.get("/options", () => ({ options: [{ ...ampToken, set: true }] }));
     api.post("/code/workers/:worker/check", () => ({
-      status: { state: "disabled", detail: "Amp refused the access token: Unauthorized." },
+      status: { state: "disabled", detail: "Remote refused the access token: Unauthorized." },
     }));
     renderAt("/settings/projects");
-    const group = await screen.findByRole("region", { name: "Amp" });
+    const group = await screen.findByRole("region", { name: "Remote" });
     expect(await within(group).findByText("Checking…")).toHaveAttribute("role", "status");
     await waitFor(() => expect(within(group).queryByLabelText("Loading settings")).toBeNull());
     await userEvent.click(within(group).getByRole("button", { name: "Check connection" }));
     await waitFor(() =>
       expect(within(group).getByRole("status")).toHaveTextContent(
-        "Amp refused the access token: Unauthorized.",
+        "Remote refused the access token: Unauthorized.",
       ),
     );
-    expect(posts()).toContain("/code/workers/amp/check");
+    expect(posts()).toContain("/code/workers/remote/check");
   });
 
   describe("signing in to an outside worker", () => {
@@ -419,7 +418,7 @@ describe("Code settings", () => {
       useCodeStore.setState({
         harnesses: [
           shelley,
-          ampWorker,
+          remoteWorker,
           {
             ...t3Worker,
             status: { state: "disabled", detail: "T3 Code refused the token (HTTP 401)" },
@@ -434,8 +433,8 @@ describe("Code settings", () => {
       }));
       renderAt("/settings/projects");
 
-      const amp = await screen.findByRole("region", { name: "Amp" });
-      expect(within(amp).queryByRole("button", { name: "Sign in" })).toBeNull();
+      const remote = await screen.findByRole("region", { name: "Remote" });
+      expect(within(remote).queryByRole("button", { name: "Sign in" })).toBeNull();
       const t3 = screen.getByRole("region", { name: "T3 Code" });
       await userEvent.click(within(t3).getByRole("button", { name: "Sign in" }));
       await waitFor(() =>

@@ -57,7 +57,7 @@ export function MoveDialog({
 export function inUseText(error: unknown): string | undefined {
   if (!(error instanceof ApiError) || error.status !== 409) return undefined;
   const details = (error.details ?? {}) as {
-    in_use?: { bots?: { name: string }[]; roles?: string[]; claudePlanFallback?: boolean };
+    in_use?: { bots?: { name: string }[]; roles?: string[] };
   };
   const use = details.in_use;
   if (!use) return undefined;
@@ -68,7 +68,6 @@ export function inUseText(error: unknown): string | undefined {
     use.roles?.length
       ? `the ${use.roles.join(", ")} role${use.roles.length === 1 ? "" : "s"}`
       : undefined,
-    use.claudePlanFallback ? "the Claude plan's fallback" : undefined,
   ].filter(Boolean);
   return `Used by ${parts.join(" and ")}.`;
 }

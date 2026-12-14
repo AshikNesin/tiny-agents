@@ -6,7 +6,6 @@ const KINDS = [
   "openai-responses",
   "gemini",
   "cloudflare-ai-gateway",
-  "claude-plan",
 ] as const;
 
 export const ROLES = [
@@ -22,7 +21,6 @@ const name = z.string().trim().min(1).max(80);
 const apiKey = z.string().trim().min(1).max(4_000);
 const baseUrl = z.string().trim().min(1).max(500);
 const id = z.string().trim().min(1).max(100);
-const maxTurns = z.union([z.number().int().min(1).max(1_000), z.literal("unlimited")]);
 
 const settings = z.strictObject({
   accountId: z.string().trim().min(1).max(100).optional(),
@@ -46,8 +44,6 @@ const settings = z.strictObject({
     )
     .max(20)
     .optional(),
-  fallbackModelId: id.nullable().optional(),
-  maxTurns: maxTurns.nullable().optional(),
 });
 
 const overridesSchema = z.strictObject({
@@ -91,8 +87,6 @@ export const createAccountSchema = z.strictObject({
 export const patchAccountSchema = z.strictObject({
   name: name.optional(),
   enabled: z.boolean().optional(),
-  fallbackModelId: id.nullable().optional(),
-  maxTurns: maxTurns.nullable().optional(),
 });
 
 export const updateConnectionSchema = z.strictObject({

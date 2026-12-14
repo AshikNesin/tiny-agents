@@ -15,7 +15,6 @@ import {
   type Capability,
   type Reviewer,
 } from "@tiny-agents/agent";
-import type { ModelConfig } from "@tiny-agents/models";
 import { logger, setScrubber } from "@groot/core/logger";
 import { startLlmCall } from "./llm-calls";
 import { createBotMessagingStore } from "./bots.messaging";
@@ -32,7 +31,6 @@ import { appEnv, type AppEnv } from "../../env";
 import { option } from "../options/options";
 import {
   bindModelRuntime,
-  onModelsChanged,
   loadModelConfig,
   syncPluginModels,
   seedFauxModels,
@@ -40,7 +38,6 @@ import {
 } from "../models/models.config";
 import { app } from "../../app-root";
 import {
-  pluginHarnesses,
   pluginHooks,
   pluginProviders,
   pluginToolsets,
@@ -61,7 +58,7 @@ function attachmentsCapability(env: AppEnv): Capability {
   );
 }
 
-function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
+function builtinCapabilities(env: AppEnv): Capability[] {
   setScrubber((text) => secretRedactor.scrub(text));
   const vault = createVaultBroker(getAgentRuntime);
   return [
@@ -70,7 +67,7 @@ function builtinCapabilities(env: AppEnv, config: ModelConfig): Capability[] {
     createVaultToolkit({ broker: vault }),
     todayCapability(env),
     attachmentsCapability(env),
-    ...pluginToolsets({ env, config }),
+    ...pluginToolsets({ env }),
   ];
 }
 
@@ -82,13 +79,7 @@ export async function reinstallOptionCapabilities(): Promise<void> {
     runtime.uninstallCapability(capability.id);
     runtime.installCapability(capability);
   }
-  reinstallPluginToolsets(runtime, { env, config: await loadModelConfig() });
-}
-
-function toolsetsFollowModels(): void {
-  reinstallOptionCapabilities().catch((error: unknown) =>
-    logger.warn({ error }, "Rebuilding toolsets after a model change failed"),
-  );
+  reinstallPluginToolsets(runtime, { env });
 }
 
 export function botsCapability(rt: AgentRuntime): Capability {
@@ -179,9 +170,8 @@ export async function openAgentRuntime(options: OpenOptions): Promise<AgentRunti
     credentials: vaultCredentials,
     approvalTracker: app().ownerWaits,
     isOwnerTurn: (conversation) => isOwnerTurn(conversation, () => opened!),
-    capabilities: builtinCapabilities(appVars, modelConfig),
+    capabilities: builtinCapabilities(appVars),
     hooks: hooks ?? (() => pluginHooks()),
-    harnesses: pluginHarnesses({ env: appVars, config: modelConfig }),
   });
   opened = instance;
   return finishOpen(instance);
@@ -192,7 +182,6 @@ function finishOpen(instance: AgentRuntime): AgentRuntime {
   instance.installCapability(botsCapability(instance));
   instance.installCapability(visionCapability(instance));
   bindModelRuntime(instance);
-  onModelsChanged(toolsetsFollowModels);
   const missing = missingToolkits(instance.listCapabilities().map((c) => c.id));
   if (missing.length > 0) {
     logger.warn({ missing }, "Bots select toolkits the runtime has not installed");

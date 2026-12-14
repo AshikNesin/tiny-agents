@@ -8,7 +8,6 @@ import { parseSync } from "oxc-parser";
 const ROOTS = [
   "apps/web/src",
   "packages/agent",
-  "packages/claude-worker",
   "packages/code",
   "packages/browser-sdk",
   "packages/computer-sdk",

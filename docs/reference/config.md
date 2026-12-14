@@ -96,18 +96,6 @@ address they count by.
 Both are live bindings replaced by `bootstrap()`, so read them inside functions,
 not at module top level (module-level reads see the development defaults).
 
-## Claude plan engine
-
-The engine's switch and fallback are the Claude plan account in Settings →
-Models, not env. These tune the worker
-connection. See [Use your Claude subscription](../claude-subscription.md).
-
-Each `CLAUDE_WORKER_*` variable and its default is read in
-`packages/claude-worker/src/protocol.ts`.
-
-The worker also refuses `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
-`ANTHROPIC_BASE_URL`, and the Bedrock, Vertex, and Foundry switches.
-
 ## Boot order
 
 ```

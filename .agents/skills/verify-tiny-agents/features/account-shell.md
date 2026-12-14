@@ -1,6 +1,6 @@
 # Account and app shell
 
-The frame around every signed-in page: a sidebar with the account button (initial + name) whose menu holds the set-up pages, Settings, Send feedback and Log out; a ⌘K palette; light/dark/system themes from Settings or the palette; a sidebar that collapses to an icon rail and stays collapsed; and on phones a drawer opened from each page's menu button, with Back buttons on detail pages. Settings is a full page (`/settings/<section>`, its own `Back to tiny-agents` bar, no app sidebar) and also holds People (guests); the Claude plan lives in its account card under Models.
+The frame around every signed-in page: a sidebar with the account button (initial + name) whose menu holds the set-up pages, Settings, Send feedback and Log out; a ⌘K palette; light/dark/system themes from Settings or the palette; a sidebar that collapses to an icon rail and stays collapsed; and on phones a drawer opened from each page's menu button, with Back buttons on detail pages. Settings is a full page (`/settings/<section>`, its own `Back to tiny-agents` bar, no app sidebar) and also holds People (guests).
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 - `shell-palette` opens with Ctrl/⌘+K or `Search`, filters, navigates and closes.
 - `shell-theme` switches Light/Dark/System from Settings → Appearance (`/settings/appearance`, `aria-pressed`) or the palette's Theme group (`Dark ✓`); persists across reload (`localStorage["groot.theme"]`, `dark` class on `<html>`).
 - `shell-collapse` collapses the sidebar to a rail (palette `Toggle sidebar` or Ctrl+B; no button), persisted across reload.
-- `shell-settings-sections` lists the Settings sections (navigation `Settings sections`); there is no Claude plan section.
+- `shell-settings-sections` lists the Settings sections (navigation `Settings sections`).
 - `shell-people` adds a guest (Settings → People) and removes it after confirming.
 - `shell-phone` at 390x844: sidebar off-canvas, `Open menu` opens the drawer (the same primary pages and bots as the desktop sidebar; the set-up pages stay in the account menu, #234), a drawer link navigates and closes it, detail pages show `Back`, the Settings sections strip scrolls.
 
@@ -17,7 +17,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 
 - Account menu: the `Account and navigation` button at the bottom of the sidebar.
 - Palette: `Search` (top of the sidebar) or Ctrl+K / ⌘K.
-- Settings sections: `Account`, `Appearance`, `Security`, `MCP`, `Models`, `Features`, `Notifications`, `People`, `Configuration`, `Backup`, `Updates`; `Projects` and `GitHub` follow when any Code harness exists; the outside workers (Amp, T3 Code) count, so a plain run lists them too. The bare `/settings` opens Account.
+- Settings sections: `Account`, `Appearance`, `Security`, `MCP`, `Models`, `Features`, `Notifications`, `People`, `Configuration`, `Backup`, `Updates`; `Projects` and `GitHub` follow when any Code harness exists; the outside worker (T3 Code) counts, so a plain run lists them too. The bare `/settings` opens Account.
 - Phone: `Open menu` at the top of each page; detail pages (vault item, new vault item, skill, connection, credential request) show `Back` instead.
 
 ## Driving it with ta-verify
@@ -42,5 +42,4 @@ Preconditions:
 - Regression check for #166 (fixed 2026-11): the palette used to list every destination twice (the shell's Navigation group plus the app's own). The step `⌘K palette lists each destination once` asserts one.
 - There is no profile page or profile editing: the account button shows the name (or email) and initial; identity is set at setup or by the admin API.
 - The FeedbackBee embed runs headless (`data-headless`): no floating `Feedback` launcher, only the account menu opens it. The embed is third-party (feedbackbee.nesin.io): a slow fetch can delay the page `load` event of any journey.
-- Claude Code sign-in (`Sign in to Claude`, `Check again`) is unreachable: it needs a sandbox (`up --sandbox`) with Claude Code installed and a real Claude subscription login.
 - Logging in as a guest (the guest shell) is not covered here.

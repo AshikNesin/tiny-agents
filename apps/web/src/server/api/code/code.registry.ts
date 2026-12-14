@@ -60,7 +60,7 @@ function nativeModels(runtime: AgentRuntime): ModelOption[] {
   const start = catalog.forRole("code_default")?.id;
   return catalog
     .list({ type: "chat", enabledOnly: true })
-    .filter((model) => model.engine === "pi" && model.available)
+    .filter((model) => model.available)
     .map((model) => ({
       id: model.id,
       label: model.name,
@@ -190,7 +190,7 @@ export function nativeHarness({ env, host }: CodeHarnessInput): HarnessInstance 
 }
 
 function workerHarnesses(env: AppEnv, host: HarnessHost): HarnessInstance[] {
-  return pluginCodeWorkers(env).map((offer) =>
+  return pluginCodeWorkers().map((offer) =>
     createWorkerHarness({ worker: offer.create({ setting: workerSetting(offer, env) }), host }),
   );
 }

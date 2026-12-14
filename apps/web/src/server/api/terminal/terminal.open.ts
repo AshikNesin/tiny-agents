@@ -8,14 +8,10 @@ import {
 import { getTerminalService } from "./terminal.instance";
 
 export async function openTab(
-  options: { cols?: number; rows?: number; typeLine?: string } = {},
+  options: { cols?: number; rows?: number } = {},
 ): Promise<TerminalSessionRow> {
   try {
-    return await getTerminalService().create(
-      options.cols ?? 120,
-      options.rows ?? 34,
-      options.typeLine ? { typeLine: options.typeLine } : undefined,
-    );
+    return await getTerminalService().create(options.cols ?? 120, options.rows ?? 34);
   } catch (error) {
     if (error instanceof SessionLimitError) throw Boom.conflict(error.message);
     if (error instanceof TmuxMissingError) {

@@ -1,6 +1,7 @@
 # 0069: A plugin declares its provider kind's rules
 
-- Status: **accepted** (amends [0060](0060-a-small-core-and-plugins.md))
+- Status: **superseded** by [0102](0102-remove-claude-and-amp.md), which removed the Claude
+  subscription harness. Before that: accepted (amends [0060](0060-a-small-core-and-plugins.md))
 - Date: 2026-12-06
 
 ## Context

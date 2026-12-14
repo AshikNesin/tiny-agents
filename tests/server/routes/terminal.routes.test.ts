@@ -149,26 +149,12 @@ describe("terminal routes", () => {
     expect(clamped.status).toBe(400);
   });
 
-  it("refuses the Claude sign-in preset while the claude-code plugin is off", async () => {
-    const login = await call(app, "POST", "/api/v1/terminal/sessions", {
+  it("types nothing into a new tab, even when an old client asks for a preset", async () => {
+    const res = await call(app, "POST", "/api/v1/terminal/sessions", {
       json: { run: "claude-login" },
     });
-    expect(login.status).toBe(400);
-    expect(login.body.error?.message).toBe('No plugin offers the terminal preset "claude-login".');
-  });
-
-  it("opens a Claude sign-in tab from a preset, never from free text", async () => {
-    vi.stubEnv("PLUGINS", "claude-code");
-    const login = await call(app, "POST", "/api/v1/terminal/sessions", {
-      json: { run: "claude-login" },
-    });
-    expect(login.status).toBe(201);
-    expect(fake.calls.at(-1)).toMatch(/^create 120x34 typing .*claude auth login$/);
-
-    const other = await call(app, "POST", "/api/v1/terminal/sessions", {
-      json: { run: "rm -rf ~" },
-    });
-    expect(other.status).toBe(400);
+    expect(res.status).toBe(201);
+    expect(fake.calls.at(-1)).toBe("create 120x34");
   });
 
   it("answers 409 at the tab cap", async () => {

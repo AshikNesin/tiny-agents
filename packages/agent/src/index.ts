@@ -7,35 +7,19 @@ export {
   QuestionNotPendingError,
 } from "./runtime";
 export { finishedReplyOf, finishedReplyTo } from "./replies";
+export type { CompiledConversation, EnginePost, EngineSubmission } from "./engine";
 export type {
-  AgentEngine,
-  CompiledConversation,
-  EngineHost,
-  EnginePost,
-  EngineSubmission,
-  HarnessCompiled,
-  HarnessEngine,
-  HarnessPlugin,
-} from "./engine";
-export {
-  harnessState,
-  type HarnessEntry,
-  type HarnessState,
-  type HarnessStore,
-  type HarnessToolCall,
-  type HarnessToolResult,
-  type HarnessToolSpec,
-  type HarnessToolSurface,
-  type HarnessTx,
+  HarnessToolCall,
+  HarnessToolResult,
+  HarnessToolSpec,
+  HarnessToolSurface,
 } from "./harness-host";
-export type { HarnessTraceRecord } from "./trace";
 export type { ToolCallRow } from "./tool-call-row";
 export type { GateUserMessage } from "./policy";
 export type {
   ConversationTrace,
   ConversationUsage,
   TraceEvent,
-  TraceHarness,
   TraceStep,
   TraceTurn,
   TraceUsage,
@@ -209,7 +193,6 @@ export {
   testUnsavedModel,
 } from "@tiny-agents/models";
 export type {
-  AgentEngineKind,
   CatalogModel,
   CredentialResolver,
   DiscoveredModel,

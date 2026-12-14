@@ -4,9 +4,7 @@
  * tiny-agents instance for verification.
  *
  *   ta-verify up [--port 3100] [--run <id>] [--sandbox] [--local-sandbox]
- *                [--demo-agent] [--fake-github] [--empty] [--plugins <ids>]
- *       --plugins  PLUGINS for the server, e.g. claude-code (opt-in plugins; journeys
- *                  require them as "plugin:<id>")
+ *                [--demo-agent] [--fake-github] [--empty]
  *       --local-sandbox  a sandbox with no Docker: an SSH server on port + 4 that runs
  *                  commands, ptys and file transfers on this machine (local-sandbox.mjs).
  *                  Terminal and the sandbox toolkit work; browser and computer do not.
@@ -266,7 +264,6 @@ const EXTERNAL_KEYS = [
   "DEFAULT_MODEL",
   "SENTRY_DSN",
   "SENTRY_AUTH_TOKEN",
-  "CLAUDE_CODE_ENGINE_ENABLED",
   "SANDBOX_HOST",
   "SANDBOX_PORT",
   "SANDBOX_USER",
@@ -319,7 +316,6 @@ function serverEnv(run) {
     ...sandboxEnv(run),
     ...(run.fakeGithub ? { TA_VERIFY_FAKE_GITHUB: "1" } : {}),
     ...(run.demoAgent ? { TA_VERIFY_DEMO_AGENT: "1" } : {}),
-    ...(run.plugins.length ? { PLUGINS: run.plugins.join(",") } : {}),
     PORTLESS: "0",
     NODE_OPTIONS: "--max-old-space-size=1024",
   };
@@ -378,10 +374,6 @@ async function up() {
     prod: !!flags.prod,
     fakeGithub: !!flags["fake-github"],
     demoAgent: !!flags["demo-agent"],
-    plugins: String(flags.plugins ?? "")
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean),
     localSandboxPort: flags["local-sandbox"] ? port + 4 : undefined,
     fixedNow: flags["fixed-clock"] ? FIXED_NOW : undefined,
     jwtKey: flags.prod ? randomBytes(32).toString("hex") : undefined,
@@ -594,7 +586,6 @@ async function drive() {
             run.fakeGithub && "fake-github",
             run.localSandboxPort && "local-sandbox",
             run.demoAgent && "demo-agent",
-            ...(run.plugins ?? []).map((id) => `plugin:${id}`),
           ]
             .filter(Boolean)
             .join(","),

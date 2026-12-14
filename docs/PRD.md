@@ -96,7 +96,7 @@ Explicitly out of scope (see §15 Roadmap):
 ### 5.3 Models
 
 - Models are owner data (issue #179, ADR 0016): the owner adds provider accounts (Anthropic, OpenAI,
-  Gemini, OpenAI-compatible hosts, Cloudflare AI Gateway, the Claude plan) and picks their models in
+  Gemini, OpenAI-compatible hosts, Cloudflare AI Gateway) and picks their models in
   **Settings → Models**, with no restart.
 - The model picker lists those models, grouped by account; a model that can't run is greyed out with why.
 - With no model set up, a banner links to Settings → Models and sending is disabled.
@@ -218,7 +218,7 @@ packages/agent  (only module that touches pi-durable)
 ### 7.3 Inference: provider accounts
 
 - Each provider account (a `providers` row) becomes one pi-ai provider whose id is the row id; its kind
-  fixes the wire API, the auth header and the engine (`claude-plan` runs on the Claude Code engine).
+  fixes the wire API and the auth header; every model runs on pi.
 - Keys are `app` vault items (ADR 0015), resolved per request for the account's host and cached for five
   minutes. `packages/agent` takes a `ModelConfig` snapshot and a credential resolver; it reads no env or
   database for models, and `applyModelConfig` swaps providers while running.

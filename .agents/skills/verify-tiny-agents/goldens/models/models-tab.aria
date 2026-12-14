@@ -71,7 +71,6 @@
     - button "z.ai"
     - button "z.ai Coding Plan"
     - button "Ollama"
-    - button "Claude plan"
     - button "Custom endpoint"
     - heading "Faux Connected" [level=3]:
       - button "Faux"

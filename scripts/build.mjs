@@ -16,19 +16,6 @@ export const externalPackages = [
   "fsevents",
 ];
 
-export function workerBuildOptions() {
-  return {
-    entryPoints: ["packages/claude-worker/src/bin.ts"],
-    outfile: "dist/server/claude-worker.mjs",
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node20",
-    external: ["@anthropic-ai/claude-agent-sdk", "ws", "zod"],
-    logLevel: "info",
-  };
-}
-
 export function esbuildOptions({ externals, plugins }) {
   return {
     entryPoints: {
@@ -89,7 +76,6 @@ async function build() {
   const options = esbuildOptions({ externals, plugins });
   if (release) options.define = { "process.env.SENTRY_RELEASE": JSON.stringify(release) };
   const result = await esbuild.build(options);
-  await esbuild.build(workerBuildOptions());
   const bundle = await fs.readFile("dist/server/bundle.js", "utf8");
   await fs.writeFile("dist/server/bundle.js", asciiOnly(bundle));
 
@@ -100,7 +86,7 @@ async function build() {
   await fs.rm("dist/server/drizzle", { recursive: true, force: true });
   await fs.cp("apps/web/drizzle", "dist/server/drizzle", { recursive: true });
   console.log(
-    `✓ Server bundle written to dist/server/bundle.js (+ claude-worker.mjs, drizzle migrations); ${compressed} client files precompressed`,
+    `✓ Server bundle written to dist/server/bundle.js (+ drizzle migrations); ${compressed} client files precompressed`,
   );
 }
 

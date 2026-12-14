@@ -1,6 +1,5 @@
 import {
   detectEndpoint,
-  DiscoveryError,
   discoverModels,
   gatewayCustomBaseUrl,
   resolveCapabilities,
@@ -13,9 +12,6 @@ import type { DiscoveredModels } from "../../../shared/api/models";
 import { accountOrThrow, parseObject, storedKey } from "./models.records";
 import {
   canonicalEndpoint,
-  kindLabel,
-  kindOwner,
-  kindRules,
   outbound,
   refuseClaudeToken,
   type Endpoint,
@@ -125,28 +121,13 @@ export async function discoverAt(input: Endpoint): Promise<DiscoveredModel[]> {
   return discoverDirect(input);
 }
 
-export async function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
-  if (!kindRules(input.kind).listModels) return discoverAt(input);
-  try {
-    return await discoverAt(input);
-  } catch {
-    return [];
-  }
+export function discoverNew(input: Endpoint): Promise<DiscoveredModel[]> {
+  return discoverAt(input);
 }
 
 async function discoverDirect(input: Endpoint): Promise<DiscoveredModel[]> {
   const baseUrl = canonicalEndpoint(input);
-  const owner = kindOwner(input.kind);
   try {
-    if (owner?.rules.listModels) {
-      if (!owner.on) {
-        throw new DiscoveryError(
-          "unreachable",
-          `${kindLabel(input.kind)} models need the ${owner.plugin} plugin: add ${owner.plugin} to PLUGINS and restart.`,
-        );
-      }
-      return await owner.rules.listModels();
-    }
     return await discoverModels({
       kind: input.kind,
       baseUrl,

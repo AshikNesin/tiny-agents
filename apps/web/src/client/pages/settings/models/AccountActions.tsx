@@ -17,7 +17,7 @@ export function AccountActions({
   onCustomProviders: () => void;
   onDelete: () => void;
 }) {
-  const editable = !["claude-plan", "faux", "plugin"].includes(account.kind);
+  const editable = account.kind !== "faux" && account.kind !== "plugin";
   const checkable = account.kind !== "faux" && account.kind !== "plugin";
   return (
     <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-0.5">

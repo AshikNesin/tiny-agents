@@ -82,7 +82,6 @@ describe("conversation trace", () => {
       const [first, ping, last] = turn.steps;
       expect(first).toMatchObject({
         type: "llm",
-        harness: "pi",
         provider: TEST_PROVIDER,
         model: TEST_MODEL,
         stopReason: "toolUse",

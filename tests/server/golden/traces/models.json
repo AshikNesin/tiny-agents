@@ -16,7 +16,6 @@
             "providerKind": "faux",
             "upstreamId": "test-model",
             "type": "chat",
-            "engine": "pi",
             "contextWindow": 128000,
             "maxOutputTokens": 16384,
             "vision": false,
@@ -32,7 +31,6 @@
             "providerKind": "faux",
             "upstreamId": "test-model-2",
             "type": "chat",
-            "engine": "pi",
             "contextWindow": 128000,
             "maxOutputTokens": 16384,
             "vision": false,
@@ -142,13 +140,6 @@
             "baseUrl": "http://localhost:11434/v1",
             "keyless": true,
             "privateNetwork": true
-          },
-          {
-            "id": "claude-plan",
-            "label": "Claude plan",
-            "kind": "claude-plan",
-            "baseUrl": null,
-            "keyless": true
           }
         ]
       }
