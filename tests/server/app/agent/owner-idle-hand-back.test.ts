@@ -83,7 +83,6 @@ describe("owner idle hand-back", () => {
       wipe: async () => {},
     });
     const browsers = createBrowserSessions({
-      profilesDir: "/tmp/ta-owner-idle",
       transport,
       clock: time.clock,
     });

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browserOf, type Browser } from "./browser";
 import { alreadyClosed } from "./failures";
-import { createChromiumTransport, loadChromium, pageSession } from "./local";
+import { launchChromium, loadChromium, pageSession } from "./local";
 import { navigationGuard, type ResolveHost } from "./navigation-guard";
 import type { BrowserTransport, OpenBrowserOptions } from "./session";
 
@@ -38,13 +38,6 @@ export function viewportOf(options: BrowserViewport): OpenBrowserOptions {
 }
 
 export async function openLocalBrowser(options: OpenLocalBrowserOptions = {}): Promise<Browser> {
-  const transport = createChromiumTransport({
-    ...(options.executablePath ? { executablePath: options.executablePath } : {}),
-    ...(options.args ? { args: options.args } : {}),
-    ...(options.locale ? { locale: options.locale } : {}),
-    ...(options.timezone ? { timezone: options.timezone } : {}),
-    ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
-  });
   const temporary = options.profileDir
     ? undefined
     : await mkdtemp(join(tmpdir(), "tiny-agents-browser-"));
@@ -52,7 +45,13 @@ export async function openLocalBrowser(options: OpenLocalBrowserOptions = {}): P
     if (temporary) await rm(temporary, { recursive: true, force: true });
   };
   try {
-    const session = await transport(options.profileDir ?? temporary!, viewportOf(options));
+    const session = await launchChromium(options.profileDir ?? temporary!, viewportOf(options), {
+      ...(options.executablePath ? { executablePath: options.executablePath } : {}),
+      ...(options.args ? { args: options.args } : {}),
+      ...(options.locale ? { locale: options.locale } : {}),
+      ...(options.timezone ? { timezone: options.timezone } : {}),
+      ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
+    });
     return browserOf(session, undefined, removeTemporary);
   } catch (error) {
     await removeTemporary();
@@ -66,7 +65,7 @@ export interface CdpTransportOptions {
 }
 
 export function createCdpTransport(options: CdpTransportOptions): BrowserTransport {
-  return async (_profileDir, open) => {
+  return async (_profile, open) => {
     const url = typeof options.cdpUrl === "string" ? options.cdpUrl : await options.cdpUrl();
     const chromium = await loadChromium();
     const browser = await chromium.connectOverCDP(url, {

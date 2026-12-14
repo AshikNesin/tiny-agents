@@ -125,7 +125,6 @@ async function liveBrowser(bot: string) {
         vm.push(Buffer.from("RFB 003.008\n"));
         return vm;
       }),
-    profilesDir: "/tmp/ta-live-access-profiles",
   });
   setBrowserSessionsForTests(sessions);
   await sessions.acquire(target);

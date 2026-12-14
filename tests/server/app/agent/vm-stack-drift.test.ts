@@ -88,15 +88,16 @@ function steps(connection: ReturnType<typeof fakeSandboxConnection>, names: Map<
 }
 
 describe("the browser stack's setup sequence", () => {
-  const profile = "profiles/bot-1";
+  const profile = "bot-1";
+  const vmDir = "./data/browser-profiles/bot-1";
   const open = { viewportWidth: 1280, viewportHeight: 800 };
-  const launch = launchStackCommand({ profileDir: profile, width: 1280, height: 800, scale: 2 });
+  const launch = launchStackCommand({ profileDir: vmDir, width: 1280, height: 800, scale: 2 });
   const names = new Map([
     [stackReadyCommand(), "ready"],
     [installStackCommand(), "install"],
     [launch, "launch"],
-    [teardownStackCommand(profile), "teardown"],
-    [wipeProfileCommand(profile), "wipe"],
+    [teardownStackCommand(vmDir), "teardown"],
+    [wipeProfileCommand(vmDir), "wipe"],
   ]);
 
   function vm(replies: Partial<Record<string, FakeExecReply | Error>>) {

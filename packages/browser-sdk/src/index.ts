@@ -8,13 +8,15 @@ export {
   type ConnectBrowserOptions,
   type OpenLocalBrowserOptions,
 } from "./open";
-export { createChromiumTransport, pageSession, type ChromiumTransportOptions } from "./local";
-export type {
-  BrowserPhase,
-  BrowserSession,
-  BrowserTransport,
-  BrowserVnc,
-  OpenBrowserOptions,
+export { pageSession, type ChromiumLaunchOptions } from "./local";
+export { createChromiumTransport, type ChromiumTransportOptions } from "./chromium-transport";
+export {
+  browserProfileName,
+  type BrowserPhase,
+  type BrowserSession,
+  type BrowserTransport,
+  type BrowserVnc,
+  type OpenBrowserOptions,
 } from "./session";
 export {
   FrameOriginError,

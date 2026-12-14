@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { createChromiumTransport, pageSession } from "../../../../packages/browser-sdk/src/local";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
+import { createChromiumTransport } from "../../../../packages/browser-sdk/src/chromium-transport";
 import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
 import {
   PROXY_BYPASS_FLAG,
@@ -136,14 +137,15 @@ describe("the browser's egress proxy, with more than one checked address", () =>
 
 describe.skipIf(!chromiumPath)("DNS rebinding in real Chromium (local transport)", () => {
   async function openBrowser(resolveHost: (host: string) => Promise<string[]>, rules: string) {
-    const profile = mkdtempSync(join(tmpdir(), "ta-egress-"));
-    cleanups.push(() => rmSync(profile, { recursive: true, force: true }));
+    const profilesDir = mkdtempSync(join(tmpdir(), "ta-egress-"));
+    cleanups.push(() => rmSync(profilesDir, { recursive: true, force: true }));
     const transport = createChromiumTransport({
+      profilesDir,
       executablePath: chromiumPath,
       args: ["--no-sandbox", `--host-resolver-rules=${rules}`],
       resolveHost,
     });
-    const session = await transport(profile, {
+    const session = await transport("egress", {
       viewportWidth: 1280,
       viewportHeight: 800,
       allowedPrivateHosts: "localhost",

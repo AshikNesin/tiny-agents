@@ -14,11 +14,14 @@ import {
 } from "@tiny-agents/sandbox/browser";
 import { fail } from "./result";
 
-export interface BrowserPageOptions extends BrowserSessionsOptions {
-  sessions?: BrowserSessions;
+type BrowserPool =
+  | (Partial<BrowserSessionsOptions> & { sessions: BrowserSessions })
+  | (BrowserSessionsOptions & { sessions?: undefined });
+
+export type BrowserPageOptions = BrowserPool & {
   resolveTarget?: (conversationId: number) => BrowserTarget | Promise<BrowserTarget>;
   baselineLimit?: number;
-}
+};
 
 export interface PageTurn {
   session: BrowserSession;
@@ -42,7 +45,8 @@ const CHANGE_LIMIT = 4_000;
 const SHARED_TAB_MS = 5 * 60_000;
 
 export function createBrowserPage(options: BrowserPageOptions) {
-  const sessions = options.sessions ?? createBrowserSessions(options);
+  const sessions =
+    options.sessions === undefined ? createBrowserSessions(options) : options.sessions;
   const targetOf = async (api: Conversation): Promise<BrowserTarget> =>
     (options.resolveTarget ?? conversationBrowserTarget)(Number(api.conversationId));
 

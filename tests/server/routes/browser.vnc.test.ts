@@ -24,7 +24,6 @@ async function resetBrowserSessionsForTests() {
   await sessions?.closeAll();
   sessions = createBrowserSessions({
     transport: async () => session(),
-    profilesDir: "/tmp/ta-vnc-profiles",
   });
   setBrowserSessionsForTests(sessions);
 }
@@ -74,7 +73,6 @@ async function openLive(openStream?: () => Promise<Duplex>) {
   await sessions?.closeAll();
   sessions = createBrowserSessions({
     transport: async () => session(openStream),
-    profilesDir: "/tmp/ta-vnc-profiles",
   });
   setBrowserSessionsForTests(sessions);
   await sessions.acquire(TARGET);

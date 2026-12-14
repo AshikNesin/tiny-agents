@@ -22,6 +22,7 @@ export interface BrowserPlace<
   options?: Readonly<Record<Key, Field>>;
   claims?(input: BrowserPlaceInput<Key, Env>): boolean;
   transport(input: BrowserPlaceInput<Key, Env>, region: BrowserRegion): BrowserTransport;
+  sandboxProfilesDir?: string;
   liveViewHint?(input: BrowserPlaceInput<Key, Env>): string | undefined;
 }
 

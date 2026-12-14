@@ -207,7 +207,6 @@ describe("browser, by bot", () => {
   const use = (next: ReturnType<typeof fakeBrowser>) => {
     fake = next;
     sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: (dir) => fake.transport(dir),
       clock: time.clock,
     });
@@ -275,7 +274,6 @@ describe("browser, by bot", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: async (dir) => {
         await held;
         return fake.transport(dir);
@@ -573,7 +571,6 @@ describe("browser, by profile", () => {
   const use = (next: ReturnType<typeof fakeBrowser>) => {
     fake = next;
     sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: (dir) => fake.transport(dir),
       clock: time.clock,
     });
@@ -734,7 +731,6 @@ describe("browser, by profile", () => {
 
   it("reports a failed open on the list", async () => {
     sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: async () => {
         throw new Error("VM exec failed: no sudo");
       },
@@ -930,7 +926,6 @@ describe("who stamps owner activity", () => {
   it("the browser's routes stamp the manager's clock on a takeover", async () => {
     const fake = fakeBrowser();
     const sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: fake.transport,
       clock: time.clock,
     });
@@ -971,7 +966,6 @@ describe("who stamps owner activity", () => {
 describe("a ticket keeps the session from the idle sweep", () => {
   it("browser: idle one minute after the owner's ticket, not before", async () => {
     const sessions = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: fakeBrowser().transport,
       idleMinutes: 1,
       clock: time.clock,
@@ -1016,7 +1010,6 @@ describe("guests on the live routes", () => {
   beforeEach(async () => {
     const fake = fakeBrowser();
     browser = createBrowserSessions({
-      profilesDir: "/tmp/ta-live-drift",
       transport: fake.transport,
     });
     setBrowserSessionsForTests(browser);

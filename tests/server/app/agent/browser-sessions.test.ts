@@ -1,6 +1,3 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createBrowserSessions,
@@ -69,8 +66,8 @@ function fakeTransport(options: { gate?: Promise<void> } = {}) {
     return session;
   };
   const transport: BrowserTransport = Object.assign(open, {
-    wipe: async (dir: string) => {
-      log.push(`wipe ${dir}`);
+    wipe: async (profile: string) => {
+      log.push(`wipe ${profile}`);
     },
   });
   return {
@@ -87,7 +84,6 @@ describe("browser sessions", () => {
     const fake = fakeTransport();
     const sessions = createBrowserSessions({
       transport: fake.transport,
-      profilesDir: "/tmp/ta-bs",
     });
     expect(sessions.peek(TARGET)).toBeUndefined();
     expect(sessions.get(TARGET)).toBeUndefined();
@@ -104,7 +100,6 @@ describe("browser sessions", () => {
     const fake = fakeTransport({ gate });
     const sessions = createBrowserSessions({
       transport: fake.transport,
-      profilesDir: "/tmp/ta-bs",
     });
 
     const opening = sessions.start(TARGET);
@@ -115,7 +110,7 @@ describe("browser sessions", () => {
     await closing;
 
     expect(sessions.get(TARGET)).toBeUndefined();
-    expect(fake.log).toEqual(["close", "wipe /tmp/ta-bs/p1"]);
+    expect(fake.log).toEqual(["close", "wipe p1"]);
     expect(sessions.openState(TARGET)).toEqual({ opening: false, error: undefined });
     await sessions.acquire(TARGET);
     expect(sessions.get(TARGET)).toBeDefined();
@@ -123,42 +118,50 @@ describe("browser sessions", () => {
     await sessions.closeAll();
   });
 
-  it("wipes a profile no browser has open: its local dir and the transport's copy", async () => {
-    const profilesDir = mkdtempSync(join(tmpdir(), "ta-bs-wipe-"));
+  it("wipes a profile no browser has open through the transport, which owns where it lives", async () => {
     const fake = fakeTransport();
-    const sessions = createBrowserSessions({ transport: fake.transport, profilesDir });
+    const sessions = createBrowserSessions({ transport: fake.transport });
     await sessions.acquire(TARGET);
     await sessions.close(TARGET);
-    const dir = join(profilesDir, TARGET.profile);
-    expect(existsSync(dir)).toBe(true);
 
     await sessions.close(TARGET, { wipeProfile: true });
 
-    expect(existsSync(dir)).toBe(false);
-    expect(fake.log).toEqual(["close", `wipe ${dir}`]);
-    rmSync(profilesDir, { recursive: true, force: true });
+    expect(fake.log).toEqual(["close", "wipe p1"]);
+  });
+
+  it("hands the transport a profile name and refuses a path before dialing", async () => {
+    const opened: string[] = [];
+    const transport: BrowserTransport = async (profile, open) => {
+      opened.push(profile);
+      return fakeTransport().transport(profile, open);
+    };
+    const sessions = createBrowserSessions({ transport });
+
+    await sessions.acquire(TARGET);
+    await expect(
+      sessions.acquire({ profile: "/data/browser-profiles/p2", tab: "t2" }),
+    ).rejects.toThrow('Invalid browser profile "/data/browser-profiles/p2".');
+
+    expect(opened).toEqual(["p1"]);
+    await sessions.closeAll();
   });
 
   it("an open that starts during a wiping close waits for the wipe, then opens fresh", async () => {
-    const profilesDir = mkdtempSync(join(tmpdir(), "ta-bs-race-"));
     const fake = fakeTransport();
-    const sessions = createBrowserSessions({ transport: fake.transport, profilesDir });
+    const sessions = createBrowserSessions({ transport: fake.transport });
     await sessions.acquire(TARGET);
-    const dir = join(profilesDir, TARGET.profile);
 
     const closing = sessions.close(TARGET, { wipeProfile: true });
     const reopened = sessions.acquire(TARGET);
     await Promise.all([closing, reopened]);
 
     expect(sessions.get(TARGET)).toBeDefined();
-    expect(existsSync(dir)).toBe(true);
-    expect(fake.log).toEqual(["close", `wipe ${dir}`]);
+    expect(fake.log).toEqual(["close", "wipe p1"]);
+    expect(fake.dials).toBe(2);
     await sessions.closeAll();
-    rmSync(profilesDir, { recursive: true, force: true });
   });
 
   it("a failed wipe of the transport's copy fails the close, and a close clears the last open error", async () => {
-    const profilesDir = mkdtempSync(join(tmpdir(), "ta-bs-fail-"));
     const failing: BrowserTransport = Object.assign(
       async (): Promise<BrowserSession> => {
         throw new Error("no display");
@@ -169,7 +172,7 @@ describe("browser sessions", () => {
         },
       },
     );
-    const sessions = createBrowserSessions({ transport: failing, profilesDir });
+    const sessions = createBrowserSessions({ transport: failing });
     await expect(sessions.acquire(TARGET)).rejects.toThrow("no display");
     expect(sessions.openState(TARGET)).toEqual({
       opening: false,
@@ -179,7 +182,6 @@ describe("browser sessions", () => {
     await expect(sessions.close(TARGET, { wipeProfile: true })).rejects.toThrow("VM unreachable");
 
     expect(sessions.openState(TARGET)).toEqual({ opening: false });
-    rmSync(profilesDir, { recursive: true, force: true });
   });
 
   it("sweeps idle browsers on the clock, and never one the owner drives", async () => {
@@ -187,7 +189,6 @@ describe("browser sessions", () => {
     const fake = fakeTransport();
     const sessions = createBrowserSessions({
       transport: fake.transport,
-      profilesDir: "/tmp/ta-bs",
       idleMinutes: 1,
       clock,
     });
@@ -208,7 +209,6 @@ describe("browser sessions", () => {
     const fake = fakeTransport();
     const sessions = createBrowserSessions({
       transport: fake.transport,
-      profilesDir: "/tmp/ta-bs",
       humanDriverWaitMs: 5_000,
       clock,
     });
@@ -242,7 +242,6 @@ describe("browser sessions", () => {
     const fake = fakeTransport({ gate });
     const sessions = createBrowserSessions({
       transport: fake.transport,
-      profilesDir: "/tmp/ta-bs",
       clock,
     });
     const opening = sessions.acquire(TARGET);

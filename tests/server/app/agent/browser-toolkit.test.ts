@@ -17,8 +17,15 @@ import type { Capability } from "../../../../packages/agent/src/capabilities";
 import { assertRefShape } from "../../../../packages/browser-sdk/src/guard";
 
 let current: BrowserSessions | undefined;
-function toolkit(options: BrowserToolkitOptions = {}): Capability {
-  current = createBrowserSessions(options);
+const noBrowser: BrowserTransport = async () => {
+  throw new Error("This test opens no browser.");
+};
+function toolkit(
+  options: Omit<BrowserToolkitOptions, "transport" | "sessions"> & {
+    transport?: BrowserTransport;
+  } = {},
+): Capability {
+  current = createBrowserSessions({ ...options, transport: options.transport ?? noBrowser });
   return createBrowserToolkit({ ...options, sessions: current });
 }
 const getLiveBrowserSession = (target: BrowserTarget) => current?.get(target);
@@ -168,14 +175,14 @@ describe("browser toolkit", () => {
 
   it("exposes only the collapsed code-mode, handoff and credential tools", () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const names = tk.extension.tools!.map((t) => t.name);
     expect(names).toEqual(["browser_run", "browser_handoff"]);
   });
 
   it("navigates and returns status + final url", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const r = await exec(tk, 'return await page.goto("https://example.com/");');
     expect(r.isError).toBeUndefined();
     expect(r.text).toContain("200");
@@ -184,14 +191,13 @@ describe("browser toolkit", () => {
 
   it("refuses private hosts unless exempted", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const denied = await exec(tk, 'await page.goto("http://127.0.0.1:8080/");');
     expect(denied.isError).toBe(true);
     expect(denied.text).toContain("Private");
 
     const ok = toolkit({
       transport,
-      profilesDir: "/tmp/ta-test-profiles",
       allowedPrivateHosts: "localhost, git.internal",
     });
     const allowed = await exec(ok, 'return await page.goto("http://localhost:9988/");');
@@ -203,7 +209,7 @@ describe("browser toolkit", () => {
 
   it("refuses non-http and credential URLs", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     expect((await exec(tk, 'await page.goto("file:///etc/passwd");')).isError).toBe(true);
     expect((await exec(tk, 'await page.goto("https://user:pass@example.com/");')).isError).toBe(
       true,
@@ -213,7 +219,7 @@ describe("browser toolkit", () => {
 
   it("snapshots, fills and clicks in one script without echoing redundant diffs on pure reads", async () => {
     const { transport, log } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const snap = await exec(tk, "return await page.snapshot();");
     expect(snap.text).toContain("[ref=e2]");
     expect(snap.text).not.toContain("No change on the page.");
@@ -229,7 +235,7 @@ describe("browser toolkit", () => {
 
   it("reads a long page in windows instead of cutting it at the top", async () => {
     const { transport, setSnapshot } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const lines = Array.from(
       { length: 1000 },
       (_, i) => `- link "Story ${String(i).padStart(4, "0")}" [ref=e${i}]`,
@@ -250,7 +256,7 @@ describe("browser toolkit", () => {
 
   it("keeps only the snapshot lines a query names, refs included", async () => {
     const { transport, setSnapshot } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     setSnapshot(
       '- heading "Cart"\n  - button "Proceed to checkout" [ref=e7]\n  - link "Help" [ref=e8]',
     );
@@ -263,7 +269,7 @@ describe("browser toolkit", () => {
 
   it("snapshots and reads one region by its ref", async () => {
     const { transport, log, setText } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     setText("The article body.");
     await exec(tk, 'await page.snapshot({ ref: "e4", interactive: true });');
     const read = await exec(tk, 'return await page.readText({ ref: "e4" });');
@@ -278,7 +284,7 @@ describe("browser toolkit", () => {
 
   it("goes back a page, and says so when there is none", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const none = await exec(tk, "return await page.goBack();");
     expect(none.isError).toBeUndefined();
     expect(none.text).toContain("Script returned: null");
@@ -294,7 +300,7 @@ describe("browser toolkit", () => {
 
   it("forgets the oldest conversation's page baseline once the cache is full", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles", baselineLimit: 2 });
+    const tk = toolkit({ transport, baselineLimit: 2 });
     await exec(tk, "await page.snapshot();", "1");
     await exec(tk, "await page.snapshot();", "2");
     await exec(tk, "await page.snapshot();", "3");
@@ -307,7 +313,7 @@ describe("browser toolkit", () => {
 
   it("shows a new page's snapshot after navigating, then only what an action changed", async () => {
     const { transport, setSnapshot } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     setSnapshot('- heading "Sign up"\n- textbox "Email" [ref=e2]\n- button "Join" [ref=e3]');
 
     const opened = await exec(tk, 'return await page.goto("https://example.com/join");');
@@ -346,7 +352,7 @@ describe("browser toolkit", () => {
         return tabs[index]!;
       },
     });
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     fake.setSnapshot('- link "Open item" [ref=e5]');
     await exec(tk, "await page.snapshot();");
 
@@ -372,7 +378,7 @@ describe("browser toolkit", () => {
       url: () => "https://example.com/feed",
       switchTab: async () => ({ url: "https://example.com/feed" }),
     });
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     fake.setSnapshot('- heading "Feed"');
     await exec(tk, "await page.snapshot();");
     const switched = await exec(tk, "await page.switchTab(2);");
@@ -389,7 +395,7 @@ describe("browser toolkit", () => {
         return { data: "anBn", ...(options?.labels ? { labeled: 3 } : {}) };
       },
     });
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const labeled = await exec(tk, "await page.screenshot({ labels: true });");
     expect(labeled.text).toBe(
       "Screenshot captured as an attachment, 3 controls labeled with refs.",
@@ -403,7 +409,7 @@ describe("browser toolkit", () => {
 
   it("waits for text, and says when it never came", async () => {
     const { transport, log } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const out = await exec(
       tk,
       `return [
@@ -422,7 +428,7 @@ describe("browser toolkit", () => {
 
   it("persists scratch store values across calls per conversation and exposes raw cdp", async () => {
     const { transport, log } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, 'await store.set("items", [1, 2, 3]);', "10");
     const read = await exec(
       tk,
@@ -445,7 +451,6 @@ describe("browser toolkit", () => {
     const { transport, setSnapshot } = fakeTransport();
     const tk = toolkit({
       transport,
-      profilesDir: "/tmp/ta-test-profiles",
       takeoverWaitMs: 2_000,
     });
     await exec(tk, 'await page.goto("https://example.com/login");');
@@ -465,7 +470,7 @@ describe("browser toolkit", () => {
 
   it("invalid refs are rejected", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     const bad = await exec(tk, 'await page.ref("nope!").click();');
     expect(bad.isError).toBe(true);
     expect(bad.text).toContain("Invalid ref");
@@ -477,7 +482,6 @@ describe("browser toolkit", () => {
     const { transport, log } = fakeTransport();
     const tk = toolkit({
       transport,
-      profilesDir: "/tmp/ta-test-profiles",
       humanDriverWaitMs: 60_000,
     });
     await exec(tk, 'await page.goto("https://example.com/");');
@@ -499,7 +503,7 @@ describe("browser toolkit", () => {
 
   it("still reads the page while the owner holds the browser", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, 'await page.goto("https://example.com/");');
     await setDriver(TARGET, "human");
     const read = await exec(tk, "return await page.readText();");
@@ -518,7 +522,7 @@ describe("browser toolkit", () => {
         },
       };
     };
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, 'await page.goto("https://example.com/");');
     const done = await exec(tk, 'await page.keyboard.press("Tab"); await page.ref("e3").click();');
     expect(done.isError).toBe(true);
@@ -529,7 +533,7 @@ describe("browser toolkit", () => {
 
   it("closeBrowserSession removes the session so the next call reopens", async () => {
     const { transport, log } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, 'await page.goto("https://example.com/");');
     expect(getLiveBrowserSession(TARGET)).toBeDefined();
     await closeBrowserSession(TARGET);
@@ -542,7 +546,7 @@ describe("browser toolkit", () => {
 
   it("drops a browser that died so the next call opens a fresh one", async () => {
     const { transport, log, deaths } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, 'await page.goto("https://example.com/");');
     expect(getLiveBrowserSession(TARGET)).toBeDefined();
     expect(deaths).toHaveLength(1);
@@ -560,7 +564,6 @@ describe("browser toolkit", () => {
     const { transport, deaths } = fakeTransport();
     const tk = toolkit({
       transport,
-      profilesDir: "/tmp/ta-test-profiles",
       humanDriverWaitMs: 60_000,
     });
     await exec(tk, "await page.snapshot();");
@@ -579,7 +582,7 @@ describe("browser toolkit", () => {
 
   it("ignores a death reported by a session that was already closed or replaced", async () => {
     const { transport, log, deaths } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, "await page.snapshot();");
     await closeBrowserSession(TARGET);
     await exec(tk, "await page.snapshot();");
@@ -601,7 +604,7 @@ describe("browser toolkit", () => {
 
   it("releasing control makes the agent adopt the tab the owner left in front", async () => {
     const { transport, log } = fakeTransport();
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
     await exec(tk, "await page.snapshot();");
     await setDriver(TARGET, "agent");
     expect(log.filter((e) => e.method === "adoptActiveTab")).toHaveLength(0);
@@ -623,7 +626,7 @@ describe("browser toolkit", () => {
       await gate;
       return inner(dir, open);
     };
-    const tk = toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    const tk = toolkit({ transport });
 
     const started = startBrowserSession(TARGET);
     const tool = exec(tk, "await page.snapshot();");
@@ -645,7 +648,6 @@ describe("browser toolkit", () => {
       transport: async () => {
         throw new Error("VM exec failed: no sudo");
       },
-      profilesDir: "/tmp/ta-test-profiles",
     });
     await expect(startBrowserSession(TARGET)).rejects.toThrow("no sudo");
     const failed = browserOpenState(TARGET);
@@ -653,7 +655,7 @@ describe("browser toolkit", () => {
     expect(failed.opening === false && failed.error).toContain("no sudo");
 
     const { transport } = fakeTransport();
-    toolkit({ transport, profilesDir: "/tmp/ta-test-profiles" });
+    toolkit({ transport });
     await startBrowserSession(TARGET);
     expect(browserOpenState(TARGET)).toEqual({ opening: false, error: undefined });
   });
@@ -669,7 +671,6 @@ describe("shared browser profiles", () => {
     tab: `bot-${conversationId}`,
   });
   const SHARED = { profile: "shared", tab: "bot-1" };
-  const PROFILES = "/tmp/ta-test-profiles";
 
   function tabbedTransport() {
     const log: string[] = [];
@@ -722,7 +723,6 @@ describe("shared browser profiles", () => {
     const tk = toolkit({
       transport: fake.transport,
       resolveTarget,
-      profilesDir: PROFILES,
     });
     await Promise.all([
       exec(tk, 'await page.goto("https://a.example/");', "1"),
@@ -743,7 +743,6 @@ describe("shared browser profiles", () => {
     const tk = toolkit({
       transport: fake.transport,
       resolveTarget,
-      profilesDir: PROFILES,
     });
     await exec(tk, 'await page.goto("https://a.example/");', "1");
     await exec(tk, 'await page.goto("https://b.example/");', "2");
@@ -759,7 +758,6 @@ describe("shared browser profiles", () => {
     const tk = toolkit({
       transport: fake.transport,
       resolveTarget,
-      profilesDir: PROFILES,
     });
     await exec(tk, 'await page.goto("https://a.example/");', "1");
     await exec(tk, 'await page.goto("https://b.example/");', "2");
@@ -780,7 +778,6 @@ describe("shared browser profiles", () => {
     const tk = toolkit({
       transport: fake.transport,
       resolveTarget,
-      profilesDir: PROFILES,
     });
     await exec(tk, "await page.snapshot();", "1");
     await exec(tk, "await page.snapshot();", "1");
@@ -796,7 +793,6 @@ describe("shared browser profiles", () => {
     const tk = toolkit({
       transport: fake.transport,
       resolveTarget,
-      profilesDir: PROFILES,
       humanDriverWaitMs: 5000,
     });
     await exec(tk, "await page.snapshot();", "1");
@@ -816,7 +812,7 @@ describe("shared browser profiles", () => {
 
   it("lets agents share the one tab where the transport cannot open tabs", async () => {
     const { transport } = fakeTransport();
-    const tk = toolkit({ transport, resolveTarget, profilesDir: PROFILES });
+    const tk = toolkit({ transport, resolveTarget });
     await exec(tk, "await page.snapshot();", "1");
     await exec(tk, "await page.snapshot();", "2");
     const browser = getLiveBrowserSession(SHARED)!;
@@ -829,7 +825,6 @@ describe("shared browser profiles", () => {
     const tk = toolkit({
       transport,
       resolveTarget: () => ({ profile: "../escape", tab: "x" }),
-      profilesDir: PROFILES,
     });
     const r = await exec(tk, "await page.snapshot();");
     expect(r.isError).toBe(true);
@@ -838,7 +833,7 @@ describe("shared browser profiles", () => {
   it("tells a chat when another chat drove the same tab moments ago", async () => {
     const { transport } = fakeTransport();
     const sameTab = () => ({ profile: "shared", tab: "bot-7" });
-    const tk = toolkit({ transport, resolveTarget: sameTab, profilesDir: PROFILES });
+    const tk = toolkit({ transport, resolveTarget: sameTab });
     const first = await exec(tk, 'await page.goto("https://example.com/");', "1");
     expect(first.text).not.toContain("another chat");
     const other = await exec(tk, "return await page.url();", "2");
@@ -858,7 +853,7 @@ describe("shared browser profiles", () => {
       clearInterval: () => undefined,
     };
     const sameTab = () => ({ profile: "shared", tab: "bot-7" });
-    const tk = toolkit({ transport, resolveTarget: sameTab, profilesDir: PROFILES, clock });
+    const tk = toolkit({ transport, resolveTarget: sameTab, clock });
     await exec(tk, 'await page.goto("https://example.com/");', "1");
     now += 6 * 60_000;
     const later = await exec(tk, "return await page.url();", "2");

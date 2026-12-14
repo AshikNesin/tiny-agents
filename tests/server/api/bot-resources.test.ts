@@ -1,13 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { eq, getTableName, is, sql } from "drizzle-orm";
 import { getTableConfig, SQLiteTable, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -185,8 +176,13 @@ function fakeBrowser() {
     },
     openTab: async () => tab(`tab-${++tabs}`),
   });
-  const transport: BrowserTransport = async (dir) => tab(dir);
-  return { transport, closed };
+  const wiped: string[] = [];
+  const transport: BrowserTransport = Object.assign(async (profile: string) => tab(profile), {
+    wipe: async (profile: string) => {
+      wiped.push(profile);
+    },
+  });
+  return { transport, closed, wiped };
 }
 
 interface World {
@@ -196,7 +192,7 @@ interface World {
   spied: SpiedRuntime;
   browser: BrowserSessions;
   closedTabs: string[];
-  profilesDir: string;
+  wipedBrowsers: string[];
   computer: ComputerSessions;
   desktops: FakeComputer;
 }
@@ -244,7 +240,7 @@ const seeds: Record<SeededKind, (world: World) => Promise<Check>> = {
       expect(kept.map((row) => [row.title, row.botId])).toEqual([["Book a table", null]]);
     };
   },
-  async browser({ bot, other, browser, closedTabs, profilesDir }) {
+  async browser({ bot, other, browser, closedTabs, wipedBrowsers }) {
     const own = { profile: `bot-${bot.id}`, tab: bot.id };
     await browser.acquire(own);
     await browser.close(own);
@@ -254,7 +250,7 @@ const seeds: Record<SeededKind, (world: World) => Promise<Check>> = {
       expect(closedTabs).toContain("tab-1");
       expect(browser.peek({ profile: "shared", tab: bot.id })).toBeUndefined();
       expect(browser.peek({ profile: "shared", tab: other.id })).toBeDefined();
-      expect(existsSync(join(profilesDir, own.profile))).toBe(false);
+      expect(wipedBrowsers).toEqual([own.profile]);
     };
   },
   async desktop({ bot, computer, desktops }) {
@@ -392,8 +388,7 @@ describe("deleting a bot", () => {
     const rt = await openAppRuntime();
     const spied = spyOnRuntime(rt);
     const fake = fakeBrowser();
-    const profilesDir = mkdtempSync(join(tmpdir(), "ta-bot-resources-"));
-    const browser = createBrowserSessions({ profilesDir, transport: fake.transport });
+    const browser = createBrowserSessions({ transport: fake.transport });
     setBrowserSessionsForTests(browser);
     const desktops = fakeComputer();
     const computer = createComputerSessions({
@@ -409,7 +404,7 @@ describe("deleting a bot", () => {
       spied,
       browser,
       closedTabs: fake.closed,
-      profilesDir,
+      wipedBrowsers: fake.wiped,
       computer,
       desktops,
     };
@@ -421,7 +416,6 @@ describe("deleting a bot", () => {
     await world.computer.closeAll();
     setBrowserSessionsForTests(undefined);
     setComputerSessionsForTests(undefined);
-    rmSync(world.profilesDir, { recursive: true, force: true });
     await closeAppRuntime();
     await resetAppTables();
   });
@@ -550,8 +544,6 @@ describe("deleting a bot", () => {
 
   it("drops a record that no longer parses and still runs the others", async () => {
     const warn = vi.spyOn(logger, "warn");
-    const ownDir = join(world.profilesDir, `bot-${world.bot.id}`);
-    mkdirSync(ownDir, { recursive: true });
     await db.delete(schema.bots).where(eq(schema.bots.id, world.bot.id));
     await db.insert(botReleases).values([
       { botId: world.bot.id, resource: "chat", captured: "{not json" },
@@ -561,7 +553,9 @@ describe("deleting a bot", () => {
 
     await sweepBotReleases(world.rt);
 
-    expect(existsSync(ownDir), "browser released beside the bad records").toBe(false);
+    expect(world.wipedBrowsers, "browser released beside the bad records").toEqual([
+      `bot-${world.bot.id}`,
+    ]);
     expect(await owed()).toEqual([]);
     for (const resource of ["chat", "routines"]) {
       expect(warn).toHaveBeenCalledWith(
@@ -618,8 +612,6 @@ describe("deleting a bot", () => {
     const own = { profile: `bot-${world.bot.id}`, tab: world.bot.id };
     await world.browser.acquire(own);
     await world.computer.acquire(own.profile);
-    const ownDir = join(world.profilesDir, own.profile);
-    mkdirSync(ownDir, { recursive: true });
     let stop!: () => void;
     const forever = new Promise<void>((resolve) => (stop = resolve));
     vi.spyOn(world.browser, "close").mockReturnValue(forever);
@@ -630,10 +622,8 @@ describe("deleting a bot", () => {
 
     await closeAppRuntime();
     const rt = await openAppRuntime();
-    const browser = createBrowserSessions({
-      profilesDir: world.profilesDir,
-      transport: fakeBrowser().transport,
-    });
+    const restarted = fakeBrowser();
+    const browser = createBrowserSessions({ transport: restarted.transport });
     setBrowserSessionsForTests(browser);
     const desktops = fakeComputer();
     const computer = createComputerSessions({
@@ -645,7 +635,7 @@ describe("deleting a bot", () => {
     world = { ...world, rt, browser, computer, desktops };
     await sweepBotReleases(rt);
 
-    expect(existsSync(ownDir)).toBe(false);
+    expect(restarted.wiped).toEqual([own.profile]);
     expect(desktops.wiped).toContain(own.profile);
     expect(await owed()).toEqual([]);
     stop();
