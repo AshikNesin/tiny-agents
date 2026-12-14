@@ -1,5 +1,5 @@
 // Feature: jobs (features/jobs.md). A real `routines-tick` job queued an hour ahead; the /jobs
-// list, state filter, row link, detail page, Cancel/Resume (it then runs and completes), Add Job
+// list, state filter, row link, detail page, Cancel/Resume (it then runs and completes), Add job
 // with another real type (`code-review-prune`) → completed, Re-run of a completed job, Delete.
 import { journey, expect } from "../scripts/lib.mjs";
 
@@ -105,10 +105,10 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByRole("button", { name: "Re-run" })).toBeVisible({ timeout: 15_000 });
   });
   await proof("detail-resumed-completed");
-  await step(`Add Job: a ${PRUNE} job runs and completes`, async () => {
+  await step(`Add job: a ${PRUNE} job runs and completes`, async () => {
     await page.goto("/jobs");
-    await page.getByRole("button", { name: "Add Job" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add New Job" });
+    await page.getByRole("button", { name: "Add job" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add new job" });
     // Payload first: the job-type menu's closing focus juggling can swallow the editor click.
     await dialog.locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+a");
@@ -119,7 +119,7 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
     await page.getByRole("menuitem", { name: PRUNE }).click();
     await expect(dialog.getByRole("button", { name: "Job type" })).toHaveText(PRUNE);
     await expect(dialog.locator(".cm-content")).toContainText(stamp);
-    await dialog.getByRole("button", { name: "Add Job" }).click();
+    await dialog.getByRole("button", { name: "Add job" }).click();
     await expect(page.getByText("Job has been added to the queue.")).toBeVisible();
     doneId = (await ours()).find((j) => j.name === PRUNE && j.data?.via === "add-job")?.id;
     expect(doneId, "the dialog queued the job").toBeTruthy();
@@ -177,9 +177,9 @@ await journey("jobs", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page).toHaveURL(/\/jobs$/);
     expect((await page.request.get(`/api/v1/jobs/${doneId}`)).status()).toBe(404);
   });
-  await step("an unknown job id shows Job Not Found", async () => {
+  await step("an unknown job id shows Job not found", async () => {
     await page.goto(`/jobs/${TICK}/00000000-0000-4000-8000-000000000000`);
-    await expect(page.getByText("Job Not Found", { exact: true })).toBeVisible();
+    await expect(page.getByText("Job not found", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Back to Jobs" })).toBeVisible();
   });
   await proof("not-found");

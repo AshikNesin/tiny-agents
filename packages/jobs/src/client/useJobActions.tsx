@@ -77,7 +77,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
       confirmLabel: "Re-run",
     }),
     success: (results) => ({
-      title: "Bulk Action Completed",
+      title: "Bulk action completed",
       description: `Successfully triggered re-run for ${results.filter((r) => r.success).length} of ${results.length} jobs.`,
     }),
     errorTitle: "Error",

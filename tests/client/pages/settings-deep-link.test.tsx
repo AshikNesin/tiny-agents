@@ -71,8 +71,8 @@ describe("settings deep link", () => {
       expect(api.requests.map((request) => request.path)).toEqual(["/people/me"]),
     );
     await act(async () => answer({ guest: false }));
-    expect(await screen.findByText("Recent notifications")).toBeTruthy();
+    expect(await screen.findByText("Nothing sent yet.")).toBeTruthy();
+    expect(screen.getByText("Recent notifications")).toBeTruthy();
     expect(screen.getByTestId("at").textContent).toBe("/settings/notifications");
-    expect(screen.getByText("Nothing sent yet.")).toBeTruthy();
   });
 });

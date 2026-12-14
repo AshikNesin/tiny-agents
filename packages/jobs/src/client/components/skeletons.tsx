@@ -11,11 +11,14 @@ function FieldSkeleton() {
 
 export function JobsStatsSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="flex flex-row flex-wrap items-stretch divide-x divide-border border-y border-border">
+    <div className="grid grid-cols-3 border-t border-l border-border lg:grid-cols-6">
       {[...Array(count)].map((_, idx) => (
-        <div key={idx.toString()} className="flex min-w-[7rem] flex-1 flex-col gap-2 px-3 py-2.5">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-5 w-10" />
+        <div
+          key={idx.toString()}
+          className="flex flex-col gap-1 border-r border-b border-border px-3 py-2.5"
+        >
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-6 w-10" />
         </div>
       ))}
     </div>

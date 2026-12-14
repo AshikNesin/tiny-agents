@@ -34,14 +34,14 @@ export function ScheduleJobDialog({ schedule, trigger }: Props) {
           trigger ?? (
             <Button variant="ghost" size="sm">
               <CalendarIcon />
-              <span className="hidden md:inline">Schedule</span>
+              <span className="sr-only lg:not-sr-only">Schedule</span>
             </Button>
           )
         }
       />
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{schedule ? "Edit Scheduled Job" : "Schedule Recurring Job"}</DialogTitle>
+          <DialogTitle>{schedule ? "Edit scheduled job" : "Schedule recurring job"}</DialogTitle>
           <DialogDescription>
             {schedule
               ? `Update the cron schedule or data for "${schedule.name}"`
@@ -113,7 +113,7 @@ function ScheduleJobForm({ schedule, onDone }: { schedule?: JobSchedule; onDone:
           Cancel
         </Button>
         <Button onClick={() => void save.run()} disabled={save.isPending}>
-          {schedule ? "Save Changes" : "Schedule Job"}
+          {schedule ? "Save changes" : "Schedule job"}
         </Button>
       </div>
     </DialogBody>

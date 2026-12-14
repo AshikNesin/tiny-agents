@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@groot/ui/dialog";
 import { ErrorState } from "@groot/ui/empty-state";
-import { SkeletonList } from "@groot/ui/loading-skeleton";
+import { Skeleton, SkeletonList } from "@groot/ui/loading-skeleton";
 import { Field } from "@groot/ui/form";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
@@ -251,7 +251,11 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   }
   if (!detail || !policy) {
     return (
-      <PageLayout title="Vault item" backTo="/vault">
+      <PageLayout
+        title="Vault item"
+        description={<Skeleton className="h-5 w-40" />}
+        backTo="/vault"
+      >
         <SkeletonList />
       </PageLayout>
     );

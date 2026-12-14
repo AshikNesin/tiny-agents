@@ -129,7 +129,7 @@ function ApiKeysSection() {
       }
     >
       {keys.isLoading ? (
-        <SkeletonList rows={2} leading="none" secondaryLine trailing={false} />
+        <SkeletonList rows={1} leading="none" secondaryLine trailing={false} />
       ) : keys.isError ? (
         <ErrorState
           title="Couldn’t load API keys."
@@ -140,7 +140,12 @@ function ApiKeysSection() {
           }
         />
       ) : (keys.data ?? []).length === 0 ? (
-        <EmptyState icon={KeyRound} title="No API keys" description="Create one for a client." />
+        <EmptyState
+          size="row"
+          icon={KeyRound}
+          title="No API keys"
+          description="Create one for a client."
+        />
       ) : (
         <ul className={settingsRowsClass}>
           {keys.data!.map((key) => {
@@ -275,6 +280,7 @@ function ConnectionsSection() {
         />
       ) : (connections.data ?? []).length === 0 ? (
         <EmptyState
+          size="row"
           icon={Plug}
           title="No connected apps"
           description="Apps you approve when connecting an MCP client appear here."

@@ -97,6 +97,33 @@ describe("the tool pages in the sidebar", () => {
     expect(await screen.findByText("terminal page")).toBeTruthy();
   });
 
+  it("keeps the rows this browser saw last while the features are still on their way", async () => {
+    const api = fakeApi();
+    signedInAs(api, "owner");
+    api.get("/features", () => new Promise<never>(() => {}));
+    window.localStorage.setItem(
+      "tiny-agents:nav-features",
+      JSON.stringify({ ...OFF, browser: true }),
+    );
+
+    renderSidebar();
+
+    await waitFor(() => expect(rows()).toEqual(["Home", "Artifacts", "Browser"]));
+  });
+
+  it("remembers the features it loaded for the next visit", async () => {
+    serve({ sandbox: true });
+    renderSidebar();
+    await loaded();
+
+    await waitFor(() =>
+      expect(JSON.parse(window.localStorage.getItem("tiny-agents:nav-features") ?? "{}")).toEqual({
+        ...OFF,
+        sandbox: true,
+      }),
+    );
+  });
+
   it("lists Browser alone when only Browser is on", async () => {
     serve({ browser: true });
     renderSidebar();

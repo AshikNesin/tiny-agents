@@ -179,7 +179,10 @@ function Delivery({
     <Section title="Send notifications to">
       <div className="space-y-4">
         {!data ? (
-          <Skeleton className="h-8 w-64" />
+          <>
+            <Skeleton className="h-7.5 w-64" />
+            <Skeleton className="h-5 w-72 max-w-full" />
+          </>
         ) : (
           <div
             role="radiogroup"
@@ -304,7 +307,17 @@ function Preferences() {
 
   if (data?.settings.deliverTo === "off") return null;
   if (isLoading || !data || !draft) {
-    return <SkeletonList label="Loading notification settings" rows={4} leading="square" />;
+    return (
+      <Section title="What to send">
+        <SkeletonList
+          label="Loading notification settings"
+          rows={12}
+          leading="square"
+          secondaryLine
+          trailing={false}
+        />
+      </Section>
+    );
   }
 
   const set = (patch: Partial<Settings>) => setDraft({ ...draft, ...patch });
@@ -456,11 +469,11 @@ function Log() {
     queryKey: LOG_KEY,
     queryFn: () => notificationsService.log(20),
   });
-  if (isLoading)
-    return <SkeletonList label="Loading recent notifications" rows={3} leading="none" />;
   return (
     <Section title="Recent notifications" description="The last 20, kept for 30 days. Titles only.">
-      {rows.length === 0 ? (
+      {isLoading ? (
+        <SkeletonList label="Loading recent notifications" rows={1} leading="none" />
+      ) : rows.length === 0 ? (
         <Text variant="meta">Nothing sent yet.</Text>
       ) : (
         <Table>

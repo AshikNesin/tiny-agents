@@ -75,7 +75,7 @@ export function PeopleSettings() {
   return (
     <>
       <SettingsGroup title="Guests">
-        {!guests && <SkeletonList label="Loading guests" rows={2} leading="none" secondaryLine />}
+        {!guests && <SkeletonList label="Loading guests" rows={1} leading="none" secondaryLine />}
         {guests?.length === 0 && (
           <p className={cn(SETTINGS_ROW, "text-muted-foreground text-sm")}>
             No guests yet. Share a bot with a guest from its settings, under Sharing.

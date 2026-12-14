@@ -10,6 +10,7 @@ interface EmptyStateProps {
   description?: ReactNode;
   action?: ReactNode;
   variant?: "default" | "destructive";
+  size?: "page" | "row";
   className?: string;
 }
 
@@ -19,9 +20,24 @@ export function EmptyState({
   description,
   action,
   variant = "default",
+  size = "page",
   className,
 }: EmptyStateProps) {
   const destructive = variant === "destructive";
+
+  if (size === "row") {
+    return (
+      <div className={cn("flex min-h-14 items-center gap-3 px-2 py-2.5", className)}>
+        <div className="min-w-0 flex-1">
+          <p className={cn("text-sm", destructive ? "text-destructive" : "text-muted-foreground")}>
+            {title}
+          </p>
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      </div>
+    );
+  }
 
   return (
     <div

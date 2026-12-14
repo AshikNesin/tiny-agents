@@ -146,6 +146,7 @@ interface BotsSectionProps {
 export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSectionProps) {
   const openCreateBot = useUiStore((s) => s.openCreateBot);
   const role = viewerRole(useViewer());
+  const loading = useBotsStore((s) => s.loading);
   const working = useWorkingBotIds(role === "owner");
   const [expanded, setExpanded] = useState(false);
   const { pinned, recent } = useMemo(() => groupBots(bots), [bots]);
@@ -170,7 +171,7 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
         )
       }
     >
-      {bots.length === 0 && (
+      {bots.length === 0 && !loading && (
         <p className="text-muted-foreground text-[13px] px-2 py-1.5">
           {role === "guest" ? "Nothing shared with you yet." : "No bots yet."}
         </p>

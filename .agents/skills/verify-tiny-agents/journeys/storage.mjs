@@ -32,10 +32,10 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByRole("heading", { name: "Storage", level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Upload" })).toBeVisible();
   });
-  await step("create a folder through New Folder", async () => {
+  await step("create a folder through New folder", async () => {
     await page.getByRole("button", { name: /new folder/i }).click();
-    const dialog = page.getByRole("dialog", { name: "Create New Folder" });
-    await dialog.getByLabel("Folder Name").fill(folder);
+    const dialog = page.getByRole("dialog", { name: "Create new folder" });
+    await dialog.getByLabel("Folder name").fill(folder);
     await dialog.getByRole("button", { name: /^create$/i }).click();
     cleanup(async () => {
       const root = await api.get("/storage/files");
@@ -94,9 +94,9 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
   await step("rename the text file", async () => {
     await page.getByRole("button", { name: `Rename ${textName}` }).click();
-    const dialog = page.getByRole("dialog", { name: "Rename File" });
-    await expect(dialog.getByLabel("New Name")).toHaveValue(textName);
-    await dialog.getByLabel("New Name").fill(renamed);
+    const dialog = page.getByRole("dialog", { name: "Rename file" });
+    await expect(dialog.getByLabel("New name")).toHaveValue(textName);
+    await dialog.getByLabel("New name").fill(renamed);
     await dialog.getByRole("button", { name: "Rename" }).click();
     await expect(row(renamed)).toBeVisible();
     await expect(row(textName)).toHaveCount(0);
@@ -119,9 +119,9 @@ await journey("storage", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect.poll(async () => (await listFolder()).map((f) => f.name)).not.toContain(renamed);
   });
   await step(
-    "Select All Files selects every file (the folder's .keep marker too); Clear resets",
+    "Select all files selects every file (the folder's .keep marker too); Clear resets",
     async () => {
-      await page.getByRole("button", { name: "Select All Files" }).click();
+      await page.getByRole("button", { name: "Select all files" }).click();
       await expect(page.getByRole("button", { name: "Clear (2)" })).toBeVisible();
       await page.getByRole("button", { name: "Clear (2)" }).click();
       await expect(page.getByRole("button", { name: /^Clear \(/ })).toHaveCount(0);
