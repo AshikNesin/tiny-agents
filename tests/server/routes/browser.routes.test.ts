@@ -18,16 +18,15 @@ import { setFeature } from "../../../apps/web/src/server/api/options/features";
 
 let sessions: BrowserSessions | undefined;
 let currentTransport: BrowserTransport = async () => fakeSession().session;
-let wipedDirs: string[] = [];
+let wipedProfiles: string[] = [];
 function freshManager(): BrowserSessions {
-  wipedDirs = [];
+  wipedProfiles = [];
   sessions = createBrowserSessions({
-    profilesDir: "/tmp/ta-route-profiles",
     transport: Object.assign(
-      (dir: string, open: OpenBrowserOptions) => currentTransport(dir, open),
+      (profile: string, open: OpenBrowserOptions) => currentTransport(profile, open),
       {
-        wipe: async (dir: string) => {
-          wipedDirs.push(dir);
+        wipe: async (profile: string) => {
+          wipedProfiles.push(profile);
         },
       },
     ),
@@ -35,8 +34,8 @@ function freshManager(): BrowserSessions {
   setBrowserSessionsForTests(sessions);
   return sessions;
 }
-function install(options: Pick<BrowserSessionsOptions, "transport" | "profilesDir">) {
-  currentTransport = options.transport!;
+function install(options: Pick<BrowserSessionsOptions, "transport">) {
+  currentTransport = options.transport;
   return sessions ?? freshManager();
 }
 const getLiveBrowserSession = (target: BrowserTarget) => sessions?.get(target);
@@ -196,7 +195,6 @@ describe("browser routes", () => {
     const next = fakeSession({ vnc: true });
     install({
       transport: async () => next.session,
-      profilesDir: "/tmp/ta-route-profiles",
     });
     const r = await post(`/api/v1/bots/${botId}/browser/start`);
     expect(r.status).toBe(200);
@@ -213,7 +211,6 @@ describe("browser routes", () => {
         launched = true;
         return fakeSession().session;
       },
-      profilesDir: "/tmp/ta-route-profiles",
     });
     setFeature("browser", false);
     try {
@@ -232,7 +229,6 @@ describe("browser routes", () => {
       transport: async () => {
         throw new Error("VM exec failed: no sudo");
       },
-      profilesDir: "/tmp/ta-route-profiles",
     });
     expect((await post(`/api/v1/bots/${botId}/browser/start`)).status).toBe(200);
     await vi.waitFor(async () => {
@@ -339,7 +335,7 @@ describe("browser routes", () => {
     const reset = await call(app, `/api/v1/bots/${botId}/browser/profile`, { method: "DELETE" });
     expect(reset.status).toBe(200);
     expect(getLiveBrowserSession(target)).toBeUndefined();
-    expect(wipedDirs).toEqual(["/tmp/ta-route-profiles/shared"]);
+    expect(wipedProfiles).toEqual(["shared"]);
   });
 
   it("gives bots on the shared profile one browser, each with its own tab", async () => {
@@ -360,7 +356,6 @@ describe("browser routes", () => {
         launches += 1;
         return browser;
       },
-      profilesDir: "/tmp/ta-route-profiles",
     });
     const second = await post("/api/v1/bots", { name: "C", modelId: "m", systemPrompt: "" });
     expect(second.status).toBe(201);
@@ -392,7 +387,6 @@ describe("browser routes", () => {
     const ownFake = fakeSession();
     install({
       transport: async () => ownFake.session,
-      profilesDir: "/tmp/ta-route-profiles",
     });
 
     const before = await get(`/api/v1/bots/${botId}/browser`);
@@ -402,7 +396,7 @@ describe("browser routes", () => {
 
     const reset = await call(app, `/api/v1/bots/${botId}/browser/profile`, { method: "DELETE" });
     expect(reset.status).toBe(200);
-    expect(wipedDirs).toEqual([`/tmp/ta-route-profiles/bot-${botId}`]);
+    expect(wipedProfiles).toEqual([`bot-${botId}`]);
     expect(getLiveBrowserSession(own)).toBeUndefined();
     expect(getLiveBrowserSession(target)).toBeDefined();
   });

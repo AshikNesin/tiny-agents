@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { createChromiumTransport, pageSession } from "../../../../packages/browser-sdk/src/local";
+import { pageSession } from "../../../../packages/browser-sdk/src/local";
+import { createChromiumTransport } from "../../../../packages/browser-sdk/src/chromium-transport";
 import type { BrowserSession } from "../../../../packages/browser-sdk/src/session";
 import { navigationGuard } from "../../../../packages/browser-sdk/src/navigation-guard";
 
@@ -82,15 +83,16 @@ describe.skipIf(!chromiumPath)("bot checks in real Chromium", () => {
         ].join(" ")</script></body>`,
       ),
     );
-    const profile = mkdtempSync(join(tmpdir(), "ta-bot-checks-"));
-    cleanups.push(() => rmSync(profile, { recursive: true, force: true }));
+    const profilesDir = mkdtempSync(join(tmpdir(), "ta-bot-checks-"));
+    cleanups.push(() => rmSync(profilesDir, { recursive: true, force: true }));
     const transport = createChromiumTransport({
+      profilesDir,
       executablePath: chromiumPath,
       args: ["--no-sandbox"],
       locale: "en-IN",
       timezone: "Asia/Kolkata",
     });
-    const session = await transport(profile, open);
+    const session = await transport("checks", open);
     cleanups.push(() => session.close());
 
     await session.navigate(`${site.base}/`);
@@ -112,9 +114,12 @@ describe("the browser's user agent", () => {
     const executablePath = join(dir, "chromium");
     writeFileSync(executablePath, "#!/bin/sh\nexit 1\n");
     chmodSync(executablePath, 0o755);
-    const transport = createChromiumTransport({ executablePath });
+    const transport = createChromiumTransport({
+      profilesDir: join(dir, "profiles"),
+      executablePath,
+    });
 
-    await expect(transport(join(dir, "profile"), open)).rejects.toThrow(
+    await expect(transport("profile", open)).rejects.toThrow(
       `Could not read the version of ${executablePath}`,
     );
   });

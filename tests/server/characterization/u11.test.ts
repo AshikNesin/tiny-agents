@@ -75,11 +75,9 @@ describe("U11: screenshots while the owner drives", () => {
     const browser = fakeBrowser();
     browsers = createBrowserSessions({
       transport: browser.transport,
-      profilesDir: "/tmp/ta-characterization-u11",
     });
     const browserTools = createBrowserToolkit({
       transport: browser.transport,
-      profilesDir: "/tmp/ta-characterization-u11",
       sessions: browsers,
     });
     await run(browserTools, "browser_run", { code: "return await page.snapshot();" });

@@ -14,7 +14,7 @@ import { PROXY_BYPASS_FLAG, REFUSED_HEADER, startEgressProxy } from "./egress-pr
 import type { BrowserSession, BrowserVnc, OpenBrowserOptions } from "./session";
 import { navigationGuard, type NavigationGuard, type ResolveHost } from "./navigation-guard";
 
-export interface ChromiumTransportOptions {
+export interface ChromiumLaunchOptions {
   executablePath?: string;
   args?: string[];
   locale?: string;
@@ -170,51 +170,53 @@ export async function loadChromium() {
   return (await import("playwright-core")).chromium;
 }
 
-export function createChromiumTransport(options: ChromiumTransportOptions = {}) {
-  return async (profileDir: string, open: OpenBrowserOptions): Promise<BrowserSession> => {
-    const executablePath = resolveExecutable(options.executablePath);
-    const chromium = await loadChromium();
-    const userAgent = await personUserAgent(executablePath ?? chromium.executablePath());
-    clearStaleProfileLocks(profileDir);
-    const resolveHost = options.resolveHost ? { resolveHost: options.resolveHost } : {};
-    const proxy = await startEgressProxy({
-      exempt: parseExemptHosts(open.allowedPrivateHosts),
-      ...resolveHost,
+export async function launchChromium(
+  profileDir: string,
+  open: OpenBrowserOptions,
+  options: ChromiumLaunchOptions = {},
+): Promise<BrowserSession> {
+  const executablePath = resolveExecutable(options.executablePath);
+  const chromium = await loadChromium();
+  const userAgent = await personUserAgent(executablePath ?? chromium.executablePath());
+  clearStaleProfileLocks(profileDir);
+  const resolveHost = options.resolveHost ? { resolveHost: options.resolveHost } : {};
+  const proxy = await startEgressProxy({
+    exempt: parseExemptHosts(open.allowedPrivateHosts),
+    ...resolveHost,
+  });
+  let context: BrowserContext;
+  try {
+    context = await chromium.launchPersistentContext(profileDir, {
+      headless: true,
+      ...(executablePath ? { executablePath } : { channel: "chromium" as const }),
+      viewport: { width: open.viewportWidth, height: open.viewportHeight },
+      ignoreDefaultArgs: ["--enable-automation"],
+      args: [
+        "--disable-blink-features=AutomationControlled",
+        `--proxy-server=${proxy.url}`,
+        PROXY_BYPASS_FLAG,
+        ...(options.args ?? []),
+      ],
+      userAgent,
+      ...(options.locale ? { locale: options.locale } : {}),
+      ...(options.timezone ? { timezoneId: options.timezone } : {}),
     });
-    let context: BrowserContext;
-    try {
-      context = await chromium.launchPersistentContext(profileDir, {
-        headless: true,
-        ...(executablePath ? { executablePath } : { channel: "chromium" as const }),
-        viewport: { width: open.viewportWidth, height: open.viewportHeight },
-        ignoreDefaultArgs: ["--enable-automation"],
-        args: [
-          "--disable-blink-features=AutomationControlled",
-          `--proxy-server=${proxy.url}`,
-          PROXY_BYPASS_FLAG,
-          ...(options.args ?? []),
-        ],
-        userAgent,
-        ...(options.locale ? { locale: options.locale } : {}),
-        ...(options.timezone ? { timezoneId: options.timezone } : {}),
-      });
-    } catch (error) {
+  } catch (error) {
+    await proxy.close();
+    throw error;
+  }
+  context.once("close", () => void proxy.close());
+  const page: Page = context.pages()[0] ?? (await context.newPage());
+  const browser = context.browser();
+  if (!browser) throw new Error("Chromium started without a browser to guard.");
+  return pageSession(page, open, {
+    guard: await navigationGuard(browser, resolveHost),
+    onDisconnect: (listener) => context.once("close", listener),
+    close: async () => {
+      await context.close().catch(alreadyClosed("closing the browser context"));
       await proxy.close();
-      throw error;
-    }
-    context.once("close", () => void proxy.close());
-    const page: Page = context.pages()[0] ?? (await context.newPage());
-    const browser = context.browser();
-    if (!browser) throw new Error("Chromium started without a browser to guard.");
-    return pageSession(page, open, {
-      guard: await navigationGuard(browser, resolveHost),
-      onDisconnect: (listener) => context.once("close", listener),
-      close: async () => {
-        await context.close().catch(alreadyClosed("closing the browser context"));
-        await proxy.close();
-      },
-    });
-  };
+    },
+  });
 }
 
 export function pageSession(

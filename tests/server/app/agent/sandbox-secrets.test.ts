@@ -178,7 +178,10 @@ describe("the confinement script", () => {
         ],
         { encoding: "utf8" },
       );
-      expect(alive.stdout.trim()).toMatch(/^\d+$/);
+      expect(alive.status).toBe(0);
+      expect(alive.stdout.trim().split("\n")).toEqual(
+        expect.arrayContaining([expect.stringMatching(/^\d+$/)]),
+      );
     } finally {
       spawnSync("bash", ["-c", `pkill -f ${JSON.stringify(marker)}`]);
       rmSync(detachBin, { recursive: true, force: true });

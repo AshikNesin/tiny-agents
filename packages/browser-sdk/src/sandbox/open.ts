@@ -12,13 +12,6 @@ export interface OpenSandboxBrowserOptions extends BrowserViewport {
   onPhase?: (phase: BrowserPhase) => void;
 }
 
-const SANDBOX_BROWSER_PROFILES_DIR = "./data/browser-profiles";
-
-export function sandboxProfileDir(profile: string): string {
-  if (!/^[\w-]{1,64}$/.test(profile)) throw new Error(`Invalid browser profile "${profile}".`);
-  return `${SANDBOX_BROWSER_PROFILES_DIR}/${profile}`;
-}
-
 export interface SandboxBrowser extends Browser {
   close(options?: { wipe?: boolean }): Promise<void>;
 }
@@ -27,13 +20,13 @@ export async function openSandboxBrowser(
   box: Sandbox,
   options: OpenSandboxBrowserOptions = {},
 ): Promise<SandboxBrowser> {
-  const dir = sandboxProfileDir(options.profile ?? "default");
+  const profile = options.profile ?? "default";
   const transport = createRemoteCdpTransport({
     connection: box.connection,
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timezone ? { timezone: options.timezone } : {}),
   });
-  const session = await transport(dir, {
+  const session = await transport(profile, {
     ...viewportOf(options),
     scale: options.scale ?? 2,
     ...(options.onPhase ? { onPhase: options.onPhase } : {}),
@@ -43,7 +36,7 @@ export async function openSandboxBrowser(
     session,
     session.vnc ? { kind: "vnc", view: session.vnc } : undefined,
     async () => {
-      if (wipe) await transport.wipe?.(dir);
+      if (wipe) await transport.wipe?.(profile);
     },
   );
   return {

@@ -2,7 +2,6 @@ export {
   closeAllBrowserSessions,
   conversationBrowserTarget,
   createBrowserSessions,
-  DEFAULT_BROWSER_PROFILES_DIR,
   describeBrowserError,
   type BrowserDriver,
   type BrowserSessions,
@@ -33,6 +32,7 @@ export {
 } from "@tiny-agents/browser-sdk";
 export {
   createRemoteCdpTransport,
+  SANDBOX_BROWSER_PROFILES_DIR,
   type RemoteCdpTransportOptions,
 } from "@tiny-agents/browser-sdk/sandbox";
 export {

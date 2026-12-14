@@ -18,7 +18,6 @@ import {
 import { fakeComputer } from "./computer-fakes";
 
 const TARGET = { profile: "p1", tab: "t1" };
-const PROFILES = "/tmp/ta-live-drift";
 
 function manualClock() {
   let now = 0;
@@ -134,7 +133,6 @@ describe("live sessions drift: opening", () => {
     let finish!: () => void;
     const gate = new Promise<void>((resolve) => (finish = resolve));
     const sessions = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => {
         await gate;
         return browserSession();
@@ -153,7 +151,6 @@ describe("live sessions drift: opening", () => {
 
   it("browser: an invalid profile is reported as the last open error; the computer's is not", async () => {
     const browsers = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => browserSession()),
     });
     const bad = { profile: "../x", tab: "t" };
@@ -173,7 +170,6 @@ describe("live sessions drift: opening", () => {
 
   it("browser: a failed open is described for the owner; the computer keeps the raw message", async () => {
     const browsers = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => {
         throw new Error("Executable doesn't exist at /ms-playwright/chromium");
       }),
@@ -199,7 +195,6 @@ describe("live sessions drift: closing", () => {
   it("browser: a failing close of the browser fails the close and skips the wipe", async () => {
     const log: string[] = [];
     const sessions = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(
         async () =>
           browserSession({
@@ -221,7 +216,6 @@ describe("live sessions drift: closing", () => {
     const closed: string[] = [];
     let opened = 0;
     const sessions = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => {
         const n = ++opened;
         return browserSession({
@@ -267,7 +261,6 @@ describe("live sessions drift: the driver", () => {
   it("browser: a hand-back keeps the takeover's start as the last activity; the computer's restarts the idle window", async () => {
     const browserTime = manualClock();
     const browsers = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => browserSession()),
       idleMinutes: 1,
       clock: browserTime.clock,
@@ -312,7 +305,6 @@ describe("live sessions drift: the driver", () => {
     const tabGate = new Promise<void>((resolve) => (finishTab = resolve));
     let closes = 0;
     const sessions = createBrowserSessions({
-      profilesDir: PROFILES,
       idleMinutes: 1,
       clock: time.clock,
       transport: browserTransport(async () =>
@@ -381,7 +373,6 @@ describe("live sessions drift: the driver", () => {
 
     const browserTime = manualClock();
     const browsers = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => browserSession()),
       humanDriverWaitMs: 1_000,
       clock: browserTime.clock,
@@ -475,7 +466,6 @@ describe("live sessions drift: where the driver is checked", () => {
     const acts: string[] = [];
     for (const n of TICKS) {
       const sessions = createBrowserSessions({
-        profilesDir: PROFILES,
         transport: browserTransport(async () =>
           browserSession({ openTab: async () => browserSession() }),
         ),
@@ -549,7 +539,6 @@ describe("live sessions drift: where the driver is checked", () => {
     computer.closeAll = await hops(computers.closeAll());
 
     const browsers = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () =>
         browserSession({ openTab: async () => browserSession() }),
       ),
@@ -612,7 +601,6 @@ describe("live sessions drift: where the driver is checked", () => {
         openTab: async () => tab("t2"),
       });
     const sessions = createBrowserSessions({
-      profilesDir: PROFILES,
       transport: browserTransport(async () => tab("t1")),
       idleMinutes: 1,
       humanDriverWaitMs: 600_000,

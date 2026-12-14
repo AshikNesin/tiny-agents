@@ -21,13 +21,13 @@ export {
   isBlockedPrivateUrl,
 } from "@tiny-agents/sandbox/browser";
 
-export interface BrowserToolkitOptions extends BrowserPageOptions {
+export type BrowserToolkitOptions = BrowserPageOptions & {
   vault?: VaultBroker;
   ownerWaits?: WaitTracker;
   takeoverWaitMs?: number;
-}
+};
 
-export function createBrowserToolkit(options: BrowserToolkitOptions = {}): Capability {
+export function createBrowserToolkit(options: BrowserToolkitOptions): Capability {
   const page = createBrowserPage(options);
 
   return defineToolkit({

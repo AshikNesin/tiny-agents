@@ -66,3 +66,11 @@ order, that claims the server, and otherwise `local`: a set
 sandbox claims `sandbox`. A place declares its fields in `options`, and the
 core stores them like any setting (`apps/web/src/server/api/options/place-settings.ts`),
 sealing a `secret` one.
+
+A pool hands its place's `BrowserTransport` a profile name, never a path,
+because only the transport knows which machine Chrome runs on. `local`
+(`createChromiumTransport({ profilesDir })`) keeps profiles under the server's
+data dir, `sandbox` (`createRemoteCdpTransport`) under
+`SANDBOX_BROWSER_PROFILES_DIR` on the VM, which the Computer's Chrome shares
+through the place's `sandboxProfilesDir`, and `cdp` leaves them to the
+service. A name that is not a profile name (`browserProfileName`) is refused.

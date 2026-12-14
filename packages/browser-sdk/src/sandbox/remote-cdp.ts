@@ -11,12 +11,24 @@ import { loadChromium, pageSession } from "../local";
 import { navigationGuard } from "../navigation-guard";
 import { alreadyClosed, callerSeesRejection, survived } from "../failures";
 import { browserVmStack, launchedStack } from "./vm-setup";
-import type { BrowserSession, BrowserTransport, BrowserVnc, OpenBrowserOptions } from "../session";
+import {
+  browserProfileName,
+  type BrowserSession,
+  type BrowserTransport,
+  type BrowserVnc,
+  type OpenBrowserOptions,
+} from "../session";
 
 export interface RemoteCdpTransportOptions {
   connection: SandboxConnection;
   locale?: string;
   timezone?: string;
+}
+
+export const SANDBOX_BROWSER_PROFILES_DIR = "./data/browser-profiles";
+
+export function sandboxProfileDir(profile: string): string {
+  return `${SANDBOX_BROWSER_PROFILES_DIR}/${browserProfileName(profile)}`;
 }
 
 const RESIZE_TIMEOUT_MS = 10_000;
@@ -121,9 +133,10 @@ export function createRemoteCdpTransport(options: RemoteCdpTransportOptions): Br
   const stack = browserVmStack(exec);
 
   const openBrowser = async (
-    profileDir: string,
+    profile: string,
     open: OpenBrowserOptions,
   ): Promise<BrowserSession> => {
+    const profileDir = sandboxProfileDir(profile);
     const scale = open.scale === 1 ? 1 : 2;
 
     await stack.ensureInstalled(() => open.onPhase?.("installing"));
@@ -210,6 +223,6 @@ export function createRemoteCdpTransport(options: RemoteCdpTransportOptions): Br
   };
 
   return Object.assign(openBrowser, {
-    wipe: (profileDir: string) => stack.wipe(profileDir),
+    wipe: async (profile: string) => stack.wipe(sandboxProfileDir(profile)),
   });
 }
