@@ -2,13 +2,8 @@ import type { Context } from "@earendil-works/chord/context";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import {
-  defineDoc,
   type ConversationId,
   type DocumentReader,
-  type Tx,
-  type Harness,
-  type JsonObject,
-  type SessionDocToken,
   type TaskId,
   type ToolExecutionApi,
   type ToolExecutionResult,
@@ -22,7 +17,6 @@ import {
   type CapabilitySelection,
   type ToolPermission,
 } from "./capabilities";
-import { loadHistory } from "./conversation-store";
 import { toJson } from "./durable-json";
 import {
   actionClassOfRegistration,
@@ -39,87 +33,6 @@ import type { ConversationRef } from "./types";
 import { errorText } from "./tool-text";
 
 const ctx: Context = BACKGROUND_CONTEXT;
-
-export interface HarnessEntry {
-  readonly kind: string;
-  readonly data?: unknown;
-}
-
-let tokenOf: <T extends JsonObject>(state: HarnessState<T>) => SessionDocToken<T>;
-
-export class HarnessState<T extends JsonObject> {
-  readonly #token: SessionDocToken<T>;
-
-  static {
-    tokenOf = (state) => state.#token;
-  }
-
-  constructor(
-    readonly kind: string,
-    initial: () => T,
-  ) {
-    this.#token = defineDoc<T>({
-      kind,
-      version: 1,
-      scope: "session",
-      initial,
-      checkpointWhen: () => false,
-    });
-  }
-}
-
-export function harnessState<T extends JsonObject>(
-  kind: string,
-  initial: () => T,
-): HarnessState<T> {
-  return new HarnessState(kind, initial);
-}
-
-function draftOf<T extends JsonObject>(tx: Pick<Tx, "doc">, state: HarnessState<T>) {
-  return tx.doc(tokenOf(state));
-}
-
-export interface HarnessTx {
-  recent(ref: ConversationRef, limit: number): Promise<readonly HarnessEntry[]>;
-  exists(ref: ConversationRef): Promise<boolean>;
-  append(ref: ConversationRef, entry: HarnessEntry): Promise<HarnessEntry>;
-  state<T extends JsonObject>(state: HarnessState<T>): ReturnType<typeof draftOf<T>>;
-}
-
-export interface HarnessStore {
-  history(ref: ConversationRef): Promise<readonly HarnessEntry[]>;
-  snapshot<T extends JsonObject>(state: HarnessState<T>): Promise<T | undefined>;
-  transact<T>(change: (tx: HarnessTx) => Promise<T>): Promise<T>;
-}
-
-export function harnessStore(harness: Harness): HarnessStore {
-  return {
-    async history(ref) {
-      const conversation = await harness.conversation(ref as ConversationId, ctx);
-      return conversation ? loadHistory(conversation) : [];
-    },
-    snapshot: (state) => harness.snapshot(tokenOf(state), ctx),
-    transact(change) {
-      return harness.commit(
-        (tx) =>
-          change({
-            recent: async (ref, limit) =>
-              (
-                await tx.scanEntries(
-                  { conversationId: ref as ConversationId, order: "descending" },
-                  limit,
-                )
-              ).items,
-            exists: async (ref) => (await tx.conversation(ref as ConversationId)) !== undefined,
-            append: (ref, entry) =>
-              tx.appendEntry(ref as ConversationId, { kind: entry.kind, data: toJson(entry.data) }),
-            state: (state) => draftOf(tx, state),
-          }),
-        ctx,
-      );
-    },
-  };
-}
 
 export interface HarnessToolSpec {
   name: string;

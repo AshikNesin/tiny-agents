@@ -10,14 +10,11 @@ import { errorMessage } from "../../../lib/errors";
 import { BACKEND_LABEL } from "../../../lib/vault-api";
 import type { Account, AccountModel } from "../../../../shared/api/models";
 import { useModelDiscovery, useModelMutations } from "../../../queries/models";
-import { ClaudePlanStatus } from "../../../components/ClaudePlanStatus";
-import { usePluginOn } from "../../../queries/options";
 import { GatewayCustomProvidersDialog } from "./GatewayCustomProvidersDialog";
 import { hostOf } from "../../../lib/format";
 import { accountStatus, KIND_LABEL } from "./model-labels";
 import { AccountActions } from "./AccountActions";
 import { AddModel } from "./AddModel";
-import { ClaudePlanFallback, ClaudePlanMaxTurns } from "./ClaudePlanSettings";
 import { modelOptions } from "./model-options";
 import { ModelRow } from "./ModelRow";
 import { inUseText, MoveDialog } from "./MoveDialog";
@@ -69,13 +66,10 @@ export function AccountCard({
   const mutations = useModelMutations();
   const discovery = useModelDiscovery();
   const [open, setOpen] = useState(false);
-  const claudeOn = usePluginOn("claude-code");
   const [moving, setMoving] = useState<Moving | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const status = accountStatus(account);
-  const others = modelOptions(
-    accounts.filter((a) => a.id !== account.id && a.kind !== "claude-plan"),
-  );
+  const others = modelOptions(accounts.filter((a) => a.id !== account.id));
 
   const act = async (work: () => Promise<unknown>, failed: string): Promise<boolean> => {
     try {
@@ -193,47 +187,6 @@ export function AccountCard({
       </div>
       {open && (
         <div className="space-y-4 pb-4 pl-4">
-          {account.kind === "claude-plan" && claudeOn === false && (
-            <Text variant="meta" className="block" data-testid="claude-plugin-off">
-              The claude-code plugin is off, so this plan's models cannot run. Add claude-code to
-              PLUGINS and restart to use them.
-            </Text>
-          )}
-          {account.kind === "claude-plan" && claudeOn && (
-            <ClaudePlanStatus
-              key={String(account.enabled)}
-              onCheckModels={() =>
-                act(
-                  () => discovery.refresh.mutateAsync(account.id),
-                  "Couldn't list Claude Code's models",
-                )
-              }
-            />
-          )}
-          {account.kind === "claude-plan" && claudeOn && (
-            <ClaudePlanFallback
-              account={account}
-              options={others}
-              onSet={(fallbackModelId) =>
-                act(
-                  () => mutations.patch.mutateAsync({ account, input: { fallbackModelId } }),
-                  "Couldn't set the fallback",
-                )
-              }
-            />
-          )}
-          {account.kind === "claude-plan" && claudeOn && (
-            <ClaudePlanMaxTurns
-              key={String(account.settings.maxTurns ?? "")}
-              account={account}
-              onSet={(maxTurns) =>
-                act(
-                  () => mutations.patch.mutateAsync({ account, input: { maxTurns } }),
-                  "Couldn't set max turns",
-                )
-              }
-            />
-          )}
           <ul className="divide-border divide-y">
             {account.models.map((model) => (
               <ModelRow

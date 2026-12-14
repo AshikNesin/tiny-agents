@@ -14,7 +14,6 @@ export {
 } from "./kinds";
 export { testClassifierCall, testModelCall, testUnsavedModel, type TestResult } from "./test-call";
 export {
-  claudePlanModels,
   detectEndpoint,
   discoverModels,
   DiscoveryError,
@@ -24,7 +23,6 @@ export {
   type DiscoveredModel,
   type DiscoverInput,
   type DiscoveryGet,
-  type ProviderKindRules,
   type ProviderTemplate,
 } from "./discovery";
 export type * from "./types";

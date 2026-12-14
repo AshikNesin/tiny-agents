@@ -1,6 +1,7 @@
 # ADR 0010: The Claude worker runs on the sandbox, set up by the app
 
-- Status: **accepted** (supersedes the worker setup in [0008](0008-claude-code-engine.md); tunnel amended by [0013](0013-one-sandbox-connection.md))
+- Status: **superseded** by [0102](0102-remove-claude-and-amp.md), which removed the Claude
+  subscription harness. Before that: accepted (supersedes the worker setup in [0008](0008-claude-code-engine.md); tunnel amended by [0013](0013-one-sandbox-connection.md))
 - Date: 2026-11-04
 
 ## Context

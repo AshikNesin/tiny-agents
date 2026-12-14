@@ -35,7 +35,6 @@ import {
 } from "./CustomProvidersEditor";
 import { formatTokens } from "../../../lib/format";
 import { KIND_LABEL, KINDS } from "./model-labels";
-import { usePluginOn } from "../../../queries/options";
 
 type Kind = DetectableEndpoint["kind"];
 
@@ -79,9 +78,7 @@ function fromTemplate(template: ProviderTemplate | undefined): Draft {
 function connectionOf(draft: Draft): DetectableEndpoint {
   return {
     kind: draft.kind,
-    ...(draft.kind === "claude-plan" || !draft.baseUrl.trim()
-      ? {}
-      : { baseUrl: draft.baseUrl.trim() }),
+    ...(draft.baseUrl.trim() ? { baseUrl: draft.baseUrl.trim() } : {}),
     ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
     allowPrivateNetwork: draft.allowPrivateNetwork,
     settings:
@@ -135,11 +132,7 @@ function ConnectionFields({
     (t) => (draft.kind === "auto" || t.kind === draft.kind) && t.baseUrl && !t.keyless,
   );
   const gateway = draft.kind === "cloudflare-ai-gateway";
-  const claudeOn = usePluginOn("claude-code");
-  const kinds: Kind[] = [
-    "auto",
-    ...KINDS.filter((kind) => kind !== "claude-plan" || claudeOn === true),
-  ];
+  const kinds: Kind[] = ["auto", ...KINDS];
   return (
     <div className="space-y-4">
       <Field label="Kind" htmlFor="model-kind">
@@ -162,64 +155,54 @@ function ConnectionFields({
           shows how to talk to it.
         </Text>
       )}
-      {draft.kind === "claude-plan" ? (
-        <Text variant="meta" className="block">
-          The Claude plan needs no key here: Claude Code signs in on the sandbox (sign in from this
-          account's card once it is added). Its models are the ones your subscription offers, listed
-          by Claude Code.
-        </Text>
+      {gateway ? (
+        <GatewayFields draft={draft} set={set} />
       ) : (
-        <>
-          {gateway ? (
-            <GatewayFields draft={draft} set={set} />
-          ) : (
-            <Field label="Endpoint" htmlFor="model-endpoint">
-              <Input
-                id="model-endpoint"
-                list="model-endpoint-presets"
-                placeholder="https://"
-                value={draft.baseUrl}
-                onChange={(e) => set({ baseUrl: e.target.value })}
-              />
-              <datalist id="model-endpoint-presets">
-                {presets.map((t) => (
-                  <option key={t.id} value={t.baseUrl ?? ""}>
-                    {t.label}
-                  </option>
-                ))}
-              </datalist>
-            </Field>
-          )}
-          <Field
-            label={gateway ? "Gateway token" : "API key"}
-            htmlFor="model-key"
-            {...(gateway
-              ? {
-                  hint: "The provider keys you stored in the gateway (Anthropic, TypeSafe, custom providers) stay there.",
-                }
-              : {})}
-          >
-            <Input
-              id="model-key"
-              type="password"
-              autoComplete="off"
-              value={draft.apiKey}
-              onChange={(e) => set({ apiKey: e.target.value })}
-            />
-          </Field>
-          {!gateway && (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="model-private"
-                checked={draft.allowPrivateNetwork}
-                onCheckedChange={(checked) => set({ allowPrivateNetwork: checked === true })}
-              />
-              <Label htmlFor="model-private" className="font-normal">
-                Private or local endpoint (Ollama, LM Studio, a LAN host)
-              </Label>
-            </div>
-          )}
-        </>
+        <Field label="Endpoint" htmlFor="model-endpoint">
+          <Input
+            id="model-endpoint"
+            list="model-endpoint-presets"
+            placeholder="https://"
+            value={draft.baseUrl}
+            onChange={(e) => set({ baseUrl: e.target.value })}
+          />
+          <datalist id="model-endpoint-presets">
+            {presets.map((t) => (
+              <option key={t.id} value={t.baseUrl ?? ""}>
+                {t.label}
+              </option>
+            ))}
+          </datalist>
+        </Field>
+      )}
+      <Field
+        label={gateway ? "Gateway token" : "API key"}
+        htmlFor="model-key"
+        {...(gateway
+          ? {
+              hint: "The provider keys you stored in the gateway (Anthropic, TypeSafe, custom providers) stay there.",
+            }
+          : {})}
+      >
+        <Input
+          id="model-key"
+          type="password"
+          autoComplete="off"
+          value={draft.apiKey}
+          onChange={(e) => set({ apiKey: e.target.value })}
+        />
+      </Field>
+      {!gateway && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="model-private"
+            checked={draft.allowPrivateNetwork}
+            onCheckedChange={(checked) => set({ allowPrivateNetwork: checked === true })}
+          />
+          <Label htmlFor="model-private" className="font-normal">
+            Private or local endpoint (Ollama, LM Studio, a LAN host)
+          </Label>
+        </div>
       )}
     </div>
   );
@@ -487,10 +470,8 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
   const aggregator = templates.some(
     (t) => t.aggregator && t.kind === draft.kind && (t.baseUrl ?? "") === draft.baseUrl,
   );
-  const canFollow = draft.kind !== "claude-plan";
   const follow =
-    canFollow &&
-    (followChoice ?? (!template && !aggregator && draft.kind !== "cloudflare-ai-gateway"));
+    followChoice ?? (!template && !aggregator && draft.kind !== "cloudflare-ai-gateway");
 
   const busyWith = async (work: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -516,11 +497,7 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
       setFound(models);
       setChosen(new Set(aggregator ? [] : models.map((m) => m.upstreamId)));
       if (models.length === 0) {
-        toast.info(
-          draft.kind === "claude-plan"
-            ? "Claude Code lists its models once it is signed in. Connect, sign in from the account's card, then check again."
-            : "The endpoint lists no models. Add one by id instead.",
-        );
+        toast.info("The endpoint lists no models. Add one by id instead.");
       }
     }, "Couldn't check the endpoint");
 
@@ -599,18 +576,16 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
           <TabsContent value="connect" className="space-y-4">
             {fields}
             {nameField}
-            {canFollow && (
-              <div className="flex items-start gap-2">
-                <Checkbox
-                  id="model-follow"
-                  checked={follow}
-                  onCheckedChange={(checked) => setFollow(checked === true)}
-                />
-                <Label htmlFor="model-follow" className="font-normal">
-                  Add every model it lists, and the ones it adds later
-                </Label>
-              </div>
-            )}
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="model-follow"
+                checked={follow}
+                onCheckedChange={(checked) => setFollow(checked === true)}
+              />
+              <Label htmlFor="model-follow" className="font-normal">
+                Add every model it lists, and the ones it adds later
+              </Label>
+            </div>
             {follow && found && found.length > 0 && (
               <Text variant="meta" className="block">
                 Adds the {found.length} models it lists now.
@@ -637,11 +612,9 @@ function AddModelsForm({ templates, template, onDone }: FormProps) {
           tab={tab}
           checked={found !== null}
           follow={follow}
-          canConnect={follow || chosen.size > 0 || draft.kind === "claude-plan"}
+          canConnect={follow || chosen.size > 0}
           canAdd={single.upstreamId.trim() !== ""}
-          canTest={
-            single.upstreamId.trim() !== "" && draft.kind !== "claude-plan" && draft.kind !== "auto"
-          }
+          canTest={single.upstreamId.trim() !== "" && draft.kind !== "auto"}
           busy={busy}
           onCheck={check}
           onConnect={connect}

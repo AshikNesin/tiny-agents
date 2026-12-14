@@ -1,75 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { workerProblems, type WorkerStart } from "@tiny-agents/code/contracts";
 import { createT3CodeWorker } from "../../../../packages/t3code/src/index";
+import { fakeServer, json, ok, refused } from "./fake-t3";
 
 const THREAD = "mcp:launch:d4e608c13a420c8abd96b907945001aa1bd4a8197c390e8de41b819cb377caa0";
 const RUN = "run:thread:mcp%3Alaunch%3Ad4e6:ordinal:2";
 const LINK =
   "https://app.t3.codes/threads/9ed47e88-af89-4260-a71b-bc0aa0c5456e/mcp%3Alaunch%3Ad4e6";
 const PROJECT = "c8bece40-da18-4c2a-b34f-fce5a5735b04";
-
-interface Sent {
-  url: string;
-  headers: Record<string, string>;
-  body: { id?: number; method: string; params?: { name: string; arguments: unknown } };
-}
-
-type Reply = Record<string, unknown> | ((args: unknown) => Record<string, unknown>);
-
-function ok(structuredContent: unknown): Record<string, unknown> {
-  return {
-    content: [{ type: "text", text: JSON.stringify(structuredContent) }],
-    structuredContent,
-    isError: false,
-  };
-}
-
-function refused(code: string, message: string): Record<string, unknown> {
-  return {
-    _meta: { "website.effect/toolError": { kind: "failure", tag: "OrchestratorMcpFailure" } },
-    content: [
-      { type: "text", text: JSON.stringify({ _tag: "OrchestratorMcpFailure", code, message }) },
-    ],
-    isError: true,
-  };
-}
-
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
-}
-
-function fakeServer(tools: Record<string, Reply>, session = "e360b83b-5a80") {
-  const sent: Sent[] = [];
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body)) as Sent["body"];
-    sent.push({ url: String(input), headers: init?.headers as Record<string, string>, body });
-    if (body.method === "initialize") {
-      return json(
-        {
-          jsonrpc: "2.0",
-          id: body.id,
-          result: {
-            protocolVersion: "2025-06-18",
-            capabilities: { logging: {}, tools: { listChanged: true }, completions: {} },
-            serverInfo: { name: "T3 Code", version: "0.1.16" },
-          },
-        },
-        200,
-        { "mcp-session-id": session, "mcp-protocol-version": "2025-06-18" },
-      );
-    }
-    if (body.method === "notifications/initialized") return new Response("", { status: 202 });
-    const reply = tools[body.params!.name]!;
-    const result = typeof reply === "function" ? reply(body.params!.arguments) : reply;
-    return json({ jsonrpc: "2.0", id: body.id, result });
-  }) as typeof globalThis.fetch;
-  const calls = () =>
-    sent.filter((one) => one.body.method === "tools/call").map((one) => one.body.params);
-  return { fetch, sent, calls };
-}
 
 function workerFor(fetch: typeof globalThis.fetch) {
   return createT3CodeWorker({

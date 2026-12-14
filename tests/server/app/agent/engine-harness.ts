@@ -3,9 +3,6 @@ import { Type } from "typebox";
 import { until } from "../../fixtures/until";
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
-import type { WebSocketLike } from "../../../../packages/claude-code/src/client";
-import { claudeCodeHarness } from "../../../../packages/claude-code/src/harness";
-import type { ClaudeWorkerLocator } from "../../../../packages/claude-code/src/sandbox-worker";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import {
   fauxAssistantMessage,
@@ -18,7 +15,6 @@ import {
   TEST_MODEL_2,
   type TestRuntimeOptions,
 } from "../../../../packages/agent/src/testing";
-import type { ModelConfig } from "../../../../packages/models/src/config";
 import type {
   ChatEvent,
   ChatState,
@@ -26,47 +22,7 @@ import type {
   ConversationRef,
 } from "../../../../packages/agent/src/types";
 
-export type EngineKind = "pi" | "claude-code";
-export const ENGINES: EngineKind[] = ["pi", "claude-code"];
-
-const CLAUDE_MODEL = "claude-sonnet";
-
-export function engineModelConfig(
-  plan: { enabled?: boolean; fallback?: boolean } = {},
-): ModelConfig {
-  return fauxModelConfig(
-    [
-      fauxModelRow(TEST_MODEL, "Test Model", { reasoning: true }),
-      fauxModelRow(TEST_MODEL_2, "Test Model 2"),
-    ],
-    {
-      providers: [
-        {
-          id: "claude",
-          name: "Claude plan",
-          kind: "claude-plan",
-          baseUrl: null,
-          hasCredential: false,
-          viaProviderId: null,
-          settings: plan.fallback ? { fallbackModelId: TEST_MODEL } : {},
-          enabled: plan.enabled ?? true,
-          status: "ok",
-          statusDetail: null,
-        },
-      ],
-      models: [
-        {
-          ...fauxModelRow(CLAUDE_MODEL, "Claude Sonnet 4.6", { provider: "claude" }),
-          upstreamId: "claude-sonnet-4-6",
-        },
-      ],
-    },
-  );
-}
-
 export const VAULT_VALUE = "correct-horse-battery-staple";
-
-const WORKER_KEY = "fake";
 
 const text = (value: string) => ({ output: [{ type: "text" as const, text: value }] });
 
@@ -208,216 +164,27 @@ function piScript(context: PiContext) {
   };
 }
 
-interface FakeSocket extends WebSocketLike {
-  emit(event: string, ...args: unknown[]): void;
-}
-
-interface FakeClaudeWorker {
-  locator: ClaudeWorkerLocator;
-  connect: (url: string, token: string) => WebSocketLike;
-  turns: { sessionId: string; text: string; tools: string[]; resume?: string }[];
-  results: { toolUseId: string; content: string; isError?: boolean }[];
-  waiting: string[];
-  ended: string[];
-  hold(): void;
-  release(): void;
-  restart(): void;
-}
-
-function fakeClaudeWorker(): FakeClaudeWorker {
-  const turns: FakeClaudeWorker["turns"] = [];
-  const results: FakeClaudeWorker["results"] = [];
-  const waitingCalls: string[] = [];
-  const ended: string[] = [];
-  const waiting = new Map<string, (content: string) => void>();
-  const seq = new Map<string, number>();
-  let held: (() => void)[] | undefined;
-  let socket: FakeSocket | undefined;
-  let nextTool = 0;
-  let boot = 1;
-
-  const publish = (sessionId: string, event: Record<string, unknown>) => {
-    const next = (seq.get(sessionId) ?? 0) + 1;
-    seq.set(sessionId, next);
-    socket?.emit("message", JSON.stringify({ type: "event", sessionId, seq: next, event }));
-  };
-
-  const runTurn = async (message: {
-    sessionId: string;
-    turnId: string;
-    text: string;
-    tools?: { name: string }[];
-    resume?: string;
-  }) => {
-    const { sessionId, turnId } = message;
-    const started = boot;
-    turns.push({
-      sessionId,
-      text: message.text,
-      tools: (message.tools ?? []).map((t) => t.name),
-      ...(message.resume ? { resume: message.resume } : {}),
-    });
-    if (held) await new Promise<void>((resolve) => held?.push(resolve));
-    if (boot !== started) return;
-    publish(sessionId, { type: "session", claudeSessionId: `claude-${sessionId}` });
-    const request = toolRequest(message.text);
-    const yieldToTimers = () => new Promise((resolve) => setTimeout(resolve, 0));
-    if (message.text === SILENT) {
-    } else if (!request) {
-      publish(sessionId, { type: "text", turnId, text: `Echo: ${message.text}` });
-    } else if (
-      message.text === `${request.tool} forever` ||
-      message.text === `${request.tool} stuck`
-    ) {
-      const wrapUp = message.text === `${request.tool} forever`;
-      for (let made = 0; made < 400; made++) {
-        const toolUseId = `toolu_${++nextTool}`;
-        const result = new Promise<string>((resolve) => waiting.set(toolUseId, resolve));
-        publish(sessionId, {
-          type: "tool_use",
-          turnId,
-          toolUseId,
-          name: request.tool,
-          input: request.args,
-        });
-        const content = await result;
-        await yieldToTimers();
-        if (wrapUp ? content.includes("did not run") : content.includes("This reply has ended.")) {
-          break;
-        }
-      }
-      if (wrapUp) {
-        publish(sessionId, { type: "text", turnId, text: "Stopped: too many steps." });
-      }
-    } else {
-      const toolUseId = `toolu_${++nextTool}`;
-      const result = new Promise<string>((resolve) => waiting.set(toolUseId, resolve));
-      publish(sessionId, {
-        type: "tool_use",
-        turnId,
-        toolUseId,
-        name: request.tool,
-        input: request.args,
-      });
-      publish(sessionId, { type: "text", turnId, text: `RESULT:${await result}` });
-    }
-    publish(sessionId, { type: "turn_end", turnId, stopReason: "end_turn" });
-    ended.push(turnId);
-  };
-
-  const connect = (): WebSocketLike => {
-    const handlers = new Map<string, ((...args: unknown[]) => void)[]>();
-    const created: FakeSocket = {
-      readyState: 0,
-      on(event, listener) {
-        handlers.set(event, [...(handlers.get(event) ?? []), listener]);
-      },
-      emit(event, ...args) {
-        for (const listener of handlers.get(event) ?? []) listener(...args);
-      },
-      send(data) {
-        const message = JSON.parse(data) as Record<string, unknown> & { type: string };
-        if (message.type === "turn") void runTurn(message as never);
-        if (message.type === "resume" && typeof message.requestId === "string") {
-          const lastSeq = seq.get(String(message.sessionId));
-          const result =
-            lastSeq === undefined
-              ? { known: false, gap: false, firstSeq: 1, lastSeq: 0 }
-              : { known: true, gap: false, firstSeq: 1, lastSeq };
-          created.emit(
-            "message",
-            JSON.stringify({ type: "reply", requestId: message.requestId, ok: true, result }),
-          );
-        }
-        if (message.type === "tool_waiting") waitingCalls.push(String(message.toolUseId));
-        if (message.type === "tool_result") {
-          results.push({
-            toolUseId: String(message.toolUseId),
-            content: String(message.content),
-            ...(message.isError ? { isError: true } : {}),
-          });
-          waiting.get(String(message.toolUseId))?.(String(message.content));
-          waiting.delete(String(message.toolUseId));
-        }
-      },
-      close() {
-        if (created.readyState === 3) return;
-        created.readyState = 3;
-        if (socket === created) socket = undefined;
-        created.emit("close");
-      },
-    };
-    socket = created;
-    setTimeout(() => {
-      created.readyState = 1;
-      created.emit("open");
-      created.emit("message", JSON.stringify({ type: "welcome", bootId: `boot-${boot}` }));
-    }, 0);
-    return created;
-  };
-
-  const locator: ClaudeWorkerLocator = {
-    mode: "sandbox",
-    host: "fake-sandbox",
-    resolve: async () => ({ url: "ws://fake-worker", token: WORKER_KEY }),
-    prepare: () => undefined,
-    account: async () => ({ state: "ready", loggedIn: true, subscription: true }),
-    invalidate: () => undefined,
-    close: () => undefined,
-  };
-
-  return {
-    locator,
-    connect,
-    turns,
-    results,
-    waiting: waitingCalls,
-    ended,
-    hold: () => {
-      held ??= [];
-    },
-    release: () => {
-      const queued = held ?? [];
-      held = undefined;
-      for (const resume of queued) resume();
-    },
-    restart: () => {
-      boot += 1;
-      seq.clear();
-      waiting.clear();
-      const queued = held ?? [];
-      held = undefined;
-      for (const resume of queued) resume();
-      socket?.close();
-    },
-  };
-}
-
 export interface EngineUnderTest {
-  kind: EngineKind;
   runtime: AgentRuntime;
-  worker: FakeClaudeWorker;
   modelId: string;
   send(ref: ConversationRef, input: Parameters<AgentRuntime["submit"]>[1]): Promise<void>;
 }
 
 export async function openEngine(
-  kind: EngineKind,
   options: Partial<TestRuntimeOptions> = {},
 ): Promise<EngineUnderTest> {
-  const worker = fakeClaudeWorker();
   const runtime = await openTestRuntime({
     storePath: ":memory:",
-    modelConfig: engineModelConfig(),
+    modelConfig: fauxModelConfig([
+      fauxModelRow(TEST_MODEL, "Test Model", { reasoning: true }),
+      fauxModelRow(TEST_MODEL_2, "Test Model 2"),
+    ]),
     respondWith: piScript,
-    harnesses: [claudeCodeHarness({ worker: worker.locator, connect: worker.connect })],
     ...options,
   });
   return {
-    kind,
     runtime,
-    worker,
-    modelId: kind === "pi" ? TEST_MODEL : CLAUDE_MODEL,
+    modelId: TEST_MODEL,
     send: (ref, input) => runtime.submit(ref, input),
   };
 }

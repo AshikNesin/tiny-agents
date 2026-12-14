@@ -187,10 +187,6 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export const isProduction = process.env.NODE_ENV === "production";\n',
     rules: [],
   },
-  "packages/claude-worker/src/bin.ts": {
-    source: "export const token = process.env.CLAUDE_WORKER_TOKEN;\n",
-    rules: [],
-  },
   "tests/server/r3-test-pass.ts": {
     source: 'process.env.NODE_ENV = "test";\n',
     rules: [],
@@ -354,7 +350,7 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const f = (x: string) => x as never;\n",
     rules: [],
   },
-  "packages/claude-worker/src/r6-elsewhere-pass.ts": {
+  "packages/code/src/r6-elsewhere-pass.ts": {
     source: "export const f = (x: string) => x as unknown as number;\n",
     rules: [],
   },
@@ -732,7 +728,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "packages/models/src/r11-pass.ts": {
     source:
-      'import type { Api, Model } from "@earendil-works/pi-ai";\nimport type { ClaudeCodeModel } from "@tiny-agents/claude-worker";\nexport type M = [Model<Api>, ClaudeCodeModel];\n',
+      'import type { Api, Model } from "@earendil-works/pi-ai";\nimport { parseJson } from "@tiny-agents/std";\nexport type M = Model<Api>;\nexport const p = parseJson;\n',
     rules: [],
   },
   "packages/agent/src/r11-elsewhere-pass.ts": {
@@ -760,42 +756,6 @@ const FIXTURES: Record<string, Fixture> = {
   "packages/code/src/drivers/pi/r11-pass.ts": {
     source:
       'import type { HarnessInstance } from "../../contracts";\nexport type H = HarnessInstance;\n',
-    rules: [],
-  },
-  "packages/claude-code/src/r11-durable-fail.ts": {
-    source:
-      'import type { Harness } from "@earendil-works/pi-durable";\nexport type H = Harness;\n',
-    rules: ["R11"],
-    mentions: "a third-party harness plugin",
-  },
-  "packages/claude-code/src/r11-chord-fail.ts": {
-    source: 'export { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";\n',
-    rules: ["R11"],
-  },
-  "packages/claude-code/src/r11-agent-subpath-fail.ts": {
-    source: 'export { createSandboxConnection } from "@tiny-agents/agent/sandbox";\n',
-    rules: ["R11"],
-  },
-  "packages/claude-code/src/r11-agent-relative-fail.ts": {
-    source: 'import { ToolGate } from "../../agent/src/gate";\nexport const g = ToolGate;\n',
-    rules: ["R11"],
-  },
-  "packages/claude-code/src/r11-pass.ts": {
-    source:
-      'import { harnessState, type HarnessPlugin } from "@tiny-agents/agent";\nimport type { ToolSpec } from "@tiny-agents/claude-worker";\nexport const s = harnessState;\nexport type P = [HarnessPlugin, ToolSpec];\n',
-    rules: [],
-  },
-  "apps/web/src/server/api/models/r11-claude-package-fail.ts": {
-    source: 'export { listClaudeCodeModels } from "@tiny-agents/claude-code";\n',
-    rules: ["R11"],
-    mentions: "Only the claude-code plugin",
-  },
-  "apps/web/src/server/api/code/r11-claude-folder-fail.ts": {
-    source: 'export { sharedClaudeWorkerLocator } from "../claude-code/claude-code.worker";\n',
-    rules: ["R11", "R14"],
-  },
-  "apps/web/src/server/api/claude-code/r11-plugin-pass.ts": {
-    source: 'export { claudeLoginShellLine } from "@tiny-agents/claude-code";\n',
     rules: [],
   },
 
@@ -942,16 +902,6 @@ const FIXTURES: Record<string, Fixture> = {
     rules: ["R11"],
   },
 
-  "packages/agent/src/r11-claude-code-fail.ts": {
-    source: 'export { claudeCodeHarness } from "@tiny-agents/claude-code";\n',
-    rules: ["R11"],
-    mentions: "The core knows no harness",
-  },
-  "packages/agent/src/r11-claude-worker-fail.ts": {
-    source:
-      'import type { ToolSpec } from "@tiny-agents/claude-worker";\nexport type T = ToolSpec;\n',
-    rules: ["R11"],
-  },
   "packages/sandbox/src/r11-durable-subpath-fail.ts": {
     source: 'export { DEFAULT_IMAGE_LIMITS } from "@earendil-works/pi-durable/tools";\n',
     rules: ["R11"],

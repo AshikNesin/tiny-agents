@@ -323,7 +323,8 @@ async function startOnce(
   if ("error" in project) return project;
   const picked = harnessFor(project, input.worker, await codeEngineOf(input.conversationId));
   if ("error" in picked) return picked;
-  const { instance, notice } = picked;
+  const { instance } = picked;
+  let notice = picked.notice;
   const caps = instance.capabilities();
   const claim = {
     botId,
@@ -333,11 +334,12 @@ async function startOnce(
     cwd: slugOf(project),
   };
   const row = await startHandoff(claim, async () => {
-    const { threadId } = await startFirstTurn(
+    const started = await startFirstTurn(
       project,
       instance,
       {
         message: input.brief,
+        requester: bot.name,
         ...(input.model ? { model: input.model } : {}),
         ...(caps.settings.defaultPermissionMode
           ? { permissionMode: caps.settings.defaultPermissionMode }
@@ -345,7 +347,8 @@ async function startOnce(
       },
       { trigger: "bot" },
     );
-    return threadId;
+    notice = started.notice ?? notice;
+    return started.threadId;
   });
   if (!row) return claimedBefore((await findHandoffByKey(input.idempotencyKey))!);
   codeHub()?.handedOff(row.threadId);

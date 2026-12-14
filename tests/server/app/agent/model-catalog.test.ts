@@ -39,23 +39,21 @@ const row = (overrides: Partial<ModelRow> & Pick<ModelRow, "id" | "providerId">)
 
 const credentials = { resolve: async (id: string) => `key-${id}` };
 
-function catalogOf(config: ModelConfig, harnesses: ReadonlySet<string> = new Set(["claude-code"])) {
+function catalogOf(config: ModelConfig) {
   const models = createModels();
   for (const provider of buildProviders(config, credentials)) models.setProvider(provider);
-  return { catalog: createModelCatalog(config, models, harnesses), models };
+  return { catalog: createModelCatalog(config, models), models };
 }
 
 const base: ModelConfig = {
   providers: [
     account({ id: "anth", name: "Anthropic · Work", kind: "anthropic" }),
     account({ id: "oai", name: "OpenAI", kind: "openai-responses" }),
-    account({ id: "plan", name: "Claude plan", kind: "claude-plan", hasCredential: false }),
   ],
   models: [
     row({ id: "sonnet", providerId: "anth", upstreamId: "claude-sonnet-4-6", imageInput: true }),
     row({ id: "gpt", providerId: "oai", upstreamId: "gpt-5" }),
     row({ id: "gpt-old", providerId: "oai", upstreamId: "gpt-4", missing: true }),
-    row({ id: "plan-sonnet", providerId: "plan", upstreamId: "claude-sonnet-4-6" }),
   ],
   roles: {},
 };
@@ -63,15 +61,14 @@ const base: ModelConfig = {
 describe("Model catalog", () => {
   it("lists models by account name and routes each to its account's pi provider", () => {
     const { catalog } = catalogOf(base);
-    expect(catalog.list().map((m) => m.id)).toEqual(["sonnet", "plan-sonnet", "gpt", "gpt-old"]);
+    expect(catalog.list().map((m) => m.id)).toEqual(["sonnet", "gpt", "gpt-old"]);
     expect(catalog.get("sonnet")).toMatchObject({
       providerName: "Anthropic · Work",
       providerKind: "anthropic",
-      engine: "pi",
       vision: true,
       available: true,
     });
-    expect(catalog.route("gpt")).toEqual({ engine: "pi", providerId: "oai", upstreamId: "gpt-5" });
+    expect(catalog.route("gpt")).toEqual({ providerId: "oai", upstreamId: "gpt-5" });
     expect(catalog.piModel("sonnet")).toMatchObject({
       id: "claude-sonnet-4-6",
       provider: "anth",
@@ -79,41 +76,6 @@ describe("Model catalog", () => {
       baseUrl: "https://api.anthropic.com",
       input: ["text", "image"],
     });
-  });
-
-  it("takes the engine from the provider kind: a Claude plan model runs on claude-code", () => {
-    const { catalog } = catalogOf(base);
-    expect(catalog.get("plan-sonnet")).toMatchObject({
-      engine: "claude-code",
-      note: "uses your Claude plan",
-    });
-    expect(catalog.route("plan-sonnet")).toMatchObject({ engine: "claude-code" });
-    expect(catalog.piModel("plan-sonnet")).toBeUndefined();
-    expect(catalog.claudePlan()).toEqual({ enabled: true });
-  });
-
-  it("marks a Claude plan model unavailable, and the plan off, while no claude-code harness is installed", () => {
-    const { catalog } = catalogOf(base, new Set());
-    expect(catalog.get("plan-sonnet")).toMatchObject({
-      available: false,
-      unavailableReason: "no_harness",
-    });
-    expect(catalog.route("plan-sonnet")).toBeUndefined();
-    expect(catalog.claudePlan()).toEqual({ enabled: false });
-  });
-
-  it("reads the Claude plan's max turns or unlimited, ignoring anything else", () => {
-    const withMaxTurns = (maxTurns: unknown) =>
-      catalogOf({
-        ...base,
-        providers: base.providers.map((p) =>
-          p.kind === "claude-plan" ? { ...p, settings: { ...p.settings, maxTurns } } : p,
-        ),
-      }).catalog.claudePlan();
-    expect(withMaxTurns(250)).toEqual({ enabled: true, maxTurns: 250 });
-    expect(withMaxTurns("unlimited")).toEqual({ enabled: true, maxTurns: "unlimited" });
-    expect(withMaxTurns("250")).toEqual({ enabled: true });
-    expect(withMaxTurns(0)).toEqual({ enabled: true });
   });
 
   it("says why a model can't run, and routes nothing for it", () => {
@@ -138,7 +100,7 @@ describe("Model catalog", () => {
     expect(catalog.forRole("bot_default")?.id).toBe("sonnet");
     expect(catalog.forRole("vision")?.id).toBe("sonnet");
     expect(catalog.forRole("chat_title", { bot: "gpt" })?.id).toBe("gpt");
-    expect(catalog.forRole("memory_capture", { bot: "plan-sonnet" })?.id).toBe("sonnet");
+    expect(catalog.forRole("memory_capture", { bot: "gpt" })?.id).toBe("gpt");
     expect(catalog.forRole("classifier")).toBeUndefined();
 
     const set = catalogOf({ ...base, roles: { bot_default: "gpt", chat_title: "gpt" } }).catalog;
@@ -148,20 +110,7 @@ describe("Model catalog", () => {
     expect(set.roleIsSet("vision")).toBe(false);
   });
 
-  it("gives titles a model a side call can run when the default is a Claude plan model (#382)", () => {
-    const { catalog } = catalogOf({ ...base, roles: { bot_default: "plan-sonnet" } });
-    expect(catalog.forRole("bot_default")?.id).toBe("plan-sonnet");
-    expect(catalog.forRole("chat_title")?.id).toBe("sonnet");
-    expect(catalog.forRole("memory_capture", { bot: "plan-sonnet" })?.id).toBe("sonnet");
-    const planOnly = catalogOf({
-      ...base,
-      models: base.models.filter((m) => m.providerId === "plan"),
-      roles: {},
-    }).catalog;
-    expect(planOnly.forRole("chat_title")).toBeUndefined();
-  });
-
-  it("starts a native Code thread on its own role, else the bot default, always on pi", () => {
+  it("starts a native Code thread on its own role, else the bot default", () => {
     expect(catalogOf(base).catalog.forRole("code_default")?.id).toBe("sonnet");
 
     const followsBots = catalogOf({ ...base, roles: { bot_default: "gpt" } }).catalog;
@@ -171,13 +120,6 @@ describe("Model catalog", () => {
     const own = catalogOf({ ...base, roles: { bot_default: "gpt", code_default: "sonnet" } });
     expect(own.catalog.forRole("code_default")?.id).toBe("sonnet");
     expect(own.catalog.roleIsSet("code_default")).toBe(true);
-
-    const plan = catalogOf({
-      ...base,
-      roles: { bot_default: "plan-sonnet", code_default: "plan-sonnet" },
-    }).catalog;
-    expect(plan.forRole("code_default")?.id).toBe("sonnet");
-    expect(plan.roleIsSet("code_default")).toBe(false);
   });
 
   it("skips a role whose model can't run", () => {
@@ -205,7 +147,7 @@ describe("Model catalog", () => {
 });
 
 describe("Provider kinds", () => {
-  it("builds nothing for a disabled account or a Claude plan", () => {
+  it("builds nothing for a disabled account", () => {
     const ids = buildProviders(
       {
         ...base,
@@ -301,7 +243,6 @@ describe("Cloudflare AI Gateway accounts (issue #216)", () => {
   it("serves a custom provider's model from its own gateway URL, under its bare id", () => {
     const { catalog } = catalogOf(config);
     expect(catalog.route("glm")).toEqual({
-      engine: "pi",
       providerId: "gw:custom-zai-coding-plan",
       upstreamId: "glm-5.3-flash",
     });

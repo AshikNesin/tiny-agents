@@ -6,7 +6,7 @@ which seeds a `Faux` account with one model, `Test Model (faux)`.
 
 ## Sub-features
 
-- `models-settings`: Settings → Models (`/settings/models`): the `Faux` card, Add models → Claude plan → `Check models` (finds none: toast `Claude Code lists its models once it is signed in…`, #232) → `Connect` behind step-up → a `Claude plan` card with `0 models`, `Fallback model` and the `Claude plan engine` region (engine on; `Disable` → `The engine is off. Enable this account to turn it on.`, no `claude-plan-account`, no `claude-plan-sign-in`); `Default models` table.
+- `models-settings`: Settings → Models (`/settings/models`): the `Faux` card; Add models → OpenAI Chat on a private local endpoint (no key) → `Add a single model` by id → `Add` behind step-up → a `Local test` card with the model; the account's `Disable` (status `Disabled`, the model unavailable in the catalog) and `Enable`; `Default models` table.
 
 - `models-catalog`: `GET /api/v1/models` returns `models` (each with `providerName`, `available`, `unavailableReason`), `defaultModelId`, `canAnswer` and `providers` (`id`, `name`, `kind`, `status`, `enabled`, `modelCount`).
 - `models-configured`: no `No model is set up` banner, sending enabled, the faux model replies `Echo: …`.
@@ -19,7 +19,7 @@ which seeds a `Faux` account with one model, `Test Model (faux)`.
 
 - **Catalog.** `GET /api/v1/models`: `canAnswer: true`, `defaultModelId: "test-model"`, one `Faux` provider.
 - **Configured.** No banner; send `model <stamp>` → `Echo: model <stamp>`.
-- **Settings.** Needs `ta-verify up --plugins claude-code` (it adds a Claude plan account through the dialog; the kind is hidden while the plugin is off). Check models asks for the step-up password once, before Connect. `ta-verify drive $S/journeys/models.mjs` → `models-tab`, `models-checked`, `models-plan-added`, `models-plan-card`, `models-plan-engine-off`. The plan adds no models until Claude Code is signed in on the sandbox, so the catalog's default stays `test-model` and it lists no Claude model.
+- **Settings.** Plain `ta-verify up`. Adding the account asks for the step-up password once. `ta-verify drive $S/journeys/models.mjs` → `models-tab`, `models-single-filled`, `models-account-added`, `models-account-card`, `models-account-toggled`. A single model is added by id without listing the endpoint, so nothing is fetched (the endpoint, `http://127.0.0.1:9/v1`, need not answer); the catalog lists the model and its default stays `test-model`. `Check models` and `Connect` list the endpoint, so they need a reachable provider (see below).
 
 ## Against a real gateway
 
@@ -29,5 +29,5 @@ which seeds a `Faux` account with one model, `Test Model (faux)`.
 
 ## Gotchas
 
-- Real providers (Anthropic, OpenAI, the gateway) need network and keys: unreachable here. The Claude plan account connects with no key and no models, so the dialog's whole path is drivable; its models and sending on it need Claude Code signed in on the sandbox.
+- Real providers (Anthropic, OpenAI, the gateway) need network and keys: unreachable here. Offline, only Add a single model is drivable end to end; `Check models` → `Connect` is proven by the gateway journeys below.
 - The faux account always answers, so the "No model is set up" banner needs a boot without `TINY_AGENTS_FAUX` and with no accounts.

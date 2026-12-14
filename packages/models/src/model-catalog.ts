@@ -1,7 +1,7 @@
 import type { Api, ClassifierApi, ClassifierModel, Model } from "@earendil-works/pi-ai";
 import type { Models } from "@earendil-works/pi-ai/models";
 import type { ModelConfig, ModelRow, ProviderAccount } from "./config";
-import { CLAUDE_PLAN_NOTE, classifierProviderId, gatewayModelRoute, PROVIDER_KINDS } from "./kinds";
+import { classifierProviderId, gatewayModelRoute } from "./kinds";
 import type {
   CatalogModel,
   ModelRole,
@@ -21,9 +21,6 @@ export interface ModelCatalog {
   forRole(role: ModelRole, options?: { bot?: string }): CatalogModel | undefined;
   roleIsSet(role: ModelRole): boolean;
   providers(): ProviderSummary[];
-  claudePlan():
-    | { enabled: boolean; fallbackModelId?: string; maxTurns?: number | "unlimited" }
-    | undefined;
   canAnswer(): boolean;
 }
 
@@ -32,10 +29,8 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 function unavailableReason(
   account: ProviderAccount | undefined,
   row: ModelRow,
-  harnessMissing: boolean,
 ): ModelUnavailableReason | undefined {
   if (!account || !account.enabled) return "disabled";
-  if (harnessMissing) return "no_harness";
   if (account.status === "locked") return "locked";
   if (account.status === "key_rejected" || account.status === "unreachable") {
     return "provider_failing";
@@ -44,17 +39,12 @@ function unavailableReason(
   return undefined;
 }
 
-export function createModelCatalog(
-  config: ModelConfig,
-  registry: CatalogModels,
-  harnesses: ReadonlySet<string> = new Set(),
-): ModelCatalog {
+export function createModelCatalog(config: ModelConfig, registry: CatalogModels): ModelCatalog {
   const accounts = new Map(config.providers.map((account) => [account.id, account]));
   const toModel = (row: ModelRow): CatalogModel => {
     const account = accounts.get(row.providerId);
     const kind = account?.kind ?? "openai-chat";
-    const engine = PROVIDER_KINDS[kind].engine;
-    const reason = unavailableReason(account, row, engine !== "pi" && !harnesses.has(engine));
+    const reason = unavailableReason(account, row);
     return {
       id: row.id,
       name: row.name,
@@ -63,7 +53,6 @@ export function createModelCatalog(
       providerKind: kind,
       upstreamId: row.upstreamId,
       type: row.type,
-      engine,
       contextWindow: row.contextWindow,
       maxOutputTokens: row.maxOutputTokens,
       vision: row.imageInput,
@@ -71,7 +60,6 @@ export function createModelCatalog(
       enabled: row.enabled,
       available: reason === undefined,
       ...(reason ? { unavailableReason: reason } : {}),
-      ...(kind === "claude-plan" ? { note: CLAUDE_PLAN_NOTE } : {}),
     };
   };
   const sortedAccounts = [...config.providers].sort(byName);
@@ -88,23 +76,19 @@ export function createModelCatalog(
     if (!model?.available) return undefined;
     if (model.type === "classifier") {
       return {
-        engine: model.engine,
         providerId: classifierProviderId(model.providerId),
         upstreamId: model.upstreamId,
       };
     }
     const account = accounts.get(model.providerId);
-    const target =
-      account?.kind === "cloudflare-ai-gateway"
-        ? gatewayModelRoute(account, model.upstreamId)
-        : { providerId: model.providerId, upstreamId: model.upstreamId };
-    return { engine: model.engine, ...target };
+    return account?.kind === "cloudflare-ai-gateway"
+      ? gatewayModelRoute(account, model.upstreamId)
+      : { providerId: model.providerId, upstreamId: model.upstreamId };
   };
   const usable = (id: string | undefined, type: CatalogModel["type"] = "chat") => {
     const model = id ? byId.get(id) : undefined;
     return model?.available && model.type === type ? model : undefined;
   };
-  const onPi = (model: CatalogModel | undefined) => (model?.engine === "pi" ? model : undefined);
   const firstChat = (predicate: (model: CatalogModel) => boolean = () => true) =>
     all.find((m) => m.type === "chat" && m.enabled && m.available && predicate(m));
 
@@ -119,7 +103,7 @@ export function createModelCatalog(
     route,
     piModel(id) {
       const r = route(id);
-      return r?.engine === "pi" && byId.get(id)?.type === "chat"
+      return r && byId.get(id)?.type === "chat"
         ? registry.getModel(r.providerId, r.upstreamId)
         : undefined;
     },
@@ -137,29 +121,18 @@ export function createModelCatalog(
         case "bot_default":
           return usable(set) ?? firstChat();
         case "code_default":
-          return (
-            onPi(usable(set)) ??
-            onPi(catalog.forRole("bot_default")) ??
-            firstChat((m) => m.engine === "pi")
-          );
+          return usable(set) ?? catalog.forRole("bot_default");
         case "memory_capture":
         case "chat_title":
-          return (
-            usable(set) ??
-            onPi(usable(options.bot)) ??
-            onPi(catalog.forRole("bot_default")) ??
-            firstChat((m) => m.engine === "pi")
-          );
+          return usable(set) ?? usable(options.bot) ?? catalog.forRole("bot_default");
         case "vision":
-          return usable(set) ?? firstChat((m) => m.vision && m.engine === "pi");
+          return usable(set) ?? firstChat((m) => m.vision);
         case "classifier":
           return usable(set, "classifier");
       }
     },
-    roleIsSet: (role) => {
-      const set = usable(config.roles[role], role === "classifier" ? "classifier" : "chat");
-      return (role === "code_default" ? onPi(set) : set) !== undefined;
-    },
+    roleIsSet: (role) =>
+      usable(config.roles[role], role === "classifier" ? "classifier" : "chat") !== undefined,
     providers() {
       return sortedAccounts.map((account) => ({
         id: account.id,
@@ -170,20 +143,6 @@ export function createModelCatalog(
         enabled: account.enabled,
         modelCount: config.models.filter((row) => row.providerId === account.id).length,
       }));
-    },
-    claudePlan() {
-      const account = config.providers.find((p) => p.kind === "claude-plan");
-      if (!account) return undefined;
-      const fallback = account.settings.fallbackModelId;
-      const maxTurns = account.settings.maxTurns;
-      return {
-        enabled: account.enabled && harnesses.has(PROVIDER_KINDS["claude-plan"].engine),
-        ...(typeof fallback === "string" && fallback ? { fallbackModelId: fallback } : {}),
-        ...(maxTurns === "unlimited" ||
-        (typeof maxTurns === "number" && Number.isInteger(maxTurns) && maxTurns > 0)
-          ? { maxTurns }
-          : {}),
-      };
     },
     canAnswer: () => firstChat() !== undefined,
   };

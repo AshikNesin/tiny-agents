@@ -14,7 +14,6 @@ import {
   botsCapability,
   todayCapability,
 } from "../../../apps/web/src/server/api/bots/bots.runtime";
-import { EMPTY_MODEL_CONFIG } from "../../../packages/models/src/index";
 import { appEnv } from "../../../apps/web/src/server/env";
 import {
   pluginHooks,
@@ -50,7 +49,7 @@ export async function openAppRuntime(
   const stores = plugins().filter((plugin) => STORE_PLUGINS.has(plugin.id));
   for (const capability of [
     botsCapability(runtime),
-    ...pluginToolsets({ env, config: EMPTY_MODEL_CONFIG }, stores),
+    ...pluginToolsets({ env }, stores),
     todayCapability(env),
   ]) {
     runtime.installCapability(capability);
@@ -143,7 +142,6 @@ export function fakeModel(id: string, overrides: Partial<CatalogModel> = {}): Ca
     providerKind: "faux",
     upstreamId: id,
     type: "chat",
-    engine: "pi",
     contextWindow: 8_192,
     maxOutputTokens: 4_096,
     vision: false,
@@ -292,7 +290,6 @@ export function fakeCatalog(models: CatalogModel[] = FAKE_MODELS): FakeCatalog {
     forRole: vi.fn<ModelCatalog["forRole"]>(() => models[0]),
     roleIsSet: vi.fn<ModelCatalog["roleIsSet"]>(() => false),
     providers: vi.fn<ModelCatalog["providers"]>(() => []),
-    claudePlan: vi.fn<ModelCatalog["claudePlan"]>(() => undefined),
     canAnswer: vi.fn<ModelCatalog["canAnswer"]>(() => true),
   };
   return catalog;

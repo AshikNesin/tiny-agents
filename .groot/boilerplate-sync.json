@@ -30,7 +30,6 @@
     "docs/PRD.md",
     "packages/code/**",
     "packages/git/**",
-    "packages/claude-worker/**",
     "packages/std/**",
     "scripts/gates.mjs",
     "scripts/lint/**",

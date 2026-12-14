@@ -350,7 +350,7 @@ export function createCodeToolkit(options: CodeToolkitOptions): Capability {
     id: "code",
     cataloged: true,
     name: "Code",
-    description: "Hand coding work to the owner's coding workers (Native, Amp, T3 Code)",
+    description: "Hand coding work to the owner's coding workers (Native, T3 Code)",
     tools: codeTools(options),
     offered: () => Boolean(store),
     sections: [guidance],

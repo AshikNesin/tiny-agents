@@ -428,6 +428,13 @@
       "when": 1797203613602,
       "tag": "0060_watch_hook_made_at",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1797271658435,
+      "tag": "0061_remove_claude_and_amp",
+      "breakpoints": true
     }
   ]
 }

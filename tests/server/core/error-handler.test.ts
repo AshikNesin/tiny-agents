@@ -60,9 +60,9 @@ describe("errorHandler status", () => {
   }
 
   it("answers an upstream failure 424 with its reason, which Cloudflare shows as sent", async () => {
-    const { status, body } = await answered(Boom.upstreamFailed('Amp has no project "x/y".'));
+    const { status, body } = await answered(Boom.upstreamFailed('T3 Code has no project "x/y".'));
     expect(status).toBe(424);
-    expect(body.error.message).toBe('Amp has no project "x/y".');
+    expect(body.error.message).toBe('T3 Code has no project "x/y".');
   });
 
   it("never answers 502 or 504, which Cloudflare replaces with its own Bad gateway page", async () => {

@@ -193,15 +193,6 @@ const ACCOUNTS = [
     ],
   ),
   account(
-    "acct_claude_plan",
-    "Claude plan",
-    "claude-plan",
-    null,
-    null,
-    [model("m_plan_sonnet", "Claude Sonnet 5.5", { upstreamId: "claude-sonnet-5-5" })],
-    { settings: { fallbackModelId: "m_sonnet" } },
-  ),
-  account(
     "acct_ollama",
     "Ollama (local)",
     "openai-chat",
@@ -332,7 +323,7 @@ async function ensureInstance() {
     }
   }
   const blank =
-    "PUSHOVER_API_TOKEN PUSHOVER_USER_KEY CLOUDFLARE_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_GATEWAY_ID OPENAI_API_KEY ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY GROQ_API_KEY MISTRAL_API_KEY AI_PROVIDERS DEFAULT_MODEL SENTRY_DSN SENTRY_AUTH_TOKEN CLAUDE_CODE_ENGINE_ENABLED SANDBOX_HOST SANDBOX_PORT SANDBOX_USER SANDBOX_SSH_KEY_FILE DATA_DIR";
+    "PUSHOVER_API_TOKEN PUSHOVER_USER_KEY CLOUDFLARE_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_GATEWAY_ID OPENAI_API_KEY ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY GROQ_API_KEY MISTRAL_API_KEY AI_PROVIDERS DEFAULT_MODEL SENTRY_DSN SENTRY_AUTH_TOKEN SANDBOX_HOST SANDBOX_PORT SANDBOX_USER SANDBOX_SSH_KEY_FILE DATA_DIR";
   for (const key of blank.split(" ")) env[key] = "";
   const secretsKey = randomBytes(32).toString("base64");
   const adminKey = randomBytes(24).toString("hex");

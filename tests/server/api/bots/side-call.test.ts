@@ -69,12 +69,8 @@ function fakeRuntime(
   const runtime: SideCallRuntime = {
     catalog: createModelCatalog(
       {
-        providers: config.providers ?? [account("p", "anthropic"), account("plan", "claude-plan")],
-        models: config.models ?? [
-          row("bot-model", "p"),
-          row("light", "p"),
-          row("plan-model", "plan"),
-        ],
+        providers: config.providers ?? [account("p", "anthropic")],
+        models: config.models ?? [row("bot-model", "p"), row("light", "p")],
         roles,
       },
       registry,
@@ -107,19 +103,6 @@ describe("createSideCaller: the model", () => {
     await expect(createSideCaller(unset.runtime).complete(request())).resolves.toBe("answer");
     expect(unset.completeSimple.mock.calls.at(-1)?.[0]).toEqual({
       id: "bot-model-upstream",
-      provider: "p",
-    });
-  });
-
-  it("runs a Claude plan bot's call on the default model", async () => {
-    const { runtime, completeSimple } = fakeRuntime(undefined, {
-      bot_default: "light",
-    });
-    await expect(
-      createSideCaller(runtime).complete(request({ botModelId: "plan-model" })),
-    ).resolves.toBe("answer");
-    expect(completeSimple.mock.calls.at(-1)?.[0]).toEqual({
-      id: "light-upstream",
       provider: "p",
     });
   });

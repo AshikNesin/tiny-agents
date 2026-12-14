@@ -1,6 +1,7 @@
 # ADR 0008: Claude subscription inference goes through Claude Code
 
-- Status: **accepted**, amended by [0016](0016-models-are-owner-data.md): a
+- Status: **superseded** by [0102](0102-remove-claude-and-amp.md), which removed the Claude
+  subscription harness. Before that: accepted, amended by [0016](0016-models-are-owner-data.md): a
   model of a `claude-plan` provider account selects the engine (no
   `claude-code/` id prefix), and that account replaces
   `CLAUDE_CODE_ENGINE_ENABLED` and `CLAUDE_CODE_ENGINE_FALLBACK`. Amended by
@@ -77,6 +78,6 @@ This decision is the same rule for the owner's Claude account.
 
 ## Links
 
-- [Claude subscription](../claude-subscription.md)
+- [ADR 0102](0102-remove-claude-and-amp.md) (the Claude subscription harness was removed)
 - [ADR 0010](0010-claude-worker-runs-on-the-sandbox.md)
 - [ADR 0005](0005-secrets-live-outside-the-app.md)

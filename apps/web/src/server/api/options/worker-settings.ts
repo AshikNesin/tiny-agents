@@ -33,7 +33,7 @@ export function workerOptionDef(key: string): PlaceOptionDef | undefined {
 }
 
 export function workerSettingViews(env: AppEnv = appEnv()): OptionView[] {
-  return [...workerOptions(pluginCodeWorkers(env))].map(([key, def]) =>
+  return [...workerOptions(pluginCodeWorkers())].map(([key, def]) =>
     settingView(key, def, env, null, {
       feature: "codeWorkers",
       label: def.label,

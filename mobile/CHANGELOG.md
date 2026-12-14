@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.4
+
+### Patch Changes
+
+- Wire fixtures follow the server: models no longer carry an engine, and code workers are Native and T3 Code
+
 ## 0.32.3
 
 ### Patch Changes

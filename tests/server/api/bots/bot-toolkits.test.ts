@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createMcpCapability, createToolsCapability } from "../../../../packages/agent/src/index";
 import { definePlugin } from "../../../../packages/plugin/src/index";
-import { EMPTY_MODEL_CONFIG } from "../../../../packages/models/src/index";
 import { appEnv } from "../../../../apps/web/src/server/env";
 import { setFeature } from "../../../../apps/web/src/server/api/options/features";
 import {
@@ -99,7 +98,7 @@ describe("a plugin's feature switch", () => {
     toolsets: () => [mailCapability([])],
     defaults: { bots: ["mail"] },
   });
-  const input = { env: appEnv({}), config: EMPTY_MODEL_CONFIG };
+  const input = { env: appEnv({}) };
 
   afterEach(async () => {
     setFeature("browser", true);

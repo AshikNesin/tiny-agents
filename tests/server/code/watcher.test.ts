@@ -411,13 +411,13 @@ describe("watcher helpers", () => {
   it("puts the facts after the worker's answer", () => {
     expect(
       handoffFinishText(
-        "Amp",
-        { threadId: "amp:c1", title: "Fix login" },
+        "T3 Code",
+        { threadId: "t3code:c1", title: "Fix login" },
         { text: "Done.", failed: false },
         ["Check `pnpm test` passed.", "Pull request: https://github.com/acme/web/pull/7"],
       ),
     ).toBe(
-      "**Reply from Amp:** Amp finished **Fix login**. [Open in Code](/code/t/amp%3Ac1)\n\nDone.\n\nCheck `pnpm test` passed.\nPull request: https://github.com/acme/web/pull/7",
+      "**Reply from T3 Code:** T3 Code finished **Fix login**. [Open in Code](/code/t/t3code%3Ac1)\n\nDone.\n\nCheck `pnpm test` passed.\nPull request: https://github.com/acme/web/pull/7",
     );
   });
 

@@ -1,6 +1,7 @@
 # 0033 — Decisions recorded from code comments: agent, Claude worker and models
 
-- Status: accepted
+- Status: accepted; the Claude worker decisions superseded by
+  [0102](0102-remove-claude-and-amp.md)
 - Date: 2026-11-20
 
 ## Context

@@ -24,7 +24,7 @@ const subagent = (over: Partial<ToolItem> = {}): ToolItem => ({
 const row = (call: ToolItem) => (
   <TranscriptRow
     item={call}
-    ctx={{ instanceId: "claude-code", rows: [] }}
+    ctx={{ instanceId: "other-agent", rows: [] }}
     actions={{ recovery: [], recover: () => {}, respond: async () => {} }}
     isLastNotice={false}
   />

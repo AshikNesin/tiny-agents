@@ -14,14 +14,7 @@ import { getAgentRuntime } from "../bots/bots.runtime";
 import { checkResolvesPublic, guardedFetch } from "./models.fetch";
 import type { CreateAccountDTO, TestDTO } from "./models.schema";
 import { accountOrThrow, parseObject, storedKey } from "./models.records";
-import {
-  canonicalEndpoint,
-  kindLabel,
-  kindRules,
-  outbound,
-  refuseClaudeToken,
-  settingsFor,
-} from "./models.endpoint";
+import { canonicalEndpoint, outbound, refuseClaudeToken, settingsFor } from "./models.endpoint";
 
 const redacted = (result: TestResult, upstreamId?: string): TestResult =>
   result.error
@@ -63,8 +56,6 @@ export async function testModel(input: TestDTO): Promise<TestResult> {
     const rt = getAgentRuntime();
     const model = rt.catalog.get(input.modelId);
     if (!model) throw Boom.notFound("No such model");
-    const probed = rt.probeHarness(input.modelId);
-    if (probed) return probed;
     if (model.type === "classifier") {
       const classifier = rt.catalog.classifierModel(input.modelId);
       if (!classifier) {
@@ -93,8 +84,6 @@ export async function testModel(input: TestDTO): Promise<TestResult> {
     );
   }
   refuseClaudeToken(input.apiKey);
-  if (kindRules(input.kind).connectionless)
-    throw Boom.badRequest(`Test a ${kindLabel(input.kind)} model once it is saved.`);
   if (input.apiKey) secretRedactor.register(new SecretValue(input.apiKey));
   const kind = input.kind;
   const via = input.viaProviderId ? await accountOrThrow(input.viaProviderId) : undefined;

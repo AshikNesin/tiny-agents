@@ -27,10 +27,10 @@ const statusOf = (id: string) =>
     ?.status();
 
 describe("outside worker settings", () => {
-  it("lists a worker's settings on the code workers card, and Amp is off until its token is saved", async () => {
+  it("lists a worker's settings on the code workers card, and T3 Code is off until they are saved", async () => {
     const listed = await api<OptionsData>(app, "/api/v1/options", { token });
-    expect(listed.body.data?.options.find((o) => o.key === "ampAccessToken")).toEqual({
-      key: "ampAccessToken",
+    expect(listed.body.data?.options.find((o) => o.key === "t3codeToken")).toEqual({
+      key: "t3codeToken",
       secret: true,
       value: null,
       set: false,
@@ -38,47 +38,31 @@ describe("outside worker settings", () => {
       field: null,
       core: {
         feature: "codeWorkers",
-        label: "Amp access token",
-        hint: "A personal access token from ampcode.com, Settings. It needs the scopes amp.api:threads:write, amp.api:threads.meta:read and amp.api:threads.contents:read.",
-        placeholder: "sgamp_user_…",
+        label: "T3 Code access token",
+        hint: "Filled in by Sign in, which lasts 30 days. If T3 Code asks for a pairing code, run `t3 auth pairing create` on the T3 Code machine.",
+        placeholder: null,
       },
     });
-    expect(statusOf("amp")).toEqual({
-      state: "disabled",
-      detail: "Add the Amp access token in Settings, Projects, Outside workers.",
-    });
-  });
-
-  it("saves the token sealed, checks it with Amp, and turns the worker on without a restart", async () => {
-    const sent: { url: string; auth: string | null }[] = [];
-    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-      sent.push({ url: String(url), auth: new Headers(init?.headers).get("authorization") });
-      return Response.json({ error: "Thread not found" }, { status: 404 });
-    });
-    const amp = buildHarnesses().find((harness) => harness.id === "amp")!;
-    const saved = await save("ampAccessToken", "tok-secret-1");
-    expect(saved.status).toBe(200);
-    const row = db.select().from(kv).where(eq(kv.key, "OPTION:ampAccessToken")).get();
-    expect(row?.value).not.toContain("tok-secret-1");
-    expect(amp.status()).toEqual({ state: "connecting" });
-    expect(await amp.remote?.check()).toEqual({ state: "connected" });
-    expect(sent).toContainEqual({
-      url: "https://ampcode.com/api/v2/threads/T-00000000-0000-0000-0000-000000000000/metadata",
-      auth: "Bearer tok-secret-1",
-    });
-  });
-
-  it("shows Amp's refusal of a bad token as the worker's status", async () => {
-    vi.stubGlobal("fetch", async () =>
-      Response.json({ error: "Invalid access token" }, { status: 401 }),
-    );
-    const amp = buildHarnesses().find((harness) => harness.id === "amp")!;
-    await save("ampAccessToken", "tok-wrong");
-    expect(await amp.remote?.check()).toEqual({
+    expect(statusOf("t3code")).toEqual({
       state: "disabled",
       detail:
-        "Amp refused the access token: Invalid access token. Make a new one with the scopes amp.api:threads:write, amp.api:threads.meta:read, amp.api:threads.contents:read.",
+        "T3 Code needs the server URL and a token. Add them in Settings, Projects, Outside workers.",
     });
+  });
+
+  it("saves the token sealed, and turns the worker on without a restart", async () => {
+    const t3code = buildHarnesses().find((harness) => harness.id === "t3code")!;
+    expect((await save("t3codeUrl", "https://t3.example.com")).status).toBe(200);
+    expect((await save("t3codeToken", "tok-secret-1")).status).toBe(200);
+    const row = db.select().from(kv).where(eq(kv.key, "OPTION:t3codeToken")).get();
+    expect(row?.value).not.toContain("tok-secret-1");
+    expect(t3code.status()).toEqual({ state: "connecting" });
+  });
+
+  it("no longer offers the removed Amp worker or its token", async () => {
+    const listed = await api<OptionsData>(app, "/api/v1/options", { token });
+    expect(listed.body.data?.options.map((o) => o.key)).not.toContain("ampAccessToken");
+    expect(buildHarnesses().map((harness) => harness.id)).not.toContain("amp");
   });
 
   it("refuses a T3 Code server URL that is not a URL", async () => {

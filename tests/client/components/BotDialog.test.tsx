@@ -31,7 +31,6 @@ const models: CatalogModel[] = [
     providerKind: "faux",
     upstreamId: "test-model",
     type: "chat",
-    engine: "pi",
     maxOutputTokens: 16_384,
     enabled: true,
     available: true,

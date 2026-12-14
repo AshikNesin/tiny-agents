@@ -1,6 +1,7 @@
 # ADR 0018: Claude plan transcripts are durable entries
 
-- Status: **accepted** (amends [0014](0014-tool-gate-and-engine-seam.md) and
+- Status: **superseded** by [0102](0102-remove-claude-and-amp.md), which removed the Claude
+  subscription harness. Before that: accepted (amends [0014](0014-tool-gate-and-engine-seam.md) and
   [0008](0008-claude-code-engine.md))
 - Date: 2026-11-14
 - Fixes: C1, C2, C3, C4 and C23, the rewrite's names for the bugs below
@@ -100,4 +101,4 @@ message shape and ids (`u-<requestId>`, `a-<turnId>`) stay as they were.
 ## Links
 
 - [ADR 0008](0008-claude-code-engine.md), [ADR 0014](0014-tool-gate-and-engine-seam.md)
-- [Claude subscription](../claude-subscription.md)
+- [ADR 0102](0102-remove-claude-and-amp.md) (the Claude subscription harness was removed)

@@ -362,12 +362,6 @@ importers:
       '@tiny-agents/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@tiny-agents/amp':
-        specifier: workspace:*
-        version: link:../../packages/amp
-      '@tiny-agents/claude-code':
-        specifier: workspace:*
-        version: link:../../packages/claude-code
       '@tiny-agents/code':
         specifier: workspace:*
         version: link:../../packages/code
@@ -533,15 +527,6 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
 
-  packages/amp:
-    dependencies:
-      '@tiny-agents/code':
-        specifier: workspace:*
-        version: link:../code
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
   packages/browser-sdk:
     dependencies:
       playwright-core:
@@ -555,61 +540,11 @@ importers:
         specifier: ^26.6.5
         version: 26.6.5
 
-  packages/claude-code:
-    dependencies:
-      '@tiny-agents/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@tiny-agents/claude-worker':
-        specifier: workspace:*
-        version: link:../claude-worker
-      '@tiny-agents/models':
-        specifier: workspace:*
-        version: link:../models
-      '@tiny-agents/sandbox':
-        specifier: workspace:*
-        version: link:../sandbox
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.5
-        version: 26.6.5
-
-  packages/claude-worker:
-    dependencies:
-      '@tiny-agents/git':
-        specifier: workspace:*
-        version: link:../git
-      '@tiny-agents/std':
-        specifier: workspace:*
-        version: link:../std
-      ws:
-        specifier: 8.22.0
-        version: 8.22.0
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.5
-        version: 26.6.5
-      '@types/ws':
-        specifier: 8.18.2
-        version: 8.18.2
-
   packages/code:
     dependencies:
-      '@tiny-agents/claude-worker':
-        specifier: workspace:*
-        version: link:../claude-worker
       '@tiny-agents/std':
         specifier: workspace:*
         version: link:../std
-      ws:
-        specifier: 8.22.0
-        version: 8.22.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -617,9 +552,6 @@ importers:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
-      '@types/ws':
-        specifier: 8.18.2
-        version: 8.18.2
 
   packages/computer-sdk:
     dependencies:
@@ -760,9 +692,6 @@ importers:
       '@earendil-works/pi-ai':
         specifier: 1.6.0
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.99)(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(undici@8.12.3)(ws@8.22.0)(zod@4.6.7)
-      '@tiny-agents/claude-worker':
-        specifier: workspace:*
-        version: link:../claude-worker
       '@tiny-agents/std':
         specifier: workspace:*
         version: link:../std

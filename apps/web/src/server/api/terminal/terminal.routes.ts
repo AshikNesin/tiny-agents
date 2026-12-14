@@ -12,7 +12,6 @@ import {
   type TerminalStatus,
 } from "@tiny-agents/sandbox/terminal";
 import { issueTerminalTicket } from "./terminal.ws";
-import { pluginTerminalLine } from "../../plugins";
 import { getTerminalService } from "./terminal.instance";
 import { openTab } from "./terminal.open";
 import type { Deleted } from "../../../shared/api/common";
@@ -28,14 +27,7 @@ const router = routes();
 const createSchema: z.ZodType<TerminalCreateBody> = z.object({
   cols: z.number().int().min(2).max(500).optional(),
   rows: z.number().int().min(2).max(300).optional(),
-  run: z.string().min(1).optional(),
 });
-
-function presetLine(preset: string): string {
-  const line = pluginTerminalLine(preset);
-  if (!line) throw Boom.badRequest(`No plugin offers the terminal preset "${preset}".`);
-  return line;
-}
 
 const nameParam = (raw: string): SessionName => {
   const parsed = parseSessionName(raw);
@@ -69,7 +61,6 @@ router.on(E.create, "signedIn", async (c) => {
   const created = await openTab({
     ...(body.cols !== undefined ? { cols: body.cols } : {}),
     ...(body.rows !== undefined ? { rows: body.rows } : {}),
-    ...(body.run ? { typeLine: presetLine(body.run) } : {}),
   });
   return reply(c, sessionDto(created), 201);
 });

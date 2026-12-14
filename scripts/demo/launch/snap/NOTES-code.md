@@ -1,39 +1,9 @@
-# Code states (`tools/stage-code.mjs`)
+# Code states
 
-Run `node scripts/demo/launch/tools/stage-code.mjs` (desktop, then mobile) or
-pass `desktop` or `mobile`. Before each mode it rebuilds its own instance on
-port 3150 (3151 is Vite's HMR socket; data in `data/verify/code/`, log in
-`server.log` there), plays the CAST scenario once, snapshots as it goes, and
-leaves the last instance running. `--boot` only starts a fresh instance.
-
-## How the instance is staged
-
-- **Server:** the real server (`tsx apps/web/src/server/entry.node.ts`, faux
-  mode, no keys), started with `--import stage-code-server/preload.mjs`. No
-  product file changes; two module requests get stand-ins (`hooks.mjs`):
-  - the faux model provider → `faux.mjs`: Code Buddy makes a real `code_start`
-    call (`harness: claude-code`, the task, the cwd), says nothing after the
-    card, and says the CAST closing line when "Reply from Claude Code" arrives.
-    Anything else falls through to the app's own faux replies.
-  - `code.registry` (asked for by `code.boot.ts`) → `registry.ts`: the real
-    registry plus **Claude Code = the real driver + the real Claude worker
-    (coding mode) in-process**, through the registry's own `extra` seam. Only
-    the Agent SDK is a stand-in: the server tests' `FakeSdk` with a brain that
-    plays the CAST thread, held at a gate (`data/verify/code/gate`) before each
-    step so each running state can be snapshotted.
-- **Account:** first-run setup with the name `Ashik`. **Bot:** `Code Buddy`,
-  `Fixes bugs and ships code`, created through `/api/v1/bots`.
-- **Chat step 1** is typed into the real composer. The hand-off card, the
-  finish ("Reply from Claude Code", delivered by the app's real Code watcher)
-  and the closing line all come from the server.
-- **Seeded through the API:** the thread is renamed to `Fix flaky checkout test`
-  (`POST /code/threads/:id/rename`). Claude Code titles a thread with its first
-  line.
-- **Browser:** rows are opened and closed with real clicks. Two network
-  rules apply in the staging browser only. Vite `full-reload` messages on the
-  HMR socket are dropped, because every snapshot `.html` written under the repo
-  reloads the open tab. The third-party feedback embed host is refused (rule 4),
-  so the Code page has no feedback launcher.
+These snapshots were captured with the Claude Code harness, which tiny-agents
+no longer has (ADR 0102). The staging tool that made them
+(`tools/stage-code.mjs`) was removed with it, so the files under `desktop/` and
+`mobile/` are kept as they are and can no longer be re-staged.
 
 ## States (both modes)
 

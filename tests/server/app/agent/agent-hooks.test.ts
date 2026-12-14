@@ -13,7 +13,7 @@ afterEach(async () => {
 
 async function setup(hooks: AgentHooks[]) {
   const seen: PiContext[] = [];
-  const engine = await openEngine("pi", {
+  const engine = await openEngine({
     capabilities: [mailCapability([])],
     hooks: () => hooks,
     respondWith: (context: PiContext) => {

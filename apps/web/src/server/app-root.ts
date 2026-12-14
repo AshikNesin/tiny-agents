@@ -11,12 +11,10 @@ import type { TurnBudget } from "./api/bots/bots.messaging";
 import type { BotChatEvent } from "./api/bots/bots.events";
 import type { SseStream } from "./api/bots/bots.sse";
 import type { SideCaller } from "./api/bots/side-call";
-import type { ClaudeWorkerSlot } from "./api/claude-code/claude-code.worker";
 import type { AppAuth } from "@tiny-agents/github";
 import type { CodeGitHub } from "./api/code/code.github";
 import type { CodeHub } from "./api/code/code.hub";
 import type { HarnessInstance } from "@tiny-agents/code/server";
-import type { ProviderKindOwner } from "./plugins";
 import type { WorktreeLender } from "./api/code/code.worktrees";
 import type { WorkerSignInAttempt } from "./api/code/worker-sign-in";
 import type { CodeReviewRow } from "./db";
@@ -48,6 +46,7 @@ export interface App {
   codeHub?: CodeHub;
   codeHarnesses?: HarnessInstance[];
   codePublisher?: (threadId: string) => Promise<{ url: string; draft: boolean } | undefined>;
+  codePullRecorder?: (threadId: string, url: string) => Promise<boolean>;
   codeGitHub?: CodeGitHub;
   codeGitHubApp?: { key: string; auth: AppAuth };
   sideCaller?: SideCaller;
@@ -65,7 +64,6 @@ export interface App {
   sandboxConnections: Map<string, SandboxConnection>;
   sandboxHostKeys?: HostKeyStore;
   oidcSigningKey?: Promise<{ kid: string; privateJwk: JWK; publicJwk: JWK }>;
-  claudeWorker?: ClaudeWorkerSlot;
   terminalService?: TerminalService;
   dictationEngine?: DictationEngine;
   dictationModel?: DictationModelLoad;
@@ -101,7 +99,6 @@ export interface App {
   errorReporter?: ErrorReporter;
   modelRuntime?: Pick<AgentRuntime, "applyModelConfig">;
   modelListeners: Set<() => void>;
-  providerKinds?: readonly ProviderKindOwner[];
   updatesChannel?: SupervisorChannel;
   updateStatus: UpdateStatus | null;
   updatesUnlisten: () => void;

@@ -68,7 +68,6 @@ const MODEL = {
   providerKind: "faux",
   upstreamId: "m",
   type: "chat",
-  engine: "pi",
   maxOutputTokens: 16_384,
   enabled: true,
   available: true,
