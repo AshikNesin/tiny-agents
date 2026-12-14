@@ -30,6 +30,9 @@ message-steering/steer-answered
 shared-bots/owner-sees-guest
 shared-bots/owner-shared-chat
 artifacts/html-artifact-in-frame
+artifacts/markdown-history
+artifacts/markdown-restored
+artifacts/markdown-v2
 chats/edited
 chats/folded
 message-steering/followup-queued

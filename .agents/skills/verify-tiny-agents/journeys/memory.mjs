@@ -1,7 +1,7 @@
 // Feature: memory (features/memory.md). The /memory page of Markdown pages: a bot's
 // MEMORY.md written and saved, a topic page, revision history and undo, search, the
 // per-bot "learns from chats" switch, and deleting a topic page.
-import { journey, expect, openAccountMenuItem } from "../scripts/lib.mjs";
+import { journey, expect, openSettingsItem } from "../scripts/lib.mjs";
 
 await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Memory Bot ${stamp}`;
@@ -11,6 +11,14 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   const topicPath = `topics/tea-${stamp}.md`;
   const section = page.getByRole("region", { name: `${name} memory` });
   const core = section.getByRole("textbox", { name: "MEMORY.md" });
+  // Every page is a collapsed row; its toggle opens the editor.
+  const toggle = (path) =>
+    section.getByRole("button", { name: new RegExp(`^${path.replace(/\./g, "\\.")} `) });
+  const openRow = async (path) => {
+    const row = toggle(path);
+    if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  };
+  const topicRows = section.getByRole("button", { name: /^topics\// });
   let botId;
 
   const pagesOf = async () => (await api.get("/memory/pages")).botPages[botId] ?? [];
@@ -25,19 +33,21 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
     });
   });
 
-  await step("open Memory from the account menu", async () => {
+  await step("open Memory from Settings", async () => {
     await page.goto(`/chats/${botId}`);
     await expect(page.getByRole("textbox", { name: `Message ${name}` })).toBeVisible({
       timeout: 15_000,
     });
-    await openAccountMenuItem(page, "Memory");
+    await openSettingsItem(page, "Memory");
     await expect(page).toHaveURL(/\/memory$/);
     await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible();
     await expect(page.getByRole("region", { name: "Shared memory" })).toBeVisible();
   });
 
   await step("a new bot has an empty MEMORY.md, no topics, learning on", async () => {
-    await expect(section.getByText("Core only")).toBeVisible({ timeout: 15_000 });
+    await expect(toggle("MEMORY.md")).toContainText("Empty", { timeout: 15_000 });
+    await expect(topicRows).toHaveCount(0);
+    await openRow("MEMORY.md");
     await expect(core).toHaveValue("");
     await expect(
       section.getByRole("switch", { name: `Turn off memory for ${name}` }),
@@ -51,13 +61,13 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByText("Saved MEMORY.md")).toBeVisible();
     await expect.poll(async () => (await pageAt("MEMORY.md"))?.content).toBe(fact);
     expect(await pageAt("MEMORY.md")).toMatchObject({ lastSource: "user", revision: 1 });
-    await expect(section.getByText(/^You · /).first()).toBeVisible();
+    await expect(toggle("MEMORY.md")).toContainText("You");
   });
   await proof("added");
 
   await step("a topic page for the bot: New topic, Create", async () => {
-    await section.getByRole("button", { name: "New topic" }).click();
-    const dialog = page.getByRole("dialog", { name: "New topic page" });
+    await section.getByRole("button", { name: `New topic for ${name}` }).click();
+    const dialog = page.getByRole("dialog", { name: "New topic" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Create" })).toBeDisabled();
     await dialog.getByLabel("Topic name").fill(`Tea ${stamp}`);
@@ -66,17 +76,17 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
     await dialog.getByRole("button", { name: "Create" }).click();
     await expect(page.getByText(`Created ${topicPath}`)).toBeVisible();
     await expect(section.getByText("1 topic", { exact: true })).toBeVisible();
-    await section
-      .getByRole("button", { name: new RegExp(`^${topicPath.replace(/\./g, "\\.")} You`) })
-      .click();
+    await expect(toggle(topicPath)).toContainText("You");
+    await openRow(topicPath);
     await expect(section.getByRole("textbox", { name: topicPath })).toHaveValue(topicNote);
     expect((await pageAt(topicPath))?.content).toBe(topicNote);
   });
 
   await step("second view: reload keeps MEMORY.md and the topic", async () => {
     await page.reload();
-    await expect(core).toHaveValue(fact, { timeout: 15_000 });
-    await expect(section.getByText(topicPath)).toBeVisible();
+    await expect(toggle(topicPath)).toBeVisible({ timeout: 15_000 });
+    await openRow("MEMORY.md");
+    await expect(core).toHaveValue(fact);
   });
 
   await step(
@@ -86,7 +96,7 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
       await section.getByRole("button", { name: "Save", exact: true }).click();
       await expect.poll(async () => (await pageAt("MEMORY.md"))?.content).toBe(edited);
       await section.getByRole("button", { name: "History for MEMORY.md" }).click();
-      const history = page.getByRole("dialog", { name: "MEMORY.md history" });
+      const history = page.getByRole("dialog", { name: "History of MEMORY.md" });
       await expect(history).toBeVisible();
       await expect(history.getByText(/^v2 · You$/)).toBeVisible();
       await expect(history.getByText(/^v1 · You$/)).toBeVisible();
@@ -101,21 +111,23 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
   await step("search across bots: a hit keeps the section, a miss says so", async () => {
     const search = page.getByRole("searchbox", { name: "Search memories" });
     await search.fill(`green tea ${stamp}`);
-    await expect(core).toHaveValue(fact);
+    await expect(toggle("MEMORY.md")).toBeVisible();
+    await expect(topicRows).toHaveCount(0);
     await search.fill(`nothing-${stamp}`);
     await expect(page.getByText("No matching memory pages")).toBeVisible();
     await expect(section).toHaveCount(0);
     await search.fill("");
+    await expect(toggle(topicPath)).toBeVisible();
+    await openRow("MEMORY.md");
     await expect(core).toHaveValue(fact);
   });
   await proof("searched");
 
-  await step("turn memory off for the bot: note shown, persisted", async () => {
+  await step("turn memory off for the bot: Dream disabled, persisted", async () => {
     await section.getByRole("switch", { name: `Turn off memory for ${name}` }).click();
     await expect(
       section.getByRole("switch", { name: `Turn on memory for ${name}` }),
     ).toHaveAttribute("aria-checked", "false");
-    await expect(section.getByText(/Off\. This bot no longer learns from chats/)).toBeVisible();
     await expect(section.getByRole("button", { name: "Dream" })).toBeDisabled();
     await expect.poll(async () => (await api.get(`/bots/${botId}`)).memoryEnabled).toBe(false);
     await page.reload();
@@ -137,8 +149,7 @@ await journey("memory", async ({ page, step, proof, cleanup, api, stamp }) => {
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: "Delete", exact: true }).click();
       await expect(page.getByText(`Deleted ${topicPath}`)).toBeVisible();
-      await expect(section.getByText(topicPath)).toHaveCount(0);
-      await expect(section.getByText("Core only")).toBeVisible();
+      await expect(topicRows).toHaveCount(0);
       expect(await pageAt(topicPath)).toBeUndefined();
       expect((await pageAt("MEMORY.md"))?.content).toBe(fact);
     },

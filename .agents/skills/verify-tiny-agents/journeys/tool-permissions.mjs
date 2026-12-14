@@ -42,7 +42,15 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
   await step("an Ask tool raises the approval card; Deny stops it", async () => {
     await send(`/browse 1 deny ${stamp}`);
     await expect(card).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Nothing runs until you answer.")).toBeVisible();
+    for (const choice of ["Approve", "Deny", "Always allow", "Allow for every bot"])
+      await expect(page.getByRole("button", { name: choice, exact: true })).toBeVisible();
+    // Nothing runs until you answer: the bot waits on you and no browser step shows.
+    await expect(
+      page
+        .getByRole("region", { name: "Bots" })
+        .getByRole("link", { name: `${name}, 1 awaiting approval` }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Used the browser\b/ })).toHaveCount(0);
   });
   await proof("approval-card");
   await step("Deny: the card goes, the call is refused and the bot replies", async () => {

@@ -2,7 +2,6 @@
 - region "Notifications alt+T"
 - dialog "New schedule":
   - heading "New schedule" [level=2]
-  - paragraph: The bot posts each run's message in its chat. The preview shows the next 3 runs.
   - text: Bot
   - combobox "Bot": Routine Bot fixed
   - text: Each run
@@ -16,7 +15,7 @@
     - /placeholder: say the thing
     - text: verify-routine-fixed
   - text: Schedule
-  - tablist:
+  - tablist "Schedule":
     - tab "Once"
     - tab "Daily"
     - tab "Weekly"
@@ -29,15 +28,16 @@
   - textbox "Time zone":
     - /placeholder: Your default
     - text: Asia/Kolkata
-  - text: Only when this changes (optional)
-  - textbox "Only when this changes (optional)":
-    - /placeholder: https://…
-  - paragraph: Preview
+  - text: Only when this changes
+  - textbox "Only when this changes":
+    - /placeholder: Optional, https://…
+  - paragraph: Next runs
   - paragraph: Every 90 minutes
   - list:
     - listitem: Fri, 06 Nov 2026, 13:30 IST
     - listitem: Fri, 06 Nov 2026, 15:00 IST
     - listitem: Fri, 06 Nov 2026, 16:30 IST
+  - paragraph: The bot posts each run's message in its chat.
   - button "Cancel"
   - button "Create"
   - button "Close"

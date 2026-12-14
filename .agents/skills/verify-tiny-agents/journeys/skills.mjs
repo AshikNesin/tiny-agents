@@ -1,6 +1,6 @@
 // Feature: skills (features/skills.md). Create (with validation), edit + preview, persist,
 // assign to a bot from both sides, search, import a pasted SKILL.md, delete.
-import { journey, expect, openAccountMenuItem } from "../scripts/lib.mjs";
+import { journey, expect, openSettingsItem } from "../scripts/lib.mjs";
 
 await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `verify-skill-${stamp}`;
@@ -21,17 +21,17 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     cleanup(() => api.delete(`/bots/${botId}`));
   });
 
-  await step("open Skills from the account menu", async () => {
+  await step("open Skills from Settings", async () => {
     await expect(page.getByRole("link", { name: botName }).first()).toBeVisible({
       timeout: 15_000,
     });
-    await openAccountMenuItem(page, "Skills");
+    await openSettingsItem(page, "Skills");
     await expect(page).toHaveURL(/\/skills$/);
     await expect(page.getByRole("heading", { name: "Skills", exact: true })).toBeVisible();
   });
 
   await step("New skill dialog rejects a bad name, then creates", async () => {
-    await page.getByRole("button", { name: "New skill" }).click();
+    await page.getByRole("button", { name: "New skill" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New skill" });
     await dialog.getByLabel("Name").fill("Bad Name!");
     await dialog.getByLabel("Description").click(); // blur the name
@@ -47,7 +47,8 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     skillId = (await skillByName(name))?.id;
     expect(skillId, "skill row in GET /skills").toBeTruthy();
     cleanup(deleteIfThere(name));
-    await expect(page.getByLabel("Name")).toBeDisabled(); // the name is the bots' reference
+    // The name is the bots' reference: it is the page title, with no field to change it.
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
   });
   await proof("created");
 
@@ -126,9 +127,9 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
     await page.goto("/skills");
     const row = page.getByRole("link", { name: new RegExp(`^${name}\\b`) });
     await expect(row).toBeVisible();
-    const users = (await api.get(`/skills/${skillId}`)).botIds.length;
-    await expect(row).toContainText(`used by ${users} bot${users === 1 ? "" : "s"}`);
-    await expect(row).toContainText("manual");
+    // A new skill is for every bot, so the row says that instead of a count.
+    expect((await api.get(`/skills/${skillId}`)).allBots).toBe(true);
+    await expect(row).toContainText("every bot");
     await page.getByRole("searchbox", { name: "Search skills" }).fill(`zz-no-such-${stamp}`);
     await expect(page.getByText("No matching skills")).toBeVisible();
     await page.getByRole("searchbox", { name: "Search skills" }).fill(name);

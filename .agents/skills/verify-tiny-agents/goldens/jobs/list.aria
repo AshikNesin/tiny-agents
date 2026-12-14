@@ -2,24 +2,29 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Jobs" [level=1]
   - text: Updated a few seconds ago
   - button "Refresh"
   - button "Schedule"
-  - button "Add Job"
+  - button "Add job"
   - button "Total 1"
   - button "Active 0"
   - button "Created 1"
@@ -60,16 +65,16 @@
         - cell "Actions for job routines-tick (<job>)":
           - button "Actions for job routines-tick (<job>)"
   - heading "Scheduled jobs" [level=2]
-  - text: 4 total Job name Schedule Timezone Data code-review-prune 15 4 * * * Asia/Kolkata null
+  - text: 4 total Job name Schedule Timezone Data code-review-prune 15 4 * * * Asia/Kolkata
   - button "Edit schedule code-review-prune"
   - button "Cancel schedule code-review-prune"
-  - text: memory-tidy 30 3 * * * Asia/Kolkata null
+  - text: memory-tidy 30 3 * * * Asia/Kolkata
   - button "Edit schedule memory-tidy"
   - button "Cancel schedule memory-tidy"
-  - text: routines-tick * * * * * Server time null
+  - text: routines-tick * * * * * Server time
   - button "Edit schedule routines-tick"
   - button "Cancel schedule routines-tick"
-  - text: tasks-checkin */10 * * * * Server time null
+  - text: tasks-checkin */10 * * * * Server time
   - button "Edit schedule tasks-checkin"
   - button "Cancel schedule tasks-checkin"
 - region "Notifications alt+T"

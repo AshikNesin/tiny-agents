@@ -15,7 +15,7 @@ This is the way an owner builds a working agent: create a bot, give it a skill, 
 
 ## How to get to it (user POV)
 
-- Bot: `New bot` on `/chats`. Skills, Vault, Connections: sidebar `Account and navigation` → the matching menuitem. Routines: Home's `Scheduled` tab (`/tasks?tab=scheduled`).
+- Bot: `New bot` on `/chats`. Skills, Vault, Connections: sidebar link `Settings` (the gear) → the matching link in `Settings sections`. Routines: Home's `Scheduled` tab (`/tasks?tab=scheduled`).
 - The bot's settings: `<bot> actions` → `Edit bot` → `What it can reach` (skills and connections).
 
 ## Driving it with ta-verify
@@ -38,7 +38,7 @@ Preconditions:
 - **Unread, after a reload.** The link is `<bot>, unread` with the `Unread` dot; title and favicon unchanged.
 - **Chat.** Click the sidebar row: a paragraph with the routine's name, the `Echo: [Routine "…` reply with the prompt and `(Asia/Kolkata)`, no literal `**`, no `routine-runs` card; the bot list polls to `unread: false` and the link is named just the bot.
 - **Signal control.** Send `/ask set up the project` → `question-card`, title `(1) <bot> · tiny-agents`, label `1 question for you`, badged favicon. Answer it (`React`, `Auth`, `Next`, text, `Send answers`): the count and the badge clear.
-- **Still wired.** Reload, then check: the routine's message is still there; the API shows the skill and connection on the bot, the connection `connected` with its `secretRef` and its two tools, the capability with both tools, and the routine `done`. In `Edit <bot>`, `Skills` → `Assign <skill>` is on and `Tools` → `Enable <connection>` is on (then `Cancel`). The Connections row shows `2 tools · used by 1 bot`, and `Recent runs` has the `schedule` + `sent you a message` run.
+- **Still wired.** Reload, then check: the routine's message is still there; the API shows the skill and connection on the bot, the connection `connected` with its `secretRef` and its two tools, the capability with both tools, and the routine `done`. In `Edit <bot>`, `Skills` → `Assign <skill>` is on and `Tools` → `Enable <connection>` is on (then `Cancel`). The Connections row shows `2 tools` and `Connected`; opened, `Used by bots` has `Use <connection> tools in <bot>` checked and no other bot checked, and `Recent runs` has the `schedule` + `sent you a message` run.
 - **Cleanup** runs in this order: routine, connection, vault item (purged, with a fresh step-up if needed), skill, bot, then the MCP server.
 - **Proof.** `ta-verify drive $S/journeys/workflow-e2e.mjs` → `workflow-e2e/skill-attached`, `vault-item`, `connection-refused`, `connection-linked`, `vault-used`, `routine-armed`, `unread-after-run`, `chat-line`, `attention-question`, `bot-wired`, `pages-after-reload`.
 

@@ -80,7 +80,11 @@ await journey(
         await expect(page).toHaveURL(new RegExp(`/code/t/${threads[1]}$`));
         await expect(page.getByLabel("Branch")).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole("navigation", { name: "Threads" })).toHaveCount(0);
-        await page.getByRole("link", { name: "Back to Home" }).click();
+        // On desktop the thread page has no back link of its own: the sidebar's Home is the way back.
+        await page
+          .getByRole("navigation", { name: "Primary" })
+          .getByRole("link", { name: /^Home\b/ })
+          .click();
         await expect(page).toHaveURL(/\/tasks$/);
       },
     );
@@ -89,8 +93,8 @@ await journey(
 
     await step("desktop: the account menu has no Code", async () => {
       await page.goto("/chats", LOADED);
-      await page.getByRole("button", { name: "Account and navigation" }).click();
-      await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+      await page.getByRole("button", { name: "Account", exact: true }).click();
+      await expect(page.getByRole("menuitem", { name: "Log out" })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Code" })).toHaveCount(0);
       await page.keyboard.press("Escape");
     });

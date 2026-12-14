@@ -2,30 +2,34 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
+  - heading "Storage" [level=1]
+  - button "New folder"
+  - button "Upload"
+  - button "Refresh files"
   - navigation "breadcrumb":
     - list:
       - listitem:
         - button "Go to root folder"
       - listitem: verify-folder-fixed
-  - heading "Storage" [level=1]
-  - text: Browse and manage your files and folders
-  - button "Refresh files"
-  - button "Upload"
-  - button "New Folder"
-  - button "Select All Files"
+  - button "Select all files"
   - table:
     - rowgroup:
       - row "Select file Name Size Modified Actions":
@@ -35,37 +39,37 @@
         - columnheader "Modified"
         - columnheader "Actions"
     - rowgroup:
-      - row "Select .keep .keep 0 Bytes 2026-12-13 View .keep Download .keep Rename .keep Delete .keep":
+      - row "Select .keep .keep 0 Bytes 2026-12-14 View .keep Download .keep Rename .keep Delete .keep":
         - cell "Select .keep":
           - checkbox "Select .keep"
         - cell ".keep":
           - button ".keep" [disabled]
         - cell "0 Bytes"
-        - cell "2026-12-13"
+        - cell "2026-12-14"
         - cell "View .keep Download .keep Rename .keep Delete .keep":
           - button "View .keep": View
           - button "Download .keep"
           - button "Rename .keep"
           - button "Delete .keep"
-      - row "Select bytes-fixed.bin bytes-fixed.bin 512 Bytes 2026-12-13 View bytes-fixed.bin Download bytes-fixed.bin Rename bytes-fixed.bin Delete bytes-fixed.bin":
+      - row "Select bytes-fixed.bin bytes-fixed.bin 512 Bytes 2026-12-14 View bytes-fixed.bin Download bytes-fixed.bin Rename bytes-fixed.bin Delete bytes-fixed.bin":
         - cell "Select bytes-fixed.bin":
           - checkbox "Select bytes-fixed.bin"
         - cell "bytes-fixed.bin":
           - button "bytes-fixed.bin" [disabled]
         - cell "512 Bytes"
-        - cell "2026-12-13"
+        - cell "2026-12-14"
         - cell "View bytes-fixed.bin Download bytes-fixed.bin Rename bytes-fixed.bin Delete bytes-fixed.bin":
           - button "View bytes-fixed.bin": View
           - button "Download bytes-fixed.bin"
           - button "Rename bytes-fixed.bin"
           - button "Delete bytes-fixed.bin"
-      - row "Select renamed-fixed.txt renamed-fixed.txt 40 Bytes 2026-12-13 View renamed-fixed.txt Download renamed-fixed.txt Rename renamed-fixed.txt Delete renamed-fixed.txt":
+      - row "Select renamed-fixed.txt renamed-fixed.txt 40 Bytes 2026-12-14 View renamed-fixed.txt Download renamed-fixed.txt Rename renamed-fixed.txt Delete renamed-fixed.txt":
         - cell "Select renamed-fixed.txt":
           - checkbox "Select renamed-fixed.txt"
         - cell "renamed-fixed.txt":
           - button "renamed-fixed.txt" [disabled]
         - cell "40 Bytes"
-        - cell "2026-12-13"
+        - cell "2026-12-14"
         - cell "View renamed-fixed.txt Download renamed-fixed.txt Rename renamed-fixed.txt Delete renamed-fixed.txt":
           - button "View renamed-fixed.txt": View
           - button "Download renamed-fixed.txt"

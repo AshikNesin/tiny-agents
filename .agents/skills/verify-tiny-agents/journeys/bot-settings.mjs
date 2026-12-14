@@ -13,6 +13,7 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
   const rowOf = (name) => bots.locator("li").filter({ hasText: name });
   const read = async (id) => (await api.get("/bots")).find((b) => b.id === id);
   let botId;
+  let otherId;
 
   const openRowMenu = async (name) => {
     await rowOf(name).hover();
@@ -25,7 +26,7 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
     cleanup(async () => {
       if (await read(botId)) await api.delete(`/bots/${botId}`);
     });
-    const otherId = (await api.post("/bots", { name: other, modelId: defaultModel })).id;
+    otherId = (await api.post("/bots", { name: other, modelId: defaultModel })).id;
     cleanup(async () => {
       await api.delete(`/bots/${otherId}`);
       expect(await read(otherId)).toBeUndefined();
@@ -91,17 +92,31 @@ await journey("bot-settings", async ({ page, step, proof, cleanup, api, stamp })
     await expect(dialog).toHaveCount(0);
   });
 
-  await step("row menu: Pin moves the bot under Pinned, Unpin moves it back", async () => {
-    await openRowMenu(renamed);
-    await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
-    await expect(bots.getByText("Pinned", { exact: true })).toBeVisible();
-    await expect.poll(async () => (await read(botId))?.pinnedAt).not.toBeNull();
-    await proof("pinned");
-    await openRowMenu(renamed);
-    await page.getByRole("menuitem", { name: "Unpin" }).click();
-    await expect(bots.getByText("Pinned", { exact: true })).toHaveCount(0);
-    await expect.poll(async () => (await read(botId))?.pinnedAt).toBeNull();
-  });
+  await step(
+    "row menu: Pin moves the bot above the unpinned ones, Unpin moves it back",
+    async () => {
+      // The list has no Pinned heading: a pinned bot sorts above every unpinned one. Pin
+      // whichever of the two bots sits lower, so the move shows.
+      const ids = { [renamed]: botId, [other]: otherId };
+      const order = async () => {
+        const rows = await bots.locator("li").allInnerTexts();
+        const at = (name) => rows.findIndex((text) => text.includes(name));
+        expect(at(renamed)).toBeGreaterThanOrEqual(0);
+        expect(at(other)).toBeGreaterThanOrEqual(0);
+        return at(renamed) < at(other) ? [renamed, other] : [other, renamed];
+      };
+      const [upper, lower] = await order();
+      await openRowMenu(lower);
+      await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
+      await expect.poll(order).toEqual([lower, upper]);
+      await expect.poll(async () => (await read(ids[lower]))?.pinnedAt).not.toBeNull();
+      await proof("pinned");
+      await openRowMenu(lower);
+      await page.getByRole("menuitem", { name: "Unpin" }).click();
+      await expect.poll(order).toEqual([upper, lower]);
+      await expect.poll(async () => (await read(ids[lower]))?.pinnedAt).toBeNull();
+    },
+  );
 
   await step("row menu: Edit bot opens the same dialog", async () => {
     await openRowMenu(renamed);

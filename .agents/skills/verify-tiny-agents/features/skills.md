@@ -14,7 +14,7 @@ A user keeps a library of skills on `/skills`: reusable markdown instructions a 
 
 ## How to get to it (user POV)
 
-- Sidebar button `Account and navigation` → menuitem `Skills` (`/skills`); also the ⌘K palette.
+- Sidebar link `Settings` → link `Skills` in navigation `Settings sections` (`/skills`); also the ⌘K palette.
 - A skill: its row link in the list (`/skills/<id>`).
 - From a bot: its sidebar row's `<bot> actions` → `Edit bot` → `What it can reach`.
 
@@ -24,7 +24,7 @@ Preconditions:
 
 - Baseline run, doctor OK, signed in. A bot to attach to (`setup:` via `POST /api/v1/bots`). No skill named `verify-skill-<stamp>` / `verify-import-<stamp>`.
 
-- **Open.** Account menu → `Skills`. Heading `Skills`.
+- **Open.** Settings → `Skills`. Heading `Skills`.
 - **Create.** `New skill`; Name `Bad Name`, blur → the hyphen rule shows, `Create skill` disabled. Name `verify-skill-<stamp>`, Description, Instructions → `Create skill`. Toast `Skill created`, URL `/skills/<id>`, heading = name, `Name` disabled; row in `GET /api/v1/skills`.
 - **Edit.** Fill `Description` and `Skill instructions (markdown)` (`# Edited heading <stamp>`), tab `Preview` shows that heading, `Save changes` → `Skill saved`. Reload: values return; `GET /api/v1/skills/<id>` agrees.
 - **Attach (skill side).** Check `Use <skill> with <bot>`. `botIds` on the skill and `skillIds` on `GET /api/v1/bots/<id>` both contain the other.

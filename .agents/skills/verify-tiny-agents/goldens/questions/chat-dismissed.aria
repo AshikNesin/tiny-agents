@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -18,10 +21,14 @@
           - /url: /chats/<id1>
           - text: Ask Bot fixed /ask fixed now
         - button "Ask Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Ask Bot fixed menu" [level=1]:
     - button "Ask Bot fixed menu": Ask Bot fixed
+  - button "Past chats"
+  - button "New chat"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -30,6 +37,12 @@
       - button "Copy message"
       - time: 06:30 AM
       - text: New messages
+      - paragraph: "Echo: The owner answered your questions:"
+      - paragraph: "Q: Which stack should the project use? A: React"
+      - paragraph: "Q: Which extras do you want? A: Auth; Tests"
+      - paragraph: "Q: Anything else I should know? A: Ship it Friday fixed"
+      - button "Copy message"
+      - time: 06:30 AM
       - button "Asked you 3 questions" [expanded]
       - term: Which stack should the project use?
       - definition: React
@@ -37,29 +50,23 @@
       - definition: Auth, Tests
       - term: Anything else I should know?
       - definition: Ship it Friday fixed
-      - paragraph: "Echo: The owner answered your questions:"
-      - paragraph: "Q: Which stack should the project use? A: React"
-      - paragraph: "Q: Which extras do you want? A: Auth; Tests"
-      - paragraph: "Q: Anything else I should know? A: Ship it Friday fixed"
-      - button "Copy message"
-      - time: 06:30 AM
       - paragraph: /ask fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Asked you 3 questions"
       - paragraph: "Echo: The owner answered your questions:"
       - paragraph: "Q: Which stack should the project use? A: Svelte"
       - paragraph: "Q: Which extras do you want? A: (skipped)"
       - paragraph: "Q: Anything else I should know? A: skip fixed"
       - button "Copy message"
       - time: 06:30 AM
+      - button "Asked you 3 questions"
       - paragraph: /ask fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Asked you 3 questions dismissed by you"
       - paragraph: "Echo: The owner dismissed these questions without answering (a message from them may follow). Don't ask them again: go by their message, or continue on your best judgment and say which assumptions you made."
       - button "Copy message"
       - time: 06:30 AM
+      - button "Asked you 3 questions dismissed by you"
       - paragraph: /ask fixed
       - button "Copy message"
       - time: 06:30 AM
@@ -75,6 +82,7 @@
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Ask Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

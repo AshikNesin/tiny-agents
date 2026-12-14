@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { journey, expect, DEMO, openAccountMenuItem } from "../scripts/lib.mjs";
+import { journey, expect, DEMO, openSettingsItem } from "../scripts/lib.mjs";
 
 // The MCP SDK is a dependency of packages/agent, not of the repo root.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -150,17 +150,17 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
     cleanup(() => api.delete(`/bots/${botId}`));
   });
 
-  await step("open Connections from the account menu", async () => {
+  await step("open Connections from Settings", async () => {
     await expect(page.getByRole("link", { name: botName }).first()).toBeVisible({
       timeout: 15_000,
     });
-    await openAccountMenuItem(page, "Connections");
+    await openSettingsItem(page, "Connections");
     await expect(page).toHaveURL(/\/connections$/);
     await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   });
 
   await step("Add connection: header auth with a wrong secret fails the test inline", async () => {
-    await page.getByRole("button", { name: "Add connection" }).click();
+    await page.getByRole("button", { name: "Add connection" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Add connection" });
     await dialog.getByLabel("Name").fill(name);
     await dialog.getByLabel("URL").fill(mcp.url);
@@ -369,7 +369,7 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
   await step("an unreachable server lands under Needs attention with an error", async () => {
     const port = await deadPort();
     await page.goto("/connections");
-    await page.getByRole("button", { name: "Add connection" }).click();
+    await page.getByRole("button", { name: "Add connection" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Add connection" });
     await dialog.getByLabel("Name").fill(broken);
     await dialog.getByLabel("URL").fill(`http://127.0.0.1:${port}/mcp`);
@@ -386,7 +386,9 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
     await expect(attention).toBeVisible();
     await expect(page.getByText("Needs attention")).toBeVisible();
     const ok = page.getByRole("link", { name: new RegExp(`^${name}`) });
-    await expect(ok).toContainText("2 tools · used by 1 bot");
+    // The row no longer counts its bots; the Remove dialog below still does.
+    await expect(ok).toContainText("2 tools");
+    await expect(ok).toContainText("Connected");
   });
   await proof("list-attention");
 

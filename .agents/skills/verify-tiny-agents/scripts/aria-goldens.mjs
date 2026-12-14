@@ -3,7 +3,7 @@
  * ARIA goldens: the journeys' ARIA snapshots from a frozen run
  * (`ta-verify up --fixed-clock`) are the browser-level baseline a UI change
  * must keep or record again. Generated ids (cuid2, UUIDs,
- * 24-hex uploads) are numbered by first appearance per file, as the server's
+ * 24-hex uploads, artifact ids) are numbered by first appearance per file, as the server's
  * golden traces do.
  *
  *   aria-goldens.mjs save  <evidence-run-dir> [journey...]   copy *.aria.yml into goldens/
@@ -22,6 +22,8 @@ const ID_PATTERNS = [
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g,
   /\bc[a-z0-9]{23,31}\b/g,
   /\b[0-9a-f]{24}\b/g,
+  // An artifact's short id, as a bot's reply names it.
+  /\bart_[a-z0-9]{6}\b/g,
 ];
 
 /**

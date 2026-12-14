@@ -2,8 +2,9 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -12,14 +13,17 @@
         - link "Shared Bot fixed":
           - /url: /chats/<id1>
           - text: "Shared Bot fixed Echo: Demo User: owner hello fixed Nov 6"
-  - button "Account and navigation": G Guest fixed
+  - button "Account": G Guest fixed
+  - link "Settings":
+    - /url: /settings
 - main:
-  - heading "Shared Bot fixed Shared" [level=1]
+  - heading "Shared Bot fixed" [level=1]
+  - text: Shared
   - button "Open live view"
   - region "Messages":
     - log:
       - text: Nov 6
-      - paragraph: D Demo User
+      - paragraph: Demo User
       - paragraph: owner hello fixed
       - button "Copy message"
       - time: Nov 6, 12:00 PM

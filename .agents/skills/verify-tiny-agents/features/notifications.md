@@ -14,7 +14,7 @@ Settings → Notifications has one `Send notifications to` choice (`Phone app`, 
 
 ## How to get to it (user POV)
 
-- Account menu (`Account and navigation`) → `Settings` → `Notifications` (`/settings/notifications`).
+- Sidebar link `Settings` (the gear beside the account button) → `Notifications` (`/settings/notifications`).
 - The attention signals appear on their own while any bot waits on an approval or a question.
 
 ## Driving it with ta-verify

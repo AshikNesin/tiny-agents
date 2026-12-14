@@ -1,13 +1,16 @@
-# http://localhost:<port>/chats/<id1>
+# http://localhost:<port>/chats/<id1>?artifact=<id2>&v=1
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -19,10 +22,14 @@
           - text: Artifact Bot fixed
           - status "Replying"
         - button "Artifact Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Artifact Bot fixed menu" [level=1]:
     - button "Artifact Bot fixed menu": Artifact Bot fixed
+  - button "Past chats"
+  - button "New chat" [disabled]
   - button "Open live view"
   - region "Messages":
     - log:
@@ -33,22 +40,25 @@
       - paragraph: Counter page
       - paragraph: html · v1 created
       - button "Open"
-      - status "thinking…"
+      - status "thinking…": Thinking…
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Artifact Bot fixed"
   - button "Add files"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
-  - heading "Counter page" [level=3]
-  - combobox "Version": v1 · created
-  - tablist:
-    - tab "Preview" [selected]
-    - tab "Source"
-  - button "Copy"
-  - button "Download"
-  - link "Open in new tab":
-    - /url: /api/v1/bots/<id1>/artifacts/<id2>/versions/1/raw
-  - button "Close artifact"
-  - iframe
+  - 'separator "Resize artifact: counter page"'
+  - 'complementary "Artifact: Counter page"':
+    - heading "Counter page" [level=2]
+    - tablist "Artifact view":
+      - tab "Preview" [selected]
+      - tab "Source"
+    - combobox "Version": v1 · created
+    - button "Copy"
+    - button "Download"
+    - link "Open in new tab":
+      - /url: /api/v1/bots/<id1>/artifacts/<id2>/versions/1/raw
+    - button "Close artifact"
+    - iframe
 - region "Notifications alt+T"

@@ -2,15 +2,18 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - paragraph: Nothing shared with you yet.
-  - button "Account and navigation": G Guest fixed
+  - button "Account": G Guest fixed
+  - link "Settings":
+    - /url: /settings
 - main:
   - paragraph: No bots yet
-  - paragraph: A bot is an AI agent you chat with and hand work to. Give it a name and instructions; it takes tasks from Home and remembers the whole conversation.
+  - paragraph: A bot is an AI agent you chat with and hand work to.
   - button "Create your first bot"
 - region "Notifications alt+T"

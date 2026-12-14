@@ -2,7 +2,7 @@
 - region "Notifications alt+T"
 - dialog "Edit Renamed Bot fixed":
   - heading "Edit Renamed Bot fixed" [level=2]
-  - paragraph: A bot looks after one area for you. Say what it is for, what it can reach, and how far it may go on its own.
+  - paragraph: Say what the bot is for, what it can reach, and how far it may go on its own.
   - text: Name
   - textbox "Name":
     - /placeholder: e.g. Research helper
@@ -24,12 +24,10 @@
     - radio "Do it, tell me"
   - region "What it can reach":
     - heading "What it can reach" [level=3]
-    - paragraph: Skills from your library the bot can load when a task needs them.
-    - paragraph: No skills yet. Create or import one on the Skills page.
+    - paragraph: No skills yet. Create or import one in Settings, under Skills.
   - region "Sharing":
     - heading "Sharing" [level=3]
-    - paragraph: "Guests you share this bot with join its chat: everyone sees every message, and the bot works for them as far as its autonomy allows. Vault use still waits for you, and memory is off while the bot is shared. Its current chat history is visible to them too."
-    - paragraph: No guests yet. Add one in Settings → People.
+    - paragraph: No guests yet. Add one in Settings, under People.
   - paragraph: Delete Renamed Bot fixed? This cannot be undone.
   - button "Cancel"
   - button "Delete bot"

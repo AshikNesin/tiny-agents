@@ -1,0 +1,32 @@
+# http://localhost:<port>/settings/models
+- region "Notifications alt+T"
+- dialog "Add models":
+  - heading "Add models" [level=2]
+  - paragraph: Keys go straight into the vault. Bots never see them.
+  - tablist:
+    - tab "Connect a provider"
+    - tab "Add a single model" [selected]
+  - tabpanel "Add a single model":
+    - text: Kind
+    - combobox "Kind": OpenAI Chat
+    - text: Endpoint
+    - combobox "Endpoint": http://127.0.0.1:<port>/v1
+    - text: API key
+    - textbox "API key"
+    - checkbox "Private or local endpoint (Ollama, LM Studio, a LAN host)" [checked]
+    - text: Private or local endpoint (Ollama, LM Studio, a LAN host) Model ID
+    - textbox "Model ID": local-test-model
+    - text: Display name
+    - textbox "Display name"
+    - text: Max output tokens
+    - textbox "Max output tokens":
+      - /placeholder: Auto
+    - text: Image input
+    - combobox "Image input": Auto
+    - group: Advanced
+    - text: Account name
+    - textbox "Account name": Local test
+    - paragraph: How pickers name it.
+  - button "Test"
+  - button "Add"
+  - button "Close"

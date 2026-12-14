@@ -2,40 +2,41 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
-  - navigation "breadcrumb":
-    - list:
-      - listitem:
-        - link "Jobs":
-          - /url: /jobs
-      - listitem: routines-tick
+  - button "Back"
   - heading "routines-tick" [level=1]
-  - text: Cancelled <id1>
+  - text: Cancelled
   - button "Retry"
   - button "Resume"
   - button "Delete"
-  - heading "Overview" [level=3]
+  - text: <id1>
+  - heading "Overview" [level=2]
   - term: Priority
   - definition: "0"
   - term: Retries
   - definition: 0 / 3
-  - term: Retry Delay
+  - term: Retry delay
   - definition: <duration>
   - term: Created
   - definition: a few seconds ago
-  - term: Run At
+  - term: Run at
   - definition: in an hour
   - term: Started
   - definition: "-"
@@ -43,9 +44,9 @@
   - definition: a few seconds ago
   - term: Duration
   - definition: N/A
-  - heading "Data" [level=3]
+  - heading "Data" [level=2]
   - textbox
-  - heading "Logs" [level=3]
+  - heading "Logs" [level=2]
   - text: No logs available
 - region "Notifications alt+T":
   - list:

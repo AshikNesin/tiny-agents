@@ -1,0 +1,16 @@
+# http://localhost:<port>/tasks
+- main:
+  - button "Open menu"
+  - heading "Home" [level=1]
+  - textbox "What do you want done?"
+  - combobox "Who takes it": Auto
+  - button "Watch"
+  - button "Just a to-do" [disabled]
+  - button "Hand over" [disabled]
+  - tablist "Task filters":
+    - tab "Inbox 0" [selected]
+    - tab "Scheduled 0"
+    - tab "Done 0"
+  - paragraph: All clear
+  - paragraph: Nothing needs you and nothing is running. Hand something over above.
+- region "Notifications alt+T"

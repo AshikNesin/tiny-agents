@@ -28,7 +28,7 @@ await journey(
     });
     await proof("signed-in");
     await step("log out from the account menu", async () => {
-      await page.getByRole("button", { name: /account and navigation/i }).click();
+      await page.getByRole("button", { name: "Account", exact: true }).click();
       await page.getByRole("menuitem", { name: /log out/i }).click();
       await expect(page).toHaveURL(/\/login/);
     });

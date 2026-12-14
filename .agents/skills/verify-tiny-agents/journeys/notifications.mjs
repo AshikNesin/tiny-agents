@@ -33,8 +33,7 @@ await journey("notifications", async ({ page, step, proof, cleanup, api, stamp }
         .getByRole("radiogroup", { name: "Send notifications to" })
         .getByRole("radio", { name: "Pushover" })
         .click();
-      // The settings screen's own content column, inside the app's main.
-      const panel = page.getByRole("main").getByRole("main");
+      const panel = page.getByRole("main");
       await expect(panel.getByText("Not configured", { exact: true })).toBeVisible();
       await expect(panel.getByLabel("Pushover application token")).toBeVisible();
       await expect(panel.getByLabel("Pushover user key")).toBeVisible();

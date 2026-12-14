@@ -2,12 +2,15 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -22,11 +25,15 @@
         - link "Private Bot fixed":
           - /url: /chats/<id2>
         - button "Private Bot fixed actions"
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
-  - heading "Shared Bot fixed menu Shared" [level=1]:
+  - heading "Shared Bot fixed menu" [level=1]:
     - button "Shared Bot fixed menu": Shared Bot fixed
-    - text: Shared
+  - text: Shared
+  - button "Past chats"
+  - button "New chat"
   - button "Open live view"
   - region "Messages":
     - log:
@@ -37,7 +44,7 @@
       - paragraph: "Echo: Demo User: owner hello fixed"
       - button "Copy message"
       - time: 06:30 AM
-      - paragraph: G Guest fixed
+      - paragraph: Guest fixed
       - paragraph: guest hello fixed
       - button "Copy message"
       - button "Edit this message"
@@ -49,6 +56,7 @@
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Shared Bot fixed"
   - button "Add files or mention a bot"
+  - button "Model": Test Model (faux)
   - button "Voice input"
   - button "Send message" [disabled]
   - paragraph: Type @ to tag another bot

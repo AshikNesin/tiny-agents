@@ -35,9 +35,9 @@ await journey("models", async ({ page, step, proof, cleanup, api }) => {
     const dialog = page.getByRole("dialog", { name: "Add models" });
     await dialog.getByLabel("Kind").click();
     await page.getByRole("option", { name: "OpenAI Chat" }).click();
-    await dialog.getByLabel("Endpoint").fill("http://127.0.0.1:9/v1");
+    await dialog.getByRole("combobox", { name: "Endpoint" }).fill("http://127.0.0.1:9/v1");
     // A private endpoint needs no key.
-    await dialog.getByLabel("Private or local endpoint").check();
+    await dialog.getByRole("checkbox", { name: "Private or local endpoint" }).click();
     await dialog.getByRole("tab", { name: "Add a single model" }).click();
     await dialog.getByLabel("Model ID").fill(MODEL_ID);
     await dialog.getByLabel("Account name").fill(ACCOUNT);
@@ -64,15 +64,15 @@ await journey("models", async ({ page, step, proof, cleanup, api }) => {
 
   await step("disable and enable the account from its header", async () => {
     // The account's own switch, in its header (model rows have their own).
-    const header = page.locator("[data-slot=card-header]").filter({
-      has: page.getByRole("button", { name: ACCOUNT, exact: true }),
-    });
-    await header.getByRole("button", { name: "Disable" }).click();
-    await expect(header.getByText("Disabled")).toBeVisible();
+    const header = page.getByRole("region", { name: ACCOUNT, exact: true });
+    await header.getByRole("button", { name: "Disable", exact: true }).first().click();
+    await expect(header.getByText("Disabled", { exact: true }).first()).toBeVisible();
     const off = await api.get("/models");
     expect(off.models.find((m) => m.upstreamId === MODEL_ID)?.available).toBe(false);
-    await header.getByRole("button", { name: "Enable" }).click();
-    await expect(header.getByRole("button", { name: "Disable" })).toBeVisible();
+    await header.getByRole("button", { name: "Enable", exact: true }).first().click();
+    await expect(
+      header.getByRole("button", { name: "Disable", exact: true }).first(),
+    ).toBeVisible();
   });
   await proof("models-account-toggled");
 

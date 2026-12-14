@@ -2,26 +2,30 @@
 - complementary "Sidebar":
   - link "tiny-agents":
     - /url: /
+  - button "Hide sidebar"
   - navigation "Primary":
-    - button "Search"
+    - button "Search ⌘K"
     - link "Home":
       - /url: /tasks
     - link "Artifacts":
       - /url: /artifacts
+    - link "Browser":
+      - /url: /browser
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
-  - button "Account and navigation": D Demo User
+  - button "Account": D Demo User
+  - link "Settings":
+    - /url: /settings
 - main:
   - heading "Storage" [level=1]
-  - text: Browse and manage your files and folders
-  - button "Refresh files"
+  - button "New folder"
   - button "Upload"
-  - button "New Folder"
+  - button "Refresh files"
   - paragraph: No files found
-  - paragraph: This folder is empty. Upload files or create a new folder to get started.
+  - paragraph: This folder is empty. Upload files or create a new folder.
 - region "Notifications alt+T":
   - list:
     - listitem: Folder deleted verify-folder-fixed/

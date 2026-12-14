@@ -40,9 +40,8 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
       if (p.canDelete) await api.delete(`/passkey/${p.id}`);
     }
   });
-  await step("open Settings → Security from the account menu", async () => {
-    await page.getByRole("button", { name: "Account and navigation" }).click();
-    await page.getByRole("menuitem", { name: "Settings" }).click();
+  await step("open Settings → Security from the gear", async () => {
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/account$/);
     await page
       .getByRole("navigation", { name: "Settings sections" })
@@ -111,7 +110,7 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
   await step("log out from the account menu", async () => {
     // Settings is a full page with its own chrome; the account menu is in the app sidebar.
     await page.goto("/chats");
-    await page.getByRole("button", { name: "Account and navigation" }).click();
+    await page.getByRole("button", { name: "Account", exact: true }).click();
     await page.getByRole("menuitem", { name: "Log out" }).click();
     await expect(page).toHaveURL(/\/login/);
   });
