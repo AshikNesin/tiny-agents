@@ -39,7 +39,7 @@ export interface HarnessInstance {
   getThread(nativeId: string): Promise<ThreadSnapshot>;
   watchThread(nativeId: string, listener: (event: ThreadEvent) => void): () => void;
   outcome(nativeId: string): Promise<TurnOutcome>;
-  createThread(input: CreateThreadInput): Promise<{ nativeId: string }>;
+  createThread(input: CreateThreadInput): Promise<{ nativeId: string; notice?: string }>;
   archive?(nativeId: string, archived: boolean): Promise<{ moved: string[] }>;
   remove?(nativeId: string): Promise<void>;
   rename?(nativeId: string, title: string): Promise<void>;

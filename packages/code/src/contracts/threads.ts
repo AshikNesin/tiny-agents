@@ -98,6 +98,7 @@ export interface CreateThreadInput {
   permissionMode?: PermissionMode;
   attachments?: string[];
   work?: WorkPlace;
+  requester?: string;
 }
 
 export interface SendInput {

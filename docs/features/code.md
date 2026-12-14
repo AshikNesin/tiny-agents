@@ -493,6 +493,45 @@ the only checkout of the repository and saves it (`adoptBinding` in
 `code.projects.ts`); with none or several, the task is refused and the
 choices are named. A worker without `binding.suggest` has its project typed.
 
+### T3 Code's orchestrator thread
+
+The T3 Code worker setting **Send T3 Code work to orchestrator thread**
+(`t3codeOrchestratorThread`, `t3code.plugin.ts`) names a T3 Code thread that
+orchestrates the owner's work, such as their Chief of Staff thread (ADR 0101).
+Empty, each task launches its own T3 Code thread as before. Set, the worker
+(`packages/t3code/src/orchestrator.ts`) creates no thread of its own:
+
+- `start` queues one message on that thread with `t3_thread_send`, `mode:
+  "queue"` (never steer or restart: the orchestrator's turn is never
+  interrupted) and an `outputSchema`. `requestMessage` writes it; it starts
+  with `[tiny-agents request <id>]` (the id is the Code thread's key) and
+  names the task, the bot that asked, the repository, the T3 Code project, the
+  branch and base to work on, that tiny-agents opens the pull request, and
+  that the answer comes back as structured output.
+- The output schema is `ORCHESTRATOR_OUTPUT_SCHEMA`, checked with the zod
+  `OrchestratorOutput`: `requestId`, `status` (`done`, `failed` or
+  `needs_user`), `summary`, `threads` (`link`, `threadId`), `pullRequests`
+  (`url`, `state`) and an optional `question`.
+- The worker's ref holds the orchestrator thread, the send's run and the
+  request id. `status` calls `t3_thread_wait` on that run with `untilOutput:
+  true` and a 5-second timeout, on every poll of the worker harness, so an
+  answer the orchestrator submits in a later turn, after its delegates
+  finish, still arrives. `done` ends the turn with the summary, the thread
+  links and the pull requests, and the Code list links to the first thread
+  (`WorkerResult.url`); `failed` ends it as failed; `needs_user` shows the
+  question as **Needs you**. A run that ends without output fails the turn.
+- A follow-up or answer goes as `[tiny-agents reply <id>]`, queued with the
+  same schema; `send` returns a new ref, so the harness then waits on that
+  run.
+- Stop queues `[tiny-agents cancel <id>]` instead of `t3_thread_interrupt`.
+  Switching the model does nothing: the orchestrator picks its threads'
+  models.
+- If T3 Code refuses the send (the thread is gone, say), the task launches
+  its own T3 Code thread, and `start` returns a `notice` that reaches
+  `code_start`'s answer (through `createThread` and `startFirstTurn`) and the
+  task's transcript, so the bot tells the owner. If T3 Code cannot be reached
+  at all, the Native fallback of ADR 0100 applies.
+
 ### The finish
 
 When a bot-started turn ends, `finishTurn` (`code.finish.ts`) runs before

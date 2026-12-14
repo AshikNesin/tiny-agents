@@ -31,6 +31,7 @@ export interface WorkerStart {
   title: string;
   brief: string;
   model?: string;
+  requester?: string;
 }
 
 export interface WorkerStatus {
@@ -42,6 +43,7 @@ export interface WorkerResult {
   summary: string;
   branch?: string;
   pullRequestUrl?: string;
+  url?: string;
 }
 
 export interface CodeWorker {
@@ -53,8 +55,12 @@ export interface CodeWorker {
 
   problem(): string | undefined;
   check(): Promise<string | undefined>;
-  start(input: WorkerStart): Promise<{ ref: string; url?: string }>;
-  send(ref: string, message: string, options: { key: string; steer: boolean }): Promise<void>;
+  start(input: WorkerStart): Promise<{ ref: string; url?: string; notice?: string }>;
+  send(
+    ref: string,
+    message: string,
+    options: { key: string; steer: boolean },
+  ): Promise<void | { ref: string }>;
   status(ref: string): Promise<WorkerStatus>;
   result(ref: string): Promise<WorkerResult>;
   cancel?(ref: string): Promise<void>;

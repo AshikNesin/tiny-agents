@@ -6,10 +6,14 @@ import type {
   WorkerState,
 } from "@tiny-agents/code/contracts";
 import { createMcpClient, type McpOptions } from "./mcp";
+import { createOrchestrator, isOrchestratorRef } from "./orchestrator";
 
 export { mcpEndpoint } from "./mcp";
+export { ORCHESTRATOR_OUTPUT_SCHEMA } from "./orchestrator";
 
-export type T3CodeWorkerOptions = McpOptions;
+export interface T3CodeWorkerOptions extends McpOptions {
+  orchestratorThread?: () => string | undefined;
+}
 
 const ThreadStatus = z.enum([
   "idle",
@@ -165,12 +169,35 @@ function bestModelOf(capabilities: z.infer<typeof Capabilities>): ModelSelection
 
 export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
   const mcp = createMcpClient(options);
+  const orchestrator = createOrchestrator(mcp);
 
   async function launchModel(input: WorkerStart): Promise<ModelSelection | undefined> {
     if (input.model) return modelSelectionOf(input.model);
     const project = await mcp.call("t3_project_read", { projectId: input.binding }, ProjectRead);
     if (project.defaultModelSelection) return undefined;
     return bestModelOf(await mcp.call("orchestrator_capabilities", {}, Capabilities));
+  }
+
+  async function launch(input: WorkerStart): Promise<{ ref: string; url?: string }> {
+    const modelSelection = await launchModel(input);
+    const launched = await mcp.call(
+      "t3_thread_launch",
+      {
+        projectId: input.binding,
+        title: input.title.trim() || input.branch,
+        workspaceStrategy: {
+          type: "worktree",
+          baseRef: input.baseRef,
+          branch: input.branch,
+          startFromOrigin: true,
+        },
+        message: promptOf(input),
+        clientRequestId: input.key,
+        ...(modelSelection ? { modelSelection } : {}),
+      },
+      Launched,
+    );
+    return { ref: launched.threadId, ...(launched.link ? { url: launched.link } : {}) };
   }
 
   return {
@@ -224,28 +251,19 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
     },
 
     async start(input) {
-      const modelSelection = await launchModel(input);
-      const launched = await mcp.call(
-        "t3_thread_launch",
-        {
-          projectId: input.binding,
-          title: input.title.trim() || input.branch,
-          workspaceStrategy: {
-            type: "worktree",
-            baseRef: input.baseRef,
-            branch: input.branch,
-            startFromOrigin: true,
-          },
-          message: promptOf(input),
-          clientRequestId: input.key,
-          ...(modelSelection ? { modelSelection } : {}),
-        },
-        Launched,
-      );
-      return { ref: launched.threadId, ...(launched.link ? { url: launched.link } : {}) };
+      const thread = options.orchestratorThread?.()?.trim();
+      const sent = thread ? await orchestrator.start(thread, input) : undefined;
+      if (sent && "ref" in sent) return sent;
+      const launched = await launch(input);
+      if (!sent) return launched;
+      return {
+        ...launched,
+        notice: `The T3 Code orchestrator thread did not take this request (${sent.refused}), so it runs in its own T3 Code thread instead. Check the orchestrator thread id in Settings, Projects, Outside workers, T3 Code. Tell the owner.`,
+      };
     },
 
     async send(ref, message, { key, steer }) {
+      if (isOrchestratorRef(ref)) return orchestrator.send(ref, message, key);
       await mcp.call(
         "t3_thread_send",
         { threadId: ref, message, mode: steer ? "auto" : "queue", clientRequestId: key },
@@ -254,6 +272,7 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
     },
 
     async status(ref) {
+      if (isOrchestratorRef(ref)) return orchestrator.status(ref);
       const { thread } = await mcp.call("t3_thread_read", { threadId: ref, limit: 1 }, ThreadRead);
       const state = STATES[thread.status];
       if (thread.pendingRequestCount > 0 && (state === "running" || state === "queued")) {
@@ -273,6 +292,7 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
     },
 
     async result(ref) {
+      if (isOrchestratorRef(ref)) return orchestrator.result(ref);
       const { thread, items } = await mcp.call(
         "t3_thread_read",
         { threadId: ref, limit: 10, maxCharsPerItem: 20_000 },
@@ -291,10 +311,12 @@ export function createT3CodeWorker(options: T3CodeWorkerOptions): CodeWorker {
     },
 
     async cancel(ref) {
+      if (isOrchestratorRef(ref)) return orchestrator.cancel(ref);
       await mcp.call("t3_thread_interrupt", { threadId: ref, stop: true }, Interrupted);
     },
 
     async configure(ref, { model }) {
+      if (isOrchestratorRef(ref)) return;
       await mcp.call(
         "t3_thread_configure",
         { threadId: ref, modelSelection: modelSelectionOf(model) },

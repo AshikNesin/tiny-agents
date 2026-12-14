@@ -233,6 +233,7 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
         await endTurn(live, [{ role: "assistant", text: clip(result.summary) }], {
           ...(result.branch ? { branch: result.branch } : {}),
           ...(result.pullRequestUrl ? { pullRequestUrl: result.pullRequestUrl } : {}),
+          ...(result.url ? { url: result.url } : {}),
         });
         return;
       }
@@ -355,7 +356,8 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
       }
       const nativeId = randomUUID().replaceAll("-", "");
       const message = clip(input.message);
-      return book.create(
+      let notice: string | undefined;
+      const created = await book.create(
         nativeId,
         {
           message: work.title || message,
@@ -371,9 +373,11 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
               ...work,
               brief: input.message,
               ...(input.model ? { model: input.model } : {}),
+              ...(input.requester ? { requester: input.requester } : {}),
             }),
           );
           if (!started.ref) throw upstreamFailed(`${worker.label} started nothing.`);
+          notice = started.notice;
           const data: WorkData = {
             ref: started.ref,
             ...(started.url ? { url: started.url } : {}),
@@ -381,11 +385,15 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
             seen: false,
             sentAt: host.now().getTime(),
             branch: work.branch,
-            log: [{ role: "user", text: message }],
+            log: [
+              { role: "user", text: message },
+              ...(notice ? [{ role: "note" as const, text: clip(notice) }] : []),
+            ],
           };
           await host.index.upsert({ instanceId, nativeId, data: { ...data } });
         },
       );
+      return notice ? { ...created, notice } : created;
     },
 
     async send(nativeId, input) {
@@ -394,7 +402,7 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
       const data = dataOf(live.row);
       if (!data.ref) throw badRequest(`This thread never started at ${worker.label}.`);
       const steer = worker.capabilities.steer && data.working && !input.queue;
-      await answered(
+      const sent = await answered(
         worker.send(data.ref, input.message, {
           key: `${nativeId}-${data.log.length}`,
           steer,
@@ -405,6 +413,7 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
         return {
           data: {
             ...now,
+            ...(sent?.ref ? { ref: sent.ref } : {}),
             working: true,
             seen: now.working ? now.seen : false,
             sentAt: host.now().getTime(),

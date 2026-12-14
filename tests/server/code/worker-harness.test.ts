@@ -207,6 +207,56 @@ describe("a five-verb worker shown as a Code harness", () => {
     ]);
   });
 
+  it("passes who asked, logs and returns a start notice, and follows the ref and link the worker hands back", async () => {
+    const t = setup({ status: { state: "running" }, summary: "" });
+    const worker: CodeWorker = {
+      ...t.worker,
+      async start(input) {
+        t.calls.push(["start", input]);
+        return { ref: "R-1", notice: "The orchestrator is gone, so this runs on its own." };
+      },
+      async send(ref, message, options) {
+        t.calls.push(["send", ref, message, options]);
+        return { ref: "R-2" };
+      },
+      async result(ref) {
+        t.calls.push(["result", ref]);
+        return { summary: "Done.", url: "https://fake.test/threads/work-7" };
+      },
+    };
+    const harness = createWorkerHarness({
+      worker,
+      host: testHost({ index: t.index }),
+      settleMs: 0,
+    });
+    const created = await harness.createThread({
+      message: "go",
+      work: WORK,
+      requester: "Shop bot",
+    });
+    expect(created.notice).toBe("The orchestrator is gone, so this runs on its own.");
+    expect(t.calls[0]).toEqual([
+      "start",
+      { key: created.nativeId, ...WORK, brief: "go", requester: "Shop bot" },
+    ]);
+    expect((await harness.getThread(created.nativeId)).items).toContainEqual({
+      kind: "notice",
+      id: "n1",
+      level: "info",
+      text: "The orchestrator is gone, so this runs on its own.",
+    });
+
+    await harness.send(created.nativeId, { message: "yes", queue: true });
+    t.script.status = { state: "idle" };
+    await harness.poll();
+    expect(t.calls.filter(([verb]) => verb === "status" || verb === "result")).toEqual([
+      ["status", "R-2"],
+      ["result", "R-2"],
+    ]);
+    const [thread] = await harness.listThreads("active");
+    expect(thread?.externalUrl).toBe("https://fake.test/threads/work-7");
+  });
+
   it("says it cannot stop a turn when the worker has no cancel", async () => {
     const t = setup({ status: { state: "running" }, summary: "" }, { cancel: false });
     const { nativeId } = await t.harness.createThread({ message: "go", work: WORK });
