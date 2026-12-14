@@ -1,14 +1,8 @@
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui";
+import { cn } from "@groot/ui/lib/utils";
 import { ignoreClipboardRefusal } from "../../lib/clipboard";
-import {
-  CodeBlock,
-  CodeBlockContent,
-  CodeBlockHeader,
-  CodeBlockLine,
-  CodeBlockTitle,
-} from "../../components/ui/code-block";
 import { assetUrl, type AssetRef } from "../../lib/code/api";
 
 function sayCopyRefused(error: unknown): void {
@@ -32,27 +26,28 @@ export function Output({
   value: string;
   destructive?: boolean;
 }) {
-  const lines = value.replace(/\n$/, "").split("\n");
   return (
-    <CodeBlock size="sm" variant={destructive ? "destructive" : "default"}>
-      <CodeBlockHeader>
-        <CodeBlockTitle>{title}</CodeBlockTitle>
+    <div className="bg-muted/50 min-w-0 rounded-lg">
+      <div className="text-muted-foreground flex h-7 items-center pr-1 pl-3 text-xs">
+        <span className={cn("flex-1 truncate", destructive && "text-destructive")}>{title}</span>
         <Button
           variant="ghost"
           size="icon-xs"
-          className="ml-auto"
           onClick={() => copy(value)}
           aria-label={`Copy ${title.toLowerCase()}`}
         >
           <Copy />
         </Button>
-      </CodeBlockHeader>
-      <CodeBlockContent wrap className="max-h-80 overflow-y-auto overscroll-contain">
-        {lines.map((line, i) => (
-          <CodeBlockLine key={i}>{line}</CodeBlockLine>
-        ))}
-      </CodeBlockContent>
-    </CodeBlock>
+      </div>
+      <pre
+        className={cn(
+          "max-h-80 overflow-y-auto font-mono overscroll-contain px-3 pb-2.5 text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] outline-none",
+          destructive ? "text-destructive" : "text-foreground/90",
+        )}
+      >
+        {value.replace(/\n$/, "")}
+      </pre>
+    </div>
   );
 }
 
@@ -68,7 +63,7 @@ export function Images({ assets, instanceId }: { assets: AssetRef[]; instanceId:
               src={src}
               alt={asset.name || "Tool output"}
               loading="lazy"
-              className="border-border max-h-64 max-w-full rounded-lg border object-contain"
+              className="max-h-64 max-w-full rounded-lg object-contain"
             />
           </a>
         );

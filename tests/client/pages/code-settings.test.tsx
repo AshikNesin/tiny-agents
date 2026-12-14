@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { NO_CAPABILITIES } from "@tiny-agents/code/contracts";
+import { SettingsSidebar } from "@/components/shell/SettingsSidebar";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { useBotsStore } from "@/store/bots";
 import { useCodeStore } from "@/store/code";
@@ -180,9 +181,12 @@ function renderAt(path: string) {
   return render(
     <ConfirmProvider>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/settings/*" element={<SettingsPage />} />
-        </Routes>
+        <SettingsSidebar />
+        <main>
+          <Routes>
+            <Route path="/settings/*" element={<SettingsPage />} />
+          </Routes>
+        </main>
         <Where />
       </MemoryRouter>
     </ConfirmProvider>,
@@ -206,10 +210,18 @@ beforeEach(() => {
 describe("Code settings", () => {
   it("lives in the app's Settings, beside its other sections", async () => {
     renderAt("/settings/projects");
-    const nav = await screen.findByRole("navigation", { name: /settings/i });
-    for (const name of ["Models", "Projects", "GitHub"]) {
-      expect(within(nav).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
+    const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+    for (const [name, href] of [
+      ["Models", "/settings/models"],
+      ["Projects", "/settings/projects"],
+      ["GitHub", "/settings/github"],
+    ]) {
+      expect(await within(nav).findByRole("link", { name })).toHaveAttribute("href", href);
     }
+    expect(within(nav).getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("keeps a deep link while Code's agents are still loading", async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Send, Smartphone, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { useConfirm } from "@groot/ui/primitives";
 import type { PushDevice } from "../../shared/api/push";
@@ -67,13 +67,12 @@ export function PhoneNotificationSettings() {
     );
   }
   return (
-    <ul className="divide-y rounded-md border">
+    <ul className="divide-border divide-y">
       {devices.map((device) => (
-        <li key={device.id} className="flex flex-wrap items-center gap-3 p-3">
-          <Smartphone className="text-muted-foreground size-4 shrink-0" />
+        <li key={device.id} className="flex flex-wrap items-center gap-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{device.label || "Phone"}</span>
+              <span className="text-sm font-medium">{device.label || "Phone"}</span>
               <MachineStatusBadge status={device.status} labels={pushSubscriptionLabels} />
             </div>
             <p className="text-muted-foreground text-xs">
@@ -91,16 +90,16 @@ export function PhoneNotificationSettings() {
             disabled={busy === device.id || device.status === "revoked"}
             onClick={() => void test(device)}
           >
-            <Send className="size-3.5" />
             Send test
           </Button>
           <Button
-            size="icon"
+            size="icon-sm"
             variant="ghost"
+            className="text-muted-foreground hover:text-destructive"
             aria-label={`Remove ${device.label || "phone"}`}
             onClick={() => void remove(device)}
           >
-            <Trash2 className="size-4" />
+            <Trash2 />
           </Button>
         </li>
       ))}

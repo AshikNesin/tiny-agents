@@ -40,10 +40,10 @@ export function useFileDrop(enabled: boolean, composerRef: RefObject<ChatCompose
 export function DropOverlay() {
   return (
     <div
-      className="border-ring bg-background/80 text-foreground pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed text-sm font-medium backdrop-blur-sm"
+      className="border-input bg-background/90 text-muted-foreground pointer-events-none absolute inset-2 z-30 flex items-center justify-center gap-2 rounded-2xl border border-dashed text-sm"
       data-testid="drop-overlay"
     >
-      <Paperclip className="text-muted-foreground size-6" />
+      <Paperclip className="size-4" />
       Drop files to attach
     </div>
   );

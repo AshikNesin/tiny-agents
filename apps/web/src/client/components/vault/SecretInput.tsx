@@ -26,7 +26,7 @@ export function SecretInput({
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1">
       <Input
         id={id}
         type={shown ? "text" : "password"}
@@ -38,17 +38,17 @@ export function SecretInput({
       />
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         onClick={() => setShown((prev) => !prev)}
         aria-label={shown ? "Hide" : "Show"}
       >
-        {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        {shown ? <EyeOff /> : <Eye />}
       </Button>
       {generate && (
         <Button
           type="button"
-          size="icon"
+          size="icon-sm"
           variant="ghost"
           onClick={() => {
             onChange(generatePassword());
@@ -56,7 +56,7 @@ export function SecretInput({
           }}
           aria-label="Generate a password"
         >
-          <Wand2 className="size-4" />
+          <Wand2 />
         </Button>
       )}
     </div>

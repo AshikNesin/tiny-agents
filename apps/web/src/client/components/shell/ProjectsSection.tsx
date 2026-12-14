@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { cn } from "@groot/ui/lib/utils";
 import type { BotListEntry } from "../../../shared/api/bots";
 import { isActive, relativeTime } from "../../lib/bot-groups";
 import { attentionOf } from "../../lib/attention";
 import { projectChatPath } from "../../lib/code/api";
-import { BotAvatar } from "../BotAvatar";
+import { FolderGit2 } from "lucide-react";
+import { SIDEBAR_ICON, SIDEBAR_ROW } from "./SidebarFrame";
 import { MoreRow, SidebarSection } from "./SidebarSection";
 
 const SHOWN = 3;
@@ -40,7 +40,7 @@ export function ProjectsSection({
         : head;
   return (
     <SidebarSection title="Projects">
-      <ul className="space-y-0.5">
+      <ul className="space-y-px">
         {shown.map((bot) => {
           const to = `/chats/${bot.id}`;
           const active = pathname === to || pathname === projectChatPath(bot.projectId);
@@ -52,17 +52,18 @@ export function ProjectsSection({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 data-project={bot.projectId}
-                className={cn(
-                  "focus-visible:ring-sidebar-ring flex h-9 items-center gap-2.5 rounded-xl px-1.5 text-sm outline-none focus-visible:ring-1",
-                  active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent",
-                )}
+                className={SIDEBAR_ROW}
               >
-                <BotAvatar name={bot.name} className="size-6" />
-                <span className={cn("min-w-0 flex-1 truncate", unread && "font-medium")}>
-                  {bot.name}
-                </span>
+                <FolderGit2 className={SIDEBAR_ICON} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+                {unread && !active && (
+                  <span
+                    aria-label="Unread"
+                    className="bg-foreground block size-1.5 shrink-0 rounded-full"
+                  />
+                )}
                 {bot.lastMessagePreview && (
-                  <span className="text-muted-foreground shrink-0 text-xs">
+                  <span className="text-muted-foreground/80 shrink-0 text-[11px] tabular-nums">
                     {relativeTime(bot.lastActivityAt)}
                   </span>
                 )}

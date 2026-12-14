@@ -38,32 +38,31 @@ export function DesktopFileRow({ file, selected, onToggle, onNavigate, actions }
           disabled={!file.isDirectory}
         >
           {file.isDirectory ? (
-            <Folder className="size-4 text-info" />
+            <Folder className="size-4 text-muted-foreground" />
           ) : (
             <FileIcon className="size-4 text-muted-foreground" />
           )}
-          <span
-            className={
-              file.isDirectory
-                ? "font-medium text-[color-mix(in_oklch,var(--info)_65%,var(--foreground))]"
-                : ""
-            }
-          >
-            {file.name}
-          </span>
+          <span className={file.isDirectory ? "font-medium" : ""}>{file.name}</span>
         </button>
       </TableCell>
-      <TableCell>{file.isDirectory ? "-" : formatBytes(file.size)}</TableCell>
-      <TableCell>{file.lastModified ? formatDate(file.lastModified) : "-"}</TableCell>
+      <TableCell className="text-muted-foreground">
+        {file.isDirectory ? "-" : formatBytes(file.size)}
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        {file.lastModified ? formatDate(file.lastModified) : "-"}
+      </TableCell>
       <TableCell className="text-right">
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-0.5 text-muted-foreground">
           {actions.map(({ id, label, ariaLabel, icon: Icon, destructive, run }) => (
-            <Button key={id} variant="ghost" size="sm" onClick={run} aria-label={ariaLabel}>
-              {id === "view" ? (
-                label
-              ) : (
-                <Icon className={destructive ? "size-4 text-destructive" : "size-4"} />
-              )}
+            <Button
+              key={id}
+              variant="ghost"
+              size={id === "view" ? "sm" : "icon-sm"}
+              className={destructive ? "hover:text-destructive" : undefined}
+              onClick={run}
+              aria-label={ariaLabel}
+            >
+              {id === "view" ? label : <Icon />}
             </Button>
           ))}
         </div>

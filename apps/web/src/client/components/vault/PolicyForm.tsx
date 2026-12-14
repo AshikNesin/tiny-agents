@@ -69,7 +69,7 @@ export function PolicyForm({
   const fills = kind === "login" || kind === "card";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Field
         label="Handle"
         htmlFor={id("handle")}
@@ -178,10 +178,10 @@ export function PolicyForm({
         </Select>
       </Field>
 
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-4 border-y border-border py-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">Use in schedules</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {card
               ? "Cards are never used without you present."
               : "Allow it in schedules and messages from other bots (you're still asked when it needs approval)."}

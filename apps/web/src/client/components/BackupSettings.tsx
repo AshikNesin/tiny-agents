@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Archive } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import { downloadBackup } from "../lib/backup-api";
 import { errorMessage } from "../lib/errors";
+import { SETTINGS_ROWS, SettingsRow } from "../pages/code/SettingsRows";
 import { StepUpProvider, useStepUp } from "./vault/StepUp";
 
 function saveFile(blob: Blob, name: string) {
@@ -15,7 +14,7 @@ function saveFile(blob: Blob, name: string) {
   URL.revokeObjectURL(link.href);
 }
 
-function BackupCard() {
+function BackupRows() {
   const { run } = useStepUp();
   const [busy, setBusy] = useState(false);
   const download = async () => {
@@ -30,32 +29,37 @@ function BackupCard() {
     }
   };
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Back up</CardTitle>
-        <CardDescription>
-          Download a zip of everything this server keeps: both databases, uploaded files and{" "}
-          <code>secrets.json</code>, which opens every saved key. Keep it somewhere safe.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <Button onClick={() => void download()} disabled={busy}>
-          <Archive />
+    <div className={SETTINGS_ROWS}>
+      <SettingsRow
+        label="Back up"
+        description={
+          <>
+            A zip of both databases, uploaded files and <code>secrets.json</code>, which opens every
+            saved key. Keep it somewhere safe.
+          </>
+        }
+      >
+        <Button variant="outline" onClick={() => void download()} disabled={busy}>
           {busy ? "Making backup…" : "Download backup"}
         </Button>
-        <p className="text-muted-foreground">
-          To restore, stop the server, unzip the file into its data folder (<code>/data</code> in
-          Docker) and start it again.
-        </p>
-      </CardContent>
-    </Card>
+      </SettingsRow>
+      <SettingsRow
+        label="Restore"
+        description={
+          <>
+            Stop the server, unzip the file into its data folder (<code>/data</code> in Docker) and
+            start it again.
+          </>
+        }
+      />
+    </div>
   );
 }
 
 export function BackupSettings() {
   return (
     <StepUpProvider>
-      <BackupCard />
+      <BackupRows />
     </StepUpProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArchiveRestore, Pencil, Send, Square, SquareTerminal, X } from "lucide-react";
+import { Pencil, Send, X } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
@@ -42,49 +42,51 @@ function Running({ thread, canKill }: { thread: CodeThread; canKill: boolean }) 
     .map((child) => thread.rows.find((row) => row.id === child.id) ?? child)
     .filter((child) => child.working);
   if (thread.jobs.length === 0 && subagents.length === 0) return null;
+  const stop =
+    "text-muted-foreground hover:text-foreground shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs" data-testid="code-running">
+    <ul className="text-muted-foreground space-y-0.5 px-1 text-xs" data-testid="code-running">
       {thread.jobs.map((job) => (
-        <span
-          key={job.id}
-          className="bg-muted flex items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-2"
-        >
-          <SquareTerminal className="text-muted-foreground size-3" />
-          <span className={cn("max-w-48 truncate", monoClass)}>{job.command}</span>
+        <li key={job.id} className="flex min-h-6 items-center gap-2">
+          <span
+            className="bg-info size-1.5 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
+            aria-hidden
+          />
+          <span className={cn("min-w-0 flex-1 truncate", monoClass)}>{job.command}</span>
           {canKill && (
             <button
               type="button"
               aria-label="Kill job"
               title="Kill job"
-              className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
+              className={stop}
               onClick={() => void thread.killJob(job.id)}
             >
-              <X className="size-3" />
+              Stop
             </button>
           )}
-        </span>
+        </li>
       ))}
       {subagents.map((child) => (
-        <span
-          key={child.id}
-          className="bg-muted flex items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-2"
-        >
-          <Spinner className="size-3" />
-          <Link to={threadPath(child.id)} className="max-w-40 truncate hover:underline">
+        <li key={child.id} className="flex min-h-6 items-center gap-2">
+          <span
+            className="bg-info size-1.5 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
+            aria-hidden
+          />
+          <Link to={threadPath(child.id)} className="hover:text-foreground min-w-0 flex-1 truncate">
             {child.title}
           </Link>
           <button
             type="button"
             aria-label="Stop subagent"
             title="Stop subagent"
-            className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
+            className={stop}
             onClick={() => void thread.stopSubagent(child.id)}
           >
-            <Square className="size-3" />
+            Stop
           </button>
-        </span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -103,7 +105,7 @@ function Queued({
       {thread.queued.map((q) => (
         <li
           key={q.id}
-          className="border-border flex max-w-[85%] min-w-0 items-center gap-2 rounded-2xl border border-dashed py-1 pr-1 pl-3 text-sm"
+          className="bg-bubble-user/60 flex max-w-[80%] min-w-0 items-center gap-2 rounded-[18px] py-1 pr-1.5 pl-3.5 text-sm"
         >
           <span className="text-muted-foreground shrink-0 text-xs">
             {q.from ? `From ${q.from}` : "Queued"}
@@ -257,8 +259,8 @@ export function ThreadView({
         ) : (
           <MessageScrollerProvider autoScroll defaultScrollPosition="end">
             <MessageScroller className="h-full">
-              <MessageScrollerViewport className="mx-auto w-full max-w-3xl px-4 pt-5 pb-4">
-                <MessageScrollerContent className="gap-5" data-testid="code-transcript">
+              <MessageScrollerViewport className="mx-auto w-full max-w-[46rem] px-4 pt-7 pb-6">
+                <MessageScrollerContent className="gap-4" data-testid="code-transcript">
                   {display.map((item) => (
                     <MessageScrollerItem
                       key={item.id}
@@ -286,23 +288,25 @@ export function ThreadView({
         )}
       </div>
 
-      <div className="pb-2 pt-2">
-        <div className="mx-auto max-w-3xl space-y-2 px-3">
+      <div className="shrink-0 pb-3">
+        <div className="mx-auto max-w-[46rem] space-y-2 px-4">
           {state.error && (
             <p className="text-destructive px-1 text-xs" role="status">
               {state.error}, reconnecting…
             </p>
           )}
           {archived ? (
-            <Button
-              variant="outline"
-              className="text-muted-foreground h-11 w-full rounded-2xl"
-              onClick={toggleArchive}
-              data-testid="code-archived"
-            >
-              <ArchiveRestore />
-              Unarchive to continue
-            </Button>
+            <p className="text-muted-foreground flex min-h-12 items-center justify-center gap-2 text-sm">
+              This thread is archived.
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleArchive}
+                data-testid="code-archived"
+              >
+                Unarchive to continue
+              </Button>
+            </p>
           ) : (
             <>
               {composerTop}
@@ -314,7 +318,7 @@ export function ThreadView({
               />
               {editing && (
                 <p
-                  className="text-muted-foreground flex items-center gap-2 px-2 text-xs"
+                  className="text-muted-foreground flex items-center gap-2 px-1 text-xs"
                   data-testid="code-editing"
                 >
                   <span className="flex-1">
@@ -340,7 +344,6 @@ export function ThreadView({
                   <>
                     {caps.settings.modelSwitch && models.length > 0 && settings && (
                       <ModelPicker
-                        bare
                         models={models}
                         value={settings.model || row?.model || DEFAULT}
                         onChange={(m) => changeSetting({ model: m === DEFAULT ? null : m })}
@@ -349,7 +352,6 @@ export function ThreadView({
                     )}
                     {caps.settings.modelSwitch && settings && canReason && (
                       <ReasoningPicker
-                        bare
                         levels={caps.settings.effortLevels}
                         value={settings.effort || DEFAULT}
                         onChange={(v) => changeSetting({ effort: v === DEFAULT ? null : v })}

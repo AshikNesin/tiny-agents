@@ -10,7 +10,7 @@ export interface LastTurnActions {
 export const LastTurnContext = createContext<LastTurnActions | null>(null);
 
 const ACTION =
-  "text-muted-foreground hover:bg-accent hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-full";
+  "text-muted-foreground hover:bg-muted hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md";
 
 export function LastTurnButtons({ messageId }: { messageId: string }) {
   const turn = useContext(LastTurnContext);

@@ -1,15 +1,6 @@
 import { useMemo, useState } from "react";
-import { Bot, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@groot/ui/card";
-import { EmptyState } from "@groot/ui/empty-state";
 import { StepUpProvider } from "../../../components/vault/StepUp";
 import type { Account, ProviderTemplate } from "../../../../shared/api/models";
 import { useModelSettings } from "../../../queries/models";
@@ -17,6 +8,7 @@ import { AccountCard } from "./AccountCard";
 import { AddModelsDialog } from "./AddModelsDialog";
 import { DefaultModels } from "./DefaultModels";
 import { EditConnectionDialog } from "./EditConnectionDialog";
+import { SETTINGS_ROWS } from "../../code/SettingsRows";
 
 function ModelsSettingsBody() {
   const settings = useModelSettings();
@@ -30,55 +22,54 @@ function ModelsSettingsBody() {
   const real = useMemo(() => (accounts ?? []).filter((a) => a.kind !== "faux"), [accounts]);
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Model providers</CardTitle>
-          <CardDescription>
-            Accounts your bots reach models through. Keys are kept in the vault, used by the app
-            only.
-          </CardDescription>
-          <CardAction>
-            <Button onClick={() => setAdding({})}>
-              <Plus className="size-4" />
-              Add models
-            </Button>
-          </CardAction>
-        </CardHeader>
+    <>
+      <section aria-label="Model providers">
+        <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
+          <h2 className="text-muted-foreground text-xs font-medium">Model providers</h2>
+          <Button size="sm" variant="outline" onClick={() => setAdding({})}>
+            <Plus />
+            Add models
+          </Button>
+        </div>
+        {accounts !== null && accounts.length > 0 && (
+          <div className={SETTINGS_ROWS}>
+            {accounts.map((account) => (
+              <AccountCard
+                key={account.id}
+                account={account}
+                accounts={accounts}
+                onEdit={() => setEditing(account)}
+              />
+            ))}
+          </div>
+        )}
         {accounts !== null && real.length === 0 && (
-          <CardContent>
-            <EmptyState
-              icon={Bot}
-              title="No model is set up"
-              description="Connect a provider to give your bots a model."
-            />
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="space-y-3 pt-6">
+            <div>
+              <p className="text-sm font-medium">No model is set up</p>
+              <p className="text-muted-foreground text-sm">
+                Connect a provider to give your bots a model. Keys are kept in the vault, used by
+                the app only.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               {templates.map((template) => (
                 <Button
                   key={template.id}
+                  size="sm"
                   variant="outline"
-                  className="justify-start"
                   onClick={() => setAdding({ template })}
                 >
                   {template.label}
                 </Button>
               ))}
-              <Button variant="outline" className="justify-start" onClick={() => setAdding({})}>
+              <Button size="sm" variant="outline" onClick={() => setAdding({})}>
                 Custom endpoint
               </Button>
             </div>
-          </CardContent>
+          </div>
         )}
-      </Card>
-
-      {(accounts ?? []).map((account) => (
-        <AccountCard
-          key={account.id}
-          account={account}
-          accounts={accounts ?? []}
-          onEdit={() => setEditing(account)}
-        />
-      ))}
+      </section>
 
       {accounts !== null && accounts.length > 0 && (
         <DefaultModels accounts={accounts} roles={roles} />
@@ -93,7 +84,7 @@ function ModelsSettingsBody() {
       {editing && (
         <EditConnectionDialog key={editing.id} account={editing} onClose={() => setEditing(null)} />
       )}
-    </div>
+    </>
   );
 }
 

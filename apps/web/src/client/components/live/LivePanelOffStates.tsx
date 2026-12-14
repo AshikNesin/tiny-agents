@@ -1,11 +1,10 @@
 import { MonitorOff } from "lucide-react";
-import { Button, EmptyState, ErrorState, LoadingSpinner } from "@groot/ui";
-import { cn } from "@groot/ui/lib/utils";
+import { Button, EmptyState, ErrorState } from "@groot/ui";
 import type { Bot } from "../../../shared/api/bots";
 import type { LiveViewKind } from "../../lib/live-view";
 import type { LivePanelSurface, PanelStatus } from "./surface";
 
-const noteClass = "mx-auto block max-w-sm";
+import { SURFACE_STATE } from "./LivePageOffState";
 
 type OffProps<S extends PanelStatus> = {
   kind: LiveViewKind;
@@ -40,12 +39,12 @@ function NothingToStream<S extends PanelStatus>({
   return (
     <>
       {mode === "headless" && panel.headless && (
-        <div className="h-full" data-testid={`${kind}-headless`}>
+        <div className={SURFACE_STATE} data-testid={`${kind}-headless`}>
           <EmptyState
             icon={MonitorOff}
             title={panel.headless.title}
-            description={<span className={noteClass}>{panel.headless.note(bot.name)}</span>}
-            className="h-full py-6"
+            description={panel.headless.note(bot.name)}
+            className="h-full"
           />
         </div>
       )}
@@ -53,12 +52,8 @@ function NothingToStream<S extends PanelStatus>({
         <EmptyState
           icon={MonitorOff}
           title={panel.setup.title}
-          description={
-            <span className={noteClass} data-testid={`${kind}-setup-hint`}>
-              {panel.setup.hint(status)}
-            </span>
-          }
-          className="h-full py-6"
+          description={<span data-testid={`${kind}-setup-hint`}>{panel.setup.hint(status)}</span>}
+          className={SURFACE_STATE}
         />
       )}
     </>
@@ -83,32 +78,29 @@ function NotOpen<S extends PanelStatus>({
           icon={panel.off.icon}
           title={status?.phase === "installing" ? panel.off.installing.title : panel.off.starting}
           description={
-            <span className={noteClass}>
-              {status?.phase === "installing"
-                ? panel.off.installing.description
-                : "This takes a few seconds."}
-            </span>
+            status?.phase === "installing"
+              ? panel.off.installing.description
+              : "This takes a few seconds."
           }
-          action={<LoadingSpinner size="sm" />}
-          className="h-full py-6"
+          className={SURFACE_STATE}
         />
       )}
       {configured && !mode && !starting && status?.error && (
         <ErrorState
           title={panel.off.failed}
           description={
-            <span className={cn(noteClass, "break-words")} data-testid={`${kind}-error`}>
+            <span className="block break-words" data-testid={`${kind}-error`}>
               {status.error}
             </span>
           }
           action={
             guest ? undefined : (
-              <Button size="sm" onClick={onOpen} data-testid={`${kind}-open`}>
+              <Button size="sm" variant="outline" onClick={onOpen} data-testid={`${kind}-open`}>
                 Try again
               </Button>
             )
           }
-          className="h-full py-6"
+          className={SURFACE_STATE}
         />
       )}
       {configured && !mode && !starting && !status?.error && (
@@ -123,7 +115,7 @@ function NotOpen<S extends PanelStatus>({
               </Button>
             )
           }
-          className="h-full py-6"
+          className={SURFACE_STATE}
         />
       )}
     </>

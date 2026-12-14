@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * Sidebar Bots section: Pinned/Recent grouping, the fold, row state
+ * Sidebar Bots section: pinned bots first, the fold, row state
  * indicators, and the pin action in the row menu.
  */
 import React from "react";
@@ -9,7 +9,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
-import { BotRail, BotsSection } from "@/components/shell/BotsSection";
+import { BotsSection } from "@/components/shell/BotsSection";
 import { useBotsStore } from "@/store/bots";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
@@ -92,30 +92,31 @@ beforeEach(() => {
   signedInAs(api, "owner");
 });
 
+const rowNames = () =>
+  screen.getAllByRole("link").map((link) => within(link).getByText(/^Bot /).textContent);
+
 describe("BotsSection", () => {
-  it("shows Pinned and Recent labels only when something is pinned", async () => {
-    await renderSection([bot("a"), bot("b")]);
+  it("is one flat list under a Bots heading, with no Pinned or Recent labels", async () => {
+    await renderSection([bot("a"), bot("p", { pinnedAt: "2026-01-02T00:00:00.000Z" })]);
+    expect(screen.getByRole("button", { name: "Bots" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
     expect(screen.queryByText("Recent")).not.toBeInTheDocument();
   });
 
-  it("groups pinned bots above recent ones", async () => {
+  it("lists pinned bots above recent ones", async () => {
     await renderSection([bot("a"), bot("p", { pinnedAt: "2026-01-02T00:00:00.000Z" })]);
-    expect(screen.getByText("Pinned")).toBeInTheDocument();
-    expect(screen.getByText("Recent")).toBeInTheDocument();
-    const names = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(names).toEqual(["Bot p", "Bot a"]);
+    expect(rowNames()).toEqual(["Bot p", "Bot a"]);
   });
 
-  it("folds after 5 recent bots and expands on More", async () => {
+  it("folds after 5 recent bots and expands on Show more", async () => {
     const bots = Array.from({ length: 11 }, (_, i) =>
       bot(`b${i}`, { lastActivityAt: `2026-01-${String(20 - i).padStart(2, "0")}T00:00:00.000Z` }),
     );
     await renderSection(bots);
     expect(screen.getAllByRole("link")).toHaveLength(5);
-    await user.click(screen.getByRole("button", { name: "More (6)" }));
+    await user.click(screen.getByRole("button", { name: "Show 6 more" }));
     expect(screen.getAllByRole("link")).toHaveLength(11);
-    await user.click(screen.getByRole("button", { name: "Less" }));
+    await user.click(screen.getByRole("button", { name: "Show less" }));
     expect(screen.getAllByRole("link")).toHaveLength(5);
   });
 
@@ -131,13 +132,10 @@ describe("BotsSection", () => {
       bot("b", { replying: true }),
       bot("c", { unread: true }),
     ]);
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Bot a2",
-      "Bot b",
-      "Bot c",
-    ]);
-    expect(screen.getByLabelText("2 awaiting approval")).toBeInTheDocument();
-    expect(screen.getByLabelText("Unread")).toHaveClass("block", "size-2");
+    expect(rowNames()).toEqual(["Bot a", "Bot b", "Bot c"]);
+    expect(screen.getByLabelText("2 awaiting approval")).toHaveTextContent("2");
+    expect(screen.getByRole("status", { name: "Replying" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Unread")).toBeInTheDocument();
   });
 
   it("pins a bot from the row menu", async () => {
@@ -153,9 +151,9 @@ describe("BotsSection", () => {
     await waitFor(() =>
       expect(useBotsStore.getState().bots[0].pinnedAt).toBe("2026-01-05T00:00:00.000Z"),
     );
-    expect(
-      within(screen.getByRole("region", { name: "Bots" })).getByText("Pinned"),
-    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Bot a actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Unpin" })).toBeInTheDocument();
   });
 
   it("rolls the pin back when the server refuses", async () => {
@@ -182,21 +180,5 @@ describe("BotsSection while /people/me is unanswered", () => {
     await act(async () => answer({ guest: false }));
     expect(await screen.findByRole("button", { name: "New bot" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bot a actions" })).toBeInTheDocument();
-  });
-});
-
-describe("BotRail", () => {
-  it("keeps a bot that is waiting on you visible when the sidebar is folded", () => {
-    render(
-      <MemoryRouter>
-        <BotRail
-          bots={[bot("a"), bot("b", { approvals: 1 }), bot("c", { unread: true })]}
-          activeId={null}
-        />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("link", { name: "Bot b, 1 awaiting approval" })).toHaveTextContent("1");
-    expect(screen.getByRole("link", { name: "Bot c, unread" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Bot a/ })).not.toBeInTheDocument();
   });
 });

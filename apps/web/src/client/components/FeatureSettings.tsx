@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
-import { Skeleton, SkeletonCard } from "@groot/ui/loading-skeleton";
-import { Switch } from "@groot/ui/switch";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
 import type { FeatureSwitchView } from "../../shared/api/options";
 import { errorMessage } from "../lib/errors";
@@ -15,6 +13,7 @@ import {
 } from "../queries/options";
 import { CopyButton } from "./CopyButton";
 import { OptionFields, PlaceOptionFields } from "./OptionFields";
+import { SETTINGS_ROW, SETTINGS_ROWS, SettingsGroup, SwitchRow } from "../pages/code/SettingsRows";
 
 export function FeatureSettings() {
   const features = useFeatures();
@@ -22,49 +21,36 @@ export function FeatureSettings() {
     return <p className="text-muted-foreground text-sm">{features.loadError}</p>;
   }
   if (features.status === "loading") {
-    return (
-      <div role="status" aria-label="Loading features" className="space-y-6">
-        <Skeleton className="h-4 w-3/4" />
-        <SkeletonCard titleWidth="w-32" description lines={1} />
-        <SkeletonCard titleWidth="w-40" description lines={1} />
-        <SkeletonCard titleWidth="w-28" description lines={1} />
-      </div>
-    );
+    return <SkeletonList label="Loading features" rows={5} leading="none" secondaryLine />;
   }
   const on = features.data.features;
   const switches = features.data.switches;
   return (
-    <div className="space-y-6">
-      <p className="text-muted-foreground text-sm">
-        Every feature is off on a new install, so a small server runs only chat. Turn on what you
-        need.
-      </p>
-      {switches.map((feature) => (
-        <FeatureCard
-          key={feature.name}
-          feature={feature}
-          on={on[feature.name]}
-          blockedBy={
-            feature.needs && !on[feature.needs]
-              ? switches.find((other) => other.name === feature.needs)?.title
-              : undefined
-          }
-        />
-      ))}
-      <Card>
-        <CardHeader>
-          <CardTitle aria-level={2}>Clock</CardTitle>
-          <CardDescription>What bots read as now.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <>
+      <div className={SETTINGS_ROWS}>
+        {switches.map((feature) => (
+          <FeatureRow
+            key={feature.name}
+            feature={feature}
+            on={on[feature.name]}
+            blockedBy={
+              feature.needs && !on[feature.needs]
+                ? switches.find((other) => other.name === feature.needs)?.title
+                : undefined
+            }
+          />
+        ))}
+      </div>
+      <SettingsGroup title="Clock" description="What bots read as now.">
+        <div className={SETTINGS_ROW}>
           <OptionFields feature="clock" />
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </SettingsGroup>
+    </>
   );
 }
 
-function FeatureCard({
+function FeatureRow({
   feature,
   on,
   blockedBy,
@@ -90,43 +76,29 @@ function FeatureCard({
       setSaving(false);
     }
   };
+  const place = feature.name === "sandbox" || feature.name === "browser";
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <CardTitle aria-level={2}>{feature.title}</CardTitle>
-            <CardDescription>
-              {blockedBy ? `Turn on ${blockedBy} first. ` : ""}
-              {feature.description}
-            </CardDescription>
-          </div>
-          <Switch
-            checked={on}
-            disabled={saving || (blockedBy !== undefined && !on)}
-            onCheckedChange={(next) => void toggle(next)}
-            aria-label={feature.title}
-          />
+    <section aria-label={feature.title} data-feature={feature.name}>
+      <SwitchRow
+        label={feature.title}
+        description={
+          <>
+            {blockedBy ? `Turn on ${blockedBy} first. ` : ""}
+            {feature.description}
+          </>
+        }
+        checked={on}
+        disabled={saving || (blockedBy !== undefined && !on)}
+        onChange={(next) => void toggle(next)}
+      />
+      {on && (place || hasFields) && (
+        <div className="space-y-4 pb-4">
+          {feature.name === "sandbox" && <SandboxPlace />}
+          {feature.name === "browser" && <BrowserPlace />}
+          <OptionFields feature={feature.name} />
         </div>
-      </CardHeader>
-      {on && feature.name === "sandbox" && (
-        <CardContent className="space-y-4">
-          <SandboxPlace />
-          <OptionFields feature={feature.name} />
-        </CardContent>
       )}
-      {on && feature.name === "browser" && (
-        <CardContent className="space-y-4">
-          <BrowserPlace />
-          <OptionFields feature={feature.name} />
-        </CardContent>
-      )}
-      {on && feature.name !== "sandbox" && feature.name !== "browser" && hasFields && (
-        <CardContent className="space-y-4">
-          <OptionFields feature={feature.name} />
-        </CardContent>
-      )}
-    </Card>
+    </section>
   );
 }
 
@@ -265,7 +237,7 @@ function SandboxKey({ place }: { place: string }) {
     <div className="min-w-0 space-y-1.5">
       <p className="text-sm font-medium">SSH key</p>
       <div className="flex min-w-0 items-start gap-2">
-        <code className="bg-muted min-w-0 flex-1 rounded-md p-2 text-xs break-all">
+        <code className="bg-muted min-w-0 flex-1 rounded-lg p-2 text-xs break-all">
           {key.data.publicKey}
         </code>
         <CopyButton text={key.data.publicKey} label="Copy SSH key" />

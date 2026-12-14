@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
-import { Spinner } from "../../components/ui/spinner";
+import { GitPullRequest } from "lucide-react";
+import { EmptyState } from "@groot/ui/empty-state";
+import { NavButton } from "../../components/shell/NavButton";
 import { errorMessage } from "../../lib/errors";
 import { reviewPath } from "../../lib/code/projects";
 import { useReviewActions } from "../../lib/code/reviews";
@@ -32,8 +34,14 @@ export function OpenReviewLink() {
     });
   }, [pr, navigate, openReview]);
   return (
-    <div className="flex h-dvh items-center justify-center">
-      <Spinner />
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+        <NavButton />
+        <h1 className="truncate text-sm font-medium">Review</h1>
+      </header>
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 items-center justify-center">
+        <EmptyState icon={GitPullRequest} title="Opening the pull request" description={pr} />
+      </div>
     </div>
   );
 }

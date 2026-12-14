@@ -1,11 +1,12 @@
 /**
  * @vitest-environment jsdom
  *
- * The account menu lists Terminal, Computer and Browser only while their
- * feature is on in Settings → Features: each is opt-in.
+ * Terminal, Computer and Browser are primary sidebar rows, listed only while
+ * their feature is on in Settings, Features: each is opt-in. The account menu
+ * holds the theme, feedback and log out, and no pages.
  */
 import React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -70,36 +71,28 @@ beforeEach(() => {
 });
 afterEach(() => window.localStorage.clear());
 
-async function menu() {
-  await userEvent.setup().click(screen.getByRole("button", { name: "Account and navigation" }));
-  return (await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim());
-}
+const rows = () =>
+  within(screen.getByRole("navigation", { name: "Primary" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
 
-describe("the tool pages in the account menu", () => {
+describe("the tool pages in the sidebar", () => {
   it("leaves out Terminal, Computer and Browser while their features are off", async () => {
     serve({});
     renderSidebar();
     await loaded();
-    expect(await menu()).toEqual([
-      "Log out",
-      "Skills",
-      "Memory",
-      "Connections",
-      "Vault",
-      "Settings",
-      "Send feedback",
-    ]);
-    expect(screen.queryByRole("link", { name: "Terminal" })).toBeNull();
+    expect(rows()).toEqual(["Home", "Artifacts"]);
   });
 
   it("lists each one once its feature is on, and opens it", async () => {
     serve({ sandbox: true, browser: true, computer: true });
     renderSidebar();
     await loaded();
-    expect((await menu()).slice(1, 4)).toEqual(["Terminal", "Computer", "Browser"]);
-    expect(screen.queryByRole("link", { name: "Terminal" })).toBeNull();
+    await waitFor(() =>
+      expect(rows()).toEqual(["Home", "Artifacts", "Terminal", "Computer", "Browser"]),
+    );
 
-    await userEvent.setup().click(await screen.findByRole("menuitem", { name: "Terminal" }));
+    await userEvent.setup().click(screen.getByRole("link", { name: "Terminal" }));
 
     expect(await screen.findByText("terminal page")).toBeTruthy();
   });
@@ -108,6 +101,23 @@ describe("the tool pages in the account menu", () => {
     serve({ browser: true });
     renderSidebar();
     await loaded();
-    expect((await menu()).slice(1, 3)).toEqual(["Browser", "Skills"]);
+    await waitFor(() => expect(rows()).toEqual(["Home", "Artifacts", "Browser"]));
+  });
+});
+
+describe("the account menu", () => {
+  it("holds the theme, feedback and log out, and a gear beside it opens Settings", async () => {
+    serve({ sandbox: true, browser: true, computer: true });
+    renderSidebar();
+    await loaded();
+
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Account" }));
+    const menu = await screen.findByRole("menu");
+    const themes = await within(menu).findAllByRole("menuitemradio");
+    expect(themes.map((item) => item.textContent?.trim())).toEqual(["Light", "Dark", "System"]);
+    const actions = await within(menu).findAllByRole("menuitem");
+    expect(actions.map((item) => item.textContent?.trim())).toEqual(["Send feedback", "Log out"]);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CodeSettingsSectionId } from "../settings/sections";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, FolderGit2, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderGit2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, EmptyState, Input, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
@@ -129,10 +129,9 @@ function ProjectsSettings({
               <li key={p.id}>
                 <Link
                   to={projectSettingsPath(p.id)}
-                  className="hover:bg-muted/60 flex items-center gap-3 px-4 py-3 outline-none first:rounded-t-xl last:rounded-b-xl focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="hover:bg-muted/60 -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   data-testid="code-project"
                 >
-                  <FolderGit2 className="text-muted-foreground size-4 shrink-0" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{p.name}</span>
                     <span className={cn("text-muted-foreground truncate text-xs", monoClass)}>
@@ -210,7 +209,7 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
   return (
     <SettingsGroup title="Add a project">
       <form
-        className="space-y-3 px-4 py-3"
+        className="space-y-3 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (repo.trim()) void create();
@@ -229,7 +228,7 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
                   ? "No repository matches."
                   : "Install the App on a repository first."
               }
-              triggerClassName="border-input h-9 min-w-56 flex-1 justify-between rounded-lg border px-3"
+              triggerClassName="border-input text-foreground h-8 min-w-56 flex-1 justify-between rounded-lg border px-2.5 text-sm font-normal"
               contentClassName="w-(--anchor-width)"
             >
               <span className={cn("truncate", !repo && "text-muted-foreground")}>
@@ -250,7 +249,7 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
             />
           )}
           <Button type="submit" disabled={busy || !repo.trim()} data-testid="code-project-create">
-            {busy ? <Spinner /> : <Plus />}
+            {busy && <Spinner />}
             Add
           </Button>
         </div>
@@ -350,7 +349,7 @@ function OutsideWorker({ harness }: { harness: HarnessInfo }) {
   };
   const failed = harness.status.state === "disabled";
   return (
-    <section aria-label={harness.label} className="space-y-4 p-4">
+    <section aria-label={harness.label} className="space-y-4 py-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{harness.label}</p>
@@ -362,7 +361,7 @@ function OutsideWorker({ harness }: { harness: HarnessInfo }) {
           </p>
         </div>
         {harness.binding!.signIn ? (
-          <Button type="button" size="sm" onClick={() => void signIn()}>
+          <Button type="button" size="sm" variant="outline" onClick={() => void signIn()}>
             Sign in
           </Button>
         ) : null}

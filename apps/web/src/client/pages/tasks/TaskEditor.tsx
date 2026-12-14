@@ -1,15 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
 import { useConfirm } from "@groot/ui/primitives";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@groot/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@groot/ui/dialog";
 import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
@@ -94,95 +86,96 @@ export function TaskEditor({
   };
 
   return (
-    <>
-      <Dialog open={!!task} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit task</DialogTitle>
-            <DialogDescription>Update the details, then save.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="task-title">Title</Label>
-              <Input
-                id="task-title"
-                value={form.title}
-                maxLength={300}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
+    <Dialog open={!!task} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit task</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="task-title">Title</Label>
+            <Input
+              id="task-title"
+              value={form.title}
+              maxLength={300}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="task-desc">Notes</Label>
+            <Textarea
+              id="task-desc"
+              rows={3}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Status</Label>
+              <Select
+                value={form.status}
+                onValueChange={(v) => setForm({ ...form, status: v as Task["status"] })}
+              >
+                <SelectTrigger aria-label="Task status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  {taskMachine.states.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {taskLabels[status].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="task-desc">Notes</Label>
-              <Textarea
-                id="task-desc"
-                rows={3}
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Status</Label>
-                <Select
-                  value={form.status}
-                  onValueChange={(v) => setForm({ ...form, status: v as Task["status"] })}
-                >
-                  <SelectTrigger aria-label="Task status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" className="max-h-72">
-                    {taskMachine.states.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {taskLabels[status].label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Priority</Label>
-                <Select
-                  value={form.priority}
-                  onValueChange={(v) => setForm({ ...form, priority: v as Task["priority"] })}
-                >
-                  <SelectTrigger aria-label="Task priority">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" className="max-h-72">
-                    {PRIORITY_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="task-due">Due</Label>
-              <Input
-                id="task-due"
-                type="datetime-local"
-                value={form.due}
-                onChange={(e) => setForm({ ...form, due: e.target.value })}
-              />
+            <div className="space-y-1.5">
+              <Label>Priority</Label>
+              <Select
+                value={form.priority}
+                onValueChange={(v) => setForm({ ...form, priority: v as Task["priority"] })}
+              >
+                <SelectTrigger aria-label="Task priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  {PRIORITY_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
-          <DialogFooter className="sm:justify-between">
-            <Button variant="ghost" className="text-destructive" onClick={() => void askToDelete()}>
-              <Trash2 className="size-4" /> Delete
+          <div className="space-y-1.5">
+            <Label htmlFor="task-due">Due</Label>
+            <Input
+              id="task-due"
+              type="datetime-local"
+              value={form.due}
+              onChange={(e) => setForm({ ...form, due: e.target.value })}
+            />
+          </div>
+        </div>
+        <DialogFooter className="sm:justify-between">
+          <Button
+            variant="ghost"
+            className="text-destructive sm:-ml-2"
+            onClick={() => void askToDelete()}
+          >
+            Delete
+          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
             </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button onClick={() => void save()} disabled={!form.title.trim() || saving}>
-                Save
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+            <Button onClick={() => void save()} disabled={!form.title.trim() || saving}>
+              Save
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

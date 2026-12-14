@@ -1,12 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Play } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
-import { Breadcrumbs } from "@groot/ui/breadcrumb";
-import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
-import { Card, CardContent } from "@groot/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -15,17 +10,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { DataField, DataFields } from "@groot/ui/display";
 import { ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
-import { StatusBadge } from "@groot/ui/status-badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@groot/ui/tabs";
+import { Switch } from "@groot/ui/switch";
 import { Textarea } from "@groot/ui/textarea";
-import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
@@ -39,7 +31,8 @@ import {
   useSetConnectionTool,
 } from "../../queries/connections";
 import { onConnectionChange } from "../../store/bots";
-import { Switch } from "@groot/ui/switch";
+import { PaneTabs } from "../../components/PaneTabs";
+import { StatusDot, codeBlockClass, rowsClass } from "../../components/library";
 import { errorMessage } from "../../components/connections/connection-status";
 import {
   buildArgs,
@@ -54,10 +47,7 @@ import {
 } from "../../components/connections/tool-schema";
 
 const UNSET = "__unset__";
-const codeBlockClass = cn(
-  monoClass,
-  "max-h-96 overflow-auto rounded-lg bg-muted/50 p-3 text-xs whitespace-pre-wrap break-words text-foreground",
-);
+const monoClass = "font-mono text-[13px]";
 
 function pretty(value: unknown): string {
   return JSON.stringify(value, null, 2);
@@ -80,54 +70,62 @@ function behaviorBadges(tool: ToolDetail): string[] {
   ];
 }
 
-function SchemaView({ schema, label }: { schema: Record<string, unknown>; label: string }) {
+const SCHEMA_TABS = [
+  { key: "fields", label: "Fields" },
+  { key: "json", label: "JSON Schema" },
+] as const;
+
+function SchemaSection({
+  title,
+  schema,
+  label,
+}: {
+  title: string;
+  schema: Record<string, unknown>;
+  label: string;
+}) {
   const fields = useMemo(() => schemaFields(schema), [schema]);
   const open = hasOpenShape(schema);
+  const [tab, setTab] = useState<"fields" | "json">(fields.length > 0 ? "fields" : "json");
   return (
-    <Tabs defaultValue={fields.length > 0 ? "fields" : "json"}>
-      <TabsList>
-        <TabsTrigger value="fields">Fields</TabsTrigger>
-        <TabsTrigger value="json">JSON Schema</TabsTrigger>
-      </TabsList>
-      <TabsContent value="fields">
-        {fields.length === 0 ? (
-          <p className="py-2 text-xs text-muted-foreground">
-            {open ? `No fixed ${label}; see the JSON Schema.` : `No ${label}.`}
-          </p>
-        ) : (
-          <Card className="divide-y overflow-hidden p-0">
-            <ul role="list" className="divide-y">
-              {fields.map((field) => (
-                <li key={field.name} className="px-4 py-3 sm:px-5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className={cn(monoClass, "text-sm font-medium text-foreground")}>
-                      {field.name}
-                    </span>
-                    <span className={cn(monoClass, "text-xs text-muted-foreground")}>
-                      {field.type}
-                    </span>
-                    {field.required && <Badge variant="outline">required</Badge>}
-                  </div>
-                  {field.description && (
-                    <p className="mt-1 text-xs whitespace-pre-wrap text-muted-foreground">
-                      {field.description}
-                    </p>
-                  )}
-                  {field.defaultValue !== undefined && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Default <span className={monoClass}>{pretty(field.defaultValue)}</span>
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </TabsContent>
-      <TabsContent value="json">
+    <Section
+      title={title}
+      actions={
+        <PaneTabs label={`${title} view`} tabs={SCHEMA_TABS} value={tab} onChange={setTab} />
+      }
+    >
+      {tab === "json" ? (
         <pre className={codeBlockClass}>{pretty(schema)}</pre>
-      </TabsContent>
-    </Tabs>
+      ) : fields.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {open ? `No fixed ${label}; see the JSON Schema.` : `No ${label}.`}
+        </p>
+      ) : (
+        <ul role="list" className={rowsClass}>
+          {fields.map((field) => (
+            <li key={field.name} className="py-2.5">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className={cn(monoClass, "text-foreground")}>{field.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{field.type}</span>
+                {field.required && (
+                  <span className="text-xs text-muted-foreground/70">required</span>
+                )}
+              </div>
+              {field.description && (
+                <p className="mt-0.5 text-xs whitespace-pre-wrap text-muted-foreground">
+                  {field.description}
+                </p>
+              )}
+              {field.defaultValue !== undefined && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Default <span className="font-mono">{pretty(field.defaultValue)}</span>
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }
 
@@ -176,7 +174,7 @@ function FieldInput({
     <Textarea
       id={id}
       rows={1}
-      className={cn("min-h-9", field.kind === "json" && monoClass)}
+      className={cn("min-h-8", field.kind === "json" && monoClass)}
       placeholder={field.kind === "json" ? field.type : undefined}
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -192,28 +190,36 @@ function contentBlocks(content: ToolCallResult["result"]["content"] = []) {
   }));
 }
 
+type ResultTab = "content" | "structured" | "raw";
+
 function CallResultView({ call }: { call: ToolCallResult }) {
   const { result } = call;
   const blocks = contentBlocks(result.content);
+  const [tab, setTab] = useState<ResultTab>("content");
+  const tabs: { key: ResultTab; label: string }[] = [
+    { key: "content", label: "Content" },
+    ...(result.structuredContent ? [{ key: "structured" as const, label: "Structured" }] : []),
+    { key: "raw", label: "Raw" },
+  ];
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {result.isError ? (
-          <StatusBadge status="error" label="Tool error" />
-        ) : (
-          <StatusBadge status="success" label="Success" />
-        )}
-        <span className="text-xs text-muted-foreground">{call.durationMs} ms</span>
+    <div className="space-y-2">
+      <div className="flex items-center gap-3">
+        <StatusDot tone={result.isError ? "danger" : "success"}>
+          {result.isError ? "Tool error" : "Success"}
+        </StatusDot>
+        <span className="text-xs text-muted-foreground tabular-nums">{call.durationMs} ms</span>
+        <PaneTabs
+          label="Result view"
+          tabs={tabs}
+          value={tab}
+          onChange={setTab}
+          className="justify-end"
+        />
       </div>
-      <Tabs defaultValue="content">
-        <TabsList>
-          <TabsTrigger value="content">Content</TabsTrigger>
-          {result.structuredContent && <TabsTrigger value="structured">Structured</TabsTrigger>}
-          <TabsTrigger value="raw">Raw</TabsTrigger>
-        </TabsList>
-        <TabsContent value="content" className="space-y-2">
+      {tab === "content" && (
+        <div className="space-y-2">
           {blocks.length === 0 && (
-            <p className="text-xs text-muted-foreground">The tool returned no content.</p>
+            <p className="text-sm text-muted-foreground">The tool returned no content.</p>
           )}
           {blocks.map(({ id, number, block }) =>
             block.type === "text" && block.text !== undefined ? (
@@ -225,7 +231,7 @@ function CallResultView({ call }: { call: ToolCallResult }) {
                 key={id}
                 src={`data:${block.mimeType};base64,${block.data}`}
                 alt={`Tool result ${number}`}
-                className="max-h-96 rounded-lg ring-1 ring-foreground/10"
+                className="max-h-96 rounded-lg border border-border"
               />
             ) : (
               <pre key={id} className={codeBlockClass}>
@@ -233,16 +239,12 @@ function CallResultView({ call }: { call: ToolCallResult }) {
               </pre>
             ),
           )}
-        </TabsContent>
-        {result.structuredContent && (
-          <TabsContent value="structured">
-            <pre className={codeBlockClass}>{pretty(result.structuredContent)}</pre>
-          </TabsContent>
-        )}
-        <TabsContent value="raw">
-          <pre className={codeBlockClass}>{pretty(result)}</pre>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
+      {tab === "structured" && result.structuredContent && (
+        <pre className={codeBlockClass}>{pretty(result.structuredContent)}</pre>
+      )}
+      {tab === "raw" && <pre className={codeBlockClass}>{pretty(result)}</pre>}
     </div>
   );
 }
@@ -261,7 +263,7 @@ function Playground({ tool }: { tool: ToolDetail }) {
   const [callError, setCallError] = useState<string | null>(null);
   const { callTool } = useConnectionMutations();
 
-  const switchMode = (next: string) => {
+  const switchMode = (next: "form" | "json") => {
     if (next === "json") {
       const built = buildArgs(fields, values);
       setJsonText(pretty(built.ok ? built.args : exampleArgs(fields)));
@@ -318,89 +320,80 @@ function Playground({ tool }: { tool: ToolDetail }) {
 
   const needsAuth = tool.connection.status === "needs_auth";
 
+  const modes: { key: "form" | "json"; label: string }[] = [
+    ...(fields.length > 0 ? [{ key: "form" as const, label: "Form" }] : []),
+    { key: "json", label: "JSON" },
+  ];
+
   return (
-    <Card>
-      <CardContent className="space-y-4">
-        <Tabs value={mode} onValueChange={switchMode}>
-          <TabsList>
-            <TabsTrigger value="form" disabled={fields.length === 0}>
-              Form
-            </TabsTrigger>
-            <TabsTrigger value="json">JSON</TabsTrigger>
-          </TabsList>
-          <TabsContent value="form" className="space-y-4">
-            {fields.map((field) => (
-              <Field
-                key={field.name}
-                htmlFor={`tool-arg-${field.name}`}
-                label={
-                  <span className="flex flex-wrap items-center gap-x-2">
-                    <span className={monoClass}>{field.name}</span>
-                    <span className={cn(monoClass, "font-normal text-muted-foreground")}>
-                      {field.type}
-                    </span>
-                    {field.required && <span className="text-destructive">*</span>}
+    <Section
+      title="Playground"
+      actions={
+        modes.length > 1 && (
+          <PaneTabs label="Arguments as" tabs={modes} value={mode} onChange={switchMode} />
+        )
+      }
+    >
+      <div className="space-y-5">
+        {mode === "form" ? (
+          fields.map((field) => (
+            <Field
+              key={field.name}
+              htmlFor={`tool-arg-${field.name}`}
+              label={
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className={monoClass}>{field.name}</span>
+                  <span className="font-mono text-xs font-normal text-muted-foreground">
+                    {field.type}
                   </span>
-                }
-                description={field.description}
-              >
-                <FieldInput
-                  field={field}
-                  value={values[field.name] ?? ""}
-                  onChange={(value) =>
-                    setValues((current) => ({ ...current, [field.name]: value }))
-                  }
-                />
-                {errors[field.name] && (
-                  <p className="text-xs text-destructive">{errors[field.name]}</p>
-                )}
-              </Field>
-            ))}
-          </TabsContent>
-          <TabsContent value="json" className="space-y-1.5">
-            {fields.length === 0 && !openShape ? (
-              <p className="text-xs text-muted-foreground">This tool takes no arguments.</p>
-            ) : (
-              <>
-                <Label htmlFor="tool-args-json" className="text-sm font-medium">
-                  Arguments
-                </Label>
-                <Textarea
-                  id="tool-args-json"
-                  className={cn(monoClass, "min-h-32")}
-                  value={jsonText}
-                  onChange={(event) => setJsonText(event.target.value)}
-                  aria-invalid={jsonError ? true : undefined}
-                  spellCheck={false}
-                />
-                {jsonError && <p className="text-xs text-destructive">{jsonError}</p>}
-              </>
-            )}
-          </TabsContent>
-        </Tabs>
+                  {field.required && <span className="text-destructive">*</span>}
+                </span>
+              }
+              description={field.description}
+            >
+              <FieldInput
+                field={field}
+                value={values[field.name] ?? ""}
+                onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+              />
+              {errors[field.name] && (
+                <p className="text-xs text-destructive">{errors[field.name]}</p>
+              )}
+            </Field>
+          ))
+        ) : fields.length === 0 && !openShape ? (
+          <p className="text-sm text-muted-foreground">This tool takes no arguments.</p>
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor="tool-args-json">Arguments</Label>
+            <Textarea
+              id="tool-args-json"
+              className={cn(monoClass, "min-h-32")}
+              value={jsonText}
+              onChange={(event) => setJsonText(event.target.value)}
+              aria-invalid={jsonError ? true : undefined}
+              spellCheck={false}
+            />
+            {jsonError && <p className="text-xs text-destructive">{jsonError}</p>}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={run} disabled={running || needsAuth}>
-            <Play className="size-4" />
+          <Button size="sm" onClick={run} disabled={running || needsAuth}>
             {running ? "Running…" : "Run tool"}
           </Button>
           <span className="text-xs text-muted-foreground">
             {needsAuth
               ? `Sign in to ${tool.connection.name} to run tools.`
               : tool.readOnly
-                ? "Runs on the live server."
+                ? `Runs on ${tool.connection.name} as you.`
                 : `Runs for real on ${tool.connection.name}; you'll be asked to confirm.`}
           </span>
         </div>
 
-        {callError && (
-          <Alert variant="destructive">
-            <AlertTitle>Couldn't run the tool</AlertTitle>
-            <AlertDescription>{callError}</AlertDescription>
-          </Alert>
-        )}
+        {callError && <p className="text-sm text-destructive">{callError}</p>}
         {call && <CallResultView call={call} />}
-      </CardContent>
+      </div>
 
       <Dialog open={pendingArgs !== null} onOpenChange={(open) => !open && setPendingArgs(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -425,7 +418,7 @@ function Playground({ tool }: { tool: ToolDetail }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </Section>
   );
 }
 
@@ -464,18 +457,14 @@ export function ConnectionToolDetail({ id, tool: serverName }: { id: string; too
 
   if (resource.status === "failed") {
     return (
-      <PageLayout title="Tool" maxWidth="4xl" backTo={backTo}>
+      <PageLayout title="Tool" backTo={backTo}>
         <ErrorState
           title="Couldn't load tool"
           description={resource.loadError}
           action={
-            <>
-              <Button variant="outline" render={<Link to={backTo} />}>
-                <ArrowLeft className="size-4" />
-                Back to connection
-              </Button>
-              <Button onClick={() => void refresh()}>Retry</Button>
-            </>
+            <Button variant="outline" size="sm" onClick={() => void refresh()}>
+              Retry
+            </Button>
           }
         />
       </PageLayout>
@@ -484,103 +473,90 @@ export function ConnectionToolDetail({ id, tool: serverName }: { id: string; too
 
   if (tool === null) {
     return (
-      <PageLayout title="Tool" maxWidth="4xl" backTo={backTo}>
+      <PageLayout title="Tool" backTo={backTo}>
         <SkeletonList />
       </PageLayout>
     );
   }
 
-  const breadcrumb = (
-    <Breadcrumbs page={tool.label}>
-      <Link to="/connections">Connections</Link>
-      <Link to={backTo}>{tool.connection.name}</Link>
-    </Breadcrumbs>
-  );
-
   return (
     <PageLayout
       title={tool.label}
-      description={
-        <span className={cn(monoClass, "break-all text-muted-foreground")}>{tool.name}</span>
-      }
-      breadcrumb={breadcrumb}
-      maxWidth="4xl"
       backTo={backTo}
       actions={
         <div className="flex items-center gap-2">
+          <Label htmlFor="tool-enabled" className="text-xs font-normal text-muted-foreground">
+            Available to bots
+          </Label>
           <Switch
             id="tool-enabled"
             checked={tool.enabled}
             disabled={saving}
             onCheckedChange={(checked) => void toggle(checked)}
           />
-          <Label htmlFor="tool-enabled" className="text-sm">
-            Available to bots
-          </Label>
         </div>
       }
     >
-      {!tool.enabled && (
-        <Alert>
-          <AlertTitle>Off for every bot</AlertTitle>
-          <AlertDescription>
-            No bot sees this tool, whatever its own permissions say. You can still try it in the
-            playground below.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <Card>
-        <CardContent className="space-y-4">
-          {tool.description ? (
-            <p className="text-sm whitespace-pre-wrap text-foreground">{tool.description}</p>
-          ) : (
-            <p className="text-sm text-muted-foreground">The server gives no description.</p>
-          )}
-          <DataFields columns={3}>
-            <DataField label="Server name" valueClassName={cn(monoClass, "break-all")}>
-              {tool.serverName}
-            </DataField>
-            <DataField label="Connection">
-              <Link to={backTo} className="hover:underline">
-                {tool.connection.name}
-              </Link>
-            </DataField>
-            <DataField label="Behavior" valueClassName="flex flex-wrap gap-1">
-              {behaviorBadges(tool).map((badge) => (
-                <Badge key={badge} variant="outline">
-                  {badge}
-                </Badge>
-              ))}
-            </DataField>
-          </DataFields>
-          <p className="text-xs text-muted-foreground">
-            Behavior comes from the server's hints. Each bot still decides whether it may run the
-            tool or must ask first.
-          </p>
-        </CardContent>
-      </Card>
-
-      <Section title="Input" description="The arguments the tool accepts.">
-        <SchemaView schema={tool.inputSchema} label="arguments" />
-      </Section>
-
-      <Section title="Output">
-        {tool.outputSchema ? (
-          <SchemaView schema={tool.outputSchema} label="fields" />
+      <div className="space-y-3">
+        <p className="font-mono text-xs break-all text-muted-foreground">{tool.name}</p>
+        {tool.description ? (
+          <p className="text-sm whitespace-pre-wrap text-foreground">{tool.description}</p>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            The server declares no output schema; results come back as content blocks.
+          <p className="text-sm text-muted-foreground">The server gives no description.</p>
+        )}
+        {!tool.enabled && (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-warning">Off for every bot</span>
+            <span>. You can still try it in the playground below.</span>
           </p>
         )}
+      </div>
+
+      <Section title="Details">
+        <dl className={rowsClass}>
+          <DetailRow label="Server name">
+            <span className="font-mono text-xs break-all">{tool.serverName}</span>
+          </DetailRow>
+          <DetailRow label="Connection">
+            <Link to={backTo} className="hover:underline">
+              {tool.connection.name}
+            </Link>
+          </DetailRow>
+          <DetailRow label="Behavior">
+            <span className="flex flex-wrap justify-end gap-x-1.5">
+              {behaviorBadges(tool).map((badge, position) => (
+                <span key={badge} className="flex gap-x-1.5">
+                  {position > 0 && <span aria-hidden="true">·</span>}
+                  <span>{badge}</span>
+                </span>
+              ))}
+            </span>
+          </DetailRow>
+        </dl>
       </Section>
 
-      <Section
-        title="Playground"
-        description={`Call the tool on ${tool.connection.name} as yourself. Nothing is sent to a bot.`}
-      >
-        <Playground key={tool.serverName} tool={tool} />
-      </Section>
+      <SchemaSection title="Input" schema={tool.inputSchema} label="arguments" />
+
+      {tool.outputSchema ? (
+        <SchemaSection title="Output" schema={tool.outputSchema} label="fields" />
+      ) : (
+        <Section title="Output">
+          <p className="text-sm text-muted-foreground">
+            The server declares no output schema; results come back as content blocks.
+          </p>
+        </Section>
+      )}
+
+      <Playground key={tool.serverName} tool={tool} />
     </PageLayout>
+  );
+}
+
+function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-4 py-2">
+      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right text-sm text-foreground">{children}</dd>
+    </div>
   );
 }

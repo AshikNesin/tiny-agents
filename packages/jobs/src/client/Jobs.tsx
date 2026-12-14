@@ -22,20 +22,30 @@ export function Jobs() {
 
   const actions = (
     <>
-      <Button variant="outline" size="icon" onClick={refresh} disabled={refreshing} title="Refresh">
-        <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={refresh}
+        disabled={refreshing}
+        title="Refresh"
+        aria-label="Refresh"
+      >
+        <RefreshCw className={refreshing ? "animate-spin" : undefined} />
       </Button>
       <ScheduleJobDialog />
       <AddJobDialog />
     </>
   );
 
-  const description = j.lastRefreshed
-    ? `Updated ${formatRelativeTime(j.lastRefreshed)}${refreshing ? " · refreshing…" : ""}`
-    : undefined;
+  const updated = j.lastRefreshed ? (
+    <span className="truncate text-xs text-muted-foreground">
+      Updated {formatRelativeTime(j.lastRefreshed)}
+      {refreshing ? " · refreshing…" : ""}
+    </span>
+  ) : undefined;
 
   return (
-    <PageLayout title="Jobs" description={description} actions={actions} maxWidth="7xl">
+    <PageLayout title="Jobs" titleAdornment={updated} actions={actions} maxWidth="5xl">
       <JobsStats filter={j.filter} />
 
       <JobsFilters filter={j.filter} />

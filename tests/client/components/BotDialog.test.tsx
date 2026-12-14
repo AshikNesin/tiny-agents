@@ -168,13 +168,11 @@ describe("BotDialog", () => {
       />,
     );
     const user = userEvent.setup();
-    const offers = screen.getAllByRole("button", { name: "Delete bot" });
-    expect(offers).toHaveLength(2);
-    await user.click(offers[1]);
+    await user.click(screen.getByRole("button", { name: "Delete bot" }));
     expect(screen.getByText("Delete Ada? This cannot be undone.")).toBeTruthy();
     expect(api.sent("DELETE", "/bots/b1")).toHaveLength(0);
 
-    await user.click(screen.getAllByRole("button", { name: "Delete bot" }).at(-1)!);
+    await user.click(screen.getByRole("button", { name: "Delete bot" }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(bot));
     expect(api.sent("DELETE", "/bots/b1")).toHaveLength(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);

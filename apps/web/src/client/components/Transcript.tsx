@@ -92,9 +92,7 @@ function useOlderPages(pages: TranscriptPages, timeline: TimelineItem[]) {
 
 function DayDivider({ at }: { at: number }) {
   return (
-    <div className="text-muted-foreground flex justify-center py-2 text-xs">
-      {formatDayDivider(at)}
-    </div>
+    <div className="text-muted-foreground/70 text-center text-[11px]">{formatDayDivider(at)}</div>
   );
 }
 
@@ -118,12 +116,15 @@ export function Transcript({
   return (
     <OwnerActionsProvider actions={actions}>
       <MessageScroller className="h-full">
-        <MessageScrollerViewport className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:px-6">
-          <MessageScrollerContent className="gap-4" data-testid={contentTestId}>
+        <MessageScrollerViewport className="px-4 pt-7 pb-6">
+          <MessageScrollerContent
+            className="mx-auto w-full max-w-[46rem] gap-[18px]"
+            data-testid={contentTestId}
+          >
             {hasMore && (
               <div
                 ref={sentinel}
-                className="text-muted-foreground py-2 text-center text-xs"
+                className="text-muted-foreground/70 text-center text-[11px]"
                 aria-live="polite"
                 data-testid="older-messages"
               >
@@ -177,7 +178,7 @@ export function Transcript({
                   {dividerHere && (
                     <div
                       data-testid="unread-divider"
-                      className="text-muted-foreground/80 flex items-center gap-2 py-1 text-[11px]"
+                      className="text-muted-foreground/70 flex items-center gap-3 text-[11px]"
                     >
                       <span className="bg-border h-px flex-1" aria-hidden="true" />
                       New messages
@@ -198,7 +199,8 @@ export function Transcript({
         </MessageScrollerViewport>
         <MessageScrollerButton
           direction="end"
-          className="absolute right-4 bottom-4"
+          variant="outline"
+          className="bottom-3 shadow-xs"
           aria-label="Jump to the latest message"
         />
       </MessageScroller>

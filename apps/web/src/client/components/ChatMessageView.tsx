@@ -22,10 +22,13 @@ export function ChatMessageView({
 }: ChatMessageViewProps) {
   if (message.role === "marker") {
     return (
-      <div className="my-4 flex items-center gap-3" role="separator">
-        <div className="grow border-t border-dashed" />
-        <span className="text-muted-foreground text-xs">Earlier messages summarized</span>
-        <div className="grow border-t border-dashed" />
+      <div
+        className="text-muted-foreground/70 flex items-center gap-3 text-[11px]"
+        role="separator"
+      >
+        <div className="border-border grow border-t" />
+        Earlier messages summarized
+        <div className="border-border grow border-t" />
       </div>
     );
   }

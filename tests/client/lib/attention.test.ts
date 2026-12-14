@@ -5,7 +5,6 @@ import {
   BADGED_FAVICON,
   documentTitle,
   pageLabel,
-  railBots,
   stateLabel,
   waitingCount,
   waitingLabel,
@@ -60,31 +59,6 @@ describe("attention", () => {
     expect(documentTitle("/settings", [])).toBe("Settings · tiny-agents");
     expect(pageLabel("/vault/items/abc", [])).toBe("Vault");
     expect(documentTitle("/unknown", [])).toBe("tiny-agents");
-  });
-
-  it("keeps waiting bots first in the rail, then replying, unread, open, pinned", () => {
-    const list = [
-      bot("pinned", { pinnedAt: "2026-01-01T00:00:00.000Z" }),
-      bot("quiet"),
-      bot("unread", { unread: true }),
-      bot("open"),
-      bot("waiting", { approvals: 1 }),
-      bot("replying", { replying: true }),
-    ];
-    expect(railBots(list, "open").shown.map((b) => b.id)).toEqual([
-      "waiting",
-      "replying",
-      "unread",
-      "open",
-      "pinned",
-    ]);
-  });
-
-  it("counts waiting bots that do not fit in the rail", () => {
-    const many = Array.from({ length: 10 }, (_, i) => bot(`w${i}`, { questions: 1 }));
-    const { shown, hiddenWaiting } = railBots(many, null, 8);
-    expect(shown).toHaveLength(8);
-    expect(hiddenWaiting).toBe(2);
   });
 
   it("badges the favicon without loading other files", () => {

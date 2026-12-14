@@ -141,7 +141,7 @@ describe("skill page", () => {
   it("asks in the shared confirm dialog before deleting, and Cancel keeps the skill", async () => {
     api.delete("/skills/:id", () => ({ deleted: true }));
     renderSkillDetail();
-    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete skill" }));
 
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Delete skill?")).toBeTruthy();
@@ -152,7 +152,7 @@ describe("skill page", () => {
     await settle();
     expect(api.sent("DELETE", "/skills/s1")).toHaveLength(0);
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete skill" }));
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
     );
@@ -177,7 +177,7 @@ describe("connection page", () => {
     api.delete("/connections/:id", () => ({ deleted: true }));
     api.post("/vault/step-up", () => ({ token: "step-up-1", expiresAt: Date.now() + 300_000 }));
     renderConnectionDetail();
-    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    await user.click(await screen.findByRole("button", { name: "Remove connection" }));
 
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Remove connection?")).toBeTruthy();

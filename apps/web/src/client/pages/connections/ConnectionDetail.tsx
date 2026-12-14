@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
-import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Button } from "@groot/ui/button";
 import { ErrorState } from "@groot/ui/empty-state";
 import { useConfirm } from "@groot/ui/primitives";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { monoClass } from "@groot/ui/typography";
-import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { connectionAuth } from "../../lib/connection-auth";
 import { useConnection, useConnectionMutations, useSetConnection } from "../../queries/connections";
@@ -21,7 +17,7 @@ import {
 } from "../../components/connections/connection-status";
 import { ConnectionStatusCard } from "./detail/ConnectionStatusCard";
 import { ConnectionToolsSection } from "./detail/ConnectionToolsSection";
-import { ConnectionDangerZone, removeConnectionWarning } from "./detail/RemoveConnection";
+import { removeConnectionWarning } from "./detail/RemoveConnection";
 
 export function ConnectionDetail({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -146,18 +142,14 @@ export function ConnectionDetail({ id }: { id: string }) {
 
   if (resource.status === "failed") {
     return (
-      <PageLayout title="Connections" maxWidth="4xl" backTo="/connections">
+      <PageLayout title="Connections" backTo="/connections">
         <ErrorState
           title="Couldn't load connection"
           description={resource.loadError}
           action={
-            <>
-              <Button variant="outline" render={<Link to="/connections" />}>
-                <ArrowLeft className="size-4" />
-                Back to connections
-              </Button>
-              <Button onClick={() => void refresh()}>Retry</Button>
-            </>
+            <Button variant="outline" size="sm" onClick={() => void refresh()}>
+              Retry
+            </Button>
           }
         />
       </PageLayout>
@@ -166,27 +158,16 @@ export function ConnectionDetail({ id }: { id: string }) {
 
   if (connection === null) {
     return (
-      <PageLayout title="Connections" maxWidth="4xl" backTo="/connections">
+      <PageLayout title="Connections" backTo="/connections">
         <SkeletonList />
       </PageLayout>
     );
   }
 
-  const breadcrumb = (
-    <Breadcrumbs page={connection.name}>
-      <Link to="/connections">Connections</Link>
-    </Breadcrumbs>
-  );
-
   return (
     <PageLayout
       title={connection.name}
-      description={
-        <span className={cn(monoClass, "break-all text-muted-foreground")}>{connection.url}</span>
-      }
       titleAdornment={<ConnectionStatusBadge status={connection.status} />}
-      breadcrumb={breadcrumb}
-      maxWidth="4xl"
       backTo="/connections"
     >
       <ConnectionStatusCard
@@ -213,11 +194,17 @@ export function ConnectionDetail({ id }: { id: string }) {
         emptyDescription="Create a bot to use these tools."
       />
 
-      <ConnectionDangerZone
-        connection={connection}
-        removing={removing}
-        onRemove={() => void remove()}
-      />
+      <div className="border-t border-border pt-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2.5 text-destructive hover:text-destructive"
+          disabled={removing}
+          onClick={() => void remove()}
+        >
+          Remove connection
+        </Button>
+      </div>
     </PageLayout>
   );
 }

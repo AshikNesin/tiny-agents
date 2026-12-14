@@ -1,6 +1,7 @@
-import { type ComponentProps, useState } from "react";
-import { Hand, KeyRound } from "lucide-react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Button } from "@groot/ui/button";
+import { Card, CardDescription, CardTitle } from "@groot/ui/card";
+import { cn } from "@groot/ui/lib/utils";
 import { gatedCall } from "@tiny-agents/agent/wire";
 import type { ChatToolCall } from "../../lib/chat-types";
 import {
@@ -12,19 +13,28 @@ import {
 import { type OwnerActions, showLivePanel, useOwnerDecision } from "../../lib/owner-actions";
 import { useCredentialRequest } from "../../queries/vault";
 import { CredentialRequestForm } from "../vault/CredentialRequestForm";
-import { Spinner } from "../ui/spinner";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@groot/ui/item";
+
+function DecisionCard({ className, ...props }: ComponentProps<typeof Card>) {
+  return (
+    <Card
+      className={cn("w-full max-w-xl gap-3 rounded-2xl border border-border p-4 ring-0", className)}
+      {...props}
+    />
+  );
+}
+
+function DecisionActions({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
+}
+
+const PAYLOAD =
+  "bg-muted/50 border-border max-h-64 overflow-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap";
 
 function DecisionButton({
   pending,
   ...props
 }: ComponentProps<typeof Button> & { pending: boolean }) {
-  return (
-    <Button size="xs" aria-busy={pending || undefined} {...props}>
-      {pending && <Spinner className="size-3" aria-hidden />}
-      {props.children}
-    </Button>
-  );
+  return <Button size="sm" aria-busy={pending || undefined} {...props} />;
 }
 
 export function ApprovalCard({
@@ -56,53 +66,46 @@ export function ApprovalCard({
     );
   const text = approvalText(call, botName, labels);
   return (
-    <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg">
-      <ItemContent>
-        <ItemTitle>{text.title}</ItemTitle>
-        {text.facts && (
-          <dl className="space-y-0.5 text-xs">
-            {text.facts.map((fact) => (
-              <div key={fact.label} className="flex gap-1.5">
-                <dt className="text-muted-foreground shrink-0">{fact.label}</dt>
-                <dd className="min-w-0 break-words whitespace-pre-wrap">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {text.foldedPayload !== undefined ? (
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => setShowFull((v) => !v)}
-              className="text-muted-foreground hover:text-foreground text-xs font-medium underline underline-offset-4"
-              aria-expanded={showFull}
-            >
-              {showFull ? "Read less" : "Read more"}
-            </button>
-            {showFull && (
-              <pre className="bg-muted max-h-64 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">
-                {text.foldedPayload}
-              </pre>
-            )}
-          </div>
-        ) : null}
-        <ItemDescription>Nothing runs until you answer.</ItemDescription>
-      </ItemContent>
-      <ItemActions className="flex flex-col items-stretch gap-1.5">
+    <DecisionCard>
+      <CardTitle>{text.title}</CardTitle>
+      {text.facts && (
+        <dl className="space-y-0.5 text-[13px]">
+          {text.facts.map((fact) => (
+            <div key={fact.label} className="flex gap-1.5">
+              <dt className="text-muted-foreground shrink-0">{fact.label}</dt>
+              <dd className="min-w-0 break-words whitespace-pre-wrap">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {text.foldedPayload !== undefined ? (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowFull((v) => !v)}
+            className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+            aria-expanded={showFull}
+          >
+            {showFull ? "Read less" : "Read more"}
+          </button>
+          {showFull && <pre className={PAYLOAD}>{text.foldedPayload}</pre>}
+        </div>
+      ) : null}
+      <DecisionActions>
         <DecisionButton
-          pending={pending === "deny"}
-          disabled={busy}
-          onClick={() => decide("deny", "denied")}
-        >
-          Deny
-        </DecisionButton>
-        <DecisionButton
-          variant="outline"
           pending={pending === "approve"}
           disabled={busy}
           onClick={() => decide("approve", "approved")}
         >
           Approve
+        </DecisionButton>
+        <DecisionButton
+          variant="outline"
+          pending={pending === "deny"}
+          disabled={busy}
+          onClick={() => decide("deny", "denied")}
+        >
+          Deny
         </DecisionButton>
         <DecisionButton
           variant="ghost"
@@ -122,8 +125,8 @@ export function ApprovalCard({
         >
           Allow for every bot
         </DecisionButton>
-      </ItemActions>
-    </Item>
+      </DecisionActions>
+    </DecisionCard>
   );
 }
 
@@ -141,29 +144,12 @@ export function VaultApprovalCard({
     run(() => actions.decideApproval(call.taskId, decision, { grant }), key);
   const text = vaultApprovalText(call, botName);
   return (
-    <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg">
-      <ItemContent>
-        <ItemTitle>
-          <KeyRound className="size-4" />
-          {text.title}
-        </ItemTitle>
-        {text.command !== undefined && (
-          <pre className="bg-muted max-h-40 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">
-            {text.command}
-          </pre>
-        )}
-        <ItemDescription>{text.description}</ItemDescription>
-      </ItemContent>
-      <ItemActions className="flex flex-col items-stretch gap-1.5">
+    <DecisionCard>
+      <CardTitle>{text.title}</CardTitle>
+      {text.command !== undefined && <pre className={PAYLOAD}>{text.command}</pre>}
+      <CardDescription className="text-[13px]">{text.description}</CardDescription>
+      <DecisionActions>
         <DecisionButton
-          pending={pending === "deny"}
-          disabled={busy}
-          onClick={() => decide("deny", "denied")}
-        >
-          Deny
-        </DecisionButton>
-        <DecisionButton
-          variant="outline"
           pending={pending === "approve"}
           disabled={busy}
           onClick={() => decide("approve", "approved")}
@@ -172,7 +158,7 @@ export function VaultApprovalCard({
         </DecisionButton>
         {call.vault.grantable && (
           <DecisionButton
-            variant="ghost"
+            variant="outline"
             pending={pending === "grant"}
             disabled={busy}
             onClick={() => decide("grant", "approved", true)}
@@ -181,8 +167,16 @@ export function VaultApprovalCard({
             For this chat
           </DecisionButton>
         )}
-      </ItemActions>
-    </Item>
+        <DecisionButton
+          variant="ghost"
+          pending={pending === "deny"}
+          disabled={busy}
+          onClick={() => decide("deny", "denied")}
+        >
+          Deny
+        </DecisionButton>
+      </DecisionActions>
+    </DecisionCard>
   );
 }
 
@@ -200,22 +194,17 @@ export function CredentialRequestCard({
   const resource = useCredentialRequest(call.taskId);
   const request = resource.latest ?? null;
   return (
-    <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg" data-testid="credential-card">
-      <ItemContent className="gap-3">
-        <ItemTitle>
-          <KeyRound className="size-4" />
-          {text.title}
-        </ItemTitle>
-        <ItemDescription>{call.credentials.purpose}</ItemDescription>
-        {request ? (
-          <CredentialRequestForm taskId={call.taskId} request={request} />
-        ) : (
-          <ItemDescription>
-            {resource.status === "failed" ? resource.loadError : "Loading…"}
-          </ItemDescription>
-        )}
-      </ItemContent>
-    </Item>
+    <DecisionCard data-testid="credential-card">
+      <CardTitle>{text.title}</CardTitle>
+      <CardDescription className="text-[13px]">{call.credentials.purpose}</CardDescription>
+      {request ? (
+        <CredentialRequestForm taskId={call.taskId} request={request} />
+      ) : (
+        <CardDescription className="text-[13px]">
+          {resource.status === "failed" ? resource.loadError : "Loading…"}
+        </CardDescription>
+      )}
+    </DecisionCard>
   );
 }
 
@@ -230,24 +219,19 @@ export function TakeoverCard({
 }) {
   const { busy, run } = useOwnerDecision("Failed to hand the computer back", { settle: false });
   return (
-    <Item className="border-primary/40 bg-primary/5 my-1 max-w-lg" data-testid="takeover-card">
-      <ItemContent>
-        <ItemTitle>
-          <Hand className="size-4" />
-          {botName} needs you on the computer
-        </ItemTitle>
-        <ItemDescription>
-          {call.takeover.reason} You have control; {botName} waits and takes no screenshots until
-          you are done.
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions className="flex flex-col items-stretch gap-1.5">
-        <Button size="xs" onClick={() => showLivePanel("computer")}>
+    <DecisionCard data-testid="takeover-card">
+      <CardTitle>{botName} needs you on the computer</CardTitle>
+      <CardDescription className="text-[13px]">
+        {call.takeover.reason} You have control; {botName} waits and takes no screenshots until you
+        are done.
+      </CardDescription>
+      <DecisionActions>
+        <Button size="sm" onClick={() => showLivePanel("computer")}>
           Open computer
         </Button>
         {actions.handBackComputer && (
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             disabled={busy}
             onClick={() => run(() => actions.handBackComputer!())}
@@ -255,7 +239,7 @@ export function TakeoverCard({
             I'm done
           </Button>
         )}
-      </ItemActions>
-    </Item>
+      </DecisionActions>
+    </DecisionCard>
   );
 }

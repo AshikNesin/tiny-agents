@@ -1,7 +1,7 @@
 import { splitToolPicks } from "../../../shared/tool-picks";
 import { sentToolName } from "../../lib/slash-menu";
 import { useState } from "react";
-import { GitBranch, GitPullRequest, MessageSquare, Wrench } from "lucide-react";
+import { GitBranch, GitPullRequest } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { USER_PILL } from "../../components/ui/transcript-parts";
@@ -14,12 +14,16 @@ import {
 } from "../../../shared/code-messages";
 import { Images } from "./ToolOutput";
 
+const BUBBLE = cn(USER_PILL, "max-w-[80%] rounded-[18px] whitespace-pre-wrap");
+const CARD =
+  "bg-bubble-user text-bubble-user-foreground w-full max-w-[80%] overflow-hidden rounded-[18px] text-sm";
+
 export function Attachments({ assets, instanceId }: { assets: AssetRef[]; instanceId: string }) {
   if (assets.length === 0) return null;
   const images = assets.filter((a) => a.image);
   const files = assets.filter((a) => !a.image);
   return (
-    <div className="flex max-w-[85%] flex-col items-end gap-1">
+    <div className="flex max-w-[80%] flex-col items-end gap-1">
       <Images assets={images} instanceId={instanceId} />
       {files.map((a) => (
         <a
@@ -87,9 +91,8 @@ export function UserText({ text: sent }: { text: string }) {
           {picks.tools.map((name) => (
             <li
               key={name}
-              className="bg-muted text-muted-foreground flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
+              className="bg-muted text-muted-foreground flex h-5 items-center rounded-md px-1.5 text-xs"
             >
-              <Wrench className="size-3" aria-hidden />
               {sentToolName(name)}
             </li>
           ))}
@@ -106,20 +109,11 @@ function MessageText({ text }: { text: string }) {
   if (autofix) return <AutofixCard kind={autofix.kind} items={autofix.items} text={text} />;
   const review = parseReviewMessage(text);
   if (!review) {
-    return (
-      <div
-        className={cn(
-          USER_PILL,
-          "max-w-[85%] rounded-xl text-sm leading-[22px] whitespace-pre-wrap",
-        )}
-      >
-        {text}
-      </div>
-    );
+    return <div className={BUBBLE}>{text}</div>;
   }
   return (
     <>
-      <div className="flex w-full max-w-[85%] flex-col gap-1.5">
+      <div className="flex w-full flex-col items-end gap-1">
         {review.comments.map((comment) => (
           <SentCommentCard
             key={`${comment.path}:${comment.lines}:${comment.body}`}
@@ -127,16 +121,7 @@ function MessageText({ text }: { text: string }) {
           />
         ))}
       </div>
-      {review.message && (
-        <div
-          className={cn(
-            USER_PILL,
-            "max-w-[85%] rounded-xl text-sm leading-[22px] whitespace-pre-wrap",
-          )}
-        >
-          {review.message}
-        </div>
-      )}
+      {review.message && <div className={BUBBLE}>{review.message}</div>}
     </>
   );
 }
@@ -153,18 +138,14 @@ function AutofixCard({
   const [open, setOpen] = useState(false);
   const title = kind === "final" ? "Auto-fix final check" : "Auto-fix pass";
   return (
-    <article
-      aria-label={title}
-      className="ring-foreground/10 bg-card w-full max-w-[85%] overflow-hidden rounded-xl text-sm ring-1"
-    >
-      <header className="flex items-center gap-1.5 px-3 pt-2 text-xs">
-        <Wrench className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+    <article aria-label={title} className={CARD}>
+      <header className="flex items-center gap-1.5 px-3.5 pt-2 text-xs">
         <span className="font-medium">{title}</span>
         <span className="flex-1" />
         <Button
           size="xs"
           variant="ghost"
-          className="text-muted-foreground -mr-1.5"
+          className="text-muted-foreground -mr-2"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
         >
@@ -172,7 +153,7 @@ function AutofixCard({
         </Button>
       </header>
       {items.length > 0 ? (
-        <ul className="space-y-0.5 px-3 pt-1 pb-2">
+        <ul className="space-y-0.5 px-3.5 pt-1 pb-2.5">
           {items.map((item) => (
             <li key={item.id} className="truncate" title={item.title}>
               {item.title}
@@ -180,7 +161,7 @@ function AutofixCard({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground px-3 pt-1 pb-2">
+        <p className="text-muted-foreground px-3.5 pt-1 pb-2.5">
           {kind === "final"
             ? "A last review of the whole change, now that the checks are green."
             : "Fix what the checks and reviewers report."}
@@ -189,7 +170,7 @@ function AutofixCard({
       {open && (
         <pre
           className={cn(
-            "text-muted-foreground border-border max-h-96 overflow-y-auto border-t px-3 py-2 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]",
+            "text-muted-foreground border-border max-h-96 overflow-y-auto border-t px-3.5 py-2 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]",
             monoClass,
           )}
         >
@@ -202,27 +183,22 @@ function AutofixCard({
 
 function SentCommentCard({ comment }: { comment: SentComment }) {
   return (
-    <article className="ring-foreground/10 bg-card overflow-hidden rounded-xl text-sm ring-1">
-      <header className="text-muted-foreground flex items-center gap-1.5 px-3 pt-2 text-xs">
-        <MessageSquare className="size-3.5 shrink-0" aria-hidden />
-        <span className={cn("min-w-0 truncate", monoClass)}>
-          {comment.path}:{comment.lines}
-          {comment.old && " (removed)"}
-        </span>
-      </header>
+    <article className={cn(CARD, "px-3.5 py-2")}>
+      <p className={cn("text-muted-foreground truncate text-xs", monoClass)}>
+        {comment.path}:{comment.lines}
+        {comment.old && " (removed)"}
+      </p>
       {comment.quote && (
         <pre
           className={cn(
-            "text-muted-foreground border-border mx-3 mt-1.5 line-clamp-4 border-l-2 pl-2 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]",
+            "text-muted-foreground border-border mt-1.5 line-clamp-4 border-l-2 pl-2 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]",
             monoClass,
           )}
         >
           {comment.quote}
         </pre>
       )}
-      <p className="px-3 pt-1.5 pb-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {comment.body}
-      </p>
+      <p className="pt-1.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{comment.body}</p>
     </article>
   );
 }

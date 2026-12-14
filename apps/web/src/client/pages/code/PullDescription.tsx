@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Textarea, metaLabelClass, monoClass } from "@groot/ui";
+import { Button, Textarea, metaLabelClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
@@ -49,7 +48,6 @@ export function Description({
             aria-label="Edit description"
             className="text-muted-foreground"
           >
-            <Pencil />
             Edit
           </Button>
         )}
@@ -71,7 +69,7 @@ export function Description({
             rows={12}
             aria-label="Description"
             placeholder="Describe the change (markdown)"
-            className={cn("min-h-40 text-xs", monoClass)}
+            className="min-h-40 font-mono text-xs"
           />
           <div className="flex items-center justify-end gap-1.5">
             <Button size="sm" variant="ghost" onClick={() => setDraft(null)} disabled={saving}>
@@ -90,7 +88,7 @@ export function Description({
           </div>
         </div>
       ) : shown ? (
-        <div className="chat-md code-md min-w-0 text-sm [overflow-wrap:anywhere] [&_h1]:text-base [&_h2]:text-sm [&_h3]:text-sm">
+        <div className="chat-md code-md min-w-0 text-sm [overflow-wrap:anywhere] [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-sm">
           <Markdown>{shown}</Markdown>
         </div>
       ) : (

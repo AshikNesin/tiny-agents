@@ -32,8 +32,8 @@ export function ScheduleJobDialog({ schedule, trigger }: Props) {
       <DialogTrigger
         render={
           trigger ?? (
-            <Button variant="outline">
-              <CalendarIcon className="size-4" />
+            <Button variant="ghost" size="sm">
+              <CalendarIcon />
               <span className="hidden md:inline">Schedule</span>
             </Button>
           )

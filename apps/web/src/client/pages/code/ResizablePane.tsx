@@ -50,21 +50,32 @@ function useStoredWidth(key: string) {
   return [width, change] as const;
 }
 
-export function ProjectSidePane({
+const THREAD_PANEL: PanelLimits = {
+  key: "code:thread-panel-width",
+  side: "right",
+  min: 360,
+  keep: 420,
+};
+
+function SidePane({
+  limits,
+  id,
+  label,
   children,
-  className,
 }: {
+  limits: PanelLimits;
+  id: string;
+  label: string;
   children: ReactNode;
-  className?: string;
 }) {
-  const [width, setWidth] = useStoredWidth(PROJECT_PANEL.key);
+  const [width, setWidth] = useStoredWidth(limits.key);
   const panelRef = useRef<HTMLElement>(null);
   return (
     <>
       <PanelResizer
-        limits={PROJECT_PANEL}
-        label="Resize project panel"
-        controls="code-project-panel"
+        limits={limits}
+        label={`Resize ${label.toLowerCase()}`}
+        controls={id}
         className="lg:block"
         panelRef={panelRef}
         width={width}
@@ -72,20 +83,35 @@ export function ProjectSidePane({
       />
       <aside
         ref={panelRef}
-        id="code-project-panel"
-        aria-label="Project panel"
+        id={id}
+        aria-label={label}
         className={cn(
           "bg-background flex w-full min-w-0 flex-col",
-          width === null ? "lg:w-[44%] lg:max-w-2xl" : "lg:w-(--project-panel-width)",
-          className,
+          width === null ? "lg:w-[46%] lg:max-w-2xl" : "lg:w-(--side-pane-width)",
         )}
         style={
-          width === null ? undefined : ({ "--project-panel-width": `${width}px` } as CSSProperties)
+          width === null ? undefined : ({ "--side-pane-width": `${width}px` } as CSSProperties)
         }
       >
         {children}
       </aside>
     </>
+  );
+}
+
+export function ProjectSidePane({ children }: { children: ReactNode }) {
+  return (
+    <SidePane limits={PROJECT_PANEL} id="code-project-panel" label="Project panel">
+      {children}
+    </SidePane>
+  );
+}
+
+export function ThreadSidePane({ children }: { children: ReactNode }) {
+  return (
+    <SidePane limits={THREAD_PANEL} id="code-thread-panel" label="Thread panel">
+      {children}
+    </SidePane>
   );
 }
 
@@ -190,7 +216,7 @@ function PanelResizer({
     >
       <span
         aria-hidden
-        className="bg-muted-foreground/50 pointer-events-none absolute top-1/2 left-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging]:opacity-100"
+        className="bg-ring pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[dragging]:opacity-100"
       />
     </div>
   );

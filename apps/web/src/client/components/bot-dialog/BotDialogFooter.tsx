@@ -42,7 +42,7 @@ export function BotDialogFooter({
       {bot && (
         <Button
           variant="ghost"
-          className="text-destructive hover:text-destructive max-sm:hidden"
+          className="text-destructive hover:text-destructive sm:-ml-2"
           onClick={onAskDelete}
           disabled={saving}
         >

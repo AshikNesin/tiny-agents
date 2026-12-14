@@ -241,7 +241,7 @@ describe("a task's page", () => {
     mount();
 
     await user.type(
-      await screen.findByPlaceholderText("Reply to Travel"),
+      await screen.findByPlaceholderText("Reply to this task"),
       "Make it the 11am{Enter}",
     );
 
@@ -281,7 +281,7 @@ describe("a task's page", () => {
     const user = userEvent.setup();
     mount();
 
-    const box = await screen.findByPlaceholderText("Reply to Travel");
+    const box = await screen.findByPlaceholderText("Reply to this task");
     await user.upload(
       screen.getByLabelText("Attach files"),
       new File(["pdf"], "ticket.pdf", { type: "application/pdf" }),
@@ -370,14 +370,14 @@ describe("a task's page", () => {
     mount();
 
     const engine = await screen.findByRole("combobox", { name: "Where code runs" });
-    expect(engine).toHaveTextContent("Code: bot picks");
+    expect(engine).toHaveTextContent("The bot picks");
     await user.click(engine);
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "Code: bot picks",
-      "Code: here",
-      "Code: T3 Code",
+      "The bot picks",
+      "Here",
+      "T3 Code",
     ]);
-    await user.click(await screen.findByRole("option", { name: "Code: T3 Code" }));
+    await user.click(await screen.findByRole("option", { name: "T3 Code" }));
 
     await waitFor(() =>
       expect(api.sent("PATCH", "/tasks/t9").map((request) => request.body)).toEqual([

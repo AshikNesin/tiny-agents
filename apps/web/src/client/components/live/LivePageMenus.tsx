@@ -67,7 +67,7 @@ export function AppsMenu({
           />
         }
       >
-        <AppWindow className="size-3.5" />
+        <AppWindow className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
         <DropdownMenuLabel>Open an app</DropdownMenuLabel>
@@ -113,7 +113,7 @@ export function KeysMenu({
           />
         }
       >
-        <Keyboard className="size-3.5" />
+        <Keyboard className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel>Send to the desktop</DropdownMenuLabel>

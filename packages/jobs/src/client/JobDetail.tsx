@@ -1,6 +1,5 @@
 import { Button } from "@groot/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@groot/ui/card";
-import { Breadcrumbs } from "@groot/ui/breadcrumb";
+import { Section } from "@groot/shell/components/layout/Section";
 import { ErrorState } from "@groot/ui/empty-state";
 import { Skeleton } from "@groot/ui/loading-skeleton";
 import { DataField, DataFields } from "@groot/ui/display";
@@ -15,7 +14,7 @@ import { JobOverview } from "./components/JobOverview";
 import { JobDetailSkeleton } from "./components/skeletons";
 import { useJobDetail } from "./useJobDetail";
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 export function JobDetail() {
   const navigate = useNavigate();
@@ -23,7 +22,7 @@ export function JobDetail() {
 
   if (loading) {
     return (
-      <PageContainer maxWidth="5xl">
+      <PageContainer maxWidth="5xl" className="px-4 pt-6 sm:px-6">
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <Skeleton className="h-4 w-10" />
           <ChevronRight className="size-3.5" />
@@ -38,9 +37,9 @@ export function JobDetail() {
 
   if (!job) {
     return (
-      <PageContainer maxWidth="5xl">
-        <Button variant="ghost" onClick={() => navigate("/jobs")} className="mb-4 -ml-2">
-          <ArrowLeft className="size-4" />
+      <PageContainer maxWidth="5xl" className="px-4 pt-6 sm:px-6">
+        <Button variant="ghost" size="sm" onClick={() => navigate("/jobs")} className="mb-4 -ml-2">
+          <ArrowLeft />
           Back to Jobs
         </Button>
         <ErrorState
@@ -53,19 +52,13 @@ export function JobDetail() {
 
   const actions = <JobActions job={job} onDeleted={() => navigate("/jobs")} />;
 
-  const breadcrumb = (
-    <Breadcrumbs page={job.name}>
-      <Link to="/jobs">Jobs</Link>
-    </Breadcrumbs>
-  );
-
   return (
     <PageLayout
       maxWidth="5xl"
       title={job.name}
       titleAdornment={<StatusBadge status={job.state} />}
       description={<span className="truncate font-mono text-xs">{job.id}</span>}
-      breadcrumb={breadcrumb}
+      backTo="/jobs"
       actions={actions}
     >
       <JobOverview job={job} />
@@ -75,31 +68,21 @@ export function JobDetail() {
       {job.output != null && <JobJsonBlock label="Output" value={job.output} />}
 
       {job.error && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-destructive">Error</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-destructive/10 p-4 text-xs text-destructive">
-              {job.error}
-            </pre>
-          </CardContent>
-        </Card>
+        <Section title="Error">
+          <pre className="overflow-x-auto rounded-lg bg-destructive/10 p-3 text-xs whitespace-pre-wrap text-destructive">
+            {job.error}
+          </pre>
+        </Section>
       )}
 
       {job.singletonKey && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Singleton</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DataFields columns={2}>
-              <DataField label="Key" valueClassName={monoClass}>
-                {job.singletonKey}
-              </DataField>
-            </DataFields>
-          </CardContent>
-        </Card>
+        <Section title="Singleton">
+          <DataFields columns={2}>
+            <DataField label="Key" valueClassName={monoClass}>
+              {job.singletonKey}
+            </DataField>
+          </DataFields>
+        </Section>
       )}
 
       <JobLogs logs={logs} />

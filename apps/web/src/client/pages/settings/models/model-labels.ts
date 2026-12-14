@@ -1,4 +1,3 @@
-import type { StatusVariant } from "@groot/ui/status-badge";
 import type { Account, ModelRole, ProviderKind } from "../../../../shared/api/models";
 
 export const KIND_LABEL: Record<ProviderKind, string> = {
@@ -21,19 +20,21 @@ export const KINDS: Exclude<ProviderKind, "faux" | "plugin">[] = [
   "claude-plan",
 ];
 
-export function accountStatus(account: Account): { variant: StatusVariant; label: string } {
-  if (!account.enabled) return { variant: "cancelled", label: "Disabled" };
+type StatusTone = "success" | "warning" | "destructive" | "muted";
+
+export function accountStatus(account: Account): { tone: StatusTone; label: string } {
+  if (!account.enabled) return { tone: "muted", label: "Disabled" };
   switch (account.status) {
     case "ok":
-      return { variant: "success", label: "Connected" };
+      return { tone: "success", label: "Connected" };
     case "key_rejected":
-      return { variant: "failed", label: "Key rejected" };
+      return { tone: "destructive", label: "Key rejected" };
     case "unreachable":
-      return { variant: "failed", label: "Unreachable" };
+      return { tone: "destructive", label: "Unreachable" };
     case "locked":
-      return { variant: "warning", label: "Locked: re-enter key" };
+      return { tone: "warning", label: "Locked: re-enter key" };
     default:
-      return { variant: "pending", label: "Not checked" };
+      return { tone: "muted", label: "Not checked" };
   }
 }
 

@@ -1,10 +1,8 @@
-import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
 import type { Bot } from "../../../shared/api/bots";
 import { SYSTEM_PROMPT_MAX, type BotDraft } from "../../lib/bot-draft";
-import { BotAvatar } from "../BotAvatar";
 
 export function ProfileSection({
   bot,
@@ -12,38 +10,31 @@ export function ProfileSection({
   edit,
   nameError,
   onNameEdited,
-  saving,
-  onDelete,
 }: {
   bot: Bot | null | undefined;
   draft: BotDraft;
   edit: <K extends keyof BotDraft>(key: K, value: BotDraft[K]) => void;
   nameError: string | null;
   onNameEdited: () => void;
-  saving: boolean;
-  onDelete: () => void;
 }) {
   const { name, description, systemPrompt } = draft;
   return (
     <>
-      <div className="grid gap-1.5">
+      <div className="space-y-1.5">
         <Label htmlFor="bot-name">Name</Label>
-        <div className="flex items-center gap-3">
-          <BotAvatar name={name || "Bot"} className="size-10 shrink-0" />
-          <Input
-            id="bot-name"
-            value={name}
-            onChange={(e) => {
-              edit("name", e.target.value);
-              onNameEdited();
-            }}
-            placeholder="e.g. Research helper"
-            maxLength={100}
-            autoFocus={!bot}
-            aria-invalid={nameError !== null}
-            aria-describedby={nameError ? "bot-name-error" : undefined}
-          />
-        </div>
+        <Input
+          id="bot-name"
+          value={name}
+          onChange={(e) => {
+            edit("name", e.target.value);
+            onNameEdited();
+          }}
+          placeholder="e.g. Research helper"
+          maxLength={100}
+          autoFocus={!bot}
+          aria-invalid={nameError !== null}
+          aria-describedby={nameError ? "bot-name-error" : undefined}
+        />
         {nameError && (
           <p id="bot-name-error" className="text-xs text-destructive">
             {nameError}
@@ -51,7 +42,7 @@ export function ProfileSection({
         )}
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="space-y-1.5">
         <Label htmlFor="bot-description">Description</Label>
         <Input
           id="bot-description"
@@ -62,7 +53,7 @@ export function ProfileSection({
         />
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="space-y-1.5">
         <Label htmlFor="bot-prompt">Instructions</Label>
         <Textarea
           id="bot-prompt"
@@ -79,22 +70,6 @@ export function ProfileSection({
           </p>
         )}
       </div>
-
-      {bot && (
-        <div className="border-border/60 flex items-center gap-3 border-t pt-4 sm:hidden">
-          <p className="text-muted-foreground min-w-0 flex-1 text-xs">
-            Deletes the bot and its chat history.
-          </p>
-          <Button
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
-            onClick={onDelete}
-            disabled={saving}
-          >
-            Delete bot
-          </Button>
-        </div>
-      )}
     </>
   );
 }

@@ -61,7 +61,7 @@ function composeKey(key: PanelKey, ctrl: boolean, alt: boolean): string {
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 const keyClass =
-  "flex h-8 min-h-8 items-center justify-center rounded-md px-1 font-mono text-[11px] text-muted-foreground select-none hover:bg-muted hover:text-foreground active:bg-muted active:text-foreground md:min-w-8";
+  "flex h-8 min-w-9 shrink-0 items-center justify-center rounded-lg border border-border px-2 font-mono text-xs text-muted-foreground select-none hover:bg-muted hover:text-foreground active:bg-muted active:text-foreground";
 
 function KeyButton({ spec, onPress }: { spec: PanelKey; onPress: () => void }) {
   const Icon = spec.icon;
@@ -79,12 +79,12 @@ function KeyButton({ spec, onPress }: { spec: PanelKey; onPress: () => void }) {
   );
 }
 
+const ALL_KEYS = [...NAV_KEYS, ...CONTROL_KEYS, ...SYMBOL_KEYS];
+
 export function TerminalKeysPanel({
   getControls,
-  onCollapse,
 }: {
   getControls: () => TerminalControls | undefined;
-  onCollapse: () => void;
 }) {
   const [ctrl, setCtrl] = useState(false);
   const [alt, setAlt] = useState(false);
@@ -124,54 +124,24 @@ export function TerminalKeysPanel({
   return (
     <aside
       aria-label="Terminal keys"
-      className={cn(
-        "absolute inset-y-1 right-1 z-10 flex w-28 flex-col rounded-lg bg-background/80 backdrop-blur-sm",
-        "md:static md:z-auto md:w-44 md:shrink-0 md:rounded-none md:border-l md:border-border/50 md:bg-transparent md:backdrop-blur-none",
-      )}
+      className="flex shrink-0 items-center gap-1 overflow-x-auto border-t px-2 py-1.5 sm:px-3"
       data-testid="terminal-keys-panel"
     >
-      <div className="flex h-7 shrink-0 items-center justify-end px-0.5">
-        <button
-          type="button"
-          aria-label="Hide keys panel"
-          onClick={onCollapse}
-          className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          data-testid="terminal-keys-collapse"
-        >
-          <ChevronRight className="size-3.5" />
-        </button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-0.5 pt-0 md:p-1.5 md:pt-0">
-        <div className="grid grid-cols-3 gap-1">
-          {modifier(ctrl, () => setCtrl((on) => !on), "ctrl", "terminal-key-ctrl")}
-          {modifier(alt, () => setAlt((on) => !on), "alt", "terminal-key-alt")}
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {NAV_KEYS.map((key) => (
-            <KeyButton key={key.testid} spec={key} onPress={() => press(key)} />
-          ))}
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {CONTROL_KEYS.map((key) => (
-            <KeyButton key={key.testid} spec={key} onPress={() => press(key)} />
-          ))}
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {SYMBOL_KEYS.map((key) => (
-            <KeyButton key={key.testid} spec={key} onPress={() => press(key)} />
-          ))}
-          <button
-            type="button"
-            aria-label="Paste from your clipboard"
-            onMouseDown={keepFocus}
-            onClick={() => void paste()}
-            className={keyClass}
-            data-testid="terminal-key-paste"
-          >
-            <Clipboard className="size-3.5" />
-          </button>
-        </div>
-      </div>
+      {modifier(ctrl, () => setCtrl((on) => !on), "ctrl", "terminal-key-ctrl")}
+      {modifier(alt, () => setAlt((on) => !on), "alt", "terminal-key-alt")}
+      {ALL_KEYS.map((key) => (
+        <KeyButton key={key.testid} spec={key} onPress={() => press(key)} />
+      ))}
+      <button
+        type="button"
+        aria-label="Paste from your clipboard"
+        onMouseDown={keepFocus}
+        onClick={() => void paste()}
+        className={keyClass}
+        data-testid="terminal-key-paste"
+      >
+        <Clipboard className="size-3.5" />
+      </button>
     </aside>
   );
 }

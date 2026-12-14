@@ -1,27 +1,14 @@
 import { Kbd } from "../../components/keys";
 import { useState } from "react";
-import {
-  Archive,
-  ExternalLink,
-  GitMerge,
-  GitPullRequest,
-  GitPullRequestDraft,
-  Link2,
-  MoreHorizontal,
-  RefreshCw,
-  ScanEye,
-  Upload,
-  X,
-} from "lucide-react";
+import { ExternalLink, GitPullRequest, Link2, MoreHorizontal, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button, EmptyState, Input, metaLabelClass, monoClass } from "@groot/ui";
+import { Button, EmptyState, ErrorState, Input, metaLabelClass, monoClass } from "@groot/ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
-import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { usePullActions, useThreadPulls } from "../../lib/code/use-thread-pulls";
@@ -89,7 +76,6 @@ export function PullPanel({
         className="w-28"
       />
       <Button type="submit" variant="outline" disabled={busy !== null || !linkNumber}>
-        <Link2 />
         Link
       </Button>
       <Button type="button" variant="ghost" onClick={() => setLinking(false)}>
@@ -122,20 +108,15 @@ export function PullPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="code-pr">
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 text-sm">
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pt-4 pb-10 text-sm">
         {pr && (
           <header className="space-y-1">
             <div className="flex min-h-7 items-center gap-2">
-              {pr.draft ? (
-                <GitPullRequestDraft className="text-muted-foreground size-4 shrink-0" />
-              ) : (
-                <GitPullRequest className="text-muted-foreground size-4 shrink-0" />
-              )}
               <a
                 href={pr.url}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium tabular-nums hover:underline"
+                className="text-muted-foreground text-xs tabular-nums hover:underline"
               >
                 #{pr.number}
               </a>
@@ -174,21 +155,18 @@ export function PullPanel({
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <h2 className="text-base leading-snug font-medium [overflow-wrap:anywhere]">
+            <h2 className="text-sm leading-snug font-medium [overflow-wrap:anywhere]">
               <a href={pr.url} target="_blank" rel="noreferrer" className="hover:underline">
                 {pr.title}
               </a>
             </h2>
-            <p
-              className={cn("text-muted-foreground truncate text-xs", monoClass)}
-              aria-label="Status"
-            >
+            <p className="text-muted-foreground truncate font-mono text-xs" aria-label="Status">
               {pr.headRef} → {pr.baseRef}
             </p>
           </header>
         )}
         {error ? (
-          <p className="text-destructive">{error}</p>
+          <ErrorState title="Can't read the pull request" description={error} />
         ) : !view ? (
           <div className="flex justify-center p-6">
             <Spinner />
@@ -202,11 +180,18 @@ export function PullPanel({
         ) : merged ? (
           <section className="space-y-3" aria-label="Merged">
             <div className="flex items-center gap-2">
-              <GitMerge className="text-primary size-4 shrink-0" aria-hidden />
-              <a href={merged.url} target="_blank" rel="noreferrer" className="hover:underline">
-                <span className="tabular-nums">#{merged.number}</span> {merged.title}
+              <a
+                href={merged.url}
+                target="_blank"
+                rel="noreferrer"
+                className="min-w-0 truncate font-medium hover:underline"
+              >
+                <span className="text-muted-foreground font-normal tabular-nums">
+                  #{merged.number}
+                </span>{" "}
+                {merged.title}
               </a>
-              <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[11px] font-medium">
+              <span className="bg-success/15 text-success inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium">
                 Merged
               </span>
               <span className="flex-1" />
@@ -217,8 +202,7 @@ export function PullPanel({
               {view.project.baseBranch}. The work is done.
             </p>
             {onArchive && (
-              <Button onClick={onArchive} data-testid="code-archive-merged">
-                <Archive />
+              <Button size="sm" onClick={onArchive} data-testid="code-archive-merged">
                 Archive thread
               </Button>
             )}
@@ -226,7 +210,6 @@ export function PullPanel({
         ) : stage?.kind === "landed" ? (
           <section className="space-y-3" aria-label="In main">
             <div className="flex items-center gap-2">
-              <GitMerge className="text-primary size-4 shrink-0" aria-hidden />
               <p className="min-w-0 flex-1">
                 <span className="font-medium">In {view.project.baseBranch} on GitHub.</span>{" "}
                 <span className="text-muted-foreground">
@@ -237,8 +220,7 @@ export function PullPanel({
               <RefreshButton onClick={reload} />
             </div>
             {onArchive && (
-              <Button onClick={onArchive} data-testid="code-archive-merged">
-                <Archive />
+              <Button size="sm" onClick={onArchive} data-testid="code-archive-merged">
                 Archive thread
               </Button>
             )}
@@ -246,7 +228,6 @@ export function PullPanel({
         ) : stage?.kind === "local" ? (
           <section className="space-y-3" aria-label="Merged on this machine">
             <div className="flex items-center gap-2">
-              <GitMerge className="text-muted-foreground size-4 shrink-0" aria-hidden />
               <p className="min-w-0 flex-1">
                 <span className="font-medium">Merged into {stage.base} on this machine.</span>{" "}
                 <span className="text-muted-foreground">
@@ -259,14 +240,16 @@ export function PullPanel({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
+                size="sm"
                 onClick={() => pulls.pushBase(stage.base)}
                 disabled={busy !== null}
                 data-testid="code-push-base"
               >
-                {busy === "pushBase" ? <Spinner /> : <Upload />}
+                {busy === "pushBase" && <Spinner />}
                 Push {stage.base}
               </Button>
               <Button
+                size="sm"
                 variant="outline"
                 onClick={() => pulls.createPull({})}
                 disabled={busy !== null}
@@ -325,8 +308,8 @@ export function PullPanel({
                 aria-label="Pull request title"
               />
               <div className="flex items-center gap-2">
-                <Button type="submit" disabled={busy !== null} data-testid="code-publish">
-                  {busy === "createPull" ? <Spinner /> : <Upload />}
+                <Button type="submit" size="sm" disabled={busy !== null} data-testid="code-publish">
+                  {busy === "createPull" && <Spinner />}
                   {stage.uncommitted > 0
                     ? `Commit and create ${draftLabel}`
                     : `Create ${draftLabel}`}
@@ -344,16 +327,19 @@ export function PullPanel({
         ) : pr ? (
           <>
             {(view.uncommitted ?? 0) > 0 && (
-              <div
-                className="border-border flex items-center gap-3 rounded-xl border px-3 py-2.5"
-                data-testid="code-uncommitted"
-              >
+              <div className="flex items-center gap-3" data-testid="code-uncommitted">
+                <span className="bg-warning size-1.5 shrink-0 rounded-full" aria-hidden />
                 <p className="min-w-0 flex-1">
                   {view.uncommitted === 1 ? "1 file is" : `${view.uncommitted} files are`} changed
                   since the last push.
                 </p>
-                <Button size="sm" onClick={pulls.pushCommits} disabled={busy !== null}>
-                  {busy === "pushCommits" ? <Spinner /> : <Upload />}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={pulls.pushCommits}
+                  disabled={busy !== null}
+                >
+                  {busy === "pushCommits" && <Spinner />}
                   Commit and push
                 </Button>
               </div>
@@ -387,13 +373,19 @@ export function PullPanel({
         {earlier.length > 0 && (
           <section className="space-y-1">
             <h3 className={metaLabelClass}>Earlier pull requests</h3>
-            <ul className="space-y-1">
+            <ul className="divide-border divide-y">
               {earlier.map((e) => (
-                <li key={e.number}>
-                  <a href={e.url} target="_blank" rel="noreferrer" className="hover:underline">
-                    #{e.number} {e.title}
-                  </a>{" "}
-                  <span className="text-muted-foreground text-xs">{e.state}</span>
+                <li key={e.number} className="flex items-baseline gap-2 py-2">
+                  <a
+                    href={e.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-w-0 flex-1 truncate hover:underline"
+                  >
+                    <span className="text-muted-foreground tabular-nums">#{e.number}</span>{" "}
+                    {e.title}
+                  </a>
+                  <span className="text-muted-foreground shrink-0 text-xs">{e.state}</span>
                 </li>
               ))}
             </ul>
@@ -455,7 +447,7 @@ function ReviewButton({ onOpen }: { onOpen(): Promise<void> }) {
           .finally(() => setOpening(false));
       }}
     >
-      {opening ? <Spinner className="size-3" /> : <ScanEye />}
+      {opening && <Spinner className="size-3" />}
       Review
     </Button>
   );

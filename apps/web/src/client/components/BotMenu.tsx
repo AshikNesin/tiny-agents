@@ -21,7 +21,7 @@ export function BotMenu({ bot, onEditBot }: BotMenuProps) {
         render={
           <button
             type="button"
-            className="text-foreground hover:bg-muted data-popup-open:bg-muted focus-visible:ring-ring/50 flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-left font-medium outline-none focus-visible:ring-3"
+            className="text-foreground hover:bg-muted data-popup-open:bg-muted focus-visible:ring-ring/50 -ml-1.5 flex h-7 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left font-medium outline-none focus-visible:ring-3"
             aria-label={`${bot.name} menu`}
             title={bot.description || undefined}
           />
@@ -29,7 +29,7 @@ export function BotMenu({ bot, onEditBot }: BotMenuProps) {
       >
         <BotAvatar name={bot.name} className="size-5" />
         <span className="truncate">{bot.name}</span>
-        <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
+        <ChevronDown className="text-muted-foreground/70 size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

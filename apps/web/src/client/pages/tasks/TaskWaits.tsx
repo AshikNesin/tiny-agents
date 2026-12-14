@@ -56,11 +56,11 @@ export function TaskWaitsInPlace({
   const botName = task.bot?.name ?? "The bot";
   return (
     <OwnerActionsProvider actions={actions}>
-      <li className="flex list-none flex-col gap-2 px-4 pb-3 pl-12">
+      <div className="flex flex-col gap-2 pr-2 pb-3 pl-9">
         {open.map((call) => (
           <ToolRow key={call.id} call={call} labels={labels} botName={botName} />
         ))}
-      </li>
+      </div>
     </OwnerActionsProvider>
   );
 }

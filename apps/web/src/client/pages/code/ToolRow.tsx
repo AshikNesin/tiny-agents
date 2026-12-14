@@ -1,17 +1,19 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
   Bot,
-  ChevronRight,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  ListChecks,
-  MessageCircle,
+  Check,
+  Circle,
+  FileText,
+  Globe,
+  Pencil,
+  Search,
   SquareTerminal,
+  Wrench,
+  type LucideIcon,
 } from "lucide-react";
-import { Button, monoClass } from "@groot/ui";
+import { monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Markdown } from "../../lib/markdown";
 import {
@@ -24,9 +26,6 @@ import {
   TraceLine,
   TraceTitle,
 } from "../../components/ui/trace";
-import { CodeBlock, CodeBlockHeader, CodeBlockTitle } from "../../components/ui/code-block";
-import { Spinner } from "../../components/ui/spinner";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@groot/ui/collapsible";
 import { threadPath, type ToolItem } from "../../lib/code/api";
 import { describeTools, type ToolGroup } from "../../lib/code/transcript";
 import { formatDuration } from "../../lib/format";
@@ -44,9 +43,16 @@ export const failedTool = (call: ToolItem) =>
   (call.exitCode !== undefined && call.exitCode !== 0);
 
 function SubagentStatus({ working, failed }: { working: boolean; failed: boolean }) {
-  if (working) return <Spinner className="size-3.5 shrink-0" aria-label="Working" />;
-  if (failed) return <CircleX className="text-destructive size-3.5 shrink-0" aria-label="Failed" />;
-  return <CircleCheck className="text-muted-foreground size-3.5 shrink-0" aria-label="Done" />;
+  if (working)
+    return (
+      <span
+        className="bg-info size-1.5 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
+        role="img"
+        aria-label="Working"
+      />
+    );
+  if (failed) return <span className="text-destructive shrink-0 text-xs">Failed</span>;
+  return <span className="text-muted-foreground/70 shrink-0 text-xs">Done</span>;
 }
 
 function SubagentResult({
@@ -62,7 +68,7 @@ function SubagentResult({
     return <Output title={live ? "Output (live)" : "Output"} value={result} destructive={failed} />;
   }
   return (
-    <div className="bg-muted/40 chat-md code-md max-h-96 min-w-0 overflow-y-auto overscroll-contain rounded-lg px-3 py-2">
+    <div className="bg-muted/50 chat-md code-md max-h-96 min-w-0 overflow-y-auto overscroll-contain rounded-lg px-3 py-2">
       <Markdown>{result}</Markdown>
     </div>
   );
@@ -73,99 +79,51 @@ function subagentPrompt(call: ToolItem): string {
   return input && "prompt" in input ? String((input as { prompt?: unknown }).prompt ?? "") : "";
 }
 
-function SubagentHead({
-  title,
-  prompt,
-  working,
-  failed,
-  open,
-  expandable,
-}: {
-  title: string;
-  prompt: string;
-  working: boolean;
-  failed: boolean;
-  open: boolean;
-  expandable: boolean;
-}) {
-  return (
-    <>
-      <Bot className="text-muted-foreground size-4 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="font-medium">Subagent</span>
-          <span className={cn("truncate", monoClass)}>{title}</span>
-          <SubagentStatus working={working} failed={failed} />
-        </div>
-        {prompt && !open && <p className="text-muted-foreground truncate text-xs">{prompt}</p>}
-      </div>
-      {expandable && (
-        <ChevronRight
-          aria-hidden="true"
-          className={cn(
-            "text-muted-foreground size-4 shrink-0 transition-transform",
-            open && "rotate-90",
-          )}
-        />
-      )}
-    </>
-  );
-}
-
-function OpenThreadLink({ threadId }: { threadId: string }) {
-  return (
-    <Button size="sm" variant="outline" render={<Link to={threadPath(threadId)} />}>
-      Open
-      <ArrowUpRight />
-    </Button>
-  );
-}
-
 function SubagentRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext }) {
-  const [open, setOpen] = useState(false);
   const child = call.child;
   const row = child ? ctx.rows.find((r) => r.id === child.threadId) : undefined;
   const prompt = subagentPrompt(call);
   const failed = failedTool(call);
+  const working = Boolean(row?.working) || call.status === "running";
   const result = call.output?.trim() ?? "";
   const expandable = Boolean(prompt || result);
-  const head = (
-    <SubagentHead
-      title={child?.title ?? call.summary}
-      prompt={prompt}
-      working={Boolean(row?.working) || call.status === "running"}
-      failed={failed}
-      open={open}
-      expandable={expandable}
-    />
+  const line = (
+    <TraceLine status={working ? "running" : failed ? "error" : undefined}>
+      <TraceIcon>
+        <Bot />
+      </TraceIcon>
+      <TraceTitle>
+        Subagent <span className={cn("ml-1", monoClass)}>{child?.title ?? call.summary}</span>
+      </TraceTitle>
+      <SubagentStatus working={working} failed={failed} />
+    </TraceLine>
   );
-  const link = child && <OpenThreadLink threadId={child.threadId} />;
-  if (!expandable) {
-    return (
-      <div className="border-border flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2">
-        {head}
-        {link}
-      </div>
-    );
-  }
-  return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      className="border-border min-w-0 rounded-xl border"
-      data-testid="code-subagent"
+  const link = child && (
+    <Link
+      to={threadPath(child.threadId)}
+      className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-0.5 text-xs"
     >
-      <div className="flex min-w-0 items-center gap-3 py-2 pr-3">
-        <CollapsibleTrigger className="hover:bg-muted/40 -my-2 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl py-2 pl-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          {head}
-        </CollapsibleTrigger>
-        {link}
-      </div>
-      <CollapsibleContent className="space-y-2 px-3 pb-3">
-        {result && <SubagentResult result={result} live={call.live} failed={failed} />}
-        {prompt && <Output title="Prompt" value={prompt} />}
-      </CollapsibleContent>
-    </Collapsible>
+      Open
+      <ArrowUpRight className="size-3" aria-hidden />
+    </Link>
+  );
+  return (
+    <div className="flex min-w-0 items-start gap-3" data-testid="code-subagent">
+      <Trace className="min-w-0 flex-1">
+        {expandable ? (
+          <TraceCollapsible>
+            <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+            <TraceCollapsibleContent className="space-y-2">
+              {result && <SubagentResult result={result} live={call.live} failed={failed} />}
+              {prompt && <Output title="Prompt" value={prompt} />}
+            </TraceCollapsibleContent>
+          </TraceCollapsible>
+        ) : (
+          line
+        )}
+      </Trace>
+      {link}
+    </div>
   );
 }
 
@@ -176,23 +134,32 @@ function TodoRow({ call }: { call: ToolItem }) {
     : [];
   if (todos.length === 0) return null;
   return (
-    <ul
-      className="border-border space-y-1 rounded-xl border px-3 py-2 text-sm"
-      data-testid="code-todos"
-    >
+    <ul className="text-muted-foreground space-y-0.5 text-sm" data-testid="code-todos">
       {todos.map((todo, i) => {
         const done = todo.status === "completed";
         const active = todo.status === "in_progress";
         return (
-          <li key={`${i}:${String(todo.content ?? "")}`} className="flex items-start gap-2">
+          <li key={`${i}:${String(todo.content ?? "")}`} className="flex min-h-6 items-start gap-2">
             {done ? (
-              <CircleCheck className="text-success mt-0.5 size-4 shrink-0" aria-label="Done" />
+              <Check className="mt-1 size-4 shrink-0" aria-label="Done" />
             ) : active ? (
-              <Spinner className="mt-0.5 size-4 shrink-0" aria-label="In progress" />
+              <span className="flex h-6 w-4 shrink-0 items-center justify-center">
+                <span
+                  className="bg-info size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
+                  role="img"
+                  aria-label="In progress"
+                />
+              </span>
             ) : (
-              <CircleDashed className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+              <Circle className="mt-1 size-4 shrink-0 opacity-50" aria-hidden />
             )}
-            <span className={cn(done && "text-muted-foreground line-through")}>
+            <span
+              className={cn(
+                "py-0.5",
+                done && "line-through opacity-70",
+                active && "text-foreground",
+              )}
+            >
               {String(todo.content ?? "")}
             </span>
           </li>
@@ -202,6 +169,24 @@ function TodoRow({ call }: { call: ToolItem }) {
   );
 }
 
+function Note({ label, children }: { label?: string; children: string }) {
+  return (
+    <div className="border-border border-l-2 pl-3 text-sm">
+      {label && <p className="text-muted-foreground text-xs">{label}</p>}
+      <p className="whitespace-pre-wrap">{children}</p>
+    </div>
+  );
+}
+
+const TOOL_ICON: Partial<Record<ToolItem["tool"], LucideIcon>> = {
+  bash: SquareTerminal,
+  edit: Pencil,
+  read: FileText,
+  search: Search,
+  browser: Globe,
+  web: Globe,
+};
+
 export function ToolRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext }) {
   if (call.tool === "subagent") return <SubagentRow call={call} ctx={ctx} />;
   if (call.tool === "todo") return <TodoRow call={call} />;
@@ -210,23 +195,10 @@ export function ToolRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext 
       ? (call.input as Record<string, unknown>)
       : undefined;
   if (call.tool === "message_user" && typeof input?.text === "string") {
-    return (
-      <div className="bg-muted/60 flex gap-2 rounded-xl px-3 py-2 text-sm">
-        <MessageCircle className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-        <p className="whitespace-pre-wrap">{input.text}</p>
-      </div>
-    );
+    return <Note>{input.text}</Note>;
   }
   if (call.tool === "message_parent" && typeof input?.text === "string") {
-    return (
-      <div className="bg-muted/60 flex gap-2 rounded-xl px-3 py-2 text-sm">
-        <ArrowUpRight className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-        <div className="min-w-0">
-          <p className="text-muted-foreground text-xs">Report to the parent agent</p>
-          <p className="whitespace-pre-wrap">{input.text}</p>
-        </div>
-      </div>
-    );
+    return <Note label="Report to the parent agent">{input.text}</Note>;
   }
 
   const stats = call.diff ? diffStats(call.diff.diff) : undefined;
@@ -238,18 +210,11 @@ export function ToolRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext 
   const failed = failedTool(call);
   const hasDetail = Boolean(command || argsJson || call.output || call.diff || call.images.length);
 
+  const Icon = TOOL_ICON[call.tool] ?? Wrench;
   const line = (
     <TraceLine status={call.status === "running" ? "running" : failed ? "error" : undefined}>
       <TraceIcon>
-        {call.status === "running" ? (
-          <Spinner className="size-3.5" />
-        ) : failed ? (
-          <CircleX />
-        ) : call.tool === "bash" ? (
-          <SquareTerminal />
-        ) : (
-          <CircleCheck />
-        )}
+        <Icon />
       </TraceIcon>
       <TraceTitle>
         {call.name}
@@ -282,18 +247,18 @@ export function ToolRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext 
               {command && <Output title="Command" value={command} />}
               {argsJson && argsJson !== "{}" && <Output title="Input" value={argsJson} />}
               {call.diff && (
-                <CodeBlock size="sm">
-                  <CodeBlockHeader>
-                    <CodeBlockTitle>{call.diff.path}</CodeBlockTitle>
-                  </CodeBlockHeader>
-                  <Suspense fallback={<Spinner />}>
+                <div className="bg-muted/50 min-w-0 overflow-hidden rounded-lg">
+                  <p className="text-muted-foreground truncate px-3 pt-2 pb-1 font-mono text-xs">
+                    {call.diff.path}
+                  </p>
+                  <Suspense fallback={null}>
                     <PatchView
                       patch={call.diff.diff}
                       path={call.diff.path}
                       className="max-h-96 overflow-y-auto"
                     />
                   </Suspense>
-                </CodeBlock>
+                </div>
               )}
               {call.output && !call.diff && (
                 <Output
@@ -313,6 +278,18 @@ export function ToolRow({ call, ctx }: { call: ToolItem; ctx: TranscriptContext 
   );
 }
 
+export function ToolGroupItems({ group, ctx }: { group: ToolGroup; ctx: TranscriptContext }) {
+  return group.items.map((item) =>
+    item.kind === "tool" ? (
+      <ToolRow key={item.id} call={item} ctx={ctx} />
+    ) : (
+      <p key={item.id} className="text-muted-foreground/80 text-sm whitespace-pre-wrap">
+        {item.text}
+      </p>
+    ),
+  );
+}
+
 export function ToolGroupRow({ group, ctx }: { group: ToolGroup; ctx: TranscriptContext }) {
   const failed = group.tools.filter(failedTool).length;
   const duration = group.tools.reduce((sum, t) => sum + (t.durationMs ?? 0), 0);
@@ -321,9 +298,6 @@ export function ToolGroupRow({ group, ctx }: { group: ToolGroup; ctx: Transcript
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine>
-            <TraceIcon>
-              <ListChecks />
-            </TraceIcon>
             <TraceTitle>{describeTools(group.tools)}</TraceTitle>
             {failed > 0 && (
               <TraceDescription className="text-destructive">· {failed} failed</TraceDescription>
@@ -331,16 +305,8 @@ export function ToolGroupRow({ group, ctx }: { group: ToolGroup; ctx: Transcript
             {duration > 0 && <TraceDescription>{formatDuration(duration)}</TraceDescription>}
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className="space-y-2">
-          {group.items.map((item) =>
-            item.kind === "tool" ? (
-              <ToolRow key={item.id} call={item} ctx={ctx} />
-            ) : (
-              <p key={item.id} className="text-muted-foreground text-sm whitespace-pre-wrap italic">
-                {item.text}
-              </p>
-            ),
-          )}
+        <TraceCollapsibleContent className="space-y-1">
+          <ToolGroupItems group={group} ctx={ctx} />
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>

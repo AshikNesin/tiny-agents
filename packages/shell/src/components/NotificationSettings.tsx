@@ -1,20 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, RefreshCw, Save } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { Checkbox } from "@groot/ui/checkbox";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
-import { Skeleton, SkeletonCard } from "@groot/ui/loading-skeleton";
+import { Skeleton, SkeletonList } from "@groot/ui/loading-skeleton";
 import { StatusBadge } from "@groot/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@groot/ui/table";
 import { Text } from "@groot/ui/typography";
@@ -27,6 +19,7 @@ import {
   type NotificationEventDef,
   type NotificationSettings as Settings,
 } from "@groot/shell/services/notifications";
+import { Section } from "./layout/Section";
 
 const STATUS_KEY = ["notifications", "status"] as const;
 const SETTINGS_KEY = ["notifications", "settings"] as const;
@@ -81,7 +74,7 @@ function PushoverDetails({ setup }: { setup?: ReactNode }) {
     onSuccess: refresh,
   });
 
-  if (isLoading || !status) return <Skeleton className="h-9 w-full" />;
+  if (isLoading || !status) return <Skeleton className="h-8 w-full" />;
 
   const badge = STATE_BADGE[status.state];
   const configured = status.state !== "not_configured";
@@ -97,7 +90,7 @@ function PushoverDetails({ setup }: { setup?: ReactNode }) {
         <StatusBadge status={badge.status} label={badge.label} />
         {facts.length > 0 && <Text variant="meta">{facts.join(" · ")}</Text>}
         {configured && (
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex items-center gap-1">
             <Button
               type="button"
               size="sm"
@@ -105,18 +98,17 @@ function PushoverDetails({ setup }: { setup?: ReactNode }) {
               onClick={() => test.mutate(undefined)}
               disabled={test.isPending}
             >
-              <BellRing className="size-3.5" />
               Send test
             </Button>
             <Button
               type="button"
-              size="icon"
+              size="icon-sm"
               variant="ghost"
               aria-label="Re-check Pushover"
               onClick={() => validate.mutate(undefined)}
               disabled={validate.isPending}
             >
-              <RefreshCw className="size-4" />
+              <RefreshCw />
             </Button>
           </div>
         )}
@@ -150,7 +142,7 @@ export interface NotificationDestination {
   details: ReactNode;
 }
 
-function DeliveryCard({
+function Delivery({
   destinations,
   pushoverSetup,
 }: {
@@ -184,21 +176,15 @@ function DeliveryCard({
   const selected = choose.isPending ? choose.variables : data?.settings.deliverTo;
   const current = options.find((option) => option.id === selected);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle aria-level={2}>Send notifications to</CardTitle>
-        <CardDescription>
-          One place at a time, for when a bot needs you or work finishes.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Section title="Send notifications to">
+      <div className="space-y-4">
         {!data ? (
-          <Skeleton className="h-9 w-64" />
+          <Skeleton className="h-8 w-64" />
         ) : (
           <div
             role="radiogroup"
             aria-label="Send notifications to"
-            className="bg-muted text-muted-foreground inline-flex rounded-xl p-[3px]"
+            className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5 text-muted-foreground"
           >
             {options.map((option) => (
               <button
@@ -209,9 +195,9 @@ function DeliveryCard({
                 disabled={choose.isPending}
                 onClick={() => option.id !== selected && choose.mutate(option.id)}
                 className={cn(
-                  "h-8 rounded-lg px-3 text-sm font-medium",
+                  "h-6.5 rounded-md px-2.5 text-[13px]",
                   option.id === selected
-                    ? "bg-background text-foreground shadow-sm"
+                    ? "bg-background font-medium text-foreground shadow-xs dark:bg-foreground/10"
                     : "hover:text-foreground",
                 )}
               >
@@ -221,8 +207,8 @@ function DeliveryCard({
           </div>
         )}
         {current?.details}
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
 
@@ -292,7 +278,7 @@ function EventToggle({
   );
 }
 
-function PreferencesCard() {
+function Preferences() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: SETTINGS_KEY,
@@ -318,15 +304,7 @@ function PreferencesCard() {
 
   if (data?.settings.deliverTo === "off") return null;
   if (isLoading || !data || !draft) {
-    return (
-      <SkeletonCard titleWidth="w-48" description>
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-full" />
-          <Skeleton className="h-5 w-full" />
-          <Skeleton className="h-5 w-2/3" />
-        </div>
-      </SkeletonCard>
-    );
+    return <SkeletonList label="Loading notification settings" rows={4} leading="square" />;
   }
 
   const set = (patch: Partial<Settings>) => setDraft({ ...draft, ...patch });
@@ -337,17 +315,14 @@ function PreferencesCard() {
   const categories = [...new Set(data.events.map((def) => def.category))];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle aria-level={2}>What to send</CardTitle>
-        <CardDescription>
-          Messages never include tool arguments, outputs or secrets.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <Section
+      title="What to send"
+      description="Messages never include tool arguments, outputs or secrets."
+    >
+      <div className="space-y-6">
         {categories.map((category) => (
           <section key={category} className="space-y-3" aria-label={CATEGORY_LABEL[category]}>
-            <Text variant="title">{CATEGORY_LABEL[category]}</Text>
+            <h3 className="text-sm font-medium">{CATEGORY_LABEL[category]}</h3>
             <div className="space-y-3">
               {data.events
                 .filter((def) => def.category === category)
@@ -366,7 +341,7 @@ function PreferencesCard() {
         ))}
 
         <section className="space-y-3" aria-label="Quiet hours">
-          <Text variant="title">Quiet hours</Text>
+          <h3 className="text-sm font-medium">Quiet hours</h3>
           <div className="flex items-start gap-3">
             <Checkbox
               id="quiet-enabled"
@@ -424,7 +399,7 @@ function PreferencesCard() {
         </section>
 
         <section className="space-y-3" aria-label="Timing">
-          <Text variant="title">Timing</Text>
+          <h3 className="text-sm font-medium">Timing</h3>
           <div className="grid gap-4 sm:grid-cols-3">
             <NumberField
               id="notify-long-run"
@@ -466,66 +441,60 @@ function PreferencesCard() {
             </div>
           )}
         </section>
-      </CardContent>
-      <CardFooter>
-        <Button type="button" onClick={() => save.mutate(draft)} disabled={save.isPending}>
-          <Save className="size-4" />
-          Save
-        </Button>
-      </CardFooter>
-    </Card>
+        <div className="flex justify-end">
+          <Button type="button" onClick={() => save.mutate(draft)} disabled={save.isPending}>
+            Save
+          </Button>
+        </div>
+      </div>
+    </Section>
   );
 }
 
-function LogCard() {
+function Log() {
   const { data: rows = [], isLoading } = useQuery({
     queryKey: LOG_KEY,
     queryFn: () => notificationsService.log(20),
   });
-  if (isLoading) return <SkeletonCard titleWidth="w-44" />;
+  if (isLoading)
+    return <SkeletonList label="Loading recent notifications" rows={3} leading="none" />;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle aria-level={2}>Recent notifications</CardTitle>
-        <CardDescription>The last 20, kept for 30 days. Titles only.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {rows.length === 0 ? (
-          <Text variant="meta">Nothing sent yet.</Text>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Status</TableHead>
+    <Section title="Recent notifications" description="The last 20, kept for 30 days. Titles only.">
+      {rows.length === 0 ? (
+        <Text variant="meta">Nothing sent yet.</Text>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>When</TableHead>
+              <TableHead>Title</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell className="whitespace-nowrap">
+                  <Text variant="meta">{formatRelativeTime(row.createdAt)}</Text>
+                </TableCell>
+                <TableCell>
+                  <span className="block">{row.title}</span>
+                  <Text variant="code" tone="muted">
+                    {row.event}
+                  </Text>
+                </TableCell>
+                <TableCell>
+                  <StatusBadge
+                    status={LOG_BADGE[row.status] ?? row.status}
+                    label={row.reason ? `${row.status}: ${row.reason}` : row.status}
+                  />
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap">
-                    <Text variant="meta">{formatRelativeTime(row.createdAt)}</Text>
-                  </TableCell>
-                  <TableCell>
-                    <span className="block">{row.title}</span>
-                    <Text variant="code" tone="muted">
-                      {row.event}
-                    </Text>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge
-                      status={LOG_BADGE[row.status] ?? row.status}
-                      label={row.reason ? `${row.status}: ${row.reason}` : row.status}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Section>
   );
 }
 
@@ -537,10 +506,10 @@ export function NotificationSettings({
   pushoverSetup?: ReactNode;
 }) {
   return (
-    <div className="space-y-6">
-      <DeliveryCard destinations={destinations} pushoverSetup={pushoverSetup} />
-      <PreferencesCard />
-      <LogCard />
-    </div>
+    <>
+      <Delivery destinations={destinations} pushoverSetup={pushoverSetup} />
+      <Preferences />
+      <Log />
+    </>
   );
 }

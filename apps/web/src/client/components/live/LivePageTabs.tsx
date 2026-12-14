@@ -1,7 +1,8 @@
-import type { ComponentProps, ReactNode } from "react";
-import { Hand, X } from "lucide-react";
+import type { ComponentProps } from "react";
+import { Hand } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import type { LiveViewKind } from "../../lib/live-view";
+import { PaneTabs } from "../PaneTabs";
 import type { LivePageSurface, PageItem } from "./surface";
 
 function usersOf(item: PageItem, own: string): string {
@@ -16,88 +17,11 @@ export function driverOf(item: PageItem): string {
   return item.bots.length === 1 ? `${item.bots[0]!.name} is driving` : "Bots are driving";
 }
 
-export function LiveTabList({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label={label}
-      className={cn("flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto", className)}
-    >
-      {children}
-    </div>
-  );
-}
+export const TAB_STRIP = "flex h-10 shrink-0 items-center gap-1 px-2 sm:px-3";
 
-export function LiveTabDot({ className, ...props }: ComponentProps<"span">) {
+export function TabDot({ className, ...props }: ComponentProps<"span">) {
   return (
     <span className={cn("size-1.5 shrink-0 rounded-full", className)} aria-hidden {...props} />
-  );
-}
-
-export function LiveTab({
-  selected,
-  onSelect,
-  testId,
-  dot,
-  label,
-  meta,
-  children,
-  close,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  testId: string;
-  dot: ReactNode;
-  label: string;
-  meta?: ReactNode;
-  children?: ReactNode;
-  close?: { label: string; onClose: () => void; testId: string };
-}) {
-  return (
-    <div
-      className={cn(
-        "group flex h-7 shrink-0 items-center rounded-md text-sm",
-        selected
-          ? "bg-muted text-foreground"
-          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-      )}
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={selected}
-        onClick={onSelect}
-        className={cn(
-          "flex h-full items-center gap-1.5 rounded-md pl-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          close ? "pr-1" : "pr-2.5",
-        )}
-        data-testid={testId}
-      >
-        {dot}
-        <span className="font-medium">{label}</span>
-        {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
-        {children}
-      </button>
-      {close && (
-        <button
-          type="button"
-          onClick={close.onClose}
-          aria-label={close.label}
-          className="mr-1 rounded p-0.5 text-muted-foreground opacity-60 outline-none group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
-          data-testid={close.testId}
-        >
-          <X className="size-3.5" />
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -115,36 +39,41 @@ export function LivePageTabs<L, I extends PageItem>({
   onSelect: (profile: string) => void;
 }) {
   return (
-    <LiveTabList label={page.tabs.label} className="@max-lg:basis-full">
-      {items.map((i) => (
-        <LiveTab
-          key={i.profile}
-          selected={i.profile === profile}
-          onSelect={() => onSelect(i.profile)}
-          testId={`${kind}-tab-${i.profile}`}
-          dot={
-            <LiveTabDot
+    <div className={TAB_STRIP}>
+      <PaneTabs
+        label={page.tabs.label}
+        value={profile ?? ""}
+        onChange={onSelect}
+        tabs={items.map((i) => ({
+          key: i.profile,
+          testId: `${kind}-tab-${i.profile}`,
+          lead: (
+            <TabDot
               className={
                 i.active
-                  ? i.driver === "human"
-                    ? "bg-primary"
-                    : "bg-success"
+                  ? "bg-success"
                   : i.starting
-                    ? "animate-pulse bg-warning"
+                    ? "animate-pulse bg-info"
                     : page.tabs.errorDot && i.error
                       ? "bg-destructive"
                       : "bg-muted-foreground/40"
               }
             />
-          }
-          label={i.label}
-          meta={usersOf(i, page.tabs.own)}
-        >
-          {page.takeover && i.takeover && (
-            <Hand className="size-3.5 text-primary" aria-label="Needs you" />
-          )}
-        </LiveTab>
-      ))}
-    </LiveTabList>
+          ),
+          label: (
+            <>
+              {i.label}{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {usersOf(i, page.tabs.own)}
+              </span>
+            </>
+          ),
+          trail:
+            page.takeover && i.takeover ? (
+              <Hand className="size-3.5 text-warning" aria-label="Needs you" />
+            ) : undefined,
+        }))}
+      />
+    </div>
   );
 }

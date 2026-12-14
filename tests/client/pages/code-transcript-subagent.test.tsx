@@ -41,6 +41,6 @@ describe("a subagent row", () => {
 
   it("says when a subagent failed", () => {
     render(row(subagent({ status: "error", output: "Agent crashed" })));
-    expect(screen.getByLabelText("Failed")).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
   });
 });

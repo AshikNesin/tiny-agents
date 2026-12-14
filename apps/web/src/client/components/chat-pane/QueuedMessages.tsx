@@ -11,7 +11,7 @@ export function QueuedMessages({
 }) {
   return (
     <ul
-      className="mx-auto flex w-full max-w-[784px] flex-col items-end gap-1 px-4 pt-2 md:px-5"
+      className="mx-auto flex w-full max-w-[calc(46rem+2rem)] flex-col items-end gap-0.5 px-4 pt-2"
       aria-label="Waiting to send"
     >
       {held.map((item) => (
@@ -32,9 +32,9 @@ function QueuedMessageView({ item, onCancel }: { item: OutboxEntry; onCancel: ()
     <li
       data-testid="queued-bubble"
       data-mode={steering ? "steer" : "followUp"}
-      className="bg-muted/60 flex max-w-[85%] min-w-0 items-center gap-2 rounded-2xl py-1 pr-1 pl-3 text-sm"
+      className="text-muted-foreground flex h-6 max-w-[80%] min-w-0 items-center gap-2 text-[13px]"
     >
-      <span className="text-muted-foreground shrink-0 text-xs">
+      <span className="text-muted-foreground/70 shrink-0 text-xs">
         {steering ? "Steering" : "Queued"}
       </span>
       <span className="min-w-0 flex-1 truncate" title={item.text}>

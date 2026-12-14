@@ -82,7 +82,6 @@ export interface LivePanelSurface<S extends PanelStatus> {
 
 export interface LivePageSurface<L, I extends PageItem> {
   title: string;
-  description: string;
   selectedKey: string;
   deepLink: boolean;
   api: {

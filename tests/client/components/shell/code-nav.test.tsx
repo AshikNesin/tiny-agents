@@ -31,12 +31,6 @@ const shelley: HarnessInfo = {
   ssh: { host: null, user: null, port: null, keyFile: null },
 };
 
-async function openMenu() {
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Account and navigation" }));
-  return user;
-}
-
 function renderAt(path: string) {
   return render(
     <ConfirmProvider>
@@ -64,20 +58,15 @@ beforeEach(() => {
 afterEach(() => window.localStorage.clear());
 
 describe("the app's navigation without the Code app", () => {
-  it("has no Code entry in the main rows or the account menu, even with a coding agent connected", async () => {
+  it("has no Code entry in the main rows, even with a coding agent connected", async () => {
     renderAt("/chats");
     await primary().findByRole("link", { name: "Artifacts" });
     expect(
       primary()
         .getAllByRole("link")
-        .map((link) => link.getAttribute("aria-label")),
+        .map((link) => link.textContent),
     ).toEqual(["Home", "Artifacts"]);
-
-    await openMenu();
-
-    const items = (await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim());
-    expect(items).toContain("Settings");
-    expect(items).not.toContain("Code");
+    expect(screen.queryByRole("link", { name: "Code" })).toBeNull();
   });
 
   it("leaves Code out of the app's nav list, which the command palette reads", () => {
@@ -88,19 +77,30 @@ describe("the app's navigation without the Code app", () => {
     useCommandPaletteStore.setState({ open: false });
     renderAt("/chats");
     const nav = within(screen.getByRole("navigation", { name: "Primary" }));
-    expect(nav.getByRole("button", { name: "Search" })).toHaveTextContent(/^Search$/);
-    await userEvent.click(nav.getByRole("button", { name: "Search" }));
+    expect(nav.getByRole("button", { name: /^Search/ })).toHaveTextContent(/^Search(⌘K|Ctrl K)$/);
+    await userEvent.click(nav.getByRole("button", { name: /^Search/ }));
     expect(useCommandPaletteStore.getState().open).toBe(true);
   });
 
-  it("folds the chat sidebar to its rail with ⌘B", () => {
+  it("hides the whole sidebar with ⌘B, leaving no icon rail, and brings it back", () => {
     useUiStore.setState({ collapsed: false });
     renderAt("/chats");
+    const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
+    expect(sidebar).not.toHaveClass("md:hidden");
     fireEvent.keyDown(window, { key: "b", metaKey: true });
     expect(useUiStore.getState().collapsed).toBe(true);
+    expect(sidebar).toHaveClass("md:hidden");
     expect(screen.queryByRole("button", { name: /(Expand|Collapse) sidebar/ })).toBeNull();
     fireEvent.keyDown(window, { key: "b", ctrlKey: true });
     expect(useUiStore.getState().collapsed).toBe(false);
+    expect(sidebar).not.toHaveClass("md:hidden");
+  });
+
+  it("hides the sidebar from its own Hide sidebar button", async () => {
+    useUiStore.setState({ collapsed: false });
+    renderAt("/chats");
+    await userEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    expect(useUiStore.getState().collapsed).toBe(true);
   });
 
   it("folds the chat sidebar from the command palette's Toggle sidebar", () => {

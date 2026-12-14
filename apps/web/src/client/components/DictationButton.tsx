@@ -195,7 +195,7 @@ export function DictationButton({
         aria-pressed={recording}
         title={label}
         className={cn(
-          "text-muted-foreground shrink-0 rounded-full",
+          "text-muted-foreground shrink-0",
           recording && "bg-destructive/10 text-destructive hover:text-destructive",
         )}
         data-testid="dictation"

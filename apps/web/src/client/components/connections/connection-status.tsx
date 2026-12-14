@@ -1,6 +1,6 @@
 import type { Connection, ConnectionStatus } from "../../../shared/api/connections";
 import type { StatusLabels } from "../../../shared/machines/status-label";
-import { MachineStatusBadge } from "../MachineStatusBadge";
+import { StatusDot } from "../library";
 
 const CONNECTION_STATUS_LABELS: StatusLabels<ConnectionStatus> = {
   connected: { label: "Connected", tone: "success" },
@@ -10,7 +10,8 @@ const CONNECTION_STATUS_LABELS: StatusLabels<ConnectionStatus> = {
 };
 
 export function ConnectionStatusBadge({ status }: { status: ConnectionStatus }) {
-  return <MachineStatusBadge status={status} labels={CONNECTION_STATUS_LABELS} />;
+  const { label, tone } = CONNECTION_STATUS_LABELS[status];
+  return <StatusDot tone={tone}>{label}</StatusDot>;
 }
 
 export function needsAttention(status: ConnectionStatus): boolean {

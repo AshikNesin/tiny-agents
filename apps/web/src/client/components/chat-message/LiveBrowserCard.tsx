@@ -66,7 +66,11 @@ function LiveBrowserCard({ botId }: { botId: string }) {
   return (
     <MessageScrollerItem messageId="live-browser">
       <Message>
-        <Card size="sm" className="my-2 w-full max-w-lg gap-0 py-0" data-testid="live-browser-card">
+        <Card
+          size="sm"
+          className="w-full max-w-xl gap-0 rounded-2xl py-0"
+          data-testid="live-browser-card"
+        >
           <div className="flex items-center gap-2.5 px-3 py-2">
             <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <div className="min-w-0">
@@ -99,17 +103,12 @@ function LiveBrowserCard({ botId }: { botId: string }) {
               className="absolute inset-0 cursor-pointer outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5"
             />
           </div>
-          <div className="flex justify-end gap-1.5 px-3 py-2">
-            <Button size="xs" variant="outline" onClick={() => showLivePanel("browser")}>
+          <div className="flex gap-1.5 px-3 py-2">
+            <Button size="sm" variant="outline" onClick={() => showLivePanel("browser")}>
               Open browser
             </Button>
             {status.driver !== "human" && (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void takeControl()}
-              >
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void takeControl()}>
                 Take control
               </Button>
             )}

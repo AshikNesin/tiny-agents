@@ -1,14 +1,4 @@
-import { useState } from "react";
-import {
-  Bot,
-  CircleCheck,
-  Copy,
-  Info,
-  Pencil,
-  RotateCcw,
-  SquareTerminal,
-  TriangleAlert,
-} from "lucide-react";
+import { Copy, Pencil, RotateCcw } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Markdown } from "../../lib/markdown";
@@ -27,7 +17,7 @@ import { describeTools, type DisplayItem, type WorkFold } from "../../lib/code/t
 import { formatCost, formatDuration } from "../../lib/format";
 import { RequestRow } from "./RequestRow";
 import { copy } from "./ToolOutput";
-import { ToolGroupRow, ToolRow, failedTool } from "./ToolRow";
+import { ToolGroupItems, ToolGroupRow, ToolRow, failedTool } from "./ToolRow";
 import type { TranscriptActions, TranscriptContext } from "./transcript-context";
 import { Attachments, UserText } from "./UserMessage";
 
@@ -44,12 +34,9 @@ function WorkFoldRow({
     item.kind === "tool" ? [item] : item.kind === "tool-group" ? item.tools : [],
   );
   const failed = tools.filter(failedTool).length;
+  const took = fold.durationMs !== undefined ? formatDuration(fold.durationMs) : undefined;
   const label = [
-    fold.durationMs !== undefined
-      ? `Worked for ${formatDuration(fold.durationMs)}`
-      : tools.length > 0
-        ? describeTools(tools)
-        : "Worked",
+    ...(tools.length > 0 ? [describeTools(tools), took] : [took ? `Worked for ${took}` : "Worked"]),
     fold.costUsd !== undefined ? formatCost(fold.costUsd) : undefined,
   ]
     .filter(Boolean)
@@ -58,23 +45,29 @@ function WorkFoldRow({
     <Trace data-testid="code-work">
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
-          <TraceLine className="text-2xs">
+          <TraceLine>
             <TraceTitle>{label}</TraceTitle>
             {failed > 0 && (
               <TraceDescription className="text-destructive">· {failed} failed</TraceDescription>
             )}
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className="border-border mt-1 flex flex-col gap-4 border-l pl-4">
-          {fold.items.map((item) => (
-            <TranscriptRow
-              key={item.id}
-              item={item}
-              ctx={ctx}
-              actions={actions}
-              isLastNotice={false}
-            />
-          ))}
+        <TraceCollapsibleContent className="flex flex-col gap-3">
+          {fold.items.map((item) =>
+            item.kind === "tool-group" ? (
+              <div key={item.id} className="space-y-1">
+                <ToolGroupItems group={item} ctx={ctx} />
+              </div>
+            ) : (
+              <TranscriptRow
+                key={item.id}
+                item={item}
+                ctx={ctx}
+                actions={actions}
+                isLastNotice={false}
+              />
+            ),
+          )}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
@@ -90,8 +83,6 @@ function Notice({
   actions: TranscriptActions;
   isLast: boolean;
 }) {
-  const Icon =
-    item.level === "error" ? TriangleAlert : item.level === "warning" ? TriangleAlert : Info;
   const can = (action: RecoveryAction) => isLast && actions.recovery.includes(action);
   return (
     <div
@@ -102,7 +93,6 @@ function Notice({
         item.level === "info" && "text-muted-foreground",
       )}
     >
-      <Icon className="mt-0.5 size-4 shrink-0" />
       <span className="min-w-0 flex-1 whitespace-pre-wrap">
         {item.text}
         {item.code === "usage_limit" && item.resetsAt && (
@@ -113,7 +103,6 @@ function Notice({
       </span>
       {item.retryable && can("retry") && (
         <Button size="xs" variant="outline" onClick={() => actions.recover("retry")}>
-          <RotateCcw />
           Retry
         </Button>
       )}
@@ -137,18 +126,13 @@ export function TranscriptRow({
   actions: TranscriptActions;
   isLastNotice: boolean;
 }) {
-  const [hover, setHover] = useState(false);
   switch (item.kind) {
     case "user":
       return (
-        <div
-          className="flex flex-col items-end gap-1"
-          onMouseEnter={() => setHover(true)}
-          onMouseLeave={() => setHover(false)}
-        >
+        <div className="group/user flex flex-col items-end gap-1">
           <UserText text={item.text} />
           <Attachments assets={item.attachments} instanceId={ctx.instanceId} />
-          <div className={cn("flex gap-1", !hover && "md:invisible")}>
+          <div className="text-muted-foreground -mb-5 flex gap-0.5 md:opacity-0 md:group-focus-within/user:opacity-100 md:group-hover/user:opacity-100">
             <Button
               size="icon-xs"
               variant="ghost"
@@ -184,7 +168,7 @@ export function TranscriptRow({
       );
     case "assistant":
       return (
-        <div className="chat-md code-md min-w-0 px-0.5">
+        <div className="chat-md min-w-0">
           <Markdown>{item.text}</Markdown>
         </div>
       );
@@ -205,15 +189,12 @@ export function TranscriptRow({
       );
     case "report":
       return (
-        <div className="bg-muted/60 flex gap-2 rounded-xl px-3 py-2 text-sm">
-          <Bot className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-muted-foreground text-xs">
-              Subagent <span className={monoClass}>{item.from}</span> reported
-            </p>
-            <div className="chat-md code-md min-w-0">
-              <Markdown>{item.text}</Markdown>
-            </div>
+        <div className="border-border min-w-0 border-l-2 pl-3">
+          <p className="text-muted-foreground text-xs">
+            Subagent <span className={monoClass}>{item.from}</span> reported
+          </p>
+          <div className="chat-md min-w-0">
+            <Markdown>{item.text}</Markdown>
           </div>
         </div>
       );
@@ -221,12 +202,11 @@ export function TranscriptRow({
       return (
         <p
           className={cn(
-            "flex items-start gap-2 text-sm",
+            "text-sm whitespace-pre-wrap",
             item.exitCode ? "text-destructive" : "text-muted-foreground",
           )}
         >
-          <SquareTerminal className="mt-0.5 size-4 shrink-0" />
-          <span className="whitespace-pre-wrap">{item.text}</span>
+          {item.text}
         </p>
       );
     case "notice":
@@ -237,11 +217,7 @@ export function TranscriptRow({
         item.costUsd !== undefined ? formatCost(item.costUsd) : undefined,
       ].filter(Boolean);
       return (
-        <p
-          className="text-muted-foreground/80 flex items-center gap-1.5 text-xs"
-          data-testid="turn-divider"
-        >
-          <CircleCheck className="size-3.5" aria-hidden />
+        <p className="text-muted-foreground/70 text-xs" data-testid="turn-divider">
           {parts.join(" · ")}
         </p>
       );
@@ -260,16 +236,14 @@ export function TranscriptRow({
 export function StreamingTail({ text, thinking }: { text: string; thinking: string }) {
   if (text) {
     return (
-      <div className="chat-md code-md min-w-0 px-0.5">
+      <div className="chat-md min-w-0">
         <Markdown streaming>{text}</Markdown>
       </div>
     );
   }
   if (thinking) {
     return (
-      <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap italic">
-        {thinking}
-      </p>
+      <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap">{thinking}</p>
     );
   }
   return <TypingIndicator label="working" />;

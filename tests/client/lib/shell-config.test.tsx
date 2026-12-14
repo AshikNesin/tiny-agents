@@ -5,14 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import {
-  Box,
-  Briefcase,
-  CheckSquare,
-  HardDrive,
-  Settings as SettingsIcon,
-  Star,
-} from "lucide-react";
+import { Briefcase, CheckSquare, HardDrive, Settings as SettingsIcon, Star } from "lucide-react";
 import { type ShellConfig, ShellProvider } from "@groot/shell/lib/shell-config";
 import { Layout } from "@groot/shell/components/Layout";
 import { ProtectedRoute } from "@groot/shell/components/ProtectedRoute";
@@ -64,27 +57,20 @@ afterEach(() => {
 });
 
 describe("ShellConfig", () => {
-  it("overrides Login brand and marketing copy", async () => {
+  it("puts the app's brand on Login, with no marketing copy beside the form", async () => {
     setupDone();
     render(
       <MemoryRouter>
-        <ShellProvider
-          config={{
-            brand: { label: "Acme" },
-            login: {
-              tagline: "Ship smarter.",
-              features: [{ icon: Box, title: "Custom feature", desc: "Custom description" }],
-            },
-          }}
-        >
+        <ShellProvider config={{ brand: { label: "Acme" } }}>
           <Login />
         </ShellProvider>
       </MemoryRouter>,
     );
 
     expect(await screen.findByText("Acme")).toBeInTheDocument();
-    expect(screen.getByText("Ship smarter.")).toBeInTheDocument();
-    expect(screen.getByText("Custom feature")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("keeps the Groot Login defaults without a provider", async () => {

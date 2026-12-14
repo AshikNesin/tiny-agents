@@ -1,0 +1,182 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { ArrowUp, Eye } from "lucide-react";
+import { Button } from "@groot/ui/button";
+import { Textarea } from "@groot/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
+import { cn } from "@groot/ui/lib/utils";
+import type { TaskHandOver } from "../../../shared/api/tasks";
+import { errorMessage } from "../../lib/errors";
+import { parseQuickTask } from "../../lib/task-quick-add";
+import { useTaskMutations } from "../../queries/tasks";
+import { QUIET_SELECT } from "./task-ui";
+
+const ANY_BOT = "any";
+
+const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string) => string> = {
+  chosen: (bot) => `Handed to ${bot}`,
+  matched: (bot) => `Handed to ${bot}, the closest match`,
+  fallback: (bot) => `No bot matched, so ${bot} took it`,
+};
+
+const QUIET_BUTTON = "text-muted-foreground h-7 rounded-lg px-2 text-[13px] font-normal";
+
+export function HandOver({
+  bots,
+  only,
+  onChanged,
+}: {
+  bots: readonly { id: string; name: string }[];
+  only: string | null;
+  onChanged: () => Promise<unknown>;
+}) {
+  const navigate = useNavigate();
+  const mutations = useTaskMutations();
+  const [text, setText] = useState("");
+  const [botId, setBotId] = useState(ANY_BOT);
+  const [busy, setBusy] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const picked = only ?? botId;
+  const empty = !text.trim();
+
+  const moveTo = async (id: string, to: string, name: string) => {
+    try {
+      await mutations.move.mutateAsync({ id, botId: to });
+      await onChanged();
+      toast.success(`Moved to ${name}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to move the task"));
+    }
+  };
+
+  const handOver = async () => {
+    const request = text.trim();
+    if (!request || busy) return;
+    setBusy(true);
+    try {
+      const { task, routed, alternative } = await mutations.handOver.mutateAsync({
+        text: request,
+        ...(picked === ANY_BOT ? {} : { botId: picked }),
+        ...(watching ? { watch: true } : {}),
+      });
+      setText("");
+      setWatching(false);
+      await onChanged();
+      toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
+        description: task.title,
+        action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
+        ...(alternative
+          ? {
+              cancel: {
+                label: `Move to ${alternative.name}`,
+                onClick: () => void moveTo(task.id, alternative.id, alternative.name),
+              },
+            }
+          : {}),
+      });
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to hand this over"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addOwn = async () => {
+    const parsed = parseQuickTask(text.trim());
+    if (!parsed.title || busy) return;
+    setBusy(true);
+    try {
+      await mutations.create.mutateAsync({
+        title: parsed.title,
+        ...(parsed.priority ? { priority: parsed.priority } : {}),
+        ...(parsed.due ? { dueAt: parsed.due.toISOString() } : {}),
+      });
+      setText("");
+      await onChanged();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to add the to-do"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="border-input bg-composer focus-within:border-ring rounded-[18px] border shadow-xs"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void handOver();
+      }}
+    >
+      <Textarea
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            void handOver();
+          }
+        }}
+        rows={1}
+        maxLength={8000}
+        placeholder={watching ? "What should a bot keep an eye on?" : "What do you want done?"}
+        aria-label="What do you want done?"
+        className="max-h-60 min-h-13 resize-none rounded-none border-0 bg-transparent px-4 pt-3.5 pb-1.5 text-[15px] leading-6 shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
+      />
+      <div className="flex items-center gap-0.5 px-2 pt-1 pb-2">
+        <Select value={picked} onValueChange={setBotId} disabled={only !== null}>
+          <SelectTrigger aria-label="Who takes it" size="sm" className={QUIET_SELECT}>
+            <SelectValue>
+              {picked === ANY_BOT
+                ? "Auto"
+                : (bots.find((bot) => bot.id === picked)?.name ?? "Auto")}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent position="popper" className="max-h-72">
+            <SelectItem value={ANY_BOT}>Auto, pick a bot for me</SelectItem>
+            {bots.map((bot) => (
+              <SelectItem key={bot.id} value={bot.id}>
+                {bot.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={watching}
+          title="The bot looks a few times a day and tells you only what is new"
+          className={cn(QUIET_BUTTON, watching && "bg-muted text-foreground")}
+          onClick={() => setWatching((on) => !on)}
+        >
+          <Eye /> Watch
+        </Button>
+        {!watching && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            title="Keep it as your own to-do"
+            className={QUIET_BUTTON}
+            disabled={empty || busy}
+            onClick={() => void addOwn()}
+          >
+            Just a to-do
+          </Button>
+        )}
+        <Button
+          type="submit"
+          size="icon-sm"
+          className="ml-auto rounded-full"
+          aria-label={watching ? "Start watching" : "Hand over"}
+          title={watching ? "Start watching" : "Hand over"}
+          disabled={empty || busy}
+        >
+          <ArrowUp />
+        </Button>
+      </div>
+    </form>
+  );
+}

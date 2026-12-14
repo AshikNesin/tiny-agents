@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { KeyRound } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import {
   Dialog,
@@ -119,7 +118,6 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => void confirm("passkey")}>
-              <KeyRound className="size-4" />
               Use a passkey
             </Button>
             <Button type="submit" form="vault-step-up" disabled={busy || !password}>

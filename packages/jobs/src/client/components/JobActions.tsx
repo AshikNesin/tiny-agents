@@ -7,17 +7,18 @@ import { useJobActions } from "@groot/jobs/client/useJobActions";
 export function JobActions({ job, onDeleted }: { job: Job; onDeleted?: () => void }) {
   const { run } = useJobActions({ onDeleted });
   return (
-    <div className="flex items-center gap-2 shrink-0">
+    <div className="flex shrink-0 items-center gap-1.5">
       {allowedJobActions(job.state).map((action) => {
         const { label, icon: Icon, destructive } = JOB_ACTION_UI[action];
         return (
           <Button
             key={action}
             variant={destructive ? "ghost" : "outline"}
+            size="sm"
             onClick={() => void run(action, job)}
             className={destructive ? "text-destructive hover:text-destructive" : undefined}
           >
-            <Icon className="size-4" />
+            <Icon />
             {label}
           </Button>
         );

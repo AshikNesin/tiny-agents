@@ -151,7 +151,9 @@ describe("ChatPane mention wiring", () => {
     ]);
     const composer = renderPane();
     await user.type(composer, "@gR");
-    expect((await screen.findAllByRole("option")).map((row) => row.textContent)).toEqual(["Grace"]);
+    const rows = await screen.findAllByRole("option");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveAccessibleName("Grace");
     await user.clear(composer);
     await user.type(composer, "@zz");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();

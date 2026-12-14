@@ -2,15 +2,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "./lib/utils";
 
-export const metaLabelClass =
-  "font-medium text-[11px] uppercase tracking-wider text-muted-foreground";
+export const metaLabelClass = "text-xs font-medium text-muted-foreground";
 
 export const monoClass = "font-mono text-[0.9em]";
 
-const titleClass = "font-heading text-base leading-snug font-medium";
-export const h1Class = "text-xl font-semibold text-foreground sm:text-2xl";
-export const statClass = "text-xl font-semibold tabular-nums";
-export const displayClass = "text-3xl font-semibold leading-tight";
+const titleClass = "text-sm leading-snug font-medium";
+export const h1Class = "text-sm font-medium text-foreground";
+export const statClass = "text-base font-medium tabular-nums";
+export const displayClass = "text-xl font-medium leading-tight";
 
 const textVariants = cva("text-foreground", {
   variants: {

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Input, monoClass } from "@groot/ui";
 import { useConfirm } from "@groot/ui/primitives";
@@ -70,13 +69,20 @@ export function GitHubSettings() {
   }
   return (
     <>
-      <div className="space-y-1 px-1">
-        <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground flex items-baseline gap-2 text-sm">
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 shrink-0 -translate-y-0.5 rounded-full",
+            status.login ? "bg-success" : "bg-muted-foreground/50",
+          )}
+        />
+        <span>
           {status.login ? `Acts as ${status.login}.` : (status.error ?? "Not signed in.")}
           {status.tools &&
             ` Sandbox: git ${status.tools.git ? "found" : "missing"}, gh ${status.tools.gh ? "found" : "missing"}.`}
-        </p>
-      </div>
+        </span>
+      </p>
       <SettingsGroup
         title="Credential"
         description={
@@ -86,7 +92,7 @@ export function GitHubSettings() {
         }
       >
         <form
-          className="space-y-2 px-4 py-3"
+          className="space-y-2 py-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (token.trim()) void save(token.trim());
@@ -110,6 +116,7 @@ export function GitHubSettings() {
               type="button"
               variant="ghost"
               size="sm"
+              className="-ml-2.5"
               onClick={() => void save(null)}
               disabled={busy}
             >
@@ -163,7 +170,7 @@ function GitHubApp({
         description="Short-lived tokens instead of a stored token, pull requests opened by the App, and webhooks instead of polling. GitHub creates the App with the access code runs need; you only confirm it there."
       >
         <form
-          className="flex flex-wrap gap-2 px-4 py-3"
+          className="flex flex-wrap gap-2 py-3"
           onSubmit={(e) => {
             e.preventDefault();
             void go("start the GitHub App setup", async () => {
@@ -181,8 +188,8 @@ function GitHubApp({
             aria-label="Organization"
             className="min-w-56 flex-1"
           />
-          <Button type="submit" disabled={busy} data-testid="code-github-app">
-            {busy ? <Spinner /> : <GitBranch />}
+          <Button type="submit" variant="outline" disabled={busy} data-testid="code-github-app">
+            {busy && <Spinner />}
             Create GitHub App
           </Button>
         </form>
@@ -199,10 +206,11 @@ function GitHubApp({
           : "This server's address is not public https, so GitHub sends no webhooks; the app polls."
       }
     >
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-1.5 py-3">
         <span className={cn("min-w-0 flex-1 truncate text-sm", monoClass)}>{app.name}</span>
         <Button
           size="sm"
+          variant="outline"
           disabled={busy}
           onClick={() =>
             void go("open the installation", async () => {
@@ -216,6 +224,7 @@ function GitHubApp({
         <Button
           size="sm"
           variant="ghost"
+          className="text-destructive"
           disabled={busy}
           onClick={() =>
             void go("disconnect the GitHub App", async () => {

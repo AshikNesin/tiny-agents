@@ -5,6 +5,7 @@ import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
 import { useSignOut } from "@groot/shell/hooks/useSignOut";
+import { cn } from "@groot/ui/lib/utils";
 import {
   CommandMenu,
   CommandMenuDialog,
@@ -47,7 +48,7 @@ export function CommandPaletteTrigger() {
       type="button"
       onClick={() => setOpen(true)}
       aria-label="Search (⌘K)"
-      className="inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <Search className="size-4" />
     </button>
@@ -168,7 +169,10 @@ export function CommandPaletteDialog({
           renderItem={(item) => (
             <CommandMenuItem
               value={item.value}
-              className={destructive.has(item.value) ? "text-destructive" : undefined}
+              className={cn(
+                "h-8 rounded-md text-sm",
+                destructive.has(item.value) && "text-destructive",
+              )}
             />
           )}
         >

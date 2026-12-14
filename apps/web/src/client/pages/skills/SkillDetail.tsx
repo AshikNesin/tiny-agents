@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
-import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Button } from "@groot/ui/button";
 import { ErrorState } from "@groot/ui/empty-state";
+import { Input } from "@groot/ui/input";
+import { Label } from "@groot/ui/label";
 import { useConfirm } from "@groot/ui/primitives";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
@@ -12,7 +12,6 @@ import { Section } from "@groot/shell/components/layout/Section";
 import { useBotChoices } from "../../queries/bot-choices";
 import { useSetSkill, useSkill, useSkillMutations } from "../../queries/skills";
 import { SkillFileList } from "../../components/skills/SkillFileList";
-import { SkillDetailsCard } from "./detail/SkillDetailsCard";
 import { SkillHistory } from "./detail/SkillHistory";
 import { SkillInstructions } from "./detail/SkillInstructions";
 import { LeaveGuard } from "../../components/LeaveGuard";
@@ -39,17 +38,14 @@ export function SkillDetail({ id }: { id: string }) {
 
   if (resource.status === "failed") {
     return (
-      <PageLayout title="Skill" maxWidth="4xl" backTo="/skills">
+      <PageLayout title="Skill" backTo="/skills">
         <ErrorState
           title="Couldn't load skill"
           description={resource.loadError}
           action={
-            <>
-              <Button variant="outline" onClick={() => navigate("/skills")}>
-                Back to skills
-              </Button>
-              <Button onClick={() => void resource.refresh()}>Retry</Button>
-            </>
+            <Button variant="outline" size="sm" onClick={() => void resource.refresh()}>
+              Retry
+            </Button>
           }
         />
       </PageLayout>
@@ -58,7 +54,7 @@ export function SkillDetail({ id }: { id: string }) {
 
   if (!skill) {
     return (
-      <PageLayout title="Skill" maxWidth="4xl" backTo="/skills">
+      <PageLayout title="Skill" backTo="/skills">
         <SkeletonList />
       </PageLayout>
     );
@@ -137,37 +133,32 @@ export function SkillDetail({ id }: { id: string }) {
     }
   };
 
-  const breadcrumb = (
-    <Breadcrumbs page={skill.name}>
-      <Link to="/skills">Skills</Link>
-    </Breadcrumbs>
-  );
-
   return (
     <PageLayout
       title={skill.name}
-      breadcrumb={breadcrumb}
-      maxWidth="4xl"
       backTo="/skills"
       actions={
-        <>
-          <Button
-            variant="ghost"
-            className="text-destructive"
-            disabled={deleting}
-            onClick={() => void remove()}
-          >
-            <Trash2 className="size-4" />
-            Delete
-          </Button>
-          <Button onClick={() => void save()} disabled={!dirty || saving}>
-            Save changes
-          </Button>
-        </>
+        <Button size="sm" onClick={() => void save()} disabled={!dirty || saving}>
+          Save changes
+        </Button>
       }
     >
       <LeaveGuard when={dirty && !deleting} />
-      <SkillDetailsCard skill={skill} form={form} setForm={setForm} />
+
+      <div className="space-y-1.5">
+        <Label htmlFor="skill-description">Description</Label>
+        <Input
+          id="skill-description"
+          value={form.description}
+          maxLength={1024}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+        />
+        <p className="text-xs text-muted-foreground">
+          A bot reads this to decide whether to load the skill.
+        </p>
+      </div>
+
+      <SkillInstructions form={form} setForm={setForm} />
 
       <BotsUsingSection
         idPrefix={`skill-bot-${skill.id}`}
@@ -180,13 +171,23 @@ export function SkillDetail({ id }: { id: string }) {
         emptyDescription="Create a bot to assign this skill to it."
       />
 
-      <SkillInstructions form={form} setForm={setForm} />
-
       <Section title="Files" meta={`${skill.files.length} bundled`}>
         <SkillFileList files={skill.files} />
       </Section>
 
       <SkillHistory skill={skill} onRestored={restored} />
+
+      <div className="border-t border-border pt-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2.5 text-destructive hover:text-destructive"
+          disabled={deleting}
+          onClick={() => void remove()}
+        >
+          Delete skill
+        </Button>
+      </div>
     </PageLayout>
   );
 }

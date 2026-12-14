@@ -6,7 +6,6 @@ import type { ChatView } from "../lib/chat-session";
 import { useHttpOwnerActions } from "../lib/owner-actions";
 import { useOnline } from "../lib/online";
 import { ToolImageContext, toolImageUrl } from "../lib/tool-images";
-import { BotAvatar } from "./BotAvatar";
 import { LiveBrowserSlot } from "./chat-message/LiveBrowserCard";
 import { Transcript, type TranscriptPages } from "./Transcript";
 import { Message } from "./ui/message";
@@ -52,7 +51,7 @@ function useOpeningAnchors(on: boolean, hasMessages: boolean): boolean {
 }
 
 export interface ChatSessionTranscriptProps {
-  bot: Pick<Bot, "id" | "name" | "description">;
+  bot: Pick<Bot, "id" | "name">;
   chatId?: string;
   chat: ChatView & { loadOlder(): Promise<void> };
   mode: ChatMode;
@@ -80,7 +79,7 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
         {mode.streamHealth && (!online || reconnecting) && (
           <div
             role="status"
-            className="bg-background/90 text-muted-foreground absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1 text-xs shadow-sm"
+            className="bg-popover text-muted-foreground border-border absolute top-2 left-1/2 z-20 flex h-7 -translate-x-1/2 items-center gap-2 rounded-lg border px-2.5 text-xs whitespace-nowrap shadow-sm"
           >
             {online ? (
               <>
@@ -97,7 +96,7 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
         )}
         {showLoading && (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center">
-            <Spinner className="size-5" />
+            <Spinner className="size-4" />
           </div>
         )}
         <Transcript
@@ -107,22 +106,6 @@ export function ChatSessionTranscript({ bot, chatId, chat, mode }: ChatSessionTr
           actions={mode.ownerActions ? ownerActions : undefined}
           unreadDividerId={mode.unreadDivider ? chat.unreadDividerId : undefined}
           scrollAnchor={mode.scrollAnchors ? (i) => anchoring && chat.isRead(i) : undefined}
-          empty={
-            mode.emptyState &&
-            chat.health !== "loading" && (
-              <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 py-16 text-center">
-                <BotAvatar name={bot.name} className="size-20" />
-                <div className="max-w-sm">
-                  <p className="text-foreground text-lg font-semibold">{bot.name}</p>
-                  {bot.description ? (
-                    <p className="mt-1 text-sm">{bot.description}</p>
-                  ) : (
-                    <p className="mt-1 text-sm">Say hi to start the conversation.</p>
-                  )}
-                </div>
-              </div>
-            )
-          }
           tail={
             <>
               <LiveBrowserSlot />

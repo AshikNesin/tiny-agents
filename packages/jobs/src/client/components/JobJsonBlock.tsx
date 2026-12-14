@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@groot/ui/card";
+import { Section } from "@groot/shell/components/layout/Section";
 import { lazy, Suspense } from "react";
 
 const CodeMirrorEditor = lazy(() =>
@@ -16,22 +16,17 @@ const READONLY_SETUP = {
 
 export function JobJsonBlock({ label, value }: { label: string; value: unknown }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{label}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-hidden rounded-xl border border-border/60">
-          <Suspense fallback={<div className="h-48" />}>
-            <CodeMirrorEditor
-              value={JSON.stringify(value, null, 2) ?? ""}
-              editable={false}
-              lineWrapping
-              basicSetup={READONLY_SETUP}
-            />
-          </Suspense>
-        </div>
-      </CardContent>
-    </Card>
+    <Section title={label}>
+      <div className="overflow-hidden rounded-lg border border-border">
+        <Suspense fallback={<div className="h-48" />}>
+          <CodeMirrorEditor
+            value={JSON.stringify(value, null, 2) ?? ""}
+            editable={false}
+            lineWrapping
+            basicSetup={READONLY_SETUP}
+          />
+        </Suspense>
+      </div>
+    </Section>
   );
 }

@@ -60,12 +60,12 @@ export function WatchHook({ taskId }: { taskId: string }) {
     <>
       <Button
         variant="ghost"
-        size="sm"
+        size="icon-sm"
         aria-label="Webhook URL"
         title="Webhook URL"
         onClick={() => void show()}
       >
-        <Webhook className="size-4" />
+        <Webhook />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

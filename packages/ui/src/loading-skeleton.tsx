@@ -60,9 +60,9 @@ export function SkeletonList({
   className?: string;
 }) {
   return (
-    <div role="status" aria-label={label} className={cn("divide-y divide-border/40", className)}>
+    <div role="status" aria-label={label} className={cn("divide-y divide-border", className)}>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={`skeleton-list-row-${i}`} className="flex items-center gap-3 px-4 py-3">
+        <div key={`skeleton-list-row-${i}`} className="flex items-center gap-3 px-2 py-2.5">
           {leading === "square" && <Skeleton className="size-4 shrink-0 rounded-sm" />}
           {leading === "circle" && <Skeleton className="size-9 shrink-0 rounded-full" />}
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -71,7 +71,7 @@ export function SkeletonList({
               <Skeleton className={cn("h-3", BAR_WIDTHS[(i + 3) % BAR_WIDTHS.length])} />
             )}
           </div>
-          {trailing && <Skeleton className="h-5 w-16 shrink-0 rounded-4xl" />}
+          {trailing && <Skeleton className="h-5 w-16 shrink-0 rounded-full" />}
         </div>
       ))}
     </div>
@@ -92,15 +92,15 @@ export function SkeletonTable({
   return (
     <div className={className}>
       {header && (
-        <div className="flex items-center gap-4 border-b border-border/60 px-4 py-2.5">
+        <div className="flex items-center gap-4 border-b border-border px-3 py-2.5">
           {Array.from({ length: columns }, (_, c) => (
             <Skeleton key={`skeleton-table-head-${c}`} className="h-3 w-16" />
           ))}
         </div>
       )}
-      <div className="divide-y divide-border/40">
+      <div className="divide-y divide-border">
         {Array.from({ length: rows }, (_, r) => (
-          <div key={`skeleton-table-row-${r}`} className="flex items-center gap-4 px-4 py-3">
+          <div key={`skeleton-table-row-${r}`} className="flex items-center gap-4 px-3 py-2.5">
             {Array.from({ length: columns }, (_, c) => (
               <div
                 key={`skeleton-table-cell-${r}-${c}`}

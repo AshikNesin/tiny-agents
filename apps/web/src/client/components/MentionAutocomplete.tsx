@@ -23,7 +23,7 @@ export function MentionAutocomplete({
   onPick,
   onHover,
   label = "Mention a bot",
-  icon = (bot) => <BotAvatar name={bot.name} className="size-8" />,
+  icon = (bot) => <BotAvatar name={bot.name} className="size-5" />,
 }: MentionAutocompleteProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +39,7 @@ export function MentionAutocomplete({
     <div
       role="listbox"
       aria-label={label}
-      className="bg-popover text-popover-foreground absolute bottom-full left-0 z-50 mb-2 w-full overflow-hidden rounded-xl border shadow-lg"
+      className="bg-popover text-popover-foreground border-border absolute bottom-full left-0 z-50 mb-2 w-full overflow-hidden rounded-xl border shadow-lg"
     >
       <div ref={listRef} className="max-h-60 overflow-y-auto p-1">
         {items.map((bot, i) => {
@@ -55,19 +55,17 @@ export function MentionAutocomplete({
               onClick={() => onPick(i)}
               onMouseEnter={() => onHover(i)}
               className={cn(
-                "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left",
-                selected ? "bg-muted" : "hover:bg-muted/50",
+                "flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left [&_svg]:shrink-0",
+                selected ? "bg-muted" : "hover:bg-muted/60",
               )}
             >
               {icon(bot)}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{bot.name}</span>
-                {bot.description && (
-                  <span className="text-muted-foreground block truncate text-xs">
-                    {bot.description}
-                  </span>
-                )}
-              </span>
+              <span className="shrink-0 truncate text-[13px]">{bot.name}</span>
+              {bot.description && (
+                <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+                  {bot.description}
+                </span>
+              )}
             </button>
           );
         })}

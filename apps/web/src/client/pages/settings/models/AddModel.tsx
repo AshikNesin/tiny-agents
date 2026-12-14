@@ -69,7 +69,7 @@ export function AddModel({
         onSelect: (typed) => void add(typed.trim()),
       })}
       contentClassName="w-[min(36rem,calc(100vw-2rem))]"
-      triggerClassName="h-9 w-full justify-start gap-1.5 rounded-xl border border-input bg-transparent px-3 text-sm font-normal text-muted-foreground hover:bg-transparent dark:bg-input/30 dark:hover:bg-input/50"
+      triggerClassName="h-8 w-full justify-start gap-1.5 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal text-muted-foreground hover:bg-muted"
     >
       <Plus className="size-4" />
       <span className="truncate">Add a model…</span>

@@ -4,6 +4,7 @@ import type { Bot } from "../../shared/api/bots";
 import { errorMessage } from "../lib/errors";
 import { useBotsStore } from "./bots";
 import { readStored, readStoredJson, writeStored } from "../lib/browser-storage";
+import { DESKTOP_QUERY } from "../lib/media-query";
 
 const SIDEBAR_COLLAPSED_KEY = "tiny-agents.sidebar.collapsed";
 
@@ -73,3 +74,10 @@ export const useUiStore = create<UiState>((set) => ({
   },
   setBotDialogOpen: (botDialogOpen) => set({ botDialogOpen }),
 }));
+
+export function openSidebar(): void {
+  const desktop =
+    typeof window.matchMedia === "function" && window.matchMedia(DESKTOP_QUERY).matches;
+  if (desktop) useUiStore.getState().setCollapsed(false);
+  else useUiStore.getState().setMobileOpen(true);
+}

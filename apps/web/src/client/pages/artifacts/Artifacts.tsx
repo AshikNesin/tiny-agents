@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileText, Layers, Search } from "lucide-react";
-import { Input } from "@groot/ui/input";
 import { Card } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
-import { listRowClass } from "@groot/ui/list-row";
 import { cn } from "@groot/ui/lib/utils";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type { ArtifactListItem } from "../../../shared/api/artifacts";
 import { ResourceView } from "../../components/ResourceView";
+import { SearchField } from "../../components/library";
 import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
 import { ARTIFACT_ICONS } from "../../components/artifacts/ArtifactCard";
 import { useArtifactLibrary } from "../../queries/artifacts";
@@ -57,104 +56,99 @@ export function ArtifactsPage() {
       <div className="min-w-0 flex-1 overflow-y-auto">
         <PageLayout
           title="Artifacts"
-          description="Every document, page and diagram your bots have made."
-          maxWidth="4xl"
+          maxWidth="5xl"
+          actions={
+            bots.length > 1 && (
+              <Select value={botId} onValueChange={(value) => setBotId(String(value ?? ALL_BOTS))}>
+                <SelectTrigger size="sm" className="border-transparent" aria-label="Bot">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_BOTS}>All bots</SelectItem>
+                  {bots.map(([id, name]) => (
+                    <SelectItem key={id} value={id}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )
+          }
         >
-          {all !== null && all.length > 0 && (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search artifacts"
-                aria-label="Search artifacts"
-                maxLength={200}
-                className="sm:flex-1"
-              />
-              {bots.length > 1 && (
-                <Select
-                  value={botId}
-                  onValueChange={(value) => setBotId(String(value ?? ALL_BOTS))}
-                >
-                  <SelectTrigger className="sm:w-48" aria-label="Bot">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_BOTS}>All bots</SelectItem>
-                    {bots.map(([id, name]) => (
-                      <SelectItem key={id} value={id}>
-                        {name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-          )}
+          <div className="space-y-4">
+            {all !== null && all.length > 0 && (
+              <SearchField value={query} onChange={setQuery} label="Search artifacts" />
+            )}
 
-          <ResourceView resource={resource} failedTitle="Couldn't load artifacts">
-            {(artifacts) => {
-              const shown = artifacts.filter((a) => matches(a, query, botId));
-              if (artifacts.length === 0) {
+            <ResourceView resource={resource} failedTitle="Couldn't load artifacts">
+              {(artifacts) => {
+                const shown = artifacts.filter((a) => matches(a, query, botId));
+                if (artifacts.length === 0) {
+                  return (
+                    <EmptyState
+                      icon={Layers}
+                      title="No artifacts yet"
+                      description="When a bot writes a report, page or diagram for you, it shows up here."
+                    />
+                  );
+                }
+                if (shown.length === 0) {
+                  return (
+                    <EmptyState
+                      icon={Search}
+                      title="No matching artifacts"
+                      description="Try a different search or bot."
+                    />
+                  );
+                }
                 return (
-                  <EmptyState
-                    icon={Layers}
-                    title="No artifacts yet"
-                    description="When a bot writes a report, page or diagram for you, it shows up here."
-                  />
-                );
-              }
-              if (shown.length === 0) {
-                return (
-                  <EmptyState
-                    icon={Search}
-                    title="No matching artifacts"
-                    description="Try a different search or bot."
-                  />
-                );
-              }
-              return (
-                <Card className="divide-y overflow-hidden p-0">
-                  <ul role="list" data-testid="artifact-library">
+                  <ul
+                    role="list"
+                    data-testid="artifact-library"
+                    className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3"
+                  >
                     {shown.map((artifact) => {
                       const Icon = ARTIFACT_ICONS[artifact.kind] ?? FileText;
                       const selected = open?.artifactId === artifact.id;
                       return (
                         <li key={artifact.id}>
-                          <button
-                            type="button"
-                            onClick={() => openArtifact(artifact)}
-                            aria-current={selected ? "true" : undefined}
+                          <Card
                             className={cn(
-                              listRowClass,
-                              "flex w-full items-center gap-3 text-left",
-                              selected && "bg-muted",
+                              "gap-0 p-0 hover:ring-muted-foreground/40",
+                              selected && "ring-muted-foreground/60",
                             )}
                           >
-                            <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-xl">
-                              <Icon className="size-4" />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium">{artifact.title}</p>
-                              <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
-                                <span className="truncate">{artifact.name}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{artifact.botName}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>v{artifact.headSeq}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>updated {formatRelativeTime(artifact.updatedAt)}</span>
-                              </p>
-                            </div>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => openArtifact(artifact)}
+                              aria-current={selected ? "true" : undefined}
+                              className="flex w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            >
+                              <span className="flex h-24 w-full items-start gap-2 border-b border-border bg-muted/50 px-3 py-2.5 text-muted-foreground">
+                                <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
+                                <span className="min-w-0 font-mono text-xs break-all">
+                                  {artifact.name}
+                                </span>
+                              </span>
+                              <span className="block w-full px-3 py-2.5">
+                                <span className="block truncate text-sm text-foreground">
+                                  {artifact.title}
+                                </span>
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {artifact.botName} · {artifact.kind} ·{" "}
+                                  {formatRelativeTime(artifact.updatedAt)}
+                                </span>
+                              </span>
+                            </button>
+                          </Card>
                         </li>
                       );
                     })}
                   </ul>
-                </Card>
-              );
-            }}
-          </ResourceView>
+                );
+              }}
+            </ResourceView>
+          </div>
         </PageLayout>
       </div>
       {open && openBot && <ArtifactPanel botId={openBot} owner />}

@@ -18,7 +18,7 @@ export function ComposerChip({
   return (
     <span
       className={cn(
-        "bg-muted flex items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2 text-xs",
+        "bg-muted text-muted-foreground flex h-6 items-center gap-1 rounded-md pr-0.5 pl-1.5 text-xs",
         tone === "destructive" && "text-destructive",
       )}
     >
@@ -28,7 +28,7 @@ export function ComposerChip({
         type="button"
         aria-label={removeLabel}
         onClick={onRemove}
-        className="text-muted-foreground hover:bg-background hover:text-foreground rounded-full p-0.5"
+        className="hover:bg-background hover:text-foreground rounded-sm p-0.5"
       >
         <X className="size-3" />
       </button>

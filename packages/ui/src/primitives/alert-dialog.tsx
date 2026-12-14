@@ -10,7 +10,7 @@ import { useModalPresence } from "../motion";
 
 const overlayClass = "fixed inset-0 isolate z-50 bg-black/40 dark:bg-black/70";
 const panelClass =
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[400px] flex-col gap-5 rounded-3xl bg-popover p-6 text-sm text-popover-foreground shadow-2xl shadow-black/10 ring-1 ring-foreground/10 outline-none";
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[400px] flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
 const panelInitial = { opacity: 0, scale: 0.97, x: "-50%", y: "-50%" };
 const panelAnimate = (open: boolean) => ({
   opacity: open ? 1 : 0,
@@ -141,7 +141,7 @@ function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("font-heading text-base leading-none font-medium", className)}
+      className={cn("text-base leading-snug font-medium", className)}
       {...props}
     />
   );

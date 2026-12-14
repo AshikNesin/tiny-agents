@@ -38,7 +38,7 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
       initial: 640,
       cssVar: "--browser-panel-width",
       docked:
-        "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(var(--browser-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:bg-transparent xl:p-2 xl:pl-0",
+        "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(var(--browser-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:border-l",
     },
     resizeLabel: "Resize browser panel",
     resizeTestId: "browser-resize",
@@ -115,8 +115,6 @@ export const browserSurface: LiveSurface<BrowserStatus, PageBrowserList, PageBro
   },
   page: {
     title: "Browser",
-    description:
-      "The bots' browsers on the sandbox VM. Click one to use it yourself; bots on it wait.",
     selectedKey: "tiny-agents:browser-page-profile",
     deepLink: true,
     api: {
@@ -188,7 +186,7 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
       initial: 720,
       cssVar: "--computer-panel-width",
       docked:
-        "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(var(--computer-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:bg-transparent xl:p-2 xl:pl-0",
+        "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(var(--computer-panel-width),calc(100vw-42rem))] xl:shrink-0 xl:border-l",
     },
     resizeLabel: "Resize computer panel",
     closeLabel: "Close computer panel",
@@ -247,8 +245,6 @@ export const computerSurface: LiveSurface<ComputerStatus, DesktopList, Desktop> 
   },
   page: {
     title: "Computer",
-    description:
-      "The bots' desktops on the sandbox VM. Click one to use it yourself; bots on it wait.",
     selectedKey: "tiny-agents:computer-desktop",
     deepLink: false,
     api: { ...byProfile(computerPageApi), list: () => computerPageApi.list() },

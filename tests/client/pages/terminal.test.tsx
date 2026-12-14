@@ -132,12 +132,14 @@ describe("Terminal page", () => {
     sessionsAre({ status: { kind: "unconfigured" }, sessions: [] });
     mount();
     expect(await screen.findByText("Sandbox not configured")).toBeTruthy();
-    expect(screen.getByText(/Settings → Features/)).toBeTruthy();
+    expect(
+      screen.getByText("The terminal runs on the sandbox. Set it up in Features settings."),
+    ).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Features settings" })).toHaveAttribute(
       "href",
       "/settings/features",
     );
-    expect(screen.queryByTestId("terminal-create")).toBeNull();
+    expect(screen.queryByTestId("terminal-new-tab")).toBeNull();
   });
 
   it("renders tmux-missing with the install command", async () => {
@@ -248,7 +250,7 @@ describe("Terminal page", () => {
       expect(within(tabs).getByRole("tab", { name: "2" })).toHaveAttribute("aria-selected", "true"),
     );
     expect(within(tabs).getByRole("tab", { name: "1" })).toHaveAttribute("aria-selected", "false");
-    expect(within(tabs).getByRole("button", { name: "Close tab 2" })).toBeTruthy();
+    expect(within(tabs.parentElement!).getByRole("button", { name: "Close tab 2" })).toBeTruthy();
   });
 
   it("closes a tab on × without a dialog", async () => {
@@ -296,7 +298,8 @@ describe("Terminal page", () => {
 });
 
 describe("Terminal keys panel", () => {
-  async function mountLive(n = 1) {
+  async function mountLive(n = 1, keys: "shown" | "default" = "shown") {
+    if (keys === "shown") window.localStorage.setItem("tiny-agents:terminal-keys", "1");
     sessionsAre(ready([session(n)]));
     mount();
     await findTab(n);
@@ -417,11 +420,22 @@ describe("Terminal keys panel", () => {
     expect(window.localStorage.getItem("tiny-agents:terminal-keys")).toBe("1");
   });
 
-  it("collapses from the panel itself", async () => {
-    await mountLive();
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    await user.click(screen.getByTestId("terminal-keys-collapse"));
+  it("stays out of the way on a wide screen until the header toggle asks for it", async () => {
+    await mountLive(1, "default");
     expect(screen.queryByTestId("terminal-keys-panel")).toBeNull();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByRole("button", { name: "Show keys panel" }));
+    expect(screen.getByRole("complementary", { name: "Terminal keys" })).toBeTruthy();
+  });
+
+  it("opens by itself on a phone-width screen", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 767px)" }));
+    try {
+      await mountLive(1, "default");
+      expect(screen.getByTestId("terminal-keys-panel")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renders no panel without an active tab", async () => {

@@ -141,7 +141,7 @@ describe("a pull request's review page", () => {
       await screen.findByRole("button", { name: 'Request changes on "Fix the checkout total"' }),
     );
     const dialog = await screen.findByRole("dialog");
-    const send = within(dialog).getByRole("button", { name: "Send" });
+    const send = within(dialog).getByRole("button", { name: "Request changes" });
     expect(send).toBeDisabled();
     await user.type(
       within(dialog).getByRole("textbox", { name: "What to change" }),

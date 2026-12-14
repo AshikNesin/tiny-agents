@@ -51,6 +51,7 @@ import { StagedAttachment } from "./Attachments";
 import { MentionAutocomplete, type MentionableBot } from "./MentionAutocomplete";
 import { ComposerSendIcon } from "./composer-send-icon";
 import { DictationButton, useDictation } from "./DictationButton";
+import { ModelPicker } from "./ModelPicker";
 
 const ACCEPTED_FILES =
   "image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.json,.csv,.yaml,.yml,.xml,.html,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,.tar,.gz,.tgz,.bz2,.7z,.rar,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.tsv,.log,.ts,.tsx,.js,.jsx,.mjs,.cjs,.py,.go,.rs,.java,.kt,.rb,.php,.sh,.sql,.toml,.ini,.cfg,.diff,.patch,.css,.c,.h,.cpp,.swift";
@@ -86,6 +87,8 @@ interface ChatComposerProps {
   onSend: (submission: OwnerSubmission) => Promise<OwnerSendOutcome>;
   onStop: () => Promise<void>;
   onUseDefaultModel?: () => void;
+  models?: CatalogModel[];
+  onModelChange?: (modelId: string) => void;
   draftKey?: string;
   placeholder?: string;
   mentions?: boolean;
@@ -104,6 +107,8 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     onSend,
     onStop,
     onUseDefaultModel,
+    models,
+    onModelChange,
     draftKey,
     placeholder,
     mentions: mentionsOn = true,
@@ -186,6 +191,19 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
         description: entry.detail,
       }));
 
+  const modelChoices = useMemo(
+    () =>
+      (models ?? [])
+        .filter((choice) => choice.type === "chat" && choice.enabled)
+        .map((choice) => ({
+          id: choice.id,
+          label: choice.name,
+          group: choice.providerName,
+          keywords: [choice.upstreamId],
+          disabled: !choice.available,
+        })),
+    [models],
+  );
   const modelKnown = model !== undefined;
   const enabled = canAnswer && modelKnown;
   const canSend = enabled && composer.canSend && !dictation.active;
@@ -298,65 +316,30 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
   return (
     <div
       data-slot="chat-composer"
-      className={`px-3 pt-2 md:px-4 ${
+      className={`px-4 pt-2 ${
         coarsePointer
           ? "pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           : "pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       }`}
     >
-      {canAnswer && !modelKnown && (
-        <div className="mx-auto mb-2 flex max-w-[752px] items-center justify-center gap-2">
-          <p className="text-muted-foreground truncate text-center text-xs">
-            {bot.modelId} is no longer in the model catalog
+      <div className="relative mx-auto max-w-[46rem]">
+        {canAnswer && !modelKnown && (
+          <p className="text-muted-foreground mb-1.5 flex items-center gap-1 px-1 text-xs">
+            <span className="truncate">{bot.modelId} is no longer in the model catalog</span>
+            {onUseDefaultModel && (
+              <button
+                type="button"
+                className="text-foreground shrink-0 underline underline-offset-4"
+                onClick={onUseDefaultModel}
+              >
+                Use the default model
+              </button>
+            )}
           </p>
-          {onUseDefaultModel && (
-            <Button
-              variant="link"
-              size="sm"
-              className="h-6 px-1.5 text-xs"
-              onClick={onUseDefaultModel}
-            >
-              Use the default model
-            </Button>
-          )}
-        </div>
-      )}
-      <div className="relative mx-auto max-w-[752px]">
-        {staged.length > 0 && (
-          <div className="mb-2 flex flex-wrap justify-end gap-1.5 px-1" data-testid="staged-strip">
-            {staged.map((item) => (
-              <StagedAttachment
-                key={item.key}
-                attachment={item}
-                onRemove={() => uploads.unstage(item)}
-              />
-            ))}
-          </div>
-        )}
-        {tools.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5 px-1" data-testid="tool-chips">
-            {tools.map((name) => {
-              const label = toolPickLabel(name, toolChoices ?? []);
-              return (
-                <ComposerChip
-                  key={name}
-                  icon={<Wrench className="size-3" />}
-                  label={label}
-                  onRemove={() => composer.setTools((current) => current.filter((n) => n !== name))}
-                  removeLabel={`Remove tool ${label}`}
-                />
-              );
-            })}
-          </div>
         )}
         {mentionHint && (
           <p role="alert" className="text-destructive mb-1.5 px-1 text-xs">
             {mentionHint}
-          </p>
-        )}
-        {staged.some((item) => item.ref?.kind === "image") && model && !model.vision && (
-          <p className="text-muted-foreground mb-1.5 px-1 text-right text-xs">
-            {model.name} reads images with the see_image tool
           </p>
         )}
         <input
@@ -375,10 +358,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
         <div
           data-slot="composer-frame"
           className={cn(
-            "bg-composer relative flex flex-col gap-1 overflow-hidden rounded-3xl p-2",
-            "shadow-[0_0_0_1px_var(--border),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
-            "hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_18%,transparent),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
-            "focus-within:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_32%,transparent),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
+            "bg-composer border-input focus-within:border-ring relative flex flex-col rounded-[18px] border shadow-xs",
             enabled && "cursor-text",
           )}
           onMouseDown={(e) => {
@@ -387,6 +367,40 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             textareaRef.current?.focus();
           }}
         >
+          {staged.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 px-3 pt-3" data-testid="staged-strip">
+              {staged.map((item) => (
+                <StagedAttachment
+                  key={item.key}
+                  attachment={item}
+                  onRemove={() => uploads.unstage(item)}
+                />
+              ))}
+            </div>
+          )}
+          {staged.some((item) => item.ref?.kind === "image") && model && !model.vision && (
+            <p className="text-muted-foreground px-3.5 pt-1.5 text-[11px]">
+              {model.name} reads images with the see_image tool
+            </p>
+          )}
+          {tools.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 px-3 pt-3" data-testid="tool-chips">
+              {tools.map((name) => {
+                const label = toolPickLabel(name, toolChoices ?? []);
+                return (
+                  <ComposerChip
+                    key={name}
+                    icon={<Wrench className="size-3" />}
+                    label={label}
+                    onRemove={() =>
+                      composer.setTools((current) => current.filter((n) => n !== name))
+                    }
+                    removeLabel={`Remove tool ${label}`}
+                  />
+                );
+              })}
+            </div>
+          )}
           <textarea
             {...composer.bind}
             onChange={(e) => {
@@ -416,9 +430,9 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             rows={1}
             disabled={!enabled}
             readOnly={dictation.active}
-            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[2.75rem] w-full resize-none overflow-y-auto bg-transparent px-2 pt-1.5 text-base leading-7 outline-none disabled:opacity-50 md:text-sm md:leading-6"
+            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[3.25rem] w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.5] outline-none disabled:opacity-50 md:text-[15px]"
           />
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-0.5 px-2 pt-1 pb-2">
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -428,7 +442,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                     disabled={!enabled}
                     aria-label={addLabel}
                     title={addLabel}
-                    className="text-muted-foreground shrink-0 rounded-full"
+                    className="text-muted-foreground shrink-0"
                     data-testid="composer-add"
                   />
                 }
@@ -463,13 +477,25 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            {onModelChange && modelChoices.length > 0 && (
+              <ModelPicker
+                variant="plain"
+                value={model?.id ?? ""}
+                options={modelChoices}
+                onChange={onModelChange}
+                label="Model"
+                placeholder="Choose a model"
+                showGroup={false}
+                id="composer-model"
+              />
+            )}
             <div className="min-w-0 flex-1" />
             <DictationButton dictation={dictation} disabled={!enabled} />
             {busy && !showStop && (
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-muted-foreground shrink-0 rounded-full"
+                className="text-muted-foreground shrink-0"
                 onMouseDown={keepFocus}
                 onClick={() => void send("followUp")}
                 disabled={!canSend}
@@ -480,40 +506,38 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                 <ListPlus />
               </Button>
             )}
-            <div className="shrink-0">
-              <Button
-                size="icon"
-                onMouseDown={keepFocus}
-                onClick={() => void (showStop ? stop() : send("steer"))}
-                disabled={showStop ? stopping : !canSend}
-                aria-label={
-                  showStop
-                    ? stopping
-                      ? "Stopping"
-                      : "Stop generating"
-                    : busy
-                      ? "Steer the reply"
-                      : "Send message"
-                }
-                title={
-                  showStop
-                    ? "Stop generating (Esc)"
-                    : busy
-                      ? "Add to the running reply (Enter)"
-                      : undefined
-                }
-                className="size-8 rounded-full disabled:opacity-30"
-              >
-                <ComposerSendIcon mode={showStop ? (stopping ? "busy" : "stop") : "send"} />
-              </Button>
-            </div>
+            <Button
+              size="icon-sm"
+              onMouseDown={keepFocus}
+              onClick={() => void (showStop ? stop() : send("steer"))}
+              disabled={showStop ? stopping : !canSend}
+              aria-label={
+                showStop
+                  ? stopping
+                    ? "Stopping"
+                    : "Stop generating"
+                  : busy
+                    ? "Steer the reply"
+                    : "Send message"
+              }
+              title={
+                showStop
+                  ? "Stop generating (Esc)"
+                  : busy
+                    ? "Add to the running reply (Enter)"
+                    : undefined
+              }
+              className="ml-1 shrink-0 rounded-full disabled:opacity-30"
+            >
+              <ComposerSendIcon mode={showStop ? (stopping ? "busy" : "stop") : "send"} />
+            </Button>
           </div>
         </div>
         {!coarsePointer && (
           <p
             aria-hidden={!busy && !mentionTip}
             data-testid="composer-hint"
-            className={`text-muted-foreground pointer-events-none absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] leading-4 transition-opacity duration-200 ${
+            className={`text-muted-foreground/70 pointer-events-none absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] leading-4 transition-opacity duration-200 ${
               busy || mentionTip ? "opacity-100" : "opacity-0"
             }`}
           >

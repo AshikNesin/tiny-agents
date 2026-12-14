@@ -9,6 +9,7 @@ import {
   PanelRightOpen,
 } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
+import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { useArtifactPanel } from "../../store/artifacts";
@@ -32,13 +33,11 @@ export function ArtifactCard({
   const show = useArtifactPanel((s) => s.show);
   const Icon = ARTIFACT_ICONS[artifact.kind] ?? FileText;
   return (
-    <div
-      className="border-border flex max-w-md min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5"
+    <Card
+      className="w-full max-w-xl flex-row items-center gap-3 rounded-2xl border border-border px-4 py-3 ring-0"
       data-testid="artifact-card"
     >
-      <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-xl">
-        <Icon className="size-4" />
-      </span>
+      <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{artifact.title}</p>
         <p className={cn("text-muted-foreground truncate text-xs", monoClass)}>
@@ -53,6 +52,6 @@ export function ArtifactCard({
         Open
         <PanelRightOpen />
       </Button>
-    </div>
+    </Card>
   );
 }

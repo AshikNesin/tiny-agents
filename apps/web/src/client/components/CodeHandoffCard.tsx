@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, CircleCheck, Code2 } from "lucide-react";
+import { ArrowUpRight, Code2 } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
+import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { shortPath, threadPath } from "../lib/code/api";
 import type { ChatToolCall } from "../lib/chat-types";
 import { useCodeStore } from "../store/code";
-import { Spinner } from "./ui/spinner";
 
 export function CodeHandoffCard({ handoff }: { handoff: NonNullable<ChatToolCall["code"]> }) {
   const threadId = handoff.threadId;
@@ -13,32 +13,33 @@ export function CodeHandoffCard({ handoff }: { handoff: NonNullable<ChatToolCall
   const title = row?.title || handoff.title || threadId;
   const working = row?.working;
   return (
-    <div
-      className="border-border flex max-w-md min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5"
+    <Card
+      className="w-full max-w-xl flex-row items-center gap-3 rounded-2xl border border-border px-4 py-3 ring-0"
       data-testid="code-handoff"
     >
-      <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-xl">
-        <Code2 className="size-4" />
-      </span>
+      <Code2 className="text-muted-foreground size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-sm">
           <span className="text-muted-foreground shrink-0">{handoff.harness}</span>
           <span className="truncate font-medium">{title}</span>
-          {working ? (
-            <Spinner className="size-3.5 shrink-0" aria-label="Working" />
-          ) : row ? (
-            <CircleCheck className="text-muted-foreground size-3.5 shrink-0" aria-label="Idle" />
-          ) : null}
         </p>
-        <p className={cn("text-muted-foreground truncate text-xs", monoClass)}>
-          {working ? "working" : row ? "idle" : "started"}
-          {handoff.cwd ? ` · ${shortPath(handoff.cwd)}` : ""}
+        <p className="text-muted-foreground flex items-center gap-1.5 truncate text-xs">
+          {row && (
+            <span
+              className={cn("size-1.5 shrink-0 rounded-full", working ? "bg-info" : "bg-success")}
+              aria-hidden
+            />
+          )}
+          <span className={cn("truncate", monoClass)}>
+            {working ? "working" : row ? "idle" : "started"}
+            {handoff.cwd ? ` · ${shortPath(handoff.cwd)}` : ""}
+          </span>
         </p>
       </div>
       <Button size="sm" variant="outline" render={<Link to={threadPath(threadId)} />}>
         Open the code run
         <ArrowUpRight />
       </Button>
-    </div>
+    </Card>
   );
 }

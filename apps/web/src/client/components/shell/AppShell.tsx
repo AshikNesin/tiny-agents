@@ -24,6 +24,8 @@ import { useKeyCommands } from "../keys";
 import type { Bot as BotRow } from "../../../shared/api/bots";
 import { BotDialog } from "../BotDialog";
 import { AppSidebar } from "./AppSidebar";
+import { SettingsSidebar } from "./SettingsSidebar";
+import { isSettingsPath } from "../../pages/settings/sections";
 import { APP_NAV, featureNav, guestNav } from "./nav";
 import { useFeatureFlags } from "../../queries/options";
 import { settingsCommandGroup } from "./settings-commands";
@@ -234,18 +236,21 @@ export function AppShell() {
     pathname.startsWith("/chats/") ||
     pathname.startsWith("/code/") ||
     pathname.startsWith("/reviews/");
-  const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
-  const fullPage = inSettings;
+  const inSettings = isSettingsPath(pathname);
+  const collapsed = useUiStore((s) => s.collapsed);
 
   return (
-    <div className="bg-background flex h-dvh overflow-hidden">
-      {!fullPage && <AppSidebar />}
+    <div
+      data-sidebar={collapsed ? "collapsed" : "open"}
+      className="bg-background flex h-dvh overflow-hidden"
+    >
+      {inSettings ? <SettingsSidebar /> : <AppSidebar />}
       <div className="h-dvh min-w-0 flex-1 overflow-y-auto">
         <Layout
           chrome={false}
           commandGroups={commandGroups}
           commandBuiltIns={false}
-          padded={!inChats && !inSettings}
+          padded={false}
           className="bg-background"
           mainClassName={inChats ? "h-dvh overflow-hidden" : "min-h-dvh"}
         />

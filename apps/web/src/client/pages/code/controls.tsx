@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Brain, ChevronDown, Cpu, GitMerge, GitPullRequest, ShieldCheck, Zap } from "lucide-react";
+import { ChevronDown, GitMerge, GitPullRequest } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@groot/ui/lib/utils";
 import {
@@ -50,13 +50,11 @@ export function ModelPicker({
   value,
   onChange,
   withDefault,
-  bare,
 }: {
   models: ModelOption[];
   value: string;
   onChange(value: string): void;
   withDefault?: boolean;
-  bare?: boolean;
 }) {
   const ready = models.filter((m) => m.ready !== false || m.id === value);
   const harnessDefault = models.find((m) => m.isDefault);
@@ -109,9 +107,8 @@ export function ModelPicker({
       contentClassName="w-80"
       data-testid="code-model"
     >
-      {!bare && <Cpu className="opacity-70" />}
       <span className="max-w-24 truncate @xs:max-w-40">{current}</span>
-      {!bare && <ChevronDown className="opacity-50" />}
+      <ChevronDown className="size-3 opacity-50" />
     </SearchSelect>
   );
 }
@@ -138,12 +135,10 @@ export function ReasoningPicker({
   levels,
   value,
   onChange,
-  bare,
 }: {
   levels: string[];
   value: string;
   onChange(value: string): void;
-  bare?: boolean;
 }) {
   if (levels.length === 0) return null;
   const options: SearchSelectOption[] = [
@@ -167,9 +162,8 @@ export function ReasoningPicker({
       contentClassName="w-64"
       data-testid="code-reasoning"
     >
-      {!bare && <Brain className="opacity-70" />}
-      <span className={cn("truncate", !bare && "hidden @[16rem]:inline")}>{current ?? "Auto"}</span>
-      {!bare && <ChevronDown className="opacity-50" />}
+      <span className="truncate">{current ?? "Auto"}</span>
+      <ChevronDown className="size-3 opacity-50" />
     </SearchSelect>
   );
 }
@@ -213,13 +207,10 @@ export function PermissionPicker({
       contentClassName="w-72"
       data-testid="code-permission"
     >
-      {value === "bypassPermissions" ? (
-        <Zap className="text-warning" />
-      ) : (
-        <ShieldCheck className="opacity-70" />
-      )}
-      <span className="hidden truncate @[16rem]:inline">{MODE_LABEL[value]}</span>
-      <ChevronDown className="opacity-50" />
+      <span className={cn("truncate", value === "bypassPermissions" && "text-warning")}>
+        {MODE_LABEL[value]}
+      </span>
+      <ChevronDown className="size-3 opacity-50" />
     </SearchSelect>
   );
 }

@@ -1,7 +1,6 @@
 import { Button } from "@groot/ui/button";
-import { listRowClass } from "@groot/ui/list-row";
+import { settingsRowClass, settingsRowsClass } from "@groot/ui/list-row";
 import { cn } from "@groot/ui/lib/utils";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -13,18 +12,8 @@ import {
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
-import { Badge } from "@groot/ui/badge";
-import { Skeleton, SkeletonCard, SkeletonList } from "@groot/ui/loading-skeleton";
-import {
-  Cloud,
-  KeyRound,
-  Smartphone,
-  Plus,
-  Pencil,
-  Trash2,
-  Fingerprint,
-  type LucideIcon,
-} from "lucide-react";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
+import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -32,41 +21,13 @@ import { Form, FormField } from "@groot/ui/form";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
 import { useAction } from "@groot/shell/lib/feedback";
 import { type Passkey, passkeyService } from "@groot/shell/services/passkey";
+import { Section } from "./layout/Section";
 
 const PASSKEYS_KEY = ["passkeys"] as const;
 
 const passkeyNameSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
 });
-
-const KIND_ICONS: Record<Passkey["kind"], LucideIcon> = {
-  "security-key": KeyRound,
-  synced: Cloud,
-  device: Smartphone,
-};
-
-function PasskeyManagerSkeleton() {
-  return (
-    <div className="space-y-6">
-      <SkeletonCard titleWidth="w-32" description>
-        <div className="flex items-end gap-3">
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-9 w-full rounded-xl" />
-          </div>
-          <Skeleton className="h-9 w-28 rounded-xl" />
-        </div>
-      </SkeletonCard>
-      <Card className="gap-0 pb-0">
-        <CardHeader className="border-b px-5 pb-4">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-4 w-64" />
-        </CardHeader>
-        <SkeletonList rows={2} leading="circle" secondaryLine trailing={false} />
-      </Card>
-    </div>
-  );
-}
 
 export function PasskeyManager() {
   const passkeysQuery = useQuery({
@@ -117,56 +78,12 @@ export function PasskeyManager() {
   };
 
   if (isLoading) {
-    return <PasskeyManagerSkeleton />;
+    return <SkeletonList label="Loading passkeys" rows={2} leading="none" secondaryLine />;
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="border-b px-5 pb-4">
-          <CardTitle aria-level={2} className="flex items-center gap-2">
-            <Fingerprint className="size-4 text-primary" />
-            Add a passkey
-          </CardTitle>
-          <CardDescription>
-            Use biometrics (Face ID / Touch ID) or a security key for passwordless sign-in.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 px-5 sm:flex-row sm:items-end">
-          <div className="space-y-1.5 sm:flex-1">
-            <Label htmlFor="passkey-name" className="text-xs">
-              Name (optional)
-            </Label>
-            <Input
-              id="passkey-name"
-              placeholder="e.g. My iPhone, Work Laptop"
-              value={newPasskeyName}
-              onChange={(e) => setNewPasskeyName(e.target.value)}
-              disabled={add.isPending}
-            />
-          </div>
-          <Button
-            className="self-start sm:self-auto"
-            onClick={() => void add.run(newPasskeyName || undefined)}
-            disabled={add.isPending}
-          >
-            <Plus className="size-3.5" />
-            {add.isPending ? "Adding…" : "Add passkey"}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card className="gap-0 pb-0">
-        <CardHeader className="border-b px-5 pb-4">
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="size-4 text-primary" />
-            Your passkeys
-          </CardTitle>
-          <CardDescription>
-            Devices currently authorised to sign in to your account.
-          </CardDescription>
-        </CardHeader>
-
+    <>
+      <Section title="Your passkeys">
         {passkeysQuery.isError ? (
           <ErrorState
             title="Couldn’t load passkeys."
@@ -185,62 +102,79 @@ export function PasskeyManager() {
           <EmptyState
             icon={KeyRound}
             title="No passkeys configured"
-            description="Add a passkey above to enable passwordless authentication."
+            description="Add a passkey below to sign in without a password."
           />
         ) : (
-          <ul className="divide-y divide-border">
-            {passkeys.map((passkey) => {
-              const KindIcon = KIND_ICONS[passkey.kind];
-              return (
-                <li key={passkey.id} className={cn(listRowClass, "justify-between px-5 py-4")}>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
-                      title={passkey.label}
-                    >
-                      <KindIcon className="size-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {passkey.credentialName || "Unnamed passkey"}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span>{passkey.label}</span>
-                        <span>Added {formatDisplayDate(passkey.createdAt)}</span>
-                        {passkey.lastUsedAt && (
-                          <span>Last used {formatDisplayDate(passkey.lastUsedAt)}</span>
-                        )}
-                        {passkey.backedUp && <Badge variant="secondary">Backed up</Badge>}
-                      </div>
-                    </div>
+          <ul className={settingsRowsClass}>
+            {passkeys.map((passkey) => (
+              <li
+                key={passkey.id}
+                className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {passkey.credentialName || "Unnamed passkey"}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>{passkey.label}</span>
+                    <span>Added {formatDisplayDate(passkey.createdAt)}</span>
+                    {passkey.lastUsedAt && (
+                      <span>Last used {formatDisplayDate(passkey.lastUsedAt)}</span>
+                    )}
+                    {passkey.backedUp && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden className="size-1.5 rounded-full bg-success" />
+                        Backed up
+                      </span>
+                    )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Button size="sm" variant="ghost" onClick={() => setPasskeyToEdit(passkey)}>
-                      <Pencil className="size-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void remove.run(passkey)}
-                      disabled={!passkey.canDelete || remove.isPending}
-                      title={
-                        passkey.canDelete
-                          ? undefined
-                          : "Add another passkey before deleting this one"
-                      }
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                      Delete
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <Button size="sm" variant="ghost" onClick={() => setPasskeyToEdit(passkey)}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void remove.run(passkey)}
+                    disabled={!passkey.canDelete || remove.isPending}
+                    title={
+                      passkey.canDelete ? undefined : "Add another passkey before deleting this one"
+                    }
+                    className="text-destructive hover:text-destructive"
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
-      </Card>
+      </Section>
+
+      <Section title="Add a passkey">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="space-y-1.5 sm:flex-1">
+            <Label htmlFor="passkey-name">Name (optional)</Label>
+            <Input
+              id="passkey-name"
+              placeholder="e.g. My iPhone, Work Laptop"
+              value={newPasskeyName}
+              onChange={(e) => setNewPasskeyName(e.target.value)}
+              disabled={add.isPending}
+            />
+          </div>
+          <Button
+            variant="outline"
+            className="self-start sm:self-auto"
+            onClick={() => void add.run(newPasskeyName || undefined)}
+            disabled={add.isPending}
+          >
+            {add.isPending ? "Adding…" : "Add passkey"}
+          </Button>
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">Face ID, Touch ID or a security key.</p>
+      </Section>
 
       <Dialog open={!!passkeyToEdit} onOpenChange={() => setPasskeyToEdit(null)}>
         <DialogContent>
@@ -254,7 +188,7 @@ export function PasskeyManager() {
             schema={passkeyNameSchema}
             defaultValues={{ name: passkeyToEdit?.credentialName ?? "" }}
             onSubmit={({ name }) => handleUpdatePasskeyName(name)}
-            className="space-y-4 py-4"
+            className="space-y-5"
           >
             <FormField name="name" label="Passkey name">
               <Input placeholder="e.g. My iPhone, Work Laptop" />
@@ -270,6 +204,6 @@ export function PasskeyManager() {
           </Form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

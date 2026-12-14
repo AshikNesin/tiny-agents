@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -14,8 +13,6 @@ import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
-import { metaLabelClass } from "@groot/ui/typography";
-import { cn } from "@groot/ui/lib/utils";
 import type { Routine, RoutineAction } from "../../../../shared/api/routines";
 import { landingBotId } from "../../../lib/last-bot";
 import { useBotChoices } from "../../../queries/bot-choices";
@@ -143,13 +140,10 @@ export function RoutineEditor({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{routine ? "Edit schedule" : "New schedule"}</DialogTitle>
-          <DialogDescription>
-            The bot posts each run's message in its chat. The preview shows the next 3 runs.
-          </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-5">
+            <div className="space-y-1.5">
               <Label>Bot</Label>
               <Select value={form.botId} onValueChange={(v) => set("botId", v)}>
                 <SelectTrigger aria-label="Bot" className="w-full">
@@ -164,7 +158,7 @@ export function RoutineEditor({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label>Each run</Label>
               <Select value={form.action} onValueChange={(v) => set("action", v as RoutineAction)}>
                 <SelectTrigger aria-label="Each run" className="w-full">
@@ -176,7 +170,7 @@ export function RoutineEditor({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="routine-prompt">{form.action === "say" ? "Message" : "Prompt"}</Label>
               <Textarea
                 id="routine-prompt"
@@ -192,7 +186,7 @@ export function RoutineEditor({
                 }
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="routine-name">
                 Name <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
@@ -207,8 +201,8 @@ export function RoutineEditor({
 
             <ScheduleFields form={form} set={set} timeZone={timeZone} />
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
+              <div className="space-y-1.5">
                 <Label htmlFor="routine-tz">Time zone</Label>
                 <Input
                   id="routine-tz"
@@ -217,23 +211,20 @@ export function RoutineEditor({
                   placeholder="Your default"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="routine-check">
-                  Only when this changes{" "}
-                  <span className="font-normal text-muted-foreground">(optional)</span>
-                </Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="routine-check">Only when this changes</Label>
                 <Input
                   id="routine-check"
                   type="url"
                   value={form.checkUrl}
                   onChange={(e) => set("checkUrl", e.target.value)}
-                  placeholder="https://…"
+                  placeholder="Optional, https://…"
                 />
               </div>
             </div>
 
             {routine && (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="routine-progress">Progress note</Label>
                 <Textarea
                   id="routine-progress"
@@ -250,12 +241,12 @@ export function RoutineEditor({
               </div>
             )}
 
-            <div className="rounded-lg bg-muted/40 px-3 py-3">
-              <p className={cn(metaLabelClass, "mb-1.5")}>Preview</p>
+            <div className="border-border space-y-1.5 border-t pt-4">
+              <p className="text-muted-foreground text-xs font-medium">Next runs</p>
               {compiled.schedule && preview ? (
                 <>
                   <p className="text-sm">{preview.sentence}</p>
-                  <ul className="mt-1.5 space-y-0.5">
+                  <ul className="space-y-0.5">
                     {preview.times.map((time) => (
                       <li key={time} className="text-xs text-muted-foreground">
                         {time}
@@ -266,11 +257,14 @@ export function RoutineEditor({
               ) : (
                 <p className="text-sm text-muted-foreground">{compiled.error}</p>
               )}
+              <p className="text-muted-foreground text-xs">
+                The bot posts each run's message in its chat.
+              </p>
             </div>
           </div>
         </DialogBody>
 
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

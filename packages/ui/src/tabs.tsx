@@ -28,11 +28,11 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center rounded-xl p-[3px] text-muted-foreground group-data-horizontal/tabs:h-9 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
+  "group/tabs-list inline-flex w-fit items-center justify-center gap-0.5 rounded-lg text-muted-foreground group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
   {
     variants: {
       variant: {
-        default: "bg-muted",
+        default: "bg-transparent",
         line: "gap-1 bg-transparent",
       },
     },
@@ -147,9 +147,7 @@ function TabsList({
             data-slot="tabs-indicator"
             className={cn(
               "pointer-events-none absolute -z-10",
-              line
-                ? "bg-foreground"
-                : "rounded-lg bg-background shadow-sm dark:border dark:border-input dark:bg-input/30",
+              line ? "bg-foreground" : "rounded-md bg-muted",
             )}
             initial={false}
             animate={
@@ -169,7 +167,7 @@ function TabsList({
           {hover && !line && (
             <m.span
               aria-hidden
-              className="pointer-events-none absolute -z-10 rounded-lg bg-foreground/5"
+              className="pointer-events-none absolute -z-10 rounded-md bg-muted/60"
               initial={{ ...hover, opacity: 0 }}
               animate={{ ...hover, opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.08 } }}
@@ -193,8 +191,8 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-foreground/60 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "data-active:text-foreground dark:data-active:text-foreground",
+        "relative inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2.5 text-[13px] whitespace-nowrap text-muted-foreground group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-active:font-medium data-active:text-foreground dark:data-active:text-foreground",
         className,
       )}
       {...props}

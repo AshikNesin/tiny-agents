@@ -1,9 +1,9 @@
 import { useRef } from "react";
-import { Folder, FolderPlus, Home, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Folder, Home, RefreshCw, Upload } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Breadcrumbs } from "@groot/ui/breadcrumb";
 import { EmptyState } from "@groot/ui/empty-state";
-import { SkeletonCard, SkeletonTable } from "@groot/ui/loading-skeleton";
+import { SkeletonList, SkeletonTable } from "@groot/ui/loading-skeleton";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@groot/ui/table";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 
@@ -31,9 +31,27 @@ export function Storage({ onView }: StorageProps = {}) {
   };
 
   const headerActions = (
-    <Button variant="outline" size="icon" onClick={actions.refresh} aria-label="Refresh files">
-      <RefreshCw className="size-4" />
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => actions.openDialog({ kind: "createFolder" })}
+      >
+        New Folder
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => uploadInputRef.current?.click()}
+        disabled={pending.upload}
+      >
+        <Upload />
+        Upload
+      </Button>
+      <Button variant="ghost" size="icon-sm" onClick={actions.refresh} aria-label="Refresh files">
+        <RefreshCw />
+      </Button>
+    </>
   );
 
   const breadcrumb = (
@@ -54,73 +72,58 @@ export function Storage({ onView }: StorageProps = {}) {
   return (
     <PageLayout
       title="Storage"
-      description="Browse and manage your files and folders"
       actions={headerActions}
       breadcrumb={crumbs.length > 0 ? breadcrumb : undefined}
-      maxWidth="7xl"
+      maxWidth="5xl"
     >
-      <div className="flex flex-wrap gap-2">
-        <input
-          ref={uploadInputRef}
-          type="file"
-          className="hidden"
-          multiple
-          onChange={onUploadChange}
-        />
+      <input
+        ref={uploadInputRef}
+        type="file"
+        className="hidden"
+        multiple
+        onChange={onUploadChange}
+      />
 
-        <Button onClick={() => uploadInputRef.current?.click()} disabled={pending.upload}>
-          <Upload className="size-4" />
-          Upload
-        </Button>
-
-        <Button variant="outline" onClick={() => actions.openDialog({ kind: "createFolder" })}>
-          <FolderPlus className="size-4" />
-          New Folder
-        </Button>
-
-        {selection.keys.length > 0 && (
-          <>
-            <Button variant="outline" onClick={selection.clear}>
-              Clear ({selection.keys.length})
+      {(selection.keys.length > 0 || selection.fileCount > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {selection.fileCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={selection.selectAll}>
+              Select All Files
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => void actions.removeSelection()}
-              disabled={pending.remove}
-            >
-              <Trash2 className="size-4" />
-              Delete
-            </Button>
-          </>
-        )}
-
-        {selection.fileCount > 0 && (
-          <Button variant="outline" onClick={selection.selectAll}>
-            Select All Files
-          </Button>
-        )}
-      </div>
+          )}
+          {selection.keys.length > 0 && (
+            <>
+              <Button variant="ghost" size="sm" onClick={selection.clear}>
+                Clear ({selection.keys.length})
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive"
+                onClick={() => void actions.removeSelection()}
+                disabled={pending.remove}
+              >
+                Delete
+              </Button>
+            </>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <>
-          <div className="space-y-3 md:hidden">
-            {["w-40", "w-32", "w-48"].map((w) => (
-              <SkeletonCard key={w} titleWidth={w} lines={2} />
-            ))}
-          </div>
-          <div className="hidden overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 md:block">
-            <SkeletonTable columns={5} rows={6} />
-          </div>
+          <SkeletonList className="md:hidden" rows={3} leading="square" secondaryLine />
+          <SkeletonTable className="hidden md:block" columns={5} rows={6} />
         </>
       ) : files.length === 0 ? (
         <EmptyState
           icon={Folder}
           title="No files found"
-          description="This folder is empty. Upload files or create a new folder to get started."
+          description="This folder is empty. Upload files or create a new folder."
         />
       ) : (
         <>
-          <ul className="space-y-3 md:hidden" aria-label="Files">
+          <ul className="divide-y divide-border md:hidden" aria-label="Files">
             {files.map((file) => (
               <li key={file.key}>
                 <MobileFileCard
@@ -134,17 +137,19 @@ export function Storage({ onView }: StorageProps = {}) {
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 md:block">
+          <div className="hidden md:block">
             <Table>
-              <TableHeader className="bg-muted/50">
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12">
+                  <TableHead className="w-10">
                     <span className="sr-only">Select file</span>
                   </TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Size</TableHead>
                   <TableHead>Modified</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

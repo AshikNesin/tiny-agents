@@ -1,5 +1,4 @@
 import { Navigate, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { createUserSchema } from "@groot/core/auth/auth.schema";
@@ -7,11 +6,11 @@ import { Button } from "@groot/ui/button";
 import { Form, FormField } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { LoadingSpinner } from "@groot/ui/loading-spinner";
-import { h1Class } from "@groot/ui/typography";
 import { ApiError } from "@groot/shell/lib/api";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { useSetupStatus } from "@groot/shell/hooks/useSetupStatus";
 import { loginErrorDescription, useAuthStore } from "@groot/shell/store/auth";
+import { AuthBrand, AuthColumn } from "./Login";
 
 const setupSchema = createUserSchema
   .extend({
@@ -32,7 +31,7 @@ export function Setup() {
 
   if (needsSetup === undefined) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-muted/40">
+      <div className="flex min-h-dvh items-center justify-center bg-background">
         <LoadingSpinner size="md" />
       </div>
     );
@@ -57,45 +56,36 @@ export function Setup() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <BrandMark className="size-5" />
-          </span>
-          <span className="font-heading text-base font-semibold">{brandLabel}</span>
-        </div>
+    <AuthColumn>
+      <AuthBrand icon={BrandMark} label={brandLabel} />
+      <h1 className="text-xl font-medium">Create your account</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        No users exist yet. The account you create here signs you in, and this page closes once it
+        exists.
+      </p>
 
-        <h1 className={h1Class}>Create your account</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          No users exist yet. The account you create here signs you in, and this page closes once it
-          exists.
-        </p>
-
-        <Form
-          schema={setupSchema}
-          defaultValues={{ name: "", email: "", password: "", confirmPassword: "" }}
-          onSubmit={onSubmit}
-          className="mt-6 space-y-4"
-        >
-          <FormField name="name" label="Name (optional)">
-            <Input autoComplete="name" placeholder="Ada Lovelace" />
-          </FormField>
-          <FormField name="email" label="Email">
-            <Input type="email" autoComplete="username" placeholder="you@example.com" />
-          </FormField>
-          <FormField name="password" label="Password">
-            <Input type="password" autoComplete="new-password" placeholder="••••••••" />
-          </FormField>
-          <FormField name="confirmPassword" label="Confirm password">
-            <Input type="password" autoComplete="new-password" placeholder="••••••••" />
-          </FormField>
-          <Button type="submit" size="lg" className="w-full">
-            Create account
-            <ArrowRight className="size-4" />
-          </Button>
-        </Form>
-      </div>
-    </div>
+      <Form
+        schema={setupSchema}
+        defaultValues={{ name: "", email: "", password: "", confirmPassword: "" }}
+        onSubmit={onSubmit}
+        className="mt-6 space-y-5"
+      >
+        <FormField name="name" label="Name (optional)">
+          <Input autoComplete="name" placeholder="Ada Lovelace" />
+        </FormField>
+        <FormField name="email" label="Email">
+          <Input type="email" autoComplete="username" placeholder="you@example.com" />
+        </FormField>
+        <FormField name="password" label="Password">
+          <Input type="password" autoComplete="new-password" placeholder="••••••••" />
+        </FormField>
+        <FormField name="confirmPassword" label="Confirm password">
+          <Input type="password" autoComplete="new-password" placeholder="••••••••" />
+        </FormField>
+        <Button type="submit" className="w-full">
+          Create account
+        </Button>
+      </Form>
+    </AuthColumn>
   );
 }

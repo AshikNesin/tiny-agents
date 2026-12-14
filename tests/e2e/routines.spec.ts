@@ -82,7 +82,8 @@ test.describe("Routines", () => {
     await expect(page.getByText("Routine Bot · Every 90 minutes").first()).toBeVisible();
     await expect(page.getByText("Paused")).toBeVisible();
 
-    await page.getByRole("button", { name: /run now/i }).click();
+    await page.getByRole("button", { name: `Actions for ${ROUTINE_NAME}` }).click();
+    await page.getByRole("menuitem", { name: "Run now" }).click();
     const executions = page.getByRole("list").filter({ hasText: "manual" });
     await expect(executions.getByText(ROUTINE_NAME).first()).toBeVisible({ timeout: 20_000 });
     await expect(executions.getByText(/sent you a message|nothing new|failed/).first()).toBeVisible(

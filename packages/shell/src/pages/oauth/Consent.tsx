@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Check, ExternalLink, ShieldCheck } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
+import { Card } from "@groot/ui/card";
 import { LoadingSpinner } from "@groot/ui/loading-spinner";
-import { h1Class } from "@groot/ui/typography";
 import type { AuthorizationRequestView } from "@groot/core/mcp/mcp.schema";
 import { ApiError } from "@groot/shell/lib/api";
 import { toastError } from "@groot/shell/lib/feedback";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { mcpService } from "@groot/shell/services/mcp";
 import { useAuthStore } from "@groot/shell/store/auth";
+import { AuthBrand, AuthColumn } from "../auth/Login";
 
 function isFramed(): boolean {
   try {
@@ -28,17 +29,10 @@ export const navigation = {
 function Shell({ children }: { children: ReactNode }) {
   const { icon: BrandMark, label: brandLabel } = useShellConfig().brand;
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <BrandMark className="size-5" />
-          </span>
-          <span className="font-heading text-base font-semibold">{brandLabel}</span>
-        </div>
-        {children}
-      </div>
-    </div>
+    <AuthColumn>
+      <AuthBrand icon={BrandMark} label={brandLabel} />
+      {children}
+    </AuthColumn>
   );
 }
 
@@ -46,7 +40,6 @@ function Problem({ title, description }: { title: string; description: string })
   return (
     <Shell>
       <Alert variant="destructive">
-        <AlertTriangle />
         <AlertTitle>{title}</AlertTitle>
         <AlertDescription>{description}</AlertDescription>
       </Alert>
@@ -72,7 +65,7 @@ function Request({ request }: { request: AuthorizationRequestView }) {
   const { client } = request;
   return (
     <Shell>
-      <h1 className={h1Class}>Connect {client.name}?</h1>
+      <h1 className="text-xl font-medium">Connect {client.name}?</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {client.kind === "metadata-document" && client.host ? (
           <>
@@ -94,12 +87,12 @@ function Request({ request }: { request: AuthorizationRequestView }) {
         )}
       </p>
 
-      <div className="mt-6 space-y-3 rounded-xl border p-4">
+      <Card className="mt-6 gap-3 px-4">
         <p className="text-sm font-medium">It will be able to:</p>
         <ul className="space-y-2">
           {request.scopes.map((scope) => (
             <li key={scope.name} className="flex items-start gap-2 text-sm">
-              <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+              <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               {scope.description}
             </li>
           ))}
@@ -109,7 +102,7 @@ function Request({ request }: { request: AuthorizationRequestView }) {
             Signed in as <span className="font-medium text-foreground">{email}</span>.
           </p>
         )}
-      </div>
+      </Card>
 
       <p className="mt-4 text-sm text-muted-foreground">
         After you answer, you go to{" "}
@@ -117,7 +110,6 @@ function Request({ request }: { request: AuthorizationRequestView }) {
       </p>
       {request.redirectIsLoopback && (
         <Alert className="mt-4">
-          <ShieldCheck />
           <AlertTitle>A program on this computer is asking</AlertTitle>
           <AlertDescription>
             Approve only if you just started connecting from a desktop app or CLI yourself.
@@ -125,7 +117,7 @@ function Request({ request }: { request: AuthorizationRequestView }) {
         </Alert>
       )}
 
-      <div className="mt-6 flex gap-3">
+      <div className="mt-6 flex gap-2">
         <Button
           variant="outline"
           className="flex-1"
@@ -181,7 +173,7 @@ export function Consent() {
   }
   if (request.isLoading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-muted/40">
+      <div className="flex min-h-dvh items-center justify-center bg-background">
         <LoadingSpinner size="md" />
       </div>
     );
