@@ -8,13 +8,13 @@ import { ARTIFACT_ICONS } from "../artifacts/ArtifactCard";
 import { useArtifactLibrary } from "../../queries/artifacts";
 import { usePaletteTasks } from "../../queries/tasks";
 
-export const artifactPath = (artifactId: string) =>
+const artifactPath = (artifactId: string) =>
   `/artifacts?artifact=${encodeURIComponent(artifactId)}`;
 
 const byNewest = <T extends { updatedAt: string }>(a: T, b: T) =>
   b.updatedAt.localeCompare(a.updatedAt);
 
-export function taskGroup(
+function taskGroup(
   tasks: readonly Task[] | undefined,
   navigate: (to: string) => void,
 ): CommandGroupEntry[] {
@@ -38,7 +38,7 @@ export function taskGroup(
   ];
 }
 
-export function artifactGroup(
+function artifactGroup(
   artifacts: readonly ArtifactListItem[] | undefined,
   navigate: (to: string) => void,
 ): CommandGroupEntry[] {

@@ -4,7 +4,7 @@ import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import { openSidebar, useUiStore } from "../../store/ui";
 
-export function NeedsYouPill() {
+function NeedsYouPill() {
   const count = useUiStore((s) => s.needsYou);
   const { pathname } = useLocation();
   if (count === 0 || pathname === "/tasks") return null;

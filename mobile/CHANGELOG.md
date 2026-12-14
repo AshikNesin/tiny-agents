@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.1
+
+### Patch Changes
+
+- Artifact list responses carry a preview field (ignored by the app)
+
 ## 0.32.0
 
 ### Minor Changes
