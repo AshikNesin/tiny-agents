@@ -20,6 +20,7 @@ export interface CodeTaskRecord {
   state: string;
   pullRequest: string | null;
   url: string;
+  notice?: string;
 }
 
 interface CodeChangedFile {
@@ -202,7 +203,7 @@ function codeTools(options: CodeToolkitOptions) {
         output: [
           {
             type: "text",
-            text: `${started.worker} started ${started.title ? `"${started.title}"` : "a task"} (${started.task})${where ? ` in ${where}` : ""}. Link: ${started.url}. The result arrives here as "Reply from ${started.worker}"; do not poll.`,
+            text: `${started.worker} started ${started.title ? `"${started.title}"` : "a task"} (${started.task})${where ? ` in ${where}` : ""}. Link: ${started.url}. The result arrives here as "Reply from ${started.worker}"; do not poll.${started.notice ? ` ${started.notice}` : ""}`,
           },
         ],
         details: {

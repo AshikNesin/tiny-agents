@@ -588,7 +588,9 @@ describe("handing a task over", () => {
     expect(here.body.data!.codeEngine).toBe("here");
     await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Again" } });
     await until(async () => prompts.length === 2, "the second turn");
-    expect(prompts[1]).toContain("keep the default worker: the owner wants this one done here.");
+    expect(prompts[1]).toContain(
+      "do not pass a worker: the owner wants this one done here, and code_start runs it here.",
+    );
 
     await call(`/tasks/${id}`, { method: "PATCH", json: { codeEngine: "t3" } });
     await call(`/tasks/${id}/reply`, { method: "POST", json: { text: "Once more" } });

@@ -436,9 +436,13 @@ means the latest task this chat started or followed up (`taskOf` in
 `bot` (`startOnce` in `code.bots.ts`). The project is found by `pickProject`:
 the one named (by name, `owner/name` or GitHub URL; a repository that is not
 a project yet is added), else the only project, else the one this chat last
-used; otherwise the tool answers with the names. The worker is the one
-named, else the project's default agent, else Native, else the first one
-that is set up. A worker whose settings are missing is skipped.
+used; otherwise the tool answers with the names. The worker is picked by
+`harnessFor` in `code.bots.ts` (ADR 0100): the one named, else T3 Code when it
+is set up and reachable. Otherwise, or when the owner set a task's **Code
+runs** to Here, it is the project's default agent, else Native, else the first
+one that is set up. When T3 Code is set up but cannot be reached, `code_start`
+falls back the same way and its answer tells the bot to tell the owner the
+change ran here instead. A worker whose settings are missing is skipped.
 
 ### Outside workers
 

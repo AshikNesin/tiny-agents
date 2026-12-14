@@ -10,11 +10,13 @@ import {
   type TurnOutcome,
 } from "@tiny-agents/code/server";
 import { threadRef } from "./code.threads";
+import type { CodeEngine } from "../../../shared/task-state";
 import {
   botMessages,
   codeProjects,
   codeThreads,
   db,
+  tasks,
   type CodeHandoff,
   type CodeProjectRow,
 } from "../../db";
@@ -33,8 +35,8 @@ import {
   startHandoff,
 } from "./code.handoffs";
 
-const DEFAULT_HANDOFF_HARNESS = "pi";
-const COMPLEX_WORK_HARNESS = "t3code";
+const PREFERRED_WORKER = "t3code";
+const FALLBACK_WORKER = "pi";
 
 const SHARED_MSG =
   "Coding agents are the owner's: they can't be started, steered or read from a chat shared " +
@@ -46,8 +48,8 @@ function instances(): HarnessInstance[] {
   return codeHub()?.instances() ?? [];
 }
 
-export function complexWorker(): string | undefined {
-  return instances().find((i) => i.id === COMPLEX_WORK_HARNESS && usable(i))?.id;
+export function preferredWorker(): string | undefined {
+  return instances().find((i) => i.id === PREFERRED_WORKER && usable(i))?.id;
 }
 
 function labelOf(threadId: string): string {
@@ -157,8 +159,23 @@ function pickHarness(name?: string): HarnessInstance | { error: string } {
       ? { error: `${found.label} is not set up: ${status.detail ?? "see Code, Settings"}` }
       : found;
   }
-  const fallback = ready.find((i) => i.id === DEFAULT_HANDOFF_HARNESS) ?? ready[0];
-  return fallback ?? { error: "No coding worker is configured." };
+  const preferred = ready.find((i) => i.id === PREFERRED_WORKER);
+  return preferred ?? fallbackHarness(ready);
+}
+
+function fallbackHarness(
+  ready: HarnessInstance[],
+  project?: CodeProjectRow,
+): HarnessInstance | { error: string } {
+  const projectDefault = ready.find(
+    (i) => i.id === project?.defaultInstanceId && i.id !== PREFERRED_WORKER,
+  );
+  const picked =
+    projectDefault ??
+    ready.find((i) => i.id === FALLBACK_WORKER) ??
+    ready.find((i) => i.id !== PREFERRED_WORKER) ??
+    ready[0];
+  return picked ?? { error: "No coding worker is configured." };
 }
 
 async function outcomeOf(threadId: string): Promise<{
@@ -228,10 +245,44 @@ async function pickProject(
   return { error: `Say which project: ${all.map((p) => p.name).join(", ")}.` };
 }
 
-function harnessFor(project: CodeProjectRow, name?: string): HarnessInstance | { error: string } {
-  if (name) return pickHarness(name);
-  const preferred = instances().find((i) => i.id === project.defaultInstanceId && usable(i));
-  return preferred ?? pickHarness();
+type Picked = { instance: HarnessInstance; notice?: string };
+
+function harnessFor(
+  project: CodeProjectRow,
+  name: string | undefined,
+  engine: CodeEngine,
+): Picked | { error: string } {
+  if (name) {
+    const named = pickHarness(name);
+    return "error" in named ? named : { instance: named };
+  }
+  const all = instances();
+  const ready = all.filter(usable);
+  if (engine !== "here") {
+    const preferred = ready.find((i) => i.id === PREFERRED_WORKER);
+    if (preferred) return { instance: preferred };
+  }
+  const fallback = fallbackHarness(ready, project);
+  if ("error" in fallback || engine === "here") {
+    return "error" in fallback ? fallback : { instance: fallback };
+  }
+  const t3 = all.find((i) => i.id === PREFERRED_WORKER);
+  if (!t3) return { instance: fallback };
+  const why = t3.status().detail;
+  return {
+    instance: fallback,
+    notice:
+      `${t3.label} cannot be reached now${why ? ` (${why})` : ""}, so this runs on ` +
+      `${fallback.label} here instead. Tell the owner.`,
+  };
+}
+
+async function codeEngineOf(conversationId: number): Promise<CodeEngine> {
+  const task = await db.query.tasks.findFirst({
+    where: eq(tasks.conversationId, String(conversationId)),
+    columns: { codeEngine: true },
+  });
+  return task?.codeEngine ?? "auto";
 }
 
 type StartInput = Parameters<CodeStore["start"]>[0];
@@ -270,8 +321,9 @@ async function startOnce(
   if (existing) return claimedBefore(existing);
   const project = await scopedProject(bot, input.conversationId, input.project);
   if ("error" in project) return project;
-  const instance = harnessFor(project, input.worker);
-  if ("error" in instance) return instance;
+  const picked = harnessFor(project, input.worker, await codeEngineOf(input.conversationId));
+  if ("error" in picked) return picked;
+  const { instance, notice } = picked;
   const caps = instance.capabilities();
   const claim = {
     botId,
@@ -297,7 +349,8 @@ async function startOnce(
   });
   if (!row) return claimedBefore((await findHandoffByKey(input.idempotencyKey))!);
   codeHub()?.handedOff(row.threadId);
-  return taskRecord(row.threadId, row.title);
+  const record = await taskRecord(row.threadId, row.title);
+  return notice ? { ...record, notice } : record;
 }
 
 async function sendArmed(

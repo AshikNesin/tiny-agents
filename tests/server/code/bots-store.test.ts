@@ -5,7 +5,14 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createCodeToolkit } from "../../../packages/agent/src/toolkits/code";
 import { effectivePermission } from "../../../packages/agent/src/capabilities";
 import { defaultPermission } from "../../../packages/agent/src/wire";
-import { db, bots, codeHandoffs, codeProjects, codeThreads } from "../../../apps/web/src/server/db";
+import {
+  db,
+  bots,
+  codeHandoffs,
+  codeProjects,
+  codeThreads,
+  tasks,
+} from "../../../apps/web/src/server/db";
 import { codeStore } from "../../../apps/web/src/server/api/code/code.bots";
 import { threadKey, threadRef } from "../../../apps/web/src/server/api/code/code.threads";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
@@ -370,6 +377,52 @@ describe("code hand-off store", () => {
     expect(reading.changedFiles).toEqual([
       { path: "math.js", status: "modified", additions: 4, deletions: 0 },
     ]);
+  });
+});
+
+describe("where a bot's code runs when it names no worker", () => {
+  let t3: FakeHarness;
+
+  beforeEach(() => {
+    t3 = Object.assign(fakeHarness("t3code"), { label: "T3 Code" });
+    setCodeHub(createCodeHub({ instances: [fake, native, t3] }));
+  });
+
+  const start = (key: string) =>
+    codeStore.start({ conversationId: 101, idempotencyKey: key, brief: "t" });
+
+  it("runs in T3 Code when it is reachable, though the project's default agent is Native", async () => {
+    const started = ok(await start("t3-1"));
+    expect(threadRef(started.task)).toEqual({ instanceId: "t3code", nativeId: "t1" });
+    expect(started.worker).toBe("T3 Code");
+    expect(started).not.toHaveProperty("notice");
+    expect(native.created).toEqual([]);
+    expect((await codeStore.workers()).find((w) => w.isDefault)).toEqual({
+      id: "t3code",
+      label: "T3 Code",
+      isDefault: true,
+    });
+  });
+
+  it("falls back to Native and says so when T3 Code cannot be reached", async () => {
+    t3.status = () => ({ state: "disabled", detail: "Sign in again." });
+    const started = ok(await start("t3-2"));
+    expect(threadRef(started.task)).toEqual({ instanceId: "pi", nativeId: "t1" });
+    expect(started.notice).toBe(
+      "T3 Code cannot be reached now (Sign in again.), so this runs on Native here instead. Tell the owner.",
+    );
+    expect(t3.created).toEqual([]);
+  });
+
+  it("runs here when the owner set the task's code to run here", async () => {
+    const coder = await db.query.bots.findFirst({ where: eq(bots.name, "Coder") });
+    await db
+      .insert(tasks)
+      .values({ title: "Fix it", botId: coder!.id, conversationId: "101", codeEngine: "here" });
+    const started = ok(await start("t3-3"));
+    expect(threadRef(started.task)).toEqual({ instanceId: "pi", nativeId: "t1" });
+    expect(started).not.toHaveProperty("notice");
+    expect(t3.created).toEqual([]);
   });
 });
 

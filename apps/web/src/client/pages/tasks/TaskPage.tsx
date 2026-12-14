@@ -43,7 +43,7 @@ import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
 const THREAD = "thread";
 
 const ENGINE_LABELS: Record<CodeEngine, string> = {
-  auto: "The bot picks",
+  auto: "Default (T3 Code)",
   here: "Here",
   t3: "T3 Code",
 };
