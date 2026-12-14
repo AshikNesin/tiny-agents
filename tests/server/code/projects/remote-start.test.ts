@@ -30,6 +30,7 @@ const REPO = { owner: "acme", name: "web" };
 let choices: BindingChoice[] | undefined;
 let refusal: string | undefined;
 let startFailure: Error | undefined;
+let startNotice: string | undefined;
 
 function fakeWorker() {
   const starts: WorkerStart[] = [];
@@ -52,7 +53,11 @@ function fakeWorker() {
     async start(input) {
       if (startFailure) throw startFailure;
       starts.push(input);
-      return { ref: "R-1", url: "https://fake.test/threads/R-1" };
+      return {
+        ref: "R-1",
+        url: "https://fake.test/threads/R-1",
+        ...(startNotice ? { notice: startNotice } : {}),
+      };
     },
     async send() {},
     async status() {
@@ -77,6 +82,7 @@ beforeEach(async () => {
   choices = [];
   refusal = undefined;
   startFailure = undefined;
+  startNotice = undefined;
   const fake = fakeWorker();
   starts = fake.starts;
   remote = createWorkerHarness({
@@ -127,6 +133,20 @@ describe("starting a project thread on a worker that works elsewhere", () => {
     expect(starts.map((start) => start.binding)).toEqual(["proj-web"]);
     const saved = await db.query.codeProjects.findFirst();
     expect(JSON.parse(saved!.settings).workers).toEqual({ "fake-cloud": "proj-web" });
+  });
+
+  it("hands the worker who asked and returns what the worker says the owner must hear", async () => {
+    choices = [{ value: "proj-web", label: "web · acme/web", matchesRepo: true }];
+    startNotice =
+      "The orchestrator thread is gone, so this runs in its own thread. Tell the owner.";
+    const started = await startProjectThread(fixture.project, remote, {
+      message: "Fix the null check",
+      requester: "Shop bot",
+    });
+    expect(started.notice).toBe(
+      "The orchestrator thread is gone, so this runs in its own thread. Tell the owner.",
+    );
+    expect(starts.map((start) => start.requester)).toEqual(["Shop bot"]);
   });
 
   it("refuses to guess when several of the worker's projects are checkouts", async () => {

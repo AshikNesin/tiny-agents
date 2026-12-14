@@ -116,6 +116,7 @@ that the code alone cannot show.
 | 0098 | [The Code app, the Routines and Traces pages, past chats and the bot's tool settings are removed](0098-remove-the-old-surfaces.md)                          | accepted (amends 0039, 0074, 0086, 0093, 0097)                 |
 | 0099 | [An artifact opens beside the conversation, and the URL names it](0099-an-artifact-opens-beside-the-conversation.md)                                        | accepted (builds on 0053, 0083, 0097)                          |
 | 0100 | [Code work goes to T3 Code by default](0100-code-work-goes-to-t3-code-by-default.md)                                                                        | accepted (amends 0088, 0095)                                   |
+| 0101 | [T3 Code work goes to the owner's orchestrator thread](0101-t3-code-work-goes-to-the-orchestrator-thread.md)                                                | accepted (builds on 0100)                                      |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                    |
 

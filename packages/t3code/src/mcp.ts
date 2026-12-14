@@ -20,6 +20,8 @@ const ToolReply = z.object({
 
 const ToolFailure = z.object({ message: z.string() });
 
+export class T3Refused extends Error {}
+
 export interface McpOptions {
   url: () => string | undefined;
   token: () => string | undefined;
@@ -186,7 +188,7 @@ export function createMcpClient(options: McpOptions): McpClient {
       }
       if (answer.status !== 200) refuse(answer.status, endpoint, answer.reply);
       if (answer.reply?.error) {
-        throw new Error(
+        throw new T3Refused(
           `T3 Code refused ${tool}: ${oneLine(answer.reply.error.message)}. If the tool is missing, sign in again with Full access or update T3 Code.`,
         );
       }
@@ -196,7 +198,7 @@ export function createMcpClient(options: McpOptions): McpClient {
       const result = ToolReply.safeParse(answer.reply?.result);
       if (!result.success) throw unexpected;
       if (result.data.isError) {
-        throw new Error(
+        throw new T3Refused(
           `T3 Code could not run ${tool}: ${oneLine(failureOf(result.data.content))} Fix that in T3 Code or in the project's Code settings, then try again.`,
         );
       }

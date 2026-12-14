@@ -433,7 +433,13 @@ export async function startProjectThread(
   project: CodeProjectRow,
   instance: HarnessInstance,
   input: ProjectThreadInput,
-): Promise<{ threadId: string; nativeId: string; branch: string; worktree: string | null }> {
+): Promise<{
+  threadId: string;
+  nativeId: string;
+  branch: string;
+  worktree: string | null;
+  notice?: string;
+}> {
   const inCheckout = input.workspace === "checkout";
   if (instance.remote) {
     if (inCheckout) {
@@ -596,7 +602,13 @@ async function startRemoteThread(
   instance: HarnessInstance,
   remote: NonNullable<HarnessInstance["remote"]>,
   input: ProjectThreadInput,
-): Promise<{ threadId: string; nativeId: string; branch: string; worktree: null }> {
+): Promise<{
+  threadId: string;
+  nativeId: string;
+  branch: string;
+  worktree: null;
+  notice?: string;
+}> {
   const settings = projectSettings(project.settings);
   const repo = repoOf(project);
   const binding =
@@ -618,7 +630,7 @@ async function startRemoteThread(
   const instructions = settings.instructions.trim();
   const { branch: _branch, tools: _tools, ...create } = input;
   const cwd = repoSlug(repo);
-  const { threadId, nativeId } = await openThread(
+  const { threadId, nativeId, notice } = await openThread(
     instance,
     {
       ...create,
@@ -631,22 +643,22 @@ async function startRemoteThread(
     },
     { title, projectId: project.id, branch, baseSha, worktree: null },
   );
-  return { threadId, nativeId, branch, worktree: null };
+  return { threadId, nativeId, branch, worktree: null, ...(notice ? { notice } : {}) };
 }
 
 export async function openThread(
   instance: HarnessInstance,
   create: CreateThreadInput & { cwd: string },
   row: Partial<typeof codeThreads.$inferInsert> & { title: string },
-): Promise<{ threadId: string; nativeId: string }> {
-  const { nativeId } = await instance.createThread(create);
+): Promise<{ threadId: string; nativeId: string; notice?: string }> {
+  const { nativeId, notice } = await instance.createThread(create);
   await applyTitle(instance, nativeId, row.title || null);
   const threadId = await ensureThread(instance.id, nativeId, {
     ...row,
     cwd: create.cwd,
     followed: true,
   });
-  return { threadId, nativeId };
+  return notice ? { threadId, nativeId, notice } : { threadId, nativeId };
 }
 
 async function installThreadTrailer(
