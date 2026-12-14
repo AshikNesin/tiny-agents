@@ -39,11 +39,17 @@ export interface WorkerStatus {
   note?: string;
 }
 
+export interface WorkerPullRequest {
+  url: string;
+  state: "open" | "draft" | "merged" | "closed";
+}
+
 export interface WorkerResult {
   summary: string;
   branch?: string;
   pullRequestUrl?: string;
   url?: string;
+  workerPullRequests?: WorkerPullRequest[];
 }
 
 export interface CodeWorker {
