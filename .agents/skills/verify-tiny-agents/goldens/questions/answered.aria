@@ -19,7 +19,7 @@
       - listitem:
         - link "Ask Bot fixed":
           - /url: /chats/<id1>
-          - text: Ask Bot fixed /ask fixed now
+          - text: "Ask Bot fixed Echo: The owner answered your questions: Q: Which stack should the project use? A: React Q: Which extras do you want? A: now"
         - button "Ask Bot fixed actions"
   - button "Account": D Demo User
   - link "Settings":

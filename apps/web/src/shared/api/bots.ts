@@ -71,20 +71,6 @@ export interface CapabilityList {
   capabilities: CapabilityInfo[];
 }
 
-export interface ClaudeCodeStatus {
-  enabled: boolean;
-  fallback: "gateway" | "pause";
-  configured: boolean;
-  mode: "sandbox" | "none";
-  workerHost?: string;
-}
-
-export type ClaudeCodeAccount =
-  | { state: "unconfigured" }
-  | { state: "installing" }
-  | { state: "error"; detail: string }
-  | { state: "ready"; loggedIn: boolean; subscription: boolean; plan?: string; detail?: string };
-
 export interface SendMessageBody {
   requestId: string;
   text: string;
@@ -151,11 +137,6 @@ export interface HistoryQuery {
 export interface RewindBody {
   at: string;
 }
-
-export const claudeCodeEndpoints = {
-  status: endpoint<ClaudeCodeStatus>()("get", "/claude-code/status"),
-  account: endpoint<ClaudeCodeAccount>()("get", "/claude-code/account"),
-};
 
 export const toolImage = page("/bots/:id/tool-images/:callId");
 export const pastChatToolImage = page("/bots/:id/chats/:chatId/tool-images/:callId");

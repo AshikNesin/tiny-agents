@@ -16,7 +16,6 @@ export {
   notFound,
   unavailable,
 } from "./errors";
-export { createClaudeCodeHarness, type AppToolPort } from "../drivers/claude-code";
 export {
   createPiHarness,
   type PiChatEvent,

@@ -23,7 +23,7 @@ answered a question the task now answers, so the owner asked for them to go.
   (`/code/t/:threadId`, `CodeThreadPage`) and a pull request review on
   `/reviews/:reviewId` (`ReviewTask`), each reached from its task. `/code` and
   `/code/new` go to `/tasks`, and `/code/reviews/:id` to `/reviews/:id`.
-  Complex code goes to T3 Code; the task's engine (ADR 0095) chooses.
+  Code goes to T3 Code by default; the task's engine (ADR 0095, ADR 0100) chooses.
 - **Routines become the Scheduled tab of Tasks** (`SCHEDULED_PATH` in
   `shared/routines-schedule.ts`). `/routines` goes there. Routines still run
   as ADR 0086 says; only the page moved.

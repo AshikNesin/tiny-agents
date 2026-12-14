@@ -31,9 +31,7 @@ import {
 import {
   canonicalEndpoint,
   kindLabel,
-  kindRules,
   refuseClaudeToken,
-  runsOnPi,
   settingsFor,
   type Endpoint,
   type Kind,
@@ -55,14 +53,6 @@ const INJECT: Partial<Record<Kind, { name: string; format: string }>> = {
   },
 };
 
-function ruleSettings(saved: Record<string, unknown>): Record<string, unknown> {
-  const { fallbackModelId, maxTurns } = saved;
-  return {
-    ...(fallbackModelId !== undefined ? { fallbackModelId } : {}),
-    ...(maxTurns !== undefined ? { maxTurns } : {}),
-  };
-}
-
 function keyHint(key: string): string {
   const tail = key.slice(-4);
   const head = key.match(/^[A-Za-z]+[-_]/)?.[0] ?? "";
@@ -83,7 +73,7 @@ export async function listAccounts(): Promise<AccountListData> {
 }
 
 async function storeKey(kind: Kind, name: string, baseUrl: string | null, key: string) {
-  const inject = kindRules(kind).connectionless ? undefined : INJECT[kind];
+  const inject = INJECT[kind];
   if (!inject) throw Boom.badRequest(`The ${kindLabel(kind)} account takes no key.`);
   const host = providerHost({ kind, baseUrl });
   if (!host) throw Boom.badRequest("Set the endpoint before the key.");
@@ -139,14 +129,6 @@ export async function createAccount(request: CreateAccountDTO): Promise<AccountD
     ? { ...request, kind: detected.kind, baseUrl: detected.baseUrl }
     : { ...request, kind: request.kind as Kind };
   const kind = input.kind;
-  const rules = kindRules(kind);
-  const onlyOne = `There is already a ${kindLabel(kind)} account.`;
-  if (rules.singleAccount) {
-    const existing = await db.query.providers.findFirst({
-      where: eq(providers.kind, kind),
-    });
-    if (existing) throw Boom.conflict(onlyOne);
-  }
   if (input.viaProviderId) {
     if (kind !== "openai-chat")
       throw Boom.badRequest("Only OpenAI Chat can route through a gateway.");
@@ -162,7 +144,6 @@ export async function createAccount(request: CreateAccountDTO): Promise<AccountD
     baseUrl: input.baseUrl ?? null,
   });
   const keyNeeded =
-    !rules.connectionless &&
     !input.viaProviderId &&
     !PROVIDER_TEMPLATES.some((t) => t.keyless && t.baseUrl === baseUrl) &&
     !input.allowPrivateNetwork;
@@ -193,14 +174,6 @@ export async function createAccount(request: CreateAccountDTO): Promise<AccountD
     (baseUrl ? new URL(baseUrl).host : PROVIDER_KINDS[kind].label);
   const item = input.apiKey ? await storeKey(kind, name, baseUrl, input.apiKey) : undefined;
   const account = db.transaction((tx) => {
-    if (rules.singleAccount) {
-      const other = tx
-        .select({ id: providers.id })
-        .from(providers)
-        .where(eq(providers.kind, kind))
-        .get();
-      if (other) throw Boom.conflict(onlyOne);
-    }
     return tx
       .insert(providers)
       .values({
@@ -238,8 +211,6 @@ export async function patchAccount(
   input: {
     name?: string;
     enabled?: boolean;
-    fallbackModelId?: string | null;
-    maxTurns?: number | "unlimited" | null;
   },
   ifMatch: number | undefined,
 ): Promise<AccountData> {
@@ -247,29 +218,11 @@ export async function patchAccount(
   if (ifMatch !== undefined && ifMatch !== row.version) {
     throw new HttpError(412, "The account changed meanwhile. Reload and try again.");
   }
-  const settings = parseObject(row.settingsJson);
-  if (input.fallbackModelId !== undefined) {
-    if (!kindRules(row.kind).fallback) throw Boom.badRequest("This account has no fallback.");
-    if (input.fallbackModelId) {
-      const target = await modelOrThrow(input.fallbackModelId);
-      const owner = await accountOrThrow(target.providerId);
-      if (!runsOnPi(owner.kind) || target.type !== "chat") {
-        throw Boom.badRequest("The fallback must be a chat model that runs on pi.");
-      }
-      settings.fallbackModelId = input.fallbackModelId;
-    } else delete settings.fallbackModelId;
-  }
-  if (input.maxTurns !== undefined) {
-    if (!kindRules(row.kind).maxTurns) throw Boom.badRequest("This account has no max turns.");
-    if (input.maxTurns) settings.maxTurns = input.maxTurns;
-    else delete settings.maxTurns;
-  }
   const [updated] = await db
     .update(providers)
     .set({
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-      settingsJson: JSON.stringify(settings),
       version: row.version + 1,
     })
     .where(and(eq(providers.id, id), eq(providers.version, row.version)))
@@ -287,7 +240,7 @@ async function addListed(providerId: string, found: readonly DiscoveredModel[]) 
 }
 
 async function markListed(providerId: string, found: readonly DiscoveredModel[]) {
-  const listed = new Set(found.flatMap((m) => [m.upstreamId, ...(m.aliases ?? [])]));
+  const listed = new Set(found.map((m) => m.upstreamId));
   const rows = await db.select().from(models).where(eq(models.providerId, providerId));
   const now = new Date();
   const changed = rows.filter((row) => !listed.has(row.upstreamId) !== (row.missingSince !== null));
@@ -308,9 +261,6 @@ export async function updateConnection(
   refuseClaudeToken(input.apiKey);
   const row = await accountOrThrow(id);
   const kind = row.kind as Kind;
-  if (kindRules(kind).connectionless) {
-    throw Boom.badRequest(`The ${kindLabel(kind)} account has no connection to edit.`);
-  }
   const allowPrivateNetwork = input.allowPrivateNetwork ?? row.allowPrivateNetwork;
   const baseUrl =
     input.baseUrl !== undefined
@@ -328,15 +278,12 @@ export async function updateConnection(
   }
   const saved = parseObject(row.settingsJson);
   const settings = input.settings
-    ? {
-        ...ruleSettings(saved),
-        ...settingsFor({
-          ...input,
-          kind,
-          settings: input.settings,
-          viaProviderId: row.viaProviderId,
-        } as CreateAccountDTO),
-      }
+    ? settingsFor({
+        ...input,
+        kind,
+        settings: input.settings,
+        viaProviderId: row.viaProviderId,
+      } as CreateAccountDTO)
     : saved;
   const key = input.apiKey ?? (await storedKey(row));
   const found = listsModels(row.discovery)
@@ -441,7 +388,7 @@ export async function refreshAccount(id: string): Promise<AccountRefreshData> {
     .set({ status: "ok", statusDetail: null, checkedAt: new Date() })
     .where(eq(providers.id, id));
   if (listsModels(row.discovery)) await markListed(id, found);
-  if (row.discovery === "follow" || kindRules(row.kind).listModels) await addListed(id, found);
+  if (row.discovery === "follow") await addListed(id, found);
   await reloadModels();
   const have = await savedUpstreamIds(id);
   return {
@@ -466,23 +413,13 @@ async function usage(modelIds: readonly string[]) {
 }
 
 async function moveOrRefuse(from: readonly string[], moveTo: string | undefined) {
-  const [users, accounts] = await Promise.all([usage(from), db.select().from(providers)]);
-  const fallingBack = accounts.filter((account) => {
-    const fallback = parseObject(account.settingsJson).fallbackModelId;
-    return typeof fallback === "string" && from.includes(fallback);
-  });
-  const fallsBack = fallingBack.length > 0;
-  if (users.bots.length === 0 && users.roles.length === 0 && !fallsBack) return;
-  if (!moveTo) {
-    throw Boom.conflict("In use", {
-      in_use: { ...users, claudePlanFallback: fallsBack },
-    });
-  }
+  const users = await usage(from);
+  if (users.bots.length === 0 && users.roles.length === 0) return;
+  if (!moveTo) throw Boom.conflict("In use", { in_use: users });
   if (from.includes(moveTo)) throw Boom.badRequest("Move them to another model.");
   const target = await modelOrThrow(moveTo);
   const classifierRole = users.roles.includes("classifier");
-  const chatUsers =
-    users.bots.length > 0 || users.roles.some((role) => role !== "classifier") || fallsBack;
+  const chatUsers = users.bots.length > 0 || users.roles.some((role) => role !== "classifier");
   if (classifierRole && chatUsers) {
     throw Boom.badRequest("Move the classifier role to another classifier model first.");
   }
@@ -490,9 +427,6 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
     throw Boom.badRequest("The classifier role needs a classifier model.");
   }
   if (chatUsers && target.type !== "chat") throw Boom.badRequest("Move them to a chat model.");
-  if (fallsBack && !runsOnPi((await accountOrThrow(target.providerId)).kind)) {
-    throw Boom.badRequest("The fallback must be a chat model that runs on pi.");
-  }
   await db
     .update(bots)
     .set({ modelId: moveTo })
@@ -501,14 +435,6 @@ async function moveOrRefuse(from: readonly string[], moveTo: string | undefined)
     .update(modelRoles)
     .set({ modelId: moveTo })
     .where(inArray(modelRoles.modelId, [...from]));
-  for (const account of fallingBack) {
-    const settings = parseObject(account.settingsJson);
-    settings.fallbackModelId = moveTo;
-    await db
-      .update(providers)
-      .set({ settingsJson: JSON.stringify(settings) })
-      .where(eq(providers.id, account.id));
-  }
 }
 
 export async function deleteAccount(id: string, moveTo: string | undefined): Promise<Deleted> {

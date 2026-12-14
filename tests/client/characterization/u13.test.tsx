@@ -66,9 +66,9 @@ describe("U13: the client's harness list", () => {
 
     streamAt(codeStreams.events).send({
       type: "status",
-      instances: { shelley: { state: "connected" }, "claude-code": { state: "connected" } },
+      instances: { shelley: { state: "connected" }, "other-agent": { state: "connected" } },
     });
-    expect(Object.keys(useCodeStore.getState().statuses)).toEqual(["shelley", "claude-code"]);
+    expect(Object.keys(useCodeStore.getState().statuses)).toEqual(["shelley", "other-agent"]);
     expect(useCodeStore.getState().harnesses?.map((h) => h.id)).toEqual(["shelley"]);
     expect(statusRequests()).toHaveLength(1);
   });

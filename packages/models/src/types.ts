@@ -6,7 +6,6 @@ export interface CatalogModel {
   providerKind: ProviderKind;
   upstreamId: string;
   type: "chat" | "classifier";
-  engine: AgentEngineKind;
   contextWindow: number;
   maxOutputTokens: number;
   vision: boolean;
@@ -14,15 +13,9 @@ export interface CatalogModel {
   enabled: boolean;
   available: boolean;
   unavailableReason?: ModelUnavailableReason;
-  note?: string;
 }
 
-export type ModelUnavailableReason =
-  | "disabled"
-  | "locked"
-  | "missing"
-  | "provider_failing"
-  | "no_harness";
+export type ModelUnavailableReason = "disabled" | "locked" | "missing" | "provider_failing";
 
 export type ProviderKind =
   | "anthropic"
@@ -30,7 +23,6 @@ export type ProviderKind =
   | "openai-responses"
   | "gemini"
   | "cloudflare-ai-gateway"
-  | "claude-plan"
   | "plugin"
   | "faux";
 
@@ -55,9 +47,6 @@ export type ModelRole =
   | "classifier";
 
 export interface ModelRoute {
-  engine: AgentEngineKind;
   providerId: string;
   upstreamId: string;
 }
-
-export type AgentEngineKind = "pi" | "claude-code";

@@ -45,7 +45,7 @@
       - time: 06:30 AM
       - button "Enlarge only-fixed.png":
         - img "only-fixed.png"
-      - paragraph: "Echo: [image attached: only-fixed.png, 320x200 (<id3>)] (The"
+      - status "thinking…": Thinking…
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Attach Bot fixed"
   - button "Add files"

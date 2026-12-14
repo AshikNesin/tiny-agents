@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { gateHooksOf } from "../approvals";
 import { loadHistory, type ConversationStore } from "../conversation-store";
-import type { AgentEngine, EnginePost, EngineSubmission } from "../engine";
+import type { EnginePost, EngineSubmission } from "../engine";
 import { toJson } from "../durable-json";
 import { actionClassOfRegistration, classified, ownerOnlyOf, type ToolGate } from "../gate";
 import type { Capability } from "../capabilities";
@@ -33,8 +33,7 @@ import type {
 
 const ctx: Context = BACKGROUND_CONTEXT;
 
-export class PiEngine implements AgentEngine {
-  readonly kind = "pi" as const;
+export class PiEngine {
   readonly #store: ConversationStore;
   readonly #harness: Harness;
   readonly #chats = new Set<ChatSubscription>();
@@ -49,12 +48,6 @@ export class PiEngine implements AgentEngine {
   busy(ref: ConversationRef): boolean {
     return this.#store.replying(ref);
   }
-
-  runs(): boolean {
-    return true;
-  }
-
-  async configure(): Promise<void> {}
 
   async submit(ref: ConversationRef, input: EngineSubmission): Promise<"accepted"> {
     const conversation = await this.#conversation(ref);

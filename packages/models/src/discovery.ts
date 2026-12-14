@@ -14,7 +14,6 @@ import { OPENROUTER_MODELS } from "@earendil-works/pi-ai/providers/openrouter.mo
 import { TOGETHER_MODELS } from "@earendil-works/pi-ai/providers/together.models";
 import { XAI_MODELS } from "@earendil-works/pi-ai/providers/xai.models";
 import { ZAI_MODELS } from "@earendil-works/pi-ai/providers/zai.models";
-import type { ClaudeCodeModel } from "@tiny-agents/claude-worker";
 import type { ProviderKind } from "./types";
 import { PROVIDER_KINDS } from "./kinds";
 
@@ -28,7 +27,6 @@ export interface DiscoveredModel {
   reasoning: boolean;
   compat: Record<string, unknown> | null;
   known: boolean;
-  aliases?: string[];
 }
 
 export type DiscoveryGet = (
@@ -44,15 +42,6 @@ export interface DiscoverInput {
   get: DiscoveryGet;
 }
 
-export interface ProviderKindRules {
-  kind: ProviderKind;
-  connectionless?: boolean;
-  singleAccount?: boolean;
-  fallback?: boolean;
-  maxTurns?: boolean;
-  listModels?: () => Promise<DiscoveredModel[]>;
-}
-
 export class DiscoveryError extends Error {
   constructor(
     readonly code: "key_rejected" | "unreachable" | "invalid",
@@ -65,47 +54,6 @@ export class DiscoveryError extends Error {
 
 const MAX_PAGES = 50;
 const MAX_MODELS = 5_000;
-
-const ONE_M = /\[1m\]$/i;
-
-function claudePlanModel(upstreamId: string, fallbackName: string): DiscoveredModel {
-  const longContext = ONE_M.test(upstreamId);
-  const entry = resolveCapabilities("anthropic", null, upstreamId.replace(ONE_M, ""));
-  const defaults = PROVIDER_KINDS["claude-plan"].defaults;
-  const name = entry.known ? entry.name : fallbackName;
-  return {
-    upstreamId,
-    name: longContext && entry.known ? `${name} (1M context)` : name,
-    type: "chat",
-    contextWindow: longContext
-      ? 1_000_000
-      : entry.known
-        ? entry.contextWindow
-        : defaults.contextWindow,
-    maxOutputTokens: entry.known ? entry.maxOutputTokens : defaults.maxOutputTokens,
-    imageInput: true,
-    reasoning: true,
-    compat: null,
-    known: entry.known,
-  };
-}
-
-export function claudePlanModels(listed: readonly ClaudeCodeModel[]): DiscoveredModel[] {
-  const out = new Map<string, DiscoveredModel>();
-  for (const model of listed) {
-    if (model.value === "default") continue;
-    const upstreamId = model.resolvedModel ?? model.value;
-    const found = out.get(upstreamId) ?? claudePlanModel(upstreamId, model.displayName);
-    const aliases = model.value === upstreamId ? [] : [model.value];
-    out.set(upstreamId, {
-      ...found,
-      ...(aliases.length || found.aliases
-        ? { aliases: [...(found.aliases ?? []), ...aliases] }
-        : {}),
-    });
-  }
-  return [...out.values()];
-}
 
 const values = <T>(catalog: unknown) => Object.values(catalog as Record<string, T>);
 
@@ -157,9 +105,6 @@ export function resolveCapabilities(
   upstreamId: string,
   name?: string,
 ): DiscoveredModel {
-  if (kind === "claude-plan") {
-    return { ...claudePlanModel(upstreamId, name ?? upstreamId), ...(name ? { name } : {}) };
-  }
   const entry = catalogEntry(kind, baseUrl, upstreamId);
   const defaults = PROVIDER_KINDS[kind].defaults;
   return {
@@ -478,5 +423,4 @@ export const PROVIDER_TEMPLATES: readonly ProviderTemplate[] = [
     keyless: true,
     privateNetwork: true,
   },
-  { id: "claude-plan", label: "Claude plan", kind: "claude-plan", baseUrl: null, keyless: true },
 ];

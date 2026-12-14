@@ -112,8 +112,6 @@ export interface ModelEndpoint {
     upstream?: string;
     basePath?: string;
     customProviders?: { slug: string; basePath?: string }[];
-    fallbackModelId?: string | null;
-    maxTurns?: number | "unlimited" | null;
   };
   allowPrivateNetwork?: boolean;
   viaProviderId?: string | null;
@@ -140,8 +138,6 @@ export type AccountCreateBody = DetectableEndpoint & {
 export interface AccountPatchBody {
   name?: string;
   enabled?: boolean;
-  fallbackModelId?: string | null;
-  maxTurns?: number | "unlimited" | null;
 }
 
 export type AccountConnectionBody = Omit<ModelEndpoint, "kind" | "viaProviderId">;

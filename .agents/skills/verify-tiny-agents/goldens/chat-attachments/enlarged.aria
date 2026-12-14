@@ -55,7 +55,7 @@
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: "Echo: read the notes fixed"
-      - paragraph: "[file attached: notes-fixed.txt (id <id4>), text/plain, 1 KB, 3 lines, status: ready] alpha line fixed beta line"
+      - paragraph: "[file attached: notes-fixed.txt (id <id4>), text/plain, 1 KB, 3 lines, status: ready] alpha line fixed be"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Attach Bot fixed"
   - button "Add files"

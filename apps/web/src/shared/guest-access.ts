@@ -20,7 +20,7 @@ export const GUEST_ACCESS: Record<string, GuestFeature> = {
     api: [
       {
         methods: READ,
-        path: /^\/(models|capabilities|claude-code\/status|events|streams|features)$/,
+        path: /^\/(models|capabilities|events|streams|features)$/,
       },
     ],
   },

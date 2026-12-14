@@ -1,6 +1,6 @@
 # Account and app shell
 
-The frame around every signed-in page: a sidebar with the account button (initial + name) whose menu holds the theme choice, Send feedback, Keyboard shortcuts and Log out, and beside it a `Settings` link; a ⌘K palette; light/dark/system themes from Settings, the account menu or the palette; a sidebar that hides and stays hidden; and on phones a drawer opened from each page's menu button, with Back buttons on detail pages. Settings is a full page (`/settings/<section>`) with its own sidebar (`Back`, then the sections) in place of the app sidebar; that sidebar also lists the set-up pages (Skills, Memory, Connections, Vault) and People (guests); the Claude plan lives in its account card under Models.
+The frame around every signed-in page: a sidebar with the account button (initial + name) whose menu holds the theme choice, Send feedback, Keyboard shortcuts and Log out, and beside it a `Settings` link; a ⌘K palette; light/dark/system themes from Settings, the account menu or the palette; a sidebar that hides and stays hidden; and on phones a drawer opened from each page's menu button, with Back buttons on detail pages. Settings is a full page (`/settings/<section>`) with its own sidebar (`Back`, then the sections) in place of the app sidebar; that sidebar also lists the set-up pages (Skills, Memory, Connections, Vault) and People (guests).
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 - `shell-palette` opens with Ctrl/⌘+K or `Search`, filters, navigates and closes.
 - `shell-theme` switches Light/Dark/System from Settings → Appearance (`/settings/appearance`, `aria-pressed`) or the palette's Theme group (`Dark ✓`); persists across reload (`localStorage["groot.theme"]`, `dark` class on `<html>`).
 - `shell-collapse` hides the sidebar (button `Hide sidebar`, palette `Toggle sidebar` or Ctrl+B), persisted across reload; `Open menu` or Ctrl+B shows it again.
-- `shell-settings-sections` lists the Settings sections (navigation `Settings sections`); there is no Claude plan section.
+- `shell-settings-sections` lists the Settings sections (navigation `Settings sections`).
 - `shell-people` adds a guest (Settings → People) and removes it after confirming.
 - `shell-phone` at 390x844: sidebar off-canvas, `Open menu` opens the drawer (the same primary pages and bots as the desktop sidebar; the set-up pages are in Settings), a drawer link navigates and closes it, detail pages show `Back`, and Settings pages open their own sections drawer from `Open menu`.
 
@@ -17,7 +17,7 @@ The frame around every signed-in page: a sidebar with the account button (initia
 
 - Account menu: the `Account` button at the bottom of the sidebar. Settings: the `Settings` link beside it.
 - Palette: `Search` (top of the app sidebar; Settings pages have none) or Ctrl+K / ⌘K.
-- Settings sections, grouped You, Bots, System, Code: `Account`, `Appearance`, `Security`, `Notifications`; `Models`, `People`, `Skills`, `Memory`, `Connections`, `Vault`; `MCP`, `Features`, `Configuration`, `Backup`, `Updates`; `Projects` and `GitHub` follow when any Code harness exists; the outside workers (Amp, T3 Code) count, so a plain run lists them too. The bare `/settings` opens Account.
+- Settings sections, grouped You, Bots, System, Code: `Account`, `Appearance`, `Security`, `Notifications`; `Models`, `People`, `Skills`, `Memory`, `Connections`, `Vault`; `MCP`, `Features`, `Configuration`, `Backup`, `Updates`; `Projects` and `GitHub` follow when any Code harness exists; the outside worker (T3 Code) counts, so a plain run lists them too. The bare `/settings` opens Account.
 - Phone: `Open menu` at the top of each page; detail pages (vault item, new vault item, skill, connection, credential request) show `Back` instead.
 
 ## Driving it with ta-verify

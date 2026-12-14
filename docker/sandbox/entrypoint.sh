@@ -18,7 +18,7 @@ fi
 # carries SSH over the VM's HTTPS endpoint (port 8080).
 if [ "${SANDBOX_MICROVM:-0}" = 1 ]; then
   mkdir -p /etc/ssh/authorized-keys
-  /opt/tiny-agents/claude-worker/node/bin/node /usr/local/lib/tiny-agents/microvm-bridge.mjs </dev/null &
+  /usr/local/bin/node /usr/local/lib/tiny-agents/microvm-bridge.mjs </dev/null &
 else
   SRC=${SANDBOX_AUTHORIZED_KEYS:-/etc/tiny-agents/authorized_keys}
   if [ "${SANDBOX_WAIT_FOR_KEY:-0}" = 1 ]; then

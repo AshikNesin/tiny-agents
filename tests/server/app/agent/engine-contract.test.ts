@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Type } from "typebox";
@@ -10,16 +10,7 @@ import { finishedReplyTo } from "../../../../packages/agent/src/replies";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import { TEST_MODEL } from "../../../../packages/agent/src/testing";
 import type { ActivityChange, ChatToolCall } from "../../../../packages/agent/src/types";
-import {
-  awaitingApproval,
-  engineModelConfig,
-  ENGINES,
-  mailCapability,
-  openEngine,
-  SILENT,
-  watch,
-  type EngineKind,
-} from "./engine-harness";
+import { awaitingApproval, mailCapability, openEngine, SILENT, watch } from "./engine-harness";
 
 const runtimes: AgentRuntime[] = [];
 const directories: string[] = [];
@@ -37,8 +28,8 @@ async function storeFile(): Promise<string> {
   return join(directory, "agent.db");
 }
 
-async function setup(kind: EngineKind) {
-  const engine = await openEngine(kind, { capabilities: [mailCapability([])] });
+async function setup() {
+  const engine = await openEngine({ capabilities: [mailCapability([])] });
   runtimes.push(engine.runtime);
   const config = (systemPrompt = "Be brief.", modelId = engine.modelId) => ({
     modelId,
@@ -61,9 +52,9 @@ async function setup(kind: EngineKind) {
   return { ...engine, ref, config, reply, replied };
 }
 
-describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
+describe("the pi engine", () => {
   it("runs a turn: the reply, its user message and the idle state", async () => {
-    const { runtime, ref, reply } = await setup(kind);
+    const { runtime, ref, reply } = await setup();
     const activity: ActivityChange[] = [];
     runtime.onActivity((change) => activity.push(change));
 
@@ -81,7 +72,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("reports its Finished replies and the Bot list preview", async () => {
-    const { runtime, ref, reply } = await setup(kind);
+    const { runtime, ref, reply } = await setup();
     expect(await runtime.lastMessage(ref)).toBeUndefined();
     await reply("first", "r1");
     await reply("second", "r2");
@@ -97,7 +88,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("keeps who sent a message: a peer delivery, or an author in a shared chat", async () => {
-    const { ref, send, replied } = await setup(kind);
+    const { ref, send, replied } = await setup();
     await send(ref, {
       requestId: "r1",
       text: "Scout says hi",
@@ -123,7 +114,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("streams a snapshot first, then the reply", async () => {
-    const { runtime, ref, send } = await setup(kind);
+    const { runtime, ref, send } = await setup();
     const chat = await watch(runtime, ref);
     expect(chat.events[0]).toMatchObject({ type: "snapshot", state: { messages: [] } });
     await send(ref, { requestId: "r1", text: "hi" });
@@ -136,7 +127,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("windows a stream's snapshot and pages the messages before it", async () => {
-    const { runtime, ref, reply } = await setup(kind);
+    const { runtime, ref, reply } = await setup();
     await reply("one", "r1");
     await reply("two", "r2");
     await reply("three", "r3");
@@ -160,7 +151,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 20_000);
 
   it("keeps the history when reconfigured", async () => {
-    const { runtime, ref, reply, config } = await setup(kind);
+    const { runtime, ref, reply, config } = await setup();
     await reply("before", "r1");
     await runtime.configure(ref, config("Be thorough."));
     const state = await reply("after", "r2");
@@ -173,7 +164,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("is busy while a call waits on the owner, and stops when aborted", async () => {
-    const { runtime, ref, send } = await setup(kind);
+    const { runtime, ref, send } = await setup();
     const chat = await watch(runtime, ref);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     await awaitingApproval(chat, "send_email");
@@ -185,7 +176,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("admits a retried request id once", async () => {
-    const { runtime, worker, ref, send, replied } = await setup(kind);
+    const { runtime, ref, send, replied } = await setup();
     await send(ref, { requestId: "r1", text: "hello" });
     await send(ref, { requestId: "r1", text: "hello" });
     await replied("hello");
@@ -196,11 +187,10 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
       ["user", "hello", "r1"],
       ["assistant", "Echo: hello", undefined],
     ]);
-    if (kind === "claude-code") expect(worker.turns.map((turn) => turn.text)).toEqual(["hello"]);
   }, 15_000);
 
   it("answers a message sent while a reply runs with the next turn, in order", async () => {
-    const { runtime, worker, ref, send, replied } = await setup(kind);
+    const { runtime, ref, send, replied } = await setup();
     const chat = await watch(runtime, ref);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     const waiting = await awaitingApproval(chat, "send_email");
@@ -227,14 +217,11 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
       status: "answered",
       reply: { text: "Echo: two" },
     });
-    if (kind === "claude-code") {
-      expect(worker.turns.map((turn) => turn.text)).toEqual(["send_email ana@x.dev", "two"]);
-    }
     await chat.stop();
   }, 15_000);
 
   it("withdraws a message still waiting for its turn, and only that one", async () => {
-    const { runtime, ref, send } = await setup(kind);
+    const { runtime, ref, send } = await setup();
     const chat = await watch(runtime, ref);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     const waiting = await awaitingApproval(chat, "send_email");
@@ -260,7 +247,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("keeps a bot's queued message through a Stop and answers it, and drops the owner's", async () => {
-    const { runtime, ref, send, replied } = await setup(kind);
+    const { runtime, ref, send, replied } = await setup();
     const chat = await watch(runtime, ref);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     await awaitingApproval(chat, "send_email");
@@ -284,20 +271,13 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("keeps a stopped reply as it stopped, whatever arrives for it later", async () => {
-    const { runtime, worker, ref, send } = await setup(kind);
+    const { runtime, ref, send } = await setup();
     const chat = await watch(runtime, ref);
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     await awaitingApproval(chat, "send_email");
     await runtime.abort(ref);
     await until(() => !runtime.isBusy(ref), "the reply to stop");
     const stopped = (await runtime.readChat(ref)).messages.at(-1);
-    if (kind === "claude-code") {
-      expect(stopped).toMatchObject({ role: "assistant", status: "stopped" });
-      expect(stopped?.toolCalls).toEqual([
-        expect.objectContaining({ name: "send_email", status: "aborted" }),
-      ]);
-      await until(() => worker.ended.includes("r1"), "the stopped turn's late events");
-    }
     await new Promise((resolve) => setTimeout(resolve, 50));
     const after = await runtime.readChat(ref);
     expect(after.messages.at(-1)).toEqual(stopped);
@@ -307,7 +287,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   }, 15_000);
 
   it("finishes a reply with nothing in it, so its request has a Finished reply", async () => {
-    const { runtime, ref, send } = await setup(kind);
+    const { runtime, ref, send } = await setup();
     await send(ref, { requestId: "r1", text: SILENT });
     const state = await until(async () => {
       const read = await runtime.readChat(ref);
@@ -321,10 +301,10 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
   it("keeps the transcript across a restart, and the same engine answers", async () => {
     const storePath = await storeFile();
     const config = {
-      modelId: kind === "pi" ? TEST_MODEL : "claude-sonnet",
+      modelId: TEST_MODEL,
       systemPrompt: "Be brief.",
     };
-    const first = await openEngine(kind, { storePath });
+    const first = await openEngine({ storePath });
     const ref = await first.runtime.createConversation(config);
     await first.send(ref, { requestId: "r1", text: "before" });
     await until(async () => {
@@ -333,7 +313,7 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
     }, "the reply before the restart");
     await first.runtime.close();
 
-    const second = await openEngine(kind, { storePath });
+    const second = await openEngine({ storePath });
     runtimes.push(second.runtime);
     const read = await second.runtime.readChat(ref);
     expect(read.messages.map((m) => [m.role, m.text])).toEqual([
@@ -354,11 +334,6 @@ describe.each(ENGINES)("AgentEngine contract on %s", (kind) => {
       "after",
       "Echo: after",
     ]);
-    if (kind === "claude-code") {
-      expect(second.worker.turns).toEqual([
-        expect.objectContaining({ text: "after", resume: `claude-${ref}` }),
-      ]);
-    }
   }, 20_000);
 });
 
@@ -438,12 +413,12 @@ function cardsCapability(release: Map<string, () => void>): Capability {
   };
 }
 
-describe.each(ENGINES)("Owner wait cards on %s", (kind) => {
+describe("Owner wait cards", () => {
   it.each(CARDS)(
     "shows $tool's card while it waits, then its answer",
     async (card) => {
       const release = new Map<string, () => void>();
-      const engine = await openEngine(kind, { capabilities: [cardsCapability(release)] });
+      const engine = await openEngine({ capabilities: [cardsCapability(release)] });
       runtimes.push(engine.runtime);
       const { runtime } = engine;
       const ref = await runtime.createConversation({
@@ -470,183 +445,4 @@ describe.each(ENGINES)("Owner wait cards on %s", (kind) => {
     },
     15_000,
   );
-});
-
-describe("importing the Claude plan's old .claude.json", () => {
-  const onClaude = { modelId: "claude-sonnet", systemPrompt: "Be brief." };
-
-  async function storeWithConversation() {
-    const storePath = await storeFile();
-    const first = await openEngine("claude-code", { storePath });
-    const ref = await first.runtime.createConversation(onClaude);
-    const piRef = await first.runtime.createConversation(onClaude);
-    await first.runtime.close();
-    return { storePath, ref, piRef };
-  }
-
-  it("imports the file into entries once, then renames it", async () => {
-    const { storePath, ref, piRef } = await storeWithConversation();
-    const legacy = `${storePath}.claude.json`;
-    const messages = [
-      { id: "u-1", role: "user", text: "remember the number 42", status: "done", createdAt: 1 },
-      { id: "a-1", role: "assistant", text: "Got it.", status: "done", createdAt: 2 },
-      { id: "u-1", role: "user", text: "remember the number 42", status: "done", createdAt: 3 },
-      { id: "a-1", role: "assistant", text: "Got it again.", status: "done", createdAt: 4 },
-    ];
-    await writeFile(
-      legacy,
-      JSON.stringify({
-        sessions: {
-          [String(ref)]: {
-            model: "claude-sonnet-4-6",
-            surface: "claude",
-            claudeSessionId: "sess-abc",
-            messages,
-            nextTask: 2_000_000_005,
-          },
-          [String(piRef)]: { surface: "pi", messages: [] },
-          "999999": { surface: "claude", messages },
-        },
-      }),
-    );
-
-    const second = await openEngine("claude-code", { storePath });
-    runtimes.push(second.runtime);
-    const expected = [
-      { id: "u-1", role: "user", text: "remember the number 42", requestId: "1" },
-      { id: "a-1", role: "assistant", text: "Got it.", status: "done" },
-    ];
-    const state = await second.runtime.readChat(ref);
-    expect(state.messages).toEqual([
-      expect.objectContaining(expected[0]),
-      expect.objectContaining(expected[1]),
-    ]);
-    await expect(stat(legacy)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(JSON.parse(await readFile(`${legacy}.imported`, "utf8")).sessions).toBeDefined();
-
-    await second.runtime.configure(ref, onClaude);
-    await second.send(ref, { requestId: "r2", text: "still there?" });
-    await until(async () => {
-      const current = await second.runtime.readChat(ref);
-      return !current.busy && current.messages.at(-1)?.text === "Echo: still there?";
-    }, "the reply after the import");
-    expect(second.worker.turns).toEqual([
-      expect.objectContaining({ text: "still there?", resume: "sess-abc" }),
-    ]);
-    await second.runtime.configure(piRef, onClaude);
-    await second.send(piRef, { requestId: "p1", text: "on pi" });
-    await until(async () => {
-      const current = await second.runtime.readChat(piRef);
-      return !current.busy && current.messages.at(-1)?.text === "Echo: on pi";
-    }, "the pi reply");
-    expect(second.worker.turns).toHaveLength(1);
-    await second.runtime.close();
-
-    const third = await openEngine("claude-code", { storePath });
-    runtimes.push(third.runtime);
-    expect((await third.runtime.readChat(ref)).messages.map((m) => m.text)).toEqual([
-      "remember the number 42",
-      "Got it.",
-      "still there?",
-      "Echo: still there?",
-    ]);
-  }, 20_000);
-
-  it("shows a message whose turn a restart cut off as unanswered", async () => {
-    const storePath = await storeFile();
-    const first = await openEngine("claude-code", { storePath });
-    const ref = await first.runtime.createConversation(onClaude);
-    first.worker.hold();
-    await first.send(ref, { requestId: "r1", text: "hello" });
-    await until(() => first.worker.turns.length === 1, "the worker to get the turn");
-    await first.runtime.close();
-
-    const second = await openEngine("claude-code", { storePath });
-    runtimes.push(second.runtime);
-    const state = await second.runtime.readChat(ref);
-    expect(state.busy).toBe(false);
-    expect(state.messages).toEqual([
-      expect.objectContaining({
-        role: "user",
-        text: "hello",
-        status: "unanswered",
-        error: "No reply was produced for this message.",
-      }),
-    ]);
-  }, 20_000);
-
-  it("leaves a file it cannot read as it is, and says so", async () => {
-    const { storePath, ref } = await storeWithConversation();
-    const legacy = `${storePath}.claude.json`;
-    await writeFile(legacy, "{ not json");
-    const reports: unknown[] = [];
-    const second = await openEngine("claude-code", {
-      storePath,
-      onReport: (error) => reports.push(error),
-    });
-    runtimes.push(second.runtime);
-    expect((await second.runtime.readChat(ref)).messages).toEqual([]);
-    expect(await readFile(legacy, "utf8")).toBe("{ not json");
-    await expect(stat(`${legacy}.imported`)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(String(reports[0])).toMatch(/left as it is/);
-  }, 20_000);
-});
-
-describe("choosing the engine", () => {
-  it("runs a Claude plan conversation on the worker, and a pi one on the harness", async () => {
-    const { runtime, worker, ref, reply, config } = await setup("claude-code");
-    await reply("plan", "r1");
-    expect(worker.turns.map((turn) => turn.text)).toEqual(["plan"]);
-
-    const piRef = await runtime.createConversation(config("Be brief.", TEST_MODEL));
-    await runtime.submit(piRef, { requestId: "r2", text: "gateway" });
-    await until(async () => {
-      const state = await runtime.readChat(piRef);
-      return !state.busy && state.messages.at(-1)?.text === "Echo: gateway";
-    }, "the pi reply");
-    expect(worker.turns).toHaveLength(1);
-    expect(ref).not.toBe(piRef);
-  }, 15_000);
-
-  it("pauses a Claude plan turn when the engine is off, without opening a socket", async () => {
-    const { runtime, worker, ref } = await setup("claude-code");
-    runtime.applyModelConfig(engineModelConfig({ enabled: false }));
-    await runtime.submit(ref, { requestId: "r1", text: "hi" });
-    const state = await runtime.readChat(ref);
-    expect(state.messages.at(-1)?.error).toMatch(/Claude plan is turned off/);
-    expect(state.messages[0]).toMatchObject({ role: "user", text: "hi", requestId: "r1" });
-    expect(finishedReplyTo(state, "r1")).toMatchObject({ status: "answered" });
-    expect(worker.turns).toEqual([]);
-  }, 15_000);
-
-  it("falls back to the gateway once and stays there", async () => {
-    const { runtime, worker, ref, config } = await setup("claude-code");
-    runtime.applyModelConfig(engineModelConfig({ enabled: false, fallback: true }));
-    await runtime.submit(ref, { requestId: "r1", text: "first" });
-    await until(async () => {
-      const state = await runtime.readChat(ref);
-      return !state.busy && state.messages.at(-1)?.text === "Echo: first";
-    }, "the gateway reply");
-
-    runtime.applyModelConfig(engineModelConfig({ fallback: true }));
-    await runtime.configure(ref, config());
-    await runtime.submit(ref, { requestId: "r2", text: "second" });
-    await until(async () => {
-      const state = await runtime.readChat(ref);
-      return !state.busy && state.messages.at(-1)?.text === "Echo: second";
-    }, "the second reply");
-    expect(worker.turns).toEqual([]);
-  }, 15_000);
-
-  it("moves a conversation onto pi when its bot leaves the Claude plan model", async () => {
-    const { runtime, worker, ref, reply, config } = await setup("claude-code");
-    await reply("on the plan", "r1");
-    await runtime.configure(ref, config("Be brief.", TEST_MODEL));
-    await runtime.submit(ref, { requestId: "r2", text: "on pi" });
-    await until(async () => {
-      const state = await runtime.readChat(ref);
-      return !state.busy && state.messages.at(-1)?.text === "Echo: on pi";
-    }, "the pi reply");
-    expect(worker.turns.map((turn) => turn.text)).toEqual(["on the plan"]);
-  }, 15_000);
 });

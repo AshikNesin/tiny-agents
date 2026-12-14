@@ -1,6 +1,7 @@
 # 0060: A small core, and features as plugins
 
-- Status: **accepted** (amended by [0062](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md), [0069](0069-a-plugin-declares-its-provider-kind.md), [0071](0071-where-the-sandbox-runs-is-a-plugin.md))
+- Status: **accepted** (amended by [0062](0062-plugins-declare-their-gating-and-one-turn-lifecycle.md), [0069](0069-a-plugin-declares-its-provider-kind.md), [0071](0071-where-the-sandbox-runs-is-a-plugin.md)); the Claude Code plugin, the bot harness socket, the `PLUGINS` opt-in list and the `providerKinds` and `terminalLines` surfaces superseded by
+  [0102](0102-remove-claude-and-amp.md)
 - Date: 2026-12-06
 
 ## Context

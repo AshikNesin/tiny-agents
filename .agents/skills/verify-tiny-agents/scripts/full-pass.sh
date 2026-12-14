@@ -31,13 +31,13 @@ J=$S/journeys
 TAG=$(date -u +%Y%m%d-%H%M%S)
 OUT=data/verify-evidence/full-pass-$TAG
 
-GROUP_A="auth account-shell app-phone command-palette settings notifications passkeys tasks claude-plugin-off"
+GROUP_A="auth account-shell app-phone command-palette settings notifications passkeys tasks"
 GROUP_B="chats past-chats chat-search chat-attachments artifacts message-steering questions bot-settings memory message-paging"
 GROUP_C="tool-permissions self-improve bot-builder bot-to-bot shared-bots routines layout"
 GROUP_D="skills connections assistants vault models storage jobs jobs-admin"
 # The two scheduled-routine journeys each wait ~2 min for a fire: their own group.
 GROUP_E="vault-passkey routine-schedule workflow-e2e"
-GROUP_SBX="terminal computer browser claude-plan bot-profiles bot-delete"
+GROUP_SBX="terminal computer browser bot-profiles bot-delete"
 # Code runs on the demo agent, fake GitHub and the Docker-free local sandbox
 # (python3, tmux): no remote infra, but `--local-sandbox` can't share a run with `--sandbox`.
 GROUP_CODE="code code-open-editor code-phone code-threads code-project-panel"
@@ -81,14 +81,13 @@ run_pass "$TAG-c" 3320 "$FIXED" $GROUP_C
 # jobs-admin waits for a retried job to come due again: real time too.
 GROUP_D_RUN=$GROUP_D
 [ -n "$ARIA" ] && GROUP_D_RUN=${GROUP_D/ jobs-admin/}
-# models adds a Claude plan account through the UI: it needs the claude-code plugin.
-run_pass "$TAG-d" 3330 "$FIXED --plugins claude-code" $GROUP_D_RUN
+run_pass "$TAG-d" 3330 "$FIXED" $GROUP_D_RUN
 # A frozen clock never reaches a scheduled slot: those two need real time.
 if [ -n "$ARIA" ]; then run_pass "$TAG-e" 3370 "$FIXED" vault-passkey
 else run_pass "$TAG-e" 3370 "" $GROUP_E
 fi
 if [ "$NO_INFRA" = 0 ]; then
-  run_pass "$TAG-sbx" 3280 "--sandbox --plugins claude-code" $GROUP_SBX
+  run_pass "$TAG-sbx" 3280 "--sandbox" $GROUP_SBX
   run_pass "$TAG-keys" 3380 "" $GROUP_KEYS
 fi
 # The demo agent's turns run on real time: no frozen-clock goldens for these.

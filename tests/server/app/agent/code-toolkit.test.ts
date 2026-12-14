@@ -55,13 +55,13 @@ function fakeStore() {
   const store: CodeStore = {
     workers: async () => [
       { id: "pi", label: "Native", isDefault: true },
-      { id: "amp", label: "Amp", isDefault: false },
+      { id: "t3code", label: "T3 Code", isDefault: false },
     ],
     projects: async () => [{ name: "web", repo: "acme/web" }],
     start: async (input) => {
       calls.push({ method: "start", input });
       if (input.worker === "nope") return { error: 'No worker "nope".' };
-      return record(input.worker === "amp" ? "Amp" : "Native");
+      return record(input.worker === "t3code" ? "T3 Code" : "Native");
     },
     send: async (input) => {
       calls.push({ method: "send", input });
@@ -136,11 +136,24 @@ describe("code toolkit", () => {
     );
   });
 
+  it("passes on what the store says the owner must hear about a start", async () => {
+    const { store } = fakeStore();
+    const start = store.start;
+    store.start = async (input) => {
+      const started = await start(input);
+      return "error" in started ? started : { ...started, notice: "Tell the owner." };
+    };
+    const result = await run(store, "code_start", { goal: "x" });
+    expect(result?.text).toBe(
+      'Native started "fix-login" (pi:cH) in acme/web, branch ta/fix-login. Link: /code/t/pi%3AcH. The result arrives here as "Reply from Native"; do not poll. Tell the owner.',
+    );
+  });
+
   it("starts on a named worker with a model, and says when the worker does not exist", async () => {
     const { store, calls } = fakeStore();
-    const result = await run(store, "code_start", { goal: "x", worker: "amp", model: "m1" });
-    expect(calls[0]!.input).toMatchObject({ brief: "x", worker: "amp", model: "m1" });
-    expect(result?.text).toMatch(/^Amp started/);
+    const result = await run(store, "code_start", { goal: "x", worker: "t3code", model: "m1" });
+    expect(calls[0]!.input).toMatchObject({ brief: "x", worker: "t3code", model: "m1" });
+    expect(result?.text).toMatch(/^T3 Code started/);
     const missing = await run(store, "code_start", { goal: "x", worker: "nope" });
     expect(missing).toMatchObject({ isError: true, text: 'No worker "nope".' });
   });

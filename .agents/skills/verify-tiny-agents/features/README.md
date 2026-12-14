@@ -86,14 +86,13 @@ Sandbox and code
 - [Browser](./browser.md) [`--sandbox`]: `/browser` page and the chat panel from `/browse N`, desktop and phone.
 - [Code](./code.md) [`--demo-agent --fake-github --local-sandbox`]: a coding thread's own page (a streamed turn, steer, queue, stop, the Changes and Pull request views) and a pull request's review page (findings, Approve and Request changes).
 - [A bot's own browser and computer](./bot-profiles.md) [`--sandbox`]: own profile, start, stream, reset, release on delete.
-- [Claude plan](./claude-plan.md): the engine-off state, and the plan hidden while the claude-code plugin is off.
 
 ## A full pass
 
 Run `../scripts/full-pass.sh` (it refuses to start if a journey is missing from its groups). The shared sandbox and the empty-database setup need their own instances, and parallel groups finish sooner, so it runs these in parallel (the auth rate limit is lifted on every run: `up` sets `AUTH_RATE_LIMIT_MAX=1000`):
 
-1. Plain runs on spaced ports, each driving a share of the non-sandbox journeys. The one with `models` starts with `--plugins claude-code`; `claude-plugin-off` runs on one without it.
-2. One `up --sandbox --plugins claude-code` run for terminal, computer, browser, claude-plan and the bot journeys that use the sandbox.
+1. Plain runs on spaced ports, each driving a share of the non-sandbox journeys.
+2. One `up --sandbox` run for terminal, computer, browser and the bot journeys that use the sandbox.
 3. One `up --demo-agent --fake-github --local-sandbox` run for the code journeys (not with `--aria`).
 4. One run for the journeys that need env values (Cloudflare keys, a speech recording); each reports UNREACHABLE without them.
 5. One `up --empty` run for setup.
@@ -111,7 +110,6 @@ These steps caught real bugs in the 2026-11 pass; the bugs are fixed and the ste
 - `storage` (#168): View shows UTF-8 text correctly.
 - `jobs` (#169): job rows and toast links open the job.
 - `terminal` (#170): CSS full screen (no Fullscreen API) can be left from inside the region.
-- `claude-plan` (#171): with the engine off, the card never claims there is no sandbox.
 - `storage`, `jobs` (#172): no `<li>` nested in `<li>` in `result.json` `consoleErrors`.
 - `bot-profiles` (#173): deleting a bot closes and wipes its own desktop, not only its browser.
 - `vault-passkey` (#174): a passkey the server doesn't know is refused with 403 and the owner stays signed in.
@@ -120,7 +118,6 @@ These steps caught real bugs in the 2026-11 pass; the bugs are fixed and the ste
 
 - Real model behaviour: tools the faux model can't call (`run_command`, `computer_*`, MCP tools, `remember`/`forget`, vault fill, `message_bot`), background memory capture, model-written chat titles, vision input. Needs a real provider.
 - Auto-review approvals: a Cloudflare AI Gateway classifier, and the faux runtime passes no reviewer.
-- Claude Code sign-in and harness: a Claude plan account (Settings → Models) plus a real Claude Pro/Max login.
 - Real push delivery, Send test, delivery log: Pushover keys (never in a verification run).
 - Connection OAuth sign-in, skill import from GitHub, 1Password vault items: external services.
 - Feedback submission: an external service.

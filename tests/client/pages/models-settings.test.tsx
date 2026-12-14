@@ -26,8 +26,7 @@ import type {
 import type { StepUpToken } from "../../../apps/web/src/shared/api/vault";
 import { FIXED_NOW } from "../../test-clock";
 import { fakeApi } from "../fakes/api";
-import { MemoryRouter } from "react-router-dom";
-import { AppQueryProvider, testQueryClient } from "../query-provider";
+import { AppQueryProvider } from "../query-provider";
 
 const TEMPLATES: ProviderTemplate[] = [
   { id: "anthropic", label: "Anthropic", kind: "anthropic", baseUrl: "https://api.anthropic.com" },
@@ -327,57 +326,19 @@ describe("Settings → Models · account summary", () => {
   });
 });
 
-describe("Settings → Models · the claude-code plugin", () => {
-  const pluginsAre = (plugins: string[]) =>
-    api.get("/features", () => ({
-      features: { sandbox: true, browser: true, computer: true, webSearch: true, voice: true },
-      plugins,
-    }));
-
-  const kindsOffered = async () => {
+describe("Settings → Models · Add models kinds", () => {
+  it("offers the API kinds and no Claude plan", async () => {
     const user = userEvent.setup();
-    const client = testQueryClient();
     render(
-      <AppQueryProvider client={client}>
+      <AppQueryProvider>
         <ModelsSettings />
       </AppQueryProvider>,
     );
     await user.click(await screen.findByRole("button", { name: "Anthropic" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-    await waitFor(() => expect(client.getQueryState(["features"])?.status).toBe("success"));
-    return (await screen.findAllByRole("option")).map((option) => option.textContent);
-  };
-
-  const openPlanCard = async () => {
-    accountsAre([
-      {
-        ...account([{}]),
-        id: "plan",
-        name: "Claude plan",
-        kind: "claude-plan",
-        baseUrl: null,
-        credential: null,
-      },
-    ]);
-    api.get("/claude-code/status", () => ({ enabled: true, fallback: "pause" }));
-    api.get("/claude-code/account", () => ({ state: "ready", loggedIn: true, subscription: true }));
-    const user = userEvent.setup();
-    render(
-      <AppQueryProvider>
-        <MemoryRouter>
-          <ConfirmProvider>
-            <ModelsSettings />
-          </ConfirmProvider>
-        </MemoryRouter>
-      </AppQueryProvider>,
-    );
-    await user.click(await screen.findByRole("button", { name: "Claude plan" }));
-  };
-
-  it("leaves the Claude plan kind out of Add models while the plugin is off", async () => {
-    pluginsAre([]);
-    expect(await kindsOffered()).toEqual([
+    const kinds = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(kinds).toEqual([
       "Detect automatically",
       "Anthropic",
       "OpenAI Chat",
@@ -385,30 +346,5 @@ describe("Settings → Models · the claude-code plugin", () => {
       "Gemini",
       "Cloudflare AI Gateway",
     ]);
-  });
-
-  it("offers the Claude plan kind while the plugin is on", async () => {
-    pluginsAre(["claude-code"]);
-    await kindsOffered();
-    expect(await screen.findByRole("option", { name: "Claude plan" })).toBeInTheDocument();
-  });
-
-  it("shows a saved Claude plan's sign-in and settings only while the plugin is on", async () => {
-    pluginsAre(["claude-code"]);
-    await openPlanCard();
-    expect(await screen.findByLabelText("Max turns")).toBeInTheDocument();
-    expect(screen.queryByTestId("claude-plugin-off")).not.toBeInTheDocument();
-  });
-
-  it("says the plugin is off on a saved Claude plan, with no sign-in or settings", async () => {
-    pluginsAre([]);
-    await openPlanCard();
-    expect(await screen.findByTestId("claude-plugin-off")).toHaveTextContent(
-      "The claude-code plugin is off, so this plan's models cannot run. Add claude-code to PLUGINS and restart to use them.",
-    );
-    expect(screen.queryByLabelText("Max turns")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Fallback model")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("claude-plan-sign-in")).not.toBeInTheDocument();
-    expect(api.sent("GET", "/claude-code/status")).toHaveLength(0);
   });
 });

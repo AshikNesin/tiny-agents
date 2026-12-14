@@ -39,9 +39,6 @@ import {
   reloadModels,
   vaultCredentials,
 } from "../../../apps/web/src/server/api/models/models.config";
-import { bindProviderKinds } from "../../../apps/web/src/server/api/models/models.endpoint";
-import { pluginProviderKinds, type AppPlugin } from "../../../apps/web/src/server/plugins";
-import { definePlugin } from "../../../packages/plugin/src/index";
 import { api, createTestApp } from "../helpers";
 import { closeAppRuntime, openAppRuntime } from "../fixtures";
 
@@ -157,7 +154,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  bindProviderKinds(undefined);
   bindModelRuntime(undefined);
   await closeAppRuntime();
   await db.delete(bots);
@@ -241,88 +237,6 @@ describe("models routes", () => {
     expect(item).toMatchObject({ audience: "app", kind: "api_key" });
     expect(JSON.parse(item!.hostsJson)).toEqual([new URL(endpoint).host]);
     await assertNoSentinel();
-  });
-
-  it("says Claude plan models need the claude-code plugin while it is off", async () => {
-    const created = await call("/models/providers", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
-    });
-    const checked = await call(`/models/providers/${created.body.data.id}/refresh`, {
-      method: "POST",
-    });
-    expect(checked.status).toBe(400);
-    expect(checked.body.error?.message).toBe(
-      "Claude plan models need the claude-code plugin: add claude-code to PLUGINS and restart.",
-    );
-  });
-
-  it("connects a Claude plan with no models until Claude Code can list them", async () => {
-    vi.stubEnv("PLUGINS", "claude-code");
-    const found = await call("/models/discover", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: { kind: "claude-plan", allowPrivateNetwork: false },
-    });
-    expect(found.status).toBe(200);
-    expect(found.body.data.models).toEqual([]);
-    const created = await call("/models/providers", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
-    });
-    expect(created.status).toBe(201);
-    expect(created.body.data.models).toEqual([]);
-    const checked = await call(`/models/providers/${created.body.data.id}/refresh`, {
-      method: "POST",
-    });
-    expect(checked.status).toBe(400);
-    expect(checked.body.error?.message).toMatch(/no sandbox/i);
-  });
-
-  it("sets and clears the Claude plan's max turns without step-up, for that account only", async () => {
-    const plan = (
-      await call("/models/providers", {
-        method: "POST",
-        stepUp: await stepUp(),
-        json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
-      })
-    ).body.data;
-    const set = await call(`/models/providers/${plan.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(plan.version) },
-      json: { maxTurns: 250 },
-    });
-    expect(set.status).toBe(200);
-    expect(set.body.data.settings).toMatchObject({ maxTurns: 250 });
-    const tooMany = await call(`/models/providers/${plan.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(set.body.data.version) },
-      json: { maxTurns: 1_001 },
-    });
-    expect(tooMany.status).toBe(400);
-    const unlimited = await call(`/models/providers/${plan.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(set.body.data.version) },
-      json: { maxTurns: "unlimited" },
-    });
-    expect(unlimited.status).toBe(200);
-    expect(unlimited.body.data.settings).toMatchObject({ maxTurns: "unlimited" });
-    const cleared = await call(`/models/providers/${plan.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(unlimited.body.data.version) },
-      json: { maxTurns: null },
-    });
-    expect(cleared.status).toBe(200);
-    expect(cleared.body.data.settings.maxTurns).toBeUndefined();
-    const other = (await createAccount(await stepUp())).body.data;
-    const refused = await call(`/models/providers/${other.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(other.version) },
-      json: { maxTurns: 50 },
-    });
-    expect(refused.status).toBe(400);
   });
 
   it("puts a new account's models in the picker at once, without a restart", async () => {
@@ -447,6 +361,9 @@ describe("models routes", () => {
       json: { ...connection, baseUrl: endpoint, apiKey: "sk-ant-oat01-abc" },
     });
     expect(oauth.status).toBe(400);
+    expect(oauth.body.error?.message).toBe(
+      "That is a Claude.ai sign-in token, not an API key. tiny-agents never stores it: use an Anthropic API key.",
+    );
     expect(seen.some((s) => s.auth?.includes("sk-ant-oat"))).toBe(false);
   });
 
@@ -577,7 +494,7 @@ describe("models routes", () => {
     expect(await db.$count(vaultItems)).toBe(0);
   });
 
-  it("moves the classifier role and the Claude plan's fallback only where they could be set", async () => {
+  it("moves the classifier role only to a classifier, and bots only to a chat model", async () => {
     const token1 = await stepUp();
     const account = (await createAccount(token1)).body.data;
     const chatId = account.models[0].id as string;
@@ -622,46 +539,8 @@ describe("models routes", () => {
     expect(mixed.status).toBe(400);
     expect(message(mixed)).toBe("Move the classifier role to another classifier model first.");
 
-    const plan = (
-      await call("/models/providers", {
-        method: "POST",
-        stepUp: token1,
-        json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
-      })
-    ).body.data;
-    const [sonnet] = await db
-      .insert(models)
-      .values({
-        providerId: plan.id,
-        upstreamId: "claude-sonnet",
-        name: "Sonnet",
-        type: "chat",
-        source: "discovered",
-        contextWindow: 200_000,
-        maxOutputTokens: 64_000,
-        imageInput: true,
-        reasoning: true,
-      })
-      .returning();
-    const fallback = await call(`/models/providers/${plan.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(plan.version) },
-      json: { fallbackModelId: chatId },
-    });
-    expect(fallback.status).toBe(200);
-    const fallbackOf = async () =>
-      JSON.parse(
-        (await db.select().from(providers).where(eq(providers.id, plan.id)))[0]!.settingsJson,
-      ).fallbackModelId;
-
-    const offPi = await call(`/models/${chatId}?moveTo=${sonnet!.id}`, { method: "DELETE" });
-    expect(offPi.status).toBe(400);
-    expect(message(offPi)).toBe("The fallback must be a chat model that runs on pi.");
-    expect(await fallbackOf()).toBe(chatId);
-    expect((await db.select().from(bots))[0]?.modelId).toBe(chatId);
     const onPi = await call(`/models/${chatId}?moveTo=test-model`, { method: "DELETE" });
     expect(onPi.status).toBe(200);
-    expect(await fallbackOf()).toBe("test-model");
     expect((await db.select().from(bots))[0]?.modelId).toBe("test-model");
   });
 
@@ -710,128 +589,14 @@ describe("models routes", () => {
     expect((await call(`/models/${added.body.data.id}`, { method: "DELETE" })).status).toBe(200);
   });
 
-  it("keeps an account's max turns when its connection is edited, and stores no key for a kind that takes none", async () => {
-    const rules = (connectionless: boolean): AppPlugin =>
-      definePlugin({
-        id: "tiny-kind",
-        surface: {
-          providerKinds: [{ kind: "openai-chat", connectionless, maxTurns: true }],
-        },
-      });
-    const turnsPlugin = rules(false);
-    bindProviderKinds(pluginProviderKinds([turnsPlugin], [turnsPlugin]));
-    const token = await stepUp();
-    const created = (await createAccount(token)).body.data;
-    const turns = await call(`/models/providers/${created.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(created.version) },
-      json: { maxTurns: 40 },
-    });
-    expect(turns.status).toBe(200);
-    const edited = await call(`/models/providers/${created.id}/connection`, {
-      method: "PUT",
-      stepUp: token,
-      json: { settings: {} },
-    });
-    expect(edited.status).toBe(200);
-    expect(edited.body.data.settings).toMatchObject({ maxTurns: 40 });
-
-    const keyless = rules(true);
-    bindProviderKinds(pluginProviderKinds([keyless], [keyless]));
-    const keyed = await call("/models/providers", {
+  it("refuses the removed Claude plan kind", async () => {
+    const response = await call("/models/providers", {
       method: "POST",
       stepUp: await stepUp(),
-      json: {
-        kind: "openai-chat",
-        apiKey: SENTINEL,
-        allowPrivateNetwork: false,
-        discovery: "manual",
-        models: ["model-a"],
-      },
+      json: { kind: "claude-plan", allowPrivateNetwork: false, models: [] },
     });
-    expect(keyed.status).toBe(400);
-    expect(keyed.body.error?.message).toBe("The OpenAI Chat account takes no key.");
-    const keylessAccount = await call("/models/providers", {
-      method: "POST",
-      stepUp: await stepUp(),
-      json: {
-        kind: "openai-chat",
-        allowPrivateNetwork: false,
-        discovery: "manual",
-        models: ["model-a"],
-      },
-    });
-    expect(keylessAccount.status).toBe(201);
-    const [saved] = await db
-      .select()
-      .from(providers)
-      .where(eq(providers.id, keylessAccount.body.data.id));
-    expect(saved?.credentialItemId).toBeNull();
-  });
-
-  it("gives a provider kind the rules its plugin declares, without the core naming it", async () => {
-    const gemini = { kind: "gemini", allowPrivateNetwork: false, models: [] };
-    const create = async () =>
-      call("/models/providers", { method: "POST", stepUp: await stepUp(), json: gemini });
-    const keyed = await create();
-    expect(keyed.status).toBe(400);
-    expect(keyed.body.error?.message).toBe("Enter the API key.");
-
-    const kindPlugin: AppPlugin = definePlugin({
-      id: "tiny-kind",
-      surface: {
-        providerKinds: [
-          {
-            kind: "gemini",
-            connectionless: true,
-            singleAccount: true,
-            maxTurns: true,
-            listModels: async () => [
-              {
-                upstreamId: "tiny-1",
-                name: "Tiny 1",
-                type: "chat",
-                contextWindow: 8_000,
-                maxOutputTokens: 1_000,
-                imageInput: false,
-                reasoning: false,
-                compat: null,
-                known: false,
-              },
-            ],
-          },
-        ],
-      },
-    });
-    bindProviderKinds(pluginProviderKinds([kindPlugin], [kindPlugin]));
-
-    const account = await create();
-    expect(account.status).toBe(201);
-    expect(account.body.data).toMatchObject({ kind: "gemini", baseUrl: null, models: [] });
-    const second = await create();
-    expect(second.status).toBe(409);
-    expect(second.body.error?.message).toBe("There is already a Gemini account.");
-    const turns = await call(`/models/providers/${account.body.data.id}`, {
-      method: "PATCH",
-      headers: { "If-Match": String(account.body.data.version) },
-      json: { maxTurns: 40 },
-    });
-    expect(turns.status).toBe(200);
-    expect(turns.body.data.settings).toMatchObject({ maxTurns: 40 });
-    const refreshed = await call(`/models/providers/${account.body.data.id}/refresh`, {
-      method: "POST",
-    });
-    expect(refreshed.status).toBe(200);
-    expect(refreshed.body.data.account.models.map((m: Data) => m.name)).toEqual(["Tiny 1"]);
-
-    bindProviderKinds(pluginProviderKinds([kindPlugin], []));
-    const off = await call(`/models/providers/${account.body.data.id}/refresh`, {
-      method: "POST",
-    });
-    expect(off.status).toBe(400);
-    expect(off.body.error?.message).toBe(
-      "Gemini models need the tiny-kind plugin: add tiny-kind to PLUGINS and restart.",
-    );
+    expect(response.status).toBe(400);
+    expect(await db.$count(providers, eq(providers.kind, "claude-plan"))).toBe(0);
   });
 
   it("rejects unknown fields", async () => {

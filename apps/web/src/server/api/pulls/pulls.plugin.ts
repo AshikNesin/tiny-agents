@@ -4,8 +4,13 @@ import type { AppPlugin } from "../../plugins";
 import { codeHub } from "../code/code.hub";
 import { hearPullWebhooks, rearmReconcilers, registerPullJobs } from "./pulls.reconcile";
 import pullsRoutes from "./pulls.routes";
-import { offerPublisher } from "../code/code.finish";
-import { publishFinished, readPullTurns, readThreadChanges } from "./pulls.service";
+import { offerPublisher, offerPullRecorder } from "../code/code.finish";
+import {
+  publishFinished,
+  readPullTurns,
+  readThreadChanges,
+  recordWorkerPull,
+} from "./pulls.service";
 
 export const pullsPlugin: AppPlugin = definePlugin({
   id: "pulls",
@@ -16,6 +21,7 @@ export const pullsPlugin: AppPlugin = definePlugin({
       .catch((error: unknown) => logger.warn({ error }, "Pulls: could not re-arm PR reconcilers"));
     const stopWebhooks = hearPullWebhooks();
     const stopPublishing = offerPublisher(publishFinished);
+    const stopRecording = offerPullRecorder(recordWorkerPull);
     const hub = codeHub();
     if (!hub) {
       logger.warn(
@@ -25,6 +31,7 @@ export const pullsPlugin: AppPlugin = definePlugin({
         stop() {
           stopWebhooks();
           stopPublishing();
+          stopRecording();
         },
       };
     }
@@ -34,6 +41,7 @@ export const pullsPlugin: AppPlugin = definePlugin({
       stop() {
         stopWebhooks();
         stopPublishing();
+        stopRecording();
         stopTurns();
         stopChanges();
       },

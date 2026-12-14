@@ -163,13 +163,12 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
   });
-  await step(
-    "Settings sections: the Claude plan lives in Models, not a section of its own",
-    async () => {
+  await step("Settings sections: the sections this run offers, in order", async () => {
+    {
       await page.goto("/settings");
       await expect(page).toHaveURL(/\/settings\/account$/);
       // Projects and GitHub join with any Code harness. A plain run lists the outside
-      // workers (Amp, T3 Code), whose settings live under Projects.
+      // worker (T3 Code), whose settings live under Projects.
       await expect(sections.getByRole("link")).toHaveText([
         "Account",
         "Appearance",
@@ -189,8 +188,8 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
         "Projects",
         "GitHub",
       ]);
-    },
-  );
+    }
+  });
   await proof("settings-sections");
   await step("Settings → People: add a guest", async () => {
     await sections.getByRole("link", { name: "People" }).click();

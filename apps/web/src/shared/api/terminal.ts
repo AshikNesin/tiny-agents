@@ -22,7 +22,6 @@ export interface TerminalList {
 export interface TerminalCreateBody {
   cols?: number;
   rows?: number;
-  run?: string;
 }
 
 export interface TerminalTicket {

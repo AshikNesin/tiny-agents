@@ -12,15 +12,7 @@ import { secretRedactor } from "../../../../packages/agent/src/redact";
 import type { ReviewInput, Reviewer } from "../../../../packages/agent/src/reviewer";
 import type { AgentRuntime } from "../../../../packages/agent/src/runtime";
 import type { ActivityChange, WaitEvent } from "../../../../packages/agent/src/types";
-import {
-  awaitingApproval,
-  ENGINES,
-  VAULT_VALUE,
-  mailCapability,
-  openEngine,
-  watch,
-  type EngineKind,
-} from "./engine-harness";
+import { awaitingApproval, VAULT_VALUE, mailCapability, openEngine, watch } from "./engine-harness";
 
 const OWNER = 1;
 
@@ -49,8 +41,8 @@ interface SetupOptions {
   storePath?: string;
 }
 
-async function open(kind: EngineKind, sent: string[], options: SetupOptions = {}) {
-  const engine = await openEngine(kind, {
+async function open(sent: string[], options: SetupOptions = {}) {
+  const engine = await openEngine({
     capabilities: [mailCapability(sent)],
     ...(options.reviewer ? { reviewer: options.reviewer } : {}),
     ...(options.ownerUserId ? { ownerUserId: options.ownerUserId } : {}),
@@ -71,17 +63,17 @@ async function open(kind: EngineKind, sent: string[], options: SetupOptions = {}
   return { ...engine, config };
 }
 
-async function setup(kind: EngineKind, sent: string[] = [], options: SetupOptions = {}) {
-  const engine = await open(kind, sent, options);
+async function setup(sent: string[] = [], options: SetupOptions = {}) {
+  const engine = await open(sent, options);
   const ref = await engine.runtime.createConversation(engine.config());
   const chat = await watch(engine.runtime, ref);
   return { ...engine, ref, chat, sent };
 }
 
-describe.each(ENGINES)("Tool gate on %s", (kind) => {
+describe("Tool gate", () => {
   describe("permissions and the Owner wait", () => {
     it("runs an allowed (read-only) tool without asking", async () => {
-      const { runtime, ref, chat, send } = await setup(kind);
+      const { runtime, ref, chat, send } = await setup();
       await send(ref, { requestId: "r1", text: "read_inbox" });
       expect(await until(() => chat.results()[0], "reply")).toMatch(/^2 unread/);
       expect(chat.toolCall("read_inbox")).toMatchObject({ status: "done" });
@@ -90,7 +82,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("counts a call waiting for approval and reports it through onWait", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       const waits: WaitEvent[] = [];
       const activity: ActivityChange[] = [];
       runtime.onWait((event) => waits.push(event));
@@ -129,7 +121,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("never runs a denied call, and tells the model", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await send(ref, { requestId: "r1", text: "send_email bo@x.dev" });
       const waiting = await awaitingApproval(chat, "send_email");
       await runtime.decideApproval(ref, waiting.taskId!, "denied");
@@ -140,7 +132,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("stops counting a call when the reply is stopped while it waits", async () => {
-      const { runtime, ref, chat, send } = await setup(kind);
+      const { runtime, ref, chat, send } = await setup();
       await send(ref, { requestId: "r1", text: "send_email cy@x.dev" });
       await awaitingApproval(chat, "send_email");
       expect(runtime.pendingApprovals(ref)).toBe(1);
@@ -149,7 +141,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("refuses an asking call in a conversation nobody watches", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], { unattended: true });
+      const { runtime, ref, chat, send, sent } = await setup([], { unattended: true });
       await send(ref, { requestId: "r1", text: "send_email dy@x.dev" });
       expect(await until(() => chat.results()[0], "reply")).toMatch(/nobody is here/);
       expect(sent).toEqual([]);
@@ -159,18 +151,17 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("scrubs registered secrets from a tool's result before anyone reads it", async () => {
       secretRedactor.register(VAULT_VALUE);
-      const { worker, ref, chat, send } = await setup(kind);
+      const { ref, chat, send } = await setup();
       await send(ref, { requestId: "r1", text: "read_token" });
       expect(await until(() => chat.results()[0], "reply")).toBe("token=[vault]");
       expect(chat.toolCall("read_token")?.output).toBe("token=[vault]");
       expect(JSON.stringify(chat.state())).not.toContain(VAULT_VALUE);
-      expect(JSON.stringify(worker.results)).not.toContain(VAULT_VALUE);
     }, 15_000);
   });
 
   describe("gate plans", () => {
     it("refuses a call its plan refuses, without asking or running it", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await send(ref, { requestId: "r1", text: "forward_all" });
       expect(await until(() => chat.results()[0], "reply")).toBe(
         "Forwarding everything is not allowed.",
@@ -181,7 +172,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("asks with the vault card its plan adds", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       const waits: WaitEvent[] = [];
       runtime.onWait((event) => waits.push(event));
       await send(ref, { requestId: "r1", text: "pay_invoice 40" });
@@ -204,7 +195,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
   describe("auto-review", () => {
     it("runs a call it approves without a card, judged on the owner's words only", async () => {
       const reviewer = fakeReviewer(true);
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], {
+      const { runtime, ref, chat, send, sent } = await setup([], {
         reviewer,
         autoReview: true,
       });
@@ -229,7 +220,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("shows the card as before when the reviewer does not approve", async () => {
       const reviewer = fakeReviewer(false);
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], {
+      const { runtime, ref, chat, send, sent } = await setup([], {
         reviewer,
         autoReview: true,
       });
@@ -244,7 +235,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("stops when the owner turns it off", async () => {
       const reviewer = fakeReviewer(true);
-      const { runtime, ref, chat, send, config } = await setup(kind, [], {
+      const { runtime, ref, chat, send, config } = await setup([], {
         reviewer,
         autoReview: true,
       });
@@ -256,7 +247,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("never auto-approves askOnly tools or vault uses", async () => {
       const reviewer = fakeReviewer(true);
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], {
+      const { runtime, ref, chat, send, sent } = await setup([], {
         reviewer,
         autoReview: true,
       });
@@ -276,7 +267,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("leaves turns another bot started to the owner", async () => {
       const reviewer = fakeReviewer(true);
-      const { ref, chat, send } = await setup(kind, [], { reviewer, autoReview: true });
+      const { ref, chat, send } = await setup([], { reviewer, autoReview: true });
       await send(ref, {
         requestId: "r1",
         text: "send_email eve@x.dev",
@@ -288,7 +279,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("in a shared chat, leaves a guest's turn to the owner and reads only the owner's words (S6)", async () => {
       const reviewer = fakeReviewer(true);
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], {
+      const { runtime, ref, chat, send, sent } = await setup([], {
         reviewer,
         autoReview: true,
         ownerUserId: async () => OWNER,
@@ -318,7 +309,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("shows the card when the owner can't be looked up (S6)", async () => {
       const reviewer = fakeReviewer(true);
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], {
+      const { runtime, ref, chat, send, sent } = await setup([], {
         reviewer,
         autoReview: true,
         ownerUserId: async () => {
@@ -336,14 +327,14 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
   describe("YOLO mode", () => {
     it("is off by default: an asking call shows its card", async () => {
-      const { runtime, ref, chat, send } = await setup(kind);
+      const { runtime, ref, chat, send } = await setup();
       expect(await runtime.yolo(ref)).toBe(false);
       await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
       await awaitingApproval(chat, "send_email");
     }, 15_000);
 
     it("runs asking calls, askOnly ones too, without a card and marks them yolo", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await runtime.setYolo(ref, true, OWNER);
       expect(await runtime.yolo(ref)).toBe(true);
 
@@ -359,7 +350,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("with a ceiling, runs only the classes under it and asks for the rest", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await runtime.setYolo(ref, true, OWNER, "commit");
 
       await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
@@ -373,7 +364,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("with a prepare ceiling, still asks before a call others would see", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await runtime.setYolo(ref, true, OWNER, "prepare");
 
       await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
@@ -383,7 +374,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("never runs a vault use without the owner", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await runtime.setYolo(ref, true, OWNER);
       await send(ref, { requestId: "r1", text: "pay_invoice 40" });
       const pay = await awaitingApproval(chat, "pay_invoice");
@@ -395,7 +386,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("leaves turns another bot started to the owner", async () => {
-      const { runtime, ref, chat, send } = await setup(kind);
+      const { runtime, ref, chat, send } = await setup();
       await runtime.setYolo(ref, true, OWNER);
       await send(ref, {
         requestId: "r1",
@@ -406,7 +397,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("in a shared chat, trusts only the owner's messages", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await runtime.setYolo(ref, true, OWNER);
 
       await send(ref, {
@@ -428,7 +419,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 20_000);
 
     it("approves the cards already waiting when switched on, but not vault cards", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind);
+      const { runtime, ref, chat, send, sent } = await setup();
       await send(ref, { requestId: "r1", text: "send_email bo@x.dev" });
       const waiting = await awaitingApproval(chat, "send_email");
       const { approved } = await runtime.setYolo(ref, true, OWNER);
@@ -444,7 +435,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 20_000);
 
     it("does not approve waiting cards in a turn the owner did not start", async () => {
-      const { runtime, ref, chat, send } = await setup(kind);
+      const { runtime, ref, chat, send } = await setup();
       await send(ref, {
         requestId: "r1",
         text: "send_email eve@x.dev",
@@ -456,7 +447,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("stops when switched off", async () => {
-      const { runtime, ref, chat, send } = await setup(kind);
+      const { runtime, ref, chat, send } = await setup();
       await runtime.setYolo(ref, true, OWNER);
       await runtime.setYolo(ref, false);
       expect(await runtime.yolo(ref)).toBe(false);
@@ -465,7 +456,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("survives reconfiguring: the bot's permissions do not reset it", async () => {
-      const { runtime, ref, chat, send, config } = await setup(kind);
+      const { runtime, ref, chat, send, config } = await setup();
       await runtime.setYolo(ref, true, OWNER);
       await runtime.configure(ref, config());
       expect(await runtime.yolo(ref)).toBe(true);
@@ -474,7 +465,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("belongs to one chat: another conversation stays off", async () => {
-      const { runtime, ref, send, config } = await setup(kind);
+      const { runtime, ref, send, config } = await setup();
       await runtime.setYolo(ref, true, OWNER);
       const second = await runtime.createConversation(config());
       const chat = await watch(runtime, second);
@@ -485,7 +476,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
 
     it("skips auto-review: the classifier is not asked", async () => {
       const reviewer = fakeReviewer(false);
-      const { runtime, ref, chat, send } = await setup(kind, [], { reviewer, autoReview: true });
+      const { runtime, ref, chat, send } = await setup([], { reviewer, autoReview: true });
       await runtime.setYolo(ref, true, OWNER);
       await send(ref, { requestId: "r1", text: "send_email gy@x.dev" });
       await until(() => chat.results()[0], "reply");
@@ -494,7 +485,7 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
     }, 15_000);
 
     it("still refuses in a conversation nobody watches", async () => {
-      const { runtime, ref, chat, send, sent } = await setup(kind, [], { unattended: true });
+      const { runtime, ref, chat, send, sent } = await setup([], { unattended: true });
       await runtime.setYolo(ref, true, OWNER);
       await send(ref, { requestId: "r1", text: "send_email hy@x.dev" });
       await until(() => chat.results()[0], "reply");
@@ -504,10 +495,10 @@ describe.each(ENGINES)("Tool gate on %s", (kind) => {
   });
 });
 
-describe("Tool gate token budget (pi)", () => {
+describe("Tool gate token budget", () => {
   it("refuses every call once the conversation has spent its budget, so the model wraps up", async () => {
     const sent: string[] = [];
-    const { ref, chat, send } = await setup("pi", sent, { unattended: true, budgetTokens: 1 });
+    const { ref, chat, send } = await setup(sent, { unattended: true, budgetTokens: 1 });
     await send(ref, { requestId: "r1", text: "send_email ana@x.dev" });
     expect(await until(() => chat.results()[0], "reply")).toMatch(
       /send_email did not run: this run has used [\d,]+ tokens, over its budget of 1\./,
@@ -592,7 +583,7 @@ describe("Tool gate without a permissions doc", () => {
   });
 });
 
-describe("Tool gate across restarts (pi)", () => {
+describe("Tool gate across restarts", () => {
   let directory: string | undefined;
   afterEach(async () => {
     if (directory) await rm(directory, { recursive: true, force: true });
@@ -607,11 +598,11 @@ describe("Tool gate across restarts (pi)", () => {
   it("keeps YOLO mode on for the chat after a restart", async () => {
     const storePath = await store();
     const sent: string[] = [];
-    const first = await setup("pi", sent, { storePath });
+    const first = await setup(sent, { storePath });
     await first.runtime.setYolo(first.ref, true, OWNER);
     await first.runtime.close();
 
-    const second = await open("pi", sent, { storePath });
+    const second = await open(sent, { storePath });
     expect(await second.runtime.yolo(first.ref)).toBe(true);
     const chat = await watch(second.runtime, first.ref);
     await second.send(first.ref, { requestId: "r1", text: "send_email iy@x.dev" });
@@ -622,12 +613,12 @@ describe("Tool gate across restarts (pi)", () => {
     const storePath = await store();
     const sent: string[] = [];
     const reviewer = fakeReviewer(false);
-    const first = await setup("pi", sent, { storePath, reviewer, autoReview: true });
+    const first = await setup(sent, { storePath, reviewer, autoReview: true });
     await first.send(first.ref, { requestId: "r1", text: "send_email fy@x.dev" });
     await awaitingApproval(first.chat, "send_email");
     await first.runtime.close();
 
-    const second = await open("pi", sent, { storePath, reviewer, autoReview: true });
+    const second = await open(sent, { storePath, reviewer, autoReview: true });
     const chat = await watch(second.runtime, first.ref);
     const waiting = await awaitingApproval(chat, "send_email");
     await until(() => second.runtime.pendingApprovals(first.ref) === 1, "gate re-run");

@@ -1,8 +1,8 @@
 import type { Server } from "node:http";
 import { logger } from "@groot/core/logger";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
-import type { AgentHooks, AgentRuntime, Capability, HarnessPlugin } from "@tiny-agents/agent";
-import type { ModelConfig, ModelProvider, ProviderKindRules } from "@tiny-agents/models";
+import type { AgentHooks, AgentRuntime, Capability } from "@tiny-agents/agent";
+import type { ModelProvider } from "@tiny-agents/models";
 import type { CodeWorker, HarnessHost, HarnessInstance } from "@tiny-agents/code/server";
 import {
   checkPlugins,
@@ -12,7 +12,7 @@ import {
   type Plugin,
   type ToolsetDefaults,
 } from "@tiny-agents/plugin";
-import { appEnv, type AppEnv } from "./env";
+import type { AppEnv } from "./env";
 import type { FeatureName } from "../shared/api/options";
 import { featureOn } from "./api/options/features";
 import type { Feature } from "./api/features";
@@ -27,7 +27,6 @@ import { artifactsPlugin } from "./api/artifacts/artifacts.plugin";
 import { codePlugin } from "./api/code/code.plugin";
 import { connectionsPlugin } from "./api/connections/connections.plugin";
 import { browserPlugin } from "./api/live/browser.plugin";
-import { claudeCodePlugin } from "./api/claude-code/claude-code.plugin";
 import { computerPlugin } from "./api/live/computer.plugin";
 import { memoryPlugin } from "./api/memories/memories.plugin";
 import { pastChatsPlugin } from "./api/past-chats/past-chats.plugin";
@@ -38,7 +37,6 @@ import { sandboxPlugin } from "./api/sandbox/sandbox.plugin";
 import { localSandboxPlugin } from "./api/local-sandbox/local-sandbox.plugin";
 import { vmSandboxPlugin } from "./api/vm-sandbox/vm-sandbox.plugin";
 import { microvmSandboxPlugin } from "./api/microvm-sandbox/microvm-sandbox.plugin";
-import { ampPlugin } from "./api/amp/amp.plugin";
 import { t3codePlugin } from "./api/t3code/t3code.plugin";
 import { instaboxSandboxPlugin } from "./api/instabox-sandbox/instabox-sandbox.plugin";
 import { exedevSandboxPlugin } from "./api/exedev-sandbox/exedev-sandbox.plugin";
@@ -87,8 +85,6 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
   routes?: NonNullable<Feature["routes"]> | readonly NonNullable<Feature["routes"]>[];
   codeHarness?: (input: CodeHarnessInput) => HarnessInstance | undefined;
   codeWorker?: CodeWorkerOffer;
-  providerKinds?: readonly ProviderKindRules[];
-  terminalLines?: () => Readonly<Record<string, string>>;
   attach?: (server: Server) => { close(): void };
   ownsConversation?: (conversation: string) => Promise<ConversationOwner | undefined>;
   sandboxPlace?: AppSandboxPlace;
@@ -98,34 +94,12 @@ type PluginSurface = Omit<Feature, "name" | "routes"> & {
 
 export interface ToolsetInput {
   env: AppEnv;
-  config: ModelConfig;
 }
 
 export type AppPlugin = Plugin<PluginHost, PluginSurface, ToolsetInput, FeatureName>;
 
-function optInPlugins(): readonly AppPlugin[] {
-  return [claudeCodePlugin];
-}
-
-function chosenOptIns(env: AppEnv): AppPlugin[] {
-  const available = optInPlugins();
-  const ids = (env.PLUGINS ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean);
-  return ids.map((id) => {
-    const plugin = available.find((candidate) => candidate.id === id);
-    if (!plugin) {
-      throw new Error(
-        `PLUGINS names "${id}", which is not an opt-in plugin. Choose from: ${available.map((p) => p.id).join(", ")}.`,
-      );
-    }
-    return plugin;
-  });
-}
-
-export function plugins(env: AppEnv = appEnv()): readonly AppPlugin[] {
-  return checkPlugins([...builtInPlugins(), ...chosenOptIns(env)]);
+export function plugins(): readonly AppPlugin[] {
+  return checkPlugins(builtInPlugins());
 }
 
 function builtInPlugins(): readonly AppPlugin[] {
@@ -148,7 +122,6 @@ function builtInPlugins(): readonly AppPlugin[] {
     sandboxBrowserPlugin,
     browserPlugin,
     codePlugin,
-    ampPlugin,
     t3codePlugin,
     computerPlugin,
     pullsPlugin,
@@ -251,45 +224,15 @@ export async function pluginMcpTools(
   return offered;
 }
 
-export function pluginHarnesses(
-  input: ToolsetInput,
-  list: readonly AppPlugin[] = plugins(),
-): HarnessPlugin[] {
-  return list.flatMap((plugin) => [...(plugin.harnesses?.(input) ?? [])]);
-}
-
 export function pluginCodeHarnesses(
   input: CodeHarnessInput,
-  list: readonly AppPlugin[] = plugins(input.env),
+  list: readonly AppPlugin[] = plugins(),
 ): HarnessInstance[] {
   return list.flatMap((plugin) => plugin.surface?.codeHarness?.(input) ?? []);
 }
 
-export function pluginCodeWorkers(
-  env: AppEnv = appEnv(),
-  list: readonly AppPlugin[] = plugins(env),
-): CodeWorkerOffer[] {
+export function pluginCodeWorkers(list: readonly AppPlugin[] = plugins()): CodeWorkerOffer[] {
   return list.flatMap((plugin) => plugin.surface?.codeWorker ?? []);
-}
-
-export interface ProviderKindOwner {
-  plugin: string;
-  on: boolean;
-  rules: ProviderKindRules;
-}
-
-export function pluginProviderKinds(
-  known: readonly AppPlugin[] = [...builtInPlugins(), ...optInPlugins()],
-  running: readonly AppPlugin[] = plugins(),
-): ProviderKindOwner[] {
-  const on = new Set(running.map((plugin) => plugin.id));
-  return known.flatMap((plugin) =>
-    (plugin.surface?.providerKinds ?? []).map((rules) => ({
-      plugin: plugin.id,
-      on: on.has(plugin.id),
-      rules,
-    })),
-  );
 }
 
 function distinctPlaces<Place extends { id: string }>(socket: string, places: Place[]): Place[] {
@@ -313,17 +256,6 @@ export function pluginBrowserPlaces(list: readonly AppPlugin[] = plugins()): App
     "browser",
     list.flatMap((plugin) => plugin.surface?.browserPlace ?? []),
   );
-}
-
-export function pluginTerminalLine(
-  preset: string,
-  list: readonly AppPlugin[] = plugins(),
-): string | undefined {
-  for (const plugin of list) {
-    const line = plugin.surface?.terminalLines?.()[preset];
-    if (line) return line;
-  }
-  return undefined;
 }
 
 export function pluginProviders(list: readonly AppPlugin[] = plugins()): ModelProvider[] {

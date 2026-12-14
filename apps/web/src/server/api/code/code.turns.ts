@@ -82,7 +82,7 @@ export async function startFirstTurn(
   instance: HarnessInstance,
   input: ProjectThreadInput,
   trigger: RunTrigger,
-): Promise<{ threadId: string }> {
+): Promise<{ threadId: string; notice?: string }> {
   const started = await startProjectThread(project, instance, input);
   await firstRun(instance, started.threadId, trigger);
   return started;

@@ -40,7 +40,7 @@
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: "Echo: what is this fixed?"
-      - paragraph: image attach
+      - paragraph
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Attach Bot fixed"
   - button "Add files"

@@ -19,7 +19,7 @@
       - listitem:
         - link "Artifact Bot fixed, replying":
           - /url: /chats/<id1>
-          - text: "Artifact Bot fixed Echo: Saved art_mcbq3n v1 \"Trip plan\" (trip-plan.md, 26 B, 4 lines). The owner sees it; don't repeat its content. now"
+          - text: Artifact Bot fixed /artifact markdown v1 now
           - status "Replying"
         - button "Artifact Bot fixed actions"
   - button "Account": D Demo User
@@ -37,7 +37,7 @@
       - paragraph: /artifact html
       - button "Copy message"
       - time: 06:30 AM
-      - paragraph: "Echo: Saved art_0bvkcc v1 \"Counter page\" (counter.html, 365 B, 1 line). The owner sees it; don't repeat its content."
+      - paragraph: "Echo: Saved <id3> v1 \"Counter page\" (counter.html, 365 B, 1 line). The owner sees it; don't repeat its content."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: Counter page
@@ -46,7 +46,7 @@
       - paragraph: /artifact markdown
       - button "Copy message"
       - time: 06:30 AM
-      - paragraph: "Echo: Saved art_mcbq3n v1 \"Trip plan\" (trip-plan.md, 26 B, 4 lines). The owner sees it; don't repeat its content."
+      - paragraph: "Echo: Saved <id4> v1 \"Trip plan\" (trip-plan.md, 26 B, 4 lines). The owner sees it; don't repeat its content."
       - button "Copy message"
       - time: 06:30 AM
       - paragraph: Trip plan

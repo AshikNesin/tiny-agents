@@ -68,7 +68,6 @@ const MODEL = {
   providerKind: "faux",
   upstreamId: "m",
   type: "chat",
-  engine: "pi",
   maxOutputTokens: 16_384,
   enabled: true,
   available: true,
@@ -419,10 +418,10 @@ describe("a task's page", () => {
     mount();
 
     const engine = await screen.findByRole("combobox", { name: "Where code runs" });
-    expect(engine).toHaveTextContent("The bot picks");
+    expect(engine).toHaveTextContent("Default (T3 Code)");
     await user.click(engine);
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "The bot picks",
+      "Default (T3 Code)",
       "Here",
       "T3 Code",
     ]);

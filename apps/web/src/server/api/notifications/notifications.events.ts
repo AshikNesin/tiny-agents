@@ -82,7 +82,7 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     event: "shelley.update",
     label: "Code updates",
     description:
-      "A coding agent's conversation you follow (Native, Claude Code) finished, failed or asked for you while you were away.",
+      "A coding agent's conversation you follow (Native, T3 Code) finished, failed or asked for you while you were away.",
     category: "notify",
     defaultEnabled: false,
   },

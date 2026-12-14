@@ -87,7 +87,6 @@
     - button "z.ai"
     - button "z.ai Coding Plan"
     - button "Ollama"
-    - button "Claude plan"
     - button "Custom endpoint"
   - region "Default models":
     - heading "Default models" [level=2]

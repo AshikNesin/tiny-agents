@@ -52,21 +52,12 @@ import {
   type ModelCatalog,
   type ModelConfig,
   type ModelUnavailableReason,
-  type TestResult,
 } from "@tiny-agents/models";
 import { gateExtension, PiEngine } from "./engines/pi";
 import { ConversationStore } from "./conversation-store";
-import type {
-  AgentEngine,
-  CompiledConversation,
-  EngineHost,
-  EnginePost,
-  EngineSubmission,
-  HarnessEngine,
-  HarnessPlugin,
-} from "./engine";
+import type { CompiledConversation, EnginePost, EngineSubmission } from "./engine";
 import { ToolGate } from "./gate";
-import { harnessStore, harnessTools, type HarnessToolSurface } from "./harness-host";
+import { harnessTools, type HarnessToolSurface } from "./harness-host";
 import { createPluginHooksExtension, receiveMessage, type AgentHooks } from "./agent-hooks";
 import { compilePolicy } from "./policy";
 import {
@@ -141,29 +132,12 @@ export interface AgentRuntimeOptions {
   hooks?: () => readonly AgentHooks[];
   onReport?: (error: unknown) => void;
   onFatal?: (error: unknown) => void;
-  harnesses?: readonly HarnessPlugin[];
   images?: ImageProcessor;
-}
-
-function openHarnesses(
-  plugins: readonly HarnessPlugin[],
-  host: EngineHost,
-): ReadonlyMap<string, HarnessEngine> {
-  const opened = new Map<string, HarnessEngine>();
-  for (const plugin of plugins) {
-    if (plugin.kind === "pi" || opened.has(plugin.kind)) {
-      throw new Error(`Two harnesses run "${plugin.kind}" models. Install one harness per kind.`);
-    }
-    opened.set(plugin.kind, plugin.open(host));
-  }
-  return opened;
 }
 
 export class AgentRuntime {
   readonly #store: ConversationStore;
-  readonly #pi: AgentEngine;
-  readonly #harnesses: ReadonlyMap<string, HarnessEngine>;
-  readonly #engines: readonly AgentEngine[];
+  readonly #pi: PiEngine;
   readonly #gate: ToolGate;
   readonly #tools: (selection: CapabilitySelection | undefined) => HarnessToolSurface;
   readonly #images: ImageProcessor;
@@ -200,16 +174,7 @@ export class AgentRuntime {
     }
     for (const provider of providers) this.#models.setProvider(provider);
     this.#built = next;
-    this.#catalog = createModelCatalog(config, this.#models, this.#harnessKinds());
-  }
-
-  probeHarness(modelId: string): Promise<TestResult> | undefined {
-    const engine = this.#catalog.get(modelId)?.engine;
-    return engine && engine !== "pi" ? this.#harnesses.get(engine)?.probe?.() : undefined;
-  }
-
-  #harnessKinds(): ReadonlySet<string> {
-    return new Set(this.#harnesses.keys());
+    this.#catalog = createModelCatalog(config, this.#models);
   }
 
   private constructor(
@@ -224,8 +189,6 @@ export class AgentRuntime {
     capabilities: readonly Capability[],
     images: ImageProcessor,
     codemodeSandbox: CodemodeSandbox,
-    storePath: string | undefined,
-    harnesses: readonly HarnessPlugin[],
     onReport?: (error: unknown) => void,
   ) {
     this.#store = new ConversationStore(harness, {
@@ -239,26 +202,12 @@ export class AgentRuntime {
     this.#tools = harnessTools({
       gate,
       capabilities: () => this.#capabilities,
-      userMessages: (ref) => this.#engineFor(ref).userMessages(ref),
+      userMessages: (ref) => this.#pi.userMessages(ref),
       docs: harness,
     });
-    const host: EngineHost = {
-      store: harnessStore(harness),
-      tools: this.#tools,
-      turnEnded: (ref) => gate.abandon(ref),
-      storePath,
-      catalog: () => this.#catalog,
-      submitToPi: async (ref, input) => {
-        await this.#pi.submit(ref, input);
-      },
-      busyChanged: (ref) => this.#busyChanged(ref),
-      report: (error) => this.#report(error),
-    };
-    this.#harnesses = openHarnesses(harnesses, host);
-    this.#engines = [this.#pi, ...this.#harnesses.values()];
     this.#models = models;
     this.#credentials = credentials;
-    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models, this.#harnessKinds());
+    this.#catalog = createModelCatalog(EMPTY_MODEL_CONFIG, models);
     this.#lock = lock;
     this.#registry = registry;
     this.#approvals = approvals;
@@ -345,7 +294,7 @@ export class AgentRuntime {
             }, ctx),
         },
       });
-      let pi: AgentEngine | undefined;
+      let pi: PiEngine | undefined;
       const userMessages = async (id: number) => (pi ? pi.userMessages(id) : []);
       for (const capability of capabilities) {
         registry.install(gateExtension(capability, gate, userMessages));
@@ -381,8 +330,6 @@ export class AgentRuntime {
         capabilities,
         images,
         codemodeSandbox,
-        inMemory ? undefined : options.storePath,
-        options.harnesses ?? [],
         options.onReport,
       );
       if (options.hooks) opened.#hooks = options.hooks;
@@ -398,7 +345,7 @@ export class AgentRuntime {
         if (end.kind === "failed" && !opened.#closed) options.onFatal?.(end.error);
       });
       await opened.#store.start();
-      for (const engine of opened.#engines) await engine.start();
+      await opened.#pi.start();
       await restoreParkedWaits(harness, [approvals, questions], ctx);
       opened.#busy = new Set(opened.#store.replyingConversations());
       opened.#store.resume();
@@ -420,18 +367,9 @@ export class AgentRuntime {
     }
   }
 
-  #engineFor(ref: ConversationRef): AgentEngine {
-    for (const engine of this.#harnesses.values()) if (engine.runs(ref)) return engine;
-    return this.#pi;
-  }
-
-  async #configureEngines(ref: ConversationRef, compiled: CompiledConversation): Promise<void> {
-    for (const engine of this.#engines) await engine.configure(ref, compiled);
-  }
-
   #busyChanged(ref: ConversationRef): void {
     const was = this.#busy.has(ref);
-    const now = this.#engines.some((engine) => engine.busy(ref));
+    const now = this.#pi.busy(ref);
     if (now) this.#busy.add(ref);
     else this.#busy.delete(ref);
     if (was !== now) this.#emitActivity(this.#activity(ref));
@@ -439,15 +377,12 @@ export class AgentRuntime {
 
   async createConversation(config: BotAgentConfig): Promise<ConversationRef> {
     const compiled = this.#compile(config);
-    const ref = await this.#store.create(compiled);
-    await this.#configureEngines(ref, compiled);
-    return ref;
+    return this.#store.create(compiled);
   }
 
   async configure(ref: ConversationRef, config: BotAgentConfig): Promise<void> {
     const compiled = this.#compile(config);
     await this.#store.configure(ref, compiled);
-    await this.#configureEngines(ref, compiled);
   }
 
   async fork(ref: ConversationRef, atMessageId: string): Promise<ConversationRef> {
@@ -476,10 +411,7 @@ export class AgentRuntime {
   }
 
   trace(ref: ConversationRef): Promise<ConversationTrace> {
-    const readers = [...this.#harnesses.values()].flatMap((engine) =>
-      engine.traceRecord ? [engine.traceRecord.bind(engine)] : [],
-    );
-    return this.#store.trace(ref, readers);
+    return this.#store.trace(ref);
   }
 
   async yolo(ref: ConversationRef): Promise<boolean> {
@@ -495,7 +427,7 @@ export class AgentRuntime {
     await this.#store.setYolo(ref, on, by, upTo);
     const approved =
       on && upTo === undefined
-        ? await this.#gate.approveWaiting(ref, by, () => this.#engineFor(ref).userMessages(ref))
+        ? await this.#gate.approveWaiting(ref, by, () => this.#pi.userMessages(ref))
         : [];
     return { on, approved };
   }
@@ -510,35 +442,6 @@ export class AgentRuntime {
     }
     const instructions = config.systemPrompt.trim() ? config.systemPrompt : null;
     const cwd = config.cwd === undefined ? {} : { cwd: config.cwd };
-    if (route.engine !== "pi") {
-      const harness = this.#harnesses.get(route.engine);
-      if (!harness) throw new ModelUnavailableError(config.modelId, "no_harness");
-      const compiled = harness.compile(config, route);
-      const change: AgentChange = {
-        model: { provider: compiled.standIn.providerId, modelId: compiled.standIn.upstreamId },
-        instructions,
-        ...cwd,
-      };
-      const engine = { kind: route.engine, config: compiled.config };
-      if (!config.capabilities) return { change, permissions: { allow: [] }, engine };
-      const policy = compilePolicy(
-        this.#capabilities,
-        config.capabilities,
-        this.#registry.snapshot(),
-      );
-      return {
-        change: {
-          ...change,
-          extensions: policy.extensions,
-          tools: { remove: policy.remove },
-          ...(policy.hideFromModel.length > 0
-            ? { modelTools: { remove: policy.hideFromModel } }
-            : {}),
-        },
-        permissions: policy.permissions,
-        engine,
-      };
-    }
     const change: AgentChange = {
       model: { provider: route.providerId, modelId: route.upstreamId },
       instructions,
@@ -655,17 +558,11 @@ export class AgentRuntime {
       ...(input.author ? { author: input.author } : {}),
     });
     const fitted = await this.#fitImages(text === input.text ? input : { ...input, text });
-    const engine = this.#engineFor(ref);
-    if ((await engine.submit(ref, fitted)) === "accepted") return;
     await this.#pi.submit(ref, fitted);
   }
 
   async post(ref: ConversationRef, input: EnginePost): Promise<void> {
-    const engine = this.#engineFor(ref);
-    if (!engine.post) {
-      throw new Error(`Conversation ${ref} runs on a harness that cannot take posted messages.`);
-    }
-    await engine.post(ref, input);
+    await this.#pi.post(ref, input);
   }
 
   async #fitImages(input: EngineSubmission): Promise<EngineSubmission> {
@@ -686,11 +583,11 @@ export class AgentRuntime {
   }
 
   async abort(ref: ConversationRef): Promise<void> {
-    await this.#engineFor(ref).abort(ref);
+    await this.#pi.abort(ref);
   }
 
   withdraw(ref: ConversationRef, requestId: string): Promise<WithdrawOutcome> {
-    return this.#engineFor(ref).withdraw(ref, requestId);
+    return this.#pi.withdraw(ref, requestId);
   }
 
   isBusy(ref: ConversationRef): boolean {
@@ -712,7 +609,7 @@ export class AgentRuntime {
   }
 
   readChat(ref: ConversationRef): Promise<ChatState> {
-    return this.#engineFor(ref).read(ref);
+    return this.#pi.read(ref);
   }
 
   async readChatPage(
@@ -727,7 +624,7 @@ export class AgentRuntime {
     listener: (events: ChatEvent[]) => void | Promise<void>,
     options: { window?: number } = {},
   ): Promise<ChatSubscription> {
-    return this.#engineFor(ref).watch(ref, listener, options);
+    return this.#pi.watch(ref, listener, options);
   }
 
   onActivity(listener: (change: ActivityChange) => void): () => void {
@@ -761,7 +658,7 @@ export class AgentRuntime {
     if (this.#closed) return;
     this.#closed = true;
     this.#cancelStops();
-    await Promise.allSettled(this.#engines.map((engine) => engine.close()));
+    await this.#pi.close().catch(this.#report);
     await this.#codemodeSandbox.close().catch(this.#report);
     try {
       await this.#store.close();

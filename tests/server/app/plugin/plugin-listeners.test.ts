@@ -47,7 +47,7 @@ describe("the turn lifecycle", () => {
     });
     const turns = turnLifecycle();
     const sent: string[] = [];
-    const engine = await openEngine("pi", {
+    const engine = await openEngine({
       capabilities: [mailCapability(sent)],
       hooks: () => [...pluginHooks([listener]), turns.hooks],
     });
@@ -116,7 +116,7 @@ describe("the turn lifecycle", () => {
       }),
     });
     const turns = turnLifecycle();
-    const engine = await openEngine("pi", {
+    const engine = await openEngine({
       hooks: () => [...pluginHooks([broken]), turns.hooks],
     });
     cleanup.push(() => engine.runtime.close());

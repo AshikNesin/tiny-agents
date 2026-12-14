@@ -6,8 +6,8 @@ that can't join the tailnet (an office laptop, a locked-down network) can run
 a **local sandbox** instead: a Docker container with the same user, tools and
 desktop stack, reached over plain SSH with a key on `127.0.0.1`.
 
-Nothing else changes. The browser, computer, terminal, sandbox toolkits and
-the Claude worker share the same sandbox connection against the container
+Nothing else changes. The browser, computer, terminal, sandbox and Code
+toolkits share the same sandbox connection against the container
 that they use against the VM, so bots get every capability, live views and
 takeover included.
 
@@ -21,7 +21,6 @@ tiny-agents-sandbox container (Debian 13, user exedev, passwordless sudo)
   ├─ Browser: Google Chrome (Chromium on arm64) on an Xtigervnc display (CDP + VNC via SSH tunnels)
   ├─ Computer: an XFCE desktop per profile (AT-SPI, xdotool, scrot, VNC)
   ├─ Node.js (latest LTS) and pnpm, both on the PATH
-  ├─ Claude Code: Node, the Agent SDK and the CLI, preinstalled for the Claude plan engine
   └─ CLIs: gh and codex, installed at build time or on the first start
 ```
 
@@ -51,12 +50,6 @@ You need Docker (Docker Desktop, OrbStack, Colima or Docker Engine) and about
 3. Restart `pnpm dev`, then turn on **Sandbox** (and **Browser** and
    **Computer** if you want them) in Settings → Features. The browser panel,
    "Open computer" and the Terminal page now use the container.
-
-4. Optional: to let bots answer on your Claude plan, also set
-   add the Claude plan account in Settings → Models and sign in from
-   Settings → Models → Claude plan.
-   Claude Code is already in the image; the login is kept in the `home`
-   volume. See [Claude subscription](../claude-subscription.md).
 
 ## Everyday commands
 
@@ -191,7 +184,7 @@ Docker reads the mounts when it creates the container, so run
   arm64 build, so on arm64 (Apple Silicon) the browser is Debian's Chromium,
   started under the same `google-chrome-stable` name the app uses. (An image
   built before this change was amd64 under emulation, where QEMU's lack of
-  AVX crashed native tools such as Claude Code's installer; `pnpm sandbox:up`
+  AVX crashed native tools such as Bun; `pnpm sandbox:up`
   rebuilds it natively.)
 - **Your network.** The container reaches the internet through Docker's
   network, so a corporate proxy or TLS-inspecting firewall applies to it as it

@@ -5,7 +5,14 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createCodeToolkit } from "../../../packages/agent/src/toolkits/code";
 import { effectivePermission } from "../../../packages/agent/src/capabilities";
 import { defaultPermission } from "../../../packages/agent/src/wire";
-import { db, bots, codeHandoffs, codeProjects, codeThreads } from "../../../apps/web/src/server/db";
+import {
+  db,
+  bots,
+  codeHandoffs,
+  codeProjects,
+  codeThreads,
+  tasks,
+} from "../../../apps/web/src/server/db";
 import { codeStore } from "../../../apps/web/src/server/api/code/code.bots";
 import { threadKey, threadRef } from "../../../apps/web/src/server/api/code/code.threads";
 import { createCodeHub, setCodeHub } from "../../../apps/web/src/server/api/code/code.hub";
@@ -28,7 +35,7 @@ afterEach(async () => {
 beforeEach(async () => {
   await resetAppTables();
   native = Object.assign(fakeHarness("pi"), { label: "Native" });
-  fake = fakeHarness("claude-code", {
+  fake = fakeHarness("other-agent", {
     workspace: {
       diffs: false,
       findFiles: false,
@@ -92,7 +99,7 @@ describe("code hand-off store", () => {
     expect(await isFollowed(first.task)).toBe(true);
     expect((await codeStore.list(101)).map((h) => h.task)).toEqual([first.task]);
     expect(await codeStore.workers()).toEqual([
-      { id: "claude-code", label: "Fake", isDefault: false },
+      { id: "other-agent", label: "Fake", isDefault: false },
       { id: "pi", label: "Native", isDefault: true },
     ]);
   });
@@ -103,10 +110,10 @@ describe("code hand-off store", () => {
         conversationId: 101,
         idempotencyKey: "task-3",
         brief: "t",
-        worker: "claude-code",
+        worker: "other-agent",
       }),
     );
-    expect(threadRef(started.task)).toEqual({ instanceId: "claude-code", nativeId: "t1" });
+    expect(threadRef(started.task)).toEqual({ instanceId: "other-agent", nativeId: "t1" });
     expect(started.worker).toBe("Fake");
     expect(fake.created[0]).toMatchObject({ permissionMode: "acceptEdits" });
     expect(
@@ -116,13 +123,13 @@ describe("code hand-off store", () => {
         brief: "t",
         worker: "nope",
       }),
-    ).toEqual({ error: 'No worker "nope". Available: claude-code, pi.' });
+    ).toEqual({ error: 'No worker "nope". Available: other-agent, pi.' });
   });
 
   it("skips a worker that is not set up, and says why when it is named", async () => {
     native.status = () => ({ state: "disabled", detail: "Add a sandbox." });
     expect(await codeStore.workers()).toEqual([
-      { id: "claude-code", label: "Fake", isDefault: true },
+      { id: "other-agent", label: "Fake", isDefault: true },
     ]);
     expect(
       await codeStore.start({
@@ -135,7 +142,7 @@ describe("code hand-off store", () => {
     const started = ok(
       await codeStore.start({ conversationId: 101, idempotencyKey: "off-2", brief: "t" }),
     );
-    expect(threadRef(started.task)).toEqual({ instanceId: "claude-code", nativeId: "t1" });
+    expect(threadRef(started.task)).toEqual({ instanceId: "other-agent", nativeId: "t1" });
     expect(native.created).toEqual([]);
   });
 
@@ -149,7 +156,7 @@ describe("code hand-off store", () => {
         conversationId: 101,
         idempotencyKey: "model-1",
         brief: "t",
-        worker: "claude-code",
+        worker: "other-agent",
       }),
     );
     expect(fake.created[0]).not.toHaveProperty("model", "native-opus");
@@ -373,6 +380,52 @@ describe("code hand-off store", () => {
   });
 });
 
+describe("where a bot's code runs when it names no worker", () => {
+  let t3: FakeHarness;
+
+  beforeEach(() => {
+    t3 = Object.assign(fakeHarness("t3code"), { label: "T3 Code" });
+    setCodeHub(createCodeHub({ instances: [fake, native, t3] }));
+  });
+
+  const start = (key: string) =>
+    codeStore.start({ conversationId: 101, idempotencyKey: key, brief: "t" });
+
+  it("runs in T3 Code when it is reachable, though the project's default agent is Native", async () => {
+    const started = ok(await start("t3-1"));
+    expect(threadRef(started.task)).toEqual({ instanceId: "t3code", nativeId: "t1" });
+    expect(started.worker).toBe("T3 Code");
+    expect(started).not.toHaveProperty("notice");
+    expect(native.created).toEqual([]);
+    expect((await codeStore.workers()).find((w) => w.isDefault)).toEqual({
+      id: "t3code",
+      label: "T3 Code",
+      isDefault: true,
+    });
+  });
+
+  it("falls back to Native and says so when T3 Code cannot be reached", async () => {
+    t3.status = () => ({ state: "disabled", detail: "Sign in again." });
+    const started = ok(await start("t3-2"));
+    expect(threadRef(started.task)).toEqual({ instanceId: "pi", nativeId: "t1" });
+    expect(started.notice).toBe(
+      "T3 Code cannot be reached now (Sign in again.), so this runs on Native here instead. Tell the owner.",
+    );
+    expect(t3.created).toEqual([]);
+  });
+
+  it("runs here when the owner set the task's code to run here", async () => {
+    const coder = await db.query.bots.findFirst({ where: eq(bots.name, "Coder") });
+    await db
+      .insert(tasks)
+      .values({ title: "Fix it", botId: coder!.id, conversationId: "101", codeEngine: "here" });
+    const started = ok(await start("t3-3"));
+    expect(threadRef(started.task)).toEqual({ instanceId: "pi", nativeId: "t1" });
+    expect(started).not.toHaveProperty("notice");
+    expect(t3.created).toEqual([]);
+  });
+});
+
 describe("a project chat", () => {
   const LEAD = 303;
   const newConversations = () => native.created as Array<{ message?: string }>;
@@ -440,7 +493,7 @@ describe("a project chat", () => {
     );
     const plain = await section.render({ conversationId: 101 } as never, BACKGROUND_CONTEXT);
     expect(plain).toContain(
-      "Workers: claude-code (Fake), pi (Native, default). Use the default unless the owner names another.\nProjects: web (acme/web), api (acme/api).",
+      "Workers: other-agent (Fake), pi (Native, default). Use the default unless the owner names another.\nProjects: web (acme/web), api (acme/api).",
     );
     expect(plain).not.toContain("You coordinate");
   });
@@ -451,7 +504,7 @@ describe("a project chat", () => {
         conversationId: LEAD,
         idempotencyKey: "lead-3",
         brief: "fix login",
-        worker: "claude-code",
+        worker: "other-agent",
       }),
     );
     await db.insert(codeThreads).values({
@@ -524,7 +577,7 @@ describe("a hand-off thread's title", () => {
       await codeStore.start({
         conversationId: 101,
         idempotencyKey: "titled-1",
-        worker: "claude-code",
+        worker: "other-agent",
         brief: "The login page redirects to /404 after a password reset. Find out why and fix it.",
       }),
     );

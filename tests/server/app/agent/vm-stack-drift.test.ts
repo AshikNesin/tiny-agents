@@ -2,7 +2,6 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
 import { describe, expect, it } from "vite-plus/test";
 import type { Capability } from "../../../../packages/agent/src/capabilities";
-import { createSandboxClaudeWorker } from "../../../../packages/claude-code/src/sandbox-worker";
 import { createAttachmentsToolkit } from "../../../../packages/agent/src/toolkits/attachments";
 import { createSandboxToolkit } from "../../../../packages/agent/src/toolkits/sandbox";
 import { createRemoteCdpTransport } from "../../../../packages/browser-sdk/src/sandbox/remote-cdp";
@@ -348,29 +347,6 @@ describe("the desktop stack's setup sequence", () => {
     reply = { exitCode: 97 };
     await expect(click()).rejects.toBeInstanceOf(DesktopGoneError);
     expect(gone).toBe(1);
-  });
-});
-
-describe("the Claude worker's setup failures", () => {
-  it("reads a failure as the step and the last 800 characters, with no exit code", async () => {
-    const stderr = `${"x".repeat(900)}end\n`;
-    const connection = fakeSandboxConnection({ exec: () => ({ exitCode: 1, stderr }) });
-    const worker = createSandboxClaudeWorker({ connection, script: async () => "body" });
-    await expect(worker.resolve()).rejects.toThrow(
-      new Error(`Could not start the Claude worker on the sandbox: ${stderr.trim().slice(-800)}`),
-    );
-    const silent = fakeSandboxConnection({ exec: () => ({ exitCode: 1 }) });
-    await expect(
-      createSandboxClaudeWorker({ connection: silent, script: async () => "body" }).resolve(),
-    ).rejects.toThrow(new Error("Could not start the Claude worker on the sandbox"));
-    const slow = fakeSandboxConnection({
-      exec: () => {
-        throw new SandboxTimeoutError(45_000);
-      },
-    });
-    await expect(
-      createSandboxClaudeWorker({ connection: slow, script: async () => "body" }).resolve(),
-    ).rejects.toThrow(new Error("Sandbox timed out: start the Claude worker"));
   });
 });
 

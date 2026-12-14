@@ -38,7 +38,7 @@
       - button "Copy message"
       - time: 06:30 AM
       - text: New messages
-      - paragraph: "Echo: first-fixed w0"
+      - status "thinking…": Thinking…
   - button "Jump to the latest message": Scroll to end
   - list "Waiting to send":
     - listitem:

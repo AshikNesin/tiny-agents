@@ -253,14 +253,11 @@ describe("where the browser runs, in Settings", () => {
 });
 
 describe("GET /features", () => {
-  it("lists the plugins this server runs, with claude-code only when PLUGINS names it", async () => {
-    const off = await api<FeaturesData>(app, "/api/v1/features", { token });
-    expect(off.status).toBe(200);
-    expect(off.body.data!.plugins).toContain("memory");
-    expect(off.body.data!.plugins).not.toContain("claude-code");
-
+  it("lists the plugins this server runs, and no claude-code even when an old PLUGINS names it", async () => {
     vi.stubEnv("PLUGINS", "claude-code");
-    const on = await api<FeaturesData>(app, "/api/v1/features", { token });
-    expect(on.body.data!.plugins).toContain("claude-code");
+    const res = await api<FeaturesData>(app, "/api/v1/features", { token });
+    expect(res.status).toBe(200);
+    expect(res.body.data!.plugins).toContain("memory");
+    expect(res.body.data!.plugins).not.toContain("claude-code");
   });
 });
