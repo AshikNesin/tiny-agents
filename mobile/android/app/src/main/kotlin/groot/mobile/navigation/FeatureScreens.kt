@@ -69,10 +69,19 @@ internal fun NavGraphBuilder.featureScreens(container: AppContainer, navigate: (
     composable(Routes.TERMINAL) { ScreenContainer { TerminalRoute(container, back) } }
     composable(
         Routes.TASKS_TAB,
-        arguments = listOf(navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        arguments = listOf(
+            navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument("bot") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
     ) { entry ->
-        val tab = if (entry.arguments?.getString("tab") == Routes.SCHEDULED_TAB) TasksTab.Scheduled else TasksTab.Open
-        ScreenContainer { TasksRoute(container, initialTab = tab, onOpenTask = { navigate(Routes.task(it)) }, onBack = back) }
+        val tab = when (entry.arguments?.getString("tab")) {
+            Routes.SCHEDULED_TAB -> TasksTab.Scheduled
+            Routes.DONE_TAB -> TasksTab.Done
+            else -> TasksTab.Open
+        }
+        ScreenContainer {
+            TasksRoute(container, initialTab = tab, initialBot = entry.arguments?.getString("bot"), onOpenTask = { navigate(Routes.task(it)) }, onBack = back)
+        }
     }
     composable(Routes.TASK) { entry ->
         ScreenContainer {

@@ -30,7 +30,7 @@ class RoutineRunsTest {
     @Test
     fun `runs of several routines are counted by routine`() {
         val summary = runsSummary(listOf(routineRun("a", name, 30), routineRun("b", "Morning summary", 5, status = "needs_you")))
-        assertEquals("2 routines · ran 2× · last 05:11 · 1 needs you", summary.text)
+        assertEquals("2 schedules · ran 2× · last 05:11 · 1 needs you", summary.text)
     }
 
     @Test

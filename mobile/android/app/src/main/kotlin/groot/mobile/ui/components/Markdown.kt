@@ -201,6 +201,21 @@ private fun AnnotatedString.Builder.nested(text: String, style: MdStyle, depth: 
     if (depth >= 3) append(text) else appendInline(text, style, depth + 1, onLink)
 }
 
+private val PLAIN = MdStyle(SpanStyle(), SpanStyle())
+
+fun markdownPlain(source: String): String =
+    parseMarkdown(source).mapNotNull { block ->
+        when (block) {
+            is MdBlock.Heading -> inlineMarkdown(block.text, PLAIN).text
+            is MdBlock.Paragraph -> inlineMarkdown(block.text, PLAIN).text
+            is MdBlock.ListItem -> inlineMarkdown(block.text, PLAIN).text
+            is MdBlock.Quote -> inlineMarkdown(block.text, PLAIN).text
+            is MdBlock.Code -> block.code
+            is MdBlock.Table -> block.rows.joinToString(" ") { row -> row.joinToString(" ") { inlineMarkdown(it, PLAIN).text } }
+            MdBlock.Rule -> null
+        }
+    }.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+
 @Composable
 fun rememberMdStyle(): MdStyle {
     val scheme = MaterialTheme.colorScheme

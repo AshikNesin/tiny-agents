@@ -67,14 +67,14 @@ internal fun ScheduledList(state: Loadable<List<Routine>>, actions: RoutineListA
             EmptyState(
                 "Nothing scheduled",
                 icon = AppIcons.Clock,
-                body = "A routine sends a bot the same prompt on a schedule, like a morning summary.",
-                actionLabel = if (actions.canCreate) "New routine" else null,
+                body = "A schedule sends a bot the same prompt at set times, like a morning summary.",
+                actionLabel = if (actions.canCreate) "New schedule" else null,
                 onAction = actions.onCreate,
             )
         } else {
             LazyColumn(contentPadding = PaddingValues(S.lg), verticalArrangement = Arrangement.spacedBy(S.sm), modifier = Modifier.fillMaxSize()) {
                 item(key = "new-routine") {
-                    SecondaryButton("New routine", icon = AppIcons.Plus, onClick = actions.onCreate, enabled = actions.canCreate)
+                    SecondaryButton("New schedule", icon = AppIcons.Plus, onClick = actions.onCreate, enabled = actions.canCreate)
                 }
                 items(routines, key = { it.id }) { routine -> RoutineCard(routine, onClick = { actions.onOpen(routine) }) }
             }
@@ -105,14 +105,14 @@ internal fun RoutineSheets(
                     onDismiss = { onSheet(null) },
                     onEdit = { onSheet(RoutineSheetState.Form(routine)) },
                     onRun = {
-                        act("Could not run the routine.") {
+                        act("Could not run the schedule.") {
                             container.api.runRoutine(routine.id)
                             container.notices.show("Run started")
                         }
                     },
-                    onPause = { act("Could not pause the routine.") { container.api.pauseRoutine(routine.id) } },
-                    onResume = { act("Could not resume the routine.") { container.api.resumeRoutine(routine.id) } },
-                    onDelete = { act("Could not delete the routine.") { container.api.deleteRoutine(routine.id) } },
+                    onPause = { act("Could not pause the schedule.") { container.api.pauseRoutine(routine.id) } },
+                    onResume = { act("Could not resume the schedule.") { container.api.resumeRoutine(routine.id) } },
+                    onDelete = { act("Could not delete the schedule.") { container.api.deleteRoutine(routine.id) } },
                 ),
             )
         }
@@ -125,7 +125,7 @@ internal fun RoutineSheets(
                 onSave = { botId, name, prompt, form ->
                     val schedule = form.toSchedule() ?: return@RoutineForm
                     onSheet(null)
-                    resource.act("Could not save the routine.") {
+                    resource.act("Could not save the schedule.") {
                         if (routine == null) {
                             container.api.createRoutine(botId, name, prompt, schedule)
                         } else {
@@ -240,7 +240,7 @@ private fun RoutineForm(
     var name by remember { mutableStateOf(routine?.name.orEmpty()) }
     var prompt by remember { mutableStateOf(routine?.prompt.orEmpty()) }
     var form by remember { mutableStateOf(routine?.let { ScheduleForm.of(it.schedule) } ?: ScheduleForm()) }
-    Sheet(onDismiss = onDismiss, title = if (routine == null) "New routine" else "Edit routine") {
+    Sheet(onDismiss = onDismiss, title = if (routine == null) "New schedule" else "Edit schedule") {
         Field(name, { name = it }, label = "Name", placeholder = "Morning summary")
         Field(prompt, { prompt = it }, label = "Prompt", placeholder = "What the bot should do each time", singleLine = false, minLines = 3)
         SectionLabel("Bot")

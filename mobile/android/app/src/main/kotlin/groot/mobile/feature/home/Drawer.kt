@@ -57,6 +57,7 @@ import groot.mobile.ui.components.BotAvatar
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.StatusDot
+import groot.mobile.ui.components.markdownPlain
 import groot.mobile.ui.components.relativeTime
 
 data class DrawerDestination(val label: String, val icon: ImageVector, val route: String)
@@ -277,7 +278,7 @@ private fun BotRow(bot: BotListEntry, selected: Boolean, now: () -> Long, onClic
                 if (bot.pinnedAt != null) AppIcon(AppIcons.Pin, "Pinned", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
             }
             Text(
-                bot.lastMessagePreview?.takeIf { it.isNotBlank() } ?: bot.description.ifBlank { "No messages yet" },
+                bot.lastMessagePreview?.let(::markdownPlain)?.takeIf { it.isNotBlank() } ?: bot.description.ifBlank { "No messages yet" },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -3,6 +3,8 @@ package groot.mobile.feature.manage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +65,7 @@ import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
+import groot.mobile.ui.components.map
 import groot.mobile.ui.components.MenuRow
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ScreenScaffold
@@ -76,6 +79,8 @@ private val PRIORITIES = listOf("low", "medium", "high", "urgent")
 enum class TasksTab(val label: String) { Open("Open"), Scheduled("Scheduled"), Done("Done") }
 
 data class TaskDraft(val text: String = "", val botId: String? = null, val watch: Boolean = false)
+
+data class BotFilter(val bots: List<BotListEntry> = emptyList(), val only: String? = null, val onPick: (String?) -> Unit = {})
 
 data class TaskListActions(
     val onDraftChange: (TaskDraft) -> Unit,
@@ -95,10 +100,11 @@ data class TaskListActions(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksRoute(container: AppContainer, initialTab: TasksTab, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
+fun TasksRoute(container: AppContainer, initialTab: TasksTab, initialBot: String?, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
     val resource = rememberResource("tasks") { container.api.tasks() }
     val bots by container.bots.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(initialTab) }
+    var only by rememberSaveable { mutableStateOf(initialBot) }
     val routines = rememberResource("routines") { container.api.routines() }
     val routinesState by routines.state.collectAsStateWithLifecycle()
     var routineSheet by remember { mutableStateOf<RoutineSheetState?>(null) }
@@ -117,7 +123,7 @@ fun TasksRoute(container: AppContainer, initialTab: TasksTab, onOpenTask: (Strin
         onDraftChange = { draft = it },
         onPickBot = { pickingBot = true },
         onHandOver = {
-            val sent = draft.copy(text = draft.text.trim())
+            val sent = draft.copy(text = draft.text.trim(), botId = draft.botId ?: only)
             if (sent.text.isNotEmpty()) {
                 draft = TaskDraft(botId = sent.botId)
                 resource.act("Could not hand that over.") {
@@ -157,7 +163,7 @@ fun TasksRoute(container: AppContainer, initialTab: TasksTab, onOpenTask: (Strin
         tab = tab,
         onTabChange = { tab = it },
         draft = draft,
-        botName = bots.bot(draft.botId)?.name,
+        botName = bots.bot(draft.botId ?: only)?.name,
         waits = waits,
         actions = actions,
         routines = routinesState,
@@ -167,6 +173,10 @@ fun TasksRoute(container: AppContainer, initialTab: TasksTab, onOpenTask: (Strin
             onOpen = { routineSheet = RoutineSheetState.Open(it) },
             onRetry = routines::refresh,
         ),
+        filter = BotFilter(bots.sorted, only, onPick = {
+            only = it
+            draft = draft.copy(botId = null)
+        }),
     )
     RoutineSheets(container, routines, bots.sorted, routineSheet, onSheet = { routineSheet = it })
     if (pickingBot) {
@@ -266,21 +276,35 @@ fun TasksScreen(
     actions: TaskListActions,
     routines: Loadable<List<Routine>>,
     routineActions: RoutineListActions,
+    filter: BotFilter = BotFilter(),
 ) {
+    val only = filter.only?.takeIf { id -> filter.bots.any { it.id == id } }
     ScreenScaffold(title = "Tasks", onBack = actions.onBack) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(horizontal = S.lg, vertical = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
                 for (option in TasksTab.entries) Chip(option.label, selected = tab == option, onClick = { onTabChange(option) })
             }
+            if (filter.bots.size > 1) BotFilterRow(filter.bots, only, filter.onPick)
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    TasksTab.Scheduled -> ScheduledList(routines, routineActions)
-                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == "done" }, actions) }
-                    TasksTab.Open -> LoadableContent(state, actions.onRetry) { tasks -> OpenList(tasks, waits, actions) }
+                    TasksTab.Scheduled -> ScheduledList(routines.map { list -> list.filter { only == null || it.botId == only } }, routineActions)
+                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == "done" && (only == null || it.botId == only) }, actions) }
+                    TasksTab.Open -> LoadableContent(state, actions.onRetry) { tasks -> OpenList(tasks.filter { only == null || it.botId == only }, waits, actions) }
                 }
             }
             if (tab == TasksTab.Open) HandOverBox(draft, botName, actions)
         }
+    }
+}
+
+@Composable
+private fun BotFilterRow(bots: List<BotListEntry>, only: String?, onPick: (String?) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = S.lg, end = S.lg, bottom = S.sm).semantics { contentDescription = "Show one bot" },
+        horizontalArrangement = Arrangement.spacedBy(S.sm),
+    ) {
+        Chip("All bots", selected = only == null, onClick = { onPick(null) })
+        for (bot in bots) Chip(bot.name, selected = only == bot.id, onClick = { onPick(bot.id) })
     }
 }
 

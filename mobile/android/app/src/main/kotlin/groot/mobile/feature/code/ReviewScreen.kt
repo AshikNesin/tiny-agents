@@ -34,6 +34,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import groot.kit.theme.S
 import groot.mobile.AppContainer
+import groot.mobile.data.Notices
+import groot.mobile.data.api.CodeApi
 import groot.mobile.data.api.ChangedFile
 import groot.mobile.data.api.PullConversation
 import groot.mobile.data.api.CodeReview
@@ -84,8 +86,7 @@ data class ReviewState(
     val busy: Boolean = false,
 )
 
-class ReviewViewModel(private val container: AppContainer, private val reviewId: String) : ViewModel() {
-    private val api = container.code
+class ReviewViewModel(private val api: CodeApi, private val notices: Notices, private val reviewId: String) : ViewModel() {
     private val _state = MutableStateFlow(ReviewState())
     val state: StateFlow<ReviewState> = _state.asStateFlow()
 
@@ -143,7 +144,7 @@ class ReviewViewModel(private val container: AppContainer, private val reviewId:
         _state.update { it.copy(review = it.review?.copy(findings = findings)) }
         if (add) {
             _state.update { it.copy(drafts = api.githubDrafts(review.key)) }
-            container.notices.show("Added to your review. It is not posted yet.")
+            notices.show("Added to your review. It is not posted yet.")
         }
     }
 
@@ -157,7 +158,7 @@ class ReviewViewModel(private val container: AppContainer, private val reviewId:
         val current = _state.value.review ?: return@launch
         val next = api.openReview(current.url)
         _state.update { it.copy(review = next) }
-        if (next.headSha != current.headSha) container.notices.show("Moved to the PR's latest commit.")
+        if (next.headSha != current.headSha) notices.show("Moved to the PR's latest commit.")
         reload()
     }
 
@@ -175,7 +176,7 @@ class ReviewViewModel(private val container: AppContainer, private val reviewId:
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                container.notices.showError(e, "Could not load the diff.")
+                notices.showError(e, "Could not load the diff.")
                 _state.update { it.copy(open = it.open - file.path) }
             }
         }
@@ -208,9 +209,8 @@ class ReviewViewModel(private val container: AppContainer, private val reviewId:
     fun submit(verdict: ReviewVerdict, body: String, done: () -> Unit) = launch("Could not submit the review.") {
         api.submitReview(reviewId, verdict, body)
         _state.update { it.copy(drafts = emptyList()) }
-        container.notices.show("Review submitted on GitHub.")
+        notices.show("Review submitted on GitHub.")
         done()
-        loadConversations()
     }
 
     fun reply(conversation: PullConversation, body: String) = launch("Could not reply.") {
@@ -239,20 +239,25 @@ class ReviewViewModel(private val container: AppContainer, private val reviewId:
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (fatal) _state.update { it.copy(error = e.message ?: failure) } else container.notices.showError(e, failure)
+            if (fatal) _state.update { it.copy(error = e.message ?: failure) } else notices.showError(e, failure)
         } finally {
             _state.update { it.copy(busy = false) }
         }
     }
 
     companion object {
-        fun factory(container: AppContainer, reviewId: String) = viewModelFactory { initializer { ReviewViewModel(container, reviewId) } }
+        fun factory(container: AppContainer, reviewId: String) = viewModelFactory { initializer { ReviewViewModel(container.code, container.notices, reviewId) } }
     }
 }
 
 @Composable
 fun ReviewRoute(container: AppContainer, reviewId: String, onBack: () -> Unit) {
     val viewModel: ReviewViewModel = viewModel(key = "review:$reviewId", factory = ReviewViewModel.factory(container, reviewId))
+    ReviewScreen(viewModel, onBack = onBack, onSubmitted = onBack)
+}
+
+@Composable
+fun ReviewScreen(viewModel: ReviewViewModel, onBack: () -> Unit, onSubmitted: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var commenting by remember { mutableStateOf<Pair<String, DiffLine>?>(null) }
@@ -327,7 +332,10 @@ fun ReviewRoute(container: AppContainer, reviewId: String, onBack: () -> Unit) {
     }
     if (submitting && review != null) {
         SubmitSheet(review, state.drafts, state.busy, onRemove = viewModel::removeDraft, onSubmit = { verdict, body ->
-            viewModel.submit(verdict, body) { submitting = false }
+            viewModel.submit(verdict, body) {
+                submitting = false
+                onSubmitted()
+            }
         }, onDismiss = { submitting = false })
     }
     if (closing) {

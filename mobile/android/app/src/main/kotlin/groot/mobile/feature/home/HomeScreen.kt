@@ -196,7 +196,7 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
 }
 
 @Composable
-private fun BotMenuSheet(
+internal fun BotMenuSheet(
     bot: BotListEntry,
     bots: BotsState,
     onDismiss: () -> Unit,
@@ -228,6 +228,7 @@ private fun BotMenuSheet(
         }
         if (!guest) {
             Column(verticalArrangement = Arrangement.spacedBy(S.xxs)) {
+                MenuRow(AppIcons.Tasks, "Tasks", onClick = { onNavigate(Routes.tasks(bot = bot.id)) }, summary = "What ${bot.name} is working on")
                 MenuRow(AppIcons.Pin, if (bot.pinnedAt != null) "Unpin" else "Pin to the top", onClick = onTogglePin)
                 MenuRow(AppIcons.Pencil, "Edit bot", onClick = { onNavigate(Routes.botEdit(bot.id)) })
             }

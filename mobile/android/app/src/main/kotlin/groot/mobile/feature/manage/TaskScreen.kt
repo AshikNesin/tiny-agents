@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
@@ -149,19 +151,10 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
         )
     }
     hookUrl?.let { url ->
-        Sheet(onDismiss = { hookUrl = null }, title = "Webhook URL") {
-            Text(
-                "Anything that POSTs to this URL makes the bot look again at once, at most once a minute. Making a new URL stops the old one.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = S.lg),
-            )
-            MenuRow(AppIcons.Copy, "Copy the URL", onClick = {
-                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tiny Agents", url))
-                hookUrl = null
-                container.notices.show("Copied the webhook URL")
-            }, summary = url)
-        }
+        WatchHookSheet(url, onCopy = {
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tiny Agents", url))
+            container.notices.show("Copied the webhook URL")
+        }, onDismiss = { hookUrl = null })
     }
     if (choosingEngine && task != null) {
         EngineSheet(
@@ -214,6 +207,25 @@ internal fun TaskMenuSheet(
 }
 
 @Composable
+internal fun WatchHookSheet(url: String, onCopy: () -> Unit, onDismiss: () -> Unit) {
+    Sheet(onDismiss = onDismiss, title = "Webhook URL") {
+        Text(
+            "Copy it now: it is shown only once. Anything that POSTs to this URL makes the bot look again at once, at most once a minute. Making a new URL stops the old one.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SelectionContainer {
+            Text(url, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        var copied by remember(url) { mutableStateOf(false) }
+        PrimaryButton(if (copied) "Copied" else "Copy", icon = if (copied) AppIcons.Check else AppIcons.Copy, onClick = {
+            onCopy()
+            copied = true
+        })
+    }
+}
+
+@Composable
 internal fun ConfirmDeleteTask(task: OwnerTask, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(
         title = "Delete \"${task.title}\"?",
@@ -251,6 +263,7 @@ fun TaskScreen(state: Loadable<TaskPage>, actions: TaskPageActions) {
         title = task?.title ?: "Task",
         onBack = actions.onBack,
         subtitle = task?.let { listOfNotNull(it.botName, originLine(it)).joinToString(" · ") },
+        wrapActions = true,
         actions = {
             if (task != null) {
                 val done = task.status == "done"
