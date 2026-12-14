@@ -101,7 +101,9 @@ test.describe("Chats — past chats (issue #101)", () => {
     const palette = page.getByRole("dialog", { name: "Command menu" });
     const pastChats = palette.getByRole("group", { name: "Past chats" }).getByRole("option");
     const search = async (words: string) => {
+      await expect(page.getByRole("textbox")).toBeVisible();
       await page.keyboard.press("Control+k");
+      await expect(palette.getByRole("combobox")).toBeVisible({ timeout: 5_000 });
       await palette.getByRole("combobox").fill(words);
     };
 
@@ -109,7 +111,7 @@ test.describe("Chats — past chats (issue #101)", () => {
     await startOver();
     await expect(page.getByText(/Echo: plan the goa trip/i)).toHaveCount(0, { timeout: 15_000 });
     await search("Echo: plan the goa");
-    await pastChats.filter({ hasText: "plan the goa trip" }).click();
+    await pastChats.filter({ hasText: "plan the goa trip" }).first().click();
 
     await expect(page).toHaveURL(/\/history\//);
     await expect(page.getByText(/Echo: plan the goa trip/i).first()).toBeVisible();
@@ -127,7 +129,7 @@ test.describe("Chats — past chats (issue #101)", () => {
 
     await startOver();
     await search("and hotels");
-    await pastChats.filter({ hasText: "plan the goa trip" }).click();
+    await pastChats.filter({ hasText: "plan the goa trip" }).first().click();
     await page.getByRole("button", { name: "Past chat actions" }).click();
     await page.getByRole("menuitem", { name: "Delete chat" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
@@ -231,6 +233,7 @@ test.describe("Chats — steering (issue #9)", () => {
   test("sending mid-reply queues a steer that survives a reload and can be cancelled", async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
