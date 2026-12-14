@@ -10,7 +10,7 @@ export function codeThreadGroup(
   if (roots.length === 0) return [];
   return [
     {
-      heading: "Code",
+      heading: "Code runs",
       items: roots
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .map((thread) => ({

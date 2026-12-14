@@ -65,12 +65,12 @@ const SHELL_CONFIG: ShellConfig = {
   login: {
     tagline: "Your team of always-on agents.",
     description:
-      "Every contact is an AI bot you chat with. Durable conversations that survive refreshes, crashes and redeploys.",
+      "Hand work to AI bots and they get it done: tasks, schedules and watches, with one place to see what needs you.",
     features: [
       {
         icon: BotMessageSquare,
-        title: "Bots that remember",
-        desc: "One continuous conversation per bot, kept forever.",
+        title: "Work handed over",
+        desc: "Tell Home what you need; the right bot takes it and reports back.",
       },
       {
         icon: History,

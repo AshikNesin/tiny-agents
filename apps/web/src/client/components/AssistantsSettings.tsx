@@ -173,9 +173,9 @@ export function AssistantsSettings() {
           Assistants
         </CardTitle>
         <CardDescription>
-          Give a connected assistant one bot. It can then use that bot's tools: the ones set to
-          allow run at once, the ones set to ask wait for you here, and the ones turned off are
-          hidden. It never sees a vault secret.
+          Give a connected assistant one bot. It can then do what that bot can: what the bot's
+          autonomy lets it do runs at once, and the rest waits for you here. It never sees a vault
+          secret.
         </CardDescription>
       </CardHeader>
       {assistants.status === "failed" ? (

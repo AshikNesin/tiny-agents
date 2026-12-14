@@ -118,8 +118,8 @@ export function ChatWorkspace() {
               title="No bots yet"
               description={
                 <span className="mx-auto block max-w-sm">
-                  Every contact here is an AI agent you chat with. Pick a persona and a model, and
-                  it remembers the whole conversation.
+                  A bot is an AI agent you chat with and hand work to. Give it a name and
+                  instructions; it takes tasks from Home and remembers the whole conversation.
                 </span>
               }
               action={

@@ -537,6 +537,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/tasks/:id/hook"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/tasks/:id/thread"
   },
   {

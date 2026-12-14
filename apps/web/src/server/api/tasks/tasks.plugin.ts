@@ -44,6 +44,10 @@ export const tasksPlugin: AppPlugin = definePlugin({
           quietly("an approval wait", taskWaitChanged(conversationId)),
         "approval.answered": ({ conversationId }) =>
           quietly("an approval answer", taskWaitChanged(conversationId)),
+        "question.waiting": ({ conversationId }) =>
+          quietly("a question wait", taskWaitChanged(conversationId)),
+        "question.answered": ({ conversationId }) =>
+          quietly("a question answer", taskWaitChanged(conversationId)),
       },
       stop() {
         setTasksHost(undefined);

@@ -216,7 +216,7 @@ await journey("vault", async ({ page, context, step, proof, cleanup, api, stamp 
     await page.getByLabel("Security code").fill("123");
     await page.getByLabel("Name on card").fill("Verify Holder");
     await expect(page.getByText("Cards always ask, every time.")).toBeVisible();
-    await expect(page.getByRole("switch", { name: "Use in routines" })).toBeDisabled();
+    await expect(page.getByRole("switch", { name: "Use in schedules" })).toBeDisabled();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/vault/items/${cardHandle}$`));
     cleanup(purge(cardHandle));

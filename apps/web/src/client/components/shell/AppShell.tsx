@@ -103,7 +103,8 @@ export function AppShell() {
               heading: "Bots",
               items: listed.map((bot) => ({
                 id: bot.id,
-                label: bot.name,
+                label: `Chat with ${bot.name}`,
+                keywords: [bot.name],
                 icon: Bot,
                 onSelect: () => navigate(`/chats/${bot.id}`),
               })),

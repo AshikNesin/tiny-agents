@@ -19,7 +19,7 @@
       - option "New bot"
     - group "Bots":
       - text: Bots
-      - option "Palette Bot fixed"
+      - option "Chat with Palette Bot fixed"
     - group "Navigation":
       - text: Navigation
       - option "Chats"

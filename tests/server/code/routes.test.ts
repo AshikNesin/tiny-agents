@@ -346,7 +346,10 @@ describe("Code API", () => {
 
   it("answers 404 to an id with no instance prefix and no thread row, without asking a harness", async () => {
     const read = await get("/threads/t1");
-    expect([read.status, read.body.error?.message]).toEqual([404, "No harness serves this thread"]);
+    expect([read.status, read.body.error?.message]).toEqual([
+      404,
+      "This code run is not here: the link may be wrong, or its coding agent is not connected",
+    ]);
     expect((await post("/threads/t1/messages", { message: "hi" })).status).toBe(404);
     expect(fake.sent).toEqual([]);
   });

@@ -387,7 +387,7 @@
       - time: 06:30 AM
   - button "Jump to the latest message": Scroll to end
   - paragraph: Past chat · msg 001 fixed
-  - paragraph: Nov 6 · 120 messages · ended when you started a new chat
+  - paragraph: Nov 6 · 120 messages
   - button "Current chat"
   - button "Continue this chat"
 - region "Notifications alt+T"

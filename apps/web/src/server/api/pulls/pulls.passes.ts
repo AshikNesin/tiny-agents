@@ -126,7 +126,7 @@ async function contextOf(pull: CodePullRow): Promise<PassContext | string> {
   const found = await threadWorktree(pull.threadId).catch(passCannotRunWithout);
   if (typeof found === "string") return found;
   const target = codeHub()?.resolve(pull.threadId);
-  if (!target) return "No harness serves the thread now.";
+  if (!target) return "The code run's coding agent is not connected now.";
   const { thread, project, ws } = found;
   return { pull, thread, project, ws, instance: target.instance, nativeId: target.nativeId };
 }
@@ -224,7 +224,7 @@ export async function startPass(
   const repo = repoOf(ctx.project);
   return withSendLock(pull.threadId, async (target, lock) => {
     if (!target) {
-      await stop(pass, pull, "send_failed", "No harness serves the thread now.");
+      await stop(pass, pull, "send_failed", "The code run's coding agent is not connected now.");
       return undefined;
     }
     try {

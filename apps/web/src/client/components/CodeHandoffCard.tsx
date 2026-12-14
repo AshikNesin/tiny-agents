@@ -36,7 +36,7 @@ export function CodeHandoffCard({ handoff }: { handoff: NonNullable<ChatToolCall
         </p>
       </div>
       <Button size="sm" variant="outline" render={<Link to={threadPath(threadId)} />}>
-        Open in Code
+        Open the code run
         <ArrowUpRight />
       </Button>
     </div>

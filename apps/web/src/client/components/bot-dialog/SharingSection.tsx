@@ -15,8 +15,8 @@ export function SharingSection({
     <div className="space-y-2">
       <p className="text-muted-foreground text-xs">
         Guests you share this bot with join its chat: everyone sees every message, and the bot works
-        for them with the tools you allowed. Vault use still waits for you, and memory is off while
-        the bot is shared. Its current chat history is visible to them too.
+        for them as far as its autonomy allows. Vault use still waits for you, and memory is off
+        while the bot is shared. Its current chat history is visible to them too.
       </p>
       {guests.length === 0 && (
         <p className="text-muted-foreground py-6 text-center text-sm">

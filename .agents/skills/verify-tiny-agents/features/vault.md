@@ -5,10 +5,10 @@ A user keeps the secrets bots may use (logins, cards, contacts, API keys) on `/v
 ## Sub-features
 
 - `vault-backends`: card `Local` (Ready, `Encrypted with SECRETS_KEY`). A `1Password` card shows only with a service account token set.
-- `vault-new` (`New item` → dialog `New item`, `Saved in Local` → `Login` / `Card` / `Contact` / `API key` → `/vault/new/<kind>`, heading `New <kind>`): Name, kind fields (secret ones masked with `Show`, passwords with `Generate a password`), handle suggested from the name, policy (`Fills only on` / `Sent only to`, `Approval`, `Use in routines`, `Bots`, `Tools`, `When to use`).
+- `vault-new` (`New item` → dialog `New item`, `Saved in Local` → `Login` / `Card` / `Contact` / `API key` → `/vault/new/<kind>`, heading `New <kind>`): Name, kind fields (secret ones masked with `Show`, passwords with `Generate a password`), handle suggested from the name, policy (`Fills only on` / `Sent only to`, `Approval`, `Use in schedules`, `Bots`, `Tools`, `When to use`).
 - `vault-step-up`: dialog `Confirm it's you` (Password or `Use a passkey`) before the first reveal or guarded write; a full page load forgets it.
 - `vault-detail` (`/vault/items/<handle>`): Values (secrets `••••••••••`, username and card expiry in clear), `Reveal`/`Hide` (auto-hides after 30 s), `Copy` (clipboard, cleared after 30 s), `Edit` → dialog `<Field>` → `New value`, `+ <Field>` for empty fields, Activity trail (`created · vault_ui`, `updated`, `revealed`, …).
-- `vault-policy`: `Save` the policy form; switch `Let bots use this item` (On/Off; list shows `off`). Cards: `Approval` locked to every use, `Use in routines` disabled.
+- `vault-policy`: `Save` the policy form; switch `Let bots use this item` (On/Off; list shows `off`). Cards: `Approval` locked to every use, `Use in schedules` disabled.
 - `vault-list`: sections `Logins`, `Cards` (brand `••last4`, never the number), `Contacts`, `API keys`, plus `Not linked yet` with `Link`.
 - `vault-delete`: dialog `Delete “<title>”?` → `Unlink only` (moves to `Not linked yet`; `Link` → dialog `Let bots use “<title>”` gives it a handle again) or `Delete everywhere`.
 - `vault-request` (`/vault/requests/<taskId>`): the credential-request sheet a bot opens with `request_credentials`; a request that is not open shows `Nothing to fill`.
@@ -31,7 +31,7 @@ Preconditions:
 - **Reveal / Copy / Edit.** `Reveal` shows it, `Hide` masks it. With clipboard permissions, `Copy` → toast `Key copied; …`, clipboard holds it. `Edit` → `New value` (masked) → `Save` → `Key saved`; the API reveal returns the new value; Activity has `updated`.
 - **Policy.** Fill `When to use`, `Save`; reload; value back (and in the API). Switch `Let bots use this item` → step-up again (the reload dropped it) → `Off`; API `disabled: true`; list row contains `off`.
 - **Login.** `Login`: Name, `Website` `https://login.example.com/signin`, Username, `Generate a password`; Save (no prompt: still confirmed). Username in clear, `Password` masked; origins `["https://login.example.com"]`; API reveal = generated password; it is not in the page.
-- **Card.** `Card`: number `4242424242424242`, Expiry `12/2030`, Security code, Name on card; `Cards always ask, every time.`, `Use in routines` disabled. Detail masks the number; `approval: "every_use"`; the list row shows `••4242` and the list HTML has no full number.
+- **Card.** `Card`: number `4242424242424242`, Expiry `12/2030`, Security code, Name on card; `Cards always ask, every time.`, `Use in schedules` disabled. Detail masks the number; `approval: "every_use"`; the list row shows `••4242` and the list HTML has no full number.
 - **Contact.** `Contact`: Name, `Email` textbox (exact) → section `Contacts` lists it.
 - **Unlink + Link.** Login → `Delete` → `Unlink only` → `Unlinked`, `/vault`, section `Not linked yet` lists it as `Login` → `Link` → dialog `Let bots use “<title>”` (handle prefilled) → `Link` → back on the item, value intact.
 - **Delete everywhere.** API key → `Delete` → `Delete everywhere` → `Deleted`; `GET /vault/items/<handle>` 404 and not under `unlinked`.

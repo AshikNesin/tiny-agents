@@ -52,7 +52,7 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
       timeout: 30_000,
     });
     await expect(
-      page.getByRole("button", { name: /^Called tool “browser_run” · 1 failed/ }),
+      page.getByRole("button", { name: /^Used the browser\b[^·]*· 1 failed/ }),
     ).toBeVisible();
     await settled();
     expect(await permission()).toBe("ask");
@@ -73,7 +73,7 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
       ? /^Echo: fetch failed$/
       : /No browser is installed on the server|Could not read the version of \S*chrome/;
     const succeeded = page.getByRole("button", {
-      name: /^Called tool “browser_run”(?! · \d+ failed)/,
+      name: /^Used the browser\b(?![^·]*· \d+ failed)/,
     });
     await expect(page.getByText(ran).or(succeeded).first()).toBeVisible({
       timeout: 30_000,

@@ -86,6 +86,13 @@ describe("argument summary and step titles", () => {
       "Loaded a skill “pdf”",
     );
   });
+
+  it("titles a call made through call_tool by the tool it called, as its approval card does", () => {
+    const viaCatalog = call("call_tool", {
+      args: { name: "browser_navigate", arguments: { url: "https://a.b" } },
+    });
+    expect(stepTitle(viaCatalog, labels)).toBe("Opened a page “https://a.b”");
+  });
 });
 
 describe("approval cards", () => {
@@ -232,8 +239,8 @@ describe("approval note", () => {
     [undefined, "approved", ""],
     [undefined, "auto", "auto-approved"],
     ["stopped", "auto", "stopped · auto-approved"],
-    [undefined, "yolo", "auto-approved (YOLO)"],
-    ["stopped", "yolo", "stopped · auto-approved (YOLO)"],
+    [undefined, "yolo", "ran without asking"],
+    ["stopped", "yolo", "stopped · ran without asking"],
     [undefined, "refused", undefined],
   ] as const)("%s + %s → %s", (note, approval, expected) => {
     expect(approvalNote(note, approval)).toBe(expected);

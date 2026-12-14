@@ -52,7 +52,7 @@ await journey("app-phone", async ({ page: desktop, step, cleanup, api, stamp }) 
   await step("a watch's title keeps most of the header's width beside its controls", async () => {
     const title = page.getByRole("heading", { level: 1, name: /^Flight prices to Tokyo/ });
     await expect(title).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("button", { name: "Make a webhook URL" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Webhook URL" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
     const box = await title.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(180);

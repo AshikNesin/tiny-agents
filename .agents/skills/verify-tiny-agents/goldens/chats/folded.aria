@@ -37,7 +37,7 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Called tool “list_tasks”"
+      - button "Listed tasks “todo”"
       - paragraph: Let me look at your open tasks first.
       - button "Copy message"
       - time: 06:30 AM

@@ -44,8 +44,8 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
   },
   {
     event: "routine.succeeded",
-    label: "Routine messages",
-    description: "A quiet push with what a routine sent you. Runs with nothing new send none.",
+    label: "Schedule messages",
+    description: "A quiet push with what a schedule sent you. Runs with nothing new send none.",
     category: "notify",
     defaultEnabled: false,
   },
@@ -59,8 +59,8 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
   },
   {
     event: "routine.failed",
-    label: "Routine failed",
-    description: "A routine started going wrong, needs you, or was paused.",
+    label: "Schedule went wrong",
+    description: "A schedule started going wrong, needs you, or was paused.",
     category: "notify",
     defaultEnabled: true,
   },
@@ -312,7 +312,7 @@ export function routineTrouble(
       ? "It went wrong several runs in a row. Fix what it needs, then resume it."
       : trouble === "needs_you"
         ? "It could not go on without you."
-        : "The routine's run failed.";
+        : "The schedule's run failed.";
   return {
     event: "routine.failed",
     category: "notify",

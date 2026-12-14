@@ -143,3 +143,23 @@ describe("the Scheduled tab in the command palette", () => {
     expect(screen.getByTestId("search")).toHaveTextContent("?tab=scheduled");
   });
 });
+
+describe("bots in the command palette", () => {
+  it("tells a bot named Home apart from the Home page", async () => {
+    const home = { ...TRIP, id: "home-bot", name: "Home" } as BotListEntry;
+    api.get("/bots", () => [home]);
+    useBotsStore.setState({ bots: [home] });
+    const user = userEvent.setup();
+    renderShell("owner");
+    const input = await openPalette();
+
+    await user.click(input);
+    await user.paste("home");
+    const listbox = await screen.findByRole("listbox");
+    const chat = await within(listbox).findByRole("option", { name: "Chat with Home" });
+    expect(await within(listbox).findAllByRole("option", { name: "Home" })).toHaveLength(1);
+    await user.click(chat);
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/chats/home-bot");
+  });
+});

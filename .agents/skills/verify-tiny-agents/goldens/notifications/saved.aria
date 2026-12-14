@@ -53,7 +53,7 @@
             - /url: /settings/github
   - main:
     - heading "Notifications" [level=1]
-    - text: Push notifications for waiting bots and routine results.
+    - text: Push notifications for waiting bots and schedule results.
     - heading "Send notifications to" [level=3]
     - text: One place at a time, for when a bot needs you or work finishes.
     - radiogroup "Send notifications to":
@@ -88,12 +88,12 @@
       - text: Updates
       - checkbox "Bot messages"
       - text: Bot messages A bot messaged you while you were away, after work you didn't start yourself.
-      - checkbox "Routine messages"
-      - text: Routine messages A quiet push with what a routine sent you. Runs with nothing new send none.
+      - checkbox "Schedule messages"
+      - text: Schedule messages A quiet push with what a schedule sent you. Runs with nothing new send none.
       - checkbox "Morning brief" [checked]
       - text: Morning brief One quiet push each morning with what needs you, what finished and what is suggested.
-      - checkbox "Routine failed" [checked]
-      - text: Routine failed A routine started going wrong, needs you, or was paused.
+      - checkbox "Schedule went wrong" [checked]
+      - text: Schedule went wrong A schedule started going wrong, needs you, or was paused.
       - checkbox "Reply failed" [checked]
       - text: Reply failed A bot's reply ended in a model error while you were away.
       - checkbox "Long reply finished" [checked]

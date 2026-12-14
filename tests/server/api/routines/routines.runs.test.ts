@@ -284,7 +284,7 @@ describe("runs that go wrong", () => {
     const open = await viewTasks(await listTasks(), runtime);
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({
-      title: 'Routine "Digest" went wrong',
+      title: 'Schedule "Digest" went wrong',
       origin: "schedule",
       state: "needs_you",
       bot: { id: bot.id, name: "Helper" },
@@ -314,7 +314,7 @@ describe("runs that go wrong", () => {
     await tickRoutines(routinesHost(), new Date(row.nextRunAt!.getTime() + 1000));
     await settled(routine.id);
     expect((await viewTasks(await listTasks(), runtime))[0]).toMatchObject({
-      title: 'Routine "Digest" went wrong',
+      title: 'Schedule "Digest" went wrong',
       state: "needs_you",
     });
 
@@ -322,7 +322,7 @@ describe("runs that go wrong", () => {
 
     const [closed] = await viewTasks(await listTasks(), runtime);
     expect(closed).toMatchObject({
-      title: 'Routine "Digest" went wrong',
+      title: 'Schedule "Digest" went wrong',
       state: "done",
       trouble: null,
       result: "The schedule was deleted.",

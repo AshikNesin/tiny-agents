@@ -45,7 +45,7 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
       >
         <CalendarClock className="size-3 shrink-0" aria-hidden />
         <span className="truncate">
-          {names.size === 1 ? latest.routineName : `${names.size} routines`}
+          {names.size === 1 ? latest.routineName : `${names.size} schedules`}
         </span>
         <span aria-hidden>·</span>
         {runs.length === 1 ? (

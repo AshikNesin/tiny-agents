@@ -34,7 +34,7 @@ export function TaskCode({ threadId }: { threadId: string }) {
 
   if (!row) {
     return error ? (
-      <ErrorState icon={Code2} title="This code run did not load" description={error} />
+      <ErrorState icon={Code2} title="Can't open this code run" description={error} />
     ) : (
       <div className="flex h-full items-center justify-center">
         <Spinner />

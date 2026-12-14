@@ -109,7 +109,7 @@ const OWNER_SECTIONS = defineSections([
     label: "Notifications",
     group: "App",
     icon: Bell,
-    description: "Push notifications for waiting bots and routine results.",
+    description: "Push notifications for waiting bots and schedule results.",
     keywords: ["push", "pushover", "phone", "android", "quiet hours", "digest"],
   },
   {
@@ -162,7 +162,7 @@ const CODE_SECTIONS = defineSections([
     label: "GitHub",
     group: "Code",
     icon: GitBranch,
-    description: "How Code reaches GitHub: gh on the sandbox, a token, or a GitHub App.",
+    description: "How code runs reach GitHub: gh on the sandbox, a token, or a GitHub App.",
     keywords: ["token", "gh", "app", "webhook", "credential"],
   },
 ]);
