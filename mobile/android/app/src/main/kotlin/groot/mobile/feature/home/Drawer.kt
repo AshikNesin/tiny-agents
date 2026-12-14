@@ -1,13 +1,14 @@
 package groot.mobile.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -40,24 +42,21 @@ import groot.mobile.data.BotsState
 import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.data.api.CodeThreadSummary
+import groot.mobile.data.api.SessionUser
 import groot.mobile.data.code.ActiveRow
 import groot.mobile.data.code.activeList
 import groot.mobile.data.code.starterOf
-import groot.mobile.data.api.SessionUser
-import groot.mobile.feature.chat.CountBadge
-import groot.mobile.feature.chat.TypingDots
 import groot.mobile.navigation.Routes
 import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
-import groot.mobile.ui.components.ActionTile
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.Avatar
 import groot.mobile.ui.components.BotAvatar
+import groot.mobile.ui.components.HairlineDivider
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.StatusDot
-import groot.mobile.ui.components.markdownPlain
 import groot.mobile.ui.components.relativeTime
 
 data class DrawerDestination(val label: String, val icon: ImageVector, val route: String)
@@ -68,10 +67,6 @@ val OWNER_DESTINATIONS: List<DrawerDestination> = listOf(
     DrawerDestination("Terminal", AppIcons.Terminal, Routes.TERMINAL),
     DrawerDestination("Computer", AppIcons.Monitor, Routes.livePage("computer")),
     DrawerDestination("Browser", AppIcons.Globe, Routes.livePage("browser")),
-    DrawerDestination("Skills", AppIcons.Sparkle, Routes.SKILLS),
-    DrawerDestination("Memory", AppIcons.Layers, Routes.memory(null)),
-    DrawerDestination("Connections", AppIcons.Plug, Routes.CONNECTIONS),
-    DrawerDestination("Vault", AppIcons.Key, Routes.VAULT),
 )
 
 @Composable
@@ -96,21 +91,33 @@ fun AppDrawer(
         modifier
             .width(Dims.drawerWidth)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = S.lg, end = S.sm, top = S.sm, bottom = S.sm),
+            Modifier.fillMaxWidth().padding(start = S.md, end = S.xs, top = S.sm, bottom = S.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(S.sm),
+            horizontalArrangement = Arrangement.spacedBy(S.xs),
         ) {
             SearchField(query, onQuery = { query = it }, modifier = Modifier.weight(1f))
             if (bots.role == ViewerRole.Owner) IconBtn(AppIcons.Compose, "New bot", onNewBot)
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = S.sm, vertical = S.xs)) {
+            if (bots.role == ViewerRole.Owner && !searching) {
+                items(OWNER_DESTINATIONS, key = { "nav-${it.route}" }) { destination ->
+                    val count = if (destination.route == Routes.TASKS) bots.tasksNeedingYou else 0
+                    DrawerNavRow(
+                        icon = destination.icon,
+                        label = destination.label,
+                        badge = count,
+                        onClick = { onNavigate(destination.route) },
+                    )
+                }
+                item(key = "nav-divider") { HairlineDivider(Modifier.padding(vertical = S.sm, horizontal = S.xs)) }
+            }
             for ((label, rows) in groups) {
-                item(key = "label-$label") { SectionLabel(label, Modifier.padding(start = S.md, top = S.sm)) }
+                item(key = "label-$label") { SectionLabel(label, Modifier.padding(start = S.sm, top = S.xs)) }
                 items(rows, key = { row -> activeKey(row) }) { row ->
                     when (row) {
                         is ActiveRow.OfBot -> BotRow(bot = row.bot, selected = row.bot.id == selectedBotId, now = now, onClick = { onSelectBot(row.bot.id) })
@@ -118,17 +125,17 @@ fun AppDrawer(
                     }
                 }
             }
-            if (groups.isNotEmpty() && shown.isNotEmpty()) {
-                item(key = "bots-label") { SectionLabel("Bots", Modifier.padding(start = S.md, top = S.md)) }
+            if (shown.isNotEmpty()) {
+                item(key = "bots-label") { SectionLabel("Bots", Modifier.padding(start = S.sm, top = S.sm)) }
             }
             if (bots.error != null && bots.bots.isEmpty()) {
                 item {
-                    Column(Modifier.padding(S.lg), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-                        Text(bots.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.padding(S.md), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+                        Text(bots.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             "Try again",
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.clickable(role = Role.Button, onClick = onRetry).padding(vertical = S.sm),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onRetry).padding(vertical = S.xs),
                         )
                     }
                 }
@@ -140,42 +147,34 @@ fun AppDrawer(
                 item {
                     Text(
                         if (query.isBlank()) "No bots yet. Create your first one." else "No bot matches \"${query.trim()}\".",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(S.lg),
+                        modifier = Modifier.padding(S.md),
                     )
                 }
             }
-            if (bots.role == ViewerRole.Owner && query.isBlank()) {
-                item(key = "workspace-label") { SectionLabel("Workspace", Modifier.padding(start = S.md, top = S.lg)) }
-                items(OWNER_DESTINATIONS.chunked(WORKSPACE_COLUMNS), key = { row -> row.first().route }) { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        for (destination in row) {
-                            val count = if (destination.route == Routes.TASKS) bots.tasksNeedingYou else 0
-                            Box(Modifier.weight(1f)) {
-                                ActionTile(destination.icon, destination.label, { onNavigate(destination.route) }, Modifier.fillMaxWidth())
-                                if (count > 0) CountBadge(count, Modifier.align(Alignment.TopEnd).padding(top = S.xs, end = S.md))
-                            }
-                        }
-                        repeat(WORKSPACE_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
         }
+        HairlineDivider()
         Row(
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClickLabel = "Settings") { onNavigate(Routes.SETTINGS) }
-                .padding(horizontal = S.lg, vertical = S.md),
-            horizontalArrangement = Arrangement.spacedBy(S.md),
+                .padding(horizontal = S.md, vertical = S.md),
+            horizontalArrangement = Arrangement.spacedBy(S.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Avatar(user?.name ?: user?.email ?: "?", size = Dims.avatarSmall)
             Column(Modifier.weight(1f)) {
-                Text(user?.name ?: user?.email.orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    user?.name ?: user?.email.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (bots.role == ViewerRole.Guest) Text("Guest", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            AppIcon(AppIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppIcon(AppIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
         }
     }
 }
@@ -186,25 +185,59 @@ private fun activeKey(row: ActiveRow): String = when (row) {
 }
 
 @Composable
+private fun DrawerNavRow(icon: ImageVector, label: String, badge: Int, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = Dims.iconButton)
+            .clip(RoundedCornerShape(Dims.fieldRadius))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = S.sm, vertical = S.xs),
+        horizontalArrangement = Arrangement.spacedBy(S.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
+        Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (badge > 0) NeedsYouPill(badge)
+    }
+}
+
+@Composable
+private fun NeedsYouPill(count: Int) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(Accents.warning.copy(alpha = BADGE_BG_ALPHA))
+            .padding(horizontal = S.sm, vertical = S.xxs),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = Accents.warning,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun DrawerThreadRow(row: CodeThreadSummary, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = Dims.iconButton)
             .clip(RoundedCornerShape(Dims.fieldRadius))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = S.md, vertical = S.sm),
-        horizontalArrangement = Arrangement.spacedBy(S.md),
+            .padding(horizontal = S.sm, vertical = S.xs),
+        horizontalArrangement = Arrangement.spacedBy(S.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (row.working) {
-            TypingDots(Modifier.height(S.lg))
-        } else {
-            StatusDot(Accents.warning)
-        }
+        StatusDot(if (row.working) Accents.info else Accents.warning)
         Text(
             row.title.ifBlank { "Untitled" },
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (row.unread) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (row.unread) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -224,7 +257,8 @@ private fun DrawerThreadRow(row: CodeThreadSummary, onClick: () -> Unit) {
 
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
-    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    val shape = RoundedCornerShape(Dims.fieldRadius)
     BasicTextField(
         value = query,
         onValueChange = onQuery,
@@ -236,9 +270,10 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
             Row(
                 Modifier
                     .height(Dims.iconButton)
-                    .clip(CircleShape)
+                    .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = S.md),
+                    .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .padding(horizontal = S.sm),
                 horizontalArrangement = Arrangement.spacedBy(S.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -257,45 +292,37 @@ private fun BotRow(bot: BotListEntry, selected: Boolean, now: () -> Long, onClic
     Row(
         Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = Dims.iconButton)
             .clip(RoundedCornerShape(Dims.fieldRadius))
-            .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = S.md, vertical = S.sm),
-        horizontalArrangement = Arrangement.spacedBy(S.md),
+            .padding(horizontal = S.sm, vertical = S.xs),
+        horizontalArrangement = Arrangement.spacedBy(S.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BotAvatar(bot.name)
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(S.xs)) {
-                Text(
-                    bot.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (bot.unread) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (bot.pinnedAt != null) AppIcon(AppIcons.Pin, "Pinned", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
-            }
-            Text(
-                bot.lastMessagePreview?.let(::markdownPlain)?.takeIf { it.isNotBlank() } ?: bot.description.ifBlank { "No messages yet" },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        BotAvatar(bot.name, size = Dims.avatarSmall)
+        Text(
+            bot.name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected || bot.unread) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (bot.pinnedAt != null) {
+            AppIcon(AppIcons.Pin, "Pinned", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(S.xs)) {
-            when {
-                bot.needsYou -> CountBadge(bot.approvals + bot.questions)
-                bot.replying -> TypingDots(Modifier.height(S.lg))
-                else -> {
-                    Text(relativeTime(bot.lastActivityAt, now()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (bot.unread) StatusDot(MaterialTheme.colorScheme.primary) else Spacer(Modifier.height(Dims.dot))
-                }
-            }
+        when {
+            bot.needsYou -> NeedsYouPill(bot.approvals + bot.questions)
+            bot.replying -> StatusDot(Accents.info)
+            bot.unread -> StatusDot(MaterialTheme.colorScheme.primary)
+            else -> Text(
+                relativeTime(bot.lastActivityAt, now()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-private const val WORKSPACE_COLUMNS = 3
+private const val BADGE_BG_ALPHA: Float = 0.16f

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -102,9 +103,9 @@ fun UserBubble(
                     .widthIn(max = Dims.bubbleMaxWidth)
                     .clip(RoundedCornerShape(Dims.bubbleRadius))
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = S.lg, vertical = S.md),
+                    .padding(horizontal = S.md, vertical = S.sm),
             ) {
-                Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             }
         }
         if (footnote != null) {
@@ -162,7 +163,8 @@ private fun AssistantMessage(message: ChatMessage, actions: ChatActions, onCopy:
                         Modifier
                             .widthIn(max = Dims.thumbnail * 2.5f)
                             .clip(RoundedCornerShape(Dims.fieldRadius))
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dims.fieldRadius))
                             .clickable(role = Role.Button, onClickLabel = "Open $host") { actions.onOpenLink(source.url) }
                             .padding(horizontal = S.md, vertical = S.sm),
                     ) {

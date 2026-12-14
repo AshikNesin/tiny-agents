@@ -32,6 +32,10 @@ fun SettingsRoute(
     onOpenAbout: () -> Unit,
     onOpenPeople: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenSkills: () -> Unit = {},
+    onOpenMemory: () -> Unit = {},
+    onOpenConnections: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -47,6 +51,10 @@ fun SettingsRoute(
         onSignOut = viewModel::signOut,
         onOpenPeople = onOpenPeople,
         onOpenNotifications = onOpenNotifications,
+        onOpenSkills = onOpenSkills,
+        onOpenMemory = onOpenMemory,
+        onOpenConnections = onOpenConnections,
+        onOpenVault = onOpenVault,
         onResetData = viewModel::resetAll,
         buildInfo = buildInfo,
         onNavigateUp = onNavigateUp,
@@ -69,6 +77,10 @@ fun SettingsScreen(
     onOpenPeople: () -> Unit,
     onResetData: () -> Unit,
     onOpenNotifications: () -> Unit = {},
+    onOpenSkills: () -> Unit = {},
+    onOpenMemory: () -> Unit = {},
+    onOpenConnections: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     buildInfo: BuildInfo,
     onNavigateUp: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -95,7 +107,7 @@ fun SettingsScreen(
         SettingsSection(title = "Account") {
             SettingsInfoRow(
                 title = session.user?.name ?: session.user?.email ?: "Signed out",
-                summary = session.user?.email?.takeIf { session.user?.name != null },
+                summary = session.user?.takeIf { it.name != null }?.email,
                 icon = rememberVectorPainter(AppIcons.User),
             )
             SettingsInfoRow(
@@ -114,6 +126,28 @@ fun SettingsScreen(
             SettingsActionRow(title = "Sign out", icon = rememberVectorPainter(AppIcons.LogOut), onClick = onSignOut)
         }
         if (!guest) {
+            SettingsSection(title = "Bots") {
+                SettingsNavigationRow(
+                    title = "Skills",
+                    icon = rememberVectorPainter(AppIcons.Sparkle),
+                    onClick = onOpenSkills,
+                )
+                SettingsNavigationRow(
+                    title = "Memory",
+                    icon = rememberVectorPainter(AppIcons.Layers),
+                    onClick = onOpenMemory,
+                )
+                SettingsNavigationRow(
+                    title = "Connections",
+                    icon = rememberVectorPainter(AppIcons.Plug),
+                    onClick = onOpenConnections,
+                )
+                SettingsNavigationRow(
+                    title = "Vault",
+                    icon = rememberVectorPainter(AppIcons.Key),
+                    onClick = onOpenVault,
+                )
+            }
             SettingsSection(title = "Notifications") {
                 SettingsNavigationRow(
                     title = "Where and what to send",

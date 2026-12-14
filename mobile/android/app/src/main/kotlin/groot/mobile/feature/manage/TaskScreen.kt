@@ -3,20 +3,26 @@ package groot.mobile.feature.manage
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,8 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
@@ -54,9 +63,9 @@ import groot.mobile.feature.chat.OwnerQuestionsCard
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.ConfirmDialog
+import groot.mobile.ui.components.DISABLED_ALPHA
 import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.EmptyState
-import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
@@ -358,7 +367,7 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
                     )
                 }
             }
-            items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message, bot) }
+            items(thread.messages, key = { "message-${it.id}" }) { message -> MessageRow(message) }
             items(thread.waits, key = { "wait-${it.taskId}" }) { wait ->
                 when (wait) {
                     is TaskWait.Approval -> OwnerApprovalCard(bot, wait.tool, wait.preview) { actions.onDecide(wait.taskId, it) }
@@ -366,24 +375,63 @@ private fun TaskBody(task: OwnerTask, thread: TaskThread, actions: TaskPageActio
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = S.lg, vertical = S.sm).navigationBarsPadding(),
-            horizontalArrangement = Arrangement.spacedBy(S.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Field(
-                value = reply,
-                onValueChange = { reply = it },
-                placeholder = replyHint(task),
-                modifier = Modifier.weight(1f),
-                singleLine = false,
-                maxLines = 4,
-            )
-            PrimaryButton("Send", enabled = reply.isNotBlank(), onClick = {
+        TaskReplyComposer(
+            value = reply,
+            onValueChange = { reply = it },
+            placeholder = replyHint(task),
+            onSend = {
                 actions.onReply(reply.trim())
                 reply = ""
-            })
-        }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TaskReplyComposer(value: String, onValueChange: (String) -> Unit, placeholder: String, onSend: () -> Unit) {
+    val shape = RoundedCornerShape(Dims.composerRadius)
+    val canSend = value.isNotBlank()
+    val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = S.md, vertical = S.sm)
+            .navigationBarsPadding()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, shape)
+            .defaultMinSize(minHeight = Dims.composerMinHeight)
+            .padding(start = S.md, end = S.sm, top = S.xs, bottom = S.xs),
+        horizontalArrangement = Arrangement.spacedBy(S.sm),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = style,
+            maxLines = 4,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.weight(1f).padding(vertical = S.sm),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    inner()
+                }
+            },
+        )
+        IconBtn(
+            icon = AppIcons.ArrowUp,
+            label = "Send",
+            onClick = onSend,
+            enabled = canSend,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            background = MaterialTheme.colorScheme.primary.copy(alpha = if (canSend) 1f else DISABLED_ALPHA),
+            iconSize = Dims.iconSmall,
+            modifier = Modifier.padding(bottom = S.xs).size(Dims.sendButton),
+        )
     }
 }
 
@@ -429,17 +477,28 @@ internal fun WatchPromptLine(watch: WatchPrompt) {
 }
 
 @Composable
-private fun MessageRow(message: TaskMessage, botName: String) {
+private fun MessageRow(message: TaskMessage) {
     message.watch?.let {
         WatchPromptLine(it)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(S.xs)) {
-        Text(
-            if (message.fromOwner) "You" else botName,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val text = message.text.ifBlank { if (message.failed) "The reply failed." else "" }
+    if (message.fromOwner) {
+        if (text.isBlank()) return
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            Box(
+                Modifier
+                    .widthIn(max = Dims.bubbleMaxWidth)
+                    .clip(RoundedCornerShape(Dims.bubbleRadius))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = S.md, vertical = S.sm),
+            ) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S.xs)) {
         if (message.tools.isNotEmpty()) {
             Text(
                 "Used ${message.tools.distinct().joinToString(", ")}",
@@ -447,17 +506,8 @@ private fun MessageRow(message: TaskMessage, botName: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val text = message.text.ifBlank { if (message.failed) "The reply failed." else "" }
         if (text.isNotBlank()) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dims.cardRadius))
-                    .background(if (message.fromOwner) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(S.md),
-            ) {
-                Markdown(text, color = if (message.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-            }
+            Markdown(text, color = if (message.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }
     }
 }

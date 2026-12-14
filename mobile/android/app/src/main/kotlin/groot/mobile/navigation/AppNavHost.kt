@@ -81,6 +81,10 @@ fun AppNavHost(
                     onOpenAbout = { navigate(Routes.ABOUT) },
                     onOpenPeople = { navigate(Routes.PEOPLE) },
                     onOpenNotifications = { navigate(Routes.NOTIFICATIONS) },
+                    onOpenSkills = { navigate(Routes.SKILLS) },
+                    onOpenMemory = { navigate(Routes.memory(null)) },
+                    onOpenConnections = { navigate(Routes.CONNECTIONS) },
+                    onOpenVault = { navigate(Routes.VAULT) },
                 )
             }
         }

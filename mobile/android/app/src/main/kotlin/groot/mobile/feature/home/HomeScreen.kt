@@ -43,12 +43,14 @@ import groot.mobile.data.ViewerRole
 import groot.mobile.data.api.BotListEntry
 import groot.mobile.feature.chat.ChatPane
 import groot.mobile.navigation.Routes
+import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.ActionTile
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.BotAvatar
 import groot.mobile.ui.components.EmptyState
+import groot.mobile.ui.components.HairlineDivider
 import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LoadingBox
 import groot.mobile.ui.components.MenuRow
@@ -152,46 +154,54 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
 
 @Composable
 internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit, onTitle: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(Dims.composerMinHeight).padding(horizontal = S.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val waiting = bots.tasksNeedingYou
-        Box {
-            IconBtn(AppIcons.Menu, if (waiting > 0) "Open the menu, ${needYouLine(waiting)}" else "Open the menu", onMenu, iconSize = Dims.iconLarge)
-            if (waiting > 0) StatusDot(MaterialTheme.colorScheme.primary, Modifier.align(Alignment.TopEnd).padding(S.sm))
-        }
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = S.xs)
-                .clip(RoundedCornerShape(Dims.fieldRadius))
-                .clickable(enabled = bot != null, role = Role.Button, onClickLabel = "Bot menu", onClick = onTitle)
-                .padding(horizontal = S.xs, vertical = S.xs),
-            horizontalArrangement = Arrangement.spacedBy(S.sm),
+            Modifier.fillMaxWidth().height(Dims.topBarHeight).padding(horizontal = S.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (bot != null) BotAvatar(bot.name, size = Dims.avatarTopBar)
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(
-                    bot?.name ?: "Tiny Agents",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val status = when {
-                    bot == null -> null
-                    bot.replying -> "Replying\u2026"
-                    bot.needsYou -> "Waiting for you"
-                    else -> null
-                }
-                if (status != null) {
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
+            val waiting = bots.tasksNeedingYou
+            Box {
+                IconBtn(AppIcons.Menu, if (waiting > 0) "Open the menu, ${needYouLine(waiting)}" else "Open the menu", onMenu, iconSize = Dims.icon)
+                if (waiting > 0) StatusDot(Accents.warning, Modifier.align(Alignment.TopEnd).padding(S.sm))
             }
-            if (bot != null) AppIcon(AppIcons.ChevronDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
+            Row(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = S.xs)
+                    .clip(RoundedCornerShape(Dims.fieldRadius))
+                    .clickable(enabled = bot != null, role = Role.Button, onClickLabel = "Bot menu", onClick = onTitle)
+                    .padding(horizontal = S.xs, vertical = S.xs),
+                horizontalArrangement = Arrangement.spacedBy(S.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (bot != null) BotAvatar(bot.name, size = Dims.avatarTopBar)
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(
+                        bot?.name ?: "Tiny Agents",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val status = when {
+                        bot == null -> null
+                        bot.replying -> "Replying\u2026"
+                        bot.needsYou -> "Waiting for you"
+                        else -> null
+                    }
+                    if (status != null) {
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (bot?.needsYou == true) Accents.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (bot != null) AppIcon(AppIcons.ChevronDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconSmall)
+            }
         }
+        HairlineDivider()
     }
 }
 

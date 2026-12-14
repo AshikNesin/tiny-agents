@@ -217,7 +217,7 @@ class TaskFrictionsTest {
                 }
             }
         }
-        for (label in listOf("Add as my own to-do", "Keep watching")) {
+        for (label in listOf("Auto", "Watch", "To-do")) {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
             assertFalse("$label is cut off", layouts.single().hasVisualOverflow)
