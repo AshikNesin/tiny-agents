@@ -62,6 +62,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -144,7 +145,7 @@ class WireFixturesTest {
         val bots = parsed<List<BotListEntry>>("get-bots")
         assertEquals(listOf("Echo", "Pinned"), bots.map { it.name })
         val echo = bots[0]
-        assertEquals("Echo: hello", echo.lastMessagePreview)
+        assertEquals("**Hourly check** Echo: [Routine \"Hourly check\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand", echo.lastMessagePreview)
         assertEquals("test-model", echo.modelId)
         assertEquals(now, echo.lastActivityAt)
         assertEquals(now, bots[1].pinnedAt)
@@ -164,14 +165,14 @@ class WireFixturesTest {
     @Test
     fun `the chat stream snapshot and history pages parse`() {
         val snapshot = parsed<BotStreamEvent.Snapshot>("get-bots-id-stream")
-        assertEquals(listOf(MessageRole.User, MessageRole.Assistant), snapshot.state.messages.map { it.role })
-        assertEquals(listOf("hello", "Echo: hello"), snapshot.state.messages.map { it.text })
+        assertEquals(listOf(MessageRole.User, MessageRole.Assistant, MessageRole.Assistant), snapshot.state.messages.map { it.role })
+        assertEquals(listOf("hello", "Echo: hello"), snapshot.state.messages.take(2).map { it.text })
         assertEquals("wire-turn-0002", snapshot.state.messages[0].requestId)
         assertEquals("test-model", snapshot.state.messages[1].model)
         assertEquals(now, snapshot.state.messages[1].createdAt)
 
         val page = parsed<ChatPage>("get-bots-id-messages")
-        assertEquals(listOf("hello"), page.messages.map { it.text })
+        assertEquals(listOf("hello", "Echo: hello"), page.messages.map { it.text })
         assertEquals(snapshot.state.messages[0].id, page.messages[0].id)
     }
 
@@ -334,7 +335,7 @@ class WireFixturesTest {
         assertEquals(1, pulls.ahead)
         val pull = pulls.active!!
         assertEquals(1, pull.number)
-        assertTrue(pull.draft)
+        assertFalse(pull.draft)
         assertEquals("off", pull.loopStatus)
         assertEquals(listOf("squash", "merge"), pull.mergeMethods)
         assertEquals("failure", pull.checks.single().state)
@@ -515,7 +516,7 @@ class WireFixturesTest {
             ),
             "get-bots-id-browser" to setOf("$.profile"),
             "get-bots-id-computer" to setOf("$.profile"),
-            "get-bots-id-stream" to setOf("$.state.cursor"),
+            "get-bots-id-stream" to setOf("$.state.cursor", "$.state.messages[].posted"),
             "get-browser" to setOf("$.browsers[].bots[].id"),
             "get-capabilities" to setOf(
                 "$.capabilities[].auto", "$.capabilities[].cataloged", "$.capabilities[].description", "$.capabilities[].kind",
@@ -571,13 +572,15 @@ class WireFixturesTest {
             "get-notifications-settings" to setOf("$.settings.throttle"),
             "get-notifications-status" to setOf("$.channel"),
             "get-people" to setOf("$.guests[].createdAt"),
-            "get-routines" to setOf("$[].createdAt", "$[].hasHook", "$[].messageRate", "$[].progress", "$[].updatedAt"),
+            "get-routines" to setOf(
+                "$[].action", "$[].check", "$[].createdAt", "$[].ends", "$[].hasHook", "$[].lastCheckedAt", "$[].model",
+                "$[].progress", "$[].request", "$[].runCount", "$[].timeZone", "$[].tools", "$[].tz", "$[].updatedAt",
+            ),
             "get-routines-id-runs" to setOf(
-                "$.runs[].conversationId", "$.runs[].messages", "$.runs[].requestId",
-                "$.runs[].startedAt", "$.runs[].submittedAt", "$.runs[].tokens",
+                "$.runs[].conversationId", "$.runs[].requestId", "$.runs[].startedAt", "$.runs[].tokens",
             ),
             "get-skills" to setOf("$[].createdAt", "$[].updatedAt"),
-            "get-artifacts" to setOf("$[].slug", "$[].createdAt"),
+            "get-artifacts" to setOf("$[].slug", "$[].createdAt", "$[].preview"),
             "get-bots-id-artifacts-artifactid" to setOf(
                 "$.slug", "$.createdAt", "$.updatedAt", "$.versions[].title", "$.versions[].createdAt",
             ),
