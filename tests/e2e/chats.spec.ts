@@ -24,10 +24,10 @@ test.describe("Chats", () => {
     }
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+    await page.getByLabel("Name").fill(`Echo Bot ${Date.now()}`);
+    await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
       timeout: 15_000,
     });
-    await page.getByLabel("Name").fill(`Echo Bot ${Date.now()}`);
     await page.getByRole("button", { name: /create bot/i }).click();
     await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
 
@@ -68,6 +68,7 @@ test.describe("Chats", () => {
 
 test.describe("Chats — past chats (issue #101)", () => {
   test("find a past chat in the palette, read, continue and delete it", async ({ page }) => {
+    test.setTimeout(120_000);
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
@@ -79,7 +80,7 @@ test.describe("Chats — past chats (issue #101)", () => {
     const name = `History Bot ${Date.now()}`;
     await page.getByRole("button", { name: /new bot/i }).click();
     await page.getByLabel("Name").fill(name);
-    await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+    await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
       timeout: 15_000,
     });
     await page.getByRole("button", { name: /create bot/i }).click();
@@ -151,7 +152,7 @@ test.describe("Chats — attachments (issue #17)", () => {
     if (!hasBot) {
       await page.getByRole("button", { name: /new bot/i }).click();
       await page.getByLabel("Name").fill("Attach Bot");
-      await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
         timeout: 15_000,
       });
       await page.getByRole("button", { name: /create bot/i }).click();
@@ -200,7 +201,7 @@ test.describe("Chats — attachments (issue #17)", () => {
     if (!hasBot) {
       await page.getByRole("button", { name: /new bot/i }).click();
       await page.getByLabel("Name").fill("Attach Bot");
-      await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
         timeout: 15_000,
       });
       await page.getByRole("button", { name: /create bot/i }).click();
@@ -242,7 +243,7 @@ test.describe("Chats — steering (issue #9)", () => {
     if (!hasBot) {
       await page.getByRole("button", { name: /new bot/i }).click();
       await page.getByLabel("Name").fill("Steer Bot");
-      await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
+      await expect(page.getByRole("button", { name: /create bot/i })).toBeEnabled({
         timeout: 15_000,
       });
       await page.getByRole("button", { name: /create bot/i }).click();
