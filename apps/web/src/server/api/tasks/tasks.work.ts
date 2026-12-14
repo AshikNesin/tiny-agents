@@ -23,7 +23,7 @@ import { trustOf } from "../../../shared/autonomy";
 import { taskReportRequestId, taskReportText } from "../../../shared/task-report";
 import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
-import { complexWorker } from "../code/code.bots";
+import { preferredWorker } from "../code/code.bots";
 import { conversationBot, ownerBot, type ConversationOwner } from "../bots/bots.owner";
 import { createBot, getBot } from "../bots/bots.service";
 import { rememberApproval, withPickedTools, type ApprovalChoice } from "../bots/chats.service";
@@ -668,26 +668,24 @@ export async function taskConversationOwner(
 }
 
 function codeGuidance(engine: CodeEngine): string {
-  const worker = complexWorker();
   if (engine === "here") {
     return (
-      ` When the task needs a code change, start it with code_start and keep the default ` +
-      `worker: the owner wants this one done here.`
+      ` When the task needs a code change, start it with code_start and do not pass a worker: ` +
+      `the owner wants this one done here, and code_start runs it here.`
     );
   }
-  if (engine === "t3") {
-    return worker
-      ? ` When the task needs a code change, start it with code_start and pass worker ` +
-          `"${worker}": the owner wants this one done in T3 Code.`
-      : ` The owner wants code changes for this task done in T3 Code, but T3 Code cannot be ` +
-          `reached now. Do the change with code_start's default worker and tell the owner it ` +
-          `ran here instead.`;
+  const reachable = preferredWorker() !== undefined;
+  if (engine === "t3" && !reachable) {
+    return (
+      ` The owner wants code changes for this task done in T3 Code, but T3 Code cannot be ` +
+      `reached now. Do the change with code_start's default worker and tell the owner it ` +
+      `ran here instead.`
+    );
   }
-  if (!worker) return "";
+  if (!reachable) return "";
   return (
-    ` When the task needs a code change, start it with code_start. Keep the default worker for ` +
-    `a small, clear change. Pass worker "${worker}" when the change spans many files, needs ` +
-    `investigation first, or will run long. The coding result arrives in this thread.`
+    ` When the task needs a code change, start it with code_start and do not pass a worker: ` +
+    `it runs in T3 Code. The coding result arrives in this thread.`
   );
 }
 

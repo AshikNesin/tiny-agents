@@ -69,12 +69,12 @@ val DISMISS_REASONS = listOf("Not relevant", "Already done", "Not now")
 data class CodeEngine(val key: String, val label: String, val hint: String)
 
 val CODE_ENGINES = listOf(
-    CodeEngine("auto", "Bot picks", "Small changes here, big ones in T3 Code."),
+    CodeEngine("auto", "Default (T3 Code)", "Code changes run in T3 Code, or here when it cannot be reached."),
     CodeEngine("here", "Here", "Every code change for this task runs here."),
     CodeEngine("t3", "T3 Code", "Every code change runs in T3 Code, or here when it cannot be reached."),
 )
 
-fun codeEngineLabel(key: String): String = CODE_ENGINES.firstOrNull { it.key == key }?.label ?: "Bot picks"
+fun codeEngineLabel(key: String): String = CODE_ENGINES.firstOrNull { it.key == key }?.label ?: "Default (T3 Code)"
 
 fun replyHint(task: OwnerTask): String {
     val bot = task.botName ?: "the bot"

@@ -103,7 +103,7 @@ that the code alone cannot show.
 | 0085 | [A custom endpoint is connected by its URL and key](0085-a-custom-endpoint-is-connected-by-url-and-key.md)                                                  | accepted (amends 0016)                                         |
 | 0086 | [Routines run on a one-minute tick, in their own time zone, and post into the bot's chat](0086-routines-run-on-a-one-minute-tick-and-post-into-the-chat.md) | accepted (supersedes part of 0031)                             |
 | 0087 | [A thread may work in the project's checkout instead of a worktree](0087-a-thread-may-work-in-the-project-checkout.md)                                      | accepted (amends 0021, 0039)                                   |
-| 0088 | [A task is handed work with its own thread](0088-a-task-is-handed-work-with-its-own-thread.md)                                                              | accepted                                                       |
+| 0088 | [A task is handed work with its own thread](0088-a-task-is-handed-work-with-its-own-thread.md)                                                              | accepted (amended by 0100)                                     |
 | 0089 | [Home is the landing page, and a task has a page with its code inline](0089-home-is-the-landing-page-and-a-task-has-a-page.md)                              | accepted (builds on 0088)                                      |
 | 0090 | [A bot checks in on its own and suggests work](0090-bots-check-in-and-suggest-work.md)                                                                      | accepted (builds on 0088)                                      |
 | 0091 | [Home is the one list of open work](0091-home-is-the-one-list-of-open-work.md)                                                                              | accepted (builds on 0089)                                      |
@@ -115,6 +115,7 @@ that the code alone cannot show.
 | 0097 | [A task's thread is drawn by the chat's own transcript and composer](0097-a-task-thread-is-drawn-by-the-chat.md)                                            | accepted (amends 0088, 0089)                                   |
 | 0098 | [The Code app, the Routines and Traces pages, past chats and the bot's tool settings are removed](0098-remove-the-old-surfaces.md)                          | accepted (amends 0039, 0074, 0086, 0093, 0097)                 |
 | 0099 | [An artifact opens beside the conversation, and the URL names it](0099-an-artifact-opens-beside-the-conversation.md)                                        | accepted (builds on 0053, 0083, 0097)                          |
+| 0100 | [Code work goes to T3 Code by default](0100-code-work-goes-to-t3-code-by-default.md)                                                                        | accepted (amends 0088, 0095)                                   |
 | G4   | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md)                                                            | accepted (groot)                                               |
 | G5   | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)                                                                         | accepted (groot; the same decision as 0044)                    |
 

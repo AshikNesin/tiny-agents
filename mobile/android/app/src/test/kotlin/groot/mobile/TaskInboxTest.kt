@@ -52,7 +52,7 @@ class TaskInboxTest {
     fun `the code engines match the server's and fall back to the bot's pick`() {
         assertEquals(listOf("auto", "here", "t3"), CODE_ENGINES.map { it.key })
         assertEquals("T3 Code", codeEngineLabel("t3"))
-        assertEquals("Bot picks", codeEngineLabel("cloud"))
+        assertEquals("Default (T3 Code)", codeEngineLabel("cloud"))
     }
 
     @Test

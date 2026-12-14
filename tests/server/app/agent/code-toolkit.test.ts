@@ -136,6 +136,19 @@ describe("code toolkit", () => {
     );
   });
 
+  it("passes on what the store says the owner must hear about a start", async () => {
+    const { store } = fakeStore();
+    const start = store.start;
+    store.start = async (input) => {
+      const started = await start(input);
+      return "error" in started ? started : { ...started, notice: "Tell the owner." };
+    };
+    const result = await run(store, "code_start", { goal: "x" });
+    expect(result?.text).toBe(
+      'Native started "fix-login" (pi:cH) in acme/web, branch ta/fix-login. Link: /code/t/pi%3AcH. The result arrives here as "Reply from Native"; do not poll. Tell the owner.',
+    );
+  });
+
   it("starts on a named worker with a model, and says when the worker does not exist", async () => {
     const { store, calls } = fakeStore();
     const result = await run(store, "code_start", { goal: "x", worker: "amp", model: "m1" });
