@@ -5,18 +5,30 @@ interface BotAvatarProps {
   className?: string;
 }
 
-function avatarUrl(name: string): string {
-  return `https://api.dicebear.com/10.x/gaze/svg?seed=${encodeURIComponent(name)}`;
+function hueOf(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
+  return hash;
 }
 
 export function BotAvatar({ name, className }: BotAvatarProps) {
+  const tint = `oklch(0.66 0.15 ${hueOf(name)})`;
+  const initial = [...name.trim()][0]?.toUpperCase() ?? "?";
   return (
-    <img
-      src={avatarUrl(name)}
-      alt=""
+    <span
       aria-hidden
-      loading="lazy"
-      className={cn("shrink-0 rounded-full bg-muted", className ?? "size-11")}
-    />
+      data-slot="bot-avatar"
+      style={{
+        backgroundColor: `color-mix(in oklab, ${tint} 20%, transparent)`,
+        color: `color-mix(in oklab, ${tint} 65%, var(--foreground))`,
+        containerType: "size",
+      }}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-[28%] font-medium select-none",
+        className ?? "size-11",
+      )}
+    >
+      <span className="text-[52cqw] leading-none">{initial}</span>
+    </span>
   );
 }

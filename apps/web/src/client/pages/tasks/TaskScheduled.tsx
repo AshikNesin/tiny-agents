@@ -9,9 +9,10 @@ import type { Routine, RoutineHook, RoutineRun } from "../../../shared/api/routi
 import { errorMessage } from "../../lib/errors";
 import { useRoutineMutations, useRoutines } from "../../queries/routines";
 import { HookUrlDialog } from "./schedule/HookUrlDialog";
-import { RoutineCard } from "./schedule/RoutineCard";
+import { RoutineRow } from "./schedule/RoutineRow";
 import { RoutineEditor } from "./schedule/RoutineEditor";
 import { RecentRuns } from "./schedule/RoutineRunLists";
+import { ROW_LIST, SectionLabel } from "./task-ui";
 
 function scheduledFor(routines: Routine[] | undefined, botId: string | null): Routine[] {
   return (routines ?? []).filter(
@@ -107,29 +108,26 @@ export function TaskScheduled({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => openEditor(null)}>
-          <Plus className="size-4" />
-          New schedule
-        </Button>
-      </div>
-
-      {routines.length === 0 ? (
-        <EmptyState
-          icon={CalendarClock}
-          title="Nothing is scheduled"
-          description="Work a bot does on a schedule, or when a webhook is called, shows here."
-        />
-      ) : (
-        <ul
-          role="list"
-          aria-label="Scheduled work"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-        >
-          {routines.map((routine) => (
-            <li key={routine.id} className="min-w-0 list-none">
-              <RoutineCard
+    <div className="space-y-6">
+      <section aria-label="Schedules">
+        <div className="flex items-center justify-between gap-2">
+          <SectionLabel label="Schedules" count={routines.length} />
+          <Button variant="ghost" size="sm" className="mb-1.5" onClick={() => openEditor(null)}>
+            <Plus />
+            New schedule
+          </Button>
+        </div>
+        {routines.length === 0 ? (
+          <EmptyState
+            icon={CalendarClock}
+            title="Nothing is scheduled"
+            description="Work a bot does on a schedule, or when a webhook is called, shows here."
+          />
+        ) : (
+          <ul role="list" aria-label="Scheduled work" className={ROW_LIST}>
+            {routines.map((routine) => (
+              <RoutineRow
+                key={routine.id}
                 routine={routine}
                 busy={busyId === routine.id}
                 onEdit={() => openEditor(routine)}
@@ -145,10 +143,10 @@ export function TaskScheduled({
                   )
                 }
               />
-            </li>
-          ))}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </section>
 
       {runs.length > 0 && <RecentRuns runs={runs} />}
 

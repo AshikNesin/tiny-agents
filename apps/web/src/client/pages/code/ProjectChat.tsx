@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { MessagesSquare, PanelRight } from "lucide-react";
-import { EmptyState } from "@groot/ui";
+import { PanelRight } from "lucide-react";
+import { ErrorState } from "@groot/ui";
 import { Button } from "@groot/ui/button";
 import { cn } from "@groot/ui/lib/utils";
 import { ChatPane } from "../../components/ChatPane";
@@ -37,10 +37,7 @@ function ThreadsToggle({
     <Button
       variant="ghost"
       size="icon-sm"
-      className={cn(
-        "text-muted-foreground hover:text-foreground relative",
-        pressed && "bg-accent text-foreground",
-      )}
+      className={cn("text-muted-foreground relative", pressed && "bg-muted text-foreground")}
       onClick={onToggle}
       aria-pressed={pressed}
       aria-label={needs > 0 ? `Threads, ${needs} need you` : "Threads"}
@@ -54,13 +51,7 @@ function ThreadsToggle({
   );
 }
 
-export function ProjectChat({
-  projectId,
-  onOpenMenu,
-}: {
-  projectId: string;
-  onOpenMenu: () => void;
-}) {
+export function ProjectChat({ projectId }: { projectId: string }) {
   const chat = useResource(
     codeKeys.projectChat(projectId),
     () => projectsApi.openChat({ params: { project: projectId } }),
@@ -97,13 +88,7 @@ export function ProjectChat({
   }, [opened, adoptBot, refreshBots]);
 
   if (loadError) {
-    return (
-      <EmptyState
-        icon={MessagesSquare}
-        title="The project chat is not open"
-        description={loadError}
-      />
-    );
+    return <ErrorState title="The project chat is not open" description={loadError} />;
   }
   if (!bot) {
     return (
@@ -121,7 +106,6 @@ export function ProjectChat({
           models={models}
           canAnswer={canAnswer}
           onEditBot={() => void openEditBot(bot.id)}
-          onOpenMenu={onOpenMenu}
           headerActions={<ThreadsToggle projectId={projectId} pressed={shown} onToggle={toggle} />}
         />
       </div>
@@ -156,13 +140,7 @@ export function OpenProjectChat() {
   }, [opened, adoptBot]);
 
   if (loadError) {
-    return (
-      <EmptyState
-        icon={MessagesSquare}
-        title="The project chat is not open"
-        description={loadError}
-      />
-    );
+    return <ErrorState title="The project chat is not open" description={loadError} />;
   }
   if (!opened) {
     return (

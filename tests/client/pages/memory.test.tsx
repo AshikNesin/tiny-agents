@@ -148,15 +148,23 @@ describe("MemoryPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await waitFor(() => expect(screen.getByText("Shared across all bots")).toBeInTheDocument());
+    const sharedRow = await screen.findByRole("button", { name: /^USER\.md/ });
+    expect(sharedRow).toHaveTextContent("18 / 1,800");
+    expect(screen.getByRole("heading", { name: "Shared" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Helper Bot" })).toBeInTheDocument();
+    expect(screen.getByText("topics/deploy.md")).toBeInTheDocument();
+    expect(screen.getByText("1 topic")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("- Lives in Chennai")).not.toBeInTheDocument();
+
+    await user.click(sharedRow);
+    await user.click(screen.getByRole("button", { name: /^MEMORY\.md/ }));
     expect(screen.getByDisplayValue("- Lives in Chennai")).toBeInTheDocument();
     expect(screen.getByDisplayValue("- Uses pnpm")).toBeInTheDocument();
-    expect(screen.getByText("topics/deploy.md")).toBeInTheDocument();
 
     const userBox = screen.getByLabelText("USER.md");
     await user.clear(userBox);
     await user.type(userBox, "- Lives in Bengaluru");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(within(sharedRow.closest("li")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(screen.getByDisplayValue("- Lives in Bengaluru")).toBeInTheDocument(),
@@ -198,7 +206,8 @@ describe("MemoryPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await waitFor(() => expect(screen.getByLabelText("History for USER.md")).toBeInTheDocument());
+    await user.click(await screen.findByRole("button", { name: /^USER\.md/ }));
+    expect(screen.getByDisplayValue("- New note")).toBeInTheDocument();
     await user.click(screen.getByLabelText("History for USER.md"));
 
     const dialog = await screen.findByRole("dialog");

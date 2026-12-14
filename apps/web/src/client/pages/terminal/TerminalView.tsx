@@ -217,7 +217,7 @@ export function TerminalView({
     >
       <div
         ref={hostRef}
-        className="h-full w-full overflow-hidden px-2 pt-1.5 pb-1"
+        className="h-full w-full overflow-hidden px-3 py-2 sm:px-4"
         onMouseDown={() => terminalRef.current?.focus()}
         onContextMenu={(event) => {
           event.preventDefault();
@@ -280,17 +280,16 @@ export function TerminalView({
 
       {waiting && connection !== "closed" && (
         <span
-          className="text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 text-sm"
+          className="text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-sm"
           aria-live="polite"
           data-testid={`terminal-connecting-${name}`}
         >
-          <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground" />
-          Connecting to sandbox…
+          <span className="shimmer-text">Connecting to sandbox…</span>
         </span>
       )}
       {connection === "reconnecting" && (
         <span
-          className="bg-background/90 text-muted-foreground pointer-events-none absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full px-3 py-1 text-xs ring-1 ring-border"
+          className="bg-background text-muted-foreground pointer-events-none absolute top-2 left-1/2 z-10 flex h-7 -translate-x-1/2 items-center gap-2 rounded-lg border px-2.5 text-xs"
           aria-live="polite"
           data-testid={`terminal-reconnecting-${name}`}
         >
@@ -322,7 +321,7 @@ export function TerminalView({
       )}
       {sizeBadge && active && (
         <span
-          className="bg-background/90 pointer-events-none absolute right-3 bottom-3 z-10 rounded-md px-2 py-0.5 font-mono text-xs text-muted-foreground tabular-nums ring-1 ring-border"
+          className="bg-background pointer-events-none absolute right-3 bottom-3 z-10 rounded-md border px-2 py-0.5 font-mono text-xs text-muted-foreground tabular-nums"
           data-testid={`terminal-size-${name}`}
         >
           {sizeBadge.cols}×{sizeBadge.rows}

@@ -1,12 +1,39 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ExternalLink } from "lucide-react";
+import { ExternalLink, GitPullRequest } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { EmptyState } from "@groot/ui/empty-state";
+import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { NavButton } from "../../components/shell/NavButton";
 import { usePullReview } from "../../lib/code/reviews";
 import { ReviewFindings } from "../code/ReviewFindings";
 import { ReviewVerdictButtons, decidesOn } from "./ReviewVerdict";
-import { BackHeader } from "./BackHeader";
+
+function Frame({
+  title,
+  context,
+  actions,
+  children,
+}: {
+  title: string;
+  context?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+        <NavButton />
+        <h1 className="min-w-0 truncate text-sm font-medium">{title}</h1>
+        {context}
+        <span className="flex-1" />
+        {actions}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-16 sm:px-6">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export function ReviewTask() {
   const { reviewId = "" } = useParams();
@@ -16,60 +43,64 @@ export function ReviewTask() {
 
   if (!review) {
     return (
-      <div className="flex h-full items-center justify-center p-6">
+      <Frame title="Review">
         {error ? (
-          <EmptyState
-            icon={Check}
+          <ErrorState
             title="This review is gone"
             description={error}
             action={
-              <Button variant="outline" render={<Link to="/tasks" />}>
+              <Button variant="outline" size="sm" render={<Link to="/tasks" />}>
                 Back to Home
               </Button>
             }
           />
         ) : (
-          <p className="text-muted-foreground text-sm">Loading…</p>
+          <EmptyState icon={GitPullRequest} title="Opening the review" />
         )}
-      </div>
+      </Frame>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <BackHeader
-        actions={
-          decidesOn(review) && (
-            <ReviewVerdictButtons review={review} onSent={() => navigate("/tasks")} />
-          )
-        }
-      >
-        <h1 className="truncate text-sm font-medium">{review.title}</h1>
-        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-          <span>
-            {review.repo}#{review.number} by {review.author}
-          </span>
-          <a
-            href={review.url}
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-foreground inline-flex items-center gap-1 underline"
+    <Frame
+      title={review.title}
+      context={
+        <span className="text-muted-foreground shrink-0 text-xs max-sm:hidden">
+          {review.repo}#{review.number} by {review.author}
+        </span>
+      }
+      actions={
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            render={
+              <a
+                href={review.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Open on GitHub"
+                title="Open on GitHub"
+              />
+            }
           >
-            Open on GitHub <ExternalLink className="size-3" aria-hidden />
-          </a>
-        </p>
-      </BackHeader>
-      <div className="mx-auto w-full max-w-3xl min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        <ReviewFindings
-          review={review}
-          focused={focused}
-          busy={deciding}
-          onFocus={(id) => setFocused((current) => (current === id ? null : id))}
-          onRun={runAgentReview}
-          onAdd={(finding) => decide(finding, "add")}
-          onDismiss={(finding) => decide(finding, "dismiss")}
-        />
-      </div>
-    </div>
+            <ExternalLink />
+          </Button>
+          {decidesOn(review) && (
+            <ReviewVerdictButtons review={review} onSent={() => navigate("/tasks")} />
+          )}
+        </>
+      }
+    >
+      <ReviewFindings
+        review={review}
+        focused={focused}
+        busy={deciding}
+        onFocus={(id) => setFocused((current) => (current === id ? null : id))}
+        onRun={runAgentReview}
+        onAdd={(finding) => decide(finding, "add")}
+        onDismiss={(finding) => decide(finding, "dismiss")}
+      />
+    </Frame>
   );
 }

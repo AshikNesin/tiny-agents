@@ -131,8 +131,8 @@ describe("ComputerPage", () => {
       ]),
     );
     mount();
-    expect(await screen.findByTestId("computer-tab-shared")).toHaveTextContent("Shared2 bots");
-    expect(screen.getByTestId("computer-tab-bot-b3")).toHaveTextContent("Scoutown desktop");
+    expect(await screen.findByTestId("computer-tab-shared")).toHaveTextContent("Shared 2 bots");
+    expect(screen.getByTestId("computer-tab-bot-b3")).toHaveTextContent("Scout own desktop");
     await connected();
     expect(api.tickets("shared")).not.toHaveLength(0);
     expect(fakes.rfbs[0]!.url).toEqual(
@@ -204,6 +204,7 @@ describe("ComputerPage", () => {
       "href",
       "/settings/features",
     );
-    expect(screen.queryByTestId("computer-region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Desktops" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("computer-page-reset")).not.toBeInTheDocument();
   });
 });

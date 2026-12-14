@@ -1,7 +1,7 @@
 import { PaneTabs } from "../../components/PaneTabs";
 import { useMemo, useState } from "react";
-import { MessageSquarePlus } from "lucide-react";
-import { Badge, Button, metaLabelClass, monoClass } from "@groot/ui";
+import { Plus } from "lucide-react";
+import { Button, metaLabelClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { relativeTime } from "../../lib/bot-groups";
 import { Markdown } from "../../lib/markdown";
@@ -21,20 +21,6 @@ const TABS: Array<{ id: Audience; label: string }> = [
 ];
 
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-
-function Avatar({ login, bot }: { login: string; bot: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-medium uppercase",
-        bot ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
-      )}
-    >
-      {login.replace(/\[bot\]$/, "").slice(0, 1)}
-    </span>
-  );
-}
 
 const LONG = 700;
 
@@ -71,18 +57,15 @@ function CommentBody({ text }: { text: string }) {
 
 function CommentByline({ author, bot, at }: { author: string; bot: boolean; at: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs">
-      <Avatar login={author} bot={bot} />
+    <div className="flex min-w-0 items-baseline gap-2 text-xs">
       <span className="truncate font-medium">{author.replace(/\[bot\]$/, "")}</span>
-      {bot && (
-        <Badge variant="secondary" className="px-1.5 text-[10px]">
-          Bot
-        </Badge>
-      )}
+      {bot && <span className="text-muted-foreground shrink-0">bot</span>}
       <span className="text-muted-foreground shrink-0">{relativeTime(at)}</span>
     </div>
   );
 }
+
+const PILL = "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium";
 
 export function PullComments({ pr, onAttach }: { pr: PullView; onAttach(text: string): void }) {
   const all = useMemo(() => prComments(pr), [pr]);
@@ -112,7 +95,7 @@ export function PullComments({ pr, onAttach }: { pr: PullView; onAttach(text: st
           {audience === "bot" ? "No comments from bots." : "No comments from people."}
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-border divide-y">
           {shown.map((c) => (
             <CommentCard key={c.id} comment={c} autofix={pr.autofix} onAttach={onAttach} />
           ))}
@@ -133,18 +116,22 @@ function CommentBadges({ comment: c, autofix }: { comment: PrComment; autofix: b
   return (
     <>
       {c.verdict && (
-        <Badge variant={c.verdict === "approved" ? "secondary" : "outline"}>
+        <span
+          className={cn(
+            PILL,
+            c.verdict === "approved" ? "bg-success/15 text-success" : "bg-warning/15 text-warning",
+          )}
+        >
           {c.verdict === "approved" ? "Approved" : "Changes requested"}
-        </Badge>
+        </span>
       )}
       {c.ignored && autofix && (
-        <Badge
-          variant="outline"
-          className="text-muted-foreground"
+        <span
+          className={cn(PILL, "bg-muted text-muted-foreground")}
           title="Auto-fix takes instructions only from you and trusted bots. Attach it to ask the agent."
         >
           Auto-fix skips
-        </Badge>
+        </span>
       )}
     </>
   );
@@ -161,12 +148,7 @@ function CommentCard({
 }) {
   const settled = c.where && (c.where.resolved || c.where.outdated);
   return (
-    <li
-      className={cn(
-        "border-border min-w-0 space-y-2 rounded-lg border p-3",
-        settled && "opacity-70",
-      )}
-    >
+    <li className={cn("min-w-0 space-y-1.5 py-3", settled && "opacity-70")}>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <CommentByline author={c.author} bot={c.bot} at={c.createdAt} />
@@ -181,20 +163,20 @@ function CommentCard({
             title="Add to the message"
             className="text-muted-foreground"
           >
-            <MessageSquarePlus />
+            <Plus />
           </Button>
         )}
       </div>
       {c.where && (
-        <p className={cn("text-muted-foreground flex items-center gap-2 text-xs", monoClass)}>
-          <span className="truncate">
+        <p className="text-muted-foreground flex items-center gap-2 text-xs">
+          <span className="truncate font-mono">
             {c.where.path}
             {c.where.line ? `:${c.where.line}` : ""}
           </span>
           {c.where.resolved ? (
-            <span className="shrink-0 font-sans">Resolved</span>
+            <span className="shrink-0">Resolved</span>
           ) : c.where.outdated ? (
-            <span className="shrink-0 font-sans">Outdated</span>
+            <span className="shrink-0">Outdated</span>
           ) : null}
         </p>
       )}

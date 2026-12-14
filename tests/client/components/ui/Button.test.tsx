@@ -25,7 +25,7 @@ describe("Button", () => {
     );
     const docs = screen.getByRole("link", { name: "Docs" });
     expect(docs).toHaveAttribute("href", "/docs");
-    expect(docs).toHaveClass("border-border");
+    expect(docs).toHaveClass("border-input");
     const help = screen.getByRole("link", { name: "Help" });
     expect(help).toHaveClass("h-7");
     expect(screen.queryByRole("button")).toBeNull();

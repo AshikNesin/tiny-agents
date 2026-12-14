@@ -1,40 +1,26 @@
-import { Card, CardContent } from "@groot/ui/card";
-import { DataField, DataFields } from "@groot/ui/display";
-import { Text } from "@groot/ui/typography";
+import { settingsRowClass, settingsRowsClass } from "@groot/ui/list-row";
+import { cn } from "@groot/ui/lib/utils";
 import { useAuthStore } from "@groot/shell/store/auth";
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className={cn(settingsRowClass, "flex items-center justify-between gap-6")}>
+      <dt className="text-sm font-medium">{label}</dt>
+      <dd className="min-w-0 truncate text-sm text-muted-foreground">{children}</dd>
+    </div>
+  );
+}
 
 export function AccountSettings() {
   const user = useAuthStore((state) => state.user);
   if (!user) return null;
 
   const name = user.name?.trim();
-  const initial = (name || user.email)[0]?.toUpperCase() ?? "?";
 
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground">
-          {initial}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate font-medium">{name || user.email}</p>
-          {name && (
-            <Text variant="meta" className="block truncate">
-              {user.email}
-            </Text>
-          )}
-        </div>
-      </CardContent>
-      <CardContent className="border-t pt-4">
-        <DataFields columns={2}>
-          <DataField label="Name">
-            {name || <span className="text-muted-foreground">Not set</span>}
-          </DataField>
-          <DataField label="Email" valueClassName="truncate">
-            {user.email}
-          </DataField>
-        </DataFields>
-      </CardContent>
-    </Card>
+    <dl className={settingsRowsClass}>
+      <Row label="Name">{name || "Not set"}</Row>
+      <Row label="Email">{user.email}</Row>
+    </dl>
   );
 }

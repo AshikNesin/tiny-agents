@@ -52,36 +52,6 @@ export function documentTitle(pathname: string, bots: readonly BotListEntry[]): 
   return `${count > 0 ? `(${count}) ` : ""}${label ? `${label} · ` : ""}${APP_NAME}`;
 }
 
-export function railBots(
-  bots: readonly BotListEntry[],
-  activeId: string | null,
-  limit = 8,
-): { shown: BotListEntry[]; hiddenWaiting: number } {
-  const rank = (bot: BotListEntry) => {
-    const { waiting, replying, unread } = attentionOf(bot);
-    return waiting > 0
-      ? 0
-      : replying
-        ? 1
-        : unread
-          ? 2
-          : bot.id === activeId
-            ? 3
-            : bot.pinnedAt
-              ? 4
-              : 5;
-  };
-  const relevant = bots
-    .map((bot, index) => ({ bot, index, rank: rank(bot) }))
-    .filter((entry) => entry.rank < 5)
-    .sort((a, b) => a.rank - b.rank || a.index - b.index);
-  const shown = relevant.slice(0, limit).map((entry) => entry.bot);
-  const hiddenWaiting = relevant
-    .slice(limit)
-    .reduce((sum, { bot }) => sum + attentionOf(bot).waiting, 0);
-  return { shown, hiddenWaiting };
-}
-
 const FAVICON_BASE = `<rect width="64" height="64" rx="14" fill="#050505"/><path fill="#fcfcfc" d="M23 14h16a12 12 0 0 1 12 12v6a12 12 0 0 1-12 12H29l-11 8v-9.09A12 12 0 0 1 11 32v-6a12 12 0 0 1 12-12z"/><rect x="24" y="22" width="6" height="12" rx="3" fill="#050505"/><rect x="36" y="22" width="6" height="12" rx="3" fill="#050505"/>`;
 
 export const BADGED_FAVICON = `data:image/svg+xml,${encodeURIComponent(

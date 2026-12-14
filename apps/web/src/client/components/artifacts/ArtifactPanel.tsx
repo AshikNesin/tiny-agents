@@ -1,19 +1,7 @@
 import { useState } from "react";
-import { Copy, Download, ExternalLink, History, Pencil, X } from "lucide-react";
+import { Copy, Download, ExternalLink, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Button,
-  Card,
-  CardTitle,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@groot/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui";
 import type { ArtifactDetail, ArtifactVersion } from "../../../shared/api/artifacts";
 import { artifactRawUrl } from "../../lib/artifacts-api";
 import {
@@ -37,12 +25,18 @@ import { useArtifactPanel } from "../../store/artifacts";
 import { Textarea } from "@groot/ui/textarea";
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from "../ui/code-block";
 import { useHighlightedCode } from "../ui/hooks/use-highlighted-code";
+import { PaneTabs } from "../PaneTabs";
 import { ArtifactFrame } from "./ArtifactFrame";
 
 type View = "preview" | "source";
 
+const VIEW_TABS = [
+  { key: "preview", label: "Preview" },
+  { key: "source", label: "Source" },
+] as const;
+
 const PANEL_SIZING =
-  "fixed inset-0 z-40 bg-background xl:static xl:z-auto xl:h-full xl:w-[min(44rem,calc(100vw-42rem))] xl:shrink-0 xl:bg-transparent xl:p-2 xl:pl-0";
+  "border-border fixed inset-0 z-40 flex min-h-0 flex-col bg-background xl:static xl:z-auto xl:h-full xl:w-[min(44rem,calc(100vw-42rem))] xl:shrink-0 xl:border-l";
 
 const OP_LABEL: Record<ArtifactVersion["op"], string> = {
   create: "created",
@@ -121,127 +115,125 @@ function ArtifactPanelBody({
 
   return (
     <div className={PANEL_SIZING} data-testid="artifact-panel">
-      <Card size="sm" className="h-full min-h-0 gap-0 py-0 max-xl:rounded-none max-xl:ring-0">
-        <div className="border-border flex items-center gap-2 border-b px-2 py-1.5">
-          <CardTitle className="min-w-0 flex-1 truncate pl-1 text-sm">
-            {artifact?.title ?? "Artifact"}
-          </CardTitle>
-          {artifact && <VersionPicker artifact={artifact} seq={seq} onPick={onShow} />}
-          {!binary && (
-            <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-              <TabsList>
-                <TabsTrigger value="preview">Preview</TabsTrigger>
-                <TabsTrigger value="source">Source</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
-          {binary && artifact ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Download"
-              title="Download"
-              render={(linkProps) => (
-                <a {...linkProps} href={raw} download={artifact.name}>
-                  {linkProps.children}
-                </a>
-              )}
-            >
-              <Download />
-            </Button>
-          ) : (
-            version.status === "ready" &&
-            artifact && <PanelActions artifact={artifact} content={version.data.content} />
-          )}
-          {artifact && runsInFrame(artifact.kind) && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Open in new tab"
-              title="Open in new tab"
-              render={(linkProps) => (
-                <a {...linkProps} href={raw} target="_blank" rel="noopener noreferrer">
-                  {linkProps.children}
-                </a>
-              )}
-            >
-              <ExternalLink />
-            </Button>
-          )}
+      <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-3">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
+          {artifact?.title ?? "Artifact"}
+        </h2>
+        {!binary && (
+          <PaneTabs
+            label="Artifact view"
+            className="flex-none"
+            tabs={VIEW_TABS}
+            value={view}
+            onChange={setView}
+          />
+        )}
+        {artifact && <VersionPicker artifact={artifact} seq={seq} onPick={onShow} />}
+        {binary && artifact ? (
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={onClose}
-            aria-label="Close artifact"
-            title="Close artifact"
+            aria-label="Download"
+            title="Download"
+            render={(linkProps) => (
+              <a {...linkProps} href={raw} download={artifact.name}>
+                {linkProps.children}
+              </a>
+            )}
           >
-            <X />
+            <Download />
+          </Button>
+        ) : (
+          version.status === "ready" &&
+          artifact && <PanelActions artifact={artifact} content={version.data.content} />
+        )}
+        {artifact && runsInFrame(artifact.kind) && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Open in new tab"
+            title="Open in new tab"
+            render={(linkProps) => (
+              <a {...linkProps} href={raw} target="_blank" rel="noopener noreferrer">
+                {linkProps.children}
+              </a>
+            )}
+          >
+            <ExternalLink />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onClose}
+          aria-label="Close artifact"
+          title="Close artifact"
+        >
+          <X />
+        </Button>
+      </div>
+      {artifact && owner && seq !== artifact.headSeq && (
+        <div className="border-border text-muted-foreground flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs">
+          <span className="flex-1">
+            Viewing version {seq} of {artifact.headSeq}.
+          </span>
+          <Button size="xs" variant="outline" disabled={restore.isPending} onClick={doRestore}>
+            Restore as latest
           </Button>
         </div>
-        {artifact && owner && seq !== artifact.headSeq && (
-          <div className="bg-muted text-muted-foreground flex items-center gap-2 px-3 py-1.5 text-xs">
-            <History className="size-3.5" />
-            <span className="flex-1">
-              Viewing version {seq} of {artifact.headSeq}.
-            </span>
-            <Button size="xs" variant="secondary" disabled={restore.isPending} onClick={doRestore}>
-              Restore as latest
-            </Button>
-          </div>
-        )}
-        <div className="relative min-h-0 flex-1 overflow-auto">
-          {detail.status === "failed" ? (
-            <p className="text-destructive p-4 text-sm">{detail.loadError}</p>
-          ) : version.status === "failed" ? (
-            <p className="text-destructive p-4 text-sm">{version.loadError}</p>
-          ) : artifact && version.status === "ready" ? (
-            binary ? (
-              <BinaryPreview artifact={artifact} title={version.data.title} raw={raw} />
-            ) : view === "preview" ? (
-              <ArtifactPreview artifact={artifact} version={version.data} />
-            ) : draft !== null && editable ? (
-              <div className="flex h-full flex-col gap-2 p-2">
-                <Textarea
-                  aria-label="Artifact source"
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  className="min-h-0 flex-1 resize-none font-mono text-xs"
-                />
-                <div className="flex justify-end gap-2">
-                  <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
-                    Cancel
-                  </Button>
+      )}
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        {detail.status === "failed" ? (
+          <p className="text-destructive p-4 text-sm">{detail.loadError}</p>
+        ) : version.status === "failed" ? (
+          <p className="text-destructive p-4 text-sm">{version.loadError}</p>
+        ) : artifact && version.status === "ready" ? (
+          binary ? (
+            <BinaryPreview artifact={artifact} title={version.data.title} raw={raw} />
+          ) : view === "preview" ? (
+            <ArtifactPreview artifact={artifact} version={version.data} />
+          ) : draft !== null && editable ? (
+            <div className="flex h-full flex-col gap-2 p-3">
+              <Textarea
+                aria-label="Artifact source"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                className="min-h-0 flex-1 resize-none font-mono text-xs"
+              />
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={save.isPending || draft === version.data.content}
+                  onClick={doSave}
+                >
+                  Save
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {editable && (
+                <div className="flex justify-end px-3 pt-3">
                   <Button
-                    size="sm"
-                    disabled={save.isPending || draft === version.data.content}
-                    onClick={doSave}
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setDraft(version.data.content)}
                   >
-                    Save
+                    <Pencil />
+                    Edit
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <>
-                {editable && (
-                  <div className="flex justify-end px-2 pt-2">
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      onClick={() => setDraft(version.data.content)}
-                    >
-                      <Pencil />
-                      Edit
-                    </Button>
-                  </div>
-                )}
-                <ArtifactSource artifact={artifact} content={version.data.content} />
-              </>
-            )
-          ) : (
-            <p className="text-muted-foreground p-4 text-sm">Loading…</p>
-          )}
-        </div>
-      </Card>
+              )}
+              <ArtifactSource artifact={artifact} content={version.data.content} />
+            </>
+          )
+        ) : (
+          <p className="text-muted-foreground p-4 text-sm">Loading…</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -257,7 +249,11 @@ function VersionPicker({
 }) {
   return (
     <Select value={String(seq)} onValueChange={(value) => onPick(Number(value))}>
-      <SelectTrigger size="sm" aria-label="Version" className="w-auto">
+      <SelectTrigger
+        size="sm"
+        aria-label="Version"
+        className="text-muted-foreground w-auto border-0 bg-transparent shadow-none"
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -320,7 +316,7 @@ function ArtifactPreview({
         ? fenced("mermaid", version.content)
         : fenced(artifact.language ?? "text", version.content);
   return (
-    <div className="chat-md min-w-0 p-4 text-sm" data-testid="artifact-preview">
+    <div className="chat-md mx-auto max-w-[46rem] min-w-0 p-4" data-testid="artifact-preview">
       <Markdown>{markdown}</Markdown>
     </div>
   );
@@ -368,7 +364,7 @@ function BinaryPreview({
 function ArtifactSource({ artifact, content }: { artifact: ArtifactDetail; content: string }) {
   const lines = useHighlightedCode(content, sourceLanguage(artifact.kind, artifact.language));
   return (
-    <CodeBlock size="sm" className="m-2" data-testid="artifact-source">
+    <CodeBlock size="sm" className="m-3 w-auto" data-testid="artifact-source">
       <CodeBlockContent wrap>
         {lines.map((line, i) => (
           <CodeBlockLine key={i}>{line}</CodeBlockLine>

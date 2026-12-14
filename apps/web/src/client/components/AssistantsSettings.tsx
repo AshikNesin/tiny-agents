@@ -3,8 +3,9 @@ import { Bot } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
+import { Card } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
+import { cn } from "@groot/ui/lib/utils";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { mcpService } from "@groot/shell/services/mcp";
@@ -14,6 +15,7 @@ import { assistantsApi } from "../lib/assistants-api";
 import { errorMessage } from "../lib/errors";
 import { useBotChoices } from "../queries/bot-choices";
 import { RESOURCE_QUERY, useResource } from "../queries/resource";
+import { SETTINGS_ROW, SettingsGroup } from "../pages/code/SettingsRows";
 
 const ASSISTANTS_KEY = ["assistants"] as const;
 const NO_BOT = "none";
@@ -50,7 +52,7 @@ function ApprovalRow({
   decide: (decision: "approved" | "denied") => void;
 }) {
   return (
-    <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2">
+    <Card className="flex-row flex-wrap items-center justify-between gap-3 px-4">
       <div className="min-w-0 text-sm">
         <p className="font-medium">
           {name} wants to use <code>{approval.tool}</code>
@@ -61,7 +63,7 @@ function ApprovalRow({
           </p>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-1.5">
         <Button size="sm" variant="outline" onClick={() => decide("denied")}>
           Deny
         </Button>
@@ -69,7 +71,7 @@ function ApprovalRow({
           Approve
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -86,14 +88,14 @@ function AssistantRow({
 }) {
   const last = assistant.calls[0];
   return (
-    <li className="space-y-3 px-5 py-4">
+    <li className={cn(SETTINGS_ROW, "space-y-3")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 truncate text-sm font-medium">
             {name}
-            {assistant.approvals.length > 0 && <Badge>Needs approval</Badge>}
+            {assistant.approvals.length > 0 && <Badge variant="warning">Needs approval</Badge>}
           </p>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <p className="text-muted-foreground text-xs">
             {last
               ? `Last used ${last.tool}${last.failed ? " (failed)" : ""} on ${formatDisplayDate(last.createdAt)}`
               : assistant.bot
@@ -166,27 +168,17 @@ export function AssistantsSettings() {
       .catch((error: unknown) => toast.error(errorMessage(error, fallback)));
   };
   return (
-    <Card className="gap-0 pb-0">
-      <CardHeader className="border-b px-5 pb-4">
-        <CardTitle className="flex items-center gap-2">
-          <Bot className="text-primary size-4" />
-          Assistants
-        </CardTitle>
-        <CardDescription>
-          Give a connected assistant one bot. It can then do what that bot can: what the bot's
-          autonomy lets it do runs at once, and the rest waits for you here. It never sees a vault
-          secret.
-        </CardDescription>
-      </CardHeader>
+    <SettingsGroup
+      title="Assistants"
+      description="Give a connected assistant one bot. It can then do what that bot can: what the bot's autonomy lets it do runs at once, and the rest waits for you here. It never sees a vault secret."
+    >
       {assistants.status === "failed" ? (
-        <p className="text-muted-foreground px-5 py-6 text-center text-sm">
-          {assistants.loadError}
-        </p>
+        <p className={cn(SETTINGS_ROW, "text-muted-foreground text-sm")}>{assistants.loadError}</p>
       ) : assistants.status === "loading" ? (
         <SkeletonList
           label="Loading assistants"
           rows={2}
-          leading="circle"
+          leading="none"
           secondaryLine
           trailing={false}
         />
@@ -209,6 +201,6 @@ export function AssistantsSettings() {
           ))}
         </ul>
       )}
-    </Card>
+    </SettingsGroup>
   );
 }

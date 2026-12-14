@@ -1,4 +1,5 @@
 import { Switch } from "@groot/ui/switch";
+import { SettingsRow } from "./library";
 
 export function EveryBotSwitch({
   checked,
@@ -8,15 +9,12 @@ export function EveryBotSwitch({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="bg-secondary/50 flex items-start gap-3 rounded-2xl p-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Every bot</p>
-        <p className="text-muted-foreground text-xs">
-          Bots you make later get it too, including bots shared with guests. Project chats get it
-          only when ticked below.
-        </p>
-      </div>
+    <SettingsRow
+      label="Every bot"
+      description="Bots you make later get it too, including bots shared with guests. Project chats get it only when ticked below."
+      className="flex-row items-center justify-between gap-4 border-b border-border"
+    >
       <Switch checked={checked} onCheckedChange={onCheckedChange} aria-label="Every bot" />
-    </div>
+    </SettingsRow>
   );
 }

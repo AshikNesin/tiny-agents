@@ -1,18 +1,10 @@
 import { Button } from "@groot/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Input } from "@groot/ui/input";
 import { Form, FormField, Field } from "@groot/ui/form";
-import { Skeleton, SkeletonCard, SkeletonList } from "@groot/ui/loading-skeleton";
+import { Skeleton, SkeletonList } from "@groot/ui/loading-skeleton";
 import { useConfirm } from "@groot/ui/primitives";
-import { Plus, RefreshCw, Search, Trash2, Save, FileJson, Undo2 } from "lucide-react";
+import { Plus, Search, FileJson } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
@@ -30,33 +22,17 @@ const CodeMirrorEditor = lazy(() =>
 
 function AppSettingsSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Skeleton className="h-5 w-64" />
-        <div className="flex gap-2">
-          <Skeleton className="h-7 w-24 rounded-xl" />
-          <Skeleton className="h-7 w-28 rounded-xl" />
+    <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
+      <SkeletonList rows={3} leading="none" trailing={false} />
+      <div className="space-y-5">
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-8 w-full rounded-lg" />
         </div>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        <Card className="gap-0 p-0">
-          <div className="border-b border-border p-3">
-            <Skeleton className="h-9 w-full rounded-xl" />
-          </div>
-          <SkeletonList rows={3} leading="none" trailing={false} />
-        </Card>
-        <SkeletonCard titleWidth="w-40" description>
-          <div className="space-y-5">
-            <div className="space-y-1.5">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-9 w-full rounded-xl" />
-            </div>
-            <div className="space-y-1.5">
-              <Skeleton className="h-3 w-16" />
-              <Skeleton className="h-[400px] w-full" />
-            </div>
-          </div>
-        </SkeletonCard>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-[400px] w-full" />
+        </div>
       </div>
     </div>
   );
@@ -133,158 +109,129 @@ export function AppSettings() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <FileJson className="size-4" />
-          <span>Application configuration stored as JSON.</span>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void data.refresh()}>
-            <RefreshCw className="size-3.5" />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={() => setShowNewSettingForm(true)}>
-            <Plus className="size-3.5" />
-            Add setting
-          </Button>
-        </div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-end gap-1.5">
+        <Button variant="ghost" size="sm" onClick={() => void data.refresh()}>
+          Refresh
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setShowNewSettingForm(true)}>
+          <Plus />
+          Add setting
+        </Button>
       </div>
 
       {showNewSettingForm && (
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="text-sm">New setting</CardTitle>
-            <CardDescription className="text-xs">
-              Give it a descriptive key. You can edit the value next.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form
-              schema={settingKeySchema}
-              defaultValues={{ key: "" }}
-              onSubmit={({ key }) => createSetting(key)}
-              className="flex items-start gap-2"
-            >
-              <FormField name="key" className="flex-1">
-                <Input placeholder="e.g. featureFlags, theme, rateLimits" />
-              </FormField>
-              <Button type="submit" disabled={create.isPending}>
-                {create.isPending ? "Creating…" : "Create"}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setShowNewSettingForm(false)}>
-                Cancel
-              </Button>
-            </Form>
-          </CardContent>
-        </Card>
+        <div className="space-y-1.5 border-y border-border py-3">
+          <p className="text-sm font-medium">New setting</p>
+          <Form
+            schema={settingKeySchema}
+            defaultValues={{ key: "" }}
+            onSubmit={({ key }) => createSetting(key)}
+            className="flex items-start gap-1.5"
+          >
+            <FormField name="key" className="flex-1">
+              <Input placeholder="e.g. featureFlags, theme, rateLimits" />
+            </FormField>
+            <Button type="submit" disabled={create.isPending}>
+              {create.isPending ? "Creating…" : "Create"}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setShowNewSettingForm(false)}>
+              Cancel
+            </Button>
+          </Form>
+          <p className="text-xs text-muted-foreground">
+            Give it a descriptive key. You can edit the value next.
+          </p>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        <Card className="gap-0 p-0">
-          <div className="border-b border-border p-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search settings…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+      <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
+        <div className="min-w-0 space-y-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search settings…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8"
+            />
           </div>
-          <div className="min-h-[120px] flex-1 p-1.5">
-            {data.settings.length === 0 ? (
-              <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-                No settings yet.
-              </p>
-            ) : filteredSettings.length === 0 ? (
-              <p className="px-3 py-8 text-center text-sm text-muted-foreground">No matches.</p>
-            ) : (
-              <div className="space-y-0.5">
-                {filteredSettings.map((setting) => {
-                  const active = selectedKey === setting.key;
-                  return (
-                    <button
-                      type="button"
-                      key={setting.key}
-                      onClick={() => void selectKey(setting.key)}
-                      className={cn(
-                        "w-full rounded-xl px-3 py-2 text-left",
-                        active ? "bg-muted" : "hover:bg-muted",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "truncate text-sm font-medium",
-                          active ? "text-primary" : "text-foreground",
-                        )}
-                      >
-                        {setting.key}
+          {data.settings.length === 0 ? (
+            <p className="py-6 text-sm text-muted-foreground">No settings yet.</p>
+          ) : filteredSettings.length === 0 ? (
+            <p className="py-6 text-sm text-muted-foreground">No matches.</p>
+          ) : (
+            <div className="space-y-px">
+              {filteredSettings.map((setting) => {
+                const active = selectedKey === setting.key;
+                return (
+                  <button
+                    type="button"
+                    key={setting.key}
+                    onClick={() => void selectKey(setting.key)}
+                    aria-current={active ? "true" : undefined}
+                    className={cn(
+                      "w-full rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      active ? "bg-muted" : "hover:bg-muted/60",
+                    )}
+                  >
+                    <div className={cn("truncate text-[13px]", active && "font-medium")}>
+                      {setting.key}
+                    </div>
+                    {setting.metadata?.description && (
+                      <div className="truncate text-xs text-muted-foreground">
+                        {setting.metadata.description}
                       </div>
-                      {setting.metadata?.description && (
-                        <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {setting.metadata.description}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </Card>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
-        <Card className="gap-0 p-0">
+        <div className="min-w-0">
           {selectedKey ? (
-            <>
-              <CardHeader className="border-b px-5 py-4">
-                <CardTitle className="truncate">{selectedKey}</CardTitle>
-                <CardDescription className="text-xs">
-                  Edit the configuration below and save your changes.
-                </CardDescription>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="truncate text-sm font-medium">{selectedKey}</h2>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   onClick={() => void remove.run(selectedKey)}
                   disabled={remove.isPending}
-                  className="col-start-2 row-span-2 row-start-1 self-start justify-self-end text-destructive hover:text-destructive"
+                  className="text-destructive hover:text-destructive"
                 >
-                  <Trash2 className="size-3.5" />
                   Delete
                 </Button>
-              </CardHeader>
-
-              <CardContent className="space-y-5 px-5 py-4">
-                <Field label="Description" htmlFor="description">
-                  <Input
-                    id="description"
-                    value={draft.description}
-                    onChange={(e) => draft.setDescription(e.target.value)}
-                    placeholder="Brief description of this setting"
-                  />
-                </Field>
-                <Field label="JSON value" htmlFor="jsonEditor">
-                  <div className="overflow-hidden rounded-xl border border-input">
-                    <Suspense fallback={<div className="h-[400px]" />}>
-                      <CodeMirrorEditor
-                        value={draft.jsonValue}
-                        height="400px"
-                        onChange={(value) => draft.setJsonValue(value)}
-                        basicSetup={{
-                          lineNumbers: true,
-                          highlightActiveLineGutter: true,
-                          highlightActiveLine: true,
-                          foldGutter: true,
-                        }}
-                      />
-                    </Suspense>
-                  </div>
-                </Field>
-              </CardContent>
-
-              <CardFooter className="mt-auto justify-end gap-2 px-5 py-3">
+              </div>
+              <Field label="Description" htmlFor="description">
+                <Input
+                  id="description"
+                  value={draft.description}
+                  onChange={(e) => draft.setDescription(e.target.value)}
+                  placeholder="Brief description of this setting"
+                />
+              </Field>
+              <Field label="JSON value" htmlFor="jsonEditor">
+                <div className="overflow-hidden rounded-lg border border-input">
+                  <Suspense fallback={<div className="h-[400px]" />}>
+                    <CodeMirrorEditor
+                      value={draft.jsonValue}
+                      height="400px"
+                      onChange={(value) => draft.setJsonValue(value)}
+                      basicSetup={{
+                        lineNumbers: true,
+                        highlightActiveLineGutter: true,
+                        highlightActiveLine: true,
+                        foldGutter: true,
+                      }}
+                    />
+                  </Suspense>
+                </div>
+              </Field>
+              <div className="flex items-center justify-end gap-1.5">
                 {draft.isDirty && (
                   <p className="mr-auto text-xs text-muted-foreground" role="status">
                     {draft.serverChanged
@@ -293,30 +240,23 @@ export function AppSettings() {
                   </p>
                 )}
                 {draft.isDirty && (
-                  <Button size="sm" variant="ghost" onClick={draft.discard}>
-                    <Undo2 className="size-3.5" />
+                  <Button variant="ghost" onClick={draft.discard}>
                     Discard
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  onClick={() => void save.run(selectedKey)}
-                  disabled={save.isPending}
-                >
-                  <Save className="size-3.5" />
+                <Button onClick={() => void save.run(selectedKey)} disabled={save.isPending}>
                   {save.isPending ? "Saving…" : "Save changes"}
                 </Button>
-              </CardFooter>
-            </>
+              </div>
+            </div>
           ) : (
             <EmptyState
               icon={FileJson}
               title="No setting selected"
               description="Choose a setting from the list to edit its value."
-              className="h-96"
             />
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );

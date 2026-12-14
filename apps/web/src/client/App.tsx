@@ -16,13 +16,13 @@ import { Setup } from "@groot/shell/pages/auth/Setup";
 import { Consent } from "@groot/shell/pages/oauth/Consent";
 import { GrootUIProvider, LoadingState } from "@groot/ui";
 import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
-import { BotMessageSquare, History, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
+import { Settings as SettingsIcon } from "lucide-react";
 import { AppShell } from "./components/shell/AppShell";
 import { BrandMark } from "./components/shell/BrandMark";
 import { APP_NAV, guestNav } from "./components/shell/nav";
 import { isGuestPage } from "../shared/guest-access";
 import { SCHEDULED_PATH } from "../shared/routines-schedule";
-import { useUiStore } from "./store/ui";
+import { openSidebar } from "./store/ui";
 import { useViewer, viewerRole } from "./queries/viewer";
 
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
@@ -51,7 +51,7 @@ const ReviewTask = page(() => import("./pages/tasks/ReviewTask"), "ReviewTask");
 
 const SHELL_CONFIG: ShellConfig = {
   brand: { label: "tiny-agents", icon: BrandMark, to: "/" },
-  openNav: () => useUiStore.getState().setMobileOpen(true),
+  openNav: openSidebar,
   nav: [
     ...APP_NAV,
     {
@@ -62,28 +62,6 @@ const SHELL_CONFIG: ShellConfig = {
       shortcut: "mod+,",
     },
   ],
-  login: {
-    tagline: "Your team of always-on agents.",
-    description:
-      "Hand work to AI bots and they get it done: tasks, schedules and watches, with one place to see what needs you.",
-    features: [
-      {
-        icon: BotMessageSquare,
-        title: "Work handed over",
-        desc: "Tell Home what you need; the right bot takes it and reports back.",
-      },
-      {
-        icon: History,
-        title: "Durable by default",
-        desc: "Replies resume mid-stream after restarts.",
-      },
-      {
-        icon: ShieldCheck,
-        title: "Yours alone",
-        desc: "Single-owner app with passkey or password login.",
-      },
-    ],
-  },
 };
 
 const TOASTER = { position: "top-center" } as const;

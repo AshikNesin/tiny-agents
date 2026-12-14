@@ -5,6 +5,7 @@ import { TREE_STYLE } from "./tree-style";
 import type { WorkspaceFile } from "./workspace-file";
 
 export const OPEN_SEARCH = "tiny-agents:review-tree-search";
+export const TREE_ROW = 28;
 
 export function Tree({
   files,
@@ -34,7 +35,7 @@ export function Tree({
     sort: () => 0,
     stickyFolders: true,
     search: true,
-    density: "compact",
+    itemHeight: TREE_ROW,
     fileTreeSearchMode: "hide-non-matches",
     unsafeCSS: TREE_CSS,
     onSelectionChange: (selected) => {

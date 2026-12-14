@@ -1,5 +1,4 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Card } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import type { Bot } from "../../../shared/api/bots";
 import type { LiveLayout } from "../../lib/browser-panel";
@@ -60,7 +59,7 @@ function pipShape(display: { width: number; height: number } | null) {
   return { aspect, width };
 }
 
-const PIP_SIZING = "fixed z-40 rounded-xl shadow-xl";
+const PIP_SIZING = "fixed z-40 overflow-hidden rounded-xl border bg-background shadow-lg";
 
 export function LivePanel<S extends PanelStatus, L, I extends PageItem>({
   surface,
@@ -111,11 +110,6 @@ export function LivePanel<S extends PanelStatus, L, I extends PageItem>({
     : pip
       ? PIP_SIZING
       : panel.width.docked;
-  const surfaceClass = fullscreen
-    ? "rounded-none ring-0"
-    : pip
-      ? ""
-      : "max-xl:rounded-none max-xl:ring-0";
   const shape = pipShape(display);
   const pipStyle: CSSProperties = {
     width: shape.width,
@@ -126,7 +120,7 @@ export function LivePanel<S extends PanelStatus, L, I extends PageItem>({
   return (
     <div
       ref={panelRef}
-      className={cn("relative flex flex-col", sizing)}
+      className={cn("relative flex min-h-0 flex-col", sizing)}
       style={{ [panel.width.cssVar]: `${width}px`, ...(pip ? pipStyle : {}) } as CSSProperties}
       data-testid={`${kind}-panel`}
       data-layout={pip ? "pip" : "docked"}
@@ -142,97 +136,92 @@ export function LivePanel<S extends PanelStatus, L, I extends PageItem>({
         />
       )}
 
-      <Card size="sm" className={cn("min-h-0 flex-1 gap-0 py-0", surfaceClass)}>
-        <LivePanelHeader
+      <LivePanelHeader
+        kind={kind}
+        panel={panel}
+        bot={bot}
+        tabs={tabs}
+        status={status}
+        guest={guest}
+        connection={connection}
+        live={live}
+        detail={detail}
+        takeover={takeover}
+        streaming={streaming}
+        humanDrives={humanDrives}
+        configured={configured}
+        shared={shared}
+        fullscreen={fullscreen}
+        pip={pip}
+        onDrag={startDrag}
+        onLayout={onLayout}
+        onDriver={(driver) => void setDriver(driver)}
+        onPaste={paste}
+        onToggleFullscreen={toggleFullscreen}
+        onReset={() => void reset()}
+        onClose={onClose}
+      />
+
+      {streaming && humanDrives && takeover && panel.takeover && !pip && (
+        <TakeoverBanner
+          testId={`${kind}-takeover-reason`}
+          asked={<>{bot.name} asked you:</>}
+          reason={takeover}
+          note={panel.takeover.note}
+        />
+      )}
+
+      <div
+        className={cn("relative min-h-0 overflow-hidden", pip ? "shrink-0" : "flex-1")}
+        style={pip ? { aspectRatio: shape.aspect } : undefined}
+        data-testid={`${kind}-viewport`}
+      >
+        {streaming && (
+          <VncView
+            ref={vncRef}
+            botId={bot.id}
+            kind={kind}
+            interactive={humanDrives && !guest && !pip}
+            resize={surface.fitsWindow && (guest || pip) ? keepSize : undefined}
+            remoteResize={!pip}
+            onDisplaySize={setDisplay}
+            onState={setVncState}
+          />
+        )}
+        {streaming && vncState !== "live" && (
+          <ConnectingOverlay vncState={vncState} connecting={panel.connecting} />
+        )}
+        {pip && live && onLayout && (
+          <button
+            type="button"
+            onClick={() => onLayout("docked")}
+            aria-label="Expand live view"
+            title="Expand"
+            className="absolute inset-0 cursor-pointer outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5"
+            data-testid={`${kind}-pip-expand-stream`}
+          />
+        )}
+        {!pip && live && !humanDrives && !guest && (
+          <TakeControlLayer
+            testId={`${kind}-takeover`}
+            title={panel.takeTitle(bot.name)}
+            onTake={() => void setDriver("human")}
+          />
+        )}
+        {live && humanDrives && <DrivingFrame testId={`${kind}-driving-frame`} />}
+
+        <LivePanelOffStates
           kind={kind}
           panel={panel}
           bot={bot}
-          tabs={tabs}
           status={status}
-          guest={guest}
-          connection={connection}
-          live={live}
-          detail={detail}
-          takeover={takeover}
-          streaming={streaming}
-          humanDrives={humanDrives}
+          mode={mode}
           configured={configured}
-          shared={shared}
-          fullscreen={fullscreen}
-          pip={pip}
-          onDrag={startDrag}
-          onLayout={onLayout}
-          onDriver={(driver) => void setDriver(driver)}
-          onPaste={paste}
-          onToggleFullscreen={toggleFullscreen}
-          onReset={() => void reset()}
-          onClose={onClose}
+          starting={starting}
+          guest={guest}
+          onOpen={() => void open()}
         />
-
-        {streaming && humanDrives && takeover && panel.takeover && !pip && (
-          <TakeoverBanner
-            testId={`${kind}-takeover-reason`}
-            asked={<>{bot.name} asked you:</>}
-            reason={takeover}
-            note={panel.takeover.note}
-          />
-        )}
-
-        <div
-          className={cn(
-            "relative min-h-0 overflow-hidden rounded-b-[inherit]",
-            pip ? "shrink-0" : "flex-1",
-          )}
-          style={pip ? { aspectRatio: shape.aspect } : undefined}
-          data-testid={`${kind}-viewport`}
-        >
-          {streaming && (
-            <VncView
-              ref={vncRef}
-              botId={bot.id}
-              kind={kind}
-              interactive={humanDrives && !guest && !pip}
-              resize={surface.fitsWindow && (guest || pip) ? keepSize : undefined}
-              remoteResize={!pip}
-              onDisplaySize={setDisplay}
-              onState={setVncState}
-            />
-          )}
-          {streaming && vncState !== "live" && (
-            <ConnectingOverlay vncState={vncState} connecting={panel.connecting} />
-          )}
-          {pip && live && onLayout && (
-            <button
-              type="button"
-              onClick={() => onLayout("docked")}
-              aria-label="Expand live view"
-              title="Expand"
-              className="absolute inset-0 cursor-pointer outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5"
-              data-testid={`${kind}-pip-expand-stream`}
-            />
-          )}
-          {!pip && live && !humanDrives && !guest && (
-            <TakeControlLayer
-              testId={`${kind}-takeover`}
-              title={panel.takeTitle(bot.name)}
-              onTake={() => void setDriver("human")}
-            />
-          )}
-          {live && humanDrives && <DrivingFrame testId={`${kind}-driving-frame`} />}
-
-          <LivePanelOffStates
-            kind={kind}
-            panel={panel}
-            bot={bot}
-            status={status}
-            mode={mode}
-            configured={configured}
-            starting={starting}
-            guest={guest}
-            onOpen={() => void open()}
-          />
-        </div>
-      </Card>
+      </div>
     </div>
   );
 }

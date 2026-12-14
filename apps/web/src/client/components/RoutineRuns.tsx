@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, ChevronDown } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@groot/ui/lib/utils";
 import { Markdown } from "../lib/markdown";
 import {
@@ -35,15 +35,18 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
   const failed = runs.filter(failedRun).length;
   const blocked = runs.filter(blockedRun).length;
   return (
-    <div data-testid="routine-runs" className="flex flex-col items-center gap-1.5">
+    <div data-testid="routine-runs" className="flex flex-col items-start gap-1.5">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         title={formatIn(latest.finishedAt, localZone)}
-        className="text-muted-foreground hover:text-foreground hover:bg-accent/50 inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
+        className="text-muted-foreground hover:text-foreground inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md text-[13px]"
       >
-        <CalendarClock className="size-3 shrink-0" aria-hidden />
+        <ChevronRight
+          className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+          aria-hidden
+        />
         <span className="truncate">
           {names.size === 1 ? latest.routineName : `${names.size} schedules`}
         </span>
@@ -66,13 +69,9 @@ export function RoutineRuns({ runs }: { runs: RoutineRunCard[] }) {
           {runs.length > 1 ? "last " : ""}
           {timeOfDay.format(new Date(latest.finishedAt))}
         </span>
-        <ChevronDown
-          className={cn("size-3 shrink-0 transition-transform", open && "rotate-180")}
-          aria-hidden
-        />
       </button>
       {open && (
-        <div className="bg-bubble w-full max-w-[92%] space-y-3 rounded-2xl px-4 py-3 text-xs md:max-w-[80%]">
+        <div className="border-border ml-1.5 w-full space-y-3 border-l pl-3.5 text-xs">
           {[...runs].reverse().map((run) => (
             <RunDetail key={run.id} run={run} showName={names.size > 1} />
           ))}

@@ -1,6 +1,7 @@
 import { Switch } from "@groot/ui/switch";
 import type { ConnectionSummary } from "../../../shared/api/connections";
 import { toggleId, type BotDraft } from "../../lib/bot-draft";
+import { ReachRow } from "./ReachRow";
 
 export function ConnectionsSection({
   connections,
@@ -13,9 +14,14 @@ export function ConnectionsSection({
 }) {
   if (connections.length === 0) return null;
   return (
-    <div className="space-y-1">
+    <div className="divide-y divide-border">
+      <p className="pt-3 pb-1 text-xs text-muted-foreground/70">Connections</p>
       {connections.map((connection) => (
-        <div key={connection.id} className="flex items-center gap-3 py-1.5">
+        <ReachRow
+          key={connection.id}
+          title={connection.name}
+          detail={`${connection.toolCount} tools · ${connection.status.replace("_", " ")}`}
+        >
           <Switch
             checked={draft.connectionIds.includes(connection.id)}
             onCheckedChange={(checked) =>
@@ -26,13 +32,7 @@ export function ConnectionsSection({
             }
             aria-label={`Enable ${connection.name}`}
           />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{connection.name}</p>
-            <p className="text-muted-foreground truncate text-xs">
-              {connection.toolCount} tools · {connection.status.replace("_", " ")}
-            </p>
-          </div>
-        </div>
+        </ReachRow>
       ))}
     </div>
   );

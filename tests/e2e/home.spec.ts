@@ -55,7 +55,7 @@ test.describe("Home", () => {
 
     await page.goto("/tasks");
     await pickBot(page, name);
-    await page.getByRole("button", { name: "Keep watching" }).click();
+    await page.getByRole("button", { name: "Watch", exact: true }).click();
     const title = `New invoices ${Date.now()}`;
     await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
     await page.getByRole("button", { name: "Start watching" }).click();

@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { RotateCcw } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,11 +9,11 @@ import {
   DialogTitle,
 } from "@groot/ui/dialog";
 import { Button } from "@groot/ui/button";
+import { cn } from "@groot/ui/lib/utils";
 import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { metaLabelClass } from "@groot/ui/typography";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import type {
   MemoryPageRecord,
@@ -22,6 +21,7 @@ import type {
   MemoryRevisionSource,
 } from "../../../shared/api/memories";
 import { errorMessage } from "../../lib/errors";
+import { codeBlockClass, rowsClass } from "../../components/library";
 import { useMemoryPageMutations, useMemoryPageRevisions } from "../../queries/memory";
 
 export const SOURCE_LABELS: Record<MemoryRevisionSource, string> = {
@@ -85,15 +85,13 @@ export function NewTopicDialog({
     <Dialog open={target !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New topic page</DialogTitle>
+          <DialogTitle>New topic</DialogTitle>
           <DialogDescription>
-            {target
-              ? `Loaded on demand for ${target.label}, costing zero tokens until needed.`
-              : ""}
+            {target ? `Loaded only when needed, for ${target.label}.` : ""}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-2">
+        <div className="space-y-5">
+          <div className="space-y-1.5">
             <Label htmlFor="topic-name">Topic name</Label>
             <Input
               id="topic-name"
@@ -103,7 +101,7 @@ export function NewTopicDialog({
             />
             {fullPath && <p className="text-muted-foreground font-mono text-xs">{fullPath}</p>}
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="topic-content">Notes (Markdown)</Label>
             <Textarea
               id="topic-content"
@@ -111,11 +109,11 @@ export function NewTopicDialog({
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="- Staging runs on port 4100&#10;- Deploy with pnpm deploy"
-              className="font-mono text-[0.9em]"
+              className="font-mono text-[13px]"
             />
           </div>
         </div>
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -161,31 +159,33 @@ export function RevisionHistoryDialog({
     <Dialog open={page !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-mono text-[0.9em]">{page?.path} history</DialogTitle>
+          <DialogTitle>History of {page?.path}</DialogTitle>
           <DialogDescription>
-            Every automatic and manual change is recorded so you can roll back in one click.
+            Every change is recorded, so you can undo the latest one.
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-80 space-y-3 overflow-y-auto">
+        <div className="max-h-80 overflow-y-auto">
           {isLoading ? (
-            <SkeletonList rows={3} />
+            <SkeletonList rows={3} leading="none" />
           ) : revisions.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No revisions recorded yet.</p>
+            <p className="text-sm text-muted-foreground">No revisions recorded yet.</p>
           ) : (
-            revisions.map((rev) => (
-              <div key={rev.id} className="space-y-1.5 rounded-lg border p-3">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className={metaLabelClass}>
-                    v{rev.revision} · {SOURCE_LABELS[rev.source]}
-                  </span>
-                  <span className="text-muted-foreground">{formatRelativeTime(rev.createdAt)}</span>
-                </div>
-                {rev.reason && <p className="text-xs font-medium">{rev.reason}</p>}
-                <pre className="bg-muted/50 max-h-32 overflow-auto rounded p-2 font-mono text-xs whitespace-pre-wrap">
-                  {rev.content || "(empty)"}
-                </pre>
-              </div>
-            ))
+            <ul role="list" className={rowsClass}>
+              {revisions.map((rev) => (
+                <li key={rev.id} className="space-y-1.5 py-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm text-foreground">
+                      v{rev.revision} · {SOURCE_LABELS[rev.source]}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatRelativeTime(rev.createdAt)}
+                    </span>
+                  </div>
+                  {rev.reason && <p className="text-xs text-muted-foreground">{rev.reason}</p>}
+                  <pre className={cn(codeBlockClass, "max-h-32")}>{rev.content || "(empty)"}</pre>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
         <DialogFooter className="sm:justify-between">
@@ -193,8 +193,7 @@ export function RevisionHistoryDialog({
             Close
           </Button>
           {revisions.length > 0 && (
-            <Button variant="secondary" disabled={undoing} onClick={() => void undo()}>
-              <RotateCcw className="size-3.5" />
+            <Button disabled={undoing} onClick={() => void undo()}>
               {undoing ? "Reverting…" : "Undo latest change"}
             </Button>
           )}

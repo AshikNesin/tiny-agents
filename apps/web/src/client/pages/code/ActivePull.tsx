@@ -1,6 +1,5 @@
 import { preferredMergeMethod, type WorkflowName } from "../../../shared/code-status";
 import { Kbd } from "../../components/keys";
-import { GitMerge, MessageSquare, Wrench, Zap } from "lucide-react";
 import { Button, metaLabelClass } from "@groot/ui";
 import {
   DropdownMenu,
@@ -73,12 +72,8 @@ export function ActivePull({
       <PullChecks threadId={threadId} pr={pr} busy={busy} onFix={() => onFix("fix_ci")} />
 
       {pr.yolo && pr.state === "open" && (
-        <div
-          role="status"
-          aria-label="YOLO Merge"
-          className="border-warning/40 bg-warning/10 flex items-center gap-3 rounded-xl border px-3 py-2.5"
-        >
-          <Zap className="text-warning size-4 shrink-0" aria-hidden />
+        <div role="status" aria-label="YOLO Merge" className="flex items-center gap-3">
+          <span className="bg-warning size-1.5 shrink-0 rounded-full" aria-hidden />
           <p className="min-w-0 flex-1 text-sm">
             <span className="font-medium">YOLO Merge is on.</span> Merges #{pr.number} by itself
             once it can.{pr.yolo.waiting ? ` ${pr.yolo.waiting}` : ""}
@@ -97,7 +92,7 @@ export function ActivePull({
                 <Button size="sm" disabled={busy !== null || pr.draft || mergeBlocked !== null} />
               }
             >
-              {busy === "merge" ? <Spinner /> : <GitMerge />}
+              {busy === "merge" && <Spinner />}
               Merge
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -122,7 +117,7 @@ export function ActivePull({
             title="Resolves every open comment, waits for the checks, then merges by itself"
             data-testid="code-yolo-merge"
           >
-            {busy === "yolo" ? <Spinner /> : <Zap />}
+            {busy === "yolo" && <Spinner />}
             YOLO Merge
           </Button>
         )}
@@ -140,7 +135,7 @@ export function ActivePull({
             title="The agent answers the open review comments in this thread"
             data-testid="code-address-comments"
           >
-            {busy === "runWorkflow" ? <Spinner /> : <Wrench />}
+            {busy === "runWorkflow" && <Spinner />}
             Address comments
             <Kbd keys="a" />
           </Button>
@@ -152,23 +147,18 @@ export function ActivePull({
             onClick={() => onFix("resolve_conflicts")}
             disabled={busy !== null || pr.state !== "open"}
           >
-            <Wrench />
             Resolve conflicts
           </Button>
         )}
         {open.length > 0 && (
-          <Button size="sm" variant="outline" onClick={onAttachAll}>
-            <MessageSquare />
+          <Button size="sm" variant="ghost" onClick={onAttachAll}>
             Attach all comments
           </Button>
         )}
       </div>
 
-      <section
-        className="border-border divide-border divide-y rounded-xl border"
-        aria-label="Auto-fix"
-      >
-        <div className="space-y-1 px-3 py-2.5">
+      <section className="divide-border border-border divide-y border-y" aria-label="Auto-fix">
+        <div className="space-y-1 py-3">
           <label
             className="flex items-center gap-3"
             title="Fixes failing checks, trusted review comments and conflicts while you are away, in this thread's permission mode."
@@ -196,10 +186,10 @@ export function ActivePull({
         </div>
         {pr.state === "open" && (
           <label
-            className="flex items-center gap-3 px-3 py-2.5"
+            className="flex items-center gap-3 py-3"
             title="A draft is not ready for review, and cannot be merged"
           >
-            <span className="min-w-0 flex-1">Draft</span>
+            <span className="min-w-0 flex-1 font-medium">Draft</span>
             {busy === "draft" && <Spinner />}
             <Switch
               checked={pr.draft}
@@ -215,9 +205,9 @@ export function ActivePull({
       {pr.passes.length > 0 && (
         <section className="space-y-1" aria-label="Auto-fix passes">
           <h3 className={metaLabelClass}>Passes</h3>
-          <ul className="space-y-1">
+          <ul className="divide-border divide-y">
             {pr.passes.map((p) => (
-              <li key={p.id} className="flex items-baseline gap-2">
+              <li key={p.id} className="flex items-baseline gap-2 py-2">
                 <span className="text-muted-foreground w-16 shrink-0 text-xs">{p.trigger}</span>
                 <span
                   className="min-w-0 flex-1 truncate"

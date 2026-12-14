@@ -1,24 +1,33 @@
 import { useState, type ReactNode } from "react";
-import { Input, monoClass, metaLabelClass } from "@groot/ui";
+import { Input, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
+import { settingsRowClass, settingsRowsClass } from "@groot/ui/list-row";
 import { Switch } from "@groot/ui/switch";
+
+export const SETTINGS_ROWS = settingsRowsClass;
+export const SETTINGS_ROW = settingsRowClass;
 
 export function SettingsGroup({
   title,
   description,
+  actions,
   children,
 }: {
   title: string;
   description?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="space-y-2">
-      <div className="space-y-0.5 px-1">
-        <h2 className={metaLabelClass}>{title}</h2>
-        {description && <p className="text-muted-foreground text-xs">{description}</p>}
+    <section aria-label={title}>
+      <div className="mb-2 flex min-h-7 items-end justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-muted-foreground text-xs font-medium">{title}</h2>
+          {description && <p className="text-muted-foreground text-sm">{description}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
       </div>
-      <div className="border-border divide-border divide-y rounded-xl border">{children}</div>
+      <div className={SETTINGS_ROWS}>{children}</div>
     </section>
   );
 }
@@ -30,30 +39,40 @@ export function SettingsRow({
   children,
   stack = false,
 }: {
-  label: string;
+  label: ReactNode;
   description?: ReactNode;
   htmlFor?: string;
-  children: ReactNode;
+  children?: ReactNode;
   stack?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "flex gap-x-6 gap-y-2 px-4 py-3",
-        stack ? "flex-col" : "flex-col sm:flex-row sm:items-center",
+        SETTINGS_ROW,
+        "flex gap-x-6 gap-y-2",
+        stack ? "flex-col" : "flex-col min-[32rem]:flex-row min-[32rem]:items-center",
       )}
     >
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1">
         {htmlFor ? (
-          <label htmlFor={htmlFor} className="text-sm font-medium">
+          <label htmlFor={htmlFor} className="block text-sm font-medium">
             {label}
           </label>
         ) : (
           <p className="text-sm font-medium">{label}</p>
         )}
-        {description && <p className="text-muted-foreground text-xs">{description}</p>}
+        {description && <p className="text-muted-foreground text-sm">{description}</p>}
       </div>
-      <div className={cn("min-w-0", stack ? "w-full" : "shrink-0 sm:max-w-72")}>{children}</div>
+      {children !== undefined && children !== null && children !== false && (
+        <div
+          className={cn(
+            "min-w-0",
+            stack ? "w-full" : "flex shrink-0 items-center gap-1.5 min-[32rem]:max-w-72",
+          )}
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -62,17 +81,48 @@ export function SwitchRow({
   label,
   description,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   description?: ReactNode;
   checked: boolean;
+  disabled?: boolean;
   onChange(checked: boolean): void;
 }) {
   return (
-    <SettingsRow label={label} description={description}>
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
-    </SettingsRow>
+    <div className={cn(SETTINGS_ROW, "flex items-center gap-6")}>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{label}</p>
+        {description && <p className="text-muted-foreground text-sm">{description}</p>}
+      </div>
+      <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={label} />
+    </div>
+  );
+}
+
+export function StatusDot({
+  tone,
+  children,
+}: {
+  tone: "success" | "warning" | "info" | "destructive" | "muted";
+  children: ReactNode;
+}) {
+  return (
+    <span className="text-muted-foreground inline-flex shrink-0 items-center gap-1.5 text-xs">
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 rounded-full",
+          tone === "success" && "bg-success",
+          tone === "warning" && "bg-warning",
+          tone === "info" && "bg-info",
+          tone === "destructive" && "bg-destructive",
+          tone === "muted" && "bg-muted-foreground/50",
+        )}
+      />
+      {children}
+    </span>
   );
 }
 
@@ -120,7 +170,7 @@ function DraftField({
       placeholder={placeholder}
       inputMode={inputMode}
       autoComplete="off"
-      className={cn("w-full sm:w-72", mono && monoClass, className)}
+      className={cn("w-full min-[32rem]:w-72", mono && monoClass, className)}
     />
   );
 }

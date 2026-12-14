@@ -1,21 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import {
-  Brain,
-  ChevronRight,
-  Download,
-  FileText,
-  History,
-  Plus,
-  Search,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Brain, ChevronRight, History, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
-import { Card } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { cn } from "@groot/ui/lib/utils";
@@ -28,6 +16,7 @@ import type { MemoryPageRecord, MemoryPageScope } from "../../../shared/api/memo
 import { memoriesApi } from "../../lib/memories-api";
 import { errorMessage } from "../../lib/errors";
 import { ResourceView } from "../../components/ResourceView";
+import { SearchField, rowsClass, sectionLabelClass } from "../../components/library";
 import {
   useMemoryEnabled,
   useMemoryPageMutations,
@@ -141,198 +130,193 @@ export function MemoryPage() {
   return (
     <PageLayout
       title="Memory"
-      description="Markdown notes shared across every bot and per bot. Bots learn automatically as you chat; edit anything directly or undo any change."
-      maxWidth="4xl"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search memory pages"
-          aria-label="Search memories"
-          maxLength={200}
-          className="min-w-0 flex-1"
-        />
-        <Button variant="outline" size="sm" onClick={() => void exportMarkdown()}>
-          <Download className="size-3.5" />
-          Export .md
+      actions={
+        <Button variant="ghost" size="sm" onClick={() => void exportMarkdown()}>
+          Export
         </Button>
-      </div>
+      }
+    >
+      <div className="space-y-6">
+        <SearchField value={query} onChange={setQuery} label="Search memories" />
 
-      <ResourceView
-        resource={resource}
-        failedTitle="Couldn't load memories"
-        loading={<SkeletonList rows={3} leading="circle" secondaryLine />}
-      >
-        {(ready) => {
-          const { ownerPages, botPages, limits } = ready.pages;
-          const userPage = ownerPages.find((p) => p.path === "USER.md") ?? null;
-          const sharedTopics = ownerPages
-            .filter((p) => p.path !== "USER.md")
-            .filter((p) => matchesQuery(p, query));
-          const showOwnerCore = !searching || matchesQuery(userPage, query);
-          const visibleBots = ready.bots.filter((bot) => {
-            if (!searching) return true;
-            const pages = botPages[bot.id] ?? [];
-            return pages.some((p) => matchesQuery(p, query));
-          });
-          const nothingFound =
-            searching && !showOwnerCore && sharedTopics.length === 0 && visibleBots.length === 0;
+        <ResourceView
+          resource={resource}
+          failedTitle="Couldn't load memories"
+          loading={<SkeletonList rows={4} leading="none" />}
+        >
+          {(ready) => {
+            const { ownerPages, botPages, limits } = ready.pages;
+            const userPage = ownerPages.find((p) => p.path === "USER.md") ?? null;
+            const sharedTopics = ownerPages
+              .filter((p) => p.path !== "USER.md")
+              .filter((p) => matchesQuery(p, query));
+            const showOwnerCore = !searching || matchesQuery(userPage, query);
+            const visibleBots = ready.bots.filter((bot) => {
+              if (!searching) return true;
+              const pages = botPages[bot.id] ?? [];
+              return pages.some((p) => matchesQuery(p, query));
+            });
+            const nothingFound =
+              searching && !showOwnerCore && sharedTopics.length === 0 && visibleBots.length === 0;
 
-          if (nothingFound) {
-            return (
-              <EmptyState
-                icon={Search}
-                title="No matching memory pages"
-                description={`Nothing matches "${query.trim()}". Try a different search.`}
-              />
-            );
-          }
-
-          return (
-            <div className="space-y-8">
-              {(showOwnerCore || sharedTopics.length > 0) && (
-                <section aria-label="Shared memory">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-medium">Shared across all bots</h2>
-                      <p className="text-muted-foreground text-xs">
-                        Loaded into every bot so you never have to repeat who you are.
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setNewTopic({
-                          scope: "owner",
-                          botId: null,
-                          label: "shared across all bots",
-                        })
-                      }
-                    >
-                      <Plus className="size-3.5" />
-                      New shared topic
-                    </Button>
-                  </div>
-                  <div className="mt-3 space-y-3">
-                    {showOwnerCore && (
-                      <CoreMarkdownCard
-                        path="USER.md"
-                        scope="owner"
-                        botId={null}
-                        page={userPage}
-                        charLimit={limits.userMd}
-                        placeholder="Who you are, preferences, timezone, communication style, standing rules…"
-                        onSaved={refresh}
-                        onHistory={(p) => setHistoryPage(p)}
-                      />
-                    )}
-                    {sharedTopics.length > 0 && (
-                      <TopicList
-                        pages={sharedTopics}
-                        busyId={busyId}
-                        onSaved={refresh}
-                        onHistory={(p) => setHistoryPage(p)}
-                        onDelete={(p) => void deleteTopic(p)}
-                      />
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {ready.bots.length === 0 ? (
+            if (nothingFound) {
+              return (
                 <EmptyState
-                  icon={Brain}
-                  title="No bots yet"
-                  description="Create a bot to give it its own MEMORY.md and topic pages."
+                  icon={Search}
+                  title="No matching memory pages"
+                  description={`Nothing matches "${query.trim()}". Try a different search.`}
                 />
-              ) : (
-                visibleBots.map((bot) => {
-                  const pages = botPages[bot.id] ?? [];
-                  const memoryMd = pages.find((p) => p.path === "MEMORY.md") ?? null;
-                  const topics = pages
-                    .filter((p) => p.path !== "MEMORY.md")
-                    .filter((p) => matchesQuery(p, query));
-                  const showCore = !searching || matchesQuery(memoryMd, query);
-                  return (
-                    <section key={bot.id} aria-label={`${bot.name} memory`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <h2 className="truncate text-sm font-medium">{bot.name}</h2>
-                          <span className="text-muted-foreground text-xs">
-                            {topics.length === 0
-                              ? "Core only"
-                              : `${topics.length} ${topics.length === 1 ? "topic" : "topics"}`}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
+              );
+            }
+
+            const rowActions = {
+              onSaved: refresh,
+              onHistory: setHistoryPage,
+              onDelete: (page: MemoryPageRecord) => void deleteTopic(page),
+            };
+
+            return (
+              <div className="space-y-8">
+                {(showOwnerCore || sharedTopics.length > 0) && (
+                  <section aria-label="Shared memory">
+                    <SectionBar title="Shared" meta={topicCount(sharedTopics.length)}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground"
+                        aria-label="New shared topic"
+                        title="New shared topic"
+                        onClick={() =>
+                          setNewTopic({
+                            scope: "owner",
+                            botId: null,
+                            label: "shared across all bots",
+                          })
+                        }
+                      >
+                        <Plus />
+                      </Button>
+                    </SectionBar>
+                    <ul role="list" className={rowsClass}>
+                      {showOwnerCore && (
+                        <MemoryRow
+                          path="USER.md"
+                          scope="owner"
+                          botId={null}
+                          page={userPage}
+                          charLimit={limits.userMd}
+                          placeholder="Who you are, preferences, timezone, communication style, standing rules…"
+                          {...rowActions}
+                        />
+                      )}
+                      {sharedTopics.map((page) => (
+                        <MemoryRow
+                          key={page.id}
+                          path={page.path}
+                          scope={page.scope}
+                          botId={page.botId}
+                          page={page}
+                          charLimit={page.charLimit}
+                          deletable
+                          busy={busyId === page.id}
+                          {...rowActions}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {ready.bots.length === 0 ? (
+                  <EmptyState
+                    icon={Brain}
+                    title="No bots yet"
+                    description="Each bot keeps its own MEMORY.md and topic pages here."
+                  />
+                ) : (
+                  visibleBots.map((bot) => {
+                    const pages = botPages[bot.id] ?? [];
+                    const memoryMd = pages.find((p) => p.path === "MEMORY.md") ?? null;
+                    const topics = pages
+                      .filter((p) => p.path !== "MEMORY.md")
+                      .filter((p) => matchesQuery(p, query));
+                    const showCore = !searching || matchesQuery(memoryMd, query);
+                    const learning = memoryEnabled[bot.id] ?? true;
+                    return (
+                      <section key={bot.id} aria-label={`${bot.name} memory`}>
+                        <SectionBar title={bot.name} meta={topicCount(topics.length)}>
+                          <label className="mr-1 flex items-center gap-2 text-xs text-muted-foreground">
+                            <span aria-hidden className="max-sm:hidden">
+                              {learning ? "Learns from chats" : "Not learning"}
+                            </span>
+                            <Switch
+                              checked={learning}
+                              disabled={busyId === `${bot.id}:toggle`}
+                              onCheckedChange={(on) => toggleMemory(bot.id, on)}
+                              aria-label={
+                                learning
+                                  ? `Turn off memory for ${bot.name}`
+                                  : `Turn on memory for ${bot.name}`
+                              }
+                            />
+                          </label>
                           <Button
                             variant="ghost"
                             size="sm"
-                            disabled={
-                              busyId === `${bot.id}:dream` || memoryEnabled[bot.id] === false
-                            }
+                            className="text-muted-foreground"
+                            disabled={busyId === `${bot.id}:dream` || !learning}
+                            title="Tidy and merge this bot's memory"
                             onClick={() => void runDream(bot)}
                           >
-                            <Sparkles className="size-3.5" />
                             Dream
                           </Button>
                           <Button
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-muted-foreground"
+                            aria-label={`New topic for ${bot.name}`}
+                            title="New topic"
                             onClick={() =>
                               setNewTopic({ scope: "bot", botId: bot.id, label: bot.name })
                             }
                           >
-                            <Plus className="size-3.5" />
-                            New topic
+                            <Plus />
                           </Button>
-                          <MemorySwitch
-                            botName={bot.name}
-                            memoryEnabled={memoryEnabled[bot.id]}
-                            busy={busyId === `${bot.id}:toggle`}
-                            onToggle={(on) => toggleMemory(bot.id, on)}
-                          />
-                        </div>
-                      </div>
-                      {memoryEnabled[bot.id] === false && (
-                        <p className="text-muted-foreground mt-1 text-xs">
-                          Off. This bot no longer learns from chats or reads memory.
-                        </p>
-                      )}
-                      <div className="mt-3 space-y-3">
-                        {showCore && (
-                          <CoreMarkdownCard
-                            path="MEMORY.md"
-                            scope="bot"
-                            botId={bot.id}
-                            page={memoryMd}
-                            charLimit={limits.memoryMd}
-                            placeholder={`Durable notes and decisions for ${bot.name}…`}
-                            onSaved={refresh}
-                            onHistory={(p) => setHistoryPage(p)}
-                          />
-                        )}
-                        {topics.length > 0 && (
-                          <TopicList
-                            pages={topics}
-                            busyId={busyId}
-                            onSaved={refresh}
-                            onHistory={(p) => setHistoryPage(p)}
-                            onDelete={(p) => void deleteTopic(p)}
-                          />
-                        )}
-                      </div>
-                    </section>
-                  );
-                })
-              )}
-            </div>
-          );
-        }}
-      </ResourceView>
+                        </SectionBar>
+                        <ul role="list" className={rowsClass}>
+                          {showCore && (
+                            <MemoryRow
+                              path="MEMORY.md"
+                              scope="bot"
+                              botId={bot.id}
+                              page={memoryMd}
+                              charLimit={limits.memoryMd}
+                              placeholder={`Durable notes and decisions for ${bot.name}…`}
+                              {...rowActions}
+                            />
+                          )}
+                          {topics.map((page) => (
+                            <MemoryRow
+                              key={page.id}
+                              path={page.path}
+                              scope={page.scope}
+                              botId={page.botId}
+                              page={page}
+                              charLimit={page.charLimit}
+                              deletable
+                              busy={busyId === page.id}
+                              {...rowActions}
+                            />
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })
+                )}
+              </div>
+            );
+          }}
+        </ResourceView>
+      </div>
 
       <NewTopicDialog
         target={newTopic}
@@ -359,60 +343,70 @@ export function MemoryPage() {
   );
 }
 
-function BudgetBar({ count, limit }: { count: number; limit: number }) {
-  const pct = limit > 0 ? Math.min(100, Math.round((count / limit) * 100)) : 0;
-  const over = count > limit;
+function topicCount(count: number): string | null {
+  if (count === 0) return null;
+  return count === 1 ? "1 topic" : `${count} topics`;
+}
+
+function SectionBar({
+  title,
+  meta,
+  children,
+}: {
+  title: string;
+  meta: string | null;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="bg-muted h-1.5 w-20 overflow-hidden rounded-full">
-        <div
-          className={cn("h-full", over ? "bg-destructive" : "bg-primary")}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span
-        className={cn("text-xs tabular-nums", over ? "text-destructive" : "text-muted-foreground")}
-      >
-        {count.toLocaleString()}/{limit.toLocaleString()}
-      </span>
+    <div className="flex min-h-7 items-center gap-2 border-b border-border pb-1">
+      <h2 className={cn(sectionLabelClass, "min-w-0 truncate")}>{title}</h2>
+      {meta && <span className="shrink-0 text-xs text-muted-foreground/70">{meta}</span>}
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">{children}</div>
     </div>
   );
 }
 
-function CoreMarkdownCard({
+function MemoryRow({
   path,
   scope,
   botId,
   page,
   charLimit,
   placeholder,
+  deletable = false,
+  busy = false,
   onSaved,
   onHistory,
+  onDelete,
 }: {
   path: string;
   scope: MemoryPageScope;
   botId: string | null;
   page: MemoryPageRecord | null;
   charLimit: number;
-  placeholder: string;
+  placeholder?: string;
+  deletable?: boolean;
+  busy?: boolean;
   onSaved: () => Promise<void>;
   onHistory: (page: MemoryPageRecord) => void;
+  onDelete: (page: MemoryPageRecord) => void;
 }) {
-  const [draft, setDraft] = useState(page?.content ?? "");
-  const [loadedKey, setLoadedKey] = useState<string>(
-    `${page?.id ?? "none"}:${page?.revision ?? 0}`,
-  );
+  const saved = page?.content ?? "";
+  const currentKey = `${page?.id ?? "none"}:${page?.revision ?? 0}`;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(saved);
+  const [loadedKey, setLoadedKey] = useState(currentKey);
   const [saving, setSaving] = useState(false);
   const { savePage } = useMemoryPageMutations();
 
-  const currentKey = `${page?.id ?? "none"}:${page?.revision ?? 0}`;
   if (currentKey !== loadedKey) {
     setLoadedKey(currentKey);
-    setDraft(page?.content ?? "");
+    setDraft(saved);
   }
 
-  const dirty = draft !== (page?.content ?? "");
-  const overLimit = draft.trim().length > charLimit;
+  const dirty = draft !== saved;
+  const count = draft.trim().length;
+  const over = count > charLimit;
 
   const save = async () => {
     setSaving(true);
@@ -433,232 +427,94 @@ function CoreMarkdownCard({
     }
   };
 
-  return (
-    <Card className="space-y-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <FileText className="text-muted-foreground size-4" />
-          <span className="font-mono text-xs font-medium">{path}</span>
-          {page && (
-            <span className="text-muted-foreground text-xs">
-              {SOURCE_LABELS[page.lastSource]} · {formatRelativeTime(page.updatedAt)}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <BudgetBar count={draft.trim().length} limit={charLimit} />
-          {page && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onHistory(page)}
-              aria-label={`History for ${path}`}
-            >
-              <History className="size-3.5" />
-              History
-            </Button>
-          )}
-        </div>
-      </div>
-      <Textarea
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        rows={Math.max(3, Math.min(12, draft.split("\n").length + 1))}
-        placeholder={placeholder}
-        aria-label={path}
-        className="font-mono text-[0.9em] leading-relaxed"
-      />
-      {dirty && (
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setDraft(page?.content ?? "")}>
-            Reset
-          </Button>
-          <Button size="sm" disabled={saving || overLimit} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function TopicList({
-  pages,
-  busyId,
-  onSaved,
-  onHistory,
-  onDelete,
-}: {
-  pages: MemoryPageRecord[];
-  busyId: string | null;
-  onSaved: () => Promise<void>;
-  onHistory: (page: MemoryPageRecord) => void;
-  onDelete: (page: MemoryPageRecord) => void;
-}) {
-  return (
-    <Card className="divide-y overflow-hidden p-0">
-      <ul role="list">
-        {pages.map((page) => (
-          <TopicRow
-            key={page.id}
-            page={page}
-            busy={busyId === page.id}
-            onSaved={onSaved}
-            onHistory={() => onHistory(page)}
-            onDelete={() => onDelete(page)}
-          />
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function TopicRow({
-  page,
-  busy,
-  onSaved,
-  onHistory,
-  onDelete,
-}: {
-  page: MemoryPageRecord;
-  busy: boolean;
-  onSaved: () => Promise<void>;
-  onHistory: () => void;
-  onDelete: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(page.content);
-  const [loadedRev, setLoadedRev] = useState(page.revision);
-  const [saving, setSaving] = useState(false);
-  const { savePage } = useMemoryPageMutations();
-
-  if (page.revision !== loadedRev) {
-    setLoadedRev(page.revision);
-    setDraft(page.content);
-  }
-
-  const dirty = draft !== page.content;
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const res = await savePage.mutateAsync({
-        scope: page.scope,
-        botId: page.botId,
-        path: page.path,
-        content: draft,
-        expectedRevision: page.revision,
-      });
-      toast.success(res.redacted ? `Saved ${page.path} (secrets redacted)` : `Saved ${page.path}`);
-      await onSaved();
-    } catch (error) {
-      toast.error(errorMessage(error, `Failed to save ${page.path}`));
-    } finally {
-      setSaving(false);
-    }
+  const cancel = () => {
+    setDraft(saved);
+    setOpen(false);
   };
 
   return (
-    <li className="px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
+    <li>
+      <div className="group flex min-h-11 items-center gap-1 rounded-lg pr-1 hover:bg-muted/60">
         <button
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-start gap-2 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <ChevronRight
             className={cn(
-              "text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform",
+              "size-3.5 shrink-0 text-muted-foreground/70 transition-transform",
               open && "rotate-90",
             )}
           />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-medium">{page.path}</span>
-              <span className="text-muted-foreground text-xs">
-                {SOURCE_LABELS[page.lastSource]} · {formatRelativeTime(page.updatedAt)}
-              </span>
-            </div>
-            {page.summary && (
-              <p className="text-muted-foreground mt-0.5 truncate text-xs">{page.summary}</p>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-mono text-[13px] text-foreground">{path}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {page
+                ? [
+                    page.summary,
+                    `${SOURCE_LABELS[page.lastSource]} ${formatRelativeTime(page.updatedAt)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Empty"}
+            </span>
+          </span>
+          <span
+            className={cn(
+              "shrink-0 text-xs tabular-nums",
+              over ? "text-destructive" : "text-muted-foreground/70",
             )}
-          </div>
+          >
+            {count.toLocaleString()} / {charLimit.toLocaleString()}
+          </span>
         </button>
-        <div className="flex shrink-0 items-center gap-1">
+        {page && (
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={onHistory}
-            aria-label={`History for ${page.path}`}
+            className="text-muted-foreground"
+            onClick={() => onHistory(page)}
+            aria-label={`History for ${path}`}
+            title="History"
           >
-            <History className="size-3.5" />
+            <History />
           </Button>
+        )}
+        {page && deletable && (
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-destructive"
+            className="text-muted-foreground hover:text-destructive"
             disabled={busy}
-            onClick={onDelete}
-            aria-label={`Delete ${page.path}`}
+            onClick={() => onDelete(page)}
+            aria-label={`Delete ${path}`}
+            title="Delete"
           >
-            <Trash2 className="size-3.5" />
+            <Trash2 />
           </Button>
-        </div>
+        )}
       </div>
       {open && (
-        <div className="mt-3 space-y-2 pl-6">
+        <div className="space-y-2 pt-1 pb-3 pl-7.5">
           <Textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            rows={Math.max(4, Math.min(14, draft.split("\n").length + 1))}
-            aria-label={page.path}
-            className="font-mono text-[0.9em] leading-relaxed"
+            rows={Math.max(4, Math.min(16, draft.split("\n").length + 1))}
+            placeholder={placeholder}
+            aria-label={path}
+            className="font-mono text-[13px] leading-relaxed"
           />
-          <div className="flex items-center justify-between gap-2">
-            <BudgetBar count={draft.trim().length} limit={page.charLimit} />
-            {dirty && (
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" onClick={() => setDraft(page.content)}>
-                  Reset
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={saving || draft.trim().length > page.charLimit}
-                  onClick={() => void save()}
-                >
-                  {saving ? "Saving…" : "Save"}
-                </Button>
-              </div>
-            )}
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={!dirty || saving || over} onClick={() => void save()}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
           </div>
         </div>
       )}
     </li>
-  );
-}
-
-function MemorySwitch({
-  botName,
-  memoryEnabled,
-  busy,
-  onToggle,
-}: {
-  botName: string;
-  memoryEnabled: boolean | undefined;
-  busy: boolean;
-  onToggle: (on: boolean) => void;
-}) {
-  const on = memoryEnabled ?? true;
-  return (
-    <label className="text-muted-foreground flex items-center gap-2 text-xs">
-      <span aria-hidden>{on ? "Learns from chats" : "Not learning"}</span>
-      <Switch
-        checked={on}
-        disabled={busy}
-        onCheckedChange={onToggle}
-        aria-label={on ? `Turn off memory for ${botName}` : `Turn on memory for ${botName}`}
-      />
-    </label>
   );
 }

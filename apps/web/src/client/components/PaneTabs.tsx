@@ -58,7 +58,7 @@ export function PaneTabs<K extends string>({
 export function PaneBar({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={cn("border-border flex h-11 shrink-0 items-center gap-1 border-b px-2", className)}
+      className={cn("border-border flex h-12 shrink-0 items-center gap-1 border-b px-3", className)}
     >
       {children}
     </div>

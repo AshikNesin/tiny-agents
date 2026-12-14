@@ -878,7 +878,7 @@ const CommandMenuList = forwardRef<HTMLDivElement, CommandMenuListProps>(
       // footer the list is the panel's last child and that hairline would
       // land on the panel's own bottom edge and double it, so it is dropped.
       <ScrollArea
-        className="scroll-divider flex min-h-0 flex-1 flex-col border-t border-border/60 [&::before]:!-top-px [&:last-child::after]:!hidden"
+        className="scroll-divider flex min-h-0 flex-1 flex-col border-t border-border [&::before]:!-top-px [&:last-child::after]:!hidden"
         viewportClassName="min-h-0 flex-1 [&>div[style]]:!block [&>div[style]]:!min-w-0 [--scroll-fade-size:32px] scroll-fade"
       >
         <div

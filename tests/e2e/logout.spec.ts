@@ -10,7 +10,7 @@ test.describe("Logout (authenticated)", () => {
   });
 
   async function openUserMenu(page: import("@playwright/test").Page) {
-    await page.getByRole("button", { name: /account and navigation/i }).click();
+    await page.getByRole("button", { name: "Account", exact: true }).click();
   }
 
   test("can log out from the user menu", async ({ page }) => {

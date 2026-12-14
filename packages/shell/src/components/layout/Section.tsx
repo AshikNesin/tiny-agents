@@ -15,11 +15,13 @@ export function Section({ children, className, title, description, meta, actions
   return (
     <div className={className}>
       {hasHeader && (
-        <div className="mb-3">
+        <div className="mb-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              {title && <h2 className="text-sm font-medium text-foreground">{title}</h2>}
-              {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
+              {title && <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>}
+              {meta && (
+                <span className="text-xs text-muted-foreground/70 tabular-nums">{meta}</span>
+              )}
             </div>
             {actions && <div className="flex flex-shrink-0 items-center gap-2">{actions}</div>}
           </div>

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
+import { ChevronRight } from "lucide-react";
+import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
-import { StatusBadge } from "@groot/ui/status-badge";
 import { Text } from "@groot/ui/typography";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import { useStepUp } from "../../../components/vault/StepUp";
@@ -22,6 +21,7 @@ import { ClaudePlanFallback, ClaudePlanMaxTurns } from "./ClaudePlanSettings";
 import { modelOptions } from "./model-options";
 import { ModelRow } from "./ModelRow";
 import { inUseText, MoveDialog } from "./MoveDialog";
+import { SETTINGS_ROW, StatusDot } from "../../code/SettingsRows";
 
 function basePathWarning(account: Account, upstreamId: string): string | undefined {
   const slug = upstreamId.split("/")[0];
@@ -147,26 +147,34 @@ export function AccountCard({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="flex items-center gap-1 text-left"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-            {account.name}
-          </button>
-          <StatusBadge status={status.variant} label={status.label} />
-        </CardTitle>
-        <CardDescription>
-          {accountSummary(account, accounts)}
-          {account.statusDetail && account.status !== "ok" && (
-            <span className="text-destructive block">{account.statusDetail}</span>
-          )}
-        </CardDescription>
+    <section aria-label={account.name}>
+      <div className={cn(SETTINGS_ROW, "flex flex-wrap items-center gap-x-3 gap-y-1")}>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button
+              type="button"
+              className="-ml-1 flex min-w-0 items-center gap-1 rounded-md text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  "text-muted-foreground size-4 shrink-0 transition-transform",
+                  open && "rotate-90",
+                )}
+              />
+              <span className="truncate">{account.name}</span>
+            </button>
+            <StatusDot tone={status.tone}>{status.label}</StatusDot>
+          </div>
+          <p className="text-muted-foreground pl-4 text-xs">
+            {accountSummary(account, accounts)}
+            {account.statusDetail && account.status !== "ok" && (
+              <span className="text-destructive block">{account.statusDetail}</span>
+            )}
+          </p>
+        </div>
         <AccountActions
           account={account}
           onToggle={() =>
@@ -182,9 +190,9 @@ export function AccountCard({
           onCustomProviders={() => setCustomizing(true)}
           onDelete={remove}
         />
-      </CardHeader>
+      </div>
       {open && (
-        <CardContent className="space-y-4">
+        <div className="space-y-4 pb-4 pl-4">
           {account.kind === "claude-plan" && claudeOn === false && (
             <Text variant="meta" className="block" data-testid="claude-plugin-off">
               The claude-code plugin is off, so this plan's models cannot run. Add claude-code to
@@ -226,7 +234,7 @@ export function AccountCard({
               }
             />
           )}
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-border divide-y">
             {account.models.map((model) => (
               <ModelRow
                 key={model.id}
@@ -247,7 +255,7 @@ export function AccountCard({
               />
             ))}
             {account.models.length === 0 && (
-              <li className="px-4 py-3">
+              <li className="py-2.5">
                 <Text variant="meta">No models yet.</Text>
               </li>
             )}
@@ -265,7 +273,7 @@ export function AccountCard({
               )
             }
           />
-        </CardContent>
+        </div>
       )}
       {customizing && (
         <GatewayCustomProvidersDialog account={account} onClose={() => setCustomizing(false)} />
@@ -282,6 +290,6 @@ export function AccountCard({
           }}
         />
       )}
-    </Card>
+    </section>
   );
 }

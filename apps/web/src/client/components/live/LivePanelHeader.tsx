@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button, CardTitle } from "@groot/ui";
+import { Button } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import type { LiveLayout } from "../../lib/browser-panel";
 import type { Bot } from "../../../shared/api/bots";
@@ -52,14 +52,16 @@ export function LivePanelHeader<S extends PanelStatus>(props: HeaderProps<S>) {
   return (
     <header
       className={cn(
-        "@container flex shrink-0 items-center gap-2 border-b pr-1.5 pl-2",
-        pip ? "h-10 cursor-grab touch-none select-none active:cursor-grabbing" : "h-11",
+        "@container flex shrink-0 items-center gap-2 border-b",
+        pip
+          ? "h-10 cursor-grab touch-none px-2 select-none active:cursor-grabbing"
+          : "h-12 px-3 sm:px-4",
       )}
       onPointerDown={pip ? onDrag : undefined}
       data-testid={pip ? `${props.kind}-pip-handle` : undefined}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {tabs ?? <CardTitle className="pl-1 text-sm">{panel.title}</CardTitle>}
+        {tabs ?? <h2 className="shrink-0 text-sm font-medium">{panel.title}</h2>}
         <PanelChip {...props} />
         {detail && (
           <span
@@ -114,11 +116,11 @@ function PanelTools<S extends PanelStatus>({
 }: HeaderProps<S>) {
   const driving = streaming && humanDrives && !guest;
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
+    <div className="-mr-1 flex shrink-0 items-center gap-1">
       {driving && (
         <Button
-          size="xs"
-          variant="secondary"
+          size="sm"
+          variant="outline"
           className="mr-1"
           onClick={() => onDriver("agent")}
           title={panel.releaseTitle(bot.name)}
@@ -138,7 +140,7 @@ function PanelTools<S extends PanelStatus>({
           title="Paste from your clipboard"
           data-testid={`${kind}-paste`}
         >
-          <ClipboardPaste className="size-3.5" />
+          <ClipboardPaste className="size-4" />
         </Button>
       )}
       {streaming && (
@@ -151,7 +153,7 @@ function PanelTools<S extends PanelStatus>({
           title={fullscreen ? "Exit full screen" : "Full screen"}
           data-testid={`${kind}-fullscreen`}
         >
-          {fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+          {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
         </Button>
       )}
       {onLayout && !fullscreen && (
@@ -164,7 +166,7 @@ function PanelTools<S extends PanelStatus>({
           title="Picture in picture"
           data-testid={`${kind}-pip`}
         >
-          <PictureInPicture2 className="size-3.5" />
+          <PictureInPicture2 className="size-4" />
         </Button>
       )}
       {configured && (panel.openPage.forGuests || !guest) && (
@@ -181,7 +183,7 @@ function PanelTools<S extends PanelStatus>({
             />
           }
         >
-          <SquareArrowOutUpRight className="size-3.5" />
+          <SquareArrowOutUpRight className="size-4" />
         </Button>
       )}
       {configured && !guest && (
@@ -194,7 +196,7 @@ function PanelTools<S extends PanelStatus>({
           title={panel.reset.title(shared)}
           data-testid={`${kind}-reset`}
         >
-          <RotateCcw className="size-3.5" />
+          <RotateCcw className="size-4" />
         </Button>
       )}
       <Button
@@ -205,7 +207,7 @@ function PanelTools<S extends PanelStatus>({
         aria-label={panel.closeLabel}
         title="Close panel"
       >
-        <X className="size-3.5" />
+        <X className="size-4" />
       </Button>
     </div>
   );
@@ -224,11 +226,11 @@ function PipTools<S extends PanelStatus>({
   onClose,
 }: HeaderProps<S>) {
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
+    <div className="-mr-1 flex shrink-0 items-center gap-1">
       {streaming && humanDrives && !guest && (
         <Button
-          size="xs"
-          variant="secondary"
+          size="sm"
+          variant="outline"
           className="mr-1"
           onClick={() => onDriver("agent")}
           title={panel.releaseTitle(bot.name)}
@@ -248,7 +250,7 @@ function PipTools<S extends PanelStatus>({
           title="Expand"
           data-testid={`${kind}-pip-expand`}
         >
-          <PanelRightOpen className="size-3.5" />
+          <PanelRightOpen className="size-4" />
         </Button>
       )}
       <Button
@@ -259,7 +261,7 @@ function PipTools<S extends PanelStatus>({
         aria-label={panel.closeLabel}
         title="Close"
       >
-        <X className="size-3.5" />
+        <X className="size-4" />
       </Button>
     </div>
   );

@@ -27,7 +27,7 @@ export function CopyButton({ text, at }: { text: string; at?: number }) {
         <time
           dateTime={new Date(at!).toISOString()}
           title={stamp.full}
-          className="text-muted-foreground text-[11px] leading-none whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+          className="text-muted-foreground/70 text-[11px] leading-none whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
         >
           {stamp.short}
         </time>
@@ -52,7 +52,7 @@ export function MessageMeta({
     <div
       data-slot="message-meta"
       className={cn(
-        "-mt-0.5 flex h-6 items-center gap-1.5 px-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100",
+        "flex h-6 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100",
         align === "end" && "flex-row-reverse",
       )}
     >
@@ -62,7 +62,7 @@ export function MessageMeta({
         <time
           dateTime={new Date(at!).toISOString()}
           title={stamp.full}
-          className="text-muted-foreground text-xs tabular-nums whitespace-nowrap"
+          className="text-muted-foreground/70 px-1 text-[11px] tabular-nums whitespace-nowrap"
         >
           {stamp.short}
         </time>
@@ -87,8 +87,8 @@ export function MessageEnter({
   return (
     <motion.div
       className={className}
-      initial={animate && !reduceMotion ? { opacity: 0, y: 8, scale: 0.96 } : false}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={animate && !reduceMotion ? { opacity: 0, y: 4 } : false}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", duration: 0.16, bounce: 0 }}
       style={{ transformOrigin: align === "end" ? "bottom right" : "bottom left" }}
     >
@@ -107,7 +107,7 @@ function CopyAction({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+      className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
       aria-label="Copy message"
       onClick={async () => {
         try {

@@ -82,7 +82,7 @@ function Where() {
 }
 
 function ProjectChatAt() {
-  return <ProjectChat projectId="p1" onOpenMenu={() => undefined} />;
+  return <ProjectChat projectId="p1" />;
 }
 
 const renderAt = (path: string) =>

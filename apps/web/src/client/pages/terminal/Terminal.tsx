@@ -10,11 +10,11 @@ import {
   Minus,
   Plus,
   SquareTerminal,
+  X,
 } from "lucide-react";
-import { Button, EmptyState, ErrorState, LoadingState, monoClass } from "@groot/ui";
+import { Button, EmptyState, ErrorState, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { useConfirm } from "@groot/ui/primitives";
-import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { closeBlockedReason } from "../../lib/terminal-api";
 import {
   useDropTerminalTab,
@@ -29,14 +29,31 @@ import { FeaturesSettingsLink } from "../../components/FeaturesSettingsLink";
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../lib/xterm";
 import { isMac } from "../../lib/platform";
 import { useFullScreen } from "../../lib/live-view";
-import { LiveTab, LiveTabDot, LiveTabList } from "../../components/live/LivePageTabs";
+import { TAB_STRIP, TabDot } from "../../components/live/LivePageTabs";
+import { SURFACE_STATE, SurfaceLoading } from "../../components/live/LivePageOffState";
+import { PaneTabs } from "../../components/PaneTabs";
+import { NavButton } from "../../components/shell/NavButton";
 import { readStored, writeStored } from "../../lib/browser-storage";
 
 const MOD = isMac() ? "⌘" : "Ctrl";
 
 type TabStatus = Record<string, TerminalConnectionState>;
 
-const CONNECTING: ReadonlySet<TerminalConnectionState> = new Set(["connecting", "reconnecting"]);
+const tool = "text-muted-foreground hover:text-foreground";
+
+const STATE_DOT: Record<TerminalConnectionState, string> = {
+  connecting: "animate-pulse bg-info",
+  reconnecting: "animate-pulse bg-warning",
+  live: "bg-success",
+  closed: "bg-muted-foreground/40",
+};
+
+const STATE_WORD: Record<TerminalConnectionState, string> = {
+  connecting: "Connecting",
+  reconnecting: "Reconnecting",
+  live: "Connected",
+  closed: "Ended",
+};
 
 function tabLabel(name: string): string {
   return name.replace(/^ta-term-/, "");
@@ -47,7 +64,7 @@ const KEYS_KEY = "tiny-agents:terminal-keys";
 function readKeysOpen(): boolean {
   const stored = readStored(KEYS_KEY);
   if (stored !== null) return stored === "1";
-  return !window.matchMedia?.("(max-width: 767px)").matches;
+  return Boolean(window.matchMedia?.("(max-width: 767px)").matches);
 }
 
 function storeKeysOpen(open: boolean): void {
@@ -171,17 +188,20 @@ export function TerminalPage() {
     });
   };
 
-  const body = (() => {
+  const retry = (
+    <Button size="sm" variant="outline" onClick={() => void refresh()} data-testid="terminal-retry">
+      Retry
+    </Button>
+  );
+
+  const off = (() => {
     if (loadError && sessions === null) {
       return (
         <ErrorState
           title="Couldn't load the terminal"
           description={loadError}
-          action={
-            <Button size="sm" onClick={() => void refresh()} data-testid="terminal-retry">
-              Retry
-            </Button>
-          }
+          action={retry}
+          className={SURFACE_STATE}
         />
       );
     }
@@ -190,12 +210,9 @@ export function TerminalPage() {
         <EmptyState
           icon={MonitorOff}
           title="Sandbox not configured"
-          description={
-            <span>
-              The terminal runs on the sandbox. Set up the sandbox in Settings → Features.
-            </span>
-          }
+          description="The terminal runs on the sandbox. Set it up in Features settings."
           action={<FeaturesSettingsLink />}
+          className={SURFACE_STATE}
         />
       );
     }
@@ -212,6 +229,7 @@ export function TerminalPage() {
               </code>
             </span>
           }
+          className={SURFACE_STATE}
         />
       );
     }
@@ -220,15 +238,12 @@ export function TerminalPage() {
         <ErrorState
           title="Sandbox unreachable"
           description={status.message ?? "The sandbox VM did not answer."}
-          action={
-            <Button size="sm" onClick={() => void refresh()} data-testid="terminal-retry">
-              Retry
-            </Button>
-          }
+          action={retry}
+          className={SURFACE_STATE}
         />
       );
     }
-    if (sessions === null) return <LoadingState text="Connecting to sandbox…" />;
+    if (sessions === null) return <SurfaceLoading text="Connecting to sandbox…" />;
     if (sessions.length === 0) {
       return (
         <EmptyState
@@ -236,209 +251,193 @@ export function TerminalPage() {
           title="No tabs open"
           description="A tab is a shell on the sandbox VM. It keeps running when you close the app."
           action={
-            <Button size="sm" onClick={() => void create()}>
+            <Button size="sm" onClick={() => void create()} disabled={creating}>
               Open your first tab
             </Button>
           }
+          className={SURFACE_STATE}
         />
       );
     }
-    return (
-      <div
-        ref={regionRef}
-        className={cn(
-          "flex flex-col overflow-hidden rounded-xl bg-background ring-1 ring-border",
-          fullscreen ? "fixed inset-0 z-40 rounded-none p-2 ring-0" : "md:h-[calc(100dvh-15rem)]",
-        )}
-        data-testid="terminal-region"
-      >
-        <div className="flex min-h-11 shrink-0 items-center gap-x-2 border-b px-1.5 py-1">
-          <LiveTabList label="Terminal tabs" className="flex-initial">
-            {sessions.map((session) => {
-              const state = tabStatus[session.name] ?? "connecting";
-              const connecting = CONNECTING.has(state);
-              return (
-                <LiveTab
-                  key={session.name}
-                  selected={session.name === active}
-                  onSelect={() => setActive(session.name)}
-                  testId={`terminal-tab-${session.name}`}
-                  dot={
-                    <LiveTabDot
-                      className={
-                        connecting
-                          ? "animate-pulse bg-warning"
-                          : state === "live"
-                            ? "bg-success"
-                            : "bg-muted-foreground/40"
-                      }
-                      title={connecting ? "Connecting" : state === "live" ? "Connected" : "Ended"}
-                      data-testid={`terminal-tab-status-${session.name}`}
-                      data-state={state}
-                    />
-                  }
-                  label={tabLabel(session.name)}
-                  meta={session.process || undefined}
-                  close={{
-                    label: `Close tab ${tabLabel(session.name)}`,
-                    onClose: () => void removeTab(session.name),
-                    testId: `terminal-close-${session.name}`,
-                  }}
-                />
-              );
-            })}
-          </LiveTabList>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => void create()}
-            aria-label="New tab"
-            title="New tab"
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-            data-testid="terminal-new-tab"
+    return null;
+  })();
+
+  const current = off === null ? active : null;
+  const state = current ? (tabStatus[current] ?? "connecting") : "closed";
+
+  return (
+    <div
+      ref={regionRef}
+      className={cn(
+        "flex h-dvh flex-col overflow-hidden bg-background",
+        fullscreen && "fixed inset-0 z-40",
+      )}
+      data-testid="terminal-region"
+    >
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+        <NavButton />
+        <h1 className="shrink-0 text-sm font-medium">Terminal</h1>
+        {current && (
+          <span
+            className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+            aria-live="polite"
+            data-testid="terminal-status"
           >
-            <Plus className="size-4" />
-          </Button>
-          {fullscreen && (
+            <TabDot className={STATE_DOT[state]} />
+            <span className="truncate max-sm:sr-only">{STATE_WORD[state]}</span>
+          </span>
+        )}
+        {current && (
+          <div className="-mr-1 ml-auto flex shrink-0 items-center gap-1">
+            <div className="flex items-center" role="group" aria-label="Font size">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => stepFont(-1)}
+                disabled={fontSize <= MIN_FONT_SIZE}
+                aria-label="Smaller text"
+                title={`Smaller text (${MOD} −)`}
+                className={tool}
+                data-testid="terminal-font-down"
+              >
+                <Minus className="size-4" />
+              </Button>
+              <button
+                type="button"
+                onClick={() => stepFont(0)}
+                title={`Reset text size (${MOD} 0)`}
+                className="min-w-6 text-center font-mono text-xs text-muted-foreground tabular-nums hover:text-foreground"
+                data-testid="terminal-font-size"
+              >
+                {fontSize}
+              </button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => stepFont(1)}
+                disabled={fontSize >= MAX_FONT_SIZE}
+                aria-label="Larger text"
+                title={`Larger text (${MOD} +)`}
+                className={tool}
+                data-testid="terminal-font-up"
+              >
+                <Plus className="size-4" />
+              </Button>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-pressed={keysOpen}
+              aria-label={keysOpen ? "Hide keys panel" : "Show keys panel"}
+              title={keysOpen ? "Hide keys panel" : "Show keys panel"}
+              onClick={toggleKeys}
+              className={cn(tool, "aria-pressed:bg-muted aria-pressed:text-foreground")}
+              data-testid="terminal-keys-toggle"
+            >
+              <Keyboard className="size-4" />
+            </Button>
             <Button
               variant="ghost"
               size="icon-sm"
               onClick={toggleFullscreen}
-              aria-label="Exit full screen"
-              title="Exit full screen"
-              className="ml-auto shrink-0 text-muted-foreground hover:text-foreground"
-              data-testid="terminal-exit-fullscreen"
+              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+              title={fullscreen ? "Exit full screen" : "Full screen"}
+              className={tool}
+              data-testid={fullscreen ? "terminal-exit-fullscreen" : "terminal-fullscreen"}
             >
-              <Minimize2 className="size-4" />
+              {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </Button>
-          )}
-        </div>
-        <div className="relative flex min-h-0 flex-1">
-          <div className="h-[60vh] min-h-[320px] min-w-0 flex-1 overflow-hidden md:h-full md:min-h-0">
-            {sessions.map((session) => (
-              <TerminalView
-                key={session.name}
-                name={session.name}
-                active={session.name === active}
-                fontSize={fontSize}
-                onFontSizeKey={stepFont}
-                onState={(state) => onState(session.name, state)}
-                onResize={(size) => {
-                  sizeRef.current = size;
-                }}
-                initialSize={sizeRef.current ?? undefined}
-                onControls={(controls) => {
-                  const registry = controlsRef.current;
-                  if (controls) registry.set(session.name, controls);
-                  else registry.delete(session.name);
-                }}
-              />
-            ))}
           </div>
-          {active && keysOpen && (
-            <TerminalKeysPanel
-              getControls={() => controlsRef.current.get(active ?? "")}
-              onCollapse={() => {
-                setKeysOpen(false);
-                storeKeysOpen(false);
+        )}
+      </header>
+
+      {current && sessions && (
+        <div className={TAB_STRIP}>
+          <PaneTabs
+            label="Terminal tabs"
+            className="flex-initial"
+            value={current}
+            onChange={setActive}
+            tabs={sessions.map((session) => {
+              const tabState = tabStatus[session.name] ?? "connecting";
+              return {
+                key: session.name,
+                testId: `terminal-tab-${session.name}`,
+                lead: (
+                  <TabDot
+                    className={STATE_DOT[tabState]}
+                    title={STATE_WORD[tabState]}
+                    data-testid={`terminal-tab-status-${session.name}`}
+                    data-state={tabState}
+                  />
+                ),
+                label: (
+                  <>
+                    {tabLabel(session.name)}
+                    {session.process && (
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {" "}
+                        {session.process}
+                      </span>
+                    )}
+                  </>
+                ),
+              };
+            })}
+          />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => void create()}
+            disabled={creating}
+            aria-label="New tab"
+            title="New tab"
+            className={cn(tool, "shrink-0")}
+            data-testid="terminal-new-tab"
+          >
+            <Plus className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => void removeTab(current)}
+            aria-label={`Close tab ${tabLabel(current)}`}
+            title={`Close tab ${tabLabel(current)}`}
+            className={cn(tool, "ml-auto shrink-0")}
+            data-testid={`terminal-close-${current}`}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      )}
+
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {off}
+        {current &&
+          sessions?.map((session) => (
+            <TerminalView
+              key={session.name}
+              name={session.name}
+              active={session.name === current}
+              fontSize={fontSize}
+              onFontSizeKey={stepFont}
+              onState={(next) => onState(session.name, next)}
+              onResize={(size) => {
+                sizeRef.current = size;
+              }}
+              initialSize={sizeRef.current ?? undefined}
+              onControls={(controls) => {
+                const registry = controlsRef.current;
+                if (controls) registry.set(session.name, controls);
+                else registry.delete(session.name);
               }}
             />
-          )}
-        </div>
+          ))}
       </div>
-    );
-  })();
 
-  const sandboxDown =
-    status?.kind === "unconfigured" ||
-    status?.kind === "unreachable" ||
-    status?.kind === "tmux-missing";
-
-  return (
-    <PageLayout
-      title="Terminal"
-      description="Shells on the sandbox VM. Tabs keep running when you leave."
-      maxWidth="full"
-      actions={
-        sandboxDown ? undefined : (
-          <>
-            {active && (
-              <>
-                <div
-                  className="flex items-center rounded-lg ring-1 ring-border"
-                  role="group"
-                  aria-label="Font size"
-                >
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => stepFont(-1)}
-                    disabled={fontSize <= MIN_FONT_SIZE}
-                    aria-label="Smaller text"
-                    title={`Smaller text (${MOD} −)`}
-                    className="text-muted-foreground hover:text-foreground"
-                    data-testid="terminal-font-down"
-                  >
-                    <Minus className="size-3.5" />
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => stepFont(0)}
-                    title={`Reset text size (${MOD} 0)`}
-                    className="min-w-7 text-center font-mono text-xs text-muted-foreground tabular-nums hover:text-foreground"
-                    data-testid="terminal-font-size"
-                  >
-                    {fontSize}
-                  </button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => stepFont(1)}
-                    disabled={fontSize >= MAX_FONT_SIZE}
-                    aria-label="Larger text"
-                    title={`Larger text (${MOD} +)`}
-                    className="text-muted-foreground hover:text-foreground"
-                    data-testid="terminal-font-up"
-                  >
-                    <Plus className="size-3.5" />
-                  </Button>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-pressed={keysOpen}
-                  aria-label={keysOpen ? "Hide keys panel" : "Show keys panel"}
-                  title={keysOpen ? "Hide keys panel" : "Show keys panel"}
-                  onClick={toggleKeys}
-                  className="text-muted-foreground hover:text-foreground"
-                  data-testid="terminal-keys-toggle"
-                >
-                  <Keyboard className="size-4" />
-                </Button>
-                {!fullscreen && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={toggleFullscreen}
-                    aria-label="Full screen"
-                    title="Full screen"
-                    className="text-muted-foreground hover:text-foreground"
-                    data-testid="terminal-fullscreen"
-                  >
-                    <Maximize2 className="size-4" />
-                  </Button>
-                )}
-              </>
-            )}
-            <Button onClick={() => void create()} disabled={creating} data-testid="terminal-create">
-              <Plus />
-              New tab
-            </Button>
-          </>
-        )
-      }
-    >
-      {body}
-    </PageLayout>
+      {current && keysOpen && (
+        <TerminalKeysPanel getControls={() => controlsRef.current.get(current)} />
+      )}
+    </div>
   );
 }

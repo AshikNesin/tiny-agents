@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Bot, Menu } from "lucide-react";
+import { Bot } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { EmptyState } from "@groot/ui/empty-state";
 import { chatBots, useBotsStore } from "../../store/bots";
@@ -14,6 +14,7 @@ import { DESKTOP_QUERY, useMediaQuery } from "../../lib/media-query";
 import { ChatPane } from "../../components/ChatPane";
 import { PastChatPane } from "../../components/PastChatPane";
 import { BotsSection } from "../../components/shell/BotsSection";
+import { NavButton } from "../../components/shell/NavButton";
 import { ProjectChat } from "../code/ProjectChat";
 
 export function ChatWorkspace() {
@@ -29,7 +30,6 @@ export function ChatWorkspace() {
   const canAnswer = useBotsStore((s) => s.canAnswer);
   const openCreateBot = useUiStore((s) => s.openCreateBot);
   const openEditBot = useUiStore((s) => s.openEditBot);
-  const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const loadBot = useBotsStore((s) => s.loadBot);
   useFocusParam();
 
@@ -77,7 +77,7 @@ export function ChatWorkspace() {
   if (projectId) {
     return (
       <div className="h-full min-h-0">
-        <ProjectChat projectId={projectId} onOpenMenu={() => setMobileOpen(true)} />
+        <ProjectChat projectId={projectId} />
       </div>
     );
   }
@@ -96,19 +96,12 @@ export function ChatWorkspace() {
         />
       ) : (
         <div className="flex h-full flex-col">
-          <div className="flex shrink-0 items-center gap-3 px-3 pt-4 pb-2 md:hidden">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
-            >
-              <Menu className="size-5" />
-            </Button>
-            <h1 className="text-lg font-semibold">Chats</h1>
-          </div>
+          <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 md:hidden">
+            <NavButton />
+            <h1 className="text-sm font-medium">Chats</h1>
+          </header>
           {!noBots && (
-            <div className="min-h-0 flex-1 overflow-y-auto pb-4 md:hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 md:hidden">
               <BotsSection bots={bots} activeId={null} />
             </div>
           )}
@@ -116,18 +109,8 @@ export function ChatWorkspace() {
             <EmptyState
               icon={Bot}
               title="No bots yet"
-              description={
-                <span className="mx-auto block max-w-sm">
-                  A bot is an AI agent you chat with and hand work to. Give it a name and
-                  instructions; it takes tasks from Home and remembers the whole conversation.
-                </span>
-              }
-              action={
-                <Button onClick={openCreateBot}>
-                  <Bot className="size-4" />
-                  Create your first bot
-                </Button>
-              }
+              description="A bot is an AI agent you chat with and hand work to."
+              action={<Button onClick={openCreateBot}>Create your first bot</Button>}
               className="min-h-0 flex-1"
             />
           )}

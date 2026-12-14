@@ -2,6 +2,23 @@ import { useMemo } from "react";
 import { PatchDiff, type FileDiffOptions } from "@pierre/diffs/react";
 import { useTheme } from "@groot/shell/lib/theme";
 
+const tint = (token: string, amount: number) =>
+  `color-mix(in oklab, var(--${token}) ${amount}%, transparent)`;
+
+const DIFF_TOKENS = `:host {
+  --diffs-font-size: 12px;
+  --diffs-line-height: 20px;
+  --diffs-bg: transparent;
+  --diffs-addition-color-override: var(--success);
+  --diffs-deletion-color-override: var(--destructive);
+  --diffs-bg-addition-override: ${tint("success", 10)};
+  --diffs-bg-addition-number-override: ${tint("success", 10)};
+  --diffs-bg-addition-emphasis-override: ${tint("success", 24)};
+  --diffs-bg-deletion-override: ${tint("destructive", 10)};
+  --diffs-bg-deletion-number-override: ${tint("destructive", 10)};
+  --diffs-bg-deletion-emphasis-override: ${tint("destructive", 24)};
+}`;
+
 export function useBaseOptions() {
   const { resolvedTheme } = useTheme();
   return useMemo(
@@ -14,7 +31,7 @@ export function useBaseOptions() {
         disableFileHeader: true,
         hunkSeparators: "line-info-basic",
         lineDiffType: "word",
-        unsafeCSS: `:host { --diffs-font-size: 12.5px; --diffs-line-height: 20px; --diffs-bg: transparent; }`,
+        unsafeCSS: DIFF_TOKENS,
       }) satisfies FileDiffOptions<unknown, undefined>,
     [resolvedTheme],
   );

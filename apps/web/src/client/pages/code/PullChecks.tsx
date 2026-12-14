@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Check,
-  ChevronRight,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Copy,
-  ExternalLink,
-  Wrench,
-} from "lucide-react";
-import { Badge, Button, metaLabelClass, monoClass } from "@groot/ui";
+import { Check, ChevronRight, Copy, ExternalLink } from "lucide-react";
+import { Button, metaLabelClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { relativeTime } from "../../lib/bot-groups";
@@ -30,12 +21,22 @@ const ORDER: Record<PullCheck["state"], number> = {
 };
 const FOLD_AFTER = 6;
 
-function CheckIcon({ state, className }: { state: PullCheck["state"]; className?: string }) {
-  if (state === "failure")
-    return <CircleX className={cn("text-destructive size-3.5", className)} />;
-  if (state === "pending")
-    return <CircleDashed className={cn("text-warning size-3.5", className)} />;
-  return <CircleCheck className={cn("text-success size-3.5", className)} />;
+const DOT: Record<PullCheck["state"] | CheckStepView["state"], string> = {
+  failure: "bg-destructive",
+  pending: "bg-warning",
+  running: "bg-info animate-pulse motion-reduce:animate-none",
+  success: "bg-success",
+  neutral: "bg-success",
+  queued: "bg-muted-foreground/40",
+  skipped: "bg-muted-foreground/40",
+};
+
+function Dot({ state }: { state: keyof typeof DOT }) {
+  return (
+    <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
+      <span className={cn("size-1.5 rounded-full", DOT[state])} />
+    </span>
+  );
 }
 
 function took(c: PullCheck): string | null {
@@ -123,18 +124,17 @@ export function PullChecks({
         <>
           <ChecksBar passed={passed} failed={failed} pending={pending} />
           {failed > 0 && pr.state === "open" && (
-            <div className="border-destructive/30 bg-destructive/5 flex items-center gap-2 rounded-lg border px-3 py-2">
-              <CircleX className="text-destructive size-4 shrink-0" />
-              <span className="min-w-0 flex-1 text-sm font-medium">
+            <div className="flex items-center gap-2">
+              <span className="text-destructive min-w-0 flex-1 text-sm font-medium">
                 {failed === 1 ? "1 failing check" : `${failed} failing checks`}
               </span>
               <Button size="xs" variant="outline" onClick={onFix} disabled={busy !== null}>
-                {busy === "runWorkflow" ? <Spinner /> : <Wrench />}
+                {busy === "runWorkflow" && <Spinner />}
                 Fix CI
               </Button>
             </div>
           )}
-          <ul className="border-border divide-border divide-y rounded-lg border">
+          <ul className="divide-border divide-y">
             {shown.map((c) => (
               <CheckRow
                 key={c.name}
@@ -150,9 +150,9 @@ export function PullChecks({
                 <button
                   type="button"
                   onClick={() => setShowPassing(true)}
-                  className="text-muted-foreground hover:text-foreground flex w-full items-center gap-2 px-3 py-2 text-left text-xs"
+                  className="text-muted-foreground hover:text-foreground flex min-h-9 w-full items-center gap-2 text-left text-xs"
                 >
-                  <CircleCheck className="text-success size-3.5" />
+                  <Dot state="success" />
                   Show {passed} passing
                 </button>
               </li>
@@ -181,16 +181,20 @@ function CheckRow({
   const age = check.completedAt ?? check.startedAt;
   return (
     <li>
-      <div className="flex items-center gap-1 pr-1">
+      <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="hover:bg-muted/50 flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <CheckIcon state={check.state} className="shrink-0" />
+          <Dot state={check.state} />
           <span className="min-w-0 flex-1 truncate">{check.name}</span>
-          {stalled && <Badge variant="secondary">Stalled</Badge>}
+          {stalled && (
+            <span className="bg-warning/15 text-warning inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium">
+              Stalled
+            </span>
+          )}
           {duration && (
             <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{duration}</span>
           )}
@@ -233,7 +237,7 @@ function CheckRow({
 
 function CheckDetails({ threadId, check }: { threadId: string; check: PullCheck }) {
   return (
-    <div className="space-y-3 px-3 pt-1 pb-3">
+    <div className="space-y-3 pt-1 pb-3 pl-6">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">
         <dt className="text-muted-foreground">Status</dt>
         <dd className="capitalize">{check.state}</dd>
@@ -339,19 +343,12 @@ function FinishedLog({ log }: { log: CheckLogView }) {
   return (
     <>
       {log.summary && (
-        <p className={cn("text-destructive text-xs font-medium break-words", monoClass)}>
-          {log.summary}
-        </p>
+        <p className="text-destructive font-mono text-xs break-words">{log.summary}</p>
       )}
       {log.lines.length === 0 ? (
         <p className="text-muted-foreground text-xs">The log is empty.</p>
       ) : (
-        <pre
-          className={cn(
-            "bg-muted/50 border-border max-h-72 overflow-auto rounded-md border py-2 text-[11px] leading-relaxed",
-            monoClass,
-          )}
-        >
+        <pre className="bg-muted/50 max-h-72 overflow-auto rounded-lg py-2 font-mono text-[11px] leading-relaxed">
           {log.lines.map((line, i) => (
             <div
               // eslint-disable-next-line react/no-array-index-key
@@ -370,13 +367,6 @@ function FinishedLog({ log }: { log: CheckLogView }) {
   );
 }
 
-function StepIcon({ state }: { state: CheckStepView["state"] }) {
-  if (state === "running") return <Spinner className="text-warning size-3.5" />;
-  if (state === "success") return <CircleCheck className="text-success size-3.5" />;
-  if (state === "failure") return <CircleX className="text-destructive size-3.5" />;
-  return <CircleDashed className="text-muted-foreground size-3.5" />;
-}
-
 function RunningSteps({ steps }: { steps: CheckStepView[] }) {
   return (
     <div className="space-y-1.5">
@@ -384,7 +374,7 @@ function RunningSteps({ steps }: { steps: CheckStepView[] }) {
         <ol className="space-y-1 text-xs">
           {steps.map((step) => (
             <li key={step.number} className="flex min-w-0 items-center gap-2">
-              <StepIcon state={step.state} />
+              <Dot state={step.state} />
               <span
                 className={cn(
                   "truncate",

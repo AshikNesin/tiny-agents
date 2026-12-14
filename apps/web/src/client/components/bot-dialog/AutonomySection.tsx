@@ -9,12 +9,12 @@ export function AutonomySection({
   onChange: (next: Autonomy) => void;
 }) {
   return (
-    <div className="bg-secondary/50 space-y-2.5 rounded-2xl p-3.5">
+    <div className="space-y-2 pt-2">
       <div className="min-w-0">
         <p id="bot-autonomy" className="text-sm font-medium">
           Works on its own
         </p>
-        <p className="text-muted-foreground text-xs">{autonomyLabels[autonomy].hint}</p>
+        <p className="text-sm text-muted-foreground">{autonomyLabels[autonomy].hint}</p>
       </div>
       <ToggleGroup
         value={autonomy}

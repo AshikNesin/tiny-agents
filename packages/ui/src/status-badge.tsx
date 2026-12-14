@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-const DESTRUCTIVE_TEXT = "text-[color-mix(in_oklch,var(--destructive)_65%,var(--foreground))]";
+const DESTRUCTIVE_TEXT = "text-destructive";
 
 export type StatusVariant =
   | "active"
@@ -39,84 +39,84 @@ const STATUS_CONFIG: Record<StatusVariant, StatusConfig> = {
   active: {
     dot: "bg-info",
     text: "text-info",
-    bg: "bg-info/10",
+    bg: "bg-info/15",
     label: "Active",
     icon: Activity,
   },
   created: {
     dot: "bg-muted-foreground",
     text: "text-muted-foreground",
-    bg: "bg-muted/40",
+    bg: "bg-muted",
     label: "Created",
     icon: Clock,
   },
   pending: {
     dot: "bg-muted-foreground",
     text: "text-muted-foreground",
-    bg: "bg-muted/40",
+    bg: "bg-muted",
     label: "Pending",
     icon: Clock,
   },
   retry: {
     dot: "bg-warning",
     text: "text-warning",
-    bg: "bg-warning/10",
+    bg: "bg-warning/15",
     label: "Retry",
     icon: RefreshCw,
   },
   failed: {
     dot: "bg-destructive",
     text: DESTRUCTIVE_TEXT,
-    bg: "bg-destructive/10",
+    bg: "bg-destructive/15",
     label: "Failed",
     icon: XCircle,
   },
   error: {
     dot: "bg-destructive",
     text: DESTRUCTIVE_TEXT,
-    bg: "bg-destructive/10",
+    bg: "bg-destructive/15",
     label: "Error",
     icon: AlertCircle,
   },
   completed: {
     dot: "bg-success",
     text: "text-success",
-    bg: "bg-success/10",
+    bg: "bg-success/15",
     label: "Completed",
     icon: CheckCircle,
   },
   success: {
     dot: "bg-success",
     text: "text-success",
-    bg: "bg-success/10",
+    bg: "bg-success/15",
     label: "Success",
     icon: CheckCircle,
   },
   cancelled: {
     dot: "bg-muted-foreground",
     text: "text-muted-foreground",
-    bg: "bg-muted/40",
+    bg: "bg-muted",
     label: "Cancelled",
     icon: X,
   },
   warning: {
     dot: "bg-warning",
     text: "text-warning",
-    bg: "bg-warning/10",
+    bg: "bg-warning/15",
     label: "Warning",
     icon: AlertCircle,
   },
   info: {
     dot: "bg-info",
     text: "text-info",
-    bg: "bg-info/10",
+    bg: "bg-info/15",
     label: "Info",
     icon: AlertCircle,
   },
   expired: {
     dot: "bg-destructive",
     text: DESTRUCTIVE_TEXT,
-    bg: "bg-destructive/10",
+    bg: "bg-destructive/15",
     label: "Expired",
     icon: AlertCircle,
   },
@@ -142,7 +142,7 @@ export function StatusBadge({
     ({
       dot: "bg-muted-foreground",
       text: "text-muted-foreground",
-      bg: "bg-muted/40",
+      bg: "bg-muted",
       label: status.charAt(0).toUpperCase() + status.slice(1),
     } as StatusConfig);
 

@@ -33,12 +33,12 @@ export function LivePageActions<L, I extends PageItem>({
 }) {
   const yours = streaming && driving;
   return (
-    <div className="ml-auto flex shrink-0 items-center gap-0.5">
+    <div className="ml-auto flex shrink-0 items-center gap-1">
       {yours && (
         <>
           <Button
-            size="xs"
-            variant="secondary"
+            size="sm"
+            variant="outline"
             className="mr-1"
             onClick={() => onDriver("agent")}
             title="Hand it back to the bots"
@@ -62,7 +62,7 @@ export function LivePageActions<L, I extends PageItem>({
             className={tool}
             data-testid={`${kind}-page-paste`}
           >
-            <ClipboardPaste className="size-3.5" />
+            <ClipboardPaste className="size-4" />
           </Button>
         </>
       )}
@@ -76,7 +76,7 @@ export function LivePageActions<L, I extends PageItem>({
           className={tool}
           data-testid={`${kind}-page-fullscreen`}
         >
-          {fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+          {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
         </Button>
       )}
       <Button
@@ -88,7 +88,7 @@ export function LivePageActions<L, I extends PageItem>({
         className={tool}
         data-testid={`${kind}-page-reset`}
       >
-        <RotateCcw className="size-3.5" />
+        <RotateCcw className="size-4" />
       </Button>
     </div>
   );

@@ -1,5 +1,4 @@
 import { Button } from "@groot/ui/button";
-import { Card } from "@groot/ui/card";
 import { Checkbox } from "@groot/ui/checkbox";
 import {
   DropdownMenu,
@@ -20,7 +19,7 @@ import { JOB_ACTION_UI, JOBS_PAGE_SIZE, stateLabel } from "@groot/jobs/client/co
 import { useJobActions } from "@groot/jobs/client/useJobActions";
 import { JOB_ACTIONS, allowedJobActions, canApplyJobAction } from "../../lifecycle";
 import { JobsTableSkeleton } from "./skeletons";
-import { ChevronRight, FileText, MoreVertical, Play, RefreshCw, Trash2 } from "lucide-react";
+import { FileText, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -79,7 +78,6 @@ export function JobsTable({
           disabled={rerunIds.length === 0}
           title={rerunIds.length < selectedJobs.length ? RERUN_HINT : undefined}
         >
-          <Play className="size-3.5" />
           Rerun {rerunIds.length}
         </Button>
       )}
@@ -90,7 +88,6 @@ export function JobsTable({
           onClick={() => void purge(state)}
           className="text-destructive hover:text-destructive"
         >
-          <Trash2 className="size-3.5" />
           Purge {stateLabel(state)}
         </Button>
       )}
@@ -104,7 +101,7 @@ export function JobsTable({
       actions={sectionActions}
     >
       <div className="space-y-3">
-        <Card className="gap-0 overflow-hidden p-0">
+        <div>
           <JobsTableBody
             jobs={jobs}
             loading={loading}
@@ -117,14 +114,14 @@ export function JobsTable({
             onToggleJob={toggle}
             onAction={(action, job) => void run(action, job)}
           />
-        </Card>
+        </div>
 
         {total > JOBS_PAGE_SIZE && (
           <div className="flex justify-between items-center">
             <div className="text-xs text-muted-foreground">
               Page {page + 1} of {Math.ceil(total / JOBS_PAGE_SIZE)}
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <Button
                 variant="outline"
                 size="sm"
@@ -180,7 +177,6 @@ function JobsTableBody({
         action={
           onErrorRetry && (
             <Button variant="outline" size="sm" onClick={onErrorRetry}>
-              <RefreshCw className="size-3.5" />
               Retry
             </Button>
           )
@@ -202,8 +198,8 @@ function JobsTableBody({
   }
   return (
     <div role="table" aria-label="Jobs">
-      <div role="rowgroup" className="border-b border-border/60">
-        <div role="row" className={cn("grid items-center gap-4 px-4 py-2.5", ROW_GRID)}>
+      <div role="rowgroup" className="border-b border-border">
+        <div role="row" className={cn("grid h-9 items-center gap-4 px-2", ROW_GRID)}>
           <div
             role="columnheader"
             className={cn(tableColumnHeaderClass, "flex items-center gap-3 md:col-span-5")}
@@ -236,7 +232,7 @@ function JobsTableBody({
           </div>
         </div>
       </div>
-      <div role="rowgroup" className="divide-y divide-border/40">
+      <div role="rowgroup" className="divide-y divide-border">
         {jobs.map((job) => (
           <JobRow
             key={job.id}
@@ -268,7 +264,7 @@ function JobRow({
     <div
       role="row"
       aria-label={`Job ${label}`}
-      className={cn("group relative", listRowGridClass, ROW_GRID)}
+      className={cn("group relative", listRowGridClass, "rounded-none", ROW_GRID)}
     >
       <div role="cell" className="flex min-w-0 items-center gap-3 md:col-span-5">
         <Link
@@ -282,7 +278,6 @@ function JobRow({
           aria-label={`Select job ${label}`}
           className="relative z-10 size-3.5"
         />
-        <FileText className="size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
           <div className="truncate font-medium text-foreground">{job.name}</div>
           <div className="truncate font-mono text-xs text-muted-foreground">
@@ -320,7 +315,7 @@ function JobRow({
               />
             }
           >
-            <MoreVertical className="size-3.5" />
+            <MoreVertical />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {allowedJobActions(job.state).map((action) => {
@@ -331,14 +326,13 @@ function JobRow({
                   onClick={() => onAction(action)}
                   className={destructive ? "text-destructive focus:text-destructive" : undefined}
                 >
-                  <Icon className="size-3.5" />
+                  <Icon />
                   {actionLabel}
                 </DropdownMenuItem>
               );
             })}
           </DropdownMenuContent>
         </DropdownMenu>
-        <ChevronRight className="hidden size-4 text-muted-foreground md:block" />
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 interface PageContainerProps {
   children: ReactNode;
   className?: string;
-  maxWidth?: "full" | "7xl" | "6xl" | "5xl" | "4xl";
+  maxWidth?: "full" | "7xl" | "6xl" | "5xl" | "4xl" | "3xl";
 }
 
 const MAX_WIDTH_CLASSES = {
@@ -12,6 +12,7 @@ const MAX_WIDTH_CLASSES = {
   "6xl": "max-w-6xl",
   "5xl": "max-w-5xl",
   "4xl": "max-w-4xl",
+  "3xl": "max-w-3xl",
 } as const;
 
 export function PageContainer({ children, className, maxWidth = "5xl" }: PageContainerProps) {

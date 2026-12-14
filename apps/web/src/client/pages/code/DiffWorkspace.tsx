@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, ListTree, Pencil, RefreshCw } from "lucide-react";
-import { Button, Checkbox, monoClass } from "@groot/ui";
+import { ChevronDown, ChevronRight, ListTree, Pencil, RefreshCw, Search } from "lucide-react";
+import { Button, Checkbox, ErrorState, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { parseDiffFromFile, type CodeViewDiffItem, type FileDiffMetadata } from "@pierre/diffs";
 import { CodeView, type CodeViewHandle, type CodeViewReactOptions } from "@pierre/diffs/react";
@@ -8,8 +8,8 @@ import { Spinner } from "../../components/ui/spinner";
 import type { ReviewFileDiff } from "../../../shared/api/code";
 import { LightEditor } from "./LightEditor";
 import { UNSHOWABLE_TEXT, useBaseOptions } from "./UnifiedDiff";
-import { DiffStats, Sidebar } from "./DiffSidebar";
-import { Tree } from "./DiffTree";
+import { StatusFilter } from "./DiffFilter";
+import { OPEN_SEARCH, TREE_ROW, Tree } from "./DiffTree";
 import { ids, useFileDiffs } from "./use-file-diffs";
 import type { FileStatus, WorkspaceFile } from "./workspace-file";
 
@@ -38,7 +38,7 @@ export function DiffWorkspace<F extends WorkspaceFile>({
   empty: ReactNode;
   onRefresh(): void;
 }) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(true);
   const viewable = Boolean(onViewed);
   const [hidden, setHidden] = useState<Set<FileStatus>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
@@ -63,7 +63,6 @@ export function DiffWorkspace<F extends WorkspaceFile>({
 
   const jump = useCallback((path: string) => {
     setFolded((m) => (m.get(path) === false ? m : new Map(m).set(path, false)));
-    setDrawerOpen(false);
     requestAnimationFrame(() => view.current?.scrollTo({ type: "item", id: path, align: "start" }));
   }, []);
 
@@ -124,30 +123,13 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     }),
     { add: 0, del: 0, viewed: 0 },
   );
-  const sidebar = (
-    <Sidebar
-      hidden={hidden}
-      onHidden={setHidden}
-      onClose={drawerOpen ? () => setDrawerOpen(false) : undefined}
-      footer={
-        files && (
-          <DiffStats
-            files={files.length}
-            viewed={viewable ? totals.viewed : null}
-            additions={totals.add}
-            deletions={totals.del}
-            onRefresh={onRefresh}
-          />
-        )
-      }
-    >
-      {files && listed.length > 0 ? (
-        <Tree files={listed} viewable={viewable} onOpen={(path) => jump(path)} />
-      ) : files && files.length > 0 ? (
-        <p className="text-muted-foreground p-4 text-xs">No files match the filter.</p>
-      ) : null}
-    </Sidebar>
+  const folders = new Set(
+    listed.flatMap((f) => {
+      const parts = f.path.split("/").slice(0, -1);
+      return parts.map((_, depth) => parts.slice(0, depth + 1).join("/"));
+    }),
   );
+  const treeHeight = Math.min(MAX_TREE_ROWS, listed.length + folders.size) * TREE_ROW + 12;
 
   const column = (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -157,7 +139,7 @@ export function DiffWorkspace<F extends WorkspaceFile>({
         </p>
       )}
       {error && !files ? (
-        <p className="text-destructive p-4 text-sm">{error}</p>
+        <ErrorState title="Can't read the changes" description={error} />
       ) : !files ? (
         <div className="flex justify-center p-6">
           <Spinner />
@@ -201,9 +183,9 @@ export function DiffWorkspace<F extends WorkspaceFile>({
                 )}
                 {f.isGenerated && <span className="text-muted-foreground">Generated</span>}
                 <span className={cn("tabular-nums", monoClass)}>
-                  {f.deletions > 0 && <span className="text-destructive">-{f.deletions}</span>}
-                  {f.deletions > 0 && f.additions > 0 && " "}
                   {f.additions > 0 && <span className="text-success">+{f.additions}</span>}
+                  {f.deletions > 0 && f.additions > 0 && " "}
+                  {f.deletions > 0 && <span className="text-destructive">-{f.deletions}</span>}
                 </span>
                 {editable && (
                   <Button
@@ -248,33 +230,34 @@ export function DiffWorkspace<F extends WorkspaceFile>({
     </div>
   );
 
+  const some = Boolean(files && files.length > 0);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-testid="code-review">
-      <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground shrink-0"
-          aria-label="Files"
-          title="Files"
-          aria-expanded={drawerOpen}
-          disabled={!files || files.length === 0}
-          onClick={() => setDrawerOpen(!drawerOpen)}
-        >
-          <ListTree />
-        </Button>
+      <div className="border-border flex h-10 shrink-0 items-center gap-0.5 border-b px-2">
         <div className="min-w-0 shrink">{scope}</div>
         {actions}
         <span className="flex-1" />
-        {files && files.length > 0 && (
-          <span className="text-muted-foreground shrink-0 px-1 text-xs tabular-nums">
+        {files && some && (
+          <span className="text-muted-foreground shrink-0 px-1.5 text-xs tabular-nums">
             {viewable
               ? `${totals.viewed}/${files.length} viewed `
               : `${files.length === 1 ? "1 file" : `${files.length} files`} `}
             <span className="text-success">+{totals.add}</span>{" "}
-            <span className="text-destructive">−{totals.del}</span>
+            <span className="text-destructive">-{totals.del}</span>
           </span>
         )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className={cn("shrink-0", filesOpen ? "text-foreground" : "text-muted-foreground")}
+          aria-label="Files"
+          title="Files"
+          aria-expanded={filesOpen && some}
+          disabled={!some}
+          onClick={() => setFilesOpen(!filesOpen)}
+        >
+          <ListTree />
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -286,28 +269,40 @@ export function DiffWorkspace<F extends WorkspaceFile>({
           <RefreshCw />
         </Button>
       </div>
-      <div className="relative flex min-h-0 flex-1">
-        {column}
-        {drawerOpen && (
-          <div className="absolute inset-0 z-30 flex">
-            <nav
-              aria-label="Changed files"
-              className="bg-background border-border flex w-[85%] max-w-sm flex-col border-r shadow-lg"
+      {filesOpen && some && (
+        <nav
+          aria-label="Changed files"
+          className="border-border flex max-h-[45%] shrink-0 border-b py-1 pr-1"
+          style={{ height: treeHeight }}
+        >
+          {listed.length > 0 ? (
+            <Tree files={listed} viewable={viewable} onOpen={jump} />
+          ) : (
+            <p className="text-muted-foreground flex-1 px-3 py-1.5 text-xs">
+              No files match the filter.
+            </p>
+          )}
+          <div className="flex shrink-0 flex-col">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Search files"
+              title="Search files"
+              className="text-muted-foreground"
+              onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
             >
-              {sidebar}
-            </nav>
-            <button
-              type="button"
-              aria-label="Close files"
-              className="bg-background/60 flex-1"
-              onClick={() => setDrawerOpen(false)}
-            />
+              <Search />
+            </Button>
+            <StatusFilter hidden={hidden} onHidden={setHidden} />
           </div>
-        )}
-      </div>
+        </nav>
+      )}
+      {column}
     </div>
   );
 }
+
+const MAX_TREE_ROWS = 8;
 
 const DIFF_CSS = `
   :host { --diffs-bg: var(--background); }

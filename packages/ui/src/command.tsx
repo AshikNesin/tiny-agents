@@ -66,7 +66,7 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="group/command-input flex h-12 shrink-0 items-center gap-2.5 px-4"
+      className="group/command-input flex h-11 shrink-0 items-center gap-2.5 px-3.5"
     >
       <SearchIcon
         aria-hidden
@@ -94,7 +94,7 @@ function CommandList({
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto border-t border-border/60 outline-none *:[[cmdk-list-sizer]]:relative *:[[cmdk-list-sizer]]:isolate",
+        "no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto border-t border-border outline-none *:[[cmdk-list-sizer]]:relative *:[[cmdk-list-sizer]]:isolate",
         className,
       )}
       {...props}
@@ -160,7 +160,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted-foreground outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        "group/command-item relative flex h-8 shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm text-foreground *:[svg]:text-muted-foreground outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
         className,
       )}
       {...props}
@@ -185,7 +185,7 @@ function CommandFooter({
     <div
       data-slot="command-footer"
       className={cn(
-        "flex h-10 shrink-0 items-center gap-4 overflow-hidden border-t border-border/60 px-4 text-xs text-muted-foreground pointer-coarse:hidden",
+        "flex h-9 shrink-0 items-center gap-4 overflow-hidden border-t border-border px-4 text-xs text-muted-foreground pointer-coarse:hidden",
         className,
       )}
       {...props}

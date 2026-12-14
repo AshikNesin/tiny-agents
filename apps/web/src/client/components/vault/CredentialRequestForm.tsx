@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { ShieldAlert } from "lucide-react";
-import { Alert, AlertDescription } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
 import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
-import { monoClass } from "@groot/ui/typography";
 import type { CredentialRequestView } from "../../../shared/api/vault";
 import { hostOf } from "../../lib/format";
 import { apiError } from "../../lib/vault-api";
@@ -82,19 +79,16 @@ export function CredentialRequestForm({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {moved && (
-        <Alert variant="destructive">
-          <ShieldAlert />
-          <AlertDescription>
-            The bot's page is now on <span className={monoClass}>{request.liveOrigin}</span>.
-            Nothing will be filled there.
-          </AlertDescription>
-        </Alert>
+        <p className="text-sm text-destructive">
+          The bot's page is now on <span className="font-mono">{request.liveOrigin}</span>. Nothing
+          will be filled there.
+        </p>
       )}
 
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           if (canContinue) void submit();
@@ -150,12 +144,12 @@ export function CredentialRequestForm({
         })}
 
         {canSave && (
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center justify-between gap-4 border-y border-border py-3">
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">
-                {request.savedHandle ? "Update saved login" : "Securely save to vault"}
+                {request.savedHandle ? "Update saved login" : "Save to vault"}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 One-time codes and security codes are never saved.
               </p>
             </div>
@@ -163,17 +157,17 @@ export function CredentialRequestForm({
           </div>
         )}
 
-        <p className="text-center text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Only filled on {where}. Never shown to {botName}. Expires in{" "}
           {minutesLeft(request.expiresAt)}.
         </p>
 
-        <div className="flex flex-col gap-2">
-          <Button type="submit" disabled={!canContinue}>
-            {busy ? "Filling\u2026" : "Continue"}
-          </Button>
+        <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" disabled={busy} onClick={() => void cancel()}>
             Cancel
+          </Button>
+          <Button type="submit" disabled={!canContinue}>
+            {busy ? "Filling\u2026" : "Continue"}
           </Button>
         </div>
       </form>

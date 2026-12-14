@@ -6,7 +6,7 @@
  * server environment sets is read-only.
  */
 import React from "react";
-import { render as renderBare, screen, waitFor } from "@testing-library/react";
+import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { FeatureSettings } from "@/components/FeatureSettings";
@@ -224,7 +224,7 @@ describe("FeatureSettings", () => {
     expect(screen.getByText("Set in the server environment as BROWSER_LOCALE.")).toBeTruthy();
   });
 
-  it("draws a core setting with the label and hint the server sends, on the card it names", async () => {
+  it("draws a core setting with the label and hint the server sends, under the feature it names", async () => {
     api.get("/options", () =>
       data({
         browserLocale: {
@@ -243,10 +243,10 @@ describe("FeatureSettings", () => {
     expect(field.getAttribute("placeholder")).toBe("de-DE");
     expect(screen.getByText("Sent to sites as Accept-Language.")).toBeTruthy();
     expect(screen.queryByLabelText("Browser language")).toBeNull();
-    const computerCard = screen
-      .getByRole("switch", { name: "Computer" })
-      .closest("[data-slot=card]");
-    expect(computerCard?.contains(field)).toBe(true);
+    const computer = screen.getByRole("region", { name: "Computer" });
+    expect(within(computer).getByRole("switch", { name: "Computer" })).toBeChecked();
+    expect(computer.contains(field)).toBe(true);
+    expect(screen.getByRole("region", { name: "Browser" }).contains(field)).toBe(false);
   });
 
   it("shows the sandbox's SSH public key to put on the VM", async () => {

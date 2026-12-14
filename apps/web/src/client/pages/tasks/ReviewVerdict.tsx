@@ -61,7 +61,7 @@ export function ReviewVerdictButtons({
     <span className="flex shrink-0 items-center gap-1.5">
       <Button
         size="sm"
-        variant="ghost"
+        variant="outline"
         disabled={busy}
         aria-label={`Request changes on "${review.title}"`}
         onClick={() => setAsking(true)}
@@ -95,7 +95,7 @@ export function ReviewVerdictButtons({
               disabled={busy || !summary.trim()}
               onClick={() => void send("REQUEST_CHANGES", summary.trim())}
             >
-              Send
+              Request changes
             </Button>
           </DialogFooter>
         </DialogContent>

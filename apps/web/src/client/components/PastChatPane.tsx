@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Menu, MessageSquareReply, MoreHorizontal, Trash2 } from "lucide-react";
+import { ArrowLeft, MessageSquareReply, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import {
   DropdownMenu,
@@ -15,11 +15,10 @@ import { botsApi } from "../lib/bots-api";
 import { PAST_CHAT } from "../lib/chat-mode";
 import { useBotsStore } from "../store/bots";
 import { usePastChat } from "../store/use-chat";
-import { useUiStore } from "../store/ui";
 import { BotAvatar } from "./BotAvatar";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { messageCountLabel, pastChatRange, pastChatTitle } from "../lib/past-chats";
-import { Spinner } from "./ui/spinner";
+import { NavButton } from "./shell/NavButton";
 import { errorMessage } from "../lib/errors";
 
 interface PastChatPaneProps {
@@ -38,7 +37,6 @@ export function PastChatPane(props: PastChatPaneProps) {
 function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
   const navigate = useNavigate();
   const confirm = useConfirm();
-  const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const adoptBot = useBotsStore((s) => s.adoptBot);
   const [busy, setBusy] = useState(false);
 
@@ -83,27 +81,19 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-border flex h-13 shrink-0 items-center gap-1 border-b px-2 sm:px-3">
+      <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+        <NavButton />
         <Button
           variant="ghost"
           size="icon-sm"
-          className="shrink-0 md:hidden"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open menu"
-        >
-          <Menu />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground hover:text-foreground shrink-0"
+          className="-ml-1 shrink-0"
           onClick={goToCurrent}
           aria-label="Back to current chat"
           title="Back to current chat"
         >
           <ArrowLeft />
         </Button>
-        <h1 className="flex min-w-0 items-center gap-1 px-1 text-sm">
+        <h1 className="flex min-w-0 items-center gap-2 text-sm">
           <BotAvatar name={bot.name} className="size-5 shrink-0" />
           <span
             className={`truncate ${chat ? "text-muted-foreground hidden sm:inline" : "font-medium"}`}
@@ -112,15 +102,14 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
           </span>
           {chat && (
             <>
-              <span className="text-muted-foreground/60 hidden sm:inline" aria-hidden>
+              <span className="text-muted-foreground/70 hidden sm:inline" aria-hidden>
                 /
               </span>
               <span className="min-w-0 truncate font-medium">{title}</span>
             </>
           )}
         </h1>
-        <span className="min-w-2 flex-1" />
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -134,14 +123,14 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
                 />
               }
             >
-              <MoreHorizontal className="size-4" />
+              <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => void continueChat()} disabled={busy}>
-                <MessageSquareReply className="size-4" /> Continue this chat
+                <MessageSquareReply /> Continue this chat
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={() => void deleteChat()}>
-                <Trash2 className="size-4" /> Delete chat
+                <Trash2 /> Delete chat
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -150,27 +139,24 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
 
       <ChatSessionTranscript bot={bot} chatId={chatId} chat={session} mode={PAST_CHAT} />
 
-      <footer className="mx-auto w-full max-w-3xl shrink-0 px-2.5 pb-4 sm:px-5">
+      <footer className="border-border shrink-0 border-t px-4 py-3">
         <div
-          className="bg-muted/60 flex flex-col gap-3 rounded-3xl border px-4 py-3 sm:flex-row sm:items-center"
+          className="mx-auto flex w-full max-w-[46rem] flex-col gap-3 sm:flex-row sm:items-center"
           data-testid="past-chat-footer"
         >
-          <div className="min-w-0 flex-1 text-sm">
-            <p className="text-foreground truncate font-medium">
-              Past chat{chat ? ` · ${title}` : ""}
-            </p>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm">Past chat{chat ? ` · ${title}` : ""}</p>
             <p className="text-muted-foreground text-xs">
               {chat
                 ? `${pastChatRange(chat)} · ${messageCountLabel(chat.messageCount)}`
                 : "Loading…"}
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">
-            <Button variant="outline" onClick={goToCurrent}>
+          <div className="flex shrink-0 gap-1.5">
+            <Button size="sm" variant="ghost" onClick={goToCurrent}>
               Current chat
             </Button>
-            <Button onClick={() => void continueChat()} disabled={!chat || busy}>
-              {busy ? <Spinner className="size-4" /> : <MessageSquareReply className="size-4" />}
+            <Button size="sm" onClick={() => void continueChat()} disabled={!chat || busy}>
               Continue this chat
             </Button>
           </div>

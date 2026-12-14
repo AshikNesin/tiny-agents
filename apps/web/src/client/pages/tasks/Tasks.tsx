@@ -1,26 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  ArrowUp,
-  CalendarDays,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  Code2,
-  Eye,
-  Flag,
-  Lightbulb,
-  MessageSquare,
-} from "lucide-react";
+import { Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Textarea } from "@groot/ui/textarea";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
-import { listRowClass } from "@groot/ui/list-row";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
-import { Section } from "@groot/shell/components/layout/Section";
-import { Card } from "@groot/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,37 +13,31 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { cn } from "@groot/ui/lib/utils";
-import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
-import type { Task, TaskHandOver } from "../../../shared/api/tasks";
+import type { ReactNode } from "react";
+import type { Task } from "../../../shared/api/tasks";
 import { threadPath } from "../../lib/code/api";
 import { statusLine } from "../../lib/code/list";
 import { errorMessage } from "../../lib/errors";
 import { botLine, taskLine, type InboxRow, type InboxSection } from "../../lib/task-inbox";
-import { parseQuickTask } from "../../lib/task-quick-add";
 import { briefOf } from "../../../shared/brief";
 import { DISMISS_REASONS, type DismissReason } from "../../../shared/checkin";
 import { useTaskInbox, useTaskMutations } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
-import { PaneBar, PaneTabs } from "../../components/PaneTabs";
+import { NavButton } from "../../components/shell/NavButton";
+import { PaneTabs } from "../../components/PaneTabs";
+import { HandOver } from "./HandOver";
 import { TaskEditor } from "./TaskEditor";
 import { TaskReviewRow } from "./TaskReviewRow";
 import { TaskScheduled, useScheduled } from "./TaskScheduled";
 import { TaskWaitsInPlace } from "./TaskWaits";
 import { formatDue } from "./task-dates";
+import { QUIET_SELECT, ROW, ROW_LIST, SectionLabel, StateDot } from "./task-ui";
 
 type Tab = "inbox" | "scheduled" | "done";
 
 const tabOf = (value: string | null): Tab =>
   value === "scheduled" || value === "done" ? value : "inbox";
-
-const ANY_BOT = "any";
-
-const ROUTED_TEXT: Record<TaskHandOver["routed"], (bot: string) => string> = {
-  chosen: (bot) => `Handed to ${bot}`,
-  matched: (bot) => `Handed to ${bot}, the closest match`,
-  fallback: (bot) => `No bot matched, so ${bot} took it`,
-};
 
 function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[] {
   if (!botId) return sections;
@@ -75,7 +53,6 @@ function onlyBot(sections: InboxSection[], botId: string | null): InboxSection[]
   });
 }
 
-const ROW = cn(listRowClass, "items-start");
 const ALL_BOTS = "all";
 
 export function Tasks() {
@@ -99,10 +76,6 @@ export function Tasks() {
       { replace: true },
     );
   const setTab = (next: Tab) => setParam("tab", next === "inbox" ? null : next);
-  const [text, setText] = useState("");
-  const [botId, setBotId] = useState(ANY_BOT);
-  const [busy, setBusy] = useState(false);
-  const [watching, setWatching] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const tasks = resource.latest;
@@ -122,67 +95,6 @@ export function Tasks() {
   };
   const scheduled = useScheduled(only);
   const inboxCount = sections.reduce((count, section) => count + section.rows.length, 0);
-
-  const handOver = async () => {
-    const request = text.trim();
-    if (!request || busy) return;
-    setBusy(true);
-    try {
-      const { task, routed, alternative } = await mutations.handOver.mutateAsync({
-        text: request,
-        ...(only ? { botId: only } : botId === ANY_BOT ? {} : { botId }),
-        ...(watching ? { watch: true } : {}),
-      });
-      setText("");
-      setWatching(false);
-      await refresh();
-      toast.success(ROUTED_TEXT[routed](task.bot?.name ?? "a bot"), {
-        description: task.title,
-        action: { label: "Open", onClick: () => navigate(`/tasks/${task.id}`) },
-        ...(alternative
-          ? {
-              cancel: {
-                label: `Move to ${alternative.name}`,
-                onClick: () => void moveTo(task.id, alternative.id, alternative.name),
-              },
-            }
-          : {}),
-      });
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to hand this over"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const moveTo = async (id: string, botId: string, name: string) => {
-    try {
-      await mutations.move.mutateAsync({ id, botId });
-      await refresh();
-      toast.success(`Moved to ${name}`);
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to move the task"));
-    }
-  };
-
-  const addOwn = async () => {
-    const parsed = parseQuickTask(text.trim());
-    if (!parsed.title || busy) return;
-    setBusy(true);
-    try {
-      await mutations.create.mutateAsync({
-        title: parsed.title,
-        ...(parsed.priority ? { priority: parsed.priority } : {}),
-        ...(parsed.due ? { dueAt: parsed.due.toISOString() } : {}),
-      });
-      setText("");
-      await refresh();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to add the to-do"));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const toggle = async (task: Task) => {
     const status = task.status === "done" ? "todo" : "done";
@@ -225,41 +137,51 @@ export function Tasks() {
   };
 
   return (
-    <PageLayout
-      title="Home"
-      description="Hand work to your bots and see what needs you."
-      maxWidth="4xl"
-    >
-      <Card className="p-3">
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handOver();
-          }}
-        >
-          <Textarea
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void handOver();
-              }
-            }}
-            rows={2}
-            maxLength={8000}
-            placeholder={watching ? "What should a bot keep an eye on?" : "What do you want done?"}
-            aria-label="What do you want done?"
-            className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+    <div className="flex min-h-full flex-col">
+      <header className="flex h-12 shrink-0 items-center px-3 sm:px-4">
+        <NavButton />
+        <h1 className="sr-only">Home</h1>
+      </header>
+      <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 sm:px-6 sm:pt-6">
+        <HandOver bots={bots} only={only} onChanged={refresh} />
+
+        {brief && !only && (
+          <p aria-label="Brief" className="text-muted-foreground mt-3 px-2 text-[13px]">
+            {brief}
+          </p>
+        )}
+
+        <div className="mt-7 mb-4 flex items-center gap-2">
+          <PaneTabs
+            label="Task filters"
+            value={tab}
+            onChange={setTab}
+            tabs={(
+              [
+                ["inbox", "Inbox", inboxCount],
+                ["scheduled", "Scheduled", scheduled.count],
+                ["done", "Done", done.length],
+              ] as const
+            ).map(([key, label, count]) => ({
+              key,
+              label,
+              trail: (
+                <span className="text-muted-foreground/70 text-xs font-normal tabular-nums">
+                  {count}
+                </span>
+              ),
+            }))}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={only ?? botId} onValueChange={setBotId} disabled={only !== null}>
-              <SelectTrigger aria-label="Who takes it" className="h-8 w-auto max-w-56 text-sm">
-                <SelectValue />
+          {bots.length > 1 && (
+            <Select
+              value={only ?? ALL_BOTS}
+              onValueChange={(value: string) => setParam("bot", value === ALL_BOTS ? null : value)}
+            >
+              <SelectTrigger aria-label="Show one bot" size="sm" className={QUIET_SELECT}>
+                <SelectValue>{bots.find((bot) => bot.id === only)?.name ?? "All bots"}</SelectValue>
               </SelectTrigger>
-              <SelectContent position="popper" className="max-h-72">
-                <SelectItem value={ANY_BOT}>Pick a bot for me</SelectItem>
+              <SelectContent position="popper" align="end" className="max-h-72">
+                <SelectItem value={ALL_BOTS}>All bots</SelectItem>
                 {bots.map((bot) => (
                   <SelectItem key={bot.id} value={bot.id}>
                     {bot.name}
@@ -267,137 +189,70 @@ export function Tasks() {
                 ))}
               </SelectContent>
             </Select>
-            <Button
-              type="button"
-              variant={watching ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={watching}
-              title="The bot looks a few times a day and tells you only what is new"
-              onClick={() => setWatching((on) => !on)}
-            >
-              <Eye className="size-4" /> Keep watching
-            </Button>
-            {!watching && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="ml-auto"
-                disabled={!text.trim() || busy}
-                onClick={() => void addOwn()}
-              >
-                Add as my own to-do
+          )}
+        </div>
+
+        {resource.status === "failed" && !tasks ? (
+          <ErrorState
+            title="Couldn't load tasks"
+            description={resource.loadError}
+            action={
+              <Button variant="outline" onClick={() => void refresh()}>
+                Retry
               </Button>
-            )}
-            <Button
-              type="submit"
-              size="sm"
-              className={cn(watching && "ml-auto")}
-              disabled={!text.trim() || busy}
-            >
-              <ArrowUp className="size-4" /> {watching ? "Start watching" : "Hand over"}
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      {brief && !only && (
-        <p aria-label="Brief" className="text-muted-foreground px-1 text-sm">
-          {brief}
-        </p>
-      )}
-
-      {bots.length > 1 && (
-        <ToggleGroup
-          variant="outline"
-          size="sm"
-          spacing={1}
-          className="flex-wrap"
-          aria-label="Show one bot"
-          value={only ?? ALL_BOTS}
-          onValueChange={(value) => setParam("bot", value && value !== ALL_BOTS ? value : null)}
-        >
-          {[{ id: ALL_BOTS, name: "All bots" }, ...bots].map((bot) => (
-            <ToggleGroupItem key={bot.id} value={bot.id} className="px-2.5">
-              {bot.name}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
-
-      <PaneBar className="px-0">
-        <PaneTabs
-          label="Task filters"
-          value={tab}
-          onChange={setTab}
-          tabs={(
-            [
-              ["inbox", "Inbox", inboxCount],
-              ["scheduled", "Scheduled", scheduled.count],
-              ["done", "Done", done.length],
-            ] as const
-          ).map(([key, label, count]) => ({
-            key,
-            label,
-            trail: <span className="text-muted-foreground text-xs font-normal">{count}</span>,
-          }))}
-        />
-      </PaneBar>
-
-      {resource.status === "failed" && !tasks ? (
-        <ErrorState
-          title="Couldn't load tasks"
-          description={resource.loadError}
-          action={
-            <Button variant="outline" onClick={() => void refresh()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : resource.status === "loading" ? (
-        <SkeletonList rows={4} secondaryLine />
-      ) : tab === "scheduled" ? (
-        <TaskScheduled
-          routines={scheduled.routines}
-          runs={scheduled.runs}
-          refresh={scheduled.refresh}
-        />
-      ) : tab === "done" ? (
-        done.length === 0 ? (
-          <EmptyState
-            icon={CheckCircle2}
-            title="Nothing done yet"
-            description="Finished tasks land here."
+            }
           />
-        ) : (
-          <Card className="overflow-hidden p-0">
-            <ul role="list" className="divide-y">
+        ) : resource.status === "loading" ? (
+          <SkeletonList rows={4} secondaryLine />
+        ) : tab === "scheduled" ? (
+          <TaskScheduled
+            routines={scheduled.routines}
+            runs={scheduled.runs}
+            refresh={scheduled.refresh}
+          />
+        ) : tab === "done" ? (
+          done.length === 0 ? (
+            <EmptyState
+              icon={CheckCircle2}
+              title="Nothing done yet"
+              description="Finished tasks land here."
+            />
+          ) : (
+            <ul role="list" className={ROW_LIST}>
               {done.map((task) => (
                 <TaskRow key={task.id} task={task} onOpen={show} onToggle={toggle} />
               ))}
             </ul>
-          </Card>
-        )
-      ) : sections.length === 0 ? (
-        <EmptyState
-          icon={CheckCircle2}
-          title="All clear"
-          description="Nothing needs you and nothing is running. Hand something over above."
-        />
-      ) : (
-        sections.map((section) => (
-          <InboxGroup
-            key={section.state}
-            section={section}
-            onOpen={show}
-            onToggle={toggle}
-            onChanged={async () => {
-              await refresh();
-            }}
-            suggestions={suggestions}
+          )
+        ) : sections.length === 0 ? (
+          <EmptyState
+            icon={CheckCircle2}
+            title="All clear"
+            description="Nothing needs you and nothing is running. Hand something over above."
           />
-        ))
-      )}
+        ) : (
+          <div className="space-y-6">
+            {sections.map((section) => (
+              <section key={section.state} aria-label={section.label}>
+                <SectionLabel label={section.label} count={section.rows.length} />
+                <ul role="list" className={ROW_LIST}>
+                  {section.rows.map((row) => (
+                    <InboxItem
+                      key={row.key}
+                      row={row}
+                      state={section.state}
+                      onOpen={show}
+                      onToggle={toggle}
+                      onChanged={refresh}
+                      suggestions={suggestions}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
 
       <TaskEditor
         task={open}
@@ -408,7 +263,7 @@ export function Tasks() {
         }}
         onDelete={remove}
       />
-    </PageLayout>
+    </div>
   );
 }
 
@@ -417,49 +272,16 @@ interface SuggestionActions {
   onDismiss: (task: Task, reason?: DismissReason) => Promise<void>;
 }
 
-function InboxGroup({
-  section,
-  onOpen,
-  onToggle,
-  onChanged,
-  suggestions,
-}: {
-  section: InboxSection;
-  onOpen: (id: string) => void;
-  onToggle: (task: Task) => Promise<void>;
-  onChanged: () => Promise<void>;
-  suggestions: SuggestionActions;
-}) {
-  return (
-    <section aria-label={section.label}>
-      <Section title={section.label} meta={section.rows.length}>
-        <Card className="overflow-hidden p-0">
-          <ul role="list" className="divide-y">
-            {section.rows.map((row) => (
-              <InboxItem
-                key={row.key}
-                row={row}
-                onOpen={onOpen}
-                onToggle={onToggle}
-                onChanged={onChanged}
-                suggestions={suggestions}
-              />
-            ))}
-          </ul>
-        </Card>
-      </Section>
-    </section>
-  );
-}
-
 function InboxItem({
   row,
+  state,
   onOpen,
   onToggle,
   onChanged,
   suggestions,
 }: {
   row: InboxRow;
+  state: InboxSection["state"];
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
   onChanged: () => Promise<void>;
@@ -470,26 +292,18 @@ function InboxItem({
   }
   if (row.kind === "task" && row.task.state === "needs_you") {
     return (
-      <>
-        <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />
+      <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle}>
         <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
-      </>
+      </TaskRow>
     );
   }
   if (row.kind === "task") return <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />;
-  if (row.kind === "review") return <TaskReviewRow review={row.review} />;
+  if (row.kind === "review") return <TaskReviewRow review={row.review} state={state} />;
   const link =
     row.kind === "bot"
-      ? {
-          to: `/chats/${row.bot.id}`,
-          icon: MessageSquare,
-          title: row.bot.name,
-          line: botLine(row.bot),
-          where: "Chat",
-        }
+      ? { to: `/chats/${row.bot.id}`, title: row.bot.name, line: botLine(row.bot), where: "Chat" }
       : {
           to: threadPath(row.thread.id),
-          icon: Code2,
           title: row.thread.title,
           line: statusLine(row.thread),
           where: "Code run",
@@ -497,12 +311,12 @@ function InboxItem({
   return (
     <li>
       <Link to={link.to} className={ROW}>
-        <link.icon className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
+        <StateDot state={state} />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm leading-6 [overflow-wrap:anywhere]">{link.title}</span>
+          <span className="block truncate text-sm">{link.title}</span>
           <span className="text-muted-foreground block truncate text-xs">{link.line}</span>
         </span>
-        <span className="text-muted-foreground mt-1 shrink-0 text-xs">{link.where}</span>
+        <span className="text-muted-foreground/70 shrink-0 text-xs">{link.where}</span>
       </Link>
     </li>
   );
@@ -516,16 +330,16 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
     setBusy(false);
   };
   return (
-    <li className={ROW}>
-      <Lightbulb className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm leading-6 [overflow-wrap:anywhere]">{task.title}</span>
-        <span className="text-muted-foreground block text-xs [overflow-wrap:anywhere]">
+    <li className={cn(ROW, "flex-wrap")}>
+      <StateDot state="suggested" />
+      <span className="min-w-0 flex-[1_1_12rem]">
+        <span className="block truncate text-sm">{task.title}</span>
+        <span className="text-muted-foreground block truncate text-xs">
           {taskLine(task)}
           {task.bot ? ` · ${task.bot.name}` : ""}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1.5">
+      <span className="ml-auto flex shrink-0 items-center gap-1">
         <Button
           size="sm"
           variant="ghost"
@@ -539,14 +353,14 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
           <DropdownMenuTrigger
             render={
               <Button
-                size="sm"
+                size="icon-sm"
                 variant="ghost"
                 disabled={busy}
                 aria-label={`Dismiss "${task.title}" with a reason`}
               />
             }
           >
-            <ChevronDown className="size-4" aria-hidden />
+            <ChevronDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {DISMISS_REASONS.map((reason) => (
@@ -561,6 +375,7 @@ function SuggestionRow({ task, onStart, onDismiss }: { task: Task } & Suggestion
         </DropdownMenu>
         <Button
           size="sm"
+          variant="outline"
           disabled={busy}
           aria-label={`Start "${task.title}"`}
           onClick={() => void run(() => onStart(task))}
@@ -576,74 +391,92 @@ function TaskRow({
   task,
   onOpen,
   onToggle,
+  children,
 }: {
   task: Task;
   onOpen: (id: string) => void;
   onToggle: (task: Task) => Promise<void>;
+  children?: ReactNode;
 }) {
   const isDone = task.status === "done";
   const overdue = !isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < Date.now();
   const line = taskLine(task);
+  const flagged = (task.priority === "high" || task.priority === "urgent") && !isDone;
   return (
-    <li className={ROW}>
-      <button
-        type="button"
-        onClick={() => void onToggle(task)}
-        className="text-muted-foreground hover:text-primary mt-0.5 shrink-0"
-        aria-label={isDone ? `Mark "${task.title}" as not done` : `Complete "${task.title}"`}
-      >
-        {isDone ? <CheckCircle2 className="text-primary size-5" /> : <Circle className="size-5" />}
-      </button>
-      <button type="button" onClick={() => onOpen(task.id)} className="min-w-0 flex-1 text-left">
-        <span
-          className={cn(
-            "block text-sm leading-6 [overflow-wrap:anywhere]",
-            isDone && "text-muted-foreground line-through",
-          )}
-        >
-          {task.title}
-        </span>
-        <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          {line && <span className="max-w-full truncate">{line}</span>}
-          {task.dueAt && (
+    <li>
+      <div className={ROW}>
+        {task.bot && !isDone ? (
+          <StateDot state={task.state} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => void onToggle(task)}
+            className="group -m-2 shrink-0 p-2"
+            aria-label={isDone ? `Mark "${task.title}" as not done` : `Complete "${task.title}"`}
+          >
             <span
               className={cn(
-                "inline-flex items-center gap-1",
-                overdue && "text-destructive font-medium",
+                "flex size-4 items-center justify-center rounded-full border-[1.5px]",
+                isDone
+                  ? "border-muted-foreground bg-muted-foreground text-background"
+                  : "border-muted-foreground/70 group-hover:border-foreground",
               )}
             >
-              <CalendarDays className="size-3" />
-              {overdue ? "Overdue · " : ""}
-              {formatDue(task.dueAt)}
+              {isDone && <Check className="size-2.5" strokeWidth={3} aria-hidden />}
             </span>
-          )}
-          {isDone && task.completedAt && <span>Done {formatRelativeTime(task.completedAt)}</span>}
-        </span>
-      </button>
-      <span className="text-muted-foreground mt-1 flex shrink-0 items-center gap-2 text-xs">
-        {(task.priority === "high" || task.priority === "urgent") && !isDone && (
+          </button>
+        )}
+        <button type="button" onClick={() => onOpen(task.id)} className="min-w-0 flex-1 text-left">
           <span
             className={cn(
-              "inline-flex items-center gap-1 font-medium capitalize",
-              task.priority === "urgent" && "text-destructive",
+              "block text-sm [overflow-wrap:anywhere]",
+              isDone && "text-muted-foreground line-through",
             )}
           >
-            <Flag className="size-3" />
-            {task.priority}
+            {task.title}
+          </span>
+          {(line || (isDone ? task.completedAt : task.dueAt)) && (
+            <span className="text-muted-foreground flex min-w-0 items-center gap-x-2 text-xs">
+              {line && <span className="truncate">{line}</span>}
+              {task.dueAt && !isDone && (
+                <span className={cn("shrink-0", overdue && "text-destructive font-medium")}>
+                  {overdue ? "Overdue · " : "Due "}
+                  {formatDue(task.dueAt)}
+                </span>
+              )}
+              {isDone && task.completedAt && (
+                <span className="shrink-0">Done {formatRelativeTime(task.completedAt)}</span>
+              )}
+            </span>
+          )}
+        </button>
+        {(flagged || task.bot || (task.state === "review" && task.closeProposed)) && (
+          <span className="text-muted-foreground/70 flex shrink-0 items-center gap-2 text-xs">
+            {flagged && (
+              <span
+                className={cn(
+                  "font-medium capitalize",
+                  task.priority === "urgent" ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {task.priority}
+              </span>
+            )}
+            {task.bot && <span className="max-w-32 truncate">{task.bot.name}</span>}
+            {task.state === "review" && task.closeProposed && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Close "${task.title}"`}
+                onClick={() => void onToggle(task)}
+              >
+                Close
+              </Button>
+            )}
           </span>
         )}
-        {task.bot?.name}
-        {task.state === "review" && task.closeProposed && (
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label={`Close "${task.title}"`}
-            onClick={() => void onToggle(task)}
-          >
-            Close
-          </Button>
-        )}
-      </span>
+      </div>
+      {children}
     </li>
   );
 }

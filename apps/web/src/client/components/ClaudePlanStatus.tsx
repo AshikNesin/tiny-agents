@@ -67,7 +67,7 @@ function AccountActions({
   const ready = account?.state === "ready";
   const signedIn = ready && account.subscription;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {ready ? (
         <Button
           size="sm"
@@ -98,7 +98,7 @@ export function ClaudePlanStatus({ onCheckModels }: { onCheckModels?: () => void
   };
 
   return (
-    <section aria-label="Claude plan engine" className="space-y-3 rounded-md border p-4">
+    <section aria-label="Claude plan engine" className="space-y-2">
       <p>
         <Text variant="meta">
           Experimental. Bots answer on your Claude Pro or Max subscription through Claude Code,

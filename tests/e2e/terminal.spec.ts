@@ -139,7 +139,7 @@ test.describe("Terminal page states", () => {
     await expect(tab2.getByText("vim")).toBeVisible();
   });
 
-  test("the keys panel overlays the terminal on a phone and the toggle hides it", async ({
+  test("the keys row sits under the terminal on a phone and the toggle hides it", async ({
     page,
   }) => {
     await stubTickets(page);
@@ -152,20 +152,17 @@ test.describe("Terminal page states", () => {
     await page.goto("/terminal");
 
     const panel = page.getByTestId("terminal-keys-panel");
-    await expect(page.getByTestId("terminal-key-esc")).not.toBeVisible();
+    await expect(page.getByTestId("terminal-key-esc")).toBeVisible({ timeout: 15_000 });
+
+    const viewBox = await page.locator('[data-testid^="terminal-view-"]').boundingBox();
+    const panelBox = await panel.boundingBox();
+    expect(viewBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(panelBox!.y).toBeGreaterThanOrEqual(viewBox!.y + viewBox!.height - 1);
+    expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(844);
+    expect(panelBox!.width).toBe(390);
 
     await page.getByTestId("terminal-keys-toggle").click();
-    await expect(page.getByTestId("terminal-key-esc")).toBeVisible();
-
-    const rowBox = await page.locator('[data-testid^="terminal-view-"]').boundingBox();
-    const panelBox = await panel.boundingBox();
-    expect(rowBox).not.toBeNull();
-    expect(panelBox).not.toBeNull();
-    expect(panelBox!.y).toBeGreaterThanOrEqual(rowBox!.y);
-    expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height + 1);
-    await expect(panel).toHaveCSS("position", "absolute");
-
-    await page.getByTestId("terminal-keys-collapse").click();
     await expect(page.getByTestId("terminal-key-esc")).not.toBeVisible();
     expect(
       await page.evaluate(() => window.localStorage.getItem("tiny-agents:terminal-keys")),
@@ -196,6 +193,7 @@ test.describe("Terminal page states", () => {
     await login(page);
     await page.goto("/terminal");
 
+    await page.getByTestId("terminal-tab-ta-term-2").click();
     await page.getByTestId("terminal-close-ta-term-2").click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible({ timeout: 15_000 });

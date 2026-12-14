@@ -5,7 +5,7 @@
  * as attributed cards instead of raw provenance-prefixed user bubbles.
  */
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ChatMessageView, PeerIncomingCard } from "@/components/ChatMessageView";
@@ -40,7 +40,7 @@ describe("relayed reply card (asker's chat)", () => {
     expect(screen.queryByText(/\*\*Reply from Radar:\*\*/)).not.toBeInTheDocument();
   });
 
-  it("renders the payload in a reply-card surface with the peer's avatar", () => {
+  it("renders the payload in a reply-card surface under the peer's name, with no avatar", () => {
     render(
       <ChatMessageView
         {...base}
@@ -51,7 +51,9 @@ describe("relayed reply card (asker's chat)", () => {
     );
     const card = screen.getByTestId("peer-card");
     expect(card.querySelector('[data-slot="reply-card"]')).not.toBeNull();
-    expect(card.querySelector("img")).not.toBeNull();
+    expect(card.querySelector('[data-slot="reply-card"]')).toHaveTextContent("payload");
+    expect(within(card).getByText("Radar")).toBeInTheDocument();
+    expect(card.querySelector('img, [data-slot="bot-avatar"]')).toBeNull();
   });
 });
 

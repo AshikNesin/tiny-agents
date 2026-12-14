@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CreditCard, KeyRound, Link2, Plus, RefreshCw, ShieldCheck, User } from "lucide-react";
-import { Badge } from "@groot/ui/badge";
+import { KeyRound, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Card, CardContent } from "@groot/ui/card";
 import {
   Dialog,
   DialogBody,
@@ -15,10 +13,7 @@ import {
   DialogTitle,
 } from "@groot/ui/dialog";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
-import { listRowClass } from "@groot/ui/list-row";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { monoClass } from "@groot/ui/typography";
-import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
@@ -33,6 +28,7 @@ import { apiError, BACKEND_LABEL, KIND_LABEL } from "../../lib/vault-api";
 import { useVaultMutations, useVaultOverview } from "../../queries/vault";
 import { defaultPolicy, PolicyForm, suggestHandle } from "../../components/vault/PolicyForm";
 import { useStepUp } from "../../components/vault/StepUp";
+import { StatusDot, rowClass, rowsClass } from "../../components/library";
 
 const SECTIONS: { kind: VaultKind; title: string }[] = [
   { kind: "login", title: "Logins" },
@@ -40,8 +36,6 @@ const SECTIONS: { kind: VaultKind; title: string }[] = [
   { kind: "identity", title: "Contacts" },
   { kind: "api_key", title: "API keys" },
 ];
-
-const KIND_ICON = { login: KeyRound, card: CreditCard, identity: User, api_key: ShieldCheck };
 
 function subtitle(item: VaultItem): string {
   if (item.card)
@@ -77,7 +71,7 @@ function MoveLocalItems({ count, onMoved }: { count: number; onMoved: () => void
     }
   };
   return (
-    <Button size="sm" variant="outline" disabled={moveToOnePassword.isPending} onClick={move}>
+    <Button size="sm" variant="ghost" disabled={moveToOnePassword.isPending} onClick={move}>
       {moveToOnePassword.isPending
         ? "Moving…"
         : `Move ${count} local item${count === 1 ? "" : "s"} here`}
@@ -85,7 +79,7 @@ function MoveLocalItems({ count, onMoved }: { count: number; onMoved: () => void
   );
 }
 
-function BackendCard({
+function BackendRow({
   backend,
   movable = 0,
   onMoved,
@@ -97,55 +91,46 @@ function BackendCard({
   const states = [backend.read, backend.write].filter(Boolean);
   const problem = states.find((s) => s!.state !== "ready");
   return (
-    <Card size="sm">
-      <CardContent className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-foreground">{BACKEND_LABEL[backend.name]}</p>
-          <Badge variant={!backend.configured ? "outline" : problem ? "destructive" : "secondary"}>
-            {!backend.configured ? "Not set up" : problem ? "Error" : "Ready"}
-          </Badge>
-        </div>
+    <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-foreground">{BACKEND_LABEL[backend.name]}</p>
         {backend.configured && (
-          <p className="text-xs text-muted-foreground">{problem?.detail ?? backend.read.detail}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {problem?.detail ?? backend.read.detail}
+          </p>
         )}
-        {movable > 0 && !problem && onMoved && (
-          <div className="pt-2">
-            <MoveLocalItems count={movable} onMoved={onMoved} />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+      {movable > 0 && !problem && onMoved && <MoveLocalItems count={movable} onMoved={onMoved} />}
+      <StatusDot tone={!backend.configured ? "neutral" : problem ? "danger" : "success"}>
+        {!backend.configured ? "Not set up" : problem ? "Error" : "Ready"}
+      </StatusDot>
+    </li>
   );
 }
 
 function ItemRows({ items }: { items: VaultItem[] }) {
   return (
-    <Card className="divide-y overflow-hidden p-0">
-      <ul role="list">
-        {items.map((item) => {
-          const Icon = KIND_ICON[item.kind];
-          return (
-            <li key={item.id}>
-              <Link to={`/vault/items/${item.handle}`} className={listRowClass}>
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {item.label}{" "}
-                    <span className={cn(monoClass, "text-muted-foreground")}>{item.handle}</span>
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(item)}</p>
-                  {lastUsed(item) && (
-                    <p className="text-xs text-muted-foreground">{lastUsed(item)}</p>
-                  )}
-                </div>
-                {item.disabled && <Badge variant="outline">off</Badge>}
-                <Badge variant="outline">{BACKEND_LABEL[item.backend]}</Badge>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+    <ul role="list" className={rowsClass}>
+      {items.map((item) => (
+        <li key={item.id}>
+          <Link to={`/vault/items/${item.handle}`} className={rowClass}>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm text-foreground">
+                {item.label}{" "}
+                <span className="font-mono text-xs text-muted-foreground">{item.handle}</span>
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {[subtitle(item), lastUsed(item)].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            {item.disabled && <StatusDot tone="neutral">Off</StatusDot>}
+            <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
+              {BACKEND_LABEL[item.backend]}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -276,13 +261,17 @@ export function VaultList() {
   return (
     <PageLayout
       title="Vault"
-      description="Logins, cards and API keys your bots use without ever seeing them."
-      maxWidth="4xl"
       actions={
         <>
-          <Button variant="outline" onClick={() => void refresh(true)} disabled={refreshing}>
-            <RefreshCw className="size-4" />
-            Refresh
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => void refresh(true)}
+            disabled={refreshing}
+            aria-label="Refresh"
+            title="Refresh"
+          >
+            <RefreshCw />
           </Button>
           <span
             title={
@@ -291,8 +280,8 @@ export function VaultList() {
                 : `${createBlockedWhy ?? "The vault backend isn't ready."} New items are disabled until it is.`
             }
           >
-            <Button onClick={() => setPicker(true)} disabled={!canCreate}>
-              <Plus className="size-4" />
+            <Button size="sm" onClick={() => setPicker(true)} disabled={!canCreate}>
+              <Plus />
               New item
             </Button>
           </span>
@@ -304,7 +293,7 @@ export function VaultList() {
           title="Couldn't load the vault"
           description={resource.loadError}
           action={
-            <Button variant="outline" onClick={() => void refresh()}>
+            <Button variant="outline" size="sm" onClick={() => void refresh()}>
               Retry
             </Button>
           }
@@ -313,25 +302,18 @@ export function VaultList() {
         <SkeletonList rows={4} secondaryLine />
       ) : (
         <>
-          <Section title="Backends">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {overview.backends.map((backend) => (
-                <BackendCard
-                  key={backend.name}
-                  backend={backend}
-                  {...(backend.name === "onepassword"
-                    ? { movable: overview.movableToOnePassword, onMoved: () => void reload(true) }
-                    : {})}
-                />
-              ))}
-            </div>
-          </Section>
-
           {overview.items.length === 0 && (
             <EmptyState
               icon={KeyRound}
               title="No vault items yet"
-              description="Add a login, card or API key. Bots only ever get its handle."
+              description="Add a login, card or API key. Bots use it by its handle and never see the value."
+              action={
+                canCreate && (
+                  <Button size="sm" onClick={() => setPicker(true)}>
+                    New item
+                  </Button>
+                )
+              }
             />
           )}
 
@@ -351,39 +333,53 @@ export function VaultList() {
               meta={String(overview.unlinked.length)}
               description="In the vault, but no bot can use them until you give them a handle."
             >
-              <Card className="divide-y overflow-hidden p-0">
-                <ul role="list">
-                  {overview.unlinked.map((item) => (
-                    <li key={`${item.backend}:${item.externalId}`} className={listRowClass}>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {[
-                            item.kind === "other" ? "Not usable by bots" : KIND_LABEL[item.kind],
-                            item.username,
-                            item.card ? `${item.card.brand} ••${item.card.last4}` : undefined,
-                            item.urls[0],
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                      <Badge variant="outline">{BACKEND_LABEL[item.backend]}</Badge>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={item.kind === "other"}
-                        onClick={() => setLinking(item)}
-                      >
-                        <Link2 className="size-4" />
-                        Link
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+              <ul role="list" className={rowsClass}>
+                {overview.unlinked.map((item) => (
+                  <li
+                    key={`${item.backend}:${item.externalId}`}
+                    className="flex min-h-11 items-center gap-3 px-2 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm text-foreground">{item.title}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[
+                          item.kind === "other" ? "Not usable by bots" : KIND_LABEL[item.kind],
+                          item.username,
+                          item.card ? `${item.card.brand} ••${item.card.last4}` : undefined,
+                          item.urls[0],
+                          BACKEND_LABEL[item.backend],
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={item.kind === "other"}
+                      onClick={() => setLinking(item)}
+                    >
+                      Link
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             </Section>
           )}
+
+          <Section title="Backends">
+            <ul role="list" className={rowsClass}>
+              {overview.backends.map((backend) => (
+                <BackendRow
+                  key={backend.name}
+                  backend={backend}
+                  {...(backend.name === "onepassword"
+                    ? { movable: overview.movableToOnePassword, onMoved: () => void reload(true) }
+                    : {})}
+                />
+              ))}
+            </ul>
+          </Section>
         </>
       )}
 
@@ -395,24 +391,20 @@ export function VaultList() {
               Saved in {overview ? BACKEND_LABEL[overview.primaryBackend] : "the vault"}.
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="grid grid-cols-2 gap-2">
-            {SECTIONS.map(({ kind }) => {
-              const Icon = KIND_ICON[kind];
-              return (
-                <Button
-                  key={kind}
-                  variant="outline"
-                  className="h-auto flex-col gap-1.5 py-4"
-                  onClick={() => {
-                    setPicker(false);
-                    void navigate(`/vault/new/${kind}`);
-                  }}
-                >
-                  <Icon className="size-4" />
-                  {KIND_LABEL[kind]}
-                </Button>
-              );
-            })}
+          <DialogBody className="flex flex-col gap-0.5">
+            {SECTIONS.map(({ kind }) => (
+              <Button
+                key={kind}
+                variant="ghost"
+                className="justify-start"
+                onClick={() => {
+                  setPicker(false);
+                  void navigate(`/vault/new/${kind}`);
+                }}
+              >
+                {KIND_LABEL[kind]}
+              </Button>
+            ))}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPicker(false)}>

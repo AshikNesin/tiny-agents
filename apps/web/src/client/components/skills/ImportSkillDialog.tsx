@@ -14,15 +14,19 @@ import { Button } from "@groot/ui/button";
 import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
 import { Label } from "@groot/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@groot/ui/tabs";
-import { DataField, DataFields } from "@groot/ui/display";
 import type { Skill, SkillPreview } from "../../../shared/api/skills";
 import { useSkillMutations } from "../../queries/skills";
+import { PaneTabs } from "../PaneTabs";
 import { SkillFileList } from "./SkillFileList";
 import { errorMessage } from "../../lib/errors";
 import { Markdown } from "../../lib/markdown";
 
 type Mode = "paste" | "github";
+
+const MODES = [
+  { key: "paste", label: "Paste" },
+  { key: "github", label: "GitHub URL" },
+] as const;
 
 const PASTE_PLACEHOLDER = `---
 name: my-skill
@@ -113,23 +117,18 @@ export function ImportSkillDialog({
         <DialogBody>
           {preview ? (
             <div className="space-y-4">
-              <DataFields columns={2}>
-                <DataField label="Name">{preview.name}</DataField>
-                <DataField label="Files">{preview.files.length}</DataField>
-                <div className="col-span-2">
-                  <DataField label="Description">{preview.description}</DataField>
-                </div>
-              </DataFields>
-              <div className="max-h-64 space-y-2 overflow-y-auto">
-                <div className="rounded-lg border p-4 text-sm">
-                  {preview.body.trim() ? (
-                    <div className="chat-md min-w-0 text-sm">
-                      <Markdown>{preview.body}</Markdown>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">No instructions body.</p>
-                  )}
-                </div>
+              <div>
+                <p className="font-mono text-[13px] text-foreground">{preview.name}</p>
+                <p className="text-sm text-muted-foreground">{preview.description}</p>
+              </div>
+              <div className="max-h-64 space-y-3 overflow-y-auto">
+                {preview.body.trim() ? (
+                  <div className="chat-md min-w-0 rounded-lg bg-muted/50 p-3 text-sm">
+                    <Markdown>{preview.body}</Markdown>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No instructions body.</p>
+                )}
                 <SkillFileList files={preview.files} />
               </div>
               {preview.warnings.length > 0 && (
@@ -144,13 +143,10 @@ export function ImportSkillDialog({
               )}
             </div>
           ) : (
-            <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="paste">Paste</TabsTrigger>
-                <TabsTrigger value="github">GitHub URL</TabsTrigger>
-              </TabsList>
-              <TabsContent value="paste" className="mt-4">
-                <div className="space-y-2">
+            <div className="space-y-4">
+              <PaneTabs label="Import from" tabs={MODES} value={mode} onChange={setMode} />
+              {mode === "paste" ? (
+                <div className="space-y-1.5">
                   <Label htmlFor="import-content">SKILL.md content</Label>
                   <Textarea
                     id="import-content"
@@ -158,15 +154,14 @@ export function ImportSkillDialog({
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder={PASTE_PLACEHOLDER}
-                    className="font-mono"
+                    className="font-mono text-[13px]"
                   />
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     Needs frontmatter with a name and a description.
                   </p>
                 </div>
-              </TabsContent>
-              <TabsContent value="github" className="mt-4">
-                <div className="space-y-2">
+              ) : (
+                <div className="space-y-1.5">
                   <Label htmlFor="import-url">GitHub URL</Label>
                   <Input
                     id="import-url"
@@ -176,12 +171,12 @@ export function ImportSkillDialog({
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder="https://github.com/owner/repo/tree/main/skills/my-skill"
                   />
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     A link to a public skill folder or its SKILL.md.
                   </p>
                 </div>
-              </TabsContent>
-            </Tabs>
+              )}
+            </div>
           )}
         </DialogBody>
 

@@ -144,7 +144,7 @@ describe("Tasks page", () => {
     mount();
 
     await user.type(await screen.findByLabelText("What do you want done?"), "Call mom !high");
-    await user.click(screen.getByRole("button", { name: "Add as my own to-do" }));
+    await user.click(screen.getByRole("button", { name: "Just a to-do" }));
 
     await waitFor(() =>
       expect(api.sent<TaskCreateBody>("POST", "/tasks").map((request) => request.body)).toEqual([
@@ -180,6 +180,9 @@ describe("Tasks page", () => {
       within(await section("Ready for review")).getByText("Booked for 8pm"),
     ).toBeInTheDocument();
     expect(within(await section("To do")).getByText("Water the plants")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: 'Complete "Water the plants"' })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: 'Complete "Renew passport"' })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
     expect(screen.queryByText("Old errand")).not.toBeInTheDocument();
   });
 
@@ -340,7 +343,8 @@ describe("Tasks page", () => {
 
     await user.click(await screen.findByRole("tab", { name: /^Done/ }));
     expect(screen.getByTestId("search")).toHaveTextContent("?tab=done");
-    await user.click(screen.getByRole("radio", { name: "Books" }));
+    await user.click(screen.getByRole("combobox", { name: "Show one bot" }));
+    await user.click(await screen.findByRole("option", { name: "Books" }));
     expect(screen.getByTestId("search")).toHaveTextContent("?tab=done&bot=b2");
     await user.click(screen.getByRole("tab", { name: /^Inbox/ }));
     expect(screen.getByTestId("search")).toHaveTextContent("?bot=b2");
@@ -365,7 +369,12 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("radio", { name: "Books", checked: false }));
+    const filter = await screen.findByRole("combobox", { name: "Show one bot" });
+    expect(filter).toHaveTextContent("All bots");
+    await user.click(filter);
+    await user.click(await screen.findByRole("option", { name: "Books" }));
+
+    expect(filter).toHaveTextContent("Books");
 
     expect(screen.getByText("File expenses")).toBeInTheDocument();
     expect(screen.queryByText("Renew passport")).not.toBeInTheDocument();
@@ -590,9 +599,9 @@ describe("Tasks page", () => {
       await screen.findByRole("button", { name: 'Request changes on "Fix the checkout total"' }),
     );
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Request changes" })).toBeDisabled();
     await user.type(within(dialog).getByRole("textbox", { name: "What to change" }), "Round it");
-    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    await user.click(within(dialog).getByRole("button", { name: "Request changes" }));
 
     await waitFor(() =>
       expect(api.sent("POST", "/code/reviews/r1/submit").map((request) => request.body)).toEqual([
@@ -651,7 +660,7 @@ describe("Tasks page", () => {
     expect(within(review).getByText("acme/site#12 by priya")).toBeInTheDocument();
   });
 
-  it("hands what you typed to a bot as a watch when Keep watching is on", async () => {
+  it("hands what you typed to a bot as a watch when Watch is on", async () => {
     tasksAre([]);
     api.post("/tasks/hand-over", () => ({
       task: handed({ origin: "watch", title: "New invoices in the inbox" }),
@@ -661,8 +670,8 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Keep watching" }));
-    expect(screen.queryByRole("button", { name: "Add as my own to-do" })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Watch" }));
+    expect(screen.queryByRole("button", { name: "Just a to-do" })).toBeNull();
     await user.type(
       screen.getByRole("textbox", { name: "What do you want done?" }),
       "New invoices in the inbox",
@@ -674,7 +683,7 @@ describe("Tasks page", () => {
         api.sent("POST", "/tasks/hand-over").map((request) => request.body as TaskHandOverBody),
       ).toEqual([{ text: "New invoices in the inbox", watch: true }]),
     );
-    expect(await screen.findByRole("button", { name: "Keep watching" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "Watch" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );

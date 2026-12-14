@@ -1,18 +1,8 @@
 import { PaneTabs } from "../../components/PaneTabs";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  BookOpen,
-  ChevronRight,
-  ExternalLink,
-  GitBranch,
-  Maximize2,
-  Rows3,
-  Search,
-  X,
-} from "lucide-react";
-import { monoClass } from "@groot/ui";
+import { ArrowLeft, ChevronRight, Code2, Maximize2, Search, X } from "lucide-react";
+import { Button, EmptyState, ErrorState } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Spinner } from "../../components/ui/spinner";
 import { memoriesApi } from "../../lib/memories-api";
@@ -37,13 +27,10 @@ import { projectSettingsPath } from "./CodeSettings";
 
 type Tab = "threads" | "context";
 
-const TABS: Array<{ id: Tab; label: string; icon: typeof Rows3 }> = [
-  { id: "threads", label: "Threads", icon: Rows3 },
-  { id: "context", label: "Context", icon: BookOpen },
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: "threads", label: "Threads" },
+  { key: "context", label: "Context" },
 ];
-
-const ICON_BUTTON =
-  "text-muted-foreground hover:bg-muted hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 
 export function ProjectPanel({
   projectId,
@@ -62,7 +49,7 @@ export function ProjectPanel({
   const showing: Tab = threadId ? "threads" : tab;
   return (
     <>
-      <div className="border-border flex h-13 shrink-0 items-center gap-1 border-b px-2">
+      <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-2">
         <PaneTabs
           label="Project panel"
           value={showing}
@@ -70,21 +57,17 @@ export function ProjectPanel({
             setTab(id);
             if (threadId) onThread(null);
           }}
-          tabs={TABS.map(({ id, label, icon: Icon }) => ({
-            key: id,
-            label,
-            lead: <Icon className="size-3.5" aria-hidden />,
-          }))}
+          tabs={TABS}
         />
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={onClose}
           aria-label="Close the panel"
           title="Close the panel"
-          className={ICON_BUTTON}
         >
-          <X className="size-4" />
-        </button>
+          <X />
+        </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         {threadId ? (
@@ -111,8 +94,8 @@ function ThreadsTab({ projectId, onThread }: { projectId: string; onThread(id: s
   }
   const sections = statusSections(projectThreads(threads, projectId, query));
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-6">
-      <label className="bg-muted/60 focus-within:ring-ring/50 flex h-8 items-center gap-2 rounded-lg px-2.5 focus-within:ring-2">
+    <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-10">
+      <label className="bg-muted/60 focus-within:ring-ring/50 flex h-8 items-center gap-2 rounded-xl px-2.5 focus-within:ring-2">
         <Search className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <input
           type="search"
@@ -121,17 +104,17 @@ function ThreadsTab({ projectId, onThread }: { projectId: string; onThread(id: s
           placeholder="Search threads"
           aria-label="Search threads"
           maxLength={200}
-          className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+          className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-[13px] outline-none"
         />
       </label>
       {sections.length === 0 && (
-        <p className="text-muted-foreground px-1 pt-6 text-center text-sm">
-          {query.trim()
-            ? "No thread matches."
-            : "No threads yet. Ask the project chat to start one."}
-        </p>
+        <EmptyState
+          icon={Code2}
+          title={query.trim() ? "No thread matches" : "No threads yet"}
+          description={query.trim() ? undefined : "Ask the project chat to start one."}
+        />
       )}
-      <div className="space-y-3 pt-3">
+      <div className="space-y-4 pt-3">
         {sections.map((section) => (
           <Section
             key={section.key}
@@ -168,12 +151,12 @@ function Section({
         type="button"
         onClick={() => setOpen((was) => !was)}
         aria-expanded={open}
-        className="text-muted-foreground hover:text-foreground flex h-7 items-center gap-1 px-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="text-muted-foreground hover:text-foreground flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {count === undefined ? label : `${label} · ${count}`}
         <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
       </button>
-      {open && <div className="space-y-px">{children}</div>}
+      {open && <div className="divide-border divide-y">{children}</div>}
     </section>
   );
 }
@@ -186,7 +169,7 @@ function ThreadRow({ row, onOpen }: { row: ThreadSummary; onOpen(): void }) {
       type="button"
       onClick={onOpen}
       data-thread={row.id}
-      className="hover:bg-muted/60 flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="hover:bg-muted/60 flex min-h-11 w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <span
         className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", STATUS_DOT[group])}
@@ -237,35 +220,44 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
   const { row, harness, error: loadError } = useThreadRow(id);
   return (
     <>
-      <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
-        <button
-          type="button"
+      <div className="border-border flex h-10 shrink-0 items-center gap-1 border-b px-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={onBack}
           aria-label="Back to threads"
           title="Back to threads"
-          className={ICON_BUTTON}
         >
-          <ArrowLeft className="size-4" />
-        </button>
+          <ArrowLeft />
+        </Button>
         <h2 className="min-w-0 flex-1 truncate px-1 text-sm font-medium">
           {row?.title || "Untitled"}
         </h2>
-        <Link
-          to={threadPath(id)}
-          aria-label="Open the full thread"
-          title="Open the full thread, with changes, files and terminal"
-          className={ICON_BUTTON}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          render={
+            <Link
+              to={threadPath(id)}
+              aria-label="Open the full thread"
+              title="Open the full thread, with changes and the pull request"
+            />
+          }
         >
-          <Maximize2 className="size-3.5" />
-        </Link>
+          <Maximize2 />
+        </Button>
       </div>
       <div className="min-h-0 flex-1">
         {row && harness ? (
           <ThreadView id={id} harness={harness} insert={null} composerTop={<PullBar row={row} />} />
-        ) : loadError || (row && !harness) ? (
-          <p className="text-muted-foreground p-6 text-center text-sm">
-            {loadError ?? "This thread's coding agent is not connected to this server."}
-          </p>
+        ) : loadError ? (
+          <ErrorState title="Can't open this thread" description={loadError} />
+        ) : row ? (
+          <EmptyState
+            icon={Code2}
+            title="Its coding agent is not connected"
+            description="This thread's coding agent is not connected to this server."
+          />
         ) : (
           <div className="flex h-full items-center justify-center">
             <Spinner />
@@ -279,13 +271,9 @@ function ThreadInPanel({ id, onBack }: { id: string; onBack(): void }) {
 function PullBar({ row }: { row: ThreadSummary }) {
   if (!row.pr && !row.branch) return null;
   const branch = row.branch && (
-    <span className={cn("text-muted-foreground flex min-w-0 items-center gap-1", monoClass)}>
-      <GitBranch className="size-3 shrink-0" aria-hidden />
-      <span className="truncate">{row.branch}</span>
-    </span>
+    <span className="text-muted-foreground min-w-0 truncate font-mono">{row.branch}</span>
   );
-  const bar =
-    "bg-muted/60 flex h-9 items-center gap-2 rounded-xl px-3 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+  const bar = "flex min-h-6 items-center gap-2 px-1 text-xs";
   if (!row.pr) {
     return (
       <div className={bar} data-testid="project-panel-pr">
@@ -298,16 +286,18 @@ function PullBar({ row }: { row: ThreadSummary }) {
       href={row.pr.url}
       target="_blank"
       rel="noreferrer"
-      className={cn(bar, "hover:bg-muted")}
+      className={cn(
+        bar,
+        "group rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+      )}
       data-testid="project-panel-pr"
       aria-label={`Open pull request #${row.pr.number} on GitHub`}
     >
-      <PullChip pr={row.pr} className="bg-transparent px-0" />
+      <PullChip pr={row.pr} />
       {branch}
-      <span className="text-muted-foreground ml-auto shrink-0">
+      <span className="text-muted-foreground group-hover:text-foreground ml-auto shrink-0">
         {pullState(row.pr.loop)?.label ?? "Open"}
       </span>
-      <ExternalLink className="text-muted-foreground size-3 shrink-0" aria-hidden />
     </a>
   );
 }
@@ -323,7 +313,7 @@ function ContextTab({ project }: { project: ProjectView | undefined }) {
   const repo = `${project.repo.owner}/${project.repo.name}`;
   const instructions = project.settings.instructions?.trim();
   return (
-    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pt-4 pb-6 text-sm">
+    <div className="min-h-0 flex-1 space-y-8 overflow-y-auto px-4 pt-4 pb-10 text-sm">
       <ContextBlock title="Repository">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <a
@@ -334,10 +324,7 @@ function ContextTab({ project }: { project: ProjectView | undefined }) {
           >
             {repo}
           </a>
-          <span className={cn("text-muted-foreground flex items-center gap-1 text-xs", monoClass)}>
-            <GitBranch className="size-3" aria-hidden />
-            {project.baseBranch}
-          </span>
+          <span className="text-muted-foreground font-mono text-xs">{project.baseBranch}</span>
         </p>
       </ContextBlock>
       <ContextBlock
@@ -402,10 +389,10 @@ function Memories({ botId }: { botId: string }) {
       ) : pages.length === 0 ? (
         <p className="text-muted-foreground">Nothing saved yet.</p>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="divide-border divide-y">
           {pages.map((page) => (
-            <li key={page.id} className="border-border border-l-2 pl-2.5">
-              <p className="font-mono text-xs font-medium">{page.path}</p>
+            <li key={page.id} className="space-y-0.5 py-2.5">
+              <p className="font-mono text-xs">{page.path}</p>
               <p className="text-muted-foreground line-clamp-3 whitespace-pre-wrap text-xs">
                 {page.summary || page.content}
               </p>

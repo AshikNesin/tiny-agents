@@ -17,10 +17,10 @@ export function TakeoverBanner({
 }) {
   return (
     <div
-      className="flex shrink-0 items-start gap-2 border-b bg-primary/5 px-4 py-2 text-sm"
+      className="flex shrink-0 items-start gap-2 border-b bg-warning/15 px-3 py-2 text-sm sm:px-4"
       data-testid={testId}
     >
-      <Hand className="mt-0.5 size-4 shrink-0 text-primary" />
+      <Hand className="mt-0.5 size-4 shrink-0 text-warning" />
       <span className="min-w-0">
         <span className="font-medium">{asked}</span> {reason}{" "}
         <span className="text-muted-foreground">{note}</span>
@@ -62,7 +62,7 @@ export function TakeControlLayer({
       className="group absolute inset-0 flex cursor-pointer items-end justify-center pb-4 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5"
       data-testid={testId}
     >
-      <span className="flex items-center gap-1.5 rounded-full bg-foreground/85 px-3 py-1.5 text-xs font-medium text-background opacity-0 shadow-lg backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
+      <span className="flex h-7 items-center gap-1.5 rounded-lg bg-foreground px-2.5 text-xs font-medium text-background opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
         <MousePointerClick className="size-3.5" aria-hidden />
         Click to take control
       </span>
@@ -74,7 +74,7 @@ export function DrivingFrame({ testId }: { testId: string }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-success ring-inset"
+      className="pointer-events-none absolute inset-0 ring-2 ring-success ring-inset"
       data-testid={testId}
     />
   );
@@ -99,20 +99,16 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        "inline-flex h-6 min-w-0 shrink items-center gap-1.5 rounded-full px-2 text-xs font-medium",
-        mine ? "bg-success/10 text-success" : "text-muted-foreground",
+        "inline-flex min-w-0 shrink items-center gap-1.5 text-xs",
+        mine ? "text-foreground" : "text-muted-foreground",
       )}
       aria-live="polite"
       data-testid={testId}
     >
-      <span className="relative flex size-1.5 shrink-0" aria-hidden>
-        {mine && (
-          <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-75" />
-        )}
-        <span
-          className={cn("relative size-1.5 rounded-full", live ? "bg-success" : connection.dot)}
-        />
-      </span>
+      <span
+        className={cn("size-1.5 shrink-0 rounded-full", live ? "bg-success" : connection.dot)}
+        aria-hidden
+      />
       {live ? (
         <span className={cn("truncate", mine && "@max-md:sr-only")} data-testid={driverTestId}>
           {driver}

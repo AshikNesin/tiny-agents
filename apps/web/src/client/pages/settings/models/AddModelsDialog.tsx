@@ -268,7 +268,7 @@ export function ModelChecklist({
       <Text variant="meta" className="block">
         {chosen.size} of {models.length} selected
       </Text>
-      <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">
+      <ul className="divide-border border-border max-h-64 divide-y overflow-y-auto rounded-lg border">
         {shown.map((model) => (
           <li key={model.upstreamId} className="flex items-center gap-3 px-3 py-2">
             <Checkbox

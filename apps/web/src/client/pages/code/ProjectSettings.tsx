@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ExternalLink, FolderGit2, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button, monoClass } from "@groot/ui";
 import { useConfirm } from "@groot/ui/primitives";
@@ -102,7 +102,7 @@ const fieldId = (project: ProjectView, name: string) => `project-${project.id}-$
 
 function ProjectHeader({ project }: { project: ProjectView }) {
   return (
-    <div className="space-y-2 px-1">
+    <div className="space-y-1">
       <Link
         to="/settings/projects"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
@@ -110,10 +110,7 @@ function ProjectHeader({ project }: { project: ProjectView }) {
         <ArrowLeft className="size-3.5" />
         Projects
       </Link>
-      <div className="flex items-center gap-2">
-        <FolderGit2 className="text-muted-foreground size-5 shrink-0" />
-        <h2 className="truncate text-lg font-semibold">{project.name}</h2>
-      </div>
+      <h2 className="truncate text-base font-medium">{project.name}</h2>
       <p className={cn("text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs")}>
         <a
           href={`https://github.com/${project.repo.owner}/${project.repo.name}`}
@@ -468,7 +465,7 @@ function PullRequestGroups({ project, update }: { project: ProjectView; update: 
             id={field("instructions")}
             value={settings.workflowInstructions}
             placeholder="Run the tests before you commit. Keep changes small."
-            className="sm:w-full"
+            className="min-[32rem]:w-full"
             onSave={(workflowInstructions) => update({ settings: { workflowInstructions } })}
           />
         </SettingsRow>
@@ -482,7 +479,7 @@ function PullRequestGroups({ project, update }: { project: ProjectView; update: 
             id={field("bots")}
             value={autofix.trustedBots.join(", ")}
             placeholder="coderabbitai[bot], copilot-pull-request-reviewer[bot]"
-            className="sm:w-full"
+            className="min-[32rem]:w-full"
             onSave={(text) => update({ settings: { autofix: { trustedBots: list(text) } } })}
           />
         </SettingsRow>
@@ -497,7 +494,7 @@ function PullRequestGroups({ project, update }: { project: ProjectView; update: 
             value={settings.protectedPaths.join(", ")}
             mono
             placeholder=".github/workflows/**"
-            className="sm:w-full"
+            className="min-[32rem]:w-full"
             onSave={(text) => update({ settings: { protectedPaths: list(text) } })}
           />
         </SettingsRow>
@@ -529,7 +526,7 @@ function LimitsGroup({ project, update }: { project: ProjectView; update: Update
           id={field("hourly")}
           value={String(autofix.hourlyLimit)}
           inputMode="numeric"
-          className="sm:w-24"
+          className="min-[32rem]:w-24"
           onSave={number("hourlyLimit", 1, 30)}
         />
       </SettingsRow>
@@ -542,7 +539,7 @@ function LimitsGroup({ project, update }: { project: ProjectView; update: Update
           id={field("owner")}
           value={String(autofix.noOwnerLimit)}
           inputMode="numeric"
-          className="sm:w-24"
+          className="min-[32rem]:w-24"
           onSave={number("noOwnerLimit", 1, 50)}
         />
       </SettingsRow>
@@ -555,7 +552,7 @@ function LimitsGroup({ project, update }: { project: ProjectView; update: Update
           id={field("minutes")}
           value={String(autofix.passMinutes)}
           inputMode="numeric"
-          className="sm:w-24"
+          className="min-[32rem]:w-24"
           onSave={number("passMinutes", 5, 120)}
         />
       </SettingsRow>
@@ -588,8 +585,7 @@ function DangerZone({ project, onChange }: { project: ProjectView; onChange(): v
         label="Remove project"
         description="Its threads keep working without a project. The checkout stays on the sandbox."
       >
-        <Button variant="destructive" size="sm" onClick={() => void remove()}>
-          <Trash2 />
+        <Button variant="ghost" className="text-destructive" onClick={() => void remove()}>
           Remove
         </Button>
       </SettingsRow>

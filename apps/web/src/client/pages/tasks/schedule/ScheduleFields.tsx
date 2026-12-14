@@ -1,7 +1,6 @@
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@groot/ui/tabs";
 import { monoClass } from "@groot/ui/typography";
 import { cn } from "@groot/ui/lib/utils";
 import {
@@ -10,17 +9,18 @@ import {
   MIN_INTERVAL_MINUTES,
   localInputFromAt,
 } from "../../../../shared/routines-schedule";
+import { PaneTabs } from "../../../components/PaneTabs";
 import type { EditorForm, ScheduleKind } from "./routine-form";
 
 const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-const SCHEDULE_TABS: { value: ScheduleKind; label: string }[] = [
-  { value: "once", label: "Once" },
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-  { value: "interval", label: "Interval" },
-  { value: "cron", label: "Cron" },
-  { value: "manual", label: "Manual" },
+const SCHEDULE_TABS: { key: ScheduleKind; label: string }[] = [
+  { key: "once", label: "Once" },
+  { key: "daily", label: "Daily" },
+  { key: "weekly", label: "Weekly" },
+  { key: "interval", label: "Interval" },
+  { key: "cron", label: "Cron" },
+  { key: "manual", label: "Manual" },
 ];
 
 const TIME_OPTIONS: string[] = Array.from(
@@ -40,17 +40,17 @@ export function ScheduleFields({
 }) {
   const floor = form.checkUrl.trim() ? MIN_CHECKED_INTERVAL_MINUTES : MIN_INTERVAL_MINUTES;
   return (
-    <div className="space-y-2">
-      <Label>Schedule</Label>
-      <Tabs value={form.kind} onValueChange={(v) => set("kind", v as ScheduleKind)}>
-        <TabsList className="grid w-full grid-cols-3 group-data-horizontal/tabs:h-auto sm:flex sm:group-data-horizontal/tabs:h-9">
-          {SCHEDULE_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="h-8 sm:h-[calc(100%-1px)]">
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label>Schedule</Label>
+        <PaneTabs
+          label="Schedule"
+          tabs={SCHEDULE_TABS}
+          value={form.kind}
+          onChange={(kind) => set("kind", kind)}
+          className="-ml-2 flex-wrap"
+        />
+      </div>
 
       {form.kind === "once" && (
         <div className="space-y-1.5">
@@ -108,7 +108,7 @@ export function ScheduleFields({
       {form.kind === "manual" && (
         <p className="text-xs text-muted-foreground">
           No clock: runs when you press Run now, or when its webhook URL gets a POST (save, then use
-          Webhook URL on its card).
+          Webhook URL in its menu).
         </p>
       )}
       {form.kind === "cron" && (

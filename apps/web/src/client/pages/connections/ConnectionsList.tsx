@@ -2,50 +2,39 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plug, Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Card } from "@groot/ui/card";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
-import { listRowClass } from "@groot/ui/list-row";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
-import { monoClass } from "@groot/ui/typography";
-import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
 import type { Connection } from "../../../shared/api/connections";
 import { connectionAuth } from "../../lib/connection-auth";
 import { useConnections } from "../../queries/connections";
 import { onConnectionChange } from "../../store/bots";
+import { rowClass, rowsClass } from "../../components/library";
 import { AddConnectionDialog } from "../../components/connections/AddConnectionDialog";
 import {
   ConnectionStatusBadge,
   needsAttention,
 } from "../../components/connections/connection-status";
 
-function metaLine(connection: Connection): string {
-  const tools = connection.tools.length === 1 ? "1 tool" : `${connection.tools.length} tools`;
-  const bots = connection.botIds.length === 1 ? "1 bot" : `${connection.botIds.length} bots`;
-  return `${tools} · used by ${bots}`;
-}
-
 function ConnectionRows({ connections }: { connections: Connection[] }) {
   return (
-    <Card className="divide-y overflow-hidden p-0">
-      <ul role="list">
-        {connections.map((connection) => (
-          <li key={connection.id}>
-            <Link to={`/connections/${connection.id}`} className={listRowClass}>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-foreground">{connection.name}</p>
-                <p className={cn(monoClass, "mt-0.5 block truncate text-muted-foreground")}>
-                  {connection.url}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{metaLine(connection)}</p>
-              </div>
-              <ConnectionStatusBadge status={connection.status} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <ul role="list" className={rowsClass}>
+      {connections.map((connection) => (
+        <li key={connection.id}>
+          <Link to={`/connections/${connection.id}`} className={rowClass}>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm text-foreground">{connection.name}</p>
+              <p className="truncate font-mono text-xs text-muted-foreground">{connection.url}</p>
+            </div>
+            <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
+              {connection.tools.length === 1 ? "1 tool" : `${connection.tools.length} tools`}
+            </span>
+            <ConnectionStatusBadge status={connection.status} />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -76,11 +65,9 @@ export function ConnectionsList() {
   return (
     <PageLayout
       title="Connections"
-      description="MCP servers your bots can use."
-      maxWidth="4xl"
       actions={
-        <Button onClick={() => setAddOpen(true)}>
-          <Plus className="size-4" />
+        <Button size="sm" onClick={() => setAddOpen(true)}>
+          <Plus />
           Add connection
         </Button>
       }
@@ -90,7 +77,7 @@ export function ConnectionsList() {
           title="Couldn't load connections"
           description={resource.loadError}
           action={
-            <Button variant="outline" onClick={() => void refresh()}>
+            <Button variant="outline" size="sm" onClick={() => void refresh()}>
               Retry
             </Button>
           }
@@ -101,7 +88,12 @@ export function ConnectionsList() {
         <EmptyState
           icon={Plug}
           title="No connections yet"
-          description="Any remote MCP server works. Add one to give your bots its tools."
+          description="Add any remote MCP server to give your bots its tools."
+          action={
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              Add connection
+            </Button>
+          }
         />
       ) : (
         <>
@@ -110,11 +102,14 @@ export function ConnectionsList() {
               <ConnectionRows connections={groups.attention} />
             </Section>
           )}
-          {groups.connected.length > 0 && (
-            <Section title="Connected" meta={String(groups.connected.length)}>
+          {groups.connected.length > 0 &&
+            (groups.attention.length > 0 ? (
+              <Section title="Connected" meta={String(groups.connected.length)}>
+                <ConnectionRows connections={groups.connected} />
+              </Section>
+            ) : (
               <ConnectionRows connections={groups.connected} />
-            </Section>
-          )}
+            ))}
         </>
       )}
 

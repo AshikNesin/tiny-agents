@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Check, Code2, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Trash2, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { useConfirm } from "@groot/ui/primitives";
 import { Button } from "@groot/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@groot/ui/select";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { cn } from "@groot/ui/lib/utils";
+import { formatDue } from "./task-dates";
 import type { Task } from "../../../shared/api/tasks";
 import { CODE_ENGINES, taskStateLabels, type CodeEngine } from "../../../shared/task-state";
 import { MachineStatusBadge } from "../../components/MachineStatusBadge";
@@ -30,14 +32,15 @@ import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import { useTaskOwnerActions } from "./TaskWaits";
 import { WatchHook } from "./WatchHook";
 import { BackHeader } from "./BackHeader";
+import { QUIET_SELECT } from "./task-ui";
 import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
 
 const THREAD = "thread";
 
 const ENGINE_LABELS: Record<CodeEngine, string> = {
-  auto: "Code: bot picks",
-  here: "Code: here",
-  t3: "Code: T3 Code",
+  auto: "The bot picks",
+  here: "Here",
+  t3: "T3 Code",
 };
 
 export function TaskPage() {
@@ -46,31 +49,36 @@ export function TaskPage() {
   const task = resource.latest?.find((row) => row.id === id);
   if (task) return <TaskView key={task.id} task={task} onChanged={resource.refresh} />;
   return (
-    <div className="flex h-full items-center justify-center p-6">
-      {resource.status === "loading" ? (
-        <Spinner />
-      ) : resource.status === "failed" && !resource.latest ? (
-        <ErrorState
-          title="Couldn't load this task"
-          description={resource.loadError}
-          action={
-            <Button variant="outline" onClick={() => void resource.refresh()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : (
-        <EmptyState
-          icon={Check}
-          title="This task is gone"
-          description="It was deleted, or the link is wrong."
-          action={
-            <Button variant="outline" render={<Link to="/tasks" />}>
-              Back to Home
-            </Button>
-          }
-        />
-      )}
+    <div className="flex h-full min-h-0 flex-col">
+      <BackHeader>
+        <h1 className="truncate text-sm font-medium">Task</h1>
+      </BackHeader>
+      <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+        {resource.status === "loading" ? (
+          <Spinner />
+        ) : resource.status === "failed" && !resource.latest ? (
+          <ErrorState
+            title="Couldn't load this task"
+            description={resource.loadError}
+            action={
+              <Button variant="outline" onClick={() => void resource.refresh()}>
+                Retry
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Check}
+            title="This task is gone"
+            description="It was deleted, or the link is wrong."
+            action={
+              <Button variant="outline" render={<Link to="/tasks" />}>
+                Back to Home
+              </Button>
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -89,29 +97,6 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
       if (status === "done") navigate("/tasks");
     } catch (error) {
       toast.error(errorMessage(error, "Failed to update the task"));
-    }
-  };
-
-  const allBots = useBotsStore((state) => state.bots);
-  const others = chatBots(allBots, true).filter((bot) => bot.id !== task.bot?.id);
-  const codes = Boolean(allBots.find((bot) => bot.id === task.bot?.id)?.projectId);
-  const asksWhereCodeRuns = !done && (codes || task.code.length > 0);
-  const move = async (botId: string) => {
-    try {
-      const moved = await mutations.move.mutateAsync({ id: task.id, botId });
-      await onChanged();
-      toast.success(`Moved to ${moved.bot?.name ?? "the other bot"}`);
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to move the task"));
-    }
-  };
-
-  const setEngine = async (codeEngine: CodeEngine) => {
-    try {
-      await mutations.update.mutateAsync({ id: task.id, input: { codeEngine } });
-      await onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error, "Failed to change where code runs"));
     }
   };
 
@@ -140,80 +125,35 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
       <BackHeader
         actions={
           <>
-            {task.bot && others.length > 0 && (
-              <Select value="" onValueChange={(botId: string) => void move(botId)}>
-                <SelectTrigger aria-label="Move to another bot" className="h-8 w-auto text-xs">
-                  <SelectValue placeholder="Move to…" />
-                </SelectTrigger>
-                <SelectContent position="popper" className="max-h-72">
-                  {others.map((bot) => (
-                    <SelectItem key={bot.id} value={bot.id}>
-                      {bot.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {task.bot && asksWhereCodeRuns && (
-              <Select
-                value={task.codeEngine}
-                onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}
-              >
-                <SelectTrigger aria-label="Where code runs" className="h-8 w-auto text-xs">
-                  <SelectValue>{ENGINE_LABELS[task.codeEngine]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {CODE_ENGINES.map((engine) => (
-                    <SelectItem key={engine} value={engine}>
-                      {ENGINE_LABELS[engine]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             {task.origin === "watch" && <WatchHook taskId={task.id} />}
             <Button
               variant="ghost"
               size="icon-sm"
               className="text-destructive"
               aria-label="Delete task"
+              title="Delete task"
               onClick={() => void remove()}
             >
               <Trash2 />
             </Button>
             {done ? (
               <Button variant="outline" size="sm" onClick={() => void setStatus("in_progress")}>
-                <RotateCcw className="size-4" /> Reopen
+                Reopen
               </Button>
             ) : (
               <Button size="sm" onClick={() => void setStatus("done")}>
-                <Check className="size-4" /> Mark done
+                Mark done
               </Button>
             )}
           </>
         }
       >
         <h1 className="truncate text-sm font-medium">{task.title}</h1>
-        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-          <MachineStatusBadge status={task.state} labels={taskStateLabels} />
-          {task.bot && (
-            <Link to={`/chats/${task.bot.id}`} className="hover:text-foreground underline">
-              {task.bot.name}
-            </Link>
-          )}
-          {task.waitingFor && <span>Waiting on {task.waitingFor}</span>}
-          {task.origin === "schedule" ? (
-            <Link to={SCHEDULED_PATH} className="hover:text-foreground underline">
-              {originLine(task)}
-            </Link>
-          ) : (
-            <span>{originLine(task)}</span>
-          )}
-        </p>
+        <MachineStatusBadge status={task.state} labels={taskStateLabels} className="shrink-0" />
       </BackHeader>
 
       {task.code.length > 0 && (
-        <PaneBar>
+        <PaneBar className="border-b-0">
           <PaneTabs
             label="Parts of this task"
             value={run?.threadId ?? THREAD}
@@ -223,7 +163,6 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
               ...task.code.map((code) => ({
                 key: code.threadId,
                 label: code.title,
-                lead: <Code2 className="size-3.5 shrink-0" aria-hidden />,
                 trail: code.attention ? (
                   <span className="text-warning shrink-0 text-xs" title={code.attention}>
                     Needs you
@@ -248,6 +187,121 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
   );
 }
 
+const FACT_LABEL = "text-muted-foreground py-1";
+const FACT_VALUE = "flex min-w-0 flex-wrap items-center gap-x-2 py-1";
+
+function TaskFacts({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
+  const mutations = useTaskMutations();
+  const allBots = useBotsStore((state) => state.bots);
+  const others = chatBots(allBots, true).filter((bot) => bot.id !== task.bot?.id);
+  const codes = Boolean(allBots.find((bot) => bot.id === task.bot?.id)?.projectId);
+  const asksWhereCodeRuns = task.status !== "done" && (codes || task.code.length > 0);
+  const brief = task.description.trim();
+
+  const move = async (botId: string) => {
+    try {
+      const moved = await mutations.move.mutateAsync({ id: task.id, botId });
+      await onChanged();
+      toast.success(`Moved to ${moved.bot?.name ?? "the other bot"}`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to move the task"));
+    }
+  };
+
+  const setEngine = async (codeEngine: CodeEngine) => {
+    try {
+      await mutations.update.mutateAsync({ id: task.id, input: { codeEngine } });
+      await onChanged();
+    } catch (error) {
+      toast.error(errorMessage(error, "Failed to change where code runs"));
+    }
+  };
+
+  return (
+    <dl className="border-border mx-auto grid w-full max-w-[46rem] shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start border-b px-4 py-2 text-[13px]">
+      {task.bot && (
+        <>
+          <dt className={FACT_LABEL}>Bot</dt>
+          <dd className={FACT_VALUE}>
+            <Link to={`/chats/${task.bot.id}`} className="hover:underline">
+              {task.bot.name}
+            </Link>
+            {others.length > 0 && (
+              <Select value="" onValueChange={(botId: string) => void move(botId)}>
+                <SelectTrigger
+                  aria-label="Move to another bot"
+                  size="sm"
+                  className={cn(QUIET_SELECT, "-my-1")}
+                >
+                  <SelectValue placeholder="Move to…" />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  {others.map((bot) => (
+                    <SelectItem key={bot.id} value={bot.id}>
+                      {bot.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </dd>
+        </>
+      )}
+      <dt className={FACT_LABEL}>Started</dt>
+      <dd className={FACT_VALUE}>
+        <span>{formatDue(task.createdAt)}</span>
+        {task.origin === "schedule" ? (
+          <Link to={SCHEDULED_PATH} className="text-muted-foreground hover:underline">
+            {originLine(task)}
+          </Link>
+        ) : (
+          <span className="text-muted-foreground">{originLine(task)}</span>
+        )}
+      </dd>
+      {task.waitingFor && (
+        <>
+          <dt className={FACT_LABEL}>Waiting on</dt>
+          <dd className={FACT_VALUE}>{task.waitingFor}</dd>
+        </>
+      )}
+      {task.bot && asksWhereCodeRuns && (
+        <>
+          <dt className={FACT_LABEL}>Code runs</dt>
+          <dd className={FACT_VALUE}>
+            <Select
+              value={task.codeEngine}
+              onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}
+            >
+              <SelectTrigger
+                aria-label="Where code runs"
+                size="sm"
+                className={cn(QUIET_SELECT, "text-foreground -my-1 -ml-2")}
+              >
+                <SelectValue>{ENGINE_LABELS[task.codeEngine]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {CODE_ENGINES.map((engine) => (
+                  <SelectItem key={engine} value={engine}>
+                    {ENGINE_LABELS[engine]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </dd>
+        </>
+      )}
+      {brief && brief !== task.title && (
+        <>
+          <dt className={FACT_LABEL}>Brief</dt>
+          <dd className="line-clamp-3 min-w-0 py-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {brief}
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
 function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<void> }) {
   const thread = useTaskThread(task.id);
   const { refresh } = thread;
@@ -264,8 +318,9 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <TaskFacts task={task} onChanged={onChanged} />
       {task.trouble && (
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-3 sm:px-6">
+        <div className="mx-auto w-full max-w-[46rem] shrink-0 px-4 pt-3">
           <Alert variant="destructive">
             <TriangleAlert />
             <AlertTitle>It went wrong</AlertTitle>
@@ -383,7 +438,7 @@ function TaskComposer({
         task.status === "done"
           ? `Reply to reopen it with ${bot.name}`
           : task.conversationId
-            ? `Reply to ${bot.name}`
+            ? "Reply to this task"
             : `Tell ${bot.name} what to do about it`
       }
     />

@@ -1,6 +1,5 @@
 import { Button } from "@groot/ui/button";
 import { listRowGridClass } from "@groot/ui/list-row";
-import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { tableColumnHeaderClass } from "@groot/ui/table";
 import { Section } from "@groot/shell/components/layout/Section";
@@ -30,7 +29,7 @@ function EditScheduleButton({
           title="Edit schedule"
           aria-label={`Edit schedule ${schedule.name}`}
         >
-          <Pencil className="size-3.5" />
+          <Pencil />
         </Button>
       }
     />
@@ -60,25 +59,25 @@ export function ScheduledJobsPanel() {
 
   return (
     <Section title="Scheduled jobs" meta={`${scheduledJobs.length} total`}>
-      <Card className="gap-0 overflow-hidden p-0">
+      <div>
         <div className="hidden md:block">
-          <div className="grid grid-cols-12 gap-4 border-b border-border/60 px-4 py-2.5">
+          <div className="grid h-9 grid-cols-12 items-center gap-4 border-b border-border px-2">
             <div className={cn(tableColumnHeaderClass, "col-span-3")}>Job name</div>
             <div className={cn(tableColumnHeaderClass, "col-span-3")}>Schedule</div>
             <div className={cn(tableColumnHeaderClass, "col-span-2")}>Timezone</div>
             <div className={cn(tableColumnHeaderClass, "col-span-3")}>Data</div>
             <div className="col-span-1" />
           </div>
-          <div className="divide-y divide-border/40">
+          <div className="divide-y divide-border">
             {scheduledJobs.map((job) => (
-              <div key={job.name} className={cn(listRowGridClass, "group")}>
+              <div key={job.name} className={cn(listRowGridClass, "group rounded-none")}>
                 <div className="col-span-3 font-medium text-foreground">{job.name}</div>
                 <div className="col-span-3 font-mono text-xs text-muted-foreground">{job.cron}</div>
                 <div className="col-span-2 text-muted-foreground">
                   {job.timezone || "Server time"}
                 </div>
                 <div className="col-span-3">
-                  <pre className="font-mono text-[11px] bg-muted px-1.5 py-1 rounded-md truncate max-w-xs">
+                  <pre className="max-w-xs truncate rounded-md bg-muted px-1.5 py-1 font-mono text-xs">
                     {JSON.stringify(job.data)}
                   </pre>
                 </div>
@@ -96,16 +95,16 @@ export function ScheduledJobsPanel() {
                     title="Cancel schedule"
                     aria-label={`Cancel schedule ${job.name}`}
                   >
-                    <Trash2 className="size-3.5" />
+                    <Trash2 />
                   </Button>
                 </div>
               </div>
             ))}
           </div>
         </div>
-        <div className="md:hidden divide-y divide-border/40">
+        <div className="md:hidden divide-y divide-border">
           {scheduledJobs.map((job) => (
-            <div key={job.name} className="px-4 py-3 space-y-2">
+            <div key={job.name} className="space-y-2 py-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-medium text-sm">{job.name}</span>
                 <div className="flex gap-0.5">
@@ -119,7 +118,7 @@ export function ScheduledJobsPanel() {
                     title="Cancel schedule"
                     aria-label={`Cancel schedule ${job.name}`}
                   >
-                    <Trash2 className="size-3.5" />
+                    <Trash2 />
                   </Button>
                 </div>
               </div>
@@ -136,7 +135,7 @@ export function ScheduledJobsPanel() {
             </div>
           ))}
         </div>
-      </Card>
+      </div>
     </Section>
   );
 }

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
+import { cn } from "@groot/ui/lib/utils";
 import { toast } from "sonner";
 import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
@@ -40,7 +41,6 @@ interface ChatPaneProps {
   models: CatalogModel[];
   canAnswer: boolean;
   onEditBot: () => void;
-  onOpenMenu?: () => void;
   headerActions?: ReactNode;
 }
 
@@ -52,25 +52,23 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneBody({
-  bot,
-  models,
-  canAnswer,
-  onEditBot,
-  onOpenMenu,
-  headerActions,
-}: ChatPaneProps) {
+function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: ChatPaneProps) {
   const providers = useBotsStore((s) => s.providers);
   const adoptBot = useBotsStore((s) => s.adoptBot);
   const chat = useChat(bot.id);
   const { messages, busy } = chat;
-  const setMobileOpen = useUiStore((s) => s.setMobileOpen);
   const role = viewerRole(useViewer());
   const owner = role === "owner";
   const composerRef = useRef<ChatComposerHandle>(null);
   const scroller = useMessageScroller();
 
   const held = chat.outbox.filter((entry) => !isEcho(entry));
+  const blank =
+    LIVE_CHAT.emptyState &&
+    chat.health !== "loading" &&
+    chat.timeline.length === 0 &&
+    held.length === 0 &&
+    !chat.typing;
   const live = useLiveViews(bot, messages);
   const liveBrowser =
     owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
@@ -224,7 +222,7 @@ function ChatPaneBody({
           guest={!owner}
           onEditBot={onEditBot}
           live={live}
-          onOpenMenu={onOpenMenu ?? (() => setMobileOpen(true))}
+          canStartNew={messages.length > 0 && !busy}
           actions={headerActions}
         />
 
@@ -232,32 +230,51 @@ function ChatPaneBody({
           <ModelWarning anyEnabled={providers?.some((provider) => provider.enabled)} />
         )}
 
-        <LastTurnContext.Provider value={lastTurnActions}>
-          <LiveBrowserContext.Provider value={liveBrowser}>
-            <ChatSessionTranscript bot={bot} chat={chat} mode={LIVE_CHAT} />
-          </LiveBrowserContext.Provider>
-        </LastTurnContext.Provider>
+        <div
+          className={cn("flex min-h-0 flex-1 flex-col", blank && "justify-center pb-[10vh]")}
+          data-blank={blank || undefined}
+        >
+          {blank && (
+            <div className="px-4 pb-4 text-center" data-testid="chat-intro">
+              <h2 className="text-2xl font-normal">{bot.name}</h2>
+              {bot.description && (
+                <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm">
+                  {bot.description}
+                </p>
+              )}
+            </div>
+          )}
+          <div className={blank ? "hidden" : "contents"}>
+            <LastTurnContext.Provider value={lastTurnActions}>
+              <LiveBrowserContext.Provider value={liveBrowser}>
+                <ChatSessionTranscript bot={bot} chat={chat} mode={LIVE_CHAT} />
+              </LiveBrowserContext.Provider>
+            </LastTurnContext.Provider>
+          </div>
 
-        {held.length > 0 && (
-          <QueuedMessages held={held} onWithdraw={(requestId) => void chat.withdraw(requestId)} />
-        )}
+          {held.length > 0 && (
+            <QueuedMessages held={held} onWithdraw={(requestId) => void chat.withdraw(requestId)} />
+          )}
 
-        {editing && <EditingBanner onCancel={cancelEdit} />}
+          {editing && <EditingBanner onCancel={cancelEdit} />}
 
-        <ChatComposer
-          ref={composerRef}
-          bot={bot}
-          model={model}
-          canAnswer={canAnswer}
-          busy={busy}
-          onSend={send}
-          onStop={chat.stop}
-          onUseDefaultModel={
-            owner && fallbackModel && fallbackModel !== bot.modelId
-              ? () => void changeModel(fallbackModel)
-              : undefined
-          }
-        />
+          <ChatComposer
+            ref={composerRef}
+            bot={bot}
+            model={model}
+            canAnswer={canAnswer}
+            busy={busy}
+            onSend={send}
+            onStop={chat.stop}
+            onUseDefaultModel={
+              owner && fallbackModel && fallbackModel !== bot.modelId
+                ? () => void changeModel(fallbackModel)
+                : undefined
+            }
+            models={owner ? models : undefined}
+            onModelChange={owner ? (modelId) => void changeModel(modelId) : undefined}
+          />
+        </div>
       </div>
       {artifactOpen && !live.showBrowser && !live.showComputer && (
         <ArtifactPanel botId={bot.id} owner={owner} />

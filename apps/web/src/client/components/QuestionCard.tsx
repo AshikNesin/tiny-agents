@@ -95,18 +95,15 @@ export function QuestionCard({
       aria-label={`Questions from ${botName}`}
       aria-busy={busy || undefined}
       data-testid="question-card"
-      className="my-1 flex w-full max-w-lg min-w-0 flex-col gap-1.5"
+      className="flex w-full max-w-xl min-w-0 flex-col gap-1.5"
     >
       <AskUserQuestions
         questions={items}
         onComplete={(answers) => void respond(toOwnerAnswers(answers, questions))}
         className={cn("max-w-none", busy && "pointer-events-none opacity-60")}
         heading={
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <MessageCircleQuestion className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">
-              {busy ? "Sending your answers…" : `${botName} has ${countText(questions)} for you`}
-            </span>
+          <span className="truncate">
+            {busy ? "Sending your answers…" : `${botName} has ${countText(questions)} for you`}
           </span>
         }
         headerAction={
@@ -122,7 +119,7 @@ export function QuestionCard({
           </Button>
         }
       />
-      <p className="text-muted-foreground px-1 text-xs">
+      <p className="text-muted-foreground/70 px-1 text-[11px]">
         {actions.skipHint ?? "Or reply in the chat to skip these questions."}
       </p>
     </div>
@@ -139,7 +136,7 @@ function answerText(answer: OwnerAnswer | undefined): string {
 export function AskedQuestions({ call, note }: { call: ChatToolCall; note?: string }) {
   const questions = call.questions ?? [];
   return (
-    <Trace className="gap-1">
+    <Trace className="gap-0">
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine status={viewOf(call).phase === "done" ? undefined : "error"}>
@@ -151,11 +148,11 @@ export function AskedQuestions({ call, note }: { call: ChatToolCall; note?: stri
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <dl className="flex flex-col gap-2 pt-1 text-sm">
+          <dl className="flex flex-col gap-2 py-1 text-[13px]">
             {questions.map((question, index) => (
               <div key={index} className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{question.question}</dt>
-                <dd className="wrap-break-word whitespace-pre-wrap">
+                <dd className="text-foreground wrap-break-word whitespace-pre-wrap">
                   {answerText(call.answers?.[index])}
                 </dd>
               </div>

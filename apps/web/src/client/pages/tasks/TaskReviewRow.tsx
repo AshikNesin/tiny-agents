@@ -1,28 +1,25 @@
-import { listRowClass } from "@groot/ui/list-row";
-import { cn } from "@groot/ui/lib/utils";
 import { Link } from "react-router-dom";
-import { GitPullRequest } from "lucide-react";
 import type { PullReviewView } from "../../../shared/api/reviews";
+import type { TaskState } from "../../../shared/task-state";
 import { reviewPath } from "../../lib/code/projects";
 import { reviewLine } from "../../lib/task-inbox";
 import { ReviewVerdictButtons, decidesOn } from "./ReviewVerdict";
+import { ROW, StateDot } from "./task-ui";
 
-const ROW = cn(listRowClass, "items-start");
-
-export function TaskReviewRow({ review }: { review: PullReviewView }) {
+export function TaskReviewRow({ review, state }: { review: PullReviewView; state: TaskState }) {
   return (
     <li className={ROW}>
-      <Link to={reviewPath(review.id)} className="flex min-w-0 flex-1 items-start gap-3">
-        <GitPullRequest className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden />
+      <Link to={reviewPath(review.id)} className="flex min-w-0 flex-1 items-center gap-3">
+        <StateDot state={state} />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm leading-6 [overflow-wrap:anywhere]">{review.title}</span>
+          <span className="block truncate text-sm">{review.title}</span>
           <span className="text-muted-foreground block truncate text-xs">{reviewLine(review)}</span>
         </span>
       </Link>
       {decidesOn(review) ? (
         <ReviewVerdictButtons review={review} />
       ) : (
-        <span className="text-muted-foreground mt-1 shrink-0 text-xs">Review</span>
+        <span className="text-muted-foreground/70 shrink-0 text-xs">Review</span>
       )}
     </li>
   );

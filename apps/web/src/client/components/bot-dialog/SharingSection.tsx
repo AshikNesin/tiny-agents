@@ -1,6 +1,7 @@
+import { Switch } from "@groot/ui/switch";
 import type { Guest } from "../../../shared/api/people";
 import type { BotDraft } from "../../lib/bot-draft";
-import { Switch } from "@groot/ui/switch";
+import { ReachRow } from "./ReachRow";
 
 export function SharingSection({
   guests,
@@ -11,42 +12,40 @@ export function SharingSection({
   draft: BotDraft;
   setDraft: (next: (current: BotDraft) => BotDraft) => void;
 }) {
-  return (
-    <div className="space-y-2">
-      <p className="text-muted-foreground text-xs">
-        Guests you share this bot with join its chat: everyone sees every message, and the bot works
-        for them as far as its autonomy allows. Vault use still waits for you, and memory is off
-        while the bot is shared. Its current chat history is visible to them too.
+  if (guests.length === 0) {
+    return (
+      <p className="py-2 text-sm text-muted-foreground">
+        No guests yet. Add one in Settings, under People.
       </p>
-      {guests.length === 0 && (
-        <p className="text-muted-foreground py-6 text-center text-sm">
-          No guests yet. Add one in Settings → People.
-        </p>
-      )}
-      {guests.map((guest) => {
-        const shared = draft.guestIds.includes(guest.id);
-        const label = guest.name?.trim() || guest.email;
-        return (
-          <div key={guest.id} className="bg-secondary/50 flex items-center gap-3 rounded-2xl p-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{label}</p>
-              <p className="text-muted-foreground truncate text-xs">{guest.email}</p>
-            </div>
-            <Switch
-              checked={shared}
-              onCheckedChange={(checked) =>
-                setDraft((current) => ({
-                  ...current,
-                  guestIds: checked
-                    ? [...new Set([...current.guestIds, guest.id])]
-                    : current.guestIds.filter((id) => id !== guest.id),
-                }))
-              }
-              aria-label={`Share with ${label}`}
-            />
-          </div>
-        );
-      })}
+    );
+  }
+  return (
+    <div>
+      <div className="divide-y divide-border">
+        {guests.map((guest) => {
+          const label = guest.name?.trim() || guest.email;
+          return (
+            <ReachRow key={guest.id} title={label} detail={guest.email}>
+              <Switch
+                checked={draft.guestIds.includes(guest.id)}
+                onCheckedChange={(checked) =>
+                  setDraft((current) => ({
+                    ...current,
+                    guestIds: checked
+                      ? [...new Set([...current.guestIds, guest.id])]
+                      : current.guestIds.filter((id) => id !== guest.id),
+                  }))
+                }
+                aria-label={`Share with ${label}`}
+              />
+            </ReachRow>
+          );
+        })}
+      </div>
+      <p className="pt-2 text-xs text-muted-foreground">
+        Guests join this bot's chat and see its history. The bot works for them as far as its
+        autonomy allows; vault use still waits for you, and memory is off while it is shared.
+      </p>
     </div>
   );
 }

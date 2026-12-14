@@ -1,9 +1,7 @@
 import { Navigate, useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
-import { Card, CardContent } from "@groot/ui/card";
 import { EmptyState } from "@groot/ui/empty-state";
-import { monoClass } from "@groot/ui/typography";
-import { cn } from "@groot/ui/lib/utils";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { useCredentialRequest } from "../../queries/vault";
 import { CredentialRequestForm } from "../../components/vault/CredentialRequestForm";
@@ -15,11 +13,11 @@ export function CredentialRequestSheet({ taskId }: { taskId: number }) {
 
   if (resource.status !== "ready") {
     return (
-      <PageLayout title="Credential request" maxWidth="4xl" backTo="/chats">
+      <PageLayout title="Credential request" backTo="/chats">
         {resource.status === "failed" ? (
           <EmptyState icon={Lock} title="Nothing to fill" description={resource.loadError} />
         ) : (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+          <SkeletonList rows={3} trailing={false} />
         )}
       </PageLayout>
     );
@@ -33,27 +31,21 @@ export function CredentialRequestSheet({ taskId }: { taskId: number }) {
   const botName = "A bot";
 
   return (
-    <PageLayout title={request.title} maxWidth="4xl" backTo="/chats">
-      <Card className="mx-auto w-full max-w-md">
-        <CardContent className="space-y-5">
-          <div className="space-y-1 text-center">
-            <p className="text-xs text-muted-foreground">Only filled on</p>
-            <p className={cn(monoClass, "text-base font-semibold break-all text-foreground")}>
-              {request.origin}
-            </p>
-            {request.frameOrigin && (
-              <p className="text-xs text-muted-foreground">
-                in its sign-in frame from {request.frameOrigin}
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {botName} asked: “{request.purpose}”
-            </p>
-          </div>
+    <PageLayout title={request.title} backTo="/chats">
+      <div className="max-w-md space-y-6">
+        <div className="space-y-1">
+          <p className="text-sm text-foreground">
+            {botName} asked: “{request.purpose}”
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Only filled on{" "}
+            <span className="font-mono break-all text-foreground">{request.origin}</span>
+            {request.frameOrigin ? `, in its sign-in frame from ${request.frameOrigin}` : ""}
+          </p>
+        </div>
 
-          <CredentialRequestForm taskId={taskId} request={request} onSettled={done} />
-        </CardContent>
-      </Card>
+        <CredentialRequestForm taskId={taskId} request={request} onSettled={done} />
+      </div>
     </PageLayout>
   );
 }

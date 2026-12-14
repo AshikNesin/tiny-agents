@@ -132,6 +132,11 @@ async function setZone(user: ReturnType<typeof userEvent.setup>, zone: string) {
   await user.type(field, zone);
 }
 
+async function pick(user: ReturnType<typeof userEvent.setup>, action: string) {
+  await user.click(await screen.findByRole("button", { name: /^Actions for / }));
+  await user.click(await screen.findByRole("menuitem", { name: action }));
+}
+
 describe("Scheduled work on Home", { timeout: 15_000 }, () => {
   beforeEach(() => {
     api = fakeApi();
@@ -194,7 +199,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(
       await screen.findByText("Runs when you start it or its webhook URL is called"),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Webhook URL" }));
+    await pick(user, "Webhook URL");
     expect(api.sent("POST", "/routines/r9/hook")).toEqual([]);
     expect(screen.getByText("A new URL stops the old one from working.")).toBeTruthy();
     expect(
@@ -220,7 +225,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Webhook URL" }));
+    await pick(user, "Webhook URL");
     await user.click(screen.getByRole("switch", { name: "Sign deliveries" }));
     await user.click(screen.getByRole("button", { name: "Make new URL" }));
 
@@ -248,7 +253,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     loadPage([{ ...routine, progress: "Done: links 1-5. Next: 6." }], []);
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: /Edit/ }));
+    await pick(user, "Edit");
     const note = await screen.findByLabelText("Progress note");
     expect((note as HTMLTextAreaElement).value).toBe("Done: links 1-5. Next: 6.");
     await user.clear(note);
@@ -389,7 +394,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
-    await user.click(await screen.findByRole("button", { name: /run now/i }));
+    await pick(user, "Run now");
     await waitFor(() => expect(api.sent("POST", "/routines/r1/run")).toHaveLength(1));
   });
 
@@ -431,7 +436,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
-    await user.click(await screen.findByRole("button", { name: /run now/i }));
+    await pick(user, "Run now");
 
     expect(
       await screen.findByText("Not started: The check URL could not be fetched"),
@@ -455,8 +460,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     mount();
 
-    const list = await screen.findByRole("list", { name: "Scheduled work" });
-    await user.click(within(list).getByRole("button", { name: "Delete" }));
+    await pick(user, "Delete");
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 

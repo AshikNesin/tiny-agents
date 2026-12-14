@@ -31,14 +31,14 @@ export const TOOL_NAV: AppNavItem[] = [
   { label: "Browser", icon: Globe, to: "/browser", feature: "browser" },
 ];
 
-export const SECONDARY_NAV: AppNavItem[] = [
+export const LIBRARY_NAV: AppNavItem[] = [
   { label: "Skills", icon: Sparkles, to: "/skills" },
   { label: "Memory", icon: Brain, to: "/memory" },
   { label: "Connections", icon: Plug, to: "/connections" },
   { label: "Vault", icon: KeyRound, to: "/vault" },
 ];
 
-export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...SECONDARY_NAV];
+export const APP_NAV: AppNavItem[] = [...PRIMARY_NAV, ...TOOL_NAV, ...LIBRARY_NAV];
 
 export function featureNav(
   items: readonly AppNavItem[],

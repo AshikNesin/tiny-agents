@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { ChevronDown, MessageSquare, Send, Trash2 } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
-import { Spinner } from "../../components/ui/spinner";
 import { errorMessage } from "../../lib/errors";
 import { useCommentStore, useThreadComments } from "../../lib/code/comments";
 import { projectsApi } from "../../lib/code/projects";
@@ -45,35 +44,36 @@ export function PendingComments({
   return (
     <section
       aria-label="Comments for the agent"
-      className="bg-muted/60 rounded-xl text-sm"
+      className="px-1 text-xs"
       data-testid="code-pending-comments"
     >
-      <div className="flex items-center gap-1.5 py-1 pr-1 pl-3">
-        <MessageSquare className="text-muted-foreground size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">
-          {count} {count === 1 ? "comment goes" : "comments go"} with your next message
-        </span>
-        <Button
-          size="xs"
-          variant="ghost"
+      <div className="flex min-h-6 items-center gap-1">
+        <button
+          type="button"
           aria-expanded={open}
           aria-label={open ? "Hide comments" : "Show comments"}
           onClick={() => setOpen((o) => !o)}
-          className="text-muted-foreground"
+          className="text-muted-foreground hover:text-foreground flex min-w-0 items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
-        </Button>
+          <span className="min-w-0 truncate">
+            {count} {count === 1 ? "comment goes" : "comments go"} with your next message
+          </span>
+          <ChevronRight
+            className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+            aria-hidden
+          />
+        </button>
+        <span className="flex-1" />
         {canSendNow && (
-          <Button size="xs" variant="outline" onClick={() => void sendNow()} disabled={sending}>
-            {sending ? <Spinner className="size-3" /> : <Send />}
+          <Button size="xs" variant="ghost" onClick={() => void sendNow()} disabled={sending}>
             Send now
           </Button>
         )}
       </div>
       {open && (
-        <ul className="border-border max-h-48 space-y-0.5 overflow-y-auto border-t px-1.5 py-1.5">
+        <ul className="divide-border max-h-48 divide-y overflow-y-auto">
           {comments.map((c) => (
-            <li key={c.id} className="flex items-start gap-2 rounded-md px-1.5 py-0.5 text-xs">
+            <li key={c.id} className="flex items-start gap-2 py-1.5">
               <button
                 type="button"
                 onClick={onShow}
@@ -97,7 +97,7 @@ export function PendingComments({
                   )
                 }
               >
-                <Trash2 />
+                <X />
               </Button>
             </li>
           ))}

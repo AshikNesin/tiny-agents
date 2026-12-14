@@ -23,7 +23,7 @@ export function StagedAttachment({
   const label = statusLabel(live);
   return (
     <div
-      className={`bg-secondary/60 relative size-16 shrink-0 overflow-hidden rounded-xl border ${
+      className={`bg-muted/50 relative size-14 shrink-0 overflow-hidden rounded-lg border ${
         failed ? "border-destructive" : "border-border"
       }`}
     >
@@ -36,7 +36,7 @@ export function StagedAttachment({
         />
       ) : (
         <div className="flex size-full flex-col items-center justify-center gap-0.5 p-1">
-          <FileText className="text-muted-foreground size-5 shrink-0" />
+          <FileText className="text-muted-foreground size-4 shrink-0" />
           <span
             className="w-full truncate text-center text-[10px] leading-tight"
             title={live?.error ?? attachment.name}
@@ -52,7 +52,7 @@ export function StagedAttachment({
       )}
       {uploading && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-          <Spinner className="size-5" aria-label={`Uploading ${attachment.name}`} />
+          <Spinner className="size-4" aria-label={`Uploading ${attachment.name}`} />
         </div>
       )}
       {failed && (
@@ -69,9 +69,9 @@ export function StagedAttachment({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${attachment.name}`}
-        className="bg-background/80 hover:bg-background absolute top-0.5 right-0.5 rounded-full p-0.5"
+        className="bg-background/80 hover:bg-background absolute top-0.5 right-0.5 rounded-sm p-0.5"
       >
-        <X className="size-3.5" />
+        <X className="size-3" />
       </button>
     </div>
   );
@@ -84,11 +84,11 @@ function FileChip({ file, onOpen }: { file: AttachmentRef; onOpen: () => void })
   const label = statusLabel(status);
   const failed = status?.status === "failed";
   return (
-    <div className="bg-secondary/60 flex max-w-72 items-center rounded-full text-xs">
+    <div className="border-border flex max-w-72 items-center overflow-hidden rounded-lg border text-xs">
       <button
         type="button"
         onClick={onOpen}
-        className="hover:bg-secondary flex min-h-9 min-w-0 items-center gap-2 rounded-l-full py-1.5 pr-1 pl-3"
+        className="hover:bg-muted/60 flex h-8 min-w-0 items-center gap-2 pr-1 pl-2.5"
         title={status?.error ?? `${file.name} (${humanSize(file.size)})`}
         aria-label={`Preview ${file.name}`}
       >
@@ -101,7 +101,7 @@ function FileChip({ file, onOpen }: { file: AttachmentRef; onOpen: () => void })
       <a
         href={uploadUrl(file.uploadId)}
         download={file.name}
-        className="hover:bg-secondary flex min-h-9 items-center rounded-r-full py-1.5 pr-3 pl-1.5"
+        className="hover:bg-muted/60 flex h-8 items-center pr-2.5 pl-1.5"
         aria-label={`Download ${file.name}`}
       >
         <Download className="text-muted-foreground size-3 shrink-0" />
@@ -124,7 +124,7 @@ export function MessageAttachments({ attachments }: { attachments: AttachmentRef
               key={image.uploadId}
               type="button"
               onClick={() => setEnlarged(image)}
-              className="border-border overflow-hidden rounded-xl border transition-transform active:scale-95"
+              className="border-border overflow-hidden rounded-lg border"
               aria-label={`Enlarge ${image.name}`}
             >
               <img
@@ -161,7 +161,7 @@ export function MessageAttachments({ attachments }: { attachments: AttachmentRef
             <Button
               variant="ghost"
               size="icon"
-              className="absolute top-4 right-4 rounded-full text-white"
+              className="absolute top-4 right-4 text-white"
               aria-label="Close image"
               onClick={() => setEnlarged(null)}
             >

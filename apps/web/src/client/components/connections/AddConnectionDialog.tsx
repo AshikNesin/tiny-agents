@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { PlugZap } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -175,8 +174,8 @@ export function AddConnectionDialog({
           <DialogDescription>Connect a remote MCP server for your bots.</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-5">
+            <div className="space-y-1.5">
               <Label htmlFor="connection-name">Name</Label>
               <Input
                 id="connection-name"
@@ -189,7 +188,7 @@ export function AddConnectionDialog({
               />
               {showNameError && <p className="text-xs text-destructive">Enter a name</p>}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="connection-url">URL</Label>
               <Input
                 id="connection-url"
@@ -205,7 +204,7 @@ export function AddConnectionDialog({
                 <p className="text-xs text-destructive">Enter a valid https:// URL</p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label>Authentication</Label>
               <Select
                 value={form.authType}
@@ -225,7 +224,7 @@ export function AddConnectionDialog({
             </div>
             {form.authType === "header" && (
               <>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="connection-header-name">Header name</Label>
                   <Input
                     id="connection-header-name"
@@ -235,7 +234,7 @@ export function AddConnectionDialog({
                     onChange={(e) => setField("headerName", e.target.value)}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="connection-secret">Secret</Label>
                   <Input
                     id="connection-secret"
@@ -255,7 +254,7 @@ export function AddConnectionDialog({
             )}
             {form.authType === "oauth" && (
               <>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="connection-client-id">Client ID</Label>
                   <Input
                     id="connection-client-id"
@@ -265,7 +264,7 @@ export function AddConnectionDialog({
                     onChange={(e) => setField("clientId", e.target.value)}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="connection-client-secret">Client secret</Label>
                   <Input
                     id="connection-client-secret"
@@ -325,7 +324,6 @@ export function AddConnectionDialog({
               onClick={() => void test()}
               disabled={!urlValid || testing || saving}
             >
-              <PlugZap className="size-4" />
               {testing ? "Testing…" : "Test connection"}
             </Button>
           ) : (

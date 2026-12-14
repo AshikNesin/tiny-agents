@@ -1,6 +1,5 @@
 import { RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { CardAction } from "@groot/ui/card";
 import type { Account } from "../../../../shared/api/models";
 
 export function AccountActions({
@@ -21,7 +20,7 @@ export function AccountActions({
   const editable = !["claude-plan", "faux", "plugin"].includes(account.kind);
   const checkable = account.kind !== "faux" && account.kind !== "plugin";
   return (
-    <CardAction className="flex flex-wrap gap-1 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start">
+    <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-0.5">
       <Button variant="ghost" size="sm" onClick={onToggle}>
         {account.enabled ? "Disable" : "Enable"}
       </Button>
@@ -32,7 +31,7 @@ export function AccountActions({
           aria-label={`Check ${account.name} again`}
           onClick={onRefresh}
         >
-          <RefreshCw className="size-4" />
+          <RefreshCw />
         </Button>
       )}
       {editable && (
@@ -48,11 +47,12 @@ export function AccountActions({
       <Button
         variant="ghost"
         size="icon-sm"
+        className="hover:text-destructive"
         aria-label={`Delete ${account.name}`}
         onClick={onDelete}
       >
-        <Trash2 className="size-4" />
+        <Trash2 />
       </Button>
-    </CardAction>
+    </div>
   );
 }

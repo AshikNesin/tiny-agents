@@ -1,5 +1,16 @@
-import { useRef, useState } from "react";
-import { Ban, Clock, ExternalLink } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import {
+  Ban,
+  Clock,
+  ExternalLink,
+  FileText,
+  Globe,
+  Monitor,
+  Pencil,
+  Search,
+  SquareTerminal,
+  Wrench,
+} from "lucide-react";
 import type { ChatToolCall } from "../../lib/chat-types";
 import { viewOf } from "../../lib/tool-call-view";
 import {
@@ -35,10 +46,20 @@ import {
 import { AskedQuestions, QuestionCard } from "../QuestionCard";
 import { ApprovalCard, CredentialRequestCard, TakeoverCard, VaultApprovalCard } from "./tool-cards";
 
-const STATUS_ICONS = {
-  clock: <Clock className="text-primary size-3.5" />,
-  ban: <Ban className="size-3.5" />,
-};
+const STATUS_ICONS = { clock: <Clock />, ban: <Ban /> };
+
+const STEP_ICONS: [RegExp, ReactNode][] = [
+  [/search/, <Search key="search" />],
+  [/browser|web|http|fetch/, <Globe key="web" />],
+  [/computer/, <Monitor key="computer" />],
+  [/exec|process|code|terminal/, <SquareTerminal key="run" />],
+  [/write|edit|save|append|replace|patch/, <Pencil key="write" />],
+  [/read|file|attachment|note|artifact|skill/, <FileText key="read" />],
+];
+
+function stepIcon(name: string): ReactNode {
+  return STEP_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? <Wrench />;
+}
 
 function ToolDetailBlock({
   title,
@@ -77,7 +98,7 @@ export function ToolShot({ callId, link = false }: { callId: string; link?: bool
       alt="Screenshot"
       loading="lazy"
       onError={() => setFailed(true)}
-      className="border-border/60 h-7 w-12 shrink-0 rounded-sm border object-cover object-top"
+      className="border-border h-6 w-10 shrink-0 rounded-sm border object-cover object-top"
     />
   );
   return link ? (
@@ -210,15 +231,12 @@ export function ToolRow({
   const duration = durationText(call);
   const line = (
     <TraceLine status={view.trace}>
-      {view.icon ? <TraceIcon>{STATUS_ICONS[view.icon]}</TraceIcon> : null}
+      <TraceIcon className={view.icon === "clock" ? "text-warning" : undefined}>
+        {view.icon ? STATUS_ICONS[view.icon] : stepIcon(call.name)}
+      </TraceIcon>
       <TraceTitle>
         {label}
-        {summary && (
-          <>
-            {" "}
-            <span className="text-foreground/80">{summary}</span>
-          </>
-        )}
+        {summary && <> {summary}</>}
       </TraceTitle>
       {note !== undefined && <TraceDescription>{note}</TraceDescription>}
       {duration !== undefined && <TraceDescription>{duration}</TraceDescription>}
@@ -226,7 +244,7 @@ export function ToolRow({
   );
 
   const row = (
-    <Trace className="gap-1">
+    <Trace className="gap-0">
       {detail ? (
         <TraceCollapsible
           onOpenChange={(open) => {
@@ -237,7 +255,7 @@ export function ToolRow({
           }}
         >
           <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className="space-y-2">
+          <TraceCollapsibleContent className="ml-0 border-l-0 pl-0">
             <div ref={contentRef}>{detail}</div>
           </TraceCollapsibleContent>
         </TraceCollapsible>

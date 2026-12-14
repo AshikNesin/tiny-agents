@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { RotateCcw } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { metaLabelClass } from "@groot/ui/typography";
+import { cn } from "@groot/ui/lib/utils";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
 import { Section } from "@groot/shell/components/layout/Section";
 import type { Skill, SkillRevisionSource } from "../../../../shared/api/skills";
 import { errorMessage } from "../../../lib/errors";
+import { codeBlockClass, rowsClass } from "../../../components/library";
 import { useSkillMutations, useSkillRevisions } from "../../../queries/skills";
 
 const SOURCE_LABELS: Record<SkillRevisionSource, string> = {
@@ -43,35 +43,35 @@ export function SkillHistory({
   return (
     <Section title="History" meta={`revision ${skill.revision}`}>
       {revisions.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No revisions recorded yet.</p>
+        <p className="text-sm text-muted-foreground">No revisions recorded yet.</p>
       ) : (
-        <div className="space-y-3">
+        <ul role="list" className={rowsClass}>
           {revisions.map((rev) => (
-            <div key={rev.id} className="space-y-1.5 rounded-lg border p-3">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className={metaLabelClass}>
+            <li key={rev.id} className="space-y-2 py-3">
+              <div className="flex min-h-7 items-center gap-2">
+                <span className="text-sm text-foreground">
                   v{rev.revision} · {SOURCE_LABELS[rev.source]}
                 </span>
-                <span className="text-muted-foreground">{formatRelativeTime(rev.createdAt)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatRelativeTime(rev.createdAt)}
+                </span>
+                {rev.revision !== skill.revision && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto"
+                    disabled={restoring !== null}
+                    onClick={() => void restoreTo(rev.revision)}
+                  >
+                    {restoring === rev.revision ? "Restoring…" : `Restore v${rev.revision}`}
+                  </Button>
+                )}
               </div>
-              {rev.reason && <p className="text-xs font-medium">{rev.reason}</p>}
-              <pre className="bg-muted/50 max-h-32 overflow-auto rounded p-2 font-mono text-xs whitespace-pre-wrap">
-                {rev.body || "(empty)"}
-              </pre>
-              {rev.revision !== skill.revision && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={restoring !== null}
-                  onClick={() => void restoreTo(rev.revision)}
-                >
-                  <RotateCcw className="size-3.5" />
-                  {restoring === rev.revision ? "Restoring…" : `Restore v${rev.revision}`}
-                </Button>
-              )}
-            </div>
+              {rev.reason && <p className="text-xs text-muted-foreground">{rev.reason}</p>}
+              <pre className={cn(codeBlockClass, "max-h-32")}>{rev.body || "(empty)"}</pre>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </Section>
   );

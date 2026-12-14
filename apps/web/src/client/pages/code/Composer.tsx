@@ -79,12 +79,8 @@ function noFileSuggestionsWhenSearchFails(error: unknown): never[] {
   return [];
 }
 
-const COMPOSER_SURFACE = cn(
-  "bg-composer flex flex-col gap-1 rounded-3xl p-2",
-  "shadow-[0_0_0_1px_var(--border),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
-  "hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_18%,transparent),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
-  "focus-within:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_32%,transparent),0_1px_2px_-1px_rgb(0_0_0/0.06),0_4px_12px_-4px_rgb(0_0_0/0.08)]",
-);
+const COMPOSER_SURFACE =
+  "bg-composer border-input focus-within:border-muted-foreground/60 flex flex-col rounded-[18px] border shadow-xs";
 
 export function Composer({
   draftKey,
@@ -289,7 +285,7 @@ export function Composer({
         <div
           role="listbox"
           aria-label={token?.kind === "/" ? "Commands" : "Files"}
-          className="bg-popover text-popover-foreground absolute bottom-full left-0 z-20 mb-2 max-h-72 w-full max-w-xl overflow-y-auto rounded-xl p-1 shadow-md ring-1 ring-foreground/10"
+          className="bg-popover text-popover-foreground border-border absolute bottom-full left-0 z-20 mb-2 max-h-72 w-full max-w-xl overflow-y-auto rounded-xl border p-1 shadow-md"
         >
           {suggestions.map((s, i) => (
             <button
@@ -303,7 +299,7 @@ export function Composer({
               }}
               onMouseEnter={() => menu.hover(i)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm",
+                "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px]",
                 i === menu.active ? "bg-muted text-foreground" : "text-muted-foreground",
               )}
             >
@@ -372,12 +368,7 @@ export function Composer({
 
       <div
         data-slot="composer-frame"
-        className={cn(
-          "relative cursor-text",
-          COMPOSER_SURFACE,
-          dragging &&
-            "shadow-[0_0_0_2px_color-mix(in_oklab,var(--foreground)_45%,transparent)] hover:shadow-[0_0_0_2px_color-mix(in_oklab,var(--foreground)_45%,transparent)]",
-        )}
+        className={cn("relative cursor-text", COMPOSER_SURFACE, dragging && "border-foreground/60")}
         onMouseDown={(e) => {
           if (e.target !== e.currentTarget) return;
           e.preventDefault();
@@ -388,7 +379,7 @@ export function Composer({
           {next.ghost && (
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-0 overflow-hidden px-2 pt-1.5 text-base leading-7 break-words whitespace-pre-wrap md:text-sm md:leading-6"
+              className="pointer-events-none absolute inset-0 overflow-hidden px-3.5 pt-3 text-base leading-6 break-words whitespace-pre-wrap md:text-[15px]"
             >
               <span className="invisible">{text}</span>
               <span className="text-fg-tertiary" data-testid="code-composer-suggestion">
@@ -412,7 +403,7 @@ export function Composer({
                       ? steers
                         ? `Steer ${name}: goes into the running turn`
                         : `Message ${name}: sent when this turn ends`
-                      : "Send a message…"))
+                      : `Message ${name}`))
             }
             onKeyDown={onKeyDown}
             onPaste={(e) => {
@@ -422,7 +413,7 @@ export function Composer({
                 upload(files);
               }
             }}
-            className="placeholder:text-fg-tertiary field-sizing-content max-h-60 min-h-[2.75rem] w-full resize-none overflow-y-auto bg-transparent px-2 pt-1.5 text-base leading-7 outline-none md:text-sm md:leading-6"
+            className="placeholder:text-fg-tertiary field-sizing-content block max-h-60 min-h-12 w-full resize-none overflow-y-auto bg-transparent px-3.5 pt-3 pb-1 text-base leading-6 outline-none md:text-[15px]"
             data-testid="code-composer"
             aria-label={`Message ${name}`}
           />
@@ -437,7 +428,7 @@ export function Composer({
             e.target.value = "";
           }}
         />
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-0.5 px-2 pt-1 pb-2">
           {(canUpload || canSkills) && (
             <DropdownMenu onOpenChange={(open) => open && setSkillsWanted(true)}>
               <DropdownMenuTrigger
@@ -448,7 +439,7 @@ export function Composer({
                     aria-label="Add files or skills"
                     title="Add files or skills"
                     className={cn(
-                      "text-muted-foreground shrink-0 rounded-full",
+                      "text-muted-foreground shrink-0",
                       selectedSkills.length > 0 && "text-foreground",
                     )}
                     data-testid="code-composer-add"
@@ -521,7 +512,7 @@ export function Composer({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground shrink-0 rounded-full"
+              className="text-muted-foreground shrink-0"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void send(true)}
               disabled={!canSend}
@@ -548,7 +539,7 @@ export function Composer({
                   ? "Steer the running turn (Enter)"
                   : `${submitLabel ?? "Send"} (Enter)`
             }
-            className="size-8 shrink-0 rounded-full disabled:opacity-30"
+            className="size-7 shrink-0 rounded-full disabled:opacity-30"
           >
             <ComposerSendIcon mode={showStop ? "stop" : sending ? "busy" : "send"} />
           </Button>
@@ -556,7 +547,7 @@ export function Composer({
       </div>
       {(working || hint) && (
         <p
-          className="text-muted-foreground mt-1.5 truncate text-center text-[11px] leading-4 pointer-coarse:hidden"
+          className="text-muted-foreground/70 mt-2 truncate text-center text-[11px] leading-4 pointer-coarse:hidden"
           data-testid="code-composer-hint"
         >
           {working

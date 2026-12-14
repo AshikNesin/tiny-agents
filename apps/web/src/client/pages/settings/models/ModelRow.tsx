@@ -28,7 +28,7 @@ export function ModelRow({
       : undefined,
   ].filter(Boolean);
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+    <li className="flex flex-wrap items-center gap-3 py-2">
       <Checkbox
         aria-label={`Offer ${model.name} in the picker`}
         checked={model.enabled}
@@ -51,8 +51,14 @@ export function ModelRow({
       <Button variant="ghost" size="sm" onClick={onTest}>
         Test
       </Button>
-      <Button variant="ghost" size="icon-sm" aria-label={`Delete ${model.name}`} onClick={onDelete}>
-        <Trash2 className="size-4" />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground hover:text-destructive"
+        aria-label={`Delete ${model.name}`}
+        onClick={onDelete}
+      >
+        <Trash2 />
       </Button>
     </li>
   );

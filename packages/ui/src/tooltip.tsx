@@ -83,7 +83,7 @@ function Tooltip({
                 render={
                   <m.div
                     className={cn(
-                      "rounded-lg bg-foreground px-2.5 py-1.5 text-xs font-medium text-background shadow-md",
+                      "rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-md",
                       className,
                     )}
                     initial={{ opacity: 0, ...SLIDE[side] }}

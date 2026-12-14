@@ -1,5 +1,18 @@
-import { Button, EmptyState, ErrorState, LoadingSpinner } from "@groot/ui";
+import { Button, EmptyState, ErrorState } from "@groot/ui";
 import type { PageItem, PageOffCopy } from "./surface";
+
+export const SURFACE_STATE = "absolute inset-0";
+
+export function SurfaceLoading({ text }: { text: string }) {
+  return (
+    <p
+      className={`${SURFACE_STATE} flex items-center justify-center text-sm text-muted-foreground`}
+      aria-live="polite"
+    >
+      <span className="shimmer-text">{text}</span>
+    </p>
+  );
+}
 
 export function OffState({
   off,
@@ -13,15 +26,13 @@ export function OffState({
   onOpen: () => void;
 }) {
   if (item.starting) {
+    const installing = item.phase === "installing";
     return (
       <EmptyState
         icon={off.icon}
-        title={item.phase === "installing" ? off.installing.title : off.starting}
-        description={
-          item.phase === "installing" ? off.installing.description : "This takes a few seconds."
-        }
-        action={<LoadingSpinner size="sm" />}
-        className="h-full py-6"
+        title={installing ? off.installing.title : off.starting}
+        description={installing ? off.installing.description : "This takes a few seconds."}
+        className={SURFACE_STATE}
       />
     );
   }
@@ -30,16 +41,16 @@ export function OffState({
       <ErrorState
         title={off.failed}
         description={
-          <span className="mx-auto block max-w-sm break-words" data-testid={`${kind}-page-error`}>
+          <span className="block break-words" data-testid={`${kind}-page-error`}>
             {item.error}
           </span>
         }
         action={
-          <Button size="sm" onClick={onOpen}>
+          <Button size="sm" variant="outline" onClick={onOpen}>
             Try again
           </Button>
         }
-        className="h-full py-6"
+        className={SURFACE_STATE}
       />
     );
   }
@@ -53,7 +64,7 @@ export function OffState({
           {off.closed.open}
         </Button>
       }
-      className="h-full py-6"
+      className={SURFACE_STATE}
     />
   );
 }

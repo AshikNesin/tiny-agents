@@ -27,16 +27,9 @@ export function UserMessage({
       <MessageEnter
         fresh={isFresh(message)}
         align={align}
-        className={`flex max-w-[92%] md:max-w-[80%] min-w-0 flex-col gap-1 ${other ? "items-start" : "items-end"}`}
+        className={`flex max-w-[80%] min-w-0 flex-col gap-1 ${other ? "items-start" : "items-end"}`}
       >
-        {other && (
-          <p className="text-muted-foreground flex items-center gap-1.5 px-1 text-xs">
-            <span className="bg-muted text-foreground/80 flex size-4 items-center justify-center rounded-full text-[10px] font-semibold">
-              {message.author!.name[0]?.toUpperCase()}
-            </span>
-            <span className="text-foreground/80 font-medium">{message.author!.name}</span>
-          </p>
-        )}
+        {other && <p className="text-muted-foreground px-1 text-xs">{message.author!.name}</p>}
         {message.attachments && message.attachments.length > 0 && (
           <MessageAttachments attachments={message.attachments} />
         )}
@@ -48,7 +41,7 @@ export function UserMessage({
             {tools.map((name) => (
               <li
                 key={name}
-                className="bg-muted text-muted-foreground flex items-center gap-1 rounded-full px-2 py-0.5 text-xs"
+                className="bg-muted text-muted-foreground flex h-5 items-center gap-1 rounded-md px-1.5 text-xs"
               >
                 <Wrench className="size-3" />
                 {sentToolName(name)}

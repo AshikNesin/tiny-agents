@@ -20,7 +20,7 @@ const dialogSizes = {
 } as const;
 
 const dialogPanelClass =
-  "fixed left-1/2 z-50 flex w-[calc(100%-2rem)] flex-col gap-5 rounded-3xl bg-popover p-6 text-sm text-popover-foreground shadow-2xl shadow-black/10 ring-1 ring-foreground/10 outline-none";
+  "fixed left-1/2 z-50 flex w-[calc(100%-2rem)] flex-col gap-4 rounded-2xl border border-border bg-popover p-5 text-sm text-popover-foreground shadow-xl outline-none";
 
 function panelPlacement(position: "center" | "top") {
   return position === "top"
@@ -171,7 +171,7 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-body"
-      className={cn("-mx-6 -my-1 min-h-0 flex-1 overflow-y-auto px-6 py-1", className)}
+      className={cn("-mx-5 -my-1 min-h-0 flex-1 overflow-y-auto px-5 py-1", className)}
       {...props}
     />
   );
@@ -213,7 +213,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-base leading-none font-medium", className)}
+      className={cn("text-base leading-snug font-medium", className)}
       {...props}
     />
   );

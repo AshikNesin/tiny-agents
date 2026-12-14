@@ -27,6 +27,10 @@ describe("Settings → People", () => {
         "A guest chats with the bots you share with them, in the same chat as you. Everything else stays yours.",
       ),
     ).toBeInTheDocument();
-    expect(await screen.findByText("No guests yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "No guests yet. Share a bot with a guest from its settings, under Sharing.",
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -3,8 +3,8 @@
  *
  * Chat composer/UX: mobile Enter inserts a newline instead of sending
  * (issue #1), one Stop/Send action button, Escape stops, per-bot drafts,
- * and the header's New chat and /new. The transcript renders the chat view: the
- * "New messages" divider (issue #3), the empty state, the typing dots,
+ * and the header's New chat and Past chats. The transcript renders the chat view: the
+ * "New messages" divider (issue #3), the centred empty state, the typing line,
  * Echoes and held messages; what the view says when is tested on the pure
  * session (chat-session.test.ts). The bot stream is a fake (fakes/sse.ts),
  * so no server is involved.
@@ -186,13 +186,27 @@ describe("ChatPane transcript", () => {
     expect(divider.nextElementSibling).toHaveAttribute("data-message-id", "a1");
   });
 
-  it("waits for the first snapshot before showing the empty state", async () => {
+  it("waits for the first snapshot, then centres the composer under the bot's name", async () => {
     seedStore();
-    await renderPane();
-    expect(screen.queryByText(/say hi/i)).toBeNull();
+    await renderPane({ ...HOST, description: "Plans trips" });
+    expect(screen.queryByTestId("chat-intro")).toBeNull();
     expect(screen.queryByText(/reconnecting/i)).toBeNull();
     snapshot([]);
-    expect(await screen.findByText(/say hi/i)).toBeInTheDocument();
+    const intro = await screen.findByTestId("chat-intro");
+    expect(within(intro).getByRole("heading", { level: 2, name: "Host Bot" })).toBeInTheDocument();
+    expect(within(intro).getByText("Plans trips")).toBeInTheDocument();
+    expect(intro.querySelector('[data-slot="bot-avatar"]')).toBeNull();
+    expect(screen.getByPlaceholderText("Message Host Bot")).toBeInTheDocument();
+  });
+
+  it("drops the intro once the chat has a message", async () => {
+    seedStore();
+    await renderPane();
+    snapshot([]);
+    await screen.findByTestId("chat-intro");
+    snapshot([done("u1", "user", "hi", 1_000)]);
+    await waitFor(() => expect(screen.queryByTestId("chat-intro")).toBeNull());
+    expect(screen.getByText("hi")).toBeVisible();
   });
 
   it("shows typing dots until the reply's first token arrives", async () => {
@@ -415,7 +429,7 @@ describe("ChatPane composer — one action button", () => {
 });
 
 describe("ChatPane header", () => {
-  it("keeps the header to the menu, the bot menu and live view, with no New chat or Past chats", async () => {
+  it("keeps the header to the menu, the bot menu, past chats, new chat and live view", async () => {
     seedStore();
     api.get("/features", (): FeaturesData => ({
       features: { sandbox: false, browser: true, computer: false, webSearch: false, voice: false },
@@ -432,9 +446,7 @@ describe("ChatPane header", () => {
       within(header)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Open menu", "Host Bot menu", "Open live view"]);
-    expect(screen.queryByRole("button", { name: "Start a new chat" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Past chats" })).toBeNull();
+    ).toEqual(["Open menu", "Host Bot menu", "Past chats", "New chat", "Open live view"]);
     expect(within(header).queryByText("Test Model")).toBeNull();
     expect(within(header).queryByText("Plans trips")).toBeNull();
   });
@@ -455,15 +467,70 @@ describe("ChatPane header", () => {
     expect(onEditBot).toHaveBeenCalledOnce();
   });
 
-  it("has no YOLO toggle or model picker in the composer", async () => {
+  it("has no YOLO toggle in the composer, and names the model as plain text", async () => {
     seedStore();
     await renderPane();
     snapshot([]);
     expect(screen.queryByRole("button", { name: "YOLO" })).toBeNull();
     expect(screen.queryByTestId("yolo-chip")).toBeNull();
-    expect(screen.queryByTestId("chat-model")).toBeNull();
-    expect(screen.queryByText("Test Model")).toBeNull();
+    expect(screen.getByTestId("composer-model")).toHaveTextContent("Test Model");
     expect(document.body.textContent).not.toMatch(/yolo/i);
+  });
+
+  it("switches the bot's model from the composer", async () => {
+    seedStore();
+    const other = { ...model, id: "other-model", name: "Other Model" };
+    useBotsStore.setState({ models: [model, other] });
+    api.patch("/bots/host", (): Bot => ({ ...HOST, modelId: "other-model" }));
+    render(
+      <AppQueryProvider>
+        <BrowserRouter>
+          <ChatPane bot={HOST} models={[model, other]} canAnswer onEditBot={() => {}} />
+        </BrowserRouter>
+      </AppQueryProvider>,
+    );
+    await viewerLoaded(api);
+    await user.click(await screen.findByTestId("composer-model"));
+    await user.click(await screen.findByRole("option", { name: /Other Model/ }));
+    await waitFor(() =>
+      expect(api.sent("PATCH", "/bots/host").map((request) => request.body)).toEqual([
+        { modelId: "other-model" },
+      ]),
+    );
+  });
+
+  it("starts a new chat from the header once the chat has messages", async () => {
+    seedStore();
+    api.post("/bots/host/reset", (): Bot => ({ ...HOST, conversationId: "conv-2" }));
+    await renderPane();
+    snapshot([]);
+    const fresh = screen.getByRole("button", { name: "New chat" });
+    expect(fresh).toBeDisabled();
+    snapshot([done("u1", "user", "hi", 1_000), done("a1", "assistant", "hello", 2_000)]);
+    await waitFor(() => expect(fresh).toBeEnabled());
+    await user.click(fresh);
+    await waitFor(() => expect(api.sent("POST", "/bots/host/reset")).toHaveLength(1));
+    expect(useBotsStore.getState().fullBots.host?.conversationId).toBe("conv-2");
+  });
+
+  it("lists past chats from the header and opens the one picked", async () => {
+    seedStore();
+    api.get("/bots/:id/chats", () => ({
+      chats: [
+        {
+          id: "c1",
+          title: "Trip to Lisbon",
+          startedAt: "2026-01-02T10:00:00.000Z",
+          endedAt: "2026-01-02T11:00:00.000Z",
+          messageCount: 4,
+          lastMessagePreview: null,
+        },
+      ],
+    }));
+    await renderPane();
+    await user.click(screen.getByRole("button", { name: "Past chats" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Trip to Lisbon/ }));
+    expect(window.location.pathname).toBe("/chats/host/history/c1");
   });
 
   it("moves a bot whose model left the catalog to the default model in one tap", async () => {

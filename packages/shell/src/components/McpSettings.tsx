@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, Plug, Plus, Server, Trash2 } from "lucide-react";
+import { KeyRound, Plug, Plus } from "lucide-react";
 import { z } from "zod";
-import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Badge } from "@groot/ui/badge";
 import { Button } from "@groot/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +15,7 @@ import {
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { Form, FormField } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
-import { listRowClass } from "@groot/ui/list-row";
+import { settingsRowClass, settingsRowsClass } from "@groot/ui/list-row";
 import { Skeleton, SkeletonList } from "@groot/ui/loading-skeleton";
 import { cn } from "@groot/ui/lib/utils";
 import { monoClass } from "@groot/ui/typography";
@@ -26,6 +24,7 @@ import { createApiKeySchema } from "@groot/core/mcp/mcp.schema";
 import { useAction } from "@groot/shell/lib/feedback";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
 import { mcpService } from "@groot/shell/services/mcp";
+import { Section } from "./layout/Section";
 
 const SERVER_KEY = ["mcp", "server"] as const;
 const KEYS_KEY = ["mcp", "keys"] as const;
@@ -46,7 +45,6 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   return (
     <Button
       type="button"
-      size="sm"
       variant="outline"
       aria-label={label}
       onClick={() => {
@@ -56,50 +54,35 @@ function CopyButton({ value, label }: { value: string; label: string }) {
         });
       }}
     >
-      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       {copied ? "Copied" : "Copy"}
     </Button>
   );
 }
 
-function ServerCard() {
+const codeBoxClass = "min-w-0 flex-1 rounded-lg bg-muted px-2.5 py-1.5";
+
+function ServerSection() {
   const server = useQuery({ queryKey: SERVER_KEY, queryFn: () => mcpService.server() });
   return (
-    <Card>
-      <CardHeader className="border-b px-5 pb-4">
-        <CardTitle aria-level={2} className="flex items-center gap-2">
-          <Server className="size-4 text-primary" />
-          MCP server
-        </CardTitle>
-        <CardDescription>
-          Add this URL to an MCP client (Claude, ChatGPT, Cursor, VS Code…). Clients that support
-          OAuth sign you in through this app; others take an API key.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-5">
-        {server.isLoading ? (
-          <Skeleton className="h-9 w-full rounded-xl" />
-        ) : server.isError || !server.data ? (
-          <p className="text-sm text-destructive">Couldn’t load the server URL.</p>
-        ) : (
-          <div className="flex items-center gap-2">
-            <code
-              className={cn(
-                monoClass,
-                "min-w-0 flex-1 truncate rounded-xl border bg-muted/50 px-3 py-2",
-              )}
-            >
-              {server.data.url}
-            </code>
-            <CopyButton value={server.data.url} label="Copy MCP server URL" />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <Section
+      title="MCP server"
+      description="Add this URL to an MCP client (Claude, ChatGPT, Cursor, VS Code…). Clients that support OAuth sign you in through this app; others take an API key."
+    >
+      {server.isLoading ? (
+        <Skeleton className="h-8 w-full rounded-lg" />
+      ) : server.isError || !server.data ? (
+        <p className="text-sm text-destructive">Couldn’t load the server URL.</p>
+      ) : (
+        <div className="flex items-center gap-2">
+          <code className={cn(monoClass, codeBoxClass, "truncate")}>{server.data.url}</code>
+          <CopyButton value={server.data.url} label="Copy MCP server URL" />
+        </div>
+      )}
+    </Section>
   );
 }
 
-function ApiKeysCard() {
+function ApiKeysSection() {
   const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => mcpService.listKeys() });
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
@@ -135,26 +118,18 @@ function ApiKeysCard() {
   });
 
   return (
-    <Card className="gap-0 pb-0">
-      <CardHeader className="flex flex-row items-start justify-between gap-4 border-b px-5 pb-4">
-        <div className="space-y-1.5">
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="size-4 text-primary" />
-            API keys
-          </CardTitle>
-          <CardDescription>
-            For clients without OAuth: send the key as{" "}
-            <code>Authorization: Bearer &lt;key&gt;</code>. A key acts as you.
-          </CardDescription>
-        </div>
-        <Button size="sm" onClick={() => setCreating(true)}>
-          <Plus className="size-3.5" />
+    <Section
+      title="API keys"
+      description="For clients without OAuth: send the key as Authorization: Bearer <key>. A key acts as you."
+      actions={
+        <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+          <Plus />
           New key
         </Button>
-      </CardHeader>
-
+      }
+    >
       {keys.isLoading ? (
-        <SkeletonList rows={2} leading="circle" secondaryLine trailing={false} />
+        <SkeletonList rows={2} leading="none" secondaryLine trailing={false} />
       ) : keys.isError ? (
         <ErrorState
           title="Couldn’t load API keys."
@@ -167,17 +142,20 @@ function ApiKeysCard() {
       ) : (keys.data ?? []).length === 0 ? (
         <EmptyState icon={KeyRound} title="No API keys" description="Create one for a client." />
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className={settingsRowsClass}>
           {keys.data!.map((key) => {
             const expired = key.expiresAt !== null && new Date(key.expiresAt) <= new Date();
             return (
-              <li key={key.id} className={cn(listRowClass, "justify-between px-5 py-4")}>
+              <li
+                key={key.id}
+                className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
+              >
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 truncate text-sm font-medium">
                     {key.name}
-                    {expired && <Badge variant="secondary">Expired</Badge>}
+                    {expired && <Badge variant="destructive">Expired</Badge>}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <code className={monoClass}>{key.prefix}…</code>
                     <span>Created {formatDisplayDate(key.createdAt)}</span>
                     <span>
@@ -197,7 +175,6 @@ function ApiKeysCard() {
                   disabled={remove.isPending}
                   className="text-destructive hover:text-destructive"
                 >
-                  <Trash2 className="size-3.5" />
                   Delete
                 </Button>
               </li>
@@ -218,7 +195,7 @@ function ApiKeysCard() {
             schema={newKeySchema}
             defaultValues={{ name: "", expiresInDays: "" }}
             onSubmit={(values) => void create.run(values)}
-            className="space-y-4 py-4"
+            className="space-y-5"
           >
             <FormField name="name" label="Name">
               <Input placeholder="e.g. Cursor on my laptop" />
@@ -247,15 +224,8 @@ function ApiKeysCard() {
             </DialogDescription>
           </DialogHeader>
           {created && (
-            <div className="flex items-center gap-2 py-2">
-              <code
-                className={cn(
-                  monoClass,
-                  "min-w-0 flex-1 break-all rounded-xl border bg-muted/50 px-3 py-2",
-                )}
-              >
-                {created.secret}
-              </code>
+            <div className="flex items-center gap-2">
+              <code className={cn(monoClass, codeBoxClass, "break-all")}>{created.secret}</code>
               <CopyButton value={created.secret} label="Copy API key" />
             </div>
           )}
@@ -264,11 +234,11 @@ function ApiKeysCard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </Section>
   );
 }
 
-function ConnectionsCard() {
+function ConnectionsSection() {
   const connections = useQuery({
     queryKey: CONNECTIONS_KEY,
     queryFn: () => mcpService.listConnections(),
@@ -291,16 +261,9 @@ function ConnectionsCard() {
   );
 
   return (
-    <Card className="gap-0 pb-0">
-      <CardHeader className="border-b px-5 pb-4">
-        <CardTitle className="flex items-center gap-2">
-          <Plug className="size-4 text-primary" />
-          Connected apps
-        </CardTitle>
-        <CardDescription>MCP clients you approved through OAuth.</CardDescription>
-      </CardHeader>
+    <Section title="Connected apps" description="MCP clients you approved through OAuth.">
       {connections.isLoading ? (
-        <SkeletonList rows={1} leading="circle" secondaryLine trailing={false} />
+        <SkeletonList rows={1} leading="none" secondaryLine trailing={false} />
       ) : connections.isError ? (
         <ErrorState
           title="Couldn’t load connected apps."
@@ -317,12 +280,15 @@ function ConnectionsCard() {
           description="Apps you approve when connecting an MCP client appear here."
         />
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className={settingsRowsClass}>
           {connections.data!.map((connection) => (
-            <li key={connection.id} className={cn(listRowClass, "justify-between px-5 py-4")}>
+            <li
+              key={connection.id}
+              className={cn(settingsRowClass, "flex items-center justify-between gap-3")}
+            >
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{connection.clientName}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span>Connected {formatDisplayDate(connection.createdAt)}</span>
                   <span>
                     {connection.lastUsedAt
@@ -338,29 +304,26 @@ function ConnectionsCard() {
                 disabled={disconnect.isPending}
                 className="text-destructive hover:text-destructive"
               >
-                <Trash2 className="size-3.5" />
                 Disconnect
               </Button>
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </Section>
   );
 }
 
 export function McpSettings() {
   return (
-    <div className="space-y-6">
-      <ServerCard />
-      <ApiKeysCard />
-      <ConnectionsCard />
-      <Alert>
-        <AlertTitle>Everything an MCP client does, it does as you</AlertTitle>
-        <AlertDescription>
-          Delete a key or disconnect an app as soon as you stop using it.
-        </AlertDescription>
-      </Alert>
-    </div>
+    <>
+      <ServerSection />
+      <ApiKeysSection />
+      <ConnectionsSection />
+      <p className="text-xs text-muted-foreground">
+        Everything an MCP client does, it does as you. Delete a key or disconnect an app as soon as
+        you stop using it.
+      </p>
+    </>
   );
 }

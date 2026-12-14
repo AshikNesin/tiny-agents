@@ -123,8 +123,8 @@ describe("BrowserPage", () => {
   it("opens on the shared browser, view-only, with a tab per browser", async () => {
     const api = backend(listOf([shared(), scout()]));
     mount();
-    expect(await screen.findByTestId("browser-tab-shared")).toHaveTextContent("Shared2 bots");
-    expect(screen.getByTestId("browser-tab-bot-b3")).toHaveTextContent("Scoutown browser");
+    expect(await screen.findByTestId("browser-tab-shared")).toHaveTextContent("Shared 2 bots");
+    expect(screen.getByTestId("browser-tab-bot-b3")).toHaveTextContent("Scout own browser");
     expect(screen.getByTestId("browser-tab-shared")).toHaveAttribute("aria-selected", "true");
     await connected();
     expect(api.tickets("shared")).not.toHaveLength(0);
@@ -201,6 +201,7 @@ describe("BrowserPage", () => {
       "href",
       "/settings/features",
     );
-    expect(screen.queryByTestId("browser-region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Browsers" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-page-reset")).not.toBeInTheDocument();
   });
 });

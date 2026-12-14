@@ -57,17 +57,33 @@ beforeEach(() => {
 });
 
 describe("a coding thread's own page", () => {
-  it("shows the thread's title, a way back to Home and its code, with no Code sidebar", async () => {
+  it("shows the thread's title, its status and its code, with no Code sidebar", async () => {
     visit(`/code/t/${encodeURIComponent("t3code:42")}`);
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Rework billing" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/tasks");
+    expect(screen.getByRole("button", { name: "Open menu" })).toBeInTheDocument();
+    expect(screen.getByTestId("code-status")).toHaveTextContent("Done");
     expect(await screen.findByText("Runs in T3 Code")).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Code views" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Threads" })).toBeNull();
     expect(screen.queryByRole("button", { name: /New thread/ })).toBeNull();
+  });
+
+  it("says when the thread needs you", async () => {
+    useCodeStore.setState({
+      harnesses: [t3code],
+      statuses: {},
+      threads: [
+        {
+          ...thread,
+          status: { group: "needs-you", reason: "Asked to run a command" },
+        } as unknown as ThreadSummary,
+      ],
+    });
+    visit(`/code/t/${encodeURIComponent("t3code:42")}`);
+
+    expect(await screen.findByTestId("code-status")).toHaveTextContent("Needs you");
   });
 
   it("sends /code to Home", async () => {

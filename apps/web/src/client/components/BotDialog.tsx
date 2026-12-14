@@ -7,7 +7,6 @@ import {
   DialogTitle,
   DialogBody,
 } from "@groot/ui/dialog";
-import { metaLabelClass } from "@groot/ui/typography";
 import type { Bot } from "../../shared/api/bots";
 import type { CatalogModel } from "../../shared/api/models";
 import { toast } from "sonner";
@@ -29,6 +28,7 @@ import { ConnectionsSection } from "./bot-dialog/ConnectionsSection";
 import { ProfileSection } from "./bot-dialog/ProfileSection";
 import { SharingSection } from "./bot-dialog/SharingSection";
 import { SkillsSection } from "./bot-dialog/SkillsSection";
+import { sectionLabelClass } from "./library";
 import { useBotDialogLists } from "./bot-dialog/use-bot-dialog-lists";
 
 interface BotDialogProps {
@@ -43,8 +43,8 @@ interface BotDialogProps {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="space-y-2">
-      <h3 className={metaLabelClass}>{title}</h3>
+    <section aria-label={title} className="border-t border-border pt-4">
+      <h3 className={sectionLabelClass}>{title}</h3>
       {children}
     </section>
   );
@@ -131,24 +131,24 @@ export function BotDialog({
       <DialogContent className="h-[min(85dvh,760px)] sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{bot ? `Edit ${bot.name}` : "New bot"}</DialogTitle>
-          <DialogDescription>
-            A bot looks after one area for you. Say what it is for, what it can reach, and how far
-            it may go on its own.
+          <DialogDescription className="sr-only">
+            Say what the bot is for, what it can reach, and how far it may go on its own.
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-6">
-          <div className="space-y-4">
-            <ProfileSection
-              bot={bot}
-              draft={draft}
-              edit={edit}
-              nameError={nameError}
-              onNameEdited={() => setNameError(null)}
-              saving={saving}
-              onDelete={() => setConfirmingDelete(true)}
+        <DialogBody className="space-y-5">
+          <ProfileSection
+            bot={bot}
+            draft={draft}
+            edit={edit}
+            nameError={nameError}
+            onNameEdited={() => setNameError(null)}
+          />
+          <div className="border-t border-border pt-2">
+            <AutonomySection
+              autonomy={draft.autonomy}
+              onChange={(next) => edit("autonomy", next)}
             />
           </div>
-          <AutonomySection autonomy={draft.autonomy} onChange={(next) => edit("autonomy", next)} />
           <Part title="What it can reach">
             <ConnectionsSection connections={connections} draft={draft} setDraft={setDraft} />
             <SkillsSection skills={skills} draft={draft} setDraft={setDraft} />

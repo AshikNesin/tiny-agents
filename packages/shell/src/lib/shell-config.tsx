@@ -2,12 +2,6 @@ import { createContext, useContext, type ReactNode } from "react";
 import { LayoutDashboard, type LucideIcon } from "lucide-react";
 import { useAuthStore } from "@groot/shell/store/auth";
 
-export interface LoginFeature {
-  icon: LucideIcon;
-  title: string;
-  desc: string;
-}
-
 export interface NavDestination {
   label: string;
   icon?: LucideIcon;
@@ -33,11 +27,6 @@ export interface ShellConfig {
   brand?: ShellBrand;
   nav?: NavDestination[];
   openNav?: () => void;
-  login?: {
-    tagline?: string;
-    description?: string;
-    features?: LoginFeature[];
-  };
 }
 
 const ShellConfigContext = createContext<ShellConfig>({});

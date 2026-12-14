@@ -98,8 +98,8 @@ export function CreateSkillDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-5">
+            <div className="space-y-1.5">
               <Label htmlFor="new-skill-name">Name</Label>
               <Input
                 id="new-skill-name"
@@ -121,7 +121,7 @@ export function CreateSkillDialog({
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="new-skill-description">Description</Label>
               <Textarea
                 id="new-skill-description"
@@ -140,7 +140,7 @@ export function CreateSkillDialog({
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="new-skill-body">Instructions</Label>
               <Textarea
                 id="new-skill-body"
@@ -148,7 +148,7 @@ export function CreateSkillDialog({
                 value={form.body}
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
                 placeholder="Write the skill's instructions in markdown…"
-                className="font-mono"
+                className="font-mono text-[13px]"
               />
             </div>
           </div>

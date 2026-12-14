@@ -1,6 +1,5 @@
 import { Markdown } from "../../lib/markdown";
 import type { ChatMessage } from "../../lib/chat-types";
-import { BotAvatar } from "../BotAvatar";
 import { TypingIndicator, OTHER_PILL, USER_PILL } from "../ui/transcript-parts";
 import { Message } from "../ui/message";
 import { CopyButton } from "./message-chrome";
@@ -27,8 +26,8 @@ export function PeerCard({
         <div
           className={
             other
-              ? "flex max-w-[92%] md:max-w-[80%] min-w-0 flex-col items-start gap-1"
-              : "flex max-w-[92%] md:max-w-[80%] min-w-0 flex-col items-end gap-1"
+              ? "flex max-w-[80%] min-w-0 flex-col items-start gap-1"
+              : "flex max-w-[80%] min-w-0 flex-col items-end gap-1"
           }
         >
           <p
@@ -108,21 +107,19 @@ export function PeerIncomingCard({
 }) {
   return (
     <Message
-      className="group flex-col gap-1.5"
+      className="group flex-col gap-1"
       data-testid="peer-card"
       data-peer={name}
       data-relayed={relayed ? "true" : undefined}
     >
-      <p className="text-muted-foreground flex items-center justify-center gap-1.5 py-1 text-xs">
-        <BotAvatar name={name} className="size-4" />
-        <span className="text-foreground/80 font-medium">{name}</span>
-        <span aria-hidden>·</span>
+      <p className="text-muted-foreground px-1 text-xs">
+        <span className="text-foreground font-medium">{name}</span>{" "}
         <span>{relayed ? "reply relayed into this chat" : "messaged you"}</span>
       </p>
       <div className="flex min-w-0 items-center gap-2">
         <div
           data-slot="reply-card"
-          className="bg-bubble chat-md min-w-0 max-w-[92%] md:max-w-[80%] rounded-3xl px-4 py-2"
+          className="bg-bubble chat-md max-w-[80%] min-w-0 rounded-[18px] px-3.5 py-2"
         >
           <Markdown streaming={streaming}>{text}</Markdown>
         </div>

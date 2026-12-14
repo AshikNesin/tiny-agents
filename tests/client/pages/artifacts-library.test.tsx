@@ -87,13 +87,13 @@ afterEach(() => {
 });
 
 describe("Artifacts page", () => {
-  it("lists every bot's artifacts with their file, bot and version", async () => {
+  it("lists every bot's artifacts with their file, title, bot and kind", async () => {
     mount();
     const list = await screen.findByTestId("artifact-library");
     const rows = within(list).getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining("Trip plantrip-plan.md·Planner·v3"),
-      expect.stringContaining("Counter pagecounter.html·Builder·v1"),
+      expect.stringContaining("trip-plan.mdTrip planPlanner · markdown · "),
+      expect.stringContaining("counter.htmlCounter pageBuilder · html · "),
     ]);
   });
 

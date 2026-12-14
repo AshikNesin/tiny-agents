@@ -14,7 +14,7 @@ import {
 import { cn } from "./lib/utils";
 
 const METRICS = {
-  default: { trackWidth: 34, trackHeight: 20, thumb: 16, hoverExtend: 2, pressExtend: 4 },
+  default: { trackWidth: 32, trackHeight: 18, thumb: 14, hoverExtend: 2, pressExtend: 3 },
   sm: { trackWidth: 28, trackHeight: 16, thumb: 12, hoverExtend: 2, pressExtend: 3 },
 } as const;
 const OFFSET = 2;
@@ -96,7 +96,7 @@ function Switch({
         onCheckedChange={(next) => setChecked(next)}
         disabled={disabled}
         className={cn(
-          "peer relative inline-flex shrink-0 touch-none rounded-full outline-none select-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
+          "peer relative inline-flex shrink-0 touch-none rounded-full outline-none select-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-checked:bg-primary data-unchecked:bg-foreground/20 data-disabled:cursor-not-allowed data-disabled:opacity-50",
           className,
         )}
         style={{ width: m.trackWidth, height: m.trackHeight }}
@@ -150,7 +150,7 @@ function Switch({
           data-slot="switch-thumb"
           render={
             <lazy.span
-              className="pointer-events-none absolute top-0 left-0 block rounded-full bg-background shadow-sm dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
+              className="pointer-events-none absolute top-0 left-0 block rounded-full bg-background dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
               initial={false}
               style={{ x, width: m.thumb, height: m.thumb, originX: 0, originY: 0 }}
               animate={{

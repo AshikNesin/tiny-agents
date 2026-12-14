@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@groot/ui/button";
-import { Card, CardContent } from "@groot/ui/card";
 import { Field } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
 import { Textarea } from "@groot/ui/textarea";
@@ -113,71 +112,67 @@ export function NewVaultItem({ kind }: { kind: VaultKind }) {
   };
 
   return (
-    <PageLayout title={`New ${KIND_LABEL[kind].toLowerCase()}`} maxWidth="4xl" backTo="/vault">
+    <PageLayout title={`New ${KIND_LABEL[kind].toLowerCase()}`} backTo="/vault">
       <Section title="Details">
-        <Card>
-          <CardContent className="space-y-4">
-            <Field label="Name" htmlFor="new-title">
+        <div className="space-y-5 pt-1">
+          <Field label="Name" htmlFor="new-title">
+            <Input
+              id="new-title"
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                if (!handleTouched.current)
+                  setPolicy((prev) => ({ ...prev, handle: suggestHandle(event.target.value) }));
+              }}
+              placeholder={kind === "card" ? "Amex personal" : "GitHub"}
+            />
+          </Field>
+          {usesWebsite && (
+            <Field
+              label="Website"
+              htmlFor="new-website"
+              hint="Its origin is where bots may fill this item."
+            >
               <Input
-                id="new-title"
-                value={title}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                  if (!handleTouched.current)
-                    setPolicy((prev) => ({ ...prev, handle: suggestHandle(event.target.value) }));
-                }}
-                placeholder={kind === "card" ? "Amex personal" : "GitHub"}
+                id="new-website"
+                value={website}
+                onChange={(event) => setWebsite(event.target.value)}
+                placeholder={
+                  kind === "card" ? "https://shop.example.com" : "https://github.com/login"
+                }
               />
             </Field>
-            {usesWebsite && (
-              <Field
-                label="Website"
-                htmlFor="new-website"
-                hint="Its origin is where bots may fill this item."
-              >
-                <Input
-                  id="new-website"
-                  value={website}
-                  onChange={(event) => setWebsite(event.target.value)}
-                  placeholder={
-                    kind === "card" ? "https://shop.example.com" : "https://github.com/login"
-                  }
-                />
-              </Field>
-            )}
-            {FIELDS_BY_KIND[kind].map((field) => (
-              <Field key={field} label={FIELD_LABEL[field]} htmlFor={`new-${field}`}>
-                <ValueFieldInput
-                  field={field}
-                  value={values[field] ?? ""}
-                  onChange={(value) => setValues((prev) => ({ ...prev, [field]: value }))}
-                  idPrefix="new"
-                />
-              </Field>
-            ))}
-          </CardContent>
-        </Card>
+          )}
+          {FIELDS_BY_KIND[kind].map((field) => (
+            <Field key={field} label={FIELD_LABEL[field]} htmlFor={`new-${field}`}>
+              <ValueFieldInput
+                field={field}
+                value={values[field] ?? ""}
+                onChange={(value) => setValues((prev) => ({ ...prev, [field]: value }))}
+                idPrefix="new"
+              />
+            </Field>
+          ))}
+        </div>
       </Section>
 
       <Section title="Who may use it">
-        <Card>
-          <CardContent>
-            <PolicyForm
-              kind={kind}
-              value={policy}
-              onChange={(next) => {
-                if (next.handle !== policy.handle) handleTouched.current = true;
-                setPolicy(next);
-              }}
-              defaultTools={KIND_DEFAULT_TOOLS[kind]}
-              idPrefix="new-policy"
-            />
-          </CardContent>
-        </Card>
+        <div className="pt-1">
+          <PolicyForm
+            kind={kind}
+            value={policy}
+            onChange={(next) => {
+              if (next.handle !== policy.handle) handleTouched.current = true;
+              setPolicy(next);
+            }}
+            defaultTools={KIND_DEFAULT_TOOLS[kind]}
+            idPrefix="new-policy"
+          />
+        </div>
       </Section>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => void navigate("/vault")} disabled={saving}>
+        <Button variant="ghost" onClick={() => void navigate("/vault")} disabled={saving}>
           Cancel
         </Button>
         <Button onClick={() => void save()} disabled={saving || !title.trim() || !policy.handle}>

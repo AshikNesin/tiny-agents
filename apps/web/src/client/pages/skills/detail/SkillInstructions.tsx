@@ -1,7 +1,13 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@groot/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@groot/ui/tabs";
+import { useState } from "react";
 import { Textarea } from "@groot/ui/textarea";
+import { Section } from "@groot/shell/components/layout/Section";
+import { PaneTabs } from "../../../components/PaneTabs";
 import { Markdown } from "../../../lib/markdown";
+
+const TABS = [
+  { key: "edit", label: "Edit" },
+  { key: "preview", label: "Preview" },
+] as const;
 
 export function SkillInstructions({
   form,
@@ -10,41 +16,29 @@ export function SkillInstructions({
   form: { description: string; body: string };
   setForm: (form: { description: string; body: string }) => void;
 }) {
+  const [tab, setTab] = useState<"edit" | "preview">("edit");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Instructions</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="edit">
-          <TabsList>
-            <TabsTrigger value="edit">Edit</TabsTrigger>
-            <TabsTrigger value="preview">Preview</TabsTrigger>
-          </TabsList>
-          <TabsContent value="edit" className="mt-4">
-            <Textarea
-              id="skill-body"
-              rows={14}
-              value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
-              aria-label="Skill instructions (markdown)"
-              placeholder="Write the skill's instructions in markdown…"
-              className="min-h-72 font-mono"
-            />
-          </TabsContent>
-          <TabsContent value="preview" className="mt-4">
-            <div className="min-h-72 rounded-lg border p-4 text-sm">
-              {form.body.trim() ? (
-                <div className="chat-md min-w-0 text-sm">
-                  <Markdown>{form.body}</Markdown>
-                </div>
-              ) : (
-                <p className="text-muted-foreground text-sm">Nothing to preview yet.</p>
-              )}
-            </div>
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-    </Card>
+    <Section
+      title="Instructions"
+      actions={<PaneTabs label="Instructions view" tabs={TABS} value={tab} onChange={setTab} />}
+    >
+      {tab === "edit" ? (
+        <Textarea
+          id="skill-body"
+          rows={14}
+          value={form.body}
+          onChange={(e) => setForm({ ...form, body: e.target.value })}
+          aria-label="Skill instructions (markdown)"
+          placeholder="Write the skill's instructions in markdown…"
+          className="min-h-72 font-mono text-[13px] leading-relaxed"
+        />
+      ) : form.body.trim() ? (
+        <div className="chat-md min-h-72 min-w-0 text-sm">
+          <Markdown>{form.body}</Markdown>
+        </div>
+      ) : (
+        <p className="min-h-72 text-sm text-muted-foreground">Nothing to preview yet.</p>
+      )}
+    </Section>
   );
 }

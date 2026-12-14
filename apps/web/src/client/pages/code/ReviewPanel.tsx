@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { ChevronDown, FileDiff as FileDiffIcon, GitBranch, RotateCcw } from "lucide-react";
+import { ChevronDown, FileDiff as FileDiffIcon } from "lucide-react";
 import { toast } from "sonner";
-import { Button, EmptyState, monoClass } from "@groot/ui";
+import { Button, EmptyState } from "@groot/ui";
 import { useConfirm } from "@groot/ui/primitives";
-import { cn } from "@groot/ui/lib/utils";
 import { SearchSelect } from "@groot/ui/search-select";
 import { errorMessage } from "../../lib/errors";
 import { projectsApi } from "../../lib/code/projects";
 import { useResource } from "../../queries/resource";
-import { useThreadPulls } from "../../lib/code/use-thread-pulls";
 import { codeKeys } from "../../lib/code/keys";
 import type { CheckpointView } from "../../../shared/api/code";
 import { DiffWorkspace } from "./DiffWorkspace";
@@ -34,9 +32,6 @@ export function ReviewPanel({
   );
   const checkpoints = checkpointList.latest ?? [];
   const checkpoint = checkpoints.find((c) => c.id === scope);
-
-  const pulls = useThreadPulls(threadId, { fresh: false });
-  const branch = pulls.view ? { name: pulls.view.branch, ahead: pulls.view.ahead } : null;
 
   const revert = async () => {
     if (!checkpoint) return;
@@ -66,24 +61,6 @@ export function ReviewPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {branch?.name && (
-        <div className="border-border text-muted-foreground flex h-10 shrink-0 items-center gap-1.5 border-b px-2 text-xs">
-          <p className="flex min-w-0 items-center gap-1.5 px-2">
-            <GitBranch className="size-3.5 shrink-0" aria-hidden />
-            <span className={cn("text-foreground min-w-0 truncate", monoClass)}>{branch.name}</span>
-            <span aria-hidden>→</span>
-            <span className={cn("shrink-0", monoClass)}>{baseBranch}</span>
-            {branch.ahead !== null && branch.ahead > 0 && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="shrink-0 tabular-nums" title="Commits not on the base yet">
-                  {branch.ahead} ahead
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-      )}
       <DiffWorkspace
         {...workspace}
         onViewed={worktreeScope ? workspace.onViewed : undefined}
@@ -109,10 +86,9 @@ export function ReviewPanel({
                 group: "Turns",
               })),
             ]}
-            triggerClassName="text-foreground h-8 max-w-full text-sm"
+            triggerClassName="text-foreground max-w-full text-[13px]"
             data-testid="code-review-scope"
           >
-            <FileDiffIcon className="text-muted-foreground size-4" />
             <span className="min-w-0 flex-1 truncate text-left">
               {checkpoint ? scopeLabel(checkpoint) : `Since ${baseBranch}`}
             </span>
@@ -128,7 +104,6 @@ export function ReviewPanel({
               className="text-muted-foreground"
               data-testid="code-revert"
             >
-              <RotateCcw />
               Revert to here
             </Button>
           )

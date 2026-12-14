@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@groot/ui/badge";
+import { Copy, Eye, EyeOff, Pencil, Plus } from "lucide-react";
 import { Button } from "@groot/ui/button";
-import { Card, CardContent } from "@groot/ui/card";
 import {
   Dialog,
   DialogBody,
@@ -17,9 +15,6 @@ import {
 import { ErrorState } from "@groot/ui/empty-state";
 import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Field } from "@groot/ui/form";
-import { listRowClass } from "@groot/ui/list-row";
-import { monoClass } from "@groot/ui/typography";
-import { cn } from "@groot/ui/lib/utils";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Section } from "@groot/shell/components/layout/Section";
 import { formatRelativeTime } from "@groot/shell/lib/date.utils";
@@ -37,6 +32,7 @@ import { PolicyForm } from "../../components/vault/PolicyForm";
 import { useStepUp } from "../../components/vault/StepUp";
 import { ignoreClipboardRefusal } from "../../lib/clipboard";
 import { Switch } from "@groot/ui/switch";
+import { rowsClass } from "../../components/library";
 import { ValueFieldInput } from "./NewVaultItem";
 
 const SHOW_MS = 30_000;
@@ -141,31 +137,31 @@ function FieldRow({
   };
 
   return (
-    <li className={listRowClass}>
+    <li className="flex min-h-11 items-center gap-1 px-2 py-2">
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{FIELD_LABEL[field]}</p>
-        <p className={cn(monoClass, "truncate text-foreground")}>
+        <p className="truncate font-mono text-[13px] text-foreground">
           {value ?? plain ?? (SECRET_FIELDS.has(field) ? "••••••••••" : "hidden")}
         </p>
       </div>
       {canReveal && (
         <>
           <Button
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             onClick={() => void reveal()}
             aria-label={value ? "Hide" : "Reveal"}
           >
-            {value ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {value ? <EyeOff /> : <Eye />}
           </Button>
-          <Button size="icon" variant="ghost" onClick={() => void copy()} aria-label="Copy">
-            <Copy className="size-4" />
+          <Button size="icon-sm" variant="ghost" onClick={() => void copy()} aria-label="Copy">
+            <Copy />
           </Button>
         </>
       )}
       {canEdit && (
-        <Button size="icon" variant="ghost" onClick={onEdit} aria-label="Edit">
-          <Pencil className="size-4" />
+        <Button size="icon-sm" variant="ghost" onClick={onEdit} aria-label="Edit">
+          <Pencil />
         </Button>
       )}
     </li>
@@ -240,12 +236,12 @@ export function VaultItemDetail({ handle }: { handle: string }) {
 
   if (resource.status === "failed") {
     return (
-      <PageLayout title="Vault item" backTo="/vault" maxWidth="4xl">
+      <PageLayout title="Vault item" backTo="/vault">
         <ErrorState
           title="Couldn't load the item"
           description={resource.loadError}
           action={
-            <Button variant="outline" onClick={() => void refresh()}>
+            <Button variant="outline" size="sm" onClick={() => void refresh()}>
               Retry
             </Button>
           }
@@ -255,7 +251,7 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   }
   if (!detail || !policy) {
     return (
-      <PageLayout title="Vault item" backTo="/vault" maxWidth="4xl">
+      <PageLayout title="Vault item" backTo="/vault">
         <SkeletonList />
       </PageLayout>
     );
@@ -270,37 +266,35 @@ export function VaultItemDetail({ handle }: { handle: string }) {
   return (
     <PageLayout
       title={item.label}
+      titleAdornment={
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {BACKEND_LABEL[item.backend]}
+        </span>
+      }
       description={
         <span>
-          {KIND_LABEL[item.kind]} · <span className={monoClass}>{item.handle}</span>
+          {KIND_LABEL[item.kind]} ·{" "}
+          <span className="font-mono text-[13px] break-all">{item.handle}</span>
           {item.lastUsedAt
             ? ` · last used ${formatRelativeTime(item.lastUsedAt)}${item.lastUsedBy ? ` by ${item.lastUsedBy}` : ""}`
             : ""}
         </span>
       }
-      titleAdornment={<Badge variant="outline">{BACKEND_LABEL[item.backend]}</Badge>}
       backTo="/vault"
-      maxWidth="4xl"
     >
       {(detail.stale || detail.backendError) && (
-        <Card size="sm" className="border-destructive/40">
-          <CardContent className="text-sm text-destructive">
-            {detail.stale
-              ? "This item is gone from the backend (deleted or moved). Bots can't use it; delete the link."
-              : detail.backendError}
-          </CardContent>
-        </Card>
+        <p className="text-sm text-destructive">
+          {detail.stale
+            ? "This item is gone from the backend (deleted or moved). Bots can't use it; delete the link."
+            : detail.backendError}
+        </p>
       )}
 
-      <Section
-        title="Values"
-        description={
-          readOnlyNote ??
-          "Values never leave the vault except to you, here, or into the page or request a bot is approved for."
-        }
-      >
-        <Card className="divide-y overflow-hidden p-0">
-          <ul role="list">
+      <Section title="Values" description={readOnlyNote}>
+        {detail.fields.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No values yet.</p>
+        ) : (
+          <ul role="list" className={rowsClass}>
             {detail.fields.map((field) => (
               <FieldRow
                 key={field}
@@ -318,24 +312,22 @@ export function VaultItemDetail({ handle }: { handle: string }) {
                 }}
               />
             ))}
-            {detail.fields.length === 0 && (
-              <li className="px-4 py-3 text-sm text-muted-foreground">No values yet.</li>
-            )}
           </ul>
-        </Card>
+        )}
         {capabilities.update && missing.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-1">
             {missing.map((field) => (
               <Button
                 key={field}
                 size="sm"
-                variant="outline"
+                variant="ghost"
+                className="text-muted-foreground"
                 onClick={() => {
                   setDraft("");
                   setEditing(field);
                 }}
               >
-                <Plus className="size-4" />
+                <Plus />
                 {FIELD_LABEL[field]}
               </Button>
             ))}
@@ -356,74 +348,64 @@ export function VaultItemDetail({ handle }: { handle: string }) {
           </div>
         }
       >
-        <Card>
-          <CardContent className="space-y-4">
-            <PolicyForm
-              key={item.updatedAt}
-              kind={item.kind}
-              value={policy}
-              onChange={setPolicy}
-              defaultTools={item.effectiveTools}
-              idPrefix="detail-policy"
-            />
-            <div className="flex justify-end">
-              <Button onClick={() => void savePolicy(policy)} disabled={busy || !policy.handle}>
-                Save
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="space-y-5 pt-1">
+          <PolicyForm
+            key={item.updatedAt}
+            kind={item.kind}
+            value={policy}
+            onChange={setPolicy}
+            defaultTools={item.effectiveTools}
+            idPrefix="detail-policy"
+          />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => void savePolicy(policy)}
+              disabled={busy || !policy.handle}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
       </Section>
 
       <Section title="Activity" meta={String(detail.events.length)}>
         {detail.events.length === 0 ? (
           <p className="text-sm text-muted-foreground">Not used yet.</p>
         ) : (
-          <Card className="divide-y overflow-hidden p-0">
-            <ul role="list">
-              {detail.events.map((event) => (
-                <li key={event.id} className="flex items-start gap-3 px-4 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-foreground">
-                      {OUTCOME_LABEL[event.outcome] ?? event.outcome}
-                      <span className="text-muted-foreground"> · {event.tool}</span>
-                      {event.unattended && (
-                        <span className="text-muted-foreground"> · unattended</span>
-                      )}
-                    </p>
-                    <p className={cn(monoClass, "truncate text-muted-foreground")}>
-                      {event.target}
-                    </p>
-                    {event.reason && (
-                      <p className="text-xs text-muted-foreground">{event.reason}</p>
+          <ul role="list" className={rowsClass}>
+            {detail.events.map((event) => (
+              <li key={event.id} className="flex items-start gap-3 px-2 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-foreground">
+                    {OUTCOME_LABEL[event.outcome] ?? event.outcome}
+                    <span className="text-muted-foreground"> · {event.tool}</span>
+                    {event.unattended && (
+                      <span className="text-muted-foreground"> · unattended</span>
                     )}
-                  </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatRelativeTime(event.at)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+                  </p>
+                  <p className="truncate font-mono text-xs text-muted-foreground">{event.target}</p>
+                  {event.reason && <p className="text-xs text-muted-foreground">{event.reason}</p>}
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground/70">
+                  {formatRelativeTime(event.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Section>
 
-      <Section title="Danger zone">
-        <Card size="sm">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">Delete item</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Unlink it (bots lose it, the value stays in the backend) or delete it there too.
-              </p>
-            </div>
-            <Button variant="destructive" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4" />
-              Delete
-            </Button>
-          </CardContent>
-        </Card>
-      </Section>
+      <div className="border-t border-border pt-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2.5 text-destructive hover:text-destructive"
+          onClick={() => setConfirmDelete(true)}
+        >
+          Delete item
+        </Button>
+      </div>
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -461,7 +443,8 @@ export function VaultItemDetail({ handle }: { handle: string }) {
           <DialogHeader>
             <DialogTitle>Delete “{item.label}”?</DialogTitle>
             <DialogDescription>
-              Bots lose the handle <span className={monoClass}>{item.handle}</span> either way.
+              Unlinking keeps the value in the backend. Bots lose the handle{" "}
+              <span className="font-mono">{item.handle}</span> either way.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -93,11 +93,7 @@ test.describe("Chats — past chats (issue #101)", () => {
       timeout: 20_000,
     });
 
-    const botId = new URL(page.url()).pathname.split("/")[2];
-    const startOver = async () => {
-      expect((await page.request.post(`/api/v1/bots/${botId}/reset`)).ok()).toBe(true);
-      await page.reload();
-    };
+    const startOver = () => page.getByRole("button", { name: "New chat" }).click();
     const palette = page.getByRole("dialog", { name: "Command menu" });
     const pastChats = palette.getByRole("group", { name: "Past chats" }).getByRole("option");
     const search = async (words: string) => {
@@ -107,7 +103,6 @@ test.describe("Chats — past chats (issue #101)", () => {
       await palette.getByRole("combobox").fill(words);
     };
 
-    await expect(page.getByRole("button", { name: "Start a new chat" })).toHaveCount(0);
     await startOver();
     await expect(page.getByText(/Echo: plan the goa trip/i)).toHaveCount(0, { timeout: 15_000 });
     await search("Echo: plan the goa");
