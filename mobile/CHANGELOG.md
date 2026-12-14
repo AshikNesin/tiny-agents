@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.0
+
+### Minor Changes
+
+- Minimal, work-first UI revamp matching the web workbench
+
 ## 0.31.4
 
 ### Patch Changes

@@ -271,7 +271,7 @@ class WebParityTest {
     }
 
     @Test
-    fun `the drawer shows a report's preview as plain text`() {
+    fun `the drawer keeps bot rows minimal as a single line`() {
         val bots = sampleBotsState.copy(bots = listOf(bot("b1", "Researcher", "**Weekly report:** three *new* papers, see `notes.md`")))
         compose.setContent {
             GrootTheme {
@@ -287,7 +287,8 @@ class WebParityTest {
                 )
             }
         }
-        compose.onNodeWithText("Weekly report: three new papers, see notes.md").assertIsDisplayed()
+        compose.onNodeWithText("Researcher").assertIsDisplayed()
+        compose.onNodeWithText("Weekly report: three new papers, see notes.md").assertDoesNotExist()
     }
 
     @Test

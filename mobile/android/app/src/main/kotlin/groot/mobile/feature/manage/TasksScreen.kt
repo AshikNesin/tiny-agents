@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +25,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +40,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,12 +66,16 @@ import groot.mobile.data.tasks.taskLine
 import groot.mobile.data.tasks.taskSections
 import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
+import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 import groot.mobile.ui.components.AppIcon
 import groot.mobile.ui.components.Chip
+import groot.mobile.ui.components.DISABLED_ALPHA
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
+import groot.mobile.ui.components.HairlineDivider
+import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
 import groot.mobile.ui.components.map
@@ -72,6 +85,7 @@ import groot.mobile.ui.components.ScreenScaffold
 import groot.mobile.ui.components.SecondaryButton
 import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
+import groot.mobile.ui.components.StatusDot
 import groot.mobile.ui.components.rememberResource
 
 private val PRIORITIES = listOf("low", "medium", "high", "urgent")
@@ -315,7 +329,12 @@ private fun DoneList(done: List<OwnerTask>, actions: TaskListActions) {
         return
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = S.lg), modifier = Modifier.fillMaxSize()) {
-        items(done, key = { it.id }) { task -> TaskRow(task, actions) }
+        items(done, key = { it.id }) { task ->
+            Column {
+                TaskRow(task, actions)
+                HairlineDivider()
+            }
+        }
     }
 }
 
@@ -326,9 +345,9 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
         EmptyState("All clear", icon = AppIcons.Tasks, body = "Nothing needs you and nothing is running. Hand something over below.")
         return
     }
-    LazyColumn(contentPadding = PaddingValues(horizontal = S.lg), modifier = Modifier.fillMaxSize()) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = S.lg, vertical = S.xs), modifier = Modifier.fillMaxSize()) {
         for (section in sections) {
-            item(key = "section-${section.state}") { SectionLabel("${section.label} · ${section.tasks.size}", Modifier.padding(top = S.md)) }
+            item(key = "section-${section.state}") { SectionLabel("${section.label}  ${section.tasks.size}", Modifier.padding(top = S.md)) }
             items(section.tasks, key = { it.id }) { task ->
                 Column {
                     TaskRow(task, actions)
@@ -336,7 +355,10 @@ private fun OpenList(tasks: List<OwnerTask>, waits: Map<String, List<TaskWait>>,
                     if (task.state == "review" && task.closeProposed) {
                         PrimaryButton("Close", onClick = { actions.onToggle(task) }, modifier = Modifier.padding(bottom = S.sm))
                     }
-                    for (wait in waits[task.id].orEmpty()) WaitCard(task, wait, actions)
+                    for (wait in waits[task.id].orEmpty()) {
+                        Box(Modifier.padding(bottom = S.sm)) { WaitCard(task, wait, actions) }
+                    }
+                    HairlineDivider()
                 }
             }
         }
@@ -364,26 +386,109 @@ private fun WaitCard(task: OwnerTask, wait: TaskWait, actions: TaskListActions) 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListActions) {
+    val shape = RoundedCornerShape(Dims.composerRadius)
+    val canSubmit = draft.text.isNotBlank()
+    val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = S.lg, vertical = S.sm).navigationBarsPadding(),
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = S.md, vertical = S.sm)
+            .navigationBarsPadding()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(start = S.md, end = S.sm, top = S.md, bottom = S.sm),
         verticalArrangement = Arrangement.spacedBy(S.sm),
     ) {
-        Field(
+        BasicTextField(
             value = draft.text,
             onValueChange = { actions.onDraftChange(draft.copy(text = it)) },
-            placeholder = "What do you want done?",
-            singleLine = false,
+            textStyle = style,
             maxLines = 4,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = S.xs),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (draft.text.isEmpty()) {
+                        Text("What do you want done?", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    inner()
+                }
+            },
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            val whole = Modifier.width(IntrinsicSize.Max)
-            Chip(botName ?: "Pick a bot for me", onClick = actions.onPickBot, selected = botName != null, modifier = whole)
-            Chip("Keep watching", onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) }, selected = draft.watch, modifier = whole)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(S.xs),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Box(Modifier.weight(1f)) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(S.xs),
+                    verticalArrangement = Arrangement.spacedBy(S.xs),
+                ) {
+                    ComposerPill(
+                        label = botName ?: "Auto",
+                        selected = botName != null,
+                        onClick = actions.onPickBot,
+                    )
+                    ComposerPill(
+                        label = "Watch",
+                        selected = draft.watch,
+                        onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) },
+                    )
+                    ComposerPill(
+                        label = "To-do",
+                        selected = false,
+                        enabled = canSubmit && !draft.watch,
+                        onClick = actions.onAddOwn,
+                    )
+                }
+            }
+            IconBtn(
+                icon = AppIcons.ArrowUp,
+                label = if (draft.watch) "Watch" else "Hand over",
+                onClick = actions.onHandOver,
+                enabled = canSubmit,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                background = MaterialTheme.colorScheme.primary.copy(alpha = if (canSubmit) 1f else DISABLED_ALPHA),
+                iconSize = Dims.iconSmall,
+                modifier = Modifier.size(Dims.sendButton),
+            )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            val whole = Modifier.width(IntrinsicSize.Max)
-            PrimaryButton(if (draft.watch) "Watch" else "Hand over", onClick = actions.onHandOver, enabled = draft.text.isNotBlank(), modifier = whole)
-            SecondaryButton("Add as my own to-do", onClick = actions.onAddOwn, enabled = draft.text.isNotBlank() && !draft.watch, modifier = whole)
+    }
+}
+
+@Composable
+private fun ComposerPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+    val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .width(IntrinsicSize.Max)
+            .clip(RoundedCornerShape(Dims.fieldRadius))
+            .background(bg)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = S.sm, vertical = S.xs)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = fg,
+            maxLines = 1,
+        )
+        if (trailingIcon != null) {
+            Spacer(Modifier.width(S.xxs))
+            AppIcon(trailingIcon, null, tint = fg, size = Dims.iconSmall)
         }
     }
 }
@@ -396,22 +501,36 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
         horizontalArrangement = Arrangement.spacedBy(S.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(Dims.iconLarge)
-                .clip(CircleShape)
-                .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
-                .border(Dims.stroke, if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                .toggleable(value = done, role = Role.Checkbox, onValueChange = { actions.onToggle(task) })
-                .semantics { contentDescription = "Done" },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (done) AppIcon(AppIcons.Check, null, tint = MaterialTheme.colorScheme.onPrimary, size = Dims.iconSmall)
+        if (task.botId != null && !done) {
+            Box(Modifier.size(Dims.icon), contentAlignment = Alignment.Center) {
+                StatusDot(
+                    when (task.state) {
+                        "needs_you" -> Accents.warning
+                        "working" -> Accents.info
+                        "review" -> Accents.success
+                        else -> MaterialTheme.colorScheme.outline
+                    },
+                )
+            }
+        } else {
+            Box(
+                Modifier
+                    .size(Dims.icon)
+                    .clip(CircleShape)
+                    .background(if (done) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent)
+                    .border(Dims.stroke, if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline, CircleShape)
+                    .toggleable(value = done, role = Role.Checkbox, onValueChange = { actions.onToggle(task) })
+                    .semantics { contentDescription = "Done" },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (done) AppIcon(AppIcons.Check, null, tint = MaterialTheme.colorScheme.background, size = Dims.iconSmall)
+            }
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(S.xxs)) {
             Text(
                 task.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (!done && task.state == "needs_you") FontWeight.Medium else FontWeight.Normal,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
@@ -424,7 +543,7 @@ private fun TaskRow(task: OwnerTask, actions: TaskListActions) {
             }
         }
         if (task.botName != null) {
-            Text(task.botName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(task.botName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

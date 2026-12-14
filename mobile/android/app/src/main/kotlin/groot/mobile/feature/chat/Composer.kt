@@ -97,7 +97,7 @@ fun Composer(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dims.composerRadius))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dims.composerRadius)),
         ) {
             if (staged.isNotEmpty()) {
@@ -147,6 +147,7 @@ fun Composer(
                     enabled = active,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     background = MaterialTheme.colorScheme.primary.copy(alpha = if (active) 1f else DISABLED_ALPHA),
+                    iconSize = Dims.iconSmall,
                     modifier = Modifier.padding(S.xxs).size(Dims.sendButton),
                 )
             }

@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.AvatarStore
+import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
 
@@ -163,11 +165,11 @@ private fun PillButton(
 ) {
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = S.touchTarget)
-            .clip(CircleShape)
+            .defaultMinSize(minHeight = Dims.iconButton)
+            .clip(RoundedCornerShape(Dims.fieldRadius))
             .background(container.copy(alpha = if (enabled || loading) 1f else DISABLED_ALPHA))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = S.xl, vertical = S.sm),
+            .padding(horizontal = S.lg, vertical = S.sm),
         horizontalArrangement = Arrangement.spacedBy(S.sm, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -176,7 +178,7 @@ private fun PillButton(
         } else if (icon != null) {
             AppIcon(icon, contentDescription = null, tint = content, size = Dims.iconSmall)
         }
-        Text(text, color = content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -189,22 +191,37 @@ fun Chip(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
-    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val container = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+    val content = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(Dims.chipRadius))
             .background(container)
-            .border(Dims.hairline, if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .border(Dims.hairline, if (selected) MaterialTheme.colorScheme.outlineVariant else Color.Transparent, RoundedCornerShape(Dims.chipRadius))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = S.md, vertical = S.sm)
+            .padding(horizontal = S.md, vertical = S.xs)
             .alpha(if (enabled) 1f else DISABLED_ALPHA),
         horizontalArrangement = Arrangement.spacedBy(S.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) AppIcon(icon, contentDescription = null, tint = content, size = Dims.iconSmall)
-        Text(text, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(
+            text,
+            color = content,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+        )
     }
+}
+
+@Composable
+fun HairlineDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = Dims.hairline,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 @Composable
@@ -214,11 +231,13 @@ fun AppCard(
     padding: PaddingValues = PaddingValues(S.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = RoundedCornerShape(Dims.cardRadius)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Dims.cardRadius))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(Dims.hairline, MaterialTheme.colorScheme.outlineVariant, shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
@@ -228,10 +247,11 @@ fun AppCard(
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(vertical = S.sm),
+        modifier = modifier.padding(vertical = S.xs),
     )
 }
 
@@ -244,26 +264,29 @@ val LocalAvatars = staticCompositionLocalOf<AvatarStore?> { null }
 
 @Composable
 fun BotAvatar(name: String, modifier: Modifier = Modifier, size: Dp = Dims.avatar) {
-    val avatars = LocalAvatars.current
-    val face = key(avatars, name) {
-        produceState(initialValue = avatars?.cached(name)) {
-            if (value == null && avatars != null) value = avatars.load(name)
-        }.value
-    }
-    Box(modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
-        val bitmap = face
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            )
-        } else {
-            Avatar(name, size = size)
-        }
+    val initial = name.trim().firstOrNull()?.uppercase() ?: "?"
+    val tint = Accents.tileTint(name)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(Dims.tileRadius))
+            .background(tint.copy(alpha = TILE_BG_ALPHA)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initial,
+            color = tint,
+            style = when {
+                size >= Dims.avatarLarge -> MaterialTheme.typography.titleLarge
+                size <= Dims.avatarSmall -> MaterialTheme.typography.labelSmall
+                else -> MaterialTheme.typography.labelMedium
+            },
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
+
+private const val TILE_BG_ALPHA: Float = 0.16f
 
 @Composable
 fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = Dims.avatar) {
@@ -295,12 +318,12 @@ fun ScreenScaffold(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (wrapActions) Modifier.heightIn(min = Dims.composerMinHeight) else Modifier.height(Dims.composerMinHeight))
+                .then(if (wrapActions) Modifier.heightIn(min = Dims.topBarHeight) else Modifier.height(Dims.topBarHeight))
                 .padding(horizontal = S.xs),
             verticalAlignment = if (wrapActions) Alignment.Top else Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                Box(Modifier.height(Dims.composerMinHeight), contentAlignment = Alignment.Center) { IconBtn(AppIcons.ArrowLeft, "Back", onBack) }
+                Box(Modifier.height(Dims.topBarHeight), contentAlignment = Alignment.Center) { IconBtn(AppIcons.ArrowLeft, "Back", onBack) }
             } else {
                 Spacer(Modifier.width(S.md))
             }
@@ -311,10 +334,10 @@ fun ScreenScaffold(
                             title,
                             subtitle,
                             maxLines = 2,
-                            modifier = Modifier.heightIn(min = Dims.composerMinHeight).padding(horizontal = S.xs),
+                            modifier = Modifier.heightIn(min = Dims.topBarHeight).padding(horizontal = S.xs),
                         )
                     },
-                    actions = { Row(Modifier.height(Dims.composerMinHeight), verticalAlignment = Alignment.CenterVertically, content = actions) },
+                    actions = { Row(Modifier.height(Dims.topBarHeight), verticalAlignment = Alignment.CenterVertically, content = actions) },
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -322,6 +345,7 @@ fun ScreenScaffold(
                 actions()
             }
         }
+        HairlineDivider()
         Box(Modifier.fillMaxSize(), content = content)
     }
 }
@@ -354,8 +378,8 @@ private fun HeaderTitle(title: String, subtitle: String?, maxLines: Int, modifie
     Column(modifier, verticalArrangement = Arrangement.Center) {
         Text(
             title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
@@ -404,12 +428,12 @@ fun EmptyState(
     Column(
         modifier = modifier.fillMaxSize().padding(S.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(S.md, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(S.sm, Alignment.CenterVertically),
     ) {
-        if (icon != null) AppIcon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.logo)
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        if (icon != null) AppIcon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = Dims.iconLarge)
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         if (body != null) {
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(S.xs))
