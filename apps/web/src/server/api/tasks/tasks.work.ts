@@ -20,6 +20,7 @@ import type {
 import { NEXT_LOOK, NOTHING_NEW, isNothingNew, sameTitle } from "../../../shared/checkin";
 import { CLOSE_MARK, WAITING_MARK, splitReply, type CodeEngine } from "../../../shared/task-state";
 import { trustOf } from "../../../shared/autonomy";
+import { taskReportRequestId, taskReportText } from "../../../shared/task-report";
 import { onOwnerWait } from "../bots/bots.chat";
 import { conversationRef, startBotConversation, submitToBot } from "../bots/bots.conversation";
 import { complexWorker } from "../code/code.bots";
@@ -637,8 +638,8 @@ export async function settleTask(
   try {
     await host.channel.post({
       botId: task.botId,
-      requestId: `task:${task.id}:report:${last.id}`,
-      text: `**${task.title}**\n\n${report}`,
+      requestId: taskReportRequestId(String(task.id), last.id),
+      text: taskReportText(task.title, report),
       context: `You worked on the owner's task "${task.title}" in its own thread and reported:\n\n${report}`,
     });
   } catch (error) {

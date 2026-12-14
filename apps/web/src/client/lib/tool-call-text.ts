@@ -231,24 +231,47 @@ export function durationText(call: ChatToolCall): string | undefined {
 
 const META_TOOLS = new Set(["find_tools", "call_tool", "codemode"]);
 
-function toolkitOf(name: string, labels: ToolLabelCatalog): string {
-  if (labels.toolkit[name]) return labels.toolkit[name];
-  const via = name.match(/^mcp__([a-z0-9-]+)__/);
-  return via ? via[1] : toolLabel(labels, name);
+const SUMMARY_PARTS = 3;
+
+function plural(noun: string): string {
+  if (/(s|x|z|ch|sh)$/.test(noun)) return `${noun}es`;
+  if (/[^aeiou]y$/.test(noun)) return `${noun.slice(0, -1)}ies`;
+  return `${noun}s`;
 }
 
-export function toolkitNames(calls: ChatToolCall[], labels: ToolLabelCatalog): string {
-  const names = [
-    ...new Set(
-      calls
-        .filter((call) => !META_TOOLS.has(call.name))
-        .map((call) => toolkitOf(call.name, labels)),
-    ),
-  ];
-  if (names.length === 0) return "tools";
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+const PREPOSITION = /^(to|from|in|into|on|onto|with|for|of|at|by)$/;
+
+function counted(label: string, count: number): string {
+  if (count === 1) return label;
+  const one = label.match(/^(\S+) an? (.+)$/);
+  if (!one) return `${label} ${count} times`;
+  const words = one[2].split(" ");
+  const end = words.findIndex((word) => PREPOSITION.test(word));
+  const noun = (end > 0 ? end : words.length) - 1;
+  words[noun] = plural(words[noun]);
+  return `${one[1]} ${count} ${words.join(" ")}`;
+}
+
+function midSentence(part: string): string {
+  return /^[A-Z][a-z]/.test(part) ? part[0].toLowerCase() + part.slice(1) : part;
+}
+
+export function workSummary(calls: ChatToolCall[], labels: ToolLabelCatalog): string {
+  const counts = new Map<string, number>();
+  for (const call of calls) {
+    if (META_TOOLS.has(call.name)) continue;
+    const { label } = stepParts(call, labels);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  if (counts.size === 0) return `Used tools (${calls.length} actions)`;
+  const parts = [...counts].map(([label, count]) => counted(label, count));
+  const shown = parts.length > SUMMARY_PARTS ? parts.slice(0, SUMMARY_PARTS - 1) : parts;
+  const rest = [...counts.values()].slice(shown.length).reduce((sum, count) => sum + count, 0);
+  const tail = rest > 0 ? [`${rest} more ${rest === 1 ? "step" : "steps"}`] : [];
+  const words = [...shown, ...tail].map((part, i) => (i === 0 ? part : midSentence(part)));
+  return words.length === 1
+    ? words[0]
+    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
 export interface WorkInput {
@@ -291,7 +314,7 @@ export function workLine(
       ? "Thought"
       : calls.length === 1
         ? stepTitle(calls[0], labels)
-        : `Used ${toolkitNames(calls, labels)} (${calls.length} actions)`;
+        : workSummary(calls, labels);
   return {
     title,
     live: false,

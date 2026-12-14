@@ -8,7 +8,9 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { MemoryRouter } from "react-router-dom";
 import { ChatMessageView } from "@/components/ChatMessageView";
+import { chatTimeline, type TimelineMessage } from "@/lib/chat-timeline";
 import type { ChatMessage } from "@/lib/chat-types";
 import { ToolImageContext } from "@/lib/tool-images";
 
@@ -125,7 +127,7 @@ describe("a reply's work line", () => {
     },
   ];
 
-  it("folds the work into one quiet line above the answer, and opens to a list of steps", () => {
+  it("folds the work into one quiet line under the lead-in it follows, and opens to a list of steps", () => {
     render(
       <ChatMessageView
         message={msg({
@@ -138,13 +140,14 @@ describe("a reply's work line", () => {
     );
 
     const work = screen.getByTestId("reply-work");
-    expect(work).toHaveTextContent("Used list routines and list tasks (2 actions)");
+    expect(work).toHaveTextContent("list routines and list tasks");
     expect(work).toHaveTextContent("1 failed");
     expect(work).toHaveTextContent("1.5s");
-    expect(screen.getByText("Two routines.")).toBeInTheDocument();
+    const text = screen.getByText("Two routines.");
+    expect(text.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText("Thought")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Used list routines/ }));
+    fireEvent.click(screen.getByRole("button", { name: /list routines and list tasks/ }));
     const steps = screen.getByTestId("work-steps");
     expect(steps).toHaveTextContent("Thought");
     expect(steps).toHaveTextContent("list routines");
@@ -187,7 +190,9 @@ describe("a step's screenshot", () => {
       </ToolImageContext.Provider>,
     );
     expect(screen.getAllByAltText("Screenshot")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: /^Used / }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /browser screenshot and browser snapshot/ }),
+    );
     const shots = screen.getAllByAltText("Screenshot");
     expect(shots).toHaveLength(2);
     expect(shots[1]).toHaveAttribute("src", "/api/v1/bots/b1/tool-images/s1");
@@ -195,5 +200,68 @@ describe("a step's screenshot", () => {
       "href",
       "/api/v1/bots/b1/tool-images/s1",
     );
+  });
+});
+
+describe("a reply drawn in the order it happened", () => {
+  it("puts steps from earlier silent rounds above the answer, and its own later steps under it", () => {
+    const [item] = chatTimeline(
+      [
+        msg({
+          id: "r1",
+          toolCalls: [{ id: "s1", name: "memory_search", args: {}, status: "done" }],
+        }),
+        msg({
+          id: "r2",
+          text: "You liked Alfama last time.",
+          toolCalls: [{ id: "s2", name: "list_tasks", args: {}, status: "done" }],
+        }),
+      ],
+      [],
+    );
+    if (item.kind !== "message") throw new Error("expected one merged reply");
+    render(<ChatMessageView message={item.message as TimelineMessage} {...base} />);
+
+    const [above, below] = screen.getAllByTestId("reply-work");
+    const text = screen.getByText("You liked Alfama last time.");
+    expect(above).toHaveTextContent("memory search");
+    expect(below).toHaveTextContent("list tasks");
+    expect(above.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("a task's report in the bot's chat", () => {
+  it("shows a link to the task and its report, not a bold heading", () => {
+    render(
+      <MemoryRouter>
+        <ChatMessageView
+          message={msg({
+            posted: true,
+            requestId: "task:t42:report:e9",
+            text: "**Find a standing desk**\n\nThe Flexispot E7 is the pick.",
+          })}
+          {...base}
+        />
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole("link", { name: /Find a standing desk/ });
+    expect(link).toHaveAttribute("href", "/tasks/t42");
+    expect(link).toHaveTextContent("Task");
+    expect(screen.getByText("The Flexispot E7 is the pick.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("**Find a standing desk**", { exact: false }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leaves other posts, such as a routine's, as plain replies", () => {
+    render(
+      <ChatMessageView
+        message={msg({ posted: true, requestId: "routine:r1:run:3", text: "Digest ready." })}
+        {...base}
+      />,
+    );
+    expect(screen.queryByTestId("task-report")).not.toBeInTheDocument();
+    expect(screen.getByText("Digest ready.")).toBeInTheDocument();
   });
 });

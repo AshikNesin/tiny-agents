@@ -21,6 +21,7 @@ import { MessageScrollerItem } from "../../components/ui/message-scroller";
 import { Spinner } from "../../components/ui/spinner";
 import { TypingIndicator } from "../../components/ui/transcript-parts";
 import { TASK_THREAD } from "../../lib/chat-mode";
+import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
 import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
@@ -313,7 +314,8 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
     () => chatTimeline(thread.latest?.messages ?? [], []),
     [thread.latest?.messages],
   );
-  const busy = thread.latest?.busy ?? false;
+  const parked = waitsOnOwner(thread.latest?.messages ?? []);
+  const busy = (thread.latest?.busy ?? false) && !parked;
   const botName = task.bot?.name ?? "The bot";
 
   return (

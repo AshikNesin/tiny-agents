@@ -13,9 +13,9 @@ import {
   toolAskLabel,
   toolLabel,
   toolLabelCatalog,
-  toolkitNames,
   vaultApprovalText,
   workLine,
+  workSummary,
   type ToolLabelCatalog,
 } from "@/lib/tool-call-text";
 
@@ -272,27 +272,66 @@ describe("the one work line above a reply", () => {
     ...extra,
   });
 
-  it("names the toolkits once, skips meta tools, and counts every action", () => {
+  it("says what the steps did in plain words, in order, counting repeats and skipping meta tools", () => {
     expect(
-      toolkitNames(
-        [call("find_tools"), call("browser_navigate"), call("browser_navigate")],
+      workSummary(
+        [call("find_tools"), call("browser_navigate"), call("browser_navigate", { id: "b2" })],
         labels,
       ),
-    ).toBe("Browser");
-    expect(toolkitNames([call("browser_navigate"), call("web_search")], labels)).toBe(
-      "Browser and Web search",
+    ).toBe("Opened 2 pages");
+    expect(workSummary([call("browser_navigate"), call("web_search")], labels)).toBe(
+      "Opened a page and searched the web",
     );
-    expect(
-      toolkitNames(
-        [
-          call("browser_navigate"),
-          call("web_search"),
-          call("mcp__notion__search_pages"),
-          call("mcp__linear__x"),
+    const memory: ToolLabelCatalog = toolLabelCatalog([
+      {
+        name: "Memory",
+        tools: [
+          { name: "memory_search", label: "Searched memory" },
+          { name: "read", label: "Read a file" },
+          { name: "exec", label: "Ran a command" },
+          { name: "process", label: "Managed a background process" },
         ],
-        labels,
+      },
+    ]);
+    expect(
+      workSummary(
+        [call("memory_search"), call("read"), call("read", { id: "r2" }), call("exec")],
+        memory,
       ),
-    ).toBe("Browser, Web search and 2 more");
+    ).toBe("Searched memory, read 2 files and ran a command");
+    expect(
+      workSummary(
+        [
+          call("memory_search"),
+          call("read"),
+          call("exec"),
+          call("process"),
+          call("process", { id: "p2" }),
+        ],
+        memory,
+      ),
+    ).toBe("Searched memory, read a file and 3 more steps");
+    expect(workSummary([call("process"), call("process", { id: "p2" })], memory)).toBe(
+      "Managed 2 background processes",
+    );
+    const sandbox = toolLabelCatalog([
+      {
+        name: "Files",
+        tools: [
+          { name: "copy", label: "Copied an attachment to the sandbox" },
+          { name: "page", label: "Read page" },
+        ],
+      },
+    ]);
+    expect(workSummary([call("copy"), call("copy", { id: "c2" })], sandbox)).toBe(
+      "Copied 2 attachments to the sandbox",
+    );
+    expect(workSummary([call("page"), call("page", { id: "g2" })], sandbox)).toBe(
+      "Read page 2 times",
+    );
+    expect(workSummary([call("find_tools"), call("call_tool")], labels)).toBe(
+      "Used tools (2 actions)",
+    );
   });
 
   it("sums a finished turn: what it used, how many actions, what failed, how long it took", () => {
@@ -302,7 +341,7 @@ describe("the one work line above a reply", () => {
       call("browser_navigate", { id: "b2", status: "error", durationMs: 300 }),
     ];
     expect(workLine(work(calls, { createdAt: 92_000 }), labels)).toEqual({
-      title: "Used Browser (3 actions)",
+      title: "Opened 2 pages",
       live: false,
       failed: "· 1 failed",
       duration: "1m 31s",

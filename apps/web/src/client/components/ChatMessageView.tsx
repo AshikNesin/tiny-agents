@@ -4,6 +4,7 @@ import { ownerText } from "../lib/attachment-notes";
 import { stripPeerEnvelope } from "@tiny-agents/agent/peer-envelope";
 import { AssistantMessage } from "./chat-message/AssistantMessage";
 import { PeerCard } from "./chat-message/PeerCard";
+import { TaskReportMessage, taskReportOf } from "./chat-message/TaskReport";
 import { UserMessage } from "./chat-message/UserMessage";
 import { WatchPromptLine } from "./chat-message/WatchPromptLine";
 
@@ -53,6 +54,9 @@ export function ChatMessageView({
     const text = ownerText(message.text, Boolean(message.attachments?.length));
     return <UserMessage message={message} text={text} failed={failed} />;
   }
+
+  const report = taskReportOf(message);
+  if (report) return <TaskReportMessage report={report} at={message.createdAt} />;
 
   return <AssistantMessage message={message} botName={botName} labels={labels} />;
 }

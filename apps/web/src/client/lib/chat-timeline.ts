@@ -14,7 +14,11 @@ function isHiddenReply(message: ChatMessage): boolean {
   );
 }
 
-export type TimelineMessage = ChatMessage & { startedAt?: number; watch?: WatchPrompt };
+export type TimelineMessage = ChatMessage & {
+  startedAt?: number;
+  watch?: WatchPrompt;
+  leadCalls?: number;
+};
 
 export type TimelineItem =
   | {
@@ -86,6 +90,7 @@ export function chatTimeline(
         id: last.message.id,
         startedAt: last.message.startedAt ?? last.message.createdAt,
         toolCalls: [...(last.message.toolCalls ?? []), ...(message.toolCalls ?? [])],
+        leadCalls: last.message.toolCalls?.length ?? 0,
       };
       last.ids = [...(last.ids ?? [last.message.id]), message.id];
       last.index = index;
