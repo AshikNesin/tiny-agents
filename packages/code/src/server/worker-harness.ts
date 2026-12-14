@@ -13,6 +13,7 @@ import {
   type ThreadSummary,
   type TranscriptItem,
   type TurnOutcome,
+  type WorkerPullRequest,
   type WorkerStatus,
 } from "../contracts";
 import { ThreadBook, type Booked } from "./book";
@@ -39,6 +40,7 @@ interface WorkData {
   attention?: string;
   branch?: string;
   pullRequestUrl?: string;
+  workerPullRequests?: WorkerPullRequest[];
   log: Entry[];
 }
 
@@ -234,6 +236,7 @@ export function createWorkerHarness(options: WorkerHarnessOptions): WorkerHarnes
           ...(result.branch ? { branch: result.branch } : {}),
           ...(result.pullRequestUrl ? { pullRequestUrl: result.pullRequestUrl } : {}),
           ...(result.url ? { url: result.url } : {}),
+          ...(result.workerPullRequests ? { workerPullRequests: result.workerPullRequests } : {}),
         });
         return;
       }
@@ -480,7 +483,8 @@ export function workOf(row: Pick<IndexedThread, "data">): {
   url?: string;
   branch?: string;
   pullRequestUrl?: string;
+  workerPullRequests?: WorkerPullRequest[];
 } {
-  const { ref, url, branch, pullRequestUrl } = dataOf(row as IndexedThread);
-  return { ref, url, branch, pullRequestUrl };
+  const { ref, url, branch, pullRequestUrl, workerPullRequests } = dataOf(row as IndexedThread);
+  return { ref, url, branch, pullRequestUrl, workerPullRequests };
 }

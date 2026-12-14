@@ -101,7 +101,7 @@ function requestMessage(input: WorkerStart): string {
     `T3 Code project: ${input.binding}`,
     `Where the code runs: a new worktree of that T3 Code project on the branch ${input.branch}, created from ${input.baseRef} on origin.`,
     ...(input.model ? [`Preferred model: ${input.model}`] : []),
-    `Pull request: commit and push ${input.branch} to origin. Do not open or merge a pull request: tiny-agents reviews the branch and opens it per the project's settings. If you open one anyway, list it in pullRequests.`,
+    `Pull request: you own it. Open the pull request for ${input.branch} and merge it per the owner's merge rules; tiny-agents opens none. List every pull request in pullRequests with its state.`,
     RETURN_NOTE(id),
     "",
     "Request:",
@@ -152,6 +152,7 @@ function resultOfOutput(output: Output): WorkerResult {
     summary: linesOf(output),
     ...(pull ? { pullRequestUrl: pull.url } : {}),
     ...(thread ? { url: thread.link } : {}),
+    workerPullRequests: output.pullRequests,
   };
 }
 

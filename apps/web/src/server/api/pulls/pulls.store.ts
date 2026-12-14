@@ -89,6 +89,17 @@ export async function insertPull(input: LinkInput): Promise<CodePullRow> {
   throw Boom.conflict("The pull request is already linked. Reload the thread.");
 }
 
+export async function insertSettledPull(
+  input: Omit<LinkInput, "autofix">,
+  state: "closed" | "merged",
+): Promise<void> {
+  await db
+    .insert(codePullRequests)
+    .values({ ...input, autofix: false, state, draft: false, loopStatus: "off" })
+    .onConflictDoNothing();
+  listChanged();
+}
+
 export async function deletePull(id: string): Promise<void> {
   await db.delete(codePullRequests).where(eq(codePullRequests.id, id));
   listChanged();

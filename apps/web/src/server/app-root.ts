@@ -48,6 +48,7 @@ export interface App {
   codeHub?: CodeHub;
   codeHarnesses?: HarnessInstance[];
   codePublisher?: (threadId: string) => Promise<{ url: string; draft: boolean } | undefined>;
+  codePullRecorder?: (threadId: string, url: string) => Promise<boolean>;
   codeGitHub?: CodeGitHub;
   codeGitHubApp?: { key: string; auth: AppAuth };
   sideCaller?: SideCaller;

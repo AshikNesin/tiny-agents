@@ -30,6 +30,7 @@ import {
   findPull,
   getPull,
   insertPull,
+  insertSettledPull,
   moveLoop,
   openPullOf,
   pullsOf,
@@ -249,6 +250,40 @@ export async function linkPull(threadId: string, number: number): Promise<CodePu
   await cacheSnapshot(row.id, snapshot);
   await armReconcile(row.id, 60_000);
   return (await getPull(row.id)) ?? row;
+}
+
+export async function recordWorkerPull(threadId: string, url: string): Promise<boolean> {
+  const { project } = await requireProjectThread(threadId);
+  const repo = repoOf(project);
+  const match = new RegExp(
+    `^https://github\\.com/${repo.owner}/${repo.name}/pull/(\\d+)\\b`,
+    "i",
+  ).exec(url.trim());
+  if (!match) return false;
+  const number = Number(match[1]);
+  const taken = await findPull(project.id, number);
+  if (taken) return taken.threadId === threadId;
+  const snapshot = await codeGitHub()
+    .client(project)
+    .then((github) => github.snapshot(repo, number));
+  const row = {
+    threadId,
+    projectId: project.id,
+    number,
+    url: snapshot.url,
+    title: snapshot.title,
+    headRef: snapshot.headRef,
+    baseRef: snapshot.baseRef,
+  };
+  if (snapshot.state !== "open") {
+    await insertSettledPull(row, snapshot.state);
+    return true;
+  }
+  if (await openPullOf(threadId)) return false;
+  const pull = await insertPull({ ...row, autofix: false });
+  await cacheSnapshot(pull.id, snapshot);
+  await armReconcile(pull.id, 60_000);
+  return true;
 }
 
 async function dropPull(pull: CodePullRow): Promise<void> {

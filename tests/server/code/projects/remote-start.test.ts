@@ -4,11 +4,18 @@ import {
   createWorkerHarness,
   type BindingChoice,
   type CodeWorker,
-  type HarnessInstance,
+  type WorkerResult,
+  type WorkerHarness,
   type WorkerStart,
 } from "@tiny-agents/code/server";
 import { codeThreads, db } from "../../../../apps/web/src/server/db";
-import { finishTurn, offerPublisher } from "../../../../apps/web/src/server/api/code/code.finish";
+import {
+  finishTurn,
+  offerPublisher,
+  offerPullRecorder,
+} from "../../../../apps/web/src/server/api/code/code.finish";
+import { recordWorkerPull } from "../../../../apps/web/src/server/api/pulls/pulls.service";
+import { pullsOf } from "../../../../apps/web/src/server/api/pulls/pulls.store";
 import {
   createCodeHub,
   setCodeHub,
@@ -31,6 +38,8 @@ let choices: BindingChoice[] | undefined;
 let refusal: string | undefined;
 let startFailure: Error | undefined;
 let startNotice: string | undefined;
+let workerState: "running" | "idle" = "running";
+let workerResult: WorkerResult = { summary: "" };
 
 function fakeWorker() {
   const starts: WorkerStart[] = [];
@@ -61,10 +70,10 @@ function fakeWorker() {
     },
     async send() {},
     async status() {
-      return { state: "running" };
+      return { state: workerState };
     },
     async result() {
-      return { summary: "" };
+      return workerResult;
     },
   };
   return { worker, starts };
@@ -72,7 +81,7 @@ function fakeWorker() {
 
 let fixture: ProjectFixture;
 let hub: CodeHub;
-let remote: HarnessInstance;
+let remote: WorkerHarness;
 let starts: WorkerStart[];
 let published: string[];
 let stopPublishing: () => void;
@@ -83,6 +92,8 @@ beforeEach(async () => {
   refusal = undefined;
   startFailure = undefined;
   startNotice = undefined;
+  workerState = "running";
+  workerResult = { summary: "" };
   const fake = fakeWorker();
   starts = fake.starts;
   remote = createWorkerHarness({
@@ -93,6 +104,7 @@ beforeEach(async () => {
       now: () => new Date(),
     },
     pollMs: 3_600_000,
+    settleMs: 0,
   });
   hub = setCodeHub(createCodeHub({ instances: [remote], listDebounceMs: 5 }))!;
   fixture = await seedProject("fake-cloud");
@@ -271,6 +283,69 @@ describe("finishTurn, for a thread whose worker pushes to GitHub", () => {
       ],
     });
     expect(published).toEqual([threadId]);
+  });
+
+  it("opens none itself and links the ones the worker opened, when the worker owns pull requests", async () => {
+    const { threadId } = await startRemote();
+    await push("ta/fix-null-check");
+    const opened = await fixture.github.createPull(REPO, {
+      head: "ta/fix-null-check",
+      base: "main",
+      title: "Fix the null check",
+      body: "",
+      draft: false,
+    });
+    const earlier = await fixture.github.createPull(REPO, {
+      head: "ta/fix-null-check-0",
+      base: "main",
+      title: "First try",
+      body: "",
+      draft: false,
+    });
+    await fixture.github.merge(REPO, earlier.number, "squash");
+    const stopRecording = offerPullRecorder(recordWorkerPull);
+    workerState = "idle";
+    workerResult = {
+      summary: "Done.",
+      workerPullRequests: [
+        { url: "https://github.com/acme/web/pull/1", state: "open" },
+        { url: "https://github.com/acme/web/pull/2", state: "merged" },
+        { url: "https://github.com/other/repo/pull/5", state: "open" },
+      ],
+    };
+    await remote.poll();
+    await remote.poll();
+    try {
+      expect(await finishTurn(hub, threadId, { failed: false })).toEqual({
+        bounced: false,
+        lines: [
+          "Pull request (open), opened by Fake Cloud: https://github.com/acme/web/pull/1",
+          "Pull request (merged), opened by Fake Cloud: https://github.com/acme/web/pull/2",
+          "Pull request (open), opened by Fake Cloud: https://github.com/other/repo/pull/5 (not linked here)",
+        ],
+      });
+    } finally {
+      stopRecording();
+    }
+    expect(published).toEqual([]);
+    expect(opened.number).toBe(1);
+    expect((await pullsOf(threadId)).map((pull) => [pull.number, pull.state]).sort()).toEqual([
+      [1, "open"],
+      [2, "merged"],
+    ]);
+  });
+
+  it("says so when the worker owns pull requests and opened none", async () => {
+    const { threadId } = await startRemote();
+    workerState = "idle";
+    workerResult = { summary: "Nothing to change.", workerPullRequests: [] };
+    await remote.poll();
+    await remote.poll();
+    expect(await finishTurn(hub, threadId, { failed: false })).toEqual({
+      bounced: false,
+      lines: ["Fake Cloud opened no pull request."],
+    });
+    expect(published).toEqual([]);
   });
 
   it("opens no pull request when the project turned that off", async () => {

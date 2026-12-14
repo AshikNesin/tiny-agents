@@ -512,8 +512,9 @@ Empty, each task launches its own T3 Code thread as before. Set, the worker
   interrupted) and an `outputSchema`. `requestMessage` writes it; it starts
   with `[tiny-agents request <id>]` (the id is the Code thread's key) and
   names the task, the bot that asked, the repository, the T3 Code project, the
-  branch and base to work on, that tiny-agents opens the pull request, and
-  that the answer comes back as structured output.
+  branch and base to work on, that the orchestrator opens the pull request and
+  merges it per the owner's merge rules, and that the answer comes back as
+  structured output.
 - The output schema is `ORCHESTRATOR_OUTPUT_SCHEMA`, checked with the zod
   `OrchestratorOutput`: `requestId`, `status` (`done`, `failed` or
   `needs_user`), `summary`, `threads` (`link`, `threadId`), `pullRequests`
@@ -526,6 +527,15 @@ Empty, each task launches its own T3 Code thread as before. Set, the worker
   links and the pull requests, and the Code list links to the first thread
   (`WorkerResult.url`); `failed` ends it as failed; `needs_user` shows the
   question as **Needs you**. A run that ends without output fails the turn.
+- The orchestrator owns pull requests. The result carries them as
+  `WorkerResult.workerPullRequests`, which the worker harness keeps (`workOf`).
+  When a worker's thread has them, `finishTurn` opens none and skips the branch
+  check; it records each one in this project's repository on the thread
+  (`recordWorkerPull` in `pulls.service.ts`, offered as `codePullRecorder`):
+  an open one is linked as a linked pull request is, a merged or closed one is
+  kept with its state, so the Code list and the task show them. One in another
+  repository is only named. Without an orchestrator thread, `finishTurn` opens
+  the pull request as before.
 - A follow-up or answer goes as `[tiny-agents reply <id>]`, queued with the
   same schema; `send` returns a new ref, so the harness then waits on that
   run.

@@ -86,7 +86,7 @@ describe("T3 Code worker in orchestrator mode", () => {
             "Repository: acme/shop",
             "T3 Code project: c8bece40-da18-4c2a-b34f-fce5a5735b04",
             "Where the code runs: a new worktree of that T3 Code project on the branch tiny/fix-cart, created from main on origin.",
-            "Pull request: commit and push tiny/fix-cart to origin. Do not open or merge a pull request: tiny-agents reviews the branch and opens it per the project's settings. If you open one anyway, list it in pullRequests.",
+            "Pull request: you own it. Open the pull request for tiny/fix-cart and merge it per the owner's merge rules; tiny-agents opens none. List every pull request in pullRequests with its state.",
             'Return the result through this message\'s structured output (t3_submit_output), with requestId "5d0f2c1e9a7b4e3c8f6a1d2b3c4e5f60". You may submit it in a later turn, after your delegates finish. Use status "needs_user" with a question when only the owner can decide, "failed" when the work cannot be done, and list every thread and pull request you used.',
             "",
             "Request:",
@@ -146,6 +146,7 @@ describe("T3 Code worker in orchestrator mode", () => {
       ].join("\n"),
       pullRequestUrl: "https://github.com/acme/shop/pull/12",
       url: WORK_LINK,
+      workerPullRequests: [{ url: "https://github.com/acme/shop/pull/12", state: "open" }],
     });
   });
 

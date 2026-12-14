@@ -1,11 +1,12 @@
 import { logger } from "@groot/core/logger";
-import type { TurnOutcome } from "@tiny-agents/code/server";
+import { workOf, type TurnOutcome, type WorkerPullRequest } from "@tiny-agents/code/server";
 import { repoSlug } from "@tiny-agents/github";
 import { app } from "../../app-root";
 import { codeGitHub } from "./code.github";
 import type { CodeHub } from "./code.hub";
 import { projectSettings, projectThread, repoOf, scriptsFor } from "./code.projects";
 import { runsOf } from "./code.runs";
+import { threadIndex } from "./code.store";
 import { sendTurn } from "./code.turns";
 
 const CHECK_WORKFLOW = "check";
@@ -27,6 +28,16 @@ export function offerPublisher(publisher: Publisher): () => void {
   root.codePublisher = publisher;
   return () => {
     if (root.codePublisher === publisher) root.codePublisher = undefined;
+  };
+}
+
+export type PullRecorder = (threadId: string, url: string) => Promise<boolean>;
+
+export function offerPullRecorder(recorder: PullRecorder): () => void {
+  const root = app();
+  root.codePullRecorder = recorder;
+  return () => {
+    if (root.codePullRecorder === recorder) root.codePullRecorder = undefined;
   };
 }
 
@@ -57,6 +68,32 @@ async function pullLine(threadId: string): Promise<string> {
   }
 }
 
+async function workerPullLine(
+  threadId: string,
+  label: string,
+  pull: WorkerPullRequest,
+): Promise<string> {
+  const line = `Pull request (${pull.state}), opened by ${label}: ${pull.url}`;
+  const recorder = app().codePullRecorder;
+  if (!recorder) return line;
+  try {
+    return (await recorder(threadId, pull.url)) ? line : `${line} (not linked here)`;
+  } catch (error) {
+    return `${line} (not linked here: ${reason(error)})`;
+  }
+}
+
+async function workerPullLines(
+  threadId: string,
+  label: string,
+  pulls: readonly WorkerPullRequest[],
+): Promise<string[]> {
+  if (pulls.length === 0) return [`${label} opened no pull request.`];
+  const lines: string[] = [];
+  for (const pull of pulls) lines.push(await workerPullLine(threadId, label, pull));
+  return lines;
+}
+
 export async function finishTurn(
   hub: CodeHub,
   threadId: string,
@@ -70,7 +107,16 @@ export async function finishTurn(
   const repo = repoOf(project);
   const lines: string[] = [];
 
-  if (hub.resolve(threadId)?.instance.remote) {
+  const target = hub.resolve(threadId);
+  if (target?.instance.remote) {
+    const row = await threadIndex.get(target.instance.id, target.nativeId);
+    const owned = row && workOf(row).workerPullRequests;
+    if (owned) {
+      return {
+        bounced: false,
+        lines: await workerPullLines(threadId, target.instance.label, owned),
+      };
+    }
     const github = await codeGitHub().client(project);
     if (!(await github.branchHead(repo, branch))) {
       return {

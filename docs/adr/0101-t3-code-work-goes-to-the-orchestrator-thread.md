@@ -29,11 +29,15 @@ tiny-agents launched itself sat outside that workflow.
   (`ORCHESTRATOR_OUTPUT_SCHEMA`, checked with zod). The worker waits on the
   send's run with `t3_thread_wait` and `untilOutput: true`, in short waits
   on each poll, because the orchestrator may answer in a later turn.
-- **tiny-agents still opens the pull request.** The message asks the
-  orchestrator to push the branch tiny-agents picked and not to open or
-  merge a pull request, so the existing review and `autoPublish` flow
-  (`finishTurn`) keeps working and no pull request is opened twice. One the
-  orchestrator opens anyway is reported in `pullRequests` and linked.
+- **The orchestrator owns pull requests and merges.** The message asks it to
+  open the pull request for the branch tiny-agents picked and merge it per
+  the owner's merge rules, and to list every pull request with its state.
+  The worker returns them as `WorkerResult.workerPullRequests`; for such a
+  thread `finishTurn` opens none (no `autoPublish`, no branch check) and
+  records each one in the project's repository on the thread
+  (`recordWorkerPull`), so the Code list and the task still show them.
+  Without an orchestrator thread, tiny-agents opens the pull request as
+  before.
 - **A refused request falls back.** When T3 Code refuses the send, the
   task launches its own thread and the bot is told to tell the owner, as in
   ADR 0100. When T3 Code is out of reach, ADR 0100's Native fallback holds.
@@ -41,11 +45,12 @@ tiny-agents launched itself sat outside that workflow.
 ## Consequences
 
 - The `CodeWorker` contract grows, all optional: `WorkerStart.requester`
-  (the bot's name), `WorkerResult.url` (where the work ended up), a `notice`
-  from `start`, and `send` may return a new ref so a follow-up is tracked by
-  its own run.
+  (the bot's name), `WorkerResult.url` (where the work ended up),
+  `WorkerResult.workerPullRequests` (the worker owns these pull requests), a
+  `notice` from `start`, and `send` may return a new ref so a follow-up is
+  tracked by its own run.
 - A follow-up while a request runs is answered by the follow-up's output;
   the first run's output is no longer read.
-- Who opens the pull request is the cautious choice. If the owner wants the
-  orchestrator to open and merge, the message and `finishTurn` change
-  together.
+- tiny-agents' own pull request review, autofix and yolo merge do not run
+  for these threads unless the owner turns them on for a linked pull
+  request; merging follows the orchestrator's rules.
