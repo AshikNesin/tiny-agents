@@ -26,7 +26,7 @@ export function BackHeader({ children, actions }: { children: ReactNode; actions
       >
         <ArrowLeft />
       </Button>
-      <div className="min-w-0 flex-1 px-1">{children}</div>
+      <div className="min-w-0 flex-[1_1_12rem] px-1">{children}</div>
       {actions}
     </header>
   );

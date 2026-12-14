@@ -1,7 +1,7 @@
-# http://localhost:<port>/routines
+# http://localhost:<port>/tasks?tab=scheduled
 - region "Notifications alt+T"
-- dialog "New routine":
-  - heading "New routine" [level=2]
+- dialog "New schedule":
+  - heading "New schedule" [level=2]
   - paragraph: The bot posts each run's message in its chat. The preview shows the next 3 runs.
   - text: Bot
   - combobox "Bot": Routine Bot fixed

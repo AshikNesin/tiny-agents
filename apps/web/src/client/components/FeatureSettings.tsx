@@ -138,19 +138,21 @@ function PlacePicker({
   what,
   places,
   automatic,
+  fallback,
 }: {
   id: string;
   setting: string;
   what: string;
   places: readonly { id: string; label: string }[];
   automatic?: string;
+  fallback?: string;
 }) {
   const options = useOptions();
   const save = useSaveOption();
   const [saving, setSaving] = useState(false);
   if (options.status !== "ready") return null;
   const provider = options.data.options.find((o) => o.key === setting);
-  const chosen = provider?.value || (automatic ? AUTOMATIC : "");
+  const chosen = provider?.value || fallback || (automatic ? AUTOMATIC : "");
   const choose = async (next: string) => {
     if (!next || next === chosen) return;
     setSaving(true);
@@ -216,6 +218,7 @@ function SandboxPlace() {
         setting="sandboxProvider"
         what="sandbox"
         places={places.filter((candidate) => candidate.inSettings)}
+        fallback={chosen}
       />
       <PlaceOptionFields socket="sandbox" place={chosen} />
       {place?.note && <p className="text-muted-foreground text-sm">{place.note}</p>}

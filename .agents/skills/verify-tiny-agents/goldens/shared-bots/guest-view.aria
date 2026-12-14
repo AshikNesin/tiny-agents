@@ -1,7 +1,7 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
   - region "Bots":
@@ -13,8 +13,6 @@
           - /url: /chats/<id1>
           - text: "Shared Bot fixed Echo: Demo User: owner hello fixed Nov 6"
   - button "Account and navigation": G Guest fixed
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Shared Bot fixed Shared" [level=1]
   - button "Open live view"
@@ -24,14 +22,13 @@
       - paragraph: D Demo User
       - paragraph: owner hello fixed
       - button "Copy message"
-      - time: Nov 6, 06:30 AM
+      - time: Nov 6, 12:00 PM
       - paragraph: "Echo: Demo User: owner hello fixed"
       - button "Copy message"
-      - time: Nov 6, 06:30 AM
+      - time: Nov 6, 12:00 PM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Shared Bot fixed"
-  - button "Add files or mention a bot"
-  - text: Test Model (faux)
+  - button "Add files"
   - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

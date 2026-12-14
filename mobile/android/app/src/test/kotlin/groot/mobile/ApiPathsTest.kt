@@ -162,6 +162,7 @@ class ApiPathsTest {
         call("startTask") { api.startTask(id) }
         call("dismissTask") { api.dismissTask(id, "Not now") }
         call("watchHook") { api.watchHook(id) }
+        call("makeWatchHook") { api.makeWatchHook(id) }
         call("moveTask") { api.moveTask(id, "b2") }
         call("decideTaskApproval") { api.decideTaskApproval(id, 4, true) }
         call("answerTaskQuestions") { api.answerTaskQuestions(id, 4, listOf(OwnerAnswer(listOf("Aisle")))) }

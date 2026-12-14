@@ -138,6 +138,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     () => (mentionsOn ? mentionableBots(roster, bot.id) : []),
     [mentionsOn, roster, bot.id],
   );
+  const addLabel = mentionCandidates.length > 0 ? "Add files or mention a bot" : "Add files";
   const [mentionTipSeen, setMentionTipSeen] = useState(readMentionTipSeen);
   const mentionTip = !mentionTipSeen && mentionCandidates.length > 0;
   useEffect(() => {
@@ -425,8 +426,8 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                     variant="ghost"
                     size="icon-sm"
                     disabled={!enabled}
-                    aria-label="Add files or mention a bot"
-                    title="Add files or mention a bot"
+                    aria-label={addLabel}
+                    title={addLabel}
                     className="text-muted-foreground shrink-0 rounded-full"
                     data-testid="composer-add"
                   />

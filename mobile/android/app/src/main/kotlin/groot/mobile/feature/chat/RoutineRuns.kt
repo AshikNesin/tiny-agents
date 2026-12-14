@@ -77,7 +77,7 @@ internal fun runsSummary(runs: List<RoutineRunCard>): RunsSummary {
     val names = runs.map { it.routineName }.toSet()
     val single = runs.size == 1
     return RunsSummary(
-        title = if (names.size == 1) latest.routineName else "${names.size} routines",
+        title = if (names.size == 1) latest.routineName else "${names.size} schedules",
         outcome = if (single) runStatusWord(latest.status) else "ran ${runs.size}×",
         failed = if (single) 0 else runs.count(::failed),
         blocked = if (single) 0 else runs.count(::blocked),
@@ -100,7 +100,7 @@ fun RoutineRunsLine(runs: List<RoutineRunCard>, modifier: Modifier = Modifier) {
         Column(
             Modifier
                 .clip(RoundedCornerShape(Dims.fieldRadius))
-                .clickable(role = Role.Button, onClickLabel = if (open) "Hide routine runs" else "Show routine runs") { open = !open }
+                .clickable(role = Role.Button, onClickLabel = if (open) "Hide schedule runs" else "Show schedule runs") { open = !open }
                 .semantics(mergeDescendants = true) { contentDescription = summary.text }
                 .padding(horizontal = S.md, vertical = S.xs),
             horizontalAlignment = Alignment.CenterHorizontally,

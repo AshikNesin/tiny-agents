@@ -3,11 +3,14 @@ package groot.mobile.feature.manage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -23,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -60,6 +65,7 @@ import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.Loadable
 import groot.mobile.ui.components.LoadableContent
+import groot.mobile.ui.components.map
 import groot.mobile.ui.components.MenuRow
 import groot.mobile.ui.components.PrimaryButton
 import groot.mobile.ui.components.ScreenScaffold
@@ -73,6 +79,8 @@ private val PRIORITIES = listOf("low", "medium", "high", "urgent")
 enum class TasksTab(val label: String) { Open("Open"), Scheduled("Scheduled"), Done("Done") }
 
 data class TaskDraft(val text: String = "", val botId: String? = null, val watch: Boolean = false)
+
+data class BotFilter(val bots: List<BotListEntry> = emptyList(), val only: String? = null, val onPick: (String?) -> Unit = {})
 
 data class TaskListActions(
     val onDraftChange: (TaskDraft) -> Unit,
@@ -92,10 +100,11 @@ data class TaskListActions(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
+fun TasksRoute(container: AppContainer, initialTab: TasksTab, initialBot: String?, onOpenTask: (String) -> Unit, onBack: () -> Unit) {
     val resource = rememberResource("tasks") { container.api.tasks() }
     val bots by container.bots.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(TasksTab.Open) }
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
+    var only by rememberSaveable { mutableStateOf(initialBot) }
     val routines = rememberResource("routines") { container.api.routines() }
     val routinesState by routines.state.collectAsStateWithLifecycle()
     var routineSheet by remember { mutableStateOf<RoutineSheetState?>(null) }
@@ -105,6 +114,7 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
     var alternative by remember { mutableStateOf<Pair<OwnerTask, TaskBotRef>?>(null) }
     var dismissing by remember { mutableStateOf<OwnerTask?>(null) }
     val state by resource.state.collectAsStateWithLifecycle()
+    LaunchedEffect(bots.tasksVersion) { resource.refresh() }
     val waiting = (state as? Loadable.Ready)?.value.orEmpty().filter { it.state == "needs_you" && it.approvals + it.questions > 0 }
     val waits by produceState(emptyMap<String, List<TaskWait>>(), waiting.map { Triple(it.id, it.approvals, it.questions) }) {
         value = waiting.associate { task -> task.id to runCatching { container.api.taskThread(task.id).waits }.getOrDefault(emptyList()) }
@@ -113,7 +123,7 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
         onDraftChange = { draft = it },
         onPickBot = { pickingBot = true },
         onHandOver = {
-            val sent = draft.copy(text = draft.text.trim())
+            val sent = draft.copy(text = draft.text.trim(), botId = draft.botId ?: only)
             if (sent.text.isNotEmpty()) {
                 draft = TaskDraft(botId = sent.botId)
                 resource.act("Could not hand that over.") {
@@ -153,7 +163,7 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
         tab = tab,
         onTabChange = { tab = it },
         draft = draft,
-        botName = bots.bot(draft.botId)?.name,
+        botName = bots.bot(draft.botId ?: only)?.name,
         waits = waits,
         actions = actions,
         routines = routinesState,
@@ -163,6 +173,10 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
             onOpen = { routineSheet = RoutineSheetState.Open(it) },
             onRetry = routines::refresh,
         ),
+        filter = BotFilter(bots.sorted, only, onPick = {
+            only = it
+            draft = draft.copy(botId = null)
+        }),
     )
     RoutineSheets(container, routines, bots.sorted, routineSheet, onSheet = { routineSheet = it })
     if (pickingBot) {
@@ -199,25 +213,46 @@ fun TasksRoute(container: AppContainer, onOpenTask: (String) -> Unit, onBack: ()
         }
     }
     editing?.let { task ->
-        var editTitle by remember(task.id) { mutableStateOf(task.title) }
-        var description by remember(task.id) { mutableStateOf(task.description) }
-        var priority by remember(task.id) { mutableStateOf(task.priority) }
-        Sheet(onDismiss = { editing = null }, title = "Task") {
-            Field(editTitle, { editTitle = it }, label = "Title")
-            Field(description, { description = it }, label = "Notes", singleLine = false, minLines = 2)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                for (option in PRIORITIES) Chip(option.replaceFirstChar { it.uppercase() }, selected = priority == option, onClick = { priority = option })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-                PrimaryButton("Save", enabled = editTitle.isNotBlank(), onClick = {
-                    editing = null
-                    resource.act("Could not save the task.") { container.api.updateTask(task.id, title = editTitle.trim(), description = description.trim(), priority = priority) }
-                })
-                SecondaryButton("Delete", destructive = true, onClick = {
-                    editing = null
-                    resource.act("Could not delete the task.") { container.api.deleteTask(task.id) }
-                })
-            }
+        TaskEditSheet(
+            task = task,
+            onSave = { title, description, priority ->
+                editing = null
+                resource.act("Could not save the task.") { container.api.updateTask(task.id, title = title, description = description, priority = priority) }
+            },
+            onDelete = {
+                editing = null
+                resource.act("Could not delete the task.") { container.api.deleteTask(task.id) }
+            },
+            onDismiss = { editing = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TaskEditSheet(
+    task: OwnerTask,
+    onSave: (title: String, description: String, priority: String) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var editTitle by remember(task.id) { mutableStateOf(task.title) }
+    var description by remember(task.id) { mutableStateOf(task.description) }
+    var priority by remember(task.id) { mutableStateOf(task.priority) }
+    var confirmDelete by remember(task.id) { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDeleteTask(task, onConfirm = onDelete, onDismiss = { confirmDelete = false })
+        return
+    }
+    Sheet(onDismiss = onDismiss, title = "Task") {
+        Field(editTitle, { editTitle = it }, label = "Title")
+        Field(description, { description = it }, label = "Notes", singleLine = false, minLines = 2)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+            for (option in PRIORITIES) Chip(option.replaceFirstChar { it.uppercase() }, selected = priority == option, onClick = { priority = option })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
+            PrimaryButton("Save", enabled = editTitle.isNotBlank(), onClick = { onSave(editTitle.trim(), description.trim(), priority) })
+            SecondaryButton("Delete", destructive = true, onClick = { confirmDelete = true })
         }
     }
 }
@@ -241,21 +276,35 @@ fun TasksScreen(
     actions: TaskListActions,
     routines: Loadable<List<Routine>>,
     routineActions: RoutineListActions,
+    filter: BotFilter = BotFilter(),
 ) {
+    val only = filter.only?.takeIf { id -> filter.bots.any { it.id == id } }
     ScreenScaffold(title = "Tasks", onBack = actions.onBack) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(horizontal = S.lg, vertical = S.sm), horizontalArrangement = Arrangement.spacedBy(S.sm)) {
                 for (option in TasksTab.entries) Chip(option.label, selected = tab == option, onClick = { onTabChange(option) })
             }
+            if (filter.bots.size > 1) BotFilterRow(filter.bots, only, filter.onPick)
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    TasksTab.Scheduled -> ScheduledList(routines, routineActions)
-                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == "done" }, actions) }
-                    TasksTab.Open -> LoadableContent(state, actions.onRetry) { tasks -> OpenList(tasks, waits, actions) }
+                    TasksTab.Scheduled -> ScheduledList(routines.map { list -> list.filter { only == null || it.botId == only } }, routineActions)
+                    TasksTab.Done -> LoadableContent(state, actions.onRetry) { tasks -> DoneList(tasks.filter { it.state == "done" && (only == null || it.botId == only) }, actions) }
+                    TasksTab.Open -> LoadableContent(state, actions.onRetry) { tasks -> OpenList(tasks.filter { only == null || it.botId == only }, waits, actions) }
                 }
             }
             if (tab == TasksTab.Open) HandOverBox(draft, botName, actions)
         }
+    }
+}
+
+@Composable
+private fun BotFilterRow(bots: List<BotListEntry>, only: String?, onPick: (String?) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = S.lg, end = S.lg, bottom = S.sm).semantics { contentDescription = "Show one bot" },
+        horizontalArrangement = Arrangement.spacedBy(S.sm),
+    ) {
+        Chip("All bots", selected = only == null, onClick = { onPick(null) })
+        for (bot in bots) Chip(bot.name, selected = only == bot.id, onClick = { onPick(bot.id) })
     }
 }
 
@@ -312,6 +361,7 @@ private fun WaitCard(task: OwnerTask, wait: TaskWait, actions: TaskListActions) 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListActions) {
     Column(
@@ -325,13 +375,15 @@ private fun HandOverBox(draft: TaskDraft, botName: String?, actions: TaskListAct
             singleLine = false,
             maxLines = 4,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalAlignment = Alignment.CenterVertically) {
-            Chip(botName ?: "Pick a bot for me", onClick = actions.onPickBot, selected = botName != null)
-            Chip("Keep watching", onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) }, selected = draft.watch)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+            val whole = Modifier.width(IntrinsicSize.Max)
+            Chip(botName ?: "Pick a bot for me", onClick = actions.onPickBot, selected = botName != null, modifier = whole)
+            Chip("Keep watching", onClick = { actions.onDraftChange(draft.copy(watch = !draft.watch)) }, selected = draft.watch, modifier = whole)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton(if (draft.watch) "Watch" else "Hand over", onClick = actions.onHandOver, enabled = draft.text.isNotBlank())
-            SecondaryButton("Add as my own to-do", onClick = actions.onAddOwn, enabled = draft.text.isNotBlank() && !draft.watch)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
+            val whole = Modifier.width(IntrinsicSize.Max)
+            PrimaryButton(if (draft.watch) "Watch" else "Hand over", onClick = actions.onHandOver, enabled = draft.text.isNotBlank(), modifier = whole)
+            SecondaryButton("Add as my own to-do", onClick = actions.onAddOwn, enabled = draft.text.isNotBlank() && !draft.watch, modifier = whole)
         }
     }
 }

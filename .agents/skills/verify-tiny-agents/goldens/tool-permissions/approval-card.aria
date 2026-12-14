@@ -1,34 +1,25 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
-  - region "Active":
-    - heading "Active" [level=2]:
-      - button "Active" [expanded]
-    - paragraph: Needs you
-    - list "Needs you":
+      - text: Home 1
+    - link "Artifacts":
+      - /url: /artifacts
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
       - listitem:
         - link "Perm Bot fixed, 1 awaiting approval":
           - /url: /chats/<id1>
           - text: Perm Bot fixed 1
         - button "Perm Bot fixed actions"
-  - region "Bots":
-    - heading "Bots" [level=2]:
-      - button "Bots" [expanded]
-    - button "New bot"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Perm Bot fixed menu" [level=1]:
     - button "Perm Bot fixed menu": Perm Bot fixed
@@ -39,8 +30,7 @@
       - paragraph: /browse 1 deny fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Searched tools “browser_snapshot”"
-      - text: Perm Bot fixed wants to read the page
+      - text: "Perm Bot fixed wants to use the browser: “return await page.snapshot();”"
       - paragraph: Nothing runs until you answer.
       - button "Deny"
       - button "Approve"
@@ -48,12 +38,8 @@
       - button "Allow for every bot"
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Perm Bot fixed"
-  - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
+  - button "Add files"
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops
-- region "Notifications alt+T":
-  - list:
-    - listitem: Bot updated
+- region "Notifications alt+T"

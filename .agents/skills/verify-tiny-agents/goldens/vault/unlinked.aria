@@ -1,25 +1,19 @@
 # http://localhost:<port>/vault
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Vault" [level=1]
   - text: Logins, cards and API keys your bots use without ever seeing them.
@@ -68,5 +62,7 @@
 - region "Notifications alt+T":
   - list:
     - listitem: Unlinked
+    - listitem: Saved
+    - listitem: Saved
     - listitem: Saved
     - listitem: Saved

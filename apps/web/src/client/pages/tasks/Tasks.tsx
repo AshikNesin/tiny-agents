@@ -87,7 +87,18 @@ export function Tasks() {
   const mutations = useTaskMutations();
   const allBots = useBotsStore((s) => s.bots);
   const bots = useMemo(() => chatBots(allBots, true), [allBots]);
-  const [tab, setTab] = useState<Tab>(() => tabOf(params.get("tab")));
+  const tab = tabOf(params.get("tab"));
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
+  const setTab = (next: Tab) => setParam("tab", next === "inbox" ? null : next);
   const [text, setText] = useState("");
   const [botId, setBotId] = useState(ANY_BOT);
   const [busy, setBusy] = useState(false);
@@ -304,9 +315,7 @@ export function Tasks() {
           className="flex-wrap"
           aria-label="Show one bot"
           value={only ?? ALL_BOTS}
-          onValueChange={(value) =>
-            setParams(value && value !== ALL_BOTS ? { bot: value } : {}, { replace: true })
-          }
+          onValueChange={(value) => setParam("bot", value && value !== ALL_BOTS ? value : null)}
         >
           {[{ id: ALL_BOTS, name: "All bots" }, ...bots].map((bot) => (
             <ToggleGroupItem key={bot.id} value={bot.id} className="px-2.5">
@@ -463,9 +472,7 @@ function InboxItem({
     return (
       <>
         <TaskRow task={row.task} onOpen={onOpen} onToggle={onToggle} />
-        <li className="list-none">
-          <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
-        </li>
+        <TaskWaitsInPlace task={row.task} onChanged={onChanged} />
       </>
     );
   }
@@ -485,7 +492,7 @@ function InboxItem({
           icon: Code2,
           title: row.thread.title,
           line: statusLine(row.thread),
-          where: "Code",
+          where: "Code run",
         };
   return (
     <li>

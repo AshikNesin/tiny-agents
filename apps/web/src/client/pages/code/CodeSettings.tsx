@@ -286,11 +286,13 @@ function AddProject({ harnesses, onChange }: { harnesses: HarnessInfo[]; onChang
   );
 }
 
+const THIS_PAGE = / in Settings, Projects, Outside workers/g;
+
 function workerState(status: HarnessInfo["status"]): string {
   if (status.state === "connected") return "Connected";
   if (status.state === "connecting") return "Checking…";
   if (status.state === "reconnecting") return "Reconnecting…";
-  return status.detail ?? "Not set up";
+  return status.detail?.replace(THIS_PAGE, " below") ?? "Not set up";
 }
 
 function OutsideWorkers({ harnesses }: { harnesses: HarnessInfo[] }) {

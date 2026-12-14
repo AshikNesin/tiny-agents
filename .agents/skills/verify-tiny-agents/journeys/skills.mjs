@@ -124,7 +124,7 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
 
   await step("list shows the skill with its bot count; search filters", async () => {
     await page.goto("/skills");
-    const row = page.getByRole("button", { name: new RegExp(`^${name}\\b`) });
+    const row = page.getByRole("link", { name: new RegExp(`^${name}\\b`) });
     await expect(row).toBeVisible();
     const users = (await api.get(`/skills/${skillId}`)).botIds.length;
     await expect(row).toContainText(`used by ${users} bot${users === 1 ? "" : "s"}`);
@@ -173,15 +173,15 @@ await journey("skills", async ({ page, step, proof, cleanup, api, stamp }) => {
   });
 
   await step("delete warns about the bot that uses it, then deletes", async () => {
-    await page.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+    await page.getByRole("link", { name: new RegExp(`^${name}\\b`) }).click();
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Delete" }).click();
-    const dialog = page.getByRole("dialog", { name: "Delete skill?" });
+    const dialog = page.getByRole("alertdialog", { name: "Delete skill?" });
     await expect(dialog).toContainText(/\d+ bots? uses?/);
     await dialog.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.getByText("Skill deleted")).toBeVisible();
     await expect(page).toHaveURL(/\/skills$/);
-    await expect(page.getByRole("button", { name: new RegExp(`^${name}\\b`) })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: new RegExp(`^${name}\\b`) })).toHaveCount(0);
     expect(await skillByName(name)).toBeUndefined();
     expect((await api.get(`/bots/${botId}`)).skillIds).not.toContain(skillId);
   });

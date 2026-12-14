@@ -16,7 +16,7 @@ import type {
   RoutineWithPreview,
 } from "../../../apps/web/src/shared/api/routines";
 import { FIXED_NOW } from "../../test-clock";
-import { fakeApi } from "../fakes/api";
+import { ApiFailure, fakeApi } from "../fakes/api";
 import { AppQueryProvider } from "../query-provider";
 
 let api: ReturnType<typeof fakeApi>;
@@ -413,6 +413,43 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     expect(screen.queryByText("running")).toBeNull();
   });
 
+  it("shows a run that failed to start, without a reload", async () => {
+    const failed: RoutineRun = {
+      ...run,
+      id: "run2",
+      status: "failed",
+      output: null,
+      error: "The check URL could not be fetched",
+    };
+    api.get("/routines", () => [routine]);
+    api.get("/routines/runs/recent", (): RoutineRuns => ({
+      runs: api.sent("POST", "/routines/r1/run").length > 0 ? [failed, run] : [run],
+    }));
+    api.post("/routines/:id/run", () => {
+      throw new ApiFailure(409, "Not started: The check URL could not be fetched");
+    });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: /run now/i }));
+
+    expect(
+      await screen.findByText("Not started: The check URL could not be fetched"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("failed")).toBeInTheDocument();
+  });
+
+  it("calls it a schedule in the editor and its toasts", async () => {
+    loadPage();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    mount();
+    await user.click(await screen.findByRole("button", { name: /new schedule/i }));
+    expect(await screen.findByRole("dialog", { name: "New schedule" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Prompt"), "say the thing");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("Schedule created")).toBeInTheDocument();
+  });
+
   it("deletes a schedule once the owner confirms", async () => {
     loadPage();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
@@ -424,7 +461,7 @@ describe("Scheduled work on Home", { timeout: 15_000 }, () => {
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(api.sent("DELETE", "/routines/r1")).toHaveLength(1));
-    expect(await screen.findByText("Routine deleted")).toBeInTheDocument();
+    expect(await screen.findByText("Schedule deleted")).toBeInTheDocument();
   });
 
   it("clears an unsaved new routine when the editor is opened again", async () => {

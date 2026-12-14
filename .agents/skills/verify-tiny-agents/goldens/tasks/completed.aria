@@ -1,41 +1,35 @@
-# http://localhost:<port>/tasks
+# http://localhost:<port>/tasks?tab=done
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
-  - heading "Tasks" [level=1]
-  - text: Your to-dos. Bots can manage these from chat too.
+  - heading "Home" [level=1]
+  - text: Hand work to your bots and see what needs you.
+  - textbox "What do you want done?"
+  - combobox "Who takes it": Pick a bot for me
+  - button "Keep watching"
+  - button "Add as my own to-do" [disabled]
+  - button "Hand over" [disabled]
   - tablist "Task filters":
-    - tab "Today0"
-    - tab "Upcoming0"
-    - tab "Completed1" [selected]
+    - tab "Inbox 0"
+    - tab "Scheduled 0"
+    - tab "Done 1" [selected]
   - list:
     - listitem:
       - button "Mark \"Verify task fixed\" as not done"
-      - button "Verify task fixed Today notes fixed Done a few seconds ago":
-        - paragraph: Verify task fixed
-        - text: Today notes fixed Done a few seconds ago
+      - button "Verify task fixed notes fixed Done a few seconds ago"
 - region "Notifications alt+T":
   - list:
-    - listitem:
-      - text: Task completed Verify task fixed
-      - button "Undo"
     - listitem: Task saved

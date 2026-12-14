@@ -80,7 +80,16 @@ data class TaskHandOver(val task: OwnerTask, val routed: String, val alternative
     }
 }
 
-data class TaskMessage(val id: String, val fromOwner: Boolean, val text: String, val failed: Boolean, val tools: List<String>) {
+data class WatchPrompt(val kind: String, val body: String?)
+
+data class TaskMessage(
+    val id: String,
+    val fromOwner: Boolean,
+    val text: String,
+    val failed: Boolean,
+    val tools: List<String>,
+    val watch: WatchPrompt? = null,
+) {
     companion object {
         fun from(json: JSONObject): TaskMessage {
             val failed = json.bool("failed")
@@ -91,6 +100,7 @@ data class TaskMessage(val id: String, val fromOwner: Boolean, val text: String,
                 text = if (failed && text.isBlank()) json.stringOrNull("error") ?: "The model failed." else text,
                 failed = failed,
                 tools = json.arr("tools").strings(),
+                watch = json.objOrNull("watch")?.let { WatchPrompt(it.string("kind"), it.stringOrNull("body")) },
             )
         }
     }
@@ -122,3 +132,11 @@ data class TaskThread(val messages: List<TaskMessage>, val waits: List<TaskWait>
         )
     }
 }
+
+data class WatchHookStatus(val exists: Boolean, val madeAt: Long?) {
+    companion object {
+        fun from(json: JSONObject) = WatchHookStatus(json.bool("exists"), json.instantOrNull("madeAt"))
+    }
+}
+
+data class MadeWatchHook(val url: String, val madeAt: Long)

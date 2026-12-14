@@ -69,7 +69,10 @@ export async function sendTurn(
   trigger: RunTrigger,
 ): Promise<{ status: "accepted" | "queued" }> {
   return withSendLock(threadId, async (target, lock) => {
-    if (!target) throw Boom.notFound("No harness serves this thread");
+    if (!target)
+      throw Boom.notFound(
+        "This code run is not here: the link may be wrong, or its coding agent is not connected",
+      );
     return sendLocked(lock, target, input, trigger);
   });
 }

@@ -25,7 +25,13 @@ const TRIP = {
 let api: ReturnType<typeof fakeApi>;
 
 function Where() {
-  return <output data-testid="where">{useLocation().pathname}</output>;
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <output data-testid="where">{pathname}</output>
+      <output data-testid="search">{search}</output>
+    </>
+  );
 }
 
 function renderShell(role: "owner" | "guest") {
@@ -120,5 +126,40 @@ describe("past chats in the command palette", () => {
     await user.paste("goa");
     expect(await screen.findByText("No results found.")).toBeInTheDocument();
     expect(api.sent("GET", "/bots/trip-bot/chats")).toHaveLength(0);
+  });
+});
+
+describe("the Scheduled tab in the command palette", () => {
+  it("takes the owner to Home's Scheduled tab", async () => {
+    const user = userEvent.setup();
+    renderShell("owner");
+    const input = await openPalette();
+
+    await user.click(input);
+    await user.paste("sched");
+    await user.click(await screen.findByRole("option", { name: "Scheduled" }));
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/tasks");
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=scheduled");
+  });
+});
+
+describe("bots in the command palette", () => {
+  it("tells a bot named Home apart from the Home page", async () => {
+    const home = { ...TRIP, id: "home-bot", name: "Home" } as BotListEntry;
+    api.get("/bots", () => [home]);
+    useBotsStore.setState({ bots: [home] });
+    const user = userEvent.setup();
+    renderShell("owner");
+    const input = await openPalette();
+
+    await user.click(input);
+    await user.paste("home");
+    const listbox = await screen.findByRole("listbox");
+    const chat = await within(listbox).findByRole("option", { name: "Chat with Home" });
+    expect(await within(listbox).findAllByRole("option", { name: "Home" })).toHaveLength(1);
+    await user.click(chat);
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/chats/home-bot");
   });
 });

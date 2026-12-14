@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArchiveRestore, Pencil, Send, Square, SquareTerminal, X } from "lucide-react";
 import { Button, monoClass } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
+import { isDialogOpen, isEditable, useHotkey } from "@groot/ui/hotkeys";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -219,6 +220,16 @@ export function ThreadView({
 
   const stopAgent = state.stop;
   const stop = useCallback(() => void stopAgent(), [stopAgent]);
+  useHotkey(
+    "escape",
+    () => {
+      if (isDialogOpen()) return;
+      const active = document.activeElement;
+      if (isEditable(active)) return (active as HTMLElement).blur();
+      stop();
+    },
+    { inFields: true, enabled: working && caps.turns.interrupt },
+  );
   const reload = state.reload;
   const toggleArchive = useCallback(
     () =>

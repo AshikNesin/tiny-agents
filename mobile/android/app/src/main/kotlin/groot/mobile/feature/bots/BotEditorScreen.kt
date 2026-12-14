@@ -194,7 +194,7 @@ fun BotEditor(data: BotEditorData, bots: BotsState, onSave: (BotDraft) -> Unit, 
     if (confirmDelete && bot != null) {
         ConfirmDialog(
             title = "Delete ${bot.name}?",
-            text = "Its chats, memory and routines go with it. This cannot be undone.",
+            text = "Its chats, memory and schedules go with it. This cannot be undone.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {

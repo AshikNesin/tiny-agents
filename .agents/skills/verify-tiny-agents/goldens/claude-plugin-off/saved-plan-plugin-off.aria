@@ -1,7 +1,7 @@
 # http://localhost:<port>/settings/models
 - main:
   - link "Back to tiny-agents":
-    - /url: /chats
+    - /url: /
   - button "Search (⌘K)"
   - complementary:
     - combobox "Search settings"
@@ -17,6 +17,9 @@
         - listitem:
           - link "Security":
             - /url: /settings/security
+        - listitem:
+          - link "MCP":
+            - /url: /settings/mcp
       - text: App
       - list:
         - listitem:
@@ -25,9 +28,6 @@
         - listitem:
           - link "Features":
             - /url: /settings/features
-        - listitem:
-          - link "Tools":
-            - /url: /settings/tools
         - listitem:
           - link "Notifications":
             - /url: /settings/notifications
@@ -43,6 +43,14 @@
         - listitem:
           - link "Updates":
             - /url: /settings/updates
+      - text: Code
+      - list:
+        - listitem:
+          - link "Projects":
+            - /url: /settings/projects
+        - listitem:
+          - link "GitHub":
+            - /url: /settings/github
   - main:
     - heading "Models" [level=1]
     - text: Provider accounts, their models and the default models.
@@ -69,8 +77,8 @@
     - heading "Default models" [level=3]
     - text: Which model each feature uses. Unset ones follow their fallback. New bots Pre-selected in New bot, and used by bots without a model.
     - button "New bots": Faux / Test Model (faux) (fallback)
-    - text: "New Code threads Where the native coding agent starts. Unset: the New bots model on pi."
-    - button "New Code threads": Faux / Test Model (faux) (fallback)
+    - text: "Code runs Where the native coding agent starts. Unset: the New bots model on pi."
+    - button "Code runs": Faux / Test Model (faux) (fallback)
     - text: "Memory capture Unset: the bot's own model on pi, else the default."
     - button "Memory capture": Faux / Test Model (faux) (fallback)
     - text: "Past chat titles Unset: the bot's own model on pi, else the default."

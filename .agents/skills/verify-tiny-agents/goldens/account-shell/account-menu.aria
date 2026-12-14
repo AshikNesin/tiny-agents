@@ -1,11 +1,13 @@
 # http://localhost:<port>/chats
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -15,6 +17,7 @@
   - menu "Account and navigation":
     - menuitem "Log out"
     - separator
+    - menuitem "Browser"
     - menuitem "Skills"
     - menuitem "Memory"
     - menuitem "Connections"
@@ -22,16 +25,8 @@
     - menuitem "Settings"
     - separator
     - menuitem "Send feedback"
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
-  - heading "Create your first bot" [level=2]
-  - paragraph: Every contact here is an AI agent you chat with. Pick a persona and a model, and it remembers the whole conversation.
+  - paragraph: No bots yet
+  - paragraph: A bot is an AI agent you chat with and hand work to. Give it a name and instructions; it takes tasks from Home and remembers the whole conversation.
   - button "Create your first bot"
 - region "Notifications alt+T"

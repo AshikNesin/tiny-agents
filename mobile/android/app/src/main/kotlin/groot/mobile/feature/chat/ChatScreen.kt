@@ -336,7 +336,7 @@ private fun ChatNotices(view: ChatView, canAnswer: Boolean, guest: Boolean, onOp
         NoticePill(text = "No model can run right now. Set one up in the web app under Settings, Models.")
     }
     if (view.yolo) {
-        NoticePill(icon = true, text = "YOLO mode: tools run without asking", action = if (guest) null else "Turn off", onAction = onYoloOff)
+        NoticePill(icon = true, text = "Tools in this chat run without asking you", action = if (guest) null else "Ask first", onAction = onYoloOff)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {
         if (guest && browserInUse(view.messages)) NoticePill(text = "Browser is live", dot = Accents.success, action = "Watch", onAction = { onOpenLive("browser") })

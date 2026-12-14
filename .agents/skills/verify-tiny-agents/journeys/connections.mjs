@@ -393,7 +393,7 @@ await journey("connections", async ({ page, step, proof, cleanup, api, stamp }) 
   await step("remove warns about the bot, removes, uninstalls the tools", async () => {
     await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
     await page.getByRole("button", { name: "Remove" }).click();
-    const dialog = page.getByRole("dialog", { name: "Remove connection?" });
+    const dialog = page.getByRole("alertdialog", { name: "Remove connection?" });
     await expect(dialog).toContainText("1 bot will lose these tools");
     await dialog.getByRole("button", { name: "Remove", exact: true }).click();
     await confirmIfAsked(page.getByText("Connection removed"));

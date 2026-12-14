@@ -1,11 +1,13 @@
 # http://localhost:<port>/chats/<id1>/history/<id2>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -16,14 +18,6 @@
           - /url: /chats/<id1>
         - button "Verify Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - button "Back to current chat"
   - heading "Verify Bot fixed hello fixed" [level=1]
@@ -47,13 +41,30 @@
       - button "Copy message"
       - time: 06:30 AM
       - button "Asked you 3 questions dismissed by you"
-      - paragraph: "Echo: The owner dismissed these"
       - paragraph: Stopped
-      - button "Copy message"
-      - time: 06:30 AM
   - button "Jump to the latest message": Scroll to end
   - paragraph: Past chat · hello fixed
-  - paragraph: Nov 6 · 7 messages · ended when you started a new chat
+  - paragraph: Nov 6 · 7 messages
   - button "Current chat"
   - button "Continue this chat"
 - region "Notifications alt+T"
+- dialog "Command menu":
+  - heading "Command menu" [level=2]
+  - paragraph: Search for a command to run.
+  - combobox "Type a command or search…" [expanded]: hello fixed
+  - tablist "Filter results":
+    - tab "All" [selected]
+    - tab "Actions"
+    - tab "Bots"
+    - tab "Past chats"
+    - tab "Navigation"
+    - tab "Settings"
+    - tab "Theme"
+    - tab "Account"
+  - listbox:
+    - group "Past chats":
+      - text: Past chats
+      - option "hello fixed Verify Bot fixed · Nov 6" [selected]
+      - option "hello fixed Verify Bot fixed · Nov 6"
+      - option "hello fixed Verify Bot fixed · Nov 6"
+  - text: Select ↑ ↓ Tabs ← → Close Esc hello fixed ↵

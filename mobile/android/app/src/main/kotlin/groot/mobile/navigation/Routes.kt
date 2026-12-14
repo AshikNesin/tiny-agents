@@ -18,6 +18,9 @@ object Routes {
 
     const val TERMINAL = "terminal"
     const val TASKS = "tasks"
+    const val TASKS_TAB = "tasks?tab={tab}&bot={bot}"
+    const val SCHEDULED_TAB = "scheduled"
+    const val DONE_TAB = "done"
     const val TASK = "tasks/{taskId}"
     const val SKILLS = "skills"
     const val MEMORY = "memory?botId={botId}"
@@ -38,6 +41,10 @@ object Routes {
     fun liveBot(surface: String, botId: String) = "live/$surface/bot/${Uri.encode(botId)}"
     fun livePage(surface: String) = "live/$surface"
     fun liveProfile(surface: String, profile: String) = "live/$surface/profile/${Uri.encode(profile)}"
+    fun tasks(tab: String? = null, bot: String? = null): String {
+        val query = listOfNotNull(tab?.let { "tab=${Uri.encode(it)}" }, bot?.let { "bot=${Uri.encode(it)}" })
+        return if (query.isEmpty()) TASKS else "$TASKS?${query.joinToString("&")}"
+    }
     fun task(taskId: String) = "tasks/${Uri.encode(taskId)}"
     fun codeThread(threadId: String) = "code/thread/${Uri.encode(threadId)}"
     fun codeChanges(threadId: String) = "code/thread/${Uri.encode(threadId)}/changes"

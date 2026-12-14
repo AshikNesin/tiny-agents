@@ -55,6 +55,22 @@ describe("notifications routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("name scheduled work a schedule, as the app does", async () => {
+    const res = await api<{ events: { event: string; label: string; description: string }[] }>(
+      app,
+      "/api/v1/notifications/settings",
+      { token },
+    );
+    const scheduled = res.body.data!.events.filter((e) => e.event.startsWith("routine."));
+    expect(scheduled.map(({ label, description }) => [label, description])).toEqual([
+      [
+        "Schedule messages",
+        "A quiet push with what a schedule sent you. Runs with nothing new send none.",
+      ],
+      ["Schedule went wrong", "A schedule started going wrong, needs you, or was paused."],
+    ]);
+  });
+
   it("read defaults and the app's events", async () => {
     const res = await api<SettingsBody>(app, "/api/v1/notifications/settings", { token });
     expect(res.status).toBe(200);

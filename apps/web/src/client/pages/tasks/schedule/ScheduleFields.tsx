@@ -108,7 +108,7 @@ export function ScheduleFields({
       {form.kind === "manual" && (
         <p className="text-xs text-muted-foreground">
           No clock: runs when you press Run now, or when its webhook URL gets a POST (save, then use
-          Webhook URL on the routine).
+          Webhook URL on its card).
         </p>
       )}
       {form.kind === "cron" && (

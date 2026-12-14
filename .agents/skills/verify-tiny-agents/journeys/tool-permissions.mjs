@@ -7,17 +7,16 @@ import { journey, expect, caps } from "../scripts/lib.mjs";
 await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stamp }) => {
   const name = `Perm Bot ${stamp}`;
   const composer = page.getByPlaceholder(`Message ${name}`, { exact: true });
-  const card = page.getByText(`${name} wants to read the page`);
+  const card = page.getByText(`${name} wants to use the browser`);
   let botId;
 
   const send = async (text) => {
     await composer.fill(text);
     await composer.press("Enter");
   };
-  const permission = async () =>
-    (await api.get(`/bots/${botId}`)).toolPermissions?.browser_snapshot;
+  const permission = async () => (await api.get(`/bots/${botId}`)).toolPermissions?.browser_run;
   const setPermission = async (value) => {
-    await api.patch(`/bots/${botId}`, { toolPermissions: { browser_snapshot: value } });
+    await api.patch(`/bots/${botId}`, { toolPermissions: { browser_run: value } });
     await expect.poll(permission).toBe(value);
   };
   const settled = () =>
@@ -36,7 +35,7 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await expect(composer).toBeVisible({ timeout: 15_000 });
   });
 
-  await step("setup: set Read the page (browser_snapshot) to Ask through the API", async () => {
+  await step("setup: set Use the browser (browser_run) to Ask through the API", async () => {
     await setPermission("ask");
   });
 
@@ -49,11 +48,11 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
   await step("Deny: the card goes, the call is refused and the bot replies", async () => {
     await page.getByRole("button", { name: "Deny", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.getByText(/owner denied this browser_snapshot call/).first()).toBeVisible({
+    await expect(page.getByText(/owner denied this browser_run call/).first()).toBeVisible({
       timeout: 30_000,
     });
     await expect(
-      page.getByRole("button", { name: /^Used Browser \(2 actions\) · 1 failed/ }),
+      page.getByRole("button", { name: /^Used the browser\b[^·]*· 1 failed/ }),
     ).toBeVisible();
     await settled();
     expect(await permission()).toBe("ask");
@@ -74,7 +73,7 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
       ? /^Echo: fetch failed$/
       : /No browser is installed on the server|Could not read the version of \S*chrome/;
     const succeeded = page.getByRole("button", {
-      name: /^Used Browser \(2 actions\)(?! · \d+ failed)/,
+      name: /^Used the browser\b(?![^·]*· \d+ failed)/,
     });
     await expect(page.getByText(ran).or(succeeded).first()).toBeVisible({
       timeout: 30_000,
@@ -102,7 +101,7 @@ await journey("tool-permissions", async ({ page, step, proof, cleanup, api, stam
     await setPermission("off");
     await send(`/browse 1 off ${stamp}`);
     await expect(page.getByText(`/browse 1 off ${stamp}`).first()).toBeVisible();
-    await expect(page.getByText(/Tool browser_snapshot is not available/).first()).toBeVisible({
+    await expect(page.getByText(/Unknown tool "browser_run"/).first()).toBeVisible({
       timeout: 30_000,
     });
     await settled();

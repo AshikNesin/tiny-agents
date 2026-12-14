@@ -1,11 +1,13 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -14,17 +16,8 @@
       - listitem:
         - link "Builder Bot fixed":
           - /url: /chats/<id1>
-          - text: "Builder Bot fixed Echo: The owner denied this create_bot call. Do not retry it unless asked. now"
         - button "Builder Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Builder Bot fixed menu" [level=1]:
     - button "Builder Bot fixed menu": Builder Bot fixed
@@ -37,17 +30,14 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Used Bot builder (2 actions) · 1 failed" [expanded]
-      - button "Searched tools create_bot <duration>"
+      - button "Created bot “Built Bot fixed” · 1 failed" [expanded]
       - button "Created bot Built Bot fixed denied by you <duration>"
       - paragraph: "Echo: The owner denied this create_bot call. Do not retry it unless asked."
       - button "Copy message"
       - time: 06:30 AM
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Builder Bot fixed"
-  - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
+  - button "Add files"
   - button "Voice input"
   - button "Send message" [disabled]
 - region "Notifications alt+T"

@@ -4,7 +4,7 @@ This is the way an owner builds a working agent: create a bot, give it a skill, 
 
 ## Sub-features
 
-- `wf-bot`: a bot created from `New bot` with the default `Test Model (faux)`.
+- `wf-bot`: a bot created from `New bot` (name only: the one-form dialog has no model picker), on the default model `Test Model (faux)`.
 - `wf-skill`: a skill created from `New skill` and attached with checkbox `Use <skill> with <bot>`.
 - `wf-vault-key`: a local vault `API key`; saving it needs no step-up. Its handle is taken from the name. Under `Activity`, the item later shows `used · mcp` with target `mcp:<slug>`.
 - `wf-connection`: an `Add connection` with `API key or header`. A key typed into the dialog is refused by the server (`Test failed`, status `error`). Once the header points at the vault item, `Reconnect` connects and lists the tools. Neither the page nor the API ever contains the key.
@@ -32,9 +32,9 @@ Preconditions:
 - **Connection.** `Connections` → `Add connection`: Name `WF MCP <stamp>`, the URL, `API key or header`, `Secret` set to a typed key → `Test connection` → `Test failed` (the console logs a 400 for this) → `Save` → toast `Connection added`, and the status polls to `error`. API only: `PATCH /connections/<id> { secretRef: <handle> }`. Then reload → `Reconnect` → toast `Reconnect started`; the status polls to `connected`, the server saw the vault value, the API row shows `hasSecret` and `secretRef`, the links `echo` and `reset` appear, and no read contains the key.
 - **Link.** Check `Use <connection> tools in <bot>`. The connection's `botIds`, the bot's `connectionIds` and the capability `mcp:<slug>` (both tools) all update. The vault item's Activity shows `used · mcp … mcp:<slug>`.
 - **Routine.** Scheduled tab → `New schedule`: the bot, prompt `workflow check <stamp>`, name `wf-routine-<stamp>`, `Time zone` `Asia/Kolkata`, tab `Once`, `Run at` = the next-but-one minute boundary in IST → `Create`. The API shows `action: "ask"`, the zone, `nextRunAt` = the slot and no runs.
-- **Before the slot.** Click `Tasks`: title `Tasks · tiny-agents`, sidebar link named exactly the bot's name, favicon `/favicon.svg`.
-- **Delivered.** Poll `GET /routines/<id>/runs` until it returns `[schedule:delivered]`, for up to (time left until the slot) + 150 s; output `Echo: …` with the prompt. The bot list then shows `unread: true, approvals: 0, questions: 0, replying: false` and a preview with the routine's name; the title stays `Tasks · tiny-agents` and the favicon `/favicon.svg`.
-- **Unread, live.** Still on `Tasks`, without a reload, the sidebar link becomes `<bot>, unread` with an `Unread` dot (within 20 s).
+- **Before the slot.** Click `Home` in the Primary navigation: title `Home · tiny-agents`, sidebar link named exactly the bot's name, favicon `/favicon.svg`.
+- **Delivered.** Poll `GET /routines/<id>/runs` until it returns `[schedule:delivered]`, for up to (time left until the slot) + 150 s; output `Echo: …` with the prompt. The bot list then shows `unread: true, approvals: 0, questions: 0, replying: false` and a preview with the routine's name; the title stays `Home · tiny-agents` and the favicon `/favicon.svg`.
+- **Unread, live.** Still on `Home`, without a reload, the sidebar link becomes `<bot>, unread` with an `Unread` dot (within 20 s).
 - **Unread, after a reload.** The link is `<bot>, unread` with the `Unread` dot; title and favicon unchanged.
 - **Chat.** Click the sidebar row: a paragraph with the routine's name, the `Echo: [Routine "…` reply with the prompt and `(Asia/Kolkata)`, no literal `**`, no `routine-runs` card; the bot list polls to `unread: false` and the link is named just the bot.
 - **Signal control.** Send `/ask set up the project` → `question-card`, title `(1) <bot> · tiny-agents`, label `1 question for you`, badged favicon. Answer it (`React`, `Auth`, `Next`, text, `Send answers`): the count and the badge clear.

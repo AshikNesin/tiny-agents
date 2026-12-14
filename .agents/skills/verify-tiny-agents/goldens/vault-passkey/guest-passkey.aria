@@ -1,7 +1,7 @@
 # http://localhost:<port>/settings/security
 - main:
   - link "Back to tiny-agents":
-    - /url: /chats
+    - /url: /
   - button "Search (⌘K)"
   - complementary:
     - combobox "Search settings"

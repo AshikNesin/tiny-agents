@@ -31,6 +31,7 @@ import {
 import type { CreateRoutineDTO, UpdateRoutineDTO } from "./routines.schema";
 import { armRoutine, disarmRoutine, insertRoutine } from "./routines.store";
 import { routinesHost } from "./routines.tick";
+import { routineDeleted } from "../tasks/tasks.work";
 
 const routineWithBot = { bot: { columns: { id: true, name: true } } } as const;
 
@@ -253,6 +254,7 @@ export async function remove(id: string): Promise<void> {
   await findRoutine(id);
   await retireRuns(id, "Routine deleted");
   await db.delete(routines).where(eq(routines.id, id));
+  await routineDeleted(id, new Date());
 }
 
 export async function pause(id: string): Promise<RoutineData> {

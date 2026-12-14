@@ -9,7 +9,7 @@ A user schedules a bot to run once, daily, weekly, on an interval, on a cron, or
 - `routines-card` shows a routine with `<bot> · <schedule>` and `Paused` when disabled; a manual routine reads `Runs when you start it`; after a failed run `Needs attention` and `The last run went wrong. It pauses after 3 in a row.`
 - `routines-run-now` runs immediately (toast `Run started`) and lists a `manual` run under `Recent runs`.
 - `routines-chat-message` an `ask` run's reply, or a `say` run's text, appears in the bot's chat as the bot's message: the routine's name in bold, then the text.
-- `routines-chat-card` a failed or needs-you run shows in the bot's chat as `data-testid=routine-runs` (`<name> · failed · HH:MM` in the viewer's own zone); opened, `routine-run` with `data-status`, the error and a link `Open routines`.
+- `routines-chat-card` a failed or needs-you run shows in the bot's chat as `data-testid=routine-runs` (`<name> · failed · HH:MM` in the viewer's own zone); opened, `routine-run` with `data-status`, the error and a link `Open schedules`.
 - `routines-toggle` pauses/resumes with the switch `Resume <name>` / `Pause <name>`.
 
 ## How to get to it (user POV)
@@ -25,14 +25,14 @@ Preconditions:
 - Setup (API, not under test): a bot `Routine Bot <stamp>` with the default faux model.
 - The journey pins the browser's zone to `America/New_York`, so the editor's prefilled zone is known and differs from the routines' `Asia/Kolkata`.
 
-- **Editor.** `New schedule` → dialog `New routine`; combobox `Bot` → option with the bot name (the listbox is portalled to page level); combobox `Each run` reads `Ask the bot, post its reply`; fill `Name`, `Prompt`; `Time zone` has `America/New_York`; tabs include `Manual`, no `Webhook`. Tab `Interval`, `Interval minutes` `15` → the floor message and `Create` disabled; `Only when this changes` = a URL → `Every 15 minutes`; cleared again.
+- **Editor.** `New schedule` → dialog `New schedule`; combobox `Bot` → option with the bot name (the listbox is portalled to page level); combobox `Each run` reads `Ask the bot, post its reply`; fill `Name`, `Prompt`; `Time zone` has `America/New_York`; tabs include `Manual`, no `Webhook`. Tab `Interval`, `Interval minutes` `15` → the floor message and `Create` disabled; `Only when this changes` = a URL → `Every 15 minutes`; cleared again.
 - **Preview.** `Interval minutes` `90`, `Time zone` `Asia/Kolkata` → `Every 90 minutes` and three list items `<Ddd>, <DD> <Mon> <YYYY>, HH:MM IST`; `Create` enabled. `Cancel` closes the dialog.
 - **Paused card.** Setup: `POST /api/v1/routines` (`interval` 60, `tz: "Asia/Kolkata"`, `enabled: false`); the response has `action: "ask"`. Reload. The card (anchored on switch `Resume <name>`) shows `Routine Bot <stamp> · Every hour` and `Paused`, and no `Messaged you …` line.
 - **Run now.** The card's `Run now` → toast `Run started`. `GET /api/v1/routines/<id>/runs` polls to exactly `[manual:delivered]`; its output is the faux echo of the labelled run prompt: `Echo: [Routine "<name>", … (Asia/Kolkata). The owner started it by hand.] say the thing`. Under `Recent runs` the item shows `sent you a message`, `manual` and the output.
 - **Chat message.** `/chats/<botId>`: a paragraph that is exactly the routine's name (rendered bold, no literal `**`), the `Echo: [Routine "…` paragraph with the prompt, and no `routine-runs` card.
 - **Say.** Setup (API): `action: "say"`, `schedule: { kind: "manual" }`, prompt `Drink water <stamp>`. Its card reads `<bot> · Only when run by hand or by its webhook` and `Runs when you start it`. `Run now` → `[manual:delivered]`, output exactly the text, `conversationId: null`. The chat shows the name and the exact text, no `Echo:`.
 - **Failed run.** Setup (API): a manual routine with `check: { url: "http://127.0.0.1:9/feed" }` (a private address the check refuses). `Run now` → toast `Not started: The check URL could not be fetched…`; the run is `manual` + `failed` with that error. After a reload the card shows `Needs attention` and `The last run went wrong. It pauses after 3 in a row.`; `Recent runs` shows `failed` and the error.
-- **Chat card.** `/chats/<botId>`: exactly one `routine-runs` card, for the failed run: the button contains `failed` and the run's `finishedAt` as `HH:MM` in `America/New_York`. Opened: `routine-run` `data-status=failed`, `run now`, the error, link `Open routines`.
+- **Chat card.** `/chats/<botId>`: exactly one `routine-runs` card, for the failed run: the button contains `failed` and the run's `finishedAt` as `HH:MM` in `America/New_York`. Opened: `routine-run` `data-status=failed`, `run now`, the error, link `Open schedules`.
 - **Proof.** `ta-verify drive $S/journeys/routines.mjs` → `routines/editor-preview`, `routines/run-now`, `routines/chat-line`, `routines/say-line`, `routines/failed-card`.
 
 ## Gotchas

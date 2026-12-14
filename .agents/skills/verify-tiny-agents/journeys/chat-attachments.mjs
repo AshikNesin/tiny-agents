@@ -22,7 +22,7 @@ await journey("chat-attachments", async ({ page, step, proof, cleanup, api, stam
   /** The user path: "+" → "Add files or images" → the OS file chooser. */
   const attach = async (files) => {
     const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "Add files or mention a bot" }).click();
+    await page.getByRole("button", { name: /^Add files/ }).click();
     await page.getByRole("menuitem", { name: /Add files or images/ }).click();
     await (await chooser).setFiles(files);
   };

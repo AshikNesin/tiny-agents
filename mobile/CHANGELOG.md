@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.31.4
+
+### Patch Changes
+
+- A watch's webhook sheet says whether it has a URL and makes a new one only when you ask, and a watch's own checks show as quiet lines in its thread.
+
+## 0.31.3
+
+### Patch Changes
+
+- Android matches the web: schedules are called schedules, a watch's webhook URL has a Copy button and says it is shown once, a task's title stays readable on narrow phones, Tasks can show one bot (also from the bot menu) and keeps its tab and bot, submitting a review returns you to where you were, the drawer shows report previews without markdown marks, and the chat says when tools run without asking.
+
+## 0.31.2
+
+### Patch Changes
+
+- Tasks update live, the menu and drawer show how many tasks need you, deletes ask first, and task, routine and review links open the right screen
+
 ## 0.31.1
 
 ### Patch Changes

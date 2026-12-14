@@ -22,6 +22,7 @@ await journey("claude-plugin-off", async ({ page, step, proof, cleanup, api }) =
     await expect(page.getByRole("option", { name: "Anthropic" })).toBeVisible();
     const kinds = await page.getByRole("option").allTextContents();
     expect(kinds).toEqual([
+      "Detect automatically",
       "Anthropic",
       "OpenAI Chat",
       "OpenAI Responses",

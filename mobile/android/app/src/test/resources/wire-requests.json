@@ -523,7 +523,7 @@
   },
   {
     "body": {},
-    "call": "watchHook",
+    "call": "makeWatchHook",
     "method": "POST",
     "path": "/api/v1/tasks/id1/hook",
     "route": "/api/v1/tasks/:id/hook"

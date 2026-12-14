@@ -1,5 +1,6 @@
 import { SKIP_REPLY, isSkipReply, type ChatMessage, type RoutineRunCard } from "./chat-types";
 import type { OutboxEntry } from "./chat-session";
+import type { WatchPrompt } from "../../shared/api/tasks";
 
 function isHiddenReply(message: ChatMessage): boolean {
   if (isSkipReply(message)) return true;
@@ -13,7 +14,7 @@ function isHiddenReply(message: ChatMessage): boolean {
   );
 }
 
-export type TimelineMessage = ChatMessage & { startedAt?: number };
+export type TimelineMessage = ChatMessage & { startedAt?: number; watch?: WatchPrompt };
 
 export type TimelineItem =
   | {
@@ -51,7 +52,7 @@ function presentQuiet(message: ChatMessage): ChatMessage {
 }
 
 export function chatTimeline(
-  messages: readonly ChatMessage[],
+  messages: readonly TimelineMessage[],
   runs: readonly RoutineRunCard[],
 ): TimelineItem[] {
   const cards = runs

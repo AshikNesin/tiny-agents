@@ -590,6 +590,7 @@ describe("routine notifications", () => {
       title: "⏸️ Morning digest paused",
       message: "Paused after 3 runs in a row went wrong. Last: Needs a Gmail vault login",
       path: "/tasks?tab=scheduled",
+      urlTitle: "Open schedules",
     });
   });
 });

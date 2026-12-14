@@ -161,7 +161,7 @@ function PastChatPaneBody({ bot, chatId }: PastChatPaneProps) {
             </p>
             <p className="text-muted-foreground text-xs">
               {chat
-                ? `${pastChatRange(chat)} · ${messageCountLabel(chat.messageCount)} · ended when you started a new chat`
+                ? `${pastChatRange(chat)} · ${messageCountLabel(chat.messageCount)}`
                 : "Loading…"}
             </p>
           </div>

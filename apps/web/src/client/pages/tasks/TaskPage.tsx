@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Code2, Menu, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Code2, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { useConfirm } from "@groot/ui/primitives";
 import { Button } from "@groot/ui/button";
@@ -24,12 +24,13 @@ import { taskDraftKey } from "../../lib/composer-browser";
 import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
+import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { TaskCode } from "./TaskCode";
 import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import { useTaskOwnerActions } from "./TaskWaits";
 import { WatchHook } from "./WatchHook";
+import { BackHeader } from "./BackHeader";
 import type { OwnerSendOutcome, OwnerSubmission } from "../../store/chats";
-import { useUiStore } from "../../store/ui";
 
 const THREAD = "thread";
 
@@ -93,6 +94,8 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 
   const allBots = useBotsStore((state) => state.bots);
   const others = chatBots(allBots, true).filter((bot) => bot.id !== task.bot?.id);
+  const codes = Boolean(allBots.find((bot) => bot.id === task.bot?.id)?.projectId);
+  const asksWhereCodeRuns = !done && (codes || task.code.length > 0);
   const move = async (botId: string) => {
     try {
       const moved = await mutations.move.mutateAsync({ id: task.id, botId });
@@ -113,12 +116,11 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
   };
 
   const confirm = useConfirm();
-  const setMobileOpen = useUiStore((state) => state.setMobileOpen);
   const remove = async () => {
     const confirmed = await confirm({
       title: `Delete "${task.title}"?`,
       description: task.bot
-        ? "The task and its thread are deleted. Code it started stays in Code."
+        ? "The task and its thread are deleted. Code runs and pull requests it started are kept."
         : "The task is permanently deleted.",
       confirmLabel: "Delete",
       destructive: true,
@@ -135,89 +137,80 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-border flex min-h-13 shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1.5 sm:px-3">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="shrink-0 md:hidden"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open menu"
-        >
-          <Menu />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="shrink-0"
-          aria-label="Back to Home"
-          render={<Link to="/tasks" />}
-        >
-          <ArrowLeft />
-        </Button>
-        <div className="min-w-0 flex-1 px-1">
-          <h1 className="truncate text-sm font-medium">{task.title}</h1>
-          <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-            <MachineStatusBadge status={task.state} labels={taskStateLabels} />
-            {task.bot && (
-              <Link to={`/chats/${task.bot.id}`} className="hover:text-foreground underline">
-                {task.bot.name}
-              </Link>
+      <BackHeader
+        actions={
+          <>
+            {task.bot && others.length > 0 && (
+              <Select value="" onValueChange={(botId: string) => void move(botId)}>
+                <SelectTrigger aria-label="Move to another bot" className="h-8 w-auto text-xs">
+                  <SelectValue placeholder="Move to…" />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  {others.map((bot) => (
+                    <SelectItem key={bot.id} value={bot.id}>
+                      {bot.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-            {task.waitingFor && <span>Waiting on {task.waitingFor}</span>}
+            {task.bot && asksWhereCodeRuns && (
+              <Select
+                value={task.codeEngine}
+                onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}
+              >
+                <SelectTrigger aria-label="Where code runs" className="h-8 w-auto text-xs">
+                  <SelectValue>{ENGINE_LABELS[task.codeEngine]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {CODE_ENGINES.map((engine) => (
+                    <SelectItem key={engine} value={engine}>
+                      {ENGINE_LABELS[engine]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {task.origin === "watch" && <WatchHook taskId={task.id} />}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-destructive"
+              aria-label="Delete task"
+              onClick={() => void remove()}
+            >
+              <Trash2 />
+            </Button>
+            {done ? (
+              <Button variant="outline" size="sm" onClick={() => void setStatus("in_progress")}>
+                <RotateCcw className="size-4" /> Reopen
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => void setStatus("done")}>
+                <Check className="size-4" /> Mark done
+              </Button>
+            )}
+          </>
+        }
+      >
+        <h1 className="truncate text-sm font-medium">{task.title}</h1>
+        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+          <MachineStatusBadge status={task.state} labels={taskStateLabels} />
+          {task.bot && (
+            <Link to={`/chats/${task.bot.id}`} className="hover:text-foreground underline">
+              {task.bot.name}
+            </Link>
+          )}
+          {task.waitingFor && <span>Waiting on {task.waitingFor}</span>}
+          {task.origin === "schedule" ? (
+            <Link to={SCHEDULED_PATH} className="hover:text-foreground underline">
+              {originLine(task)}
+            </Link>
+          ) : (
             <span>{originLine(task)}</span>
-          </p>
-        </div>
-        {task.bot && others.length > 0 && (
-          <Select value="" onValueChange={(botId: string) => void move(botId)}>
-            <SelectTrigger aria-label="Move to another bot" className="h-8 w-auto text-xs">
-              <SelectValue placeholder="Move to…" />
-            </SelectTrigger>
-            <SelectContent position="popper" className="max-h-72">
-              {others.map((bot) => (
-                <SelectItem key={bot.id} value={bot.id}>
-                  {bot.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {task.bot && (
-          <Select
-            value={task.codeEngine}
-            onValueChange={(engine: string) => void setEngine(engine as CodeEngine)}
-          >
-            <SelectTrigger aria-label="Where code runs" className="h-8 w-auto text-xs">
-              <SelectValue>{ENGINE_LABELS[task.codeEngine]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {CODE_ENGINES.map((engine) => (
-                <SelectItem key={engine} value={engine}>
-                  {ENGINE_LABELS[engine]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {task.origin === "watch" && <WatchHook taskId={task.id} />}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-destructive"
-          aria-label="Delete task"
-          onClick={() => void remove()}
-        >
-          <Trash2 />
-        </Button>
-        {done ? (
-          <Button variant="outline" size="sm" onClick={() => void setStatus("in_progress")}>
-            <RotateCcw className="size-4" /> Reopen
-          </Button>
-        ) : (
-          <Button size="sm" onClick={() => void setStatus("done")}>
-            <Check className="size-4" /> Mark done
-          </Button>
-        )}
-      </header>
+          )}
+        </p>
+      </BackHeader>
 
       {task.code.length > 0 && (
         <PaneBar>

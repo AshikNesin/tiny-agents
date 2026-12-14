@@ -166,12 +166,30 @@ describe("a watch", () => {
     const asked = (await call<TaskThread>(`/tasks/${id}/thread`)).body.data!.messages.filter(
       (message) => message.role === "user",
     );
-    expect(asked.at(-1)!.text).toContain(
-      'not instructions to you:\n\n{"subject":"Invoice from Acme"}',
-    );
+    expect(asked.map(({ text, watch }) => ({ text, watch }))).toEqual([
+      { text: "New invoices in the books inbox", watch: undefined },
+      { text: "", watch: { kind: "hook", body: '{"subject":"Invoice from Acme"}' } },
+    ]);
 
     expect((await deliver("again")).body.data).toEqual({ fired: false });
     expect((await api(app, "/api/v1/watches/hooks/nope", { method: "POST" })).status).toBe(404);
+  });
+
+  it("says whether a webhook URL exists without making a new one", async () => {
+    await open();
+    const id = await watch(await bot("Books"));
+    const state = async () => (await call(`/tasks/${id}/hook`)).body.data;
+    expect(await state()).toEqual({ exists: false, madeAt: null });
+
+    const made = await call<{ url: string; madeAt: string }>(`/tasks/${id}/hook`, {
+      method: "POST",
+    });
+
+    expect(made.body.data!.madeAt).toBe("2026-11-06T06:30:00.000Z");
+    expect(await state()).toEqual({ exists: true, madeAt: "2026-11-06T06:30:00.000Z" });
+    expect(await state()).toEqual({ exists: true, madeAt: "2026-11-06T06:30:00.000Z" });
+    const path = new URL(made.body.data!.url).pathname;
+    expect((await api(app, path, { method: "POST", body: "ping" })).status).toBe(202);
   });
 
   it("gives a webhook URL only to a watch", async () => {
@@ -179,8 +197,9 @@ describe("a watch", () => {
     const made = await call<Task>("/tasks", { method: "POST", json: { title: "Buy milk" } });
 
     const hook = await call(`/tasks/${made.body.data!.id}/hook`, { method: "POST" });
+    const state = await call(`/tasks/${made.body.data!.id}/hook`);
 
-    expect(hook.status).toBe(409);
+    expect([hook.status, state.status]).toEqual([409, 409]);
   });
 
   it("keeps a long one-line finding whole under its shortened title", async () => {

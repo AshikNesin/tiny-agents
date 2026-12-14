@@ -165,7 +165,7 @@ fun VaultPolicyForm(
             )
         }
         VaultToggleRow(
-            title = "Use in routines",
+            title = "Use in schedules",
             summary = if (card) {
                 "Cards are never used without you present."
             } else {

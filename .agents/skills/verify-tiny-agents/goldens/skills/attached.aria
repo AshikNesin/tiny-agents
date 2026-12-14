@@ -1,11 +1,13 @@
 # http://localhost:<port>/skills/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -16,14 +18,6 @@
           - /url: /chats/<id2>
         - button "Skill Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - navigation "breadcrumb":
     - list:
@@ -42,12 +36,14 @@
   - textbox "Description": Edited by verify fixed
   - paragraph: Shown when the bot decides whether to load this skill.
   - heading "Used by bots" [level=2]
-  - text: 1 of 1
+  - text: 1 bot
   - paragraph: Every bot
   - paragraph: Bots you make later get it too, including bots shared with guests. Project chats get it only when ticked below.
   - switch "Every bot" [checked]
-  - checkbox "Use verify-skill-fixed with Skill Bot fixed" [checked]
-  - text: Skill Bot fixed
+  - list:
+    - listitem:
+      - checkbox "Use verify-skill-fixed with Skill Bot fixed" [checked]
+      - text: Skill Bot fixed
   - heading "Instructions" [level=3]
   - tablist:
     - tab "Edit" [selected]
@@ -59,4 +55,7 @@
   - heading "Files" [level=2]
   - text: 0 bundled
   - paragraph: No bundled files.
+  - heading "History" [level=2]
+  - text: "revision 2 v2 · You a few seconds ago # Edited heading fixed - first - second v1 · You a few seconds ago # Step one fixed Do the thing."
+  - button "Restore v1"
 - region "Notifications alt+T"

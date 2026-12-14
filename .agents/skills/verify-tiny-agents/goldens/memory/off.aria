@@ -1,11 +1,13 @@
 # http://localhost:<port>/memory
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -16,29 +18,35 @@
           - /url: /chats/<id1>
         - button "Memory Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Memory" [level=1]
-  - text: What each bot remembers about you. Bots learn from chats; you can add, edit, or remove anything.
+  - text: Markdown notes shared across every bot and per bot. Bots learn automatically as you chat; edit anything directly or undo any change.
   - searchbox "Search memories"
-  - region "Memory Bot fixed memories":
+  - button "Export .md"
+  - region "Shared memory":
+    - heading "Shared across all bots" [level=2]
+    - paragraph: Loaded into every bot so you never have to repeat who you are.
+    - button "New shared topic"
+    - text: USER.md 0/1,800
+    - textbox "USER.md":
+      - /placeholder: Who you are, preferences, timezone, communication style, standing rules…
+  - region "Memory Bot fixed memory":
     - heading "Memory Bot fixed" [level=2]
-    - text: 1 memory
-    - button "Add memory"
+    - text: 1 topic
+    - button "Dream" [disabled]
+    - button "New topic"
     - switch "Turn on memory for Memory Bot fixed"
-    - paragraph: Off. This bot no longer learns from chats or uses what it knows.
-    - heading "Preferences1" [level=3]
+    - paragraph: Off. This bot no longer learns from chats or reads memory.
+    - text: MEMORY.md Undo · a few seconds ago 25/3,200
+    - button "History for MEMORY.md": History
+    - textbox "MEMORY.md":
+      - /placeholder: Durable notes and decisions for Memory Bot fixed…
+      - text: "- Prefers green tea fixed"
     - list:
       - listitem:
-        - paragraph: Prefers oolong tea fixed
-        - text: Added manually
-        - button "Edit memory \"Prefers oolong tea fixed\""
-        - button "Delete memory \"Prefers oolong tea fixed\""
+        - button "topics/tea-fixed.md You · a few seconds ago Brews at 80C fixed":
+          - text: topics/tea-fixed.md You · a few seconds ago
+          - paragraph: Brews at 80C fixed
+        - button "History for topics/tea-fixed.md"
+        - button "Delete topics/tea-fixed.md"
 - region "Notifications alt+T"

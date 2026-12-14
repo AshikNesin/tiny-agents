@@ -5,7 +5,7 @@ A bot can propose a change to its own instructions (system prompt). The proposal
 ## Sub-features
 
 - `improve-card` card `<bot> wants to update own instructions: “<start of the change>”`.
-- `improve-deny` Deny: row `Updated own instructions … denied by you`, instructions unchanged.
+- `improve-deny` Deny: row `Updated own instructions <the text> denied by you`, instructions unchanged.
 - `improve-approve` Approve: row `Updated own instructions …`, the text is appended to the system prompt.
 - `improve-always-asks` Always allow does not stop future asks (the tool is Ask (always)).
 - `improve-read-more` proposals over 120 characters fold behind `Read more` / `Read less` (`aria-expanded`).
@@ -31,7 +31,7 @@ Preconditions:
 
 ## Gotchas
 
-- Rows use the done-label `Updated own instructions` even when denied; match `/^Updated own instructions .* denied by you/`.
+- The faux bot calls the tool through `call_tool`; the step row still names the tool itself, as the approval card does; match `/^Updated own instructions .* denied by you/`.
 - The faux bot only triggers on a message that starts with `/improve`, and only in a turn without tool results yet.
 - There is no UI for the `prompt_revisions` history; only the current prompt is observable.
 - A peer or routine turn calling `update_instructions` is refused server-side; the faux model cannot produce that call from a peer delivery, so it is not driven here.

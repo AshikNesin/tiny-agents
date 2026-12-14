@@ -1,11 +1,13 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
@@ -21,14 +23,6 @@
           - /url: /chats/<id2>
         - button "Built Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Builder Bot fixed menu" [level=1]:
     - button "Builder Bot fixed menu": Builder Bot fixed
@@ -39,8 +33,7 @@
       - paragraph: /newbot Built Bot fixed
       - button "Copy message"
       - time: 06:30 AM
-      - button "Used Bot builder (2 actions) · 1 failed" [expanded]
-      - button "Searched tools create_bot <duration>"
+      - button "Created bot “Built Bot fixed” · 1 failed" [expanded]
       - button "Created bot Built Bot fixed denied by you <duration>"
       - paragraph: "Echo: The owner denied this create_bot call. Do not retry it unless asked."
       - button "Copy message"
@@ -50,11 +43,10 @@
       - button "Edit this message"
       - button "Run this again"
       - time: 06:30 AM
-      - button "Used Bot builder (2 actions)" [expanded]
-      - button "Searched tools create_bot <duration>"
+      - button "Created bot “Built Bot fixed”" [expanded]
       - button "Created bot Built Bot fixed <duration>" [expanded]
       - text: Input
-      - code: "{ \"name\": \"Built Bot fixed\", \"description\": \"Made by the bot-builder e2e\", \"instructions\": \"You help the owner with the bot-builder e2e.\" }"
+      - code: "{ \"name\": \"create_bot\", \"arguments\": { \"name\": \"Built Bot fixed\", \"description\": \"Made by the bot-builder e2e\", \"instructions\": \"You help the owner with the bot-builder e2e.\" } }"
       - text: Output
       - code: "Created bot \"Built Bot fixed\" on test-model. The owner can open it at /chats/<id2>. You can message it with message_bot(to: \"Built Bot fixed\", text)."
       - paragraph: "Echo: /newbot Built Bot fixed"
@@ -63,8 +55,6 @@
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Builder Bot fixed"
   - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
   - button "Voice input"
   - button "Send message" [disabled]
   - paragraph: Type @ to tag another bot

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +53,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -284,40 +287,87 @@ fun ScreenScaffold(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    wrapActions: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(Dims.composerMinHeight).padding(horizontal = S.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (wrapActions) Modifier.heightIn(min = Dims.composerMinHeight) else Modifier.height(Dims.composerMinHeight))
+                .padding(horizontal = S.xs),
+            verticalAlignment = if (wrapActions) Alignment.Top else Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                IconBtn(AppIcons.ArrowLeft, "Back", onBack)
+                Box(Modifier.height(Dims.composerMinHeight), contentAlignment = Alignment.Center) { IconBtn(AppIcons.ArrowLeft, "Back", onBack) }
             } else {
                 Spacer(Modifier.width(S.md))
             }
-            Column(Modifier.weight(1f).padding(horizontal = S.xs)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (wrapActions) {
+                WrappingHeader(
+                    title = {
+                        HeaderTitle(
+                            title,
+                            subtitle,
+                            maxLines = 2,
+                            modifier = Modifier.heightIn(min = Dims.composerMinHeight).padding(horizontal = S.xs),
+                        )
+                    },
+                    actions = { Row(Modifier.height(Dims.composerMinHeight), verticalAlignment = Alignment.CenterVertically, content = actions) },
+                    modifier = Modifier.weight(1f),
                 )
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            } else {
+                HeaderTitle(title, subtitle, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = S.xs))
+                actions()
             }
-            actions()
         }
         Box(Modifier.fillMaxSize(), content = content)
+    }
+}
+
+@Composable
+private fun WrappingHeader(title: @Composable () -> Unit, actions: @Composable () -> Unit, modifier: Modifier) {
+    Layout(contents = listOf(title, actions), modifier = modifier) { (titles, buttons), constraints ->
+        val width = constraints.maxWidth
+        val placedButtons = buttons.map { it.measure(Constraints()) }
+        val buttonsWidth = placedButtons.sumOf { it.width }
+        val buttonsHeight = placedButtons.maxOfOrNull { it.height } ?: 0
+        val beside = (width - buttonsWidth).coerceAtLeast(0)
+        val fits = titles.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } <= beside
+        val placedTitles = titles.map { it.measure(Constraints(maxWidth = if (fits) beside else width)) }
+        val titleHeight = placedTitles.maxOfOrNull { it.height } ?: 0
+        val height = if (fits) maxOf(titleHeight, buttonsHeight) else titleHeight + buttonsHeight
+        layout(width, height) {
+            placedTitles.forEach { it.placeRelative(0, if (fits) (height - it.height) / 2 else 0) }
+            var x = width - buttonsWidth
+            placedButtons.forEach {
+                it.placeRelative(x, if (fits) (height - it.height) / 2 else titleHeight)
+                x += it.width
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderTitle(title: String, subtitle: String?, maxLines: Int, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.Center) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

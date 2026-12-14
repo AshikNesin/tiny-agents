@@ -61,7 +61,7 @@ Chats
 - [Bot builder](./bot-builder.md): `/newbot` approval card with the whole new bot, deny creates nothing, approve creates the bot.
 - [Bot-to-bot](./bot-to-bot.md): `@` mentions and relayed peer replies.
 - [Shared bots and guests](./shared-bots.md): guests, sharing, what a guest can and can't reach.
-- [Memory](./memory.md): `/memory` add, edit, search, learning switch, delete.
+- [Memory](./memory.md): `/memory` Markdown pages: save MEMORY.md, a topic page, history and undo, search, learning switch, delete.
 
 Work
 

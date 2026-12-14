@@ -249,7 +249,10 @@ describe("botLine", () => {
         ],
         now,
       ),
-    ).toBe("2 finished in the last day · 1 need you · 2 suggested");
+    ).toBe("2 finished in the last day · 1 needs you · 2 suggested");
+    expect(
+      briefOf([task("n1", { state: "needs_you" }), task("n2", { state: "needs_you" })], now),
+    ).toBe("2 need you");
     expect(briefOf([task("w", { state: "working" })], now)).toBe("");
   });
 

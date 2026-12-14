@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
@@ -38,8 +41,11 @@ import groot.mobile.data.api.OwnerTask
 import groot.mobile.data.api.TaskMessage
 import groot.mobile.data.api.TaskThread
 import groot.mobile.data.api.TaskWait
+import groot.mobile.data.api.WatchHookStatus
+import groot.mobile.data.api.WatchPrompt
 import groot.mobile.data.tasks.CODE_ENGINES
 import groot.mobile.data.tasks.codeEngineLabel
+import groot.mobile.data.tasks.deleteTaskText
 import groot.mobile.data.tasks.originLine
 import groot.mobile.data.tasks.replyHint
 import groot.mobile.data.tasks.taskLine
@@ -47,6 +53,8 @@ import groot.mobile.feature.chat.OwnerApprovalCard
 import groot.mobile.feature.chat.OwnerQuestionsCard
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.brand.Dims
+import groot.mobile.ui.components.ConfirmDialog
+import groot.mobile.ui.components.dateTime
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.IconBtn
@@ -85,10 +93,13 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     }
     val bots by container.bots.state.collectAsStateWithLifecycle()
     val state by resource.state.collectAsStateWithLifecycle()
+    LaunchedEffect(bots.tasksVersion) { resource.refresh() }
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     var choosingEngine by remember { mutableStateOf(false) }
+    var hook by remember { mutableStateOf<WatchHookStatus?>(null) }
     var hookUrl by remember { mutableStateOf<String?>(null) }
+    var makingHook by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val page = (state as? Loadable.Ready)?.value
     val busy = page?.thread?.busy == true || page?.task?.state == "working"
@@ -122,12 +133,14 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
     val task = page?.task
     if (menu && task != null) {
         TaskMenuSheet(
+            task = task,
             canMove = bots.bots.any { it.id != task.botId },
             engine = task.codeEngine.takeIf { task.botId != null },
             isWatch = task.origin == "watch",
             onHook = {
                 menu = false
-                resource.act("Could not make a webhook URL.") { hookUrl = container.api.watchHook(taskId) }
+                hookUrl = null
+                resource.act("Could not read the webhook URL.") { hook = container.api.watchHook(taskId) }
             },
             onMove = {
                 menu = false
@@ -144,20 +157,32 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
             onDismiss = { menu = false },
         )
     }
-    hookUrl?.let { url ->
-        Sheet(onDismiss = { hookUrl = null }, title = "Webhook URL") {
-            Text(
-                "Anything that POSTs to this URL makes the bot look again at once, at most once a minute. Making a new URL stops the old one.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = S.lg),
-            )
-            MenuRow(AppIcons.Copy, "Copy the URL", onClick = {
+    hook?.let { status ->
+        WatchHookSheet(
+            status = status,
+            url = hookUrl,
+            making = makingHook,
+            onMake = {
+                makingHook = true
+                resource.act("Could not make a webhook URL.") {
+                    try {
+                        val made = container.api.makeWatchHook(taskId)
+                        hookUrl = made.url
+                        hook = WatchHookStatus(exists = true, madeAt = made.madeAt)
+                    } finally {
+                        makingHook = false
+                    }
+                }
+            },
+            onCopy = { url ->
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tiny Agents", url))
-                hookUrl = null
                 container.notices.show("Copied the webhook URL")
-            }, summary = url)
-        }
+            },
+            onDismiss = {
+                hook = null
+                hookUrl = null
+            },
+        )
     }
     if (choosingEngine && task != null) {
         EngineSheet(
@@ -185,7 +210,8 @@ fun TaskRoute(container: AppContainer, taskId: String, onOpenCode: (String) -> U
 }
 
 @Composable
-private fun TaskMenuSheet(
+internal fun TaskMenuSheet(
+    task: OwnerTask,
     canMove: Boolean,
     engine: String?,
     isWatch: Boolean,
@@ -195,12 +221,74 @@ private fun TaskMenuSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDeleteTask(task, onConfirm = onDelete, onDismiss = onDismiss)
+        return
+    }
     Sheet(onDismiss = onDismiss, title = "Task") {
         if (canMove) MenuRow(AppIcons.Share, "Move to another bot", onClick = onMove, summary = "It starts over, knowing what was done")
         if (engine != null) MenuRow(AppIcons.Code, "Where code runs", onClick = onEngine, summary = codeEngineLabel(engine))
         if (isWatch) MenuRow(AppIcons.Share, "Webhook URL", onClick = onHook, summary = "Make it look at once when something happens")
-        MenuRow(AppIcons.Trash, "Delete task", onClick = onDelete, destructive = true)
+        MenuRow(AppIcons.Trash, "Delete task", onClick = { confirmDelete = true }, destructive = true)
     }
+}
+
+internal fun watchHookLine(status: WatchHookStatus): String = when {
+    !status.exists -> "This watch has no webhook URL yet."
+    status.madeAt != null -> "This watch has a webhook URL, made ${dateTime(status.madeAt)}."
+    else -> "This watch has a webhook URL."
+}
+
+@Composable
+internal fun WatchHookSheet(
+    status: WatchHookStatus,
+    url: String?,
+    making: Boolean,
+    onMake: () -> Unit,
+    onCopy: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Sheet(onDismiss = onDismiss, title = "Webhook URL") {
+        Text(
+            "Anything that POSTs to this URL makes the bot look again at once, at most once a minute.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (url != null) {
+            Text("Copy it now: it is shown only once.", style = MaterialTheme.typography.bodyMedium)
+            SelectionContainer {
+                Text(url, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
+            var copied by remember(url) { mutableStateOf(false) }
+            PrimaryButton(if (copied) "Copied" else "Copy", icon = if (copied) AppIcons.Check else AppIcons.Copy, onClick = {
+                onCopy(url)
+                copied = true
+            })
+        } else {
+            Text(watchHookLine(status), style = MaterialTheme.typography.bodyMedium)
+            if (status.exists) {
+                Text(
+                    "It is shown only when it is made. Making a new URL stops the old one.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            PrimaryButton(if (status.exists) "Make a new URL" else "Make a URL", onClick = onMake, loading = making)
+        }
+    }
+}
+
+@Composable
+internal fun ConfirmDeleteTask(task: OwnerTask, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = "Delete \"${task.title}\"?",
+        text = deleteTaskText(task),
+        confirmLabel = "Delete",
+        destructive = true,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -229,6 +317,7 @@ fun TaskScreen(state: Loadable<TaskPage>, actions: TaskPageActions) {
         title = task?.title ?: "Task",
         onBack = actions.onBack,
         subtitle = task?.let { listOfNotNull(it.botName, originLine(it)).joinToString(" · ") },
+        wrapActions = true,
         actions = {
             if (task != null) {
                 val done = task.status == "done"
@@ -306,7 +395,45 @@ private fun StateLine(task: OwnerTask, busy: Boolean) {
 }
 
 @Composable
+internal fun WatchPromptLine(watch: WatchPrompt) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(S.xs)) {
+        Text(
+            if (watch.kind == "hook") "Watch check · a webhook arrived" else "Watch check",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val body = watch.body
+        if (watch.kind == "hook" && !body.isNullOrBlank()) {
+            Text(
+                if (open) "Hide what it sent" else "What it sent",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { open = !open },
+            )
+            if (open) {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Dims.cardRadius))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(S.sm),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MessageRow(message: TaskMessage, botName: String) {
+    message.watch?.let {
+        WatchPromptLine(it)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(S.xs)) {
         Text(
             if (message.fromOwner) "You" else botName,
@@ -320,17 +447,17 @@ private fun MessageRow(message: TaskMessage, botName: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(Dims.cardRadius))
-                .background(if (message.fromOwner) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(S.md),
-        ) {
-            Markdown(
-                message.text.ifBlank { if (message.failed) "The reply failed." else "" },
-                color = if (message.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
+        val text = message.text.ifBlank { if (message.failed) "The reply failed." else "" }
+        if (text.isNotBlank()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dims.cardRadius))
+                    .background(if (message.fromOwner) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(S.md),
+            ) {
+                Markdown(text, color = if (message.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }

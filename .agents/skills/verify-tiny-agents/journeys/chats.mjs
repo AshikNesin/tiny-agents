@@ -1,5 +1,5 @@
 // Feature: chats (features/chats.md). Create bot, streamed faux reply, a folded reply, Run again
-// and Edit on the last message, the key list, Needs you in the sidebar, reload, the header with no New chat,
+// and Edit on the last message, the key list, a question marked beside the bot in the sidebar, reload, the header with no New chat,
 // and an old chat found in the palette.
 import { journey, expect } from "../scripts/lib.mjs";
 
@@ -8,7 +8,7 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
   const composer = page.getByPlaceholder(new RegExp(`(?:ask|message) ${name}`, "i"));
   let botId;
 
-  await step("open New bot dialog and wait for the faux model", async () => {
+  await step("open New bot dialog: one form with the autonomy dial, no model picker", async () => {
     const empty = page.getByRole("button", { name: /create your first bot/i });
     if (await empty.isVisible()) await empty.click();
     else
@@ -17,17 +17,22 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
         .first()
         .click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Test Model (faux)" })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(
+      page.getByRole("dialog").getByRole("radiogroup", { name: "Works on its own" }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "Test Model (faux)" }),
+    ).toHaveCount(0);
   });
   await step("create the bot", async () => {
     await page.getByLabel("Name").fill(name);
     await page.getByRole("button", { name: /create bot/i }).click();
     await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("link", { name: new RegExp(name, "i") }).first()).toBeVisible();
-    botId = (await api.get("/bots")).find((b) => b.name === name)?.id;
+    const made = (await api.get("/bots")).find((b) => b.name === name);
+    botId = made?.id;
     expect(botId, "bot row exists in GET /bots").toBeTruthy();
+    expect(made.modelId, "a new bot takes the default (faux) model").toBe("test-model");
     cleanup(async () => {
       await api.delete(`/bots/${botId}`);
       expect((await api.get("/bots")).some((b) => b.id === botId)).toBe(false);
@@ -40,6 +45,9 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i")).first()).toBeVisible({
       timeout: 30_000,
     });
+    await expect(
+      page.getByRole("complementary", { name: "Sidebar" }).getByRole("listitem").first(),
+    ).toContainText(`Echo: hello ${stamp}`);
   });
   await proof("reply");
   const blur = () => page.evaluate(() => document.activeElement?.blur());
@@ -115,15 +123,18 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(keys).toContainText("Edit your last message");
     await page.keyboard.press("Escape");
   });
-  await step("a bot asking you a question moves under Needs you in the sidebar", async () => {
+  await step("a bot asking you a question says so beside its name in the sidebar", async () => {
     await composer.fill(`/ask ${stamp}`);
     await composer.press("Enter");
-    const needs = page.getByRole("list", { name: "Needs you" });
-    await expect(needs.getByRole("link", { name: new RegExp(name) })).toBeVisible({
+    const bots = page.getByRole("region", { name: "Bots" });
+    await expect(bots.getByRole("link", { name: `${name}, 1 question for you` })).toBeVisible({
       timeout: 30_000,
     });
     await page.getByRole("button", { name: "Dismiss" }).first().click();
-    await expect(page.getByRole("list", { name: "Needs you" })).toHaveCount(0, { timeout: 20_000 });
+    await expect(bots.getByRole("link", { name: /question for you/ })).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    await expect(bots.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
   });
   await proof("sidebar");
   await step("reload keeps the transcript", async () => {
@@ -145,8 +156,12 @@ await journey("chats", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByText(new RegExp(`Echo: hello ${stamp}`, "i"))).toHaveCount(0, {
       timeout: 15_000,
     });
-    await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Command menu" });
+    // Right after a reload the shortcut can land before the shell listens: press until it opens.
+    await expect(async () => {
+      if (!(await palette.isVisible())) await page.keyboard.press("Control+k");
+      await expect(palette).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await palette.getByRole("combobox").fill(`hello ${stamp}`);
     await palette
       .getByRole("group", { name: "Past chats" })

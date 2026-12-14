@@ -63,7 +63,10 @@ function harness(c: AppContext): HarnessInstance {
 
 function thread(c: AppContext): { instance: HarnessInstance; nativeId: string; id: string } {
   const target = hub().resolve(decodedThreadId(c));
-  if (!target) throw Boom.notFound("No harness serves this thread");
+  if (!target)
+    throw Boom.notFound(
+      "This code run is not here: the link may be wrong, or its coding agent is not connected",
+    );
   return target;
 }
 

@@ -1,0 +1,21 @@
+# http://localhost:<port>/chats/<id1>
+- region "Notifications alt+T"
+- dialog "Command menu":
+  - heading "Command menu" [level=2]
+  - paragraph: Search for a command to run.
+  - combobox "Type a command or search…" [expanded]: "Echo: plan the trip fixed"
+  - tablist "Filter results":
+    - tab "All" [selected]
+    - tab "Actions"
+    - tab "Chat actions"
+    - tab "Bots"
+    - tab "Past chats"
+    - tab "Navigation"
+    - tab "Settings"
+    - tab "Theme"
+    - tab "Account"
+  - listbox:
+    - group "Past chats":
+      - text: Past chats
+      - option "plan the trip fixed Past Bot fixed · Nov 6" [selected]
+  - text: Select ↑ ↓ Tabs ← → Close Esc plan the trip fixed ↵

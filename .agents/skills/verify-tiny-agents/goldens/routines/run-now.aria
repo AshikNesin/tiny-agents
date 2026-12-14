@@ -1,47 +1,50 @@
-# http://localhost:<port>/routines
+# http://localhost:<port>/tasks?tab=scheduled
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
-    - link "Code":
-      - /url: /code
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - list:
       - listitem:
-        - link "Routine Bot fixed":
+        - link "Routine Bot fixed, unread":
           - /url: /chats/<id1>
+          - text: "Routine Bot fixed verify-routine-fixed Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner st now"
         - button "Routine Bot fixed actions"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
-  - heading "Routines" [level=1]
-  - text: Run any bot on a schedule (once, daily, weekly, on an interval) or when a webhook is called. Times are in IST.
-  - button "New routine"
-  - heading "Schedules" [level=2]
-  - text: 1 total · 0 enabled
-  - paragraph: verify-routine-fixed
-  - paragraph: Routine Bot fixed · Every hour
-  - paragraph: Paused
-  - switch "Resume verify-routine-fixed"
-  - button "Run now"
-  - button "Edit"
-  - button "Delete"
+  - heading "Home" [level=1]
+  - text: Hand work to your bots and see what needs you.
+  - textbox "What do you want done?"
+  - combobox "Who takes it": Pick a bot for me
+  - button "Keep watching"
+  - button "Add as my own to-do" [disabled]
+  - button "Hand over" [disabled]
+  - tablist "Task filters":
+    - tab "Inbox 0"
+    - tab "Scheduled 0" [selected]
+    - tab "Done 0"
+  - button "New schedule"
+  - list "Scheduled work":
+    - listitem:
+      - paragraph: verify-routine-fixed
+      - paragraph: Routine Bot fixed · Every hour
+      - paragraph: Paused
+      - switch "Resume verify-routine-fixed"
+      - button "Run now"
+      - button "Edit"
+      - button "Delete"
   - heading "Recent runs" [level=2]
   - list:
     - listitem:
       - text: sent you a message verify-routine-fixed manual
-      - paragraph: "Fri, 06 Nov 2026, 01:30 EST · took <duration> · 5.4K tokens · Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] say the thing"
+      - paragraph: Fri, 06 Nov 2026, 01:30 EST · took <duration> · 5.4K tokens
+      - paragraph: "Echo: [Routine \"verify-routine-fixed\", Fri, 06 Nov 2026, 12:00 IST (Asia/Kolkata). The owner started it by hand.] say the thing"
 - region "Notifications alt+T"

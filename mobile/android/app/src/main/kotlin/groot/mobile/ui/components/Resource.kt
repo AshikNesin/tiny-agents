@@ -22,6 +22,12 @@ sealed interface Loadable<out T> {
     data class Ready<T>(val value: T) : Loadable<T>
 }
 
+fun <T, R> Loadable<T>.map(transform: (T) -> R): Loadable<R> = when (this) {
+    is Loadable.Ready -> Loadable.Ready(transform(value))
+    is Loadable.Failed -> this
+    Loadable.Loading -> Loadable.Loading
+}
+
 class ResourceViewModel<T>(private val notices: Notices, private val load: suspend () -> T) : ViewModel() {
     private val _state = MutableStateFlow<Loadable<T>>(Loadable.Loading)
     val state: StateFlow<Loadable<T>> = _state.asStateFlow()

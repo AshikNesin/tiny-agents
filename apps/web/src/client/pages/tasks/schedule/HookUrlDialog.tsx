@@ -74,7 +74,7 @@ export function HookUrlDialog({
           <DialogDescription>
             {made
               ? "Copy it now: it is shown only once, and making a new one stops this one."
-              : "A POST to this URL runs the routine with the request body as its input."}
+              : "A POST to this URL runs it with the request body as its input."}
           </DialogDescription>
         </DialogHeader>
         {made ? (

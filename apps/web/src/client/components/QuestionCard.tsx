@@ -123,7 +123,7 @@ export function QuestionCard({
         }
       />
       <p className="text-muted-foreground px-1 text-xs">
-        Or reply in the chat to skip these questions.
+        {actions.skipHint ?? "Or reply in the chat to skip these questions."}
       </p>
     </div>
   );

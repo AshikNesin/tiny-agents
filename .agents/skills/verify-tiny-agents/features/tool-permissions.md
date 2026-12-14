@@ -5,10 +5,10 @@ A bot's stored per-tool permission still applies, though the web no longer sets 
 ## Sub-features
 
 - `perm-card` the approval card, `Nothing runs until you answer.`
-- `perm-deny` Deny: the row reads `<Label> … denied by you`, the bot is told the owner denied the call.
+- `perm-deny` Deny: the tool row reads `… · 1 failed`, the bot is told the owner denied the call.
 - `perm-approve` Approve: the call runs once; the permission stays Ask.
 - `perm-always` Always allow: the call runs and the tool becomes Allow (no card next time).
-- `perm-off` Off: no card, the bot gets `Tool <name> is not available`.
+- `perm-off` Off: no card, the bot gets `Unknown tool "<name>"`.
 
 ## How to get to it (user POV)
 
@@ -19,16 +19,16 @@ A bot's stored per-tool permission still applies, though the web no longer sets 
 Preconditions:
 
 - Baseline run, doctor OK, signed in. A faux bot (setup through the API is fine: the bot is not the feature).
-- The faux trigger `/browse 1` makes the bot call `browser_snapshot` (`Read the page`, read-only, default Allow) once.
-- The permission is set through the API: `PATCH /api/v1/bots/<id>` with `{ toolPermissions: { browser_snapshot: "ask" } }`.
+- The faux trigger `/browse 1` makes the bot call `browser_run` (through `call_tool`) once.
+- The permission is set through the API: `PATCH /api/v1/bots/<id>` with `{ toolPermissions: { browser_run: "ask" } }`.
 
-- **Card + Deny.** Set `ask`, send `/browse 1 …` → text `<bot> wants to read the page`. `Deny` → button `Read the page denied by you …`, reply `Echo: The owner denied this browser_snapshot call…`.
+- **Card + Deny.** Set `ask`, send `/browse 1 …` → text `<bot> wants to use the browser`. `Deny` → button `Used the browser · 1 failed`, reply `Echo: The owner denied this browser_run call…`.
 - **Approve.** Send again, `Approve` → the tool runs (in a verify run it answers `No browser is installed on the server…`); permission still `ask`.
 - **Always allow.** Send again, `Always allow` → permission becomes `allow`; the next `/browse 1` shows no card.
-- **Off.** Set `off` through the API → `/browse 1` gets `Echo: [error] Tool browser_snapshot is not available`, no card.
+- **Off.** Set `off` through the API → `/browse 1` gets `Echo: Unknown tool "browser_run"…`, no card.
 - **Proof.** `ta-verify drive $S/journeys/tool-permissions.mjs` → `approval-card`, `denied`, `always-allowed`, `off`.
 
 ## Gotchas
 
 - Approve and Deny buttons have no per-card scope in ARIA; keep one card waiting at a time and use `exact: true`.
-- With no browser binary in a verify run, an approved `browser_snapshot` ends in an error row; that still proves the call ran.
+- With no browser binary in a verify run, an approved `browser_run` ends in an error row; that still proves the call ran.

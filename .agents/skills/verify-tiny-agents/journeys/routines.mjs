@@ -35,6 +35,13 @@ await journey(
         .locator("xpath=ancestor::*[.//button[normalize-space()='Run now']][1]");
     const messages = () => page.getByRole("region", { name: "Messages" });
     const runs = async (id) => (await api.get(`/routines/${id}/runs`)).runs;
+    // A run row in Recent runs: the list item in the page that is not a routine card.
+    const recentRun = (routine) =>
+      page
+        .getByRole("main")
+        .getByRole("listitem")
+        .filter({ hasText: routine })
+        .filter({ hasNot: page.getByRole("switch") });
     const removeRoutine = (id) => async () => {
       const res = await page.request.delete(`/api/v1/routines/${id}`);
       if (!res.ok() && res.status() !== 404) throw new Error(`delete routine ${res.status()}`);
@@ -58,7 +65,7 @@ await journey(
         .getByRole("button", { name: /new schedule/i })
         .first()
         .click();
-      const dialog = page.getByRole("dialog", { name: "New routine" });
+      const dialog = page.getByRole("dialog", { name: "New schedule" });
       await dialog.getByRole("combobox", { name: "Bot" }).click();
       await page.getByRole("option", { name: botName }).click();
       await expect(dialog.getByRole("combobox", { name: "Each run" })).toContainText(
@@ -82,7 +89,7 @@ await journey(
     });
 
     await step("editor: preview of the next 3 runs in the routine's own zone", async () => {
-      const dialog = page.getByRole("dialog", { name: "New routine" });
+      const dialog = page.getByRole("dialog", { name: "New schedule" });
       await dialog.getByLabel("Interval minutes").fill("90");
       await dialog.getByLabel("Time zone").fill("Asia/Kolkata");
       await expect(dialog.getByText("Every 90 minutes", { exact: true })).toBeVisible();
@@ -137,7 +144,7 @@ await journey(
       expect(run.output).toContain("(Asia/Kolkata)");
       expect(run.output).toContain("The owner started it by hand.");
       expect(run.output).toContain("say the thing");
-      const recent = page.getByRole("listitem").filter({ hasText: name });
+      const recent = recentRun(name);
       await expect(recent.getByText("sent you a message")).toBeVisible({ timeout: 30_000 });
       await expect(recent).toContainText("manual");
       await expect(recent).toContainText("Echo: [Routine");
@@ -224,7 +231,7 @@ await journey(
       await expect(card(checkName)).toContainText(
         "The last run went wrong. It pauses after 3 in a row.",
       );
-      const recent = page.getByRole("listitem").filter({ hasText: checkName });
+      const recent = recentRun(checkName);
       await expect(recent.getByText("failed", { exact: true })).toBeVisible();
       await expect(recent).toContainText("The check URL could not be fetched");
     });
@@ -245,7 +252,7 @@ await journey(
         await expect(detail).toHaveAttribute("data-status", "failed");
         await expect(detail).toContainText("run now");
         await expect(detail).toContainText("The check URL could not be fetched");
-        await expect(line.getByRole("link", { name: "Open routines" })).toBeVisible();
+        await expect(line.getByRole("link", { name: "Open schedules" })).toBeVisible();
       },
     );
     await proof("failed-card");

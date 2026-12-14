@@ -1,25 +1,19 @@
 # http://localhost:<port>/vault/items/verify-login-fixed
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Verify login fixed" [level=1]
   - text: Local Login · verify-login-fixed
@@ -56,16 +50,16 @@
   - text: Approval
   - combobox "Approval": Ask once per chat
   - paragraph: Approvals expire after 10 minutes.
-  - paragraph: Use in routines
-  - paragraph: Allow it in routines and messages from other bots (you're still asked when it needs approval).
-  - switch "Use in routines"
+  - paragraph: Use in schedules
+  - paragraph: Allow it in schedules and messages from other bots (you're still asked when it needs approval).
+  - switch "Use in schedules"
   - text: Bots
   - paragraph: Which bots may use it.
   - checkbox "Every bot" [checked]
   - text: Every bot Tools
   - textbox "Tools":
     - /placeholder: browser_fill_secret, browser_enter_code, computer_fill_secret
-  - paragraph: "Empty: browser_fill_secret, browser_enter_code, computer_fill_secret. Add run_command to pass it to sandbox commands as an env var (every use asks; the command can reach only the hosts above)."
+  - paragraph: "Empty: browser_fill_secret, browser_enter_code, computer_fill_secret. Add exec to pass it to sandbox commands (every use asks; the command can reach only the hosts above)."
   - text: When to use
   - textbox "When to use"
   - paragraph: A hint for the bot, e.g. “for the work GitHub account”.

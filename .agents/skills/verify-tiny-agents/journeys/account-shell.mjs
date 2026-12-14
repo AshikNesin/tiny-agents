@@ -75,19 +75,19 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Command menu" });
     await expect(palette).toBeVisible();
-    await palette.getByRole("combobox").fill("Tasks");
-    await expect(palette.getByRole("option", { name: "Tasks" }).first()).toBeVisible();
+    await palette.getByRole("combobox").fill("Home");
+    await expect(palette.getByRole("option", { name: "Home", exact: true }).first()).toBeVisible();
   });
   // Regression check for #166: the shell used to add its Navigation group from
   // ShellConfig.nav next to the app's own, listing every destination twice.
   await bugStep("⌘K palette lists each destination once", async () => {
-    await expect(page.getByRole("dialog").getByRole("option", { name: "Tasks" })).toHaveCount(1, {
-      timeout: 2000,
-    });
+    await expect(
+      page.getByRole("dialog").getByRole("option", { name: "Home", exact: true }),
+    ).toHaveCount(1, { timeout: 2000 });
   });
   await step("choosing a palette entry navigates and closes it", async () => {
     const palette = page.getByRole("dialog", { name: "Command menu" });
-    await palette.getByRole("option", { name: "Tasks" }).first().click();
+    await palette.getByRole("option", { name: "Home", exact: true }).first().click();
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(palette).toHaveCount(0);
   });
@@ -131,22 +131,28 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
       .getByRole("option", { name: /Toggle sidebar/ })
       .click();
     await expect(
-      sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
+      sidebar.getByRole("link", { name: "Home", exact: true }).getByText("Home", { exact: true }),
     ).toBeHidden();
-    await expect(sidebar.getByRole("link", { name: "Tasks" })).toHaveAttribute("title", "Tasks");
+    await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute(
+      "title",
+      "Home",
+    );
     await page.reload();
     // The rail must have rendered: toBeHidden alone passes before the app mounts,
     // and then Ctrl+B lands before its hotkey is bound.
-    await expect(sidebar.getByRole("link", { name: "Tasks" })).toHaveAttribute("title", "Tasks");
+    await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute(
+      "title",
+      "Home",
+    );
     await expect(
-      sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
+      sidebar.getByRole("link", { name: "Home", exact: true }).getByText("Home", { exact: true }),
     ).toBeHidden();
   });
   await proof("sidebar-rail");
   await step("expand the sidebar again with Ctrl+B", async () => {
     await page.keyboard.press("Control+b");
     await expect(
-      sidebar.getByRole("link", { name: "Tasks" }).getByText("Tasks", { exact: true }),
+      sidebar.getByRole("link", { name: "Home", exact: true }).getByText("Home", { exact: true }),
     ).toBeVisible();
   });
   await step(
@@ -154,8 +160,8 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
     async () => {
       await page.goto("/settings");
       await expect(page).toHaveURL(/\/settings\/account$/);
-      // Projects, GitHub and Reviews join only with a Code harness (a sandbox or the
-      // claude-code plugin), which a plain run has neither of.
+      // Projects and GitHub join with any Code harness. A plain run lists the outside
+      // workers (Amp, T3 Code), whose settings live under Projects.
       await expect(sections.getByRole("link")).toHaveText([
         "Account",
         "Appearance",
@@ -168,6 +174,8 @@ await journey("account-shell", async ({ page, step, proof, cleanup, api, stamp }
         "Configuration",
         "Backup",
         "Updates",
+        "Projects",
+        "GitHub",
       ]);
     },
   );

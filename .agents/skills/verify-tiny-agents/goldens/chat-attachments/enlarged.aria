@@ -1,35 +1,25 @@
 # http://localhost:<port>/chats/<id1>
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
-  - region "Active":
-    - heading "Active" [level=2]:
-      - button "Active" [expanded]
-    - paragraph: Working
-    - list "Working":
+    - link "Artifacts":
+      - /url: /artifacts
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
       - listitem:
         - link "Attach Bot fixed, replying":
           - /url: /chats/<id1>
           - text: "Attach Bot fixed Echo: [image attached: only-fixed.png, 320x200 (<id2>)] (The owner attached image(s); call see_image now"
           - status "Replying"
         - button "Attach Bot fixed actions"
-  - region "Bots":
-    - heading "Bots" [level=2]:
-      - button "Bots" [expanded]
-    - button "New bot"
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Attach Bot fixed menu" [level=1]:
     - button "Attach Bot fixed menu": Attach Bot fixed
@@ -62,9 +52,7 @@
       - text: (Read
   - button "Jump to the latest message": Scroll to end
   - textbox "Message Attach Bot fixed"
-  - button "Add files or mention a bot"
-  - button "Model": Test Model (faux)
-  - button "YOLO"
+  - button "Add files"
   - button "Voice input"
   - button "Stop generating"
   - paragraph: Enter steers · Alt+Enter queues · Esc stops

@@ -15,36 +15,38 @@
   - listbox:
     - group "Actions":
       - text: Actions
-      - option "Toggle sidebar Ctrl B" [selected]
+      - option "Toggle sidebar ⌘ B" [selected]
       - option "New bot"
     - group "Bots":
       - text: Bots
-      - option "Palette Bot fixed"
+      - option "Chat with Palette Bot fixed"
     - group "Navigation":
       - text: Navigation
       - option "Chats"
-      - option "Tasks"
-      - option "Terminal"
-      - option "Computer"
+      - option "Home"
+      - option "Artifacts"
       - option "Browser"
       - option "Skills"
       - option "Memory"
       - option "Connections"
       - option "Vault"
+      - option "Scheduled"
       - option "Settings"
     - group "Settings":
       - text: Settings
       - option "Account"
       - option "Appearance"
       - option "Security"
+      - option "MCP"
       - option "Models"
       - option "Features"
-      - option "Tools"
       - option "Notifications"
       - option "People"
       - option "Configuration"
       - option "Backup"
       - option "Updates"
+      - option "Projects"
+      - option "GitHub"
       - option "Check for updates"
     - group "Theme":
       - text: Theme
@@ -54,4 +56,4 @@
     - group "Account":
       - text: Account
       - option "Log out"
-  - text: Select ↑ ↓ Tabs ← → Close Esc Toggle sidebar Enter
+  - text: Select ↑ ↓ Tabs ← → Close Esc Toggle sidebar ↵

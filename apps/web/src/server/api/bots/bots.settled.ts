@@ -131,7 +131,13 @@ export function turnLifecycle(): TurnLifecycle {
         void settle(runtime, conversationId, steps, startedAt);
       });
       const offWait = runtime.onWait((event) => {
-        if (event.kind !== "approval") return;
+        if (event.kind === "question") {
+          emit(heard, event.change === "added" ? "question.waiting" : "question.answered", {
+            conversationId: Number(event.conversation),
+            taskId: event.task,
+          });
+          return;
+        }
         emit(heard, event.change === "added" ? "approval.waiting" : "approval.answered", {
           conversationId: Number(event.conversation),
           taskId: event.task,

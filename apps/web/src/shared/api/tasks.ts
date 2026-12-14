@@ -67,10 +67,13 @@ export interface TaskDismissBody {
 
 export type TaskHandOver = Jsonified<TaskHandOverData>;
 
+export type WatchPrompt = { kind: "look" } | { kind: "hook"; body: string };
+
 export type TaskThreadMessage = ChatMessage & {
   role: "user" | "assistant";
   failed: boolean;
   tools: string[];
+  watch?: WatchPrompt;
 };
 
 export type TaskWait =
@@ -115,7 +118,17 @@ export type TaskCreateBody = Omit<TaskUpdateBody, "codeEngine"> & { title: strin
 
 export interface TaskHookData {
   url: string;
+  madeAt: Date;
 }
+
+export type TaskHookMade = Jsonified<TaskHookData>;
+
+export interface TaskHookStateData {
+  exists: boolean;
+  madeAt: Date | null;
+}
+
+export type TaskHookState = Jsonified<TaskHookStateData>;
 
 export interface WatchHookAccepted {
   fired: boolean;
@@ -143,5 +156,6 @@ export const taskEndpoints = {
     "post",
     "/tasks/:id/questions/:taskId",
   ),
-  hook: endpoint<TaskHookData>()("post", "/tasks/:id/hook"),
+  hookState: endpoint<TaskHookState>()("get", "/tasks/:id/hook"),
+  hook: endpoint<TaskHookMade>()("post", "/tasks/:id/hook"),
 };

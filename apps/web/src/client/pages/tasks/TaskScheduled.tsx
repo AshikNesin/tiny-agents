@@ -64,7 +64,8 @@ export function TaskScheduled({
       await refresh();
       return true;
     } catch (error) {
-      toast.error(errorMessage(error, "Routine action failed"));
+      toast.error(errorMessage(error, "That did not work"));
+      await refresh();
       return false;
     } finally {
       setBusyId(null);
@@ -80,7 +81,7 @@ export function TaskScheduled({
     });
     if (!confirmed) return;
     if (await act(routine.id, () => mutations.remove.mutateAsync(routine.id))) {
-      toast.success("Routine deleted");
+      toast.success("Schedule deleted");
     }
   };
 

@@ -13,7 +13,7 @@ import {
   taskApprovalSchema,
   updateTaskSchema,
 } from "./tasks.schema";
-import { watchHookUrl } from "./tasks.hooks";
+import { makeWatchHook } from "./tasks.hooks";
 import { viewTask, viewTasks } from "./tasks.view";
 import {
   answerTaskQuestions,
@@ -26,6 +26,7 @@ import {
   stopTask,
   startSuggested,
   tasksHost,
+  watchHookState,
 } from "./tasks.work";
 import { taskEndpoints as E } from "../../../shared/api/tasks";
 
@@ -85,9 +86,14 @@ router.on(E.start, "signedIn", async (c) => {
   return reply(c, await startSuggested(tasksHost(), id));
 });
 
+router.on(E.hookState, async (c) => {
+  const id = parseStringParam(c.req.param("id"), "id");
+  return reply(c, await watchHookState(id));
+});
+
 router.on(E.hook, "signedIn", async (c) => {
   const id = parseStringParam(c.req.param("id"), "id");
-  return reply(c, { url: await watchHookUrl(id) });
+  return reply(c, await makeWatchHook(id, new Date()));
 });
 
 router.on(E.move, "signedIn", async (c) => {

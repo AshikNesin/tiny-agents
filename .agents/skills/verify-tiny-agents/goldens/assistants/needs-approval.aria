@@ -1,0 +1,89 @@
+# http://localhost:<port>/settings/mcp
+- main:
+  - link "Back to tiny-agents":
+    - /url: /
+  - button "Search (⌘K)"
+  - complementary:
+    - combobox "Search settings"
+    - navigation "Settings sections":
+      - text: Personal
+      - list:
+        - listitem:
+          - link "Account":
+            - /url: /settings/account
+        - listitem:
+          - link "Appearance":
+            - /url: /settings/appearance
+        - listitem:
+          - link "Security":
+            - /url: /settings/security
+        - listitem:
+          - link "MCP":
+            - /url: /settings/mcp
+      - text: App
+      - list:
+        - listitem:
+          - link "Models":
+            - /url: /settings/models
+        - listitem:
+          - link "Features":
+            - /url: /settings/features
+        - listitem:
+          - link "Notifications":
+            - /url: /settings/notifications
+        - listitem:
+          - link "People":
+            - /url: /settings/people
+        - listitem:
+          - link "Configuration":
+            - /url: /settings/configuration
+        - listitem:
+          - link "Backup":
+            - /url: /settings/backup
+        - listitem:
+          - link "Updates":
+            - /url: /settings/updates
+      - text: Code
+      - list:
+        - listitem:
+          - link "Projects":
+            - /url: /settings/projects
+        - listitem:
+          - link "GitHub":
+            - /url: /settings/github
+  - main:
+    - heading "MCP" [level=1]
+    - text: Let other assistants use this app's tools over the Model Context Protocol.
+    - heading "Assistants" [level=3]
+    - text: "Give a connected assistant one bot. It can then do what that bot can: what the bot's autonomy lets it do runs at once, and the rest waits for you here. It never sees a vault secret."
+    - list:
+      - listitem:
+        - paragraph: Outside fixed (API key) Needs approval
+        - paragraph: No tool calls yet
+        - combobox "Bot for Outside fixed (API key)": Hands fixed
+        - paragraph:
+          - text: Outside fixed (API key) wants to use
+          - code: artifact_write
+        - button "Deny"
+        - button "Approve"
+    - heading "MCP server" [level=3]
+    - text: Add this URL to an MCP client (Claude, ChatGPT, Cursor, VS Code…). Clients that support OAuth sign you in through this app; others take an API key.
+    - code: http://localhost:<port>/mcp
+    - button "Copy MCP server URL": Copy
+    - heading "API keys" [level=3]
+    - text: "For clients without OAuth: send the key as"
+    - code: "Authorization: Bearer <key>"
+    - text: . A key acts as you.
+    - button "New key"
+    - list:
+      - listitem:
+        - paragraph: Outside fixed
+        - code: groot_sk_<key>…
+        - text: Created Nov 6, 2026 Last used Nov 6, 2026
+        - button "Delete"
+    - heading "Connected apps" [level=3]
+    - text: MCP clients you approved through OAuth.
+    - paragraph: No connected apps
+    - paragraph: Apps you approve when connecting an MCP client appear here.
+    - alert: Everything an MCP client does, it does as you Delete a key or disconnect an app as soon as you stop using it.
+- region "Notifications alt+T"

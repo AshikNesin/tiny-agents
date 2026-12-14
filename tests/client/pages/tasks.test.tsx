@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui";
 import { Tasks } from "@/pages/tasks/Tasks";
 import { useBotsStore } from "@/store/bots";
@@ -80,6 +80,10 @@ function bot(id: string, name: string, overrides: Partial<BotListEntry> = {}): B
 
 const tasksAre = (tasks: Task[]) => api.get("/tasks", () => tasks);
 
+function Search() {
+  return <output data-testid="search">{useLocation().search}</output>;
+}
+
 function TaskPageStub() {
   return <p>task page {useParams().id}</p>;
 }
@@ -93,6 +97,7 @@ function mount(at = "/tasks") {
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/tasks/:id" element={<TaskPageStub />} />
           </Routes>
+          <Search />
         </GrootUIProvider>
       </MemoryRouter>
     </AppQueryProvider>,
@@ -219,6 +224,42 @@ describe("Tasks page", () => {
     expect(screen.queryByText("task page t9")).toBeNull();
   });
 
+  it("asks a bot's question on Home and points to the task for a reply instead", async () => {
+    tasksAre([handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } })]);
+    api.get("/tasks/:id/thread", () => ({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          status: "streaming",
+          createdAt: 1,
+          failed: false,
+          tools: ["ask_owner"],
+          toolCalls: [
+            {
+              id: "c1",
+              name: "ask_owner",
+              args: {},
+              status: "awaiting_answer",
+              taskId: 5,
+              questions: [{ question: "Window or aisle?", options: [{ label: "Window" }] }],
+            },
+          ],
+        },
+      ],
+      waits: [{ kind: "question", taskId: 5 }],
+      busy: true,
+    }));
+    mount();
+
+    const card = await screen.findByRole("group", { name: "Questions from Travel" });
+    expect(within(card).getByText("Window or aisle?")).toBeInTheDocument();
+    expect(
+      within(card).getByText("Or open the task and reply to skip these questions."),
+    ).toBeInTheDocument();
+  });
+
   it("says what code is waiting on when a task's code run needs you", async () => {
     tasksAre([
       handed({
@@ -238,6 +279,16 @@ describe("Tasks page", () => {
 
     const needs = await section("Needs you");
     expect(within(needs).getByText("Approve running the migration?")).toBeInTheDocument();
+  });
+
+  it("lists a task that went wrong as one row when no card waits under it", async () => {
+    tasksAre([handed({ state: "needs_you", trouble: "The check URL could not be fetched" })]);
+    api.get("/tasks/:id/thread", () => ({ messages: [], waits: [], busy: false }));
+    mount();
+
+    const needs = await section("Needs you");
+    await waitFor(() => expect(api.sent("GET", "/tasks/t9/thread")).toHaveLength(1));
+    expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("counts live schedules and lists paused ones on the Scheduled tab", async () => {
@@ -279,6 +330,20 @@ describe("Tasks page", () => {
     mount("/tasks?tab=scheduled");
 
     expect(await screen.findByText("Nothing is scheduled")).toBeInTheDocument();
+  });
+
+  it("keeps the open tab and the picked bot in the address, so a reload stays there", async () => {
+    tasksAre([handed({ id: "t2", state: "done", status: "done", completedAt: "2026-10-02" })]);
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Books")] });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("tab", { name: /^Done/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=done");
+    await user.click(screen.getByRole("radio", { name: "Books" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=done&bot=b2");
+    await user.click(screen.getByRole("tab", { name: /^Inbox/ }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?bot=b2");
   });
 
   it("opens a handed task on its own page", async () => {
@@ -459,7 +524,7 @@ describe("Tasks page", () => {
     mount();
 
     expect(await screen.findByLabelText("Brief")).toHaveTextContent(
-      "1 need you · 1 ready for review · 1 waiting on someone else",
+      "1 needs you · 1 ready for review · 1 waiting on someone else",
     );
   });
 

@@ -62,7 +62,13 @@ const FAUX_PAGE =
   "try{p.textContent='cookie:'+document.cookie+' storage:'+localStorage.length}" +
   "catch(e){p.textContent='blocked: '+e.name}</script></body></html>";
 
-function fauxArtifactCall(text: string, earlier: string): ToolCall | undefined {
+type FauxArgs = Parameters<typeof fauxToolCall>[1];
+
+function fauxArtifactCall(
+  text: string,
+  earlier: string,
+  tool: (name: string, args: FauxArgs) => ToolCall,
+): ToolCall | undefined {
   const match = /^\/artifact\s+(html|markdown)(?:\s+v(\d+))?/.exec(text);
   if (!match) return undefined;
   const [, kind, base] = match;
@@ -72,8 +78,8 @@ function fauxArtifactCall(text: string, earlier: string): ToolCall | undefined {
   const made = [...earlier.matchAll(/Saved (art_[a-z0-9]+) v\d+ "([^"]+)"/g)].findLast(
     (m) => m[2] === title,
   );
-  if (base && made) return fauxToolCall("artifact_write", { id: made[1]!, content });
-  return fauxToolCall("artifact_write", {
+  if (base && made) return tool("artifact_write", { id: made[1]!, content });
+  return tool("artifact_write", {
     title,
     name: kind === "html" ? "counter.html" : "trip-plan.md",
     content,
@@ -139,6 +145,10 @@ export async function createScriptedModels(env: AppEnv) {
       );
       return { ...call, stopReason: "toolUse" as const };
     }
+    const reach = (name: string, args: FauxArgs) =>
+      hasDirectTool(context, name)
+        ? fauxToolCall(name, args)
+        : fauxToolCall("call_tool", { name, arguments: args });
     const cataloged = (name: string, args: Record<string, string>) => ({
       ...fauxAssistantMessage(fauxToolCall("call_tool", { name, arguments: args })),
       stopReason: "toolUse" as const,
@@ -187,7 +197,7 @@ export async function createScriptedModels(env: AppEnv) {
     }
     const recall = /^\/recall\s+(.+)/.exec(text);
     if (recall && toolResults === 0) {
-      const call = fauxAssistantMessage(fauxToolCall("search_past_chats", { query: recall[1]! }));
+      const call = fauxAssistantMessage(reach("search_past_chats", { query: recall[1]! }));
       return { ...call, stopReason: "toolUse" as const };
     }
     const coding = toolResults === 0 ? fauxCodingCall(text) : undefined;
@@ -195,7 +205,7 @@ export async function createScriptedModels(env: AppEnv) {
     const code = /^\/code\s+(?:project=(\S+)\s+)?([\s\S]+)/.exec(text);
     if (code && toolResults === 0) {
       const call = fauxAssistantMessage(
-        fauxToolCall("code_start", { task: code[2], ...(code[1] ? { project: code[1] } : {}) }),
+        reach("code_start", { task: code[2], ...(code[1] ? { project: code[1] } : {}) }),
       );
       return { ...call, stopReason: "toolUse" as const };
     }
@@ -203,7 +213,7 @@ export async function createScriptedModels(env: AppEnv) {
       .filter((m) => m.role === "toolResult")
       .map(textOf)
       .join("\n");
-    const artifact = fauxArtifactCall(text, earlier);
+    const artifact = fauxArtifactCall(text, earlier, reach);
     if (artifact && toolResults === 0) {
       return { ...fauxAssistantMessage(artifact), stopReason: "toolUse" as const };
     }

@@ -67,7 +67,7 @@ class TasksScheduledTest {
         compose.onNodeWithText("Scheduled").performClick()
         compose.onNodeWithText("Morning summary").assertIsDisplayed()
         compose.onNodeWithText("Invoice reminders").performClick()
-        compose.onNodeWithText("New routine").performClick()
+        compose.onNodeWithText("New schedule").performClick()
         assertEquals(listOf("r2"), opened)
         assertEquals(1, created)
     }

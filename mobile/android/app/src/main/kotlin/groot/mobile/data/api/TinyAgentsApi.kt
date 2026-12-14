@@ -331,7 +331,10 @@ class TinyAgentsApi(private val client: ApiClient) {
         client.post("/tasks/${enc(id)}/dismiss", jsonOfNotNull("reason" to reason))
     }
 
-    suspend fun watchHook(id: String): String = client.postObject("/tasks/${enc(id)}/hook", JSONObject()).string("url")
+    suspend fun watchHook(id: String): WatchHookStatus = WatchHookStatus.from(client.getObject("/tasks/${enc(id)}/hook"))
+
+    suspend fun makeWatchHook(id: String): MadeWatchHook =
+        client.postObject("/tasks/${enc(id)}/hook", JSONObject()).let { MadeWatchHook(it.string("url"), it.instant("madeAt")) }
 
     suspend fun moveTask(id: String, botId: String) {
         client.post("/tasks/${enc(id)}/move", jsonOf("botId" to botId))

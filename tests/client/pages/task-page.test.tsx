@@ -207,7 +207,7 @@ describe("a task's page", () => {
 
     const card = await screen.findByTestId("code-handoff");
     expect(card).toHaveTextContent("Remove user ID");
-    expect(within(card).getByRole("link", { name: /Open in Code/ })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: /Open the code run/ })).toHaveAttribute(
       "href",
       "/code/t/t3code%3A42",
     );
@@ -250,6 +250,19 @@ describe("a task's page", () => {
         { text: "Make it the 11am", whenBusy: "steer" },
       ]),
     );
+  });
+
+  it("offers files, not a mention, from the reply box's + button", async () => {
+    useBotsStore.setState({ bots: [bot("b1", "Travel"), bot("b2", "Money")] });
+    api.get("/tasks", () => [handed({ state: "review", result: "Booked the 9am" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Add files" }));
+
+    expect(await screen.findByRole("menuitem", { name: /Add files or images/ })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: /Mention a bot/ })).toBeNull();
   });
 
   it("sends a file with the reply", async () => {
@@ -349,6 +362,7 @@ describe("a task's page", () => {
   });
 
   it("lets the owner say where code for this task runs", async () => {
+    useBotsStore.setState({ bots: [{ ...bot("b1", "Travel"), projectId: "p1" }] });
     api.get("/tasks", () => [handed()]);
     threadIs({ messages: [], waits: [], busy: true });
     api.patch("/tasks/:id", () => handed({ codeEngine: "t3" }));
@@ -375,7 +389,7 @@ describe("a task's page", () => {
   it("lets the owner tell the bot what to do about a task that went wrong before it ran", async () => {
     api.get("/tasks", () => [
       handed({
-        title: 'Routine "Backups" went wrong',
+        title: 'Schedule "Backups" went wrong',
         conversationId: null,
         origin: "schedule",
         state: "needs_you",
@@ -388,6 +402,10 @@ describe("a task's page", () => {
     mount();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full.");
+    expect(screen.getByRole("link", { name: "Started by a schedule" })).toHaveAttribute(
+      "href",
+      "/tasks?tab=scheduled",
+    );
     const box = await screen.findByPlaceholderText("Tell Travel what to do about it");
     await user.type(box, "Clear old snapshots{Enter}");
 
@@ -398,20 +416,79 @@ describe("a task's page", () => {
     );
   });
 
-  it("gives a watch a webhook URL that makes it look at once", async () => {
+  it("shows that a watch has a webhook URL without making a new one", async () => {
     api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
     threadIs({ messages: [], waits: [], busy: false });
-    api.post("/tasks/:id/hook", () => ({ url: "https://app.test/api/v1/watches/hooks/abc" }));
+    api.get("/tasks/:id/hook", () => ({ exists: true, madeAt: "2026-10-01T00:00:00.000Z" }));
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("button", { name: "Make a webhook URL" }));
+    await user.click(await screen.findByRole("button", { name: "Webhook URL" }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("textbox", { name: "Webhook URL" })).toHaveValue(
+    expect(await within(dialog).findByText(/has a webhook URL, made/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox", { name: "Webhook URL" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Make a new URL" })).toBeInTheDocument();
+    expect(api.sent("POST", "/tasks/t9/hook")).toHaveLength(0);
+  });
+
+  it("makes a webhook URL only when asked, and shows it once to copy", async () => {
+    api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
+    threadIs({ messages: [], waits: [], busy: false });
+    api.get("/tasks/:id/hook", () => ({ exists: false, madeAt: null }));
+    api.post("/tasks/:id/hook", () => ({
+      url: "https://app.test/api/v1/watches/hooks/abc",
+      madeAt: "2026-10-01T00:00:00.000Z",
+    }));
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await screen.findByRole("button", { name: "Webhook URL" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      await within(dialog).findByText("This watch has no webhook URL yet."),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Make a URL" }));
+
+    expect(await within(dialog).findByRole("textbox", { name: "Webhook URL" })).toHaveValue(
       "https://app.test/api/v1/watches/hooks/abc",
     );
     expect(api.sent("POST", "/tasks/t9/hook")).toHaveLength(1);
+    expect(within(dialog).getByText(/shown only once/)).toBeInTheDocument();
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    try {
+      await user.click(within(dialog).getByRole("button", { name: "Copy webhook URL" }));
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+    }
+    expect(await navigator.clipboard.readText()).toBe("https://app.test/api/v1/watches/hooks/abc");
+  });
+
+  it("shows a watch's own checks as quiet lines, not as messages the owner wrote", async () => {
+    api.get("/tasks", () => [handed({ origin: "watch", state: "waiting" })]);
+    threadIs({
+      messages: [
+        said("user", "m1", "New invoices in the books inbox"),
+        said("assistant", "m2", "Nothing yet."),
+        said("user", "m3", "", { watch: { kind: "look" } }),
+        said("assistant", "m4", "NOTHING NEW"),
+        said("user", "m5", "", { watch: { kind: "hook", body: '{"subject":"Acme"}' } }),
+        said("assistant", "m6", "The Acme invoice arrived."),
+      ],
+      waits: [],
+      busy: false,
+    });
+    mount();
+
+    const thread = await screen.findByTestId("task-thread");
+    await within(thread).findByText("The Acme invoice arrived.");
+    const checks = within(thread).getAllByTestId("watch-prompt");
+    expect(checks.map((check) => check.querySelector("p")?.textContent)).toEqual([
+      "Watch check",
+      "Watch check · a webhook arrived",
+    ]);
+    expect(within(checks[1]!).getByText('{"subject":"Acme"}')).toBeInTheDocument();
+    expect(within(thread).getByText("New invoices in the books inbox")).toBeInTheDocument();
   });
 
   it("offers no webhook on a task that is not a watch", async () => {
@@ -419,8 +496,31 @@ describe("a task's page", () => {
     threadIs({ messages: [], waits: [], busy: false });
     mount();
 
-    await screen.findByRole("combobox", { name: "Where code runs" });
-    expect(screen.queryByRole("button", { name: "Make a webhook URL" })).toBeNull();
+    await screen.findByRole("button", { name: "Delete task" });
+    expect(screen.queryByRole("button", { name: "Webhook URL" })).toBeNull();
+  });
+
+  it("asks where code runs only on an open task whose bot has a repository or that ran code", async () => {
+    const coder = { ...bot("b1", "Travel"), projectId: "p1" };
+    const run = { threadId: "t3code:1", title: "Fix it", running: false, attention: null };
+    const cases: [string, BotListEntry, Partial<Task>, boolean][] = [
+      ["no repository, no code", bot("b1", "Travel"), {}, false],
+      ["a repository", coder, {}, true],
+      ["code it ran", bot("b1", "Travel"), { code: [run] }, true],
+      ["finished", coder, { status: "done", state: "done" }, false],
+    ];
+    const seen: [string, boolean][] = [];
+    for (const [name, entry, overrides] of cases) {
+      useBotsStore.setState({ bots: [entry] });
+      api.get("/tasks", () => [handed(overrides)]);
+      threadIs({ messages: [], waits: [], busy: false });
+      const view = mount();
+      await screen.findByRole("button", { name: "Delete task" });
+      seen.push([name, screen.queryByRole("combobox", { name: "Where code runs" }) !== null]);
+      view.unmount();
+    }
+
+    expect(seen).toEqual(cases.map(([name, , , shown]) => [name, shown]));
   });
 
   it("marks the task done and goes back to Home", async () => {

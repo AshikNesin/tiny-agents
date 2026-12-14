@@ -22,7 +22,8 @@ export function briefOf(tasks: readonly BriefTask[], now: number): string {
   ).length;
   const parts = [
     finished > 0 ? `${finished} finished in the last day` : "",
-    count("needs_you") > 0 ? `${count("needs_you")} need you` : "",
+    count("needs_you") === 1 ? "1 needs you" : "",
+    count("needs_you") > 1 ? `${count("needs_you")} need you` : "",
     count("review") > 0 ? `${count("review")} ready for review` : "",
     count("suggested") > 0 ? `${count("suggested")} suggested` : "",
     parked > 0 ? `${parked} waiting on someone else` : "",

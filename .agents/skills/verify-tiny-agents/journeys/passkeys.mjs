@@ -118,9 +118,9 @@ await journey("passkeys", async ({ page, context, step, proof, cleanup, api, sta
   await step("Sign in with passkey (device B) signs the demo user in", async () => {
     await page.getByRole("button", { name: "Sign in with passkey" }).click();
     // Signed in: the app leaves /login. Where it lands after an explicit logout
-    // (/settings via the route guard's "from", or / -> /chats) depends on which of
-    // the logout handler and the guard redirects first, so either is accepted.
-    await expect(page).toHaveURL(/\/(settings|chats)(\/[^/]+)?$/);
+    // (/settings via the route guard's "from", or / -> Home at /tasks) depends on which
+    // of the logout handler and the guard redirects first, so either is accepted.
+    await expect(page).toHaveURL(/\/(settings\/[^/]+|settings|tasks)$/);
     const me = await page.request.get("/api/v1/auth/me");
     expect(me.status()).toBe(200);
     expect((await me.json()).data.email).toBe("demo@example.com");

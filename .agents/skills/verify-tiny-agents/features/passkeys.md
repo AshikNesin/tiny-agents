@@ -30,13 +30,13 @@ Preconditions:
 - **Rename.** On `-a`: `Edit` → dialog `Edit passkey name`, `Passkey name` prefilled → `verify-key-<stamp>-renamed` → `Save`. Toast `Passkey name updated successfully`.
 - **Delete.** On the renamed one: `Delete` → alertdialog naming it → `Delete`. Toast `Passkey deleted successfully`; API lists only `-b`.
 - **Guard.** Reload `/settings/security`: `-b` listed; when it is the user's only passkey its `Delete` is disabled and the API says `canDelete: false`.
-- **Passkey login.** `/chats` (Settings has no account button) → account menu → `Log out` → `/login` → `Sign in with passkey`. URL `/settings/security` or `/chats` (where the session ended, or the default); `GET /api/v1/auth/me` is the demo email. `/settings/security`: `-b` shows `Last used …`; API `lastUsedAt` set.
+- **Passkey login.** `/chats` (Settings has no account button) → account menu → `Log out` → `/login` → `Sign in with passkey`. URL `/settings/security` or `/tasks` (where the session ended, or Home, the default); `GET /api/v1/auth/me` is the demo email. `/settings/security`: `-b` shows `Last used …`; API `lastUsedAt` set.
 - **Proof.** `ta-verify drive $S/journeys/passkeys.mjs` → `passkeys/security-tab`, `passkeys/two-passkeys`, `passkeys/last-passkey-guard`, `passkeys/signed-in-with-passkey`.
 
 ## Gotchas
 
 - Residue: the demo user's last passkey cannot be deleted (product rule, API refuses too), so each drive leaves one `verify-key-<stamp>-b` on the run. Password login is unaffected; a second drive on the same run skips the "only passkey" check because more than one exists.
 - A virtual authenticator refuses to register the same user twice (the server sends the existing credential in `excludeCredentials`); use a second authenticator for a second passkey.
-- Login (password or passkey) returns to the page the session ended on, so after logging out of `/settings` a passkey sign-in lands on `/settings`, not `/chats`.
+- Login (password or passkey) returns to the page the session ended on, so after logging out of `/settings` a passkey sign-in lands on `/settings`, not Home.
 - Passkey login options and verify both count against the 20-per-15-minutes auth limit.
 - `Add a passkey` is also a substring of the empty-state text; select headings by role.

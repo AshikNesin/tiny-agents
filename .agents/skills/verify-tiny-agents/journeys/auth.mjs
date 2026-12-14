@@ -17,11 +17,14 @@ await journey(
       await expect(page.getByText(/Request failed with status code/)).toHaveCount(0);
     });
     await proof("wrong-password");
-    await step("correct password lands on /chats", () => login(page));
+    await step("correct password signs in and opens the chats", () => login(page));
     await step("session cookie answers /auth/me", async () => {
       const me = await page.request.get("/api/v1/auth/me");
       expect(me.status()).toBe(200);
       expect((await me.json()).data.email).toBe(DEMO.email);
+      await expect(
+        page.getByRole("main").getByRole("button", { name: "Create your first bot" }),
+      ).toBeVisible();
     });
     await proof("signed-in");
     await step("log out from the account menu", async () => {

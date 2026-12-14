@@ -13,6 +13,7 @@ export interface OwnerActions {
   ): Promise<unknown>;
   answerQuestions(taskId: number, answers: OwnerAnswer[] | null): Promise<unknown>;
   handBackComputer?(): Promise<unknown>;
+  skipHint?: string;
 }
 
 export const showLiveEvent = (kind: "browser" | "computer") => `tiny-agents:show-${kind}`;

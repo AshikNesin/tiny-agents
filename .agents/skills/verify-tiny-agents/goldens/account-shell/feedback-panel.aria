@@ -1,31 +1,33 @@
 # http://localhost:<port>/memory
 - complementary "Sidebar":
   - link "tiny-agents":
-    - /url: /chats
+    - /url: /
   - navigation "Primary":
     - button "Search"
-    - link "Tasks":
+    - link "Home":
       - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
   - region "Bots":
     - heading "Bots" [level=2]:
       - button "Bots" [expanded]
     - button "New bot"
     - paragraph: No bots yet.
   - button "Account and navigation": D Demo User
-  - link "Terminal":
-    - /url: /terminal
-  - link "Computer":
-    - /url: /computer
-  - link "Browser":
-    - /url: /browser
-  - link "Settings":
-    - /url: /settings
 - main:
   - heading "Memory" [level=1]
-  - text: What each bot remembers about you. Bots learn from chats; you can add, edit, or remove anything.
+  - text: Markdown notes shared across every bot and per bot. Bots learn automatically as you chat; edit anything directly or undo any change.
   - searchbox "Search memories"
+  - button "Export .md"
+  - region "Shared memory":
+    - heading "Shared across all bots" [level=2]
+    - paragraph: Loaded into every bot so you never have to repeat who you are.
+    - button "New shared topic"
+    - text: USER.md 0/1,800
+    - textbox "USER.md":
+      - /placeholder: Who you are, preferences, timezone, communication style, standing rules…
   - paragraph: No bots yet
-  - paragraph: Create a bot first; its memories will appear here.
+  - paragraph: Create a bot to give it its own MEMORY.md and topic pages.
 - region "Notifications alt+T"
 - dialog "Tell us more":
   - heading "Tell us more" [level=2]
@@ -42,7 +44,7 @@
       - img
       - text: Other
   - textbox "Your feedback":
-    - /placeholder: What's on your mind? (paste screenshots with Ctrl+V)
+    - /placeholder: What's on your mind? (paste screenshots with ⌘V)
   - textbox "Email (optional)":
     - /placeholder: Email (optional, only visible to the team)
   - button "Screenshot this page":
@@ -53,6 +55,6 @@
     - img
   - button "Record a voice note (up to 5 minutes)":
     - img
-  - button "Send Ctrl+↵" [disabled]
+  - button "Send ⌘↵" [disabled]
   - text: Powered by FeedbackBee
   - status

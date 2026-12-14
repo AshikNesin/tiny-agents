@@ -9,7 +9,10 @@ import type { SideCaller } from "../../../../apps/web/src/server/api/bots/side-c
 import type { Task, TaskHandOver, TaskThread } from "../../../../apps/web/src/shared/api/tasks";
 import { eq } from "drizzle-orm";
 import { bots, codeHandoffs, codeThreads, db } from "../../../../apps/web/src/server/db";
-import { routineWentWrong } from "../../../../apps/web/src/server/api/tasks/tasks.work";
+import {
+  onTasksChanged,
+  routineWentWrong,
+} from "../../../../apps/web/src/server/api/tasks/tasks.work";
 import { api, createTestApp, type TestApp } from "../../helpers";
 import {
   authToken,
@@ -209,6 +212,83 @@ describe("handing a task over", () => {
 
     expect(answered.status).toBe(200);
     expect((await inState(id, "review")).result).toBe("Booked the aisle seat.");
+  });
+
+  it("counts each question the bot asked, as its question card does", async () => {
+    await open({
+      respondWith: () => ({
+        ...fauxAssistantMessage([
+          fauxToolCall("ask_owner", {
+            questions: [
+              { question: "Which day?" },
+              { question: "Which seat?" },
+              { question: "Bags?" },
+            ],
+          }),
+        ]),
+        stopReason: "toolUse" as const,
+      }),
+    });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book my flight", botId: travel.id },
+    });
+
+    const asking = await inState(handed.body.data!.task.id, "needs_you");
+
+    expect(asking.waits).toEqual({ approvals: 0, questions: 3 });
+  });
+
+  it("tells the clients the task changed when its bot asks a question", async () => {
+    await open({
+      respondWith: () => ({
+        ...fauxAssistantMessage([
+          fauxToolCall("ask_owner", { questions: [{ question: "Aisle or window?" }] }),
+        ]),
+        stopReason: "toolUse" as const,
+      }),
+    });
+    const travel = await bot("Travel");
+    let conversation: number | undefined;
+    const seen: number[] = [];
+    const off = onTasksChanged(() => {
+      if (conversation !== undefined) seen.push(runtime.pendingQuestions(conversation));
+    });
+    try {
+      const handed = await call<TaskHandOver>("/tasks/hand-over", {
+        method: "POST",
+        json: { text: "Book my flight", botId: travel.id },
+      });
+      conversation = Number(handed.body.data!.task.conversationId);
+      await until(() => runtime.pendingQuestions(conversation!) === 1, "the question");
+      await until(() => seen.includes(1), "an announcement once the question waits");
+    } finally {
+      off();
+    }
+  });
+
+  it("drops the bot's close proposal when the owner reopens a closed task", async () => {
+    await open({ reply: () => "Booked the table.\n\nREADY TO CLOSE" });
+    const travel = await bot("Travel");
+    const handed = await call<TaskHandOver>("/tasks/hand-over", {
+      method: "POST",
+      json: { text: "Book a table", botId: travel.id },
+    });
+    const id = handed.body.data!.task.id;
+    expect((await inState(id, "review")).closeProposed).toBe(true);
+    await call(`/tasks/${id}`, { method: "PATCH", json: { status: "done" } });
+
+    const reopened = await call<Task>(`/tasks/${id}`, {
+      method: "PATCH",
+      json: { status: "in_progress" },
+    });
+
+    expect(reopened.body.data).toMatchObject({
+      state: "review",
+      result: "Booked the table.",
+      closeProposed: false,
+    });
   });
 
   it("reopens a finished task when the owner replies on it", async () => {
@@ -478,7 +558,7 @@ describe("handing a task over", () => {
     const done = await inState(listed!.id, "review");
     expect(done.trouble).toBeNull();
     expect(done.result).toBe(
-      'Looked: Routine "Backups" went wrong\n\nYour routine "Backups" did not finish. Find out ' +
+      'Looked: Schedule "Backups" went wrong\n\nYour schedule "Backups" did not finish. Find out ' +
         "why, and fix it if you can.\n\nWhat went wrong: The disk is full.\n\nThe owner says: " +
         "Clear old snapshots",
     );

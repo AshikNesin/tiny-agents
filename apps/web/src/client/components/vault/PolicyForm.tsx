@@ -180,18 +180,18 @@ export function PolicyForm({
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">Use in routines</p>
+          <p className="text-sm font-medium text-foreground">Use in schedules</p>
           <p className="text-xs text-muted-foreground">
             {card
               ? "Cards are never used without you present."
-              : "Allow it in routines and messages from other bots (you're still asked when it needs approval)."}
+              : "Allow it in schedules and messages from other bots (you're still asked when it needs approval)."}
           </p>
         </div>
         <Switch
           checked={!card && value.allowUnattended}
           disabled={card}
           onCheckedChange={(checked) => set("allowUnattended", checked)}
-          aria-label="Use in routines"
+          aria-label="Use in schedules"
         />
       </div>
 

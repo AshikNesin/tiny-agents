@@ -1,19 +1,19 @@
 # Tasks
 
-A user keeps a personal task list on `/tasks`: quick-add a task for today, open it to edit notes, status, priority and due date, tick it off (it moves to Completed with an Undo toast), reopen it, and delete it after confirming.
+Home (`/tasks`) keeps the owner's own to-dos beside the work handed to bots: type a to-do in the box and press `Add as my own to-do`, open it to edit notes, status, priority and due date, tick it off (it moves to the Done tab), reopen it, and delete it after confirming.
 
 ## Sub-features
 
-- `tasks-tabs` filters by `Today`, `Upcoming`, `Completed` (tablist `Task filters`).
-- `tasks-quick-add` adds a task from the `New task title` box (natural language like `tomorrow 5pm !high` is parsed).
+- `tasks-tabs` switches `Inbox`, `Scheduled` and `Done` (tablist `Task filters`). Own to-dos sit in the Inbox under `To do`.
+- `tasks-quick-add` adds a to-do from the `What do you want done?` box with `Add as my own to-do` (natural language like `tomorrow 5pm !high` is parsed).
 - `tasks-edit` edits Title, Notes, Status, Priority and Due in the `Edit task` dialog.
-- `tasks-complete` completes a task: it leaves the open list, toast `Task completed` with `Undo`.
-- `tasks-reopen` marks a completed task not done from the `Completed` tab.
-- `tasks-delete` deletes from the editor after the `Delete task?` confirmation.
+- `tasks-complete` completes a to-do: it leaves the Inbox and shows on Done.
+- `tasks-reopen` marks a done to-do not done from the `Done` tab.
+- `tasks-delete` deletes from the editor after the `Delete "<title>"?` confirmation.
 
 ## How to get to it (user POV)
 
-- Sidebar navigation `Primary` → `Tasks` (`/tasks`).
+- Sidebar navigation `Primary` → `Home` (`/tasks`; `/` lands there too).
 
 ## Driving it with ta-verify
 
@@ -21,16 +21,16 @@ Preconditions:
 
 - Baseline run, doctor OK, signed in. No task titled `Verify task <stamp>`.
 
-- **Open.** Go to `/tasks`. Tab `Today` has `aria-selected=true`.
-- **Quick add.** Fill textbox `New task title` with `Verify task <stamp>`, press button `Add task`. A row button whose name starts with the title appears; `GET /api/v1/tasks` has it with `status: "todo"`.
+- **Open.** Go to `/tasks`. Heading `Home`; tab `Inbox` has `aria-selected=true`.
+- **Add.** Fill textbox `What do you want done?` with `Verify task <stamp>`, press `Add as my own to-do`. The region `To do` lists a row button whose name starts with the title; the box empties; `GET /api/v1/tasks` has it with `status: "todo"`, `state: "todo"`, no bot.
 - **Edit.** Click the row. Dialog `Edit task`: fill `Notes`, press `Save`. Toast `Task saved`; the row read back has the new `description`.
-- **Complete.** Button `Complete "<title>"`. Toast `Task completed`; that button is gone from Today; tab `Completed` shows `Mark "<title>" as not done`; API `status: "done"`.
+- **Complete.** Button `Complete "<title>"`. The button is gone from the Inbox; tab `Done` shows `Mark "<title>" as not done`; API `status: "done"`.
 - **Reopen.** Press `Mark "<title>" as not done`. API status returns to `todo`.
-- **Delete.** Tab `Today`, open the row, `Delete` in the dialog, then `Delete` (exact) in dialog `Delete task?`. Toast `Task deleted`; row gone; not in the API.
+- **Delete.** Tab `Inbox`, open the row, `Delete` in the dialog, then `Delete` (exact) in alert dialog `Delete "<title>"?`. Row gone; not in the API.
 - **Proof.** `ta-verify drive $S/journeys/tasks.mjs` → `tasks/added`, `tasks/completed`, `tasks/deleted`.
 
 ## Gotchas
 
-- The `Task completed` toast repeats the task title, so `getByText(title)` matches twice. Locate the row as a button whose name starts with the title.
-- Quick add parses dates and `!priority` out of the text; a title containing `tomorrow` lands in Upcoming, not Today.
-- Completing removes the row from Today immediately (optimistic); assert on the Completed tab, not on a struck-through row.
+- `Hand over` (the primary button) gives the text to a bot; an own to-do needs `Add as my own to-do`.
+- Quick add parses dates and `!priority` out of the text.
+- A handed task opens its own page (`/tasks/<id>`); only a plain to-do opens the `Edit task` dialog.

@@ -99,6 +99,9 @@ await journey("past-chats", async ({ page, step, proof, cleanup, api, stamp }) =
     await say(second);
     // The continued chat left the list; nothing was empty to record.
     expect(await pastChats()).toHaveLength(0);
+    await expect(
+      page.getByRole("complementary", { name: "Sidebar" }).getByRole("listitem").first(),
+    ).toContainText(`Echo: ${second}`);
   });
   await proof("continued");
 

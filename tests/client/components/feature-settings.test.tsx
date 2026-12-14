@@ -258,6 +258,14 @@ describe("FeatureSettings", () => {
     expect(screen.getByText(/authorized_keys/)).toBeTruthy();
   });
 
+  it("marks Your VM as where the sandbox runs before a place was ever saved", async () => {
+    api.get("/options", () => data());
+    render(<FeatureSettings />);
+
+    expect(await screen.findByRole("radio", { name: "Your VM" })).toBeChecked();
+    expect(screen.queryByText(/No plugin here offers/)).toBeNull();
+  });
+
   it("moves the sandbox to a plugin's place and asks for its key instead of a host", async () => {
     let state = data();
     api.get("/options", () => state);

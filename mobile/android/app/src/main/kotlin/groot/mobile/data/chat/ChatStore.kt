@@ -103,7 +103,7 @@ class ChatStore(
 
     fun withdraw(botId: String, requestId: String) = act("Could not cancel the message.") { api.withdrawMessage(botId, requestId) }
 
-    fun setYolo(botId: String, on: Boolean) = act("Could not change YOLO mode.") {
+    fun setYolo(botId: String, on: Boolean) = act("Could not make tools ask first.") {
         api.setYolo(botId, on)
         dispatch(botId, ChatAction.Stream(BotStreamEvent.Yolo(on)))
     }

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import groot.mobile.ui.components.IconBtn
 import groot.mobile.ui.components.LoadingBox
 import groot.mobile.ui.components.MenuRow
 import groot.mobile.ui.components.Sheet
+import groot.mobile.ui.components.StatusDot
 import kotlinx.coroutines.launch
 
 @Composable
@@ -122,7 +124,7 @@ fun HomeRoute(container: AppContainer, onNavigate: (String) -> Unit) {
                 bots.role == ViewerRole.Guest -> EmptyState(title = "Nothing shared with you yet", body = "When the owner shares a bot with you, it shows up here.", icon = AppIcons.Brand)
                 else -> EmptyState(
                     title = "Create your first bot",
-                    body = "A bot is a contact you chat with. Give it a name, a model and what it should be good at.",
+                    body = "A bot is a contact you chat with. Give it a name, say what it should be good at and how far it may go on its own.",
                     icon = AppIcons.Brand,
                     actionLabel = "New bot",
                     onAction = { onNavigate(Routes.BOT_NEW) },
@@ -154,7 +156,11 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
         Modifier.fillMaxWidth().height(Dims.composerMinHeight).padding(horizontal = S.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBtn(AppIcons.Menu, "Open the menu", onMenu, iconSize = Dims.iconLarge)
+        val waiting = bots.tasksNeedingYou
+        Box {
+            IconBtn(AppIcons.Menu, if (waiting > 0) "Open the menu, ${needYouLine(waiting)}" else "Open the menu", onMenu, iconSize = Dims.iconLarge)
+            if (waiting > 0) StatusDot(MaterialTheme.colorScheme.primary, Modifier.align(Alignment.TopEnd).padding(S.sm))
+        }
         Row(
             Modifier
                 .weight(1f)
@@ -190,7 +196,7 @@ internal fun HomeTopBar(bot: BotListEntry?, bots: BotsState, onMenu: () -> Unit,
 }
 
 @Composable
-private fun BotMenuSheet(
+internal fun BotMenuSheet(
     bot: BotListEntry,
     bots: BotsState,
     onDismiss: () -> Unit,
@@ -222,9 +228,12 @@ private fun BotMenuSheet(
         }
         if (!guest) {
             Column(verticalArrangement = Arrangement.spacedBy(S.xxs)) {
+                MenuRow(AppIcons.Tasks, "Tasks", onClick = { onNavigate(Routes.tasks(bot = bot.id)) }, summary = "What ${bot.name} is working on")
                 MenuRow(AppIcons.Pin, if (bot.pinnedAt != null) "Unpin" else "Pin to the top", onClick = onTogglePin)
                 MenuRow(AppIcons.Pencil, "Edit bot", onClick = { onNavigate(Routes.botEdit(bot.id)) })
             }
         }
     }
 }
+
+internal fun needYouLine(count: Int): String = if (count == 1) "1 task needs you" else "$count tasks need you"

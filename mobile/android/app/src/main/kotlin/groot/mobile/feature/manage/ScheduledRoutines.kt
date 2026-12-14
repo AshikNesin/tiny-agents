@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import groot.kit.theme.S
 import groot.mobile.AppContainer
 import groot.mobile.data.api.BotListEntry
@@ -34,6 +34,7 @@ import groot.mobile.ui.brand.Accents
 import groot.mobile.ui.brand.AppIcons
 import groot.mobile.ui.components.AppCard
 import groot.mobile.ui.components.Chip
+import groot.mobile.ui.components.ConfirmDialog
 import groot.mobile.ui.components.EmptyState
 import groot.mobile.ui.components.Field
 import groot.mobile.ui.components.Loadable
@@ -45,7 +46,6 @@ import groot.mobile.ui.components.SectionLabel
 import groot.mobile.ui.components.Sheet
 import groot.mobile.ui.components.StatusDot
 import groot.mobile.ui.components.dateTime
-import groot.mobile.ui.components.rememberResource
 
 data class RoutineListActions(
     val canCreate: Boolean,
@@ -67,14 +67,14 @@ internal fun ScheduledList(state: Loadable<List<Routine>>, actions: RoutineListA
             EmptyState(
                 "Nothing scheduled",
                 icon = AppIcons.Clock,
-                body = "A routine sends a bot the same prompt on a schedule, like a morning summary.",
-                actionLabel = if (actions.canCreate) "New routine" else null,
+                body = "A schedule sends a bot the same prompt at set times, like a morning summary.",
+                actionLabel = if (actions.canCreate) "New schedule" else null,
                 onAction = actions.onCreate,
             )
         } else {
             LazyColumn(contentPadding = PaddingValues(S.lg), verticalArrangement = Arrangement.spacedBy(S.sm), modifier = Modifier.fillMaxSize()) {
                 item(key = "new-routine") {
-                    SecondaryButton("New routine", icon = AppIcons.Plus, onClick = actions.onCreate, enabled = actions.canCreate)
+                    SecondaryButton("New schedule", icon = AppIcons.Plus, onClick = actions.onCreate, enabled = actions.canCreate)
                 }
                 items(routines, key = { it.id }) { routine -> RoutineCard(routine, onClick = { actions.onOpen(routine) }) }
             }
@@ -92,16 +92,30 @@ internal fun RoutineSheets(
 ) {
     when (sheet) {
         null -> Unit
-        is RoutineSheetState.Open -> RoutineSheet(
-            container = container,
-            routine = sheet.routine,
-            onDismiss = { onSheet(null) },
-            onEdit = { onSheet(RoutineSheetState.Form(sheet.routine)) },
-            onAction = { failure, block ->
+        is RoutineSheetState.Open -> {
+            val routine = sheet.routine
+            val act: (String, suspend () -> Unit) -> Unit = { failure, block ->
                 onSheet(null)
                 resource.act(failure, block = block)
-            },
-        )
+            }
+            RoutineSheet(
+                routine = routine,
+                loadRuns = { container.api.routineRuns(routine.id) },
+                actions = RoutineSheetActions(
+                    onDismiss = { onSheet(null) },
+                    onEdit = { onSheet(RoutineSheetState.Form(routine)) },
+                    onRun = {
+                        act("Could not run the schedule.") {
+                            container.api.runRoutine(routine.id)
+                            container.notices.show("Run started")
+                        }
+                    },
+                    onPause = { act("Could not pause the schedule.") { container.api.pauseRoutine(routine.id) } },
+                    onResume = { act("Could not resume the schedule.") { container.api.resumeRoutine(routine.id) } },
+                    onDelete = { act("Could not delete the schedule.") { container.api.deleteRoutine(routine.id) } },
+                ),
+            )
+        }
         is RoutineSheetState.Form -> {
             val routine = sheet.routine
             RoutineForm(
@@ -111,7 +125,7 @@ internal fun RoutineSheets(
                 onSave = { botId, name, prompt, form ->
                     val schedule = form.toSchedule() ?: return@RoutineForm
                     onSheet(null)
-                    resource.act("Could not save the routine.") {
+                    resource.act("Could not save the schedule.") {
                         if (routine == null) {
                             container.api.createRoutine(botId, name, prompt, schedule)
                         } else {
@@ -156,36 +170,53 @@ private fun RoutineCard(routine: Routine, onClick: () -> Unit) {
     }
 }
 
+data class RoutineSheetActions(
+    val onDismiss: () -> Unit,
+    val onEdit: () -> Unit,
+    val onRun: () -> Unit,
+    val onPause: () -> Unit,
+    val onResume: () -> Unit,
+    val onDelete: () -> Unit,
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RoutineSheet(
-    container: AppContainer,
-    routine: Routine,
-    onDismiss: () -> Unit,
-    onEdit: () -> Unit,
-    onAction: (failure: String, block: suspend () -> Unit) -> Unit,
-) {
-    val runs = rememberResource("routine-runs:${routine.id}") { container.api.routineRuns(routine.id) }
-    Sheet(onDismiss = onDismiss, title = routine.name) {
+internal fun RoutineSheet(routine: Routine, loadRuns: suspend () -> List<RoutineRun>, actions: RoutineSheetActions) {
+    val list by produceState<List<RoutineRun>?>(null, routine.id) { value = runCatching { loadRuns() }.getOrDefault(emptyList()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "Delete ${routine.name}?",
+            text = "The schedule and its run history are permanently deleted.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
+                confirmDelete = false
+                actions.onDelete()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+        return
+    }
+    Sheet(onDismiss = actions.onDismiss, title = routine.name) {
         Text(routine.prompt, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis)
         Text("${routine.scheduleDescription} · ${routine.botName}", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(S.sm), verticalArrangement = Arrangement.spacedBy(S.sm)) {
-            PrimaryButton("Run now", icon = AppIcons.Play, onClick = { onAction("Could not run the routine.") { container.api.runRoutine(routine.id) } })
+            PrimaryButton("Run now", icon = AppIcons.Play, onClick = actions.onRun)
             if (routine.enabled) {
-                SecondaryButton("Pause", icon = AppIcons.Pause, onClick = { onAction("Could not pause the routine.") { container.api.pauseRoutine(routine.id) } })
+                SecondaryButton("Pause", icon = AppIcons.Pause, onClick = actions.onPause)
             } else {
-                SecondaryButton("Resume", icon = AppIcons.Play, onClick = { onAction("Could not resume the routine.") { container.api.resumeRoutine(routine.id) } })
+                SecondaryButton("Resume", icon = AppIcons.Play, onClick = actions.onResume)
             }
-            SecondaryButton("Edit", icon = AppIcons.Pencil, onClick = onEdit)
-            SecondaryButton("Delete", destructive = true, onClick = { onAction("Could not delete the routine.") { container.api.deleteRoutine(routine.id) } })
+            SecondaryButton("Edit", icon = AppIcons.Pencil, onClick = actions.onEdit)
+            SecondaryButton("Delete", destructive = true, onClick = { confirmDelete = true })
         }
         SectionLabel("Recent runs")
-        val state by runs.state.collectAsStateWithLifecycle()
-        val list = (state as? Loadable.Ready<List<RoutineRun>>)?.value
+        val runs = list
         when {
-            list == null -> Text("Loading", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            list.isEmpty() -> Text("It has not run yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> for (run in list.take(MAX_RUNS)) {
+            runs == null -> Text("Loading", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            runs.isEmpty() -> Text("It has not run yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> for (run in runs.take(MAX_RUNS)) {
                 Column {
                     Text("${dateTime(run.scheduledFor)} · ${run.status}", style = MaterialTheme.typography.bodyMedium)
                     (run.error ?: run.output)?.let {
@@ -209,7 +240,7 @@ private fun RoutineForm(
     var name by remember { mutableStateOf(routine?.name.orEmpty()) }
     var prompt by remember { mutableStateOf(routine?.prompt.orEmpty()) }
     var form by remember { mutableStateOf(routine?.let { ScheduleForm.of(it.schedule) } ?: ScheduleForm()) }
-    Sheet(onDismiss = onDismiss, title = if (routine == null) "New routine" else "Edit routine") {
+    Sheet(onDismiss = onDismiss, title = if (routine == null) "New schedule" else "Edit schedule") {
         Field(name, { name = it }, label = "Name", placeholder = "Morning summary")
         Field(prompt, { prompt = it }, label = "Prompt", placeholder = "What the bot should do each time", singleLine = false, minLines = 3)
         SectionLabel("Bot")

@@ -345,6 +345,32 @@ describe("Code settings", () => {
     );
   });
 
+  it("points to the fields below when an outside worker is missing a setting", async () => {
+    useCodeStore.setState({
+      harnesses: [
+        shelley,
+        {
+          ...ampWorker,
+          status: {
+            state: "disabled",
+            detail: "Add the Amp access token in Settings, Projects, Outside workers.",
+          },
+        },
+      ],
+      statuses: {},
+      threads: [],
+    });
+    api.get("/options", () => ({ options: [ampToken] }));
+    renderAt("/settings/projects");
+
+    const group = await screen.findByRole("region", { name: "Amp" });
+
+    expect(await within(group).findByText("Add the Amp access token below.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+  });
+
   it("checks an outside worker's connection and shows why it failed", async () => {
     useCodeStore.setState({
       harnesses: [shelley, { ...ampWorker, status: { state: "connecting" } }],

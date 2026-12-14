@@ -1,0 +1,63 @@
+# http://localhost:<port>/chats/<id1>
+- complementary "Sidebar":
+  - link "tiny-agents":
+    - /url: /
+  - navigation "Primary":
+    - button "Search"
+    - link "Home":
+      - /url: /tasks
+    - link "Artifacts":
+      - /url: /artifacts
+  - region "Bots":
+    - heading "Bots" [level=2]:
+      - button "Bots" [expanded]
+    - button "New bot"
+    - list:
+      - listitem:
+        - link "Past Bot fixed":
+          - /url: /chats/<id1>
+          - text: "Past Bot fixed Echo: pack the bags fixed now"
+        - button "Past Bot fixed actions"
+  - button "Account and navigation": D Demo User
+- main:
+  - heading "Past Bot fixed menu" [level=1]:
+    - button "Past Bot fixed menu": Past Bot fixed
+  - button "Open live view"
+  - region "Messages":
+    - log:
+      - text: Today
+      - paragraph: pack the bags fixed
+      - button "Copy message"
+      - button "Edit this message"
+      - button "Run this again"
+      - time: 06:30 AM
+      - paragraph: "Echo: pack the bags fixed"
+      - button "Copy message"
+      - time: 06:30 AM
+  - button "Jump to the latest message": Scroll to end
+  - textbox "Message Past Bot fixed"
+  - button "Add files"
+  - button "Voice input"
+  - button "Send message" [disabled]
+- region "Notifications alt+T":
+  - list:
+    - listitem: Chat deleted
+    - listitem: Chat continued. Find the one you left with ⌘K.
+- dialog "Command menu":
+  - heading "Command menu" [level=2]
+  - paragraph: Search for a command to run.
+  - combobox "Type a command or search…" [expanded]: fixed
+  - tablist "Filter results":
+    - tab "All" [selected]
+    - tab "Actions"
+    - tab "Chat actions"
+    - tab "Bots"
+    - tab "Navigation"
+    - tab "Settings"
+    - tab "Theme"
+    - tab "Account"
+  - listbox:
+    - group "Bots":
+      - text: Bots
+      - option "Chat with Past Bot fixed" [selected]
+  - text: Select ↑ ↓ Tabs ← → Close Esc Chat with Past Bot fixed ↵

@@ -1,26 +1,30 @@
-// Feature: tasks (features/tasks.md). Quick add, edit, complete, reopen, delete.
+// Feature: tasks (features/tasks.md). Home's own to-dos: add one from the box, edit it,
+// complete it, reopen it from Done, delete it.
 import { journey, expect } from "../scripts/lib.mjs";
 
 await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
   const title = `Verify task ${stamp}`;
-  // The row is a button named "<title> <due>"; the completion toast repeats the
-  // bare title, so never locate the row by text alone.
   const row = () => page.getByRole("button", { name: new RegExp(`^${title}\\b`) });
   const find = async () => (await api.get("/tasks")).find((t) => t.title === title);
+  const tab = (name) =>
+    page.getByRole("tablist", { name: "Task filters" }).getByRole("tab", { name });
 
-  await step("open Tasks", async () => {
+  await step("open Home", async () => {
     await page.goto("/tasks");
-    await expect(page.getByRole("tab", { name: /today/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+    await expect(tab(/^Inbox/)).toHaveAttribute("aria-selected", "true");
   });
-  await step("quick add a task for today", async () => {
-    await page.getByLabel("New task title").fill(title);
-    await page.getByRole("button", { name: "Add task" }).click();
-    await expect(row()).toBeVisible();
+  await step("add it as my own to-do", async () => {
+    await page.getByRole("textbox", { name: "What do you want done?" }).fill(title);
+    await page.getByRole("button", { name: "Add as my own to-do" }).click();
+    await expect(
+      page
+        .getByRole("region", { name: /^To do/ })
+        .getByRole("button", { name: new RegExp(`^${title}\\b`) }),
+    ).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "What do you want done?" })).toHaveValue("");
     const task = await find();
-    expect(task?.status).toBe("todo");
+    expect(task).toMatchObject({ status: "todo", state: "todo", bot: null });
     cleanup(async () => (await find()) && api.delete(`/tasks/${task.id}`));
   });
   await proof("added");
@@ -33,33 +37,32 @@ await journey("tasks", async ({ page, step, proof, cleanup, api, stamp }) => {
     await expect(page.getByText("Task saved")).toBeVisible();
     expect((await find())?.description).toBe(`notes ${stamp}`);
   });
-  await step("complete it: leaves Today, shows in Completed", async () => {
+  await step("complete it: leaves the Inbox, shows on Done", async () => {
     await page.getByRole("button", { name: `Complete "${title}"` }).click();
-    await expect(page.getByText("Task completed")).toBeVisible();
     await expect(page.getByRole("button", { name: `Complete "${title}"` })).toHaveCount(0);
-    await page.getByRole("tab", { name: /completed/i }).click();
+    await tab(/^Done/).click();
     await expect(page.getByRole("button", { name: `Mark "${title}" as not done` })).toBeVisible();
     expect((await find())?.status).toBe("done");
   });
   await proof("completed");
-  await step("reopen it from Completed", async () => {
+  await step("reopen it from Done", async () => {
     await page.getByRole("button", { name: `Mark "${title}" as not done` }).click();
     await expect.poll(async () => (await find())?.status).toBe("todo");
+    await expect(page.getByRole("button", { name: `Mark "${title}" as not done` })).toHaveCount(0);
   });
   await step("delete through the confirm dialog", async () => {
-    await page.getByRole("tab", { name: /today/i }).click();
+    await tab(/^Inbox/).click();
     await row().click();
     await page
       .getByRole("dialog", { name: "Edit task" })
       .getByRole("button", { name: /delete/i })
       .click();
     await page
-      .getByRole("dialog", { name: "Delete task?" })
+      .getByRole("alertdialog", { name: `Delete "${title}"?` })
       .getByRole("button", { name: "Delete", exact: true })
       .click();
-    await expect(page.getByText("Task deleted")).toBeVisible();
     await expect(row()).toHaveCount(0);
-    expect(await find()).toBeUndefined();
+    await expect.poll(find).toBeUndefined();
   });
   await proof("deleted");
 });

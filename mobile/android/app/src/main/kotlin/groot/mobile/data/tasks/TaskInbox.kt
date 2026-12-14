@@ -61,6 +61,9 @@ fun handedLine(botName: String?, routed: String): String {
     }
 }
 
+fun deleteTaskText(task: OwnerTask): String =
+    if (task.botId != null) "The task and its thread are deleted. Code it started is kept." else "The task is permanently deleted."
+
 val DISMISS_REASONS = listOf("Not relevant", "Already done", "Not now")
 
 data class CodeEngine(val key: String, val label: String, val hint: String)

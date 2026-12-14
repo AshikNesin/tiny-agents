@@ -169,9 +169,9 @@ describe("ChatPane — routine runs", () => {
     );
     expect(within(details[1]).queryByText(/\*\*/)).toBeNull();
     expect(within(details[1]).getByText(/Needs approval for `send_email`/)).toBeInTheDocument();
-    expect(within(line).getByRole("link", { name: "Open routines" })).toHaveAttribute(
+    expect(within(line).getByRole("link", { name: "Open schedules" })).toHaveAttribute(
       "href",
-      "/routines",
+      "/tasks?tab=scheduled",
     );
   });
 
