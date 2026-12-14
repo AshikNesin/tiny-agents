@@ -1,4 +1,4 @@
-import type { ChatToolCall, ChatToolStatus } from "./chat-types";
+import type { ChatMessage, ChatToolCall, ChatToolStatus } from "./chat-types";
 
 export type ToolPhase = "pending" | "running" | "waiting" | "done" | "failed";
 
@@ -121,4 +121,9 @@ export function viewOf(call: ChatToolCall, { readOnly = false } = {}): ToolCallV
 export function isActive(call: ChatToolCall): boolean {
   const { phase } = viewOf(call);
   return phase === "pending" || phase === "running" || phase === "waiting";
+}
+
+export function waitsOnOwner(messages: readonly ChatMessage[]): boolean {
+  const last = messages.findLast((message) => message.role === "assistant");
+  return Boolean(last?.toolCalls?.some((call) => viewOf(call).phase === "waiting"));
 }

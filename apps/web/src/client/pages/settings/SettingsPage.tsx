@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { AccountSettings } from "@groot/shell/components/AccountSettings";
 import { AppSettings } from "@groot/shell/components/AppSettings";
 import { McpSettings } from "@groot/shell/components/McpSettings";
 import { NotificationSettings } from "@groot/shell/components/NotificationSettings";
@@ -7,6 +6,7 @@ import { PasskeyManager } from "@groot/shell/components/PasskeyManager";
 import { ThemeSettings } from "@groot/shell/components/ThemeSettings";
 import { Navigate, useParams } from "react-router-dom";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
+import { AccountSection } from "../../components/AccountSection";
 import { AssistantsSettings } from "../../components/AssistantsSettings";
 import { PeopleSettings } from "../../components/PeopleSettings";
 import { PhoneNotificationSettings } from "../../components/PhoneNotificationSettings";
@@ -21,7 +21,7 @@ import { ModelsSettings } from "./models/ModelsSettings";
 import { settingsSectionsFor, type SettingsSectionId } from "./sections";
 
 const ELEMENTS: Record<SettingsSectionId, ReactNode> = {
-  account: <AccountSettings />,
+  account: <AccountSection />,
   appearance: <ThemeSettings />,
   security: <PasskeyManager />,
   mcp: (

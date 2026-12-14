@@ -13,6 +13,7 @@ import { BotsSection } from "@/components/shell/BotsSection";
 import { useBotsStore } from "@/store/bots";
 import type { Bot, BotListEntry } from "../../../apps/web/src/shared/api/bots";
 import type { PeopleMe } from "../../../apps/web/src/shared/api/people";
+import type { Task } from "../../../apps/web/src/shared/api/tasks";
 import { ApiFailure, fakeApi } from "../fakes/api";
 import { signedInAs, viewerLoaded } from "../fakes/viewer";
 import { AppQueryProvider } from "../query-provider";
@@ -87,10 +88,39 @@ async function renderSection(bots: BotListEntry[], activeId: string | null = nul
 
 const user = userEvent.setup();
 
+let tasks: Task[] = [];
+
 beforeEach(() => {
   api = fakeApi();
   signedInAs(api, "owner");
+  tasks = [];
+  api.get("/tasks", () => tasks);
 });
+
+function runningTask(botId: string): Task {
+  return {
+    id: `t-${botId}`,
+    title: "Summarise AI news",
+    description: "",
+    status: "in_progress",
+    priority: "medium",
+    dueAt: null,
+    completedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    bot: { id: botId, name: `Bot ${botId}` },
+    conversationId: `task-${botId}`,
+    origin: "you",
+    state: "working",
+    result: null,
+    trouble: null,
+    waitingFor: null,
+    closeProposed: false,
+    codeEngine: "auto",
+    waits: { approvals: 0, questions: 0 },
+    code: [],
+  };
+}
 
 const rowNames = () =>
   screen.getAllByRole("link").map((link) => within(link).getByText(/^Bot /).textContent);
@@ -136,6 +166,14 @@ describe("BotsSection", () => {
     expect(screen.getByLabelText("2 awaiting approval")).toHaveTextContent("2");
     expect(screen.getByRole("status", { name: "Replying" })).toBeInTheDocument();
     expect(screen.getByLabelText("Unread")).toBeInTheDocument();
+  });
+
+  it("marks a bot busy while one of its tasks is running, though its own chat is idle", async () => {
+    tasks = [runningTask("r")];
+    await renderSection([bot("r"), bot("idle")]);
+    expect(await screen.findByRole("status", { name: "Working on a task" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bot r, working" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bot idle" })).toBeInTheDocument();
   });
 
   it("pins a bot from the row menu", async () => {

@@ -177,6 +177,55 @@ describe("a task's page", () => {
     );
   });
 
+  const parkedOnAQuestion = () => {
+    api.get("/tasks", () => [
+      handed({ state: "needs_you", waits: { approvals: 0, questions: 1 } }),
+    ]);
+    threadIs({
+      messages: [
+        said("user", "m1", "Plan a trip to Lisbon"),
+        said("assistant", "m2", "Before I look at flights, a few quick choices:", {
+          tools: ["ask_owner"],
+          toolCalls: [
+            {
+              id: "q1",
+              name: "ask_owner",
+              args: {},
+              status: "awaiting_answer",
+              taskId: 7,
+              questions: [
+                { question: "Which dates work best?", options: [{ label: "Mar 12–15" }] },
+              ],
+            },
+          ],
+        }),
+      ],
+      waits: [],
+      busy: true,
+    });
+  };
+
+  it("says nothing is running while the bot waits on the owner's answer", async () => {
+    parkedOnAQuestion();
+    mount();
+
+    await screen.findByText("Which dates work best?");
+    expect(await screen.findByPlaceholderText("Reply to this task")).toBeInTheDocument();
+    expect(screen.queryByText(/Travel is working/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Stop generating/ })).not.toBeInTheDocument();
+  });
+
+  it("draws the bot's lead-in above the question it asked", async () => {
+    parkedOnAQuestion();
+    mount();
+
+    const question = await screen.findByText("Which dates work best?");
+    const leadIn = screen.getByText("Before I look at flights, a few quick choices:");
+    expect(
+      leadIn.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("shows the code run a bot started as the Code hand-off card", async () => {
     api.get("/tasks", () => [handed()]);
     threadIs({

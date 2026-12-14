@@ -212,6 +212,32 @@ describe("artifacts", () => {
     ]);
   });
 
+  it("gives each library card a few plain lines of the latest version to preview", async () => {
+    const { bot, ref } = await seedArtifact(
+      "# Trip plan\n\n- Take the **train** to Porto\n- Stay 3 nights\n",
+    );
+    const page = await artifactStore.create(bot.conversationId!, {
+      idempotencyKey: "key-preview-page",
+      title: "Week",
+      name: "week.html",
+      content:
+        "<html><head><style>h1{color:red}</style><script>alert(1)</script></head>" +
+        "<body><h1>Week at a glance</h1><p>Mon &amp; Tue: deep work</p></body></html>",
+    });
+    await artifactStore.commit(bot.conversationId!, {
+      idempotencyKey: "key-preview-edit",
+      slug: ref.slug,
+      baseSeq: 1,
+      op: "edit",
+      content: "# Trip plan v2\n\n| Day | Plan |\n|---|---|\n| 1 | Lisbon |\n",
+    });
+
+    const listed = await asOwner("/api/v1/artifacts");
+    const previews = Object.fromEntries(listed.body.data.map((a: Data) => [a.slug, a.preview]));
+    expect(previews[ref.slug]).toBe("Trip plan v2\nDay · Plan\n1 · Lisbon");
+    expect(previews[page.slug]).toBe("Week at a glance\nMon & Tue: deep work");
+  });
+
   it("does not show the Artifacts page's list to a guest", async () => {
     await seedArtifact();
     const email = `artifacts-list-guest-${Date.now()}@example.com`;

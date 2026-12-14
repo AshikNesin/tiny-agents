@@ -294,7 +294,7 @@ describe("Tasks page", () => {
     expect(within(needs).getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("counts live schedules and lists paused ones on the Scheduled tab", async () => {
+  it("counts every schedule the Scheduled tab lists, paused ones included", async () => {
     tasksAre([]);
     const routine = (id: string, name: string, overrides: Partial<Routine> = {}) =>
       ({
@@ -318,7 +318,7 @@ describe("Tasks page", () => {
     const user = userEvent.setup();
     mount();
 
-    await user.click(await screen.findByRole("tab", { name: /^Scheduled\s*1$/ }));
+    await user.click(await screen.findByRole("tab", { name: /^Scheduled\s*3$/ }));
 
     const list = await screen.findByRole("list", { name: "Scheduled work" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);

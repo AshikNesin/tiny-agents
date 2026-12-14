@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
+import { Link, matchPath, useLocation } from "react-router-dom";
 import {
+  Keyboard,
   LogOut,
   MessageSquareHeart,
   PanelLeft,
@@ -19,7 +20,6 @@ import {
 import { formatShortcut, useIsMac } from "@groot/ui/hotkeys";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { isTheme, THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
-import { toast } from "sonner";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
 import { chatBots, useBotsStore } from "../../store/bots";
 import { useUiStore } from "../../store/ui";
@@ -32,6 +32,8 @@ import { BrandMark } from "./BrandMark";
 import { ProjectsSection } from "./ProjectsSection";
 import { useTaskInbox } from "../../queries/tasks";
 import { openFeedback } from "../../lib/feedback";
+import { useKeyCommands } from "../keys";
+import { useSignOut } from "./sign-out";
 import { Kbd, NavRow, SIDEBAR_ICON_BUTTON, SIDEBAR_ROW, SidebarFrame } from "./SidebarFrame";
 
 function NeedsYou({ count }: { count: number }) {
@@ -48,7 +50,6 @@ function NeedsYou({ count }: { count: number }) {
 
 export function AppSidebar() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const allBots = useBotsStore((s) => s.bots);
   const owner = viewerRole(useViewer()) === "owner";
   const bots = useMemo(() => chatBots(allBots, owner), [allBots, owner]);
@@ -56,7 +57,8 @@ export function AppSidebar() {
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const toggleCommandPalette = useCommandPaletteStore((s) => s.toggle);
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
+  const signOut = useSignOut();
+  const openShortcuts = useKeyCommands((s) => s.setHelp);
   const { theme, setTheme } = useTheme();
   const mac = useIsMac();
   const features = useFeatureFlags();
@@ -65,6 +67,8 @@ export function AppSidebar() {
     features,
   );
   const { needsYou } = useTaskInbox(owner);
+  const setNeedsYou = useUiStore((s) => s.setNeedsYou);
+  useEffect(() => setNeedsYou(needsYou), [needsYou, setNeedsYou]);
   const codeAvailable = useCodeAvailable();
 
   const feedbackRequested = useRef(false);
@@ -186,11 +190,16 @@ export function AppSidebar() {
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
-                void logout();
-                toast.success("Signed out", { description: "You have been logged out safely." });
-                navigate("/login");
+                closeDrawer();
+                openShortcuts(true);
               }}
             >
+              <Keyboard className="size-4" /> Keyboard shortcuts
+              <span className="ml-auto">
+                <Kbd>{formatShortcut("mod+/", mac).join(mac ? "" : " ")}</Kbd>
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={signOut}>
               <LogOut className="size-4" /> Log out
             </DropdownMenuItem>
           </DropdownMenuContent>

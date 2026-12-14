@@ -31,10 +31,7 @@ export const useKeyCommands = create<CommandState>((set) => ({
   set: (source, commands) =>
     set((state) => {
       const sources = { ...state.sources, [source]: commands };
-      const all = [...sources.page, ...sources.thread];
-      return all.length > 0
-        ? { sources, commands: all }
-        : { sources, commands: all, helpOpen: false };
+      return { sources, commands: [...sources.page, ...sources.thread] };
     }),
   setHelp: (helpOpen) => set({ helpOpen }),
 }));
@@ -77,7 +74,6 @@ export function PageKeys({
       {[...bases].map(([base, bound]) => (
         <KeyBinding key={base} base={base} commands={bound} />
       ))}
-      {source === "page" && <KeysDialog />}
     </>
   );
 }
@@ -102,32 +98,73 @@ export function Kbd({ keys, className }: { keys: string; className?: string }) {
   );
 }
 
-function KeysDialog() {
+const GLOBAL_KEYS: { keys: string; label: string }[] = [
+  { keys: "mod+k", label: "Search and commands" },
+  { keys: "mod+b", label: "Show or hide the sidebar" },
+  { keys: "mod+,", label: "Settings" },
+  { keys: "mod+/", label: "Keyboard shortcuts" },
+];
+
+const COMPOSER_KEYS: { keys: string; label: string }[] = [
+  { keys: "Enter", label: "Send" },
+  { keys: "shift+Enter", label: "New line" },
+  { keys: "alt+Enter", label: "Queue for after the reply" },
+  { keys: "Escape", label: "Stop the reply" },
+];
+
+const PAGE_GROUPS = ["Go to", "Chat", "Thread", "Pane"] as const;
+
+function KeyRow({ keys, label }: { keys: string; label: string }) {
+  return (
+    <p className="flex items-center gap-2 text-sm">
+      <Kbd keys={keys} />
+      <span>{label}</span>
+    </p>
+  );
+}
+
+export function ShortcutsDialog() {
   const open = useKeyCommands((s) => s.helpOpen);
   const setOpen = useKeyCommands((s) => s.setHelp);
   const commands = useKeyCommands((s) => s.commands);
-  const groups = ["Go to", "Chat", "Thread", "Pane"] as const;
+  useHotkey("mod+/", () => setOpen(!useKeyCommands.getState().helpOpen));
+  const pageGroups = PAGE_GROUPS.filter((group) =>
+    commands.some((command) => command.group === group && command.keys),
+  );
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Keys</DialogTitle>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2" data-testid="code-keys">
-          {groups.map((group) => (
-            <section key={group} className="space-y-1.5">
-              <h3 className="text-muted-foreground text-xs font-medium">{group}</h3>
-              {commands
-                .filter((command) => command.group === group && command.keys)
-                .map((command) => (
-                  <p key={command.id} className="flex items-center gap-2 text-sm">
-                    <Kbd keys={command.keys!} />
-                    <span>{command.label}</span>
-                  </p>
-                ))}
-            </section>
-          ))}
+        <div className="grid gap-4 sm:grid-cols-2" data-testid="shortcuts">
+          <section className="space-y-1.5">
+            <h3 className="text-muted-foreground text-xs font-medium">Everywhere</h3>
+            {GLOBAL_KEYS.map((key) => (
+              <KeyRow key={key.keys} {...key} />
+            ))}
+          </section>
+          <section className="space-y-1.5">
+            <h3 className="text-muted-foreground text-xs font-medium">Message box</h3>
+            {COMPOSER_KEYS.map((key) => (
+              <KeyRow key={key.keys} {...key} />
+            ))}
+          </section>
         </div>
+        {pageGroups.length > 0 && (
+          <div className="grid gap-4 border-t pt-4 sm:grid-cols-2" data-testid="code-keys">
+            {pageGroups.map((group) => (
+              <section key={group} className="space-y-1.5">
+                <h3 className="text-muted-foreground text-xs font-medium">{group}</h3>
+                {commands
+                  .filter((command) => command.group === group && command.keys)
+                  .map((command) => (
+                    <KeyRow key={command.id} keys={command.keys!} label={command.label} />
+                  ))}
+              </section>
+            ))}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

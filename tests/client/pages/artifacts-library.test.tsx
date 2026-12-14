@@ -30,6 +30,7 @@ const LIBRARY: ArtifactListItem[] = [
     name: "trip-plan.md",
     kind: "markdown",
     headSeq: 3,
+    preview: "Trip plan\nTake the train to Porto",
     createdAt: at,
     updatedAt: at,
   },
@@ -42,12 +43,13 @@ const LIBRARY: ArtifactListItem[] = [
     name: "counter.html",
     kind: "html",
     headSeq: 1,
+    preview: null,
     createdAt: at,
     updatedAt: at,
   },
 ];
 
-function mount() {
+function mount(at = "/artifacts") {
   const api = fakeApi();
   api.get("/artifacts", () => LIBRARY);
   api.get("/bots/:id/artifacts/:artifactId", (): ArtifactDetail => ({
@@ -72,7 +74,7 @@ function mount() {
   }));
   return render(
     <AppQueryProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <GrootUIProvider>
           <ArtifactsPage />
         </GrootUIProvider>
@@ -92,8 +94,17 @@ describe("Artifacts page", () => {
     const list = await screen.findByTestId("artifact-library");
     const rows = within(list).getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining("trip-plan.mdTrip planPlanner · markdown · "),
+      expect.stringContaining("Take the train to PortoTrip planPlanner · markdown · "),
       expect.stringContaining("counter.htmlCounter pageBuilder · html · "),
+    ]);
+  });
+
+  it("previews the first lines of an artifact on its card, and falls back to its file name", async () => {
+    mount();
+    const thumbs = await screen.findAllByTestId("artifact-thumb");
+    expect(thumbs.map((thumb) => thumb.textContent)).toEqual([
+      "Trip plan\nTake the train to Porto",
+      "counter.html",
     ]);
   });
 
@@ -103,6 +114,11 @@ describe("Artifacts page", () => {
     await userEvent.type(screen.getByRole("searchbox", { name: "Search artifacts" }), "counter");
     const rows = within(screen.getByTestId("artifact-library")).getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining("Counter page")]);
+  });
+
+  it("opens the artifact a ⌘K link names beside the list", async () => {
+    mount("/artifacts?artifact=row-plan");
+    expect(await screen.findByText("Take the train.")).toBeTruthy();
   });
 
   it("opens an artifact beside the list", async () => {

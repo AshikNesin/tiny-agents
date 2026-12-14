@@ -57,15 +57,26 @@ const THREAD_PANEL: PanelLimits = {
   keep: 420,
 };
 
+const ARTIFACT_PANEL: PanelLimits = {
+  key: "artifact-panel-width",
+  side: "right",
+  min: 320,
+  keep: 400,
+};
+
 function SidePane({
   limits,
   id,
   label,
+  className,
+  testId,
   children,
 }: {
   limits: PanelLimits;
   id: string;
   label: string;
+  className?: string;
+  testId?: string;
   children: ReactNode;
 }) {
   const [width, setWidth] = useStoredWidth(limits.key);
@@ -85,9 +96,11 @@ function SidePane({
         ref={panelRef}
         id={id}
         aria-label={label}
+        data-testid={testId}
         className={cn(
           "bg-background flex w-full min-w-0 flex-col",
           width === null ? "lg:w-[46%] lg:max-w-2xl" : "lg:w-(--side-pane-width)",
+          className,
         )}
         style={
           width === null ? undefined : ({ "--side-pane-width": `${width}px` } as CSSProperties)
@@ -110,6 +123,20 @@ export function ProjectSidePane({ children }: { children: ReactNode }) {
 export function ThreadSidePane({ children }: { children: ReactNode }) {
   return (
     <SidePane limits={THREAD_PANEL} id="code-thread-panel" label="Thread panel">
+      {children}
+    </SidePane>
+  );
+}
+
+export function ArtifactSidePane({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <SidePane
+      limits={ARTIFACT_PANEL}
+      id="artifact-panel"
+      label={label}
+      testId="artifact-panel"
+      className="fixed inset-0 z-40 min-h-0 lg:static lg:z-auto lg:h-full lg:shrink-0"
+    >
       {children}
     </SidePane>
   );

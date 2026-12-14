@@ -19,12 +19,21 @@ import {
 import { attentionOf, stateLabel, waitingLabel } from "../../lib/attention";
 import { useBotsStore } from "../../store/bots";
 import { useViewer, viewerRole } from "../../queries/viewer";
+import { useWorkingBotIds } from "../../queries/tasks";
 import { useUiStore } from "../../store/ui";
 import { BotAvatar } from "../BotAvatar";
 import { MoreRow, SidebarSection } from "./SidebarSection";
 import { SIDEBAR_ICON_BUTTON, SIDEBAR_ROW } from "./SidebarFrame";
 
-function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
+function RowStatus({
+  bot,
+  active,
+  working,
+}: {
+  bot: BotListEntry;
+  active: boolean;
+  working: boolean;
+}) {
   const { waiting, replying, unread } = attentionOf(bot);
   if (waiting > 0) {
     return (
@@ -36,11 +45,11 @@ function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
       </span>
     );
   }
-  if (replying) {
+  if (replying || working) {
     return (
       <span
         role="status"
-        aria-label="Replying"
+        aria-label={replying ? "Replying" : "Working on a task"}
         className="bg-info block size-1.5 shrink-0 animate-pulse rounded-full"
       />
     );
@@ -56,10 +65,12 @@ function RowStatus({ bot, active }: { bot: BotListEntry; active: boolean }) {
 function BotRow({
   bot,
   active,
+  working,
   onNavigate,
 }: {
   bot: BotListEntry;
   active: boolean;
+  working: boolean;
   onNavigate: () => void;
 }) {
   const togglePin = useBotsStore((s) => s.togglePin);
@@ -75,7 +86,9 @@ function BotRow({
         to={`/chats/${bot.id}`}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
-        aria-label={stateLabel(bot)}
+        aria-label={
+          working && stateLabel(bot) === bot.name ? `${bot.name}, working` : stateLabel(bot)
+        }
         aria-describedby={preview ? previewId : undefined}
         title={preview || undefined}
         className={SIDEBAR_ROW}
@@ -93,7 +106,7 @@ function BotRow({
           </span>
         )}
         <span className="group-focus-within/row:hidden group-hover/row:hidden group-has-[[data-popup-open]]/row:hidden">
-          <RowStatus bot={bot} active={active} />
+          <RowStatus bot={bot} active={active} working={working} />
         </span>
       </Link>
       {owner && (
@@ -133,6 +146,7 @@ interface BotsSectionProps {
 export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSectionProps) {
   const openCreateBot = useUiStore((s) => s.openCreateBot);
   const role = viewerRole(useViewer());
+  const working = useWorkingBotIds(role === "owner");
   const [expanded, setExpanded] = useState(false);
   const { pinned, recent } = useMemo(() => groupBots(bots), [bots]);
   const above = pinned.length;
@@ -166,7 +180,13 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
         <>
           <ul className="space-y-px">
             {pinned.map((bot) => (
-              <BotRow key={bot.id} bot={bot} active={bot.id === activeId} onNavigate={onNavigate} />
+              <BotRow
+                key={bot.id}
+                bot={bot}
+                active={bot.id === activeId}
+                working={working.has(bot.id)}
+                onNavigate={onNavigate}
+              />
             ))}
           </ul>
         </>
@@ -176,7 +196,13 @@ export function BotsSection({ bots, activeId, onNavigate = () => {} }: BotsSecti
         <>
           <ul className={cn("space-y-px", above > 0 && "mt-px")}>
             {shown.map((bot) => (
-              <BotRow key={bot.id} bot={bot} active={bot.id === activeId} onNavigate={onNavigate} />
+              <BotRow
+                key={bot.id}
+                bot={bot}
+                active={bot.id === activeId}
+                working={working.has(bot.id)}
+                onNavigate={onNavigate}
+              />
             ))}
           </ul>
           {foldable && (

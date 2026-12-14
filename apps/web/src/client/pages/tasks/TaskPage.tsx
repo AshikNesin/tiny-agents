@@ -21,6 +21,7 @@ import { MessageScrollerItem } from "../../components/ui/message-scroller";
 import { Spinner } from "../../components/ui/spinner";
 import { TypingIndicator } from "../../components/ui/transcript-parts";
 import { TASK_THREAD } from "../../lib/chat-mode";
+import { waitsOnOwner } from "../../lib/tool-call-view";
 import { chatTimeline } from "../../lib/chat-timeline";
 import { taskDraftKey } from "../../lib/composer-browser";
 import { useTaskInbox, useTaskMutations, useTaskThread } from "../../queries/tasks";
@@ -28,6 +29,10 @@ import { chatBots, useBotsStore } from "../../store/bots";
 import { originLine } from "../../lib/task-inbox";
 import { SCHEDULED_PATH } from "../../../shared/routines-schedule";
 import { TaskCode } from "./TaskCode";
+import { ArtifactPanel } from "../../components/artifacts/ArtifactPanel";
+import { useArtifactUrl } from "../../components/artifacts/use-artifact-url";
+import { useArtifactPanel } from "../../store/artifacts";
+import { useViewer, viewerRole } from "../../queries/viewer";
 import { PaneBar, PaneTabs } from "../../components/PaneTabs";
 import { useTaskOwnerActions } from "./TaskWaits";
 import { WatchHook } from "./WatchHook";
@@ -176,13 +181,33 @@ function TaskView({ task, onChanged }: { task: Task; onChanged: () => Promise<vo
         </PaneBar>
       )}
 
-      <div className="min-h-0 flex-1">
-        {run ? (
+      {run ? (
+        <div className="min-h-0 flex-1">
           <TaskCode key={run.threadId} threadId={run.threadId} />
-        ) : (
-          <TaskThread task={task} onChanged={onChanged} />
-        )}
+        </div>
+      ) : (
+        <TaskThreadWithArtifacts task={task} onChanged={onChanged} />
+      )}
+    </div>
+  );
+}
+
+function TaskThreadWithArtifacts({
+  task,
+  onChanged,
+}: {
+  task: Task;
+  onChanged: () => Promise<void>;
+}) {
+  useArtifactUrl();
+  const artifactOpen = useArtifactPanel((s) => s.open !== null);
+  const owner = viewerRole(useViewer()) === "owner";
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1">
+        <TaskThread task={task} onChanged={onChanged} />
       </div>
+      {artifactOpen && task.bot && <ArtifactPanel botId={task.bot.id} owner={owner} />}
     </div>
   );
 }
@@ -313,7 +338,8 @@ function TaskThread({ task, onChanged }: { task: Task; onChanged: () => Promise<
     () => chatTimeline(thread.latest?.messages ?? [], []),
     [thread.latest?.messages],
   );
-  const busy = thread.latest?.busy ?? false;
+  const parked = waitsOnOwner(thread.latest?.messages ?? []);
+  const busy = (thread.latest?.busy ?? false) && !parked;
   const botName = task.bot?.name ?? "The bot";
 
   return (

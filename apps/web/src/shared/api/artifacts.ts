@@ -22,6 +22,7 @@ export interface ArtifactListItem {
   name: string;
   kind: ArtifactKind;
   headSeq: number;
+  preview: string | null;
   createdAt: string;
   updatedAt: string;
 }

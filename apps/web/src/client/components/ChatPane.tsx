@@ -15,12 +15,14 @@ import { useViewer, viewerRole } from "../queries/viewer";
 import { BrowserPanel } from "./BrowserPanel";
 import { ComputerPanel } from "./ComputerPanel";
 import { ArtifactPanel } from "./artifacts/ArtifactPanel";
+import { useArtifactUrl } from "./artifacts/use-artifact-url";
 import { useArtifactFollow } from "./artifacts/use-artifact-follow";
 import { useArtifactPanel } from "../store/artifacts";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatScrollerProvider, ChatSessionTranscript } from "./ChatSessionTranscript";
 import { LIVE_CHAT } from "../lib/chat-mode";
 import { isEcho } from "../lib/chat-session";
+import { waitsOnOwner } from "../lib/tool-call-view";
 import { useMessageScroller } from "./ui/message-scroller";
 import { errorMessage } from "../lib/errors";
 import { ChatPaneHeader } from "./chat-pane/ChatPaneHeader";
@@ -73,6 +75,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
   const liveBrowser =
     owner && !live.showBrowser && browserUsedThisTurn(messages, busy) ? bot.id : null;
   useArtifactFollow(bot.id, messages, chat.health !== "loading");
+  useArtifactUrl();
   const artifactOpen = useArtifactPanel((s) => s.open !== null);
 
   const [editing, setEditing] = useState<LastTurn | null>(null);
@@ -263,7 +266,7 @@ function ChatPaneBody({ bot, models, canAnswer, onEditBot, headerActions }: Chat
             bot={bot}
             model={model}
             canAnswer={canAnswer}
-            busy={busy}
+            busy={busy && !waitsOnOwner(messages)}
             onSend={send}
             onStop={chat.stop}
             onUseDefaultModel={

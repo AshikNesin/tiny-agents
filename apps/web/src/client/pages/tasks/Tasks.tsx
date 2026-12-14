@@ -140,7 +140,7 @@ export function Tasks() {
     <div className="flex min-h-full flex-col">
       <header className="flex h-12 shrink-0 items-center px-3 sm:px-4">
         <NavButton />
-        <h1 className="sr-only">Home</h1>
+        <h1 className="ml-1 text-sm font-medium md:sr-only">Home</h1>
       </header>
       <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 sm:px-6 sm:pt-6">
         <HandOver bots={bots} only={only} onChanged={refresh} />

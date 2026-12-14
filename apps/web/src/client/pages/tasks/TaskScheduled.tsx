@@ -14,12 +14,6 @@ import { RoutineEditor } from "./schedule/RoutineEditor";
 import { RecentRuns } from "./schedule/RoutineRunLists";
 import { ROW_LIST, SectionLabel } from "./task-ui";
 
-function scheduledFor(routines: Routine[] | undefined, botId: string | null): Routine[] {
-  return (routines ?? []).filter(
-    (routine) => routine.enabled && !routine.done && (botId === null || routine.botId === botId),
-  );
-}
-
 export function useScheduled(botId: string | null) {
   const resource = useRoutines();
   const routines = useMemo(
@@ -36,7 +30,7 @@ export function useScheduled(botId: string | null) {
   return {
     routines,
     runs,
-    count: scheduledFor(resource.latest?.routines, botId).length,
+    count: routines.length,
     refresh: resource.refresh,
   };
 }
